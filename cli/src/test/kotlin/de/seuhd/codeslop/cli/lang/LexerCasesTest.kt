@@ -110,6 +110,14 @@ class LexerCasesTest {
     }
 
     @Test
+    fun `ends a string literal without interpolation at the line break`() {
+        val parts = lex("x = 'ab\ny = 1", PythonLanguage())
+
+        assertThat(parts.strings).containsExactly("ab")
+        assertThat(parts.code).isEqualTo("x = '  \ny = 1")
+    }
+
+    @Test
     fun `blanks a name in backticks without counting it as a string literal`() {
         val parts = lex("fun `a b`() = 1", kotlin)
 
@@ -158,8 +166,10 @@ class LexerCasesTest {
                 Arguments.of(KotlinLanguage(), "f(\"ab", listOf("ab")),
                 Arguments.of(GoLanguage(), "f(`a\\`, \"b\")", listOf("a\\", "b")),
                 Arguments.of(LuaLanguage(), "f([[a\nb]], 'c')", listOf("a\nb", "c")),
+                Arguments.of(LuaLanguage(), "f([[a']], [===[b']===], 'c')", listOf("a'", "b'", "c")),
                 Arguments.of(PythonLanguage(), "f('''a\nb''', \"\"\"c\\\"\"\"d\"\"\")", listOf("a\nb", "c\\\"\"\"d")),
                 Arguments.of(PythonLanguage(), "x = '#'  # c", listOf("#")),
+                Arguments.of(PythonLanguage(), "f(\"ab", listOf("ab")),
                 Arguments.of(SwiftLanguage(), "f(#\"a\\\"#, \"b\")", listOf("a\\", "b")),
                 Arguments.of(SwiftLanguage(), "f(#\"\"\"\na\"\"\"\n\"\"\"#)", listOf("\na\"\"\"\n")),
                 Arguments.of(AppleScriptLanguage(), "set a to \"b -- c\" -- d", listOf("b -- c"))
@@ -180,7 +190,10 @@ class LexerCasesTest {
                 Arguments.of("a/b/c", emptyList<String>()),
                 Arguments.of("x = a / b / c", emptyList<String>()),
                 Arguments.of("x = (a) / b / c", emptyList<String>()),
-                Arguments.of("x = areturn / b / c", emptyList<String>())
+                Arguments.of("x = areturn / b / c", emptyList<String>()),
+                Arguments.of("s = name + /x/.source", listOf("x")),
+                Arguments.of("i ++ / 2 / 3", emptyList<String>()),
+                Arguments.of("n! / 2 / 3", emptyList<String>())
             )
     }
 }
