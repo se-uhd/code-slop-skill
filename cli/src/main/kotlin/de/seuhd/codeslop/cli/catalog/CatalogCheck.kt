@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
@@ -9,15 +10,16 @@ import de.seuhd.codeslop.cli.tests.Detector
 /**
  * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists,
  * every rule has a known detection class, every deterministic rule is detected or declared not applicable in each
- * profile, no general rule names a language, a framework, or a tool, and the generated documents are current.
- * `docs/design.md` describes the check.
+ * profile, no general rule names a language, a framework, or a tool, no catalog or profile uses one of the [words] that
+ * the repository avoids, and the generated documents are current. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
     private val detectors: List<Detector>,
     private val mutationAdapters: List<MutationAdapter>,
     private val languages: List<LanguageAdapter>,
-    private val implementations: Implementations = Implementations(null)
+    private val implementations: Implementations = Implementations(null),
+    private val words: AvoidedWords = AvoidedWords(emptyMap())
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
@@ -30,7 +32,7 @@ class CatalogCheck(
             violations =
                 references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
-                    texts.vocabulary(Vocabulary(names())) + documents(documents)
+                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + documents(documents)
         )
 
     private fun references(): List<Violation> =

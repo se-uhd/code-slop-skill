@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.catalog.CatalogDocs
 import de.seuhd.codeslop.cli.catalog.Implementations
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.catalog.Resources
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
@@ -209,7 +210,9 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
         val root = terminal.root(options)
         val resources = Resources.repository(root)
-        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root))
+        val words = AvoidedWords.from(terminal.config(options, root))
+        val check =
+            CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root), words)
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
             docs.render().forEach { (path, text) ->

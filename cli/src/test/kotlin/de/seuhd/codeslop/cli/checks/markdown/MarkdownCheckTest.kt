@@ -66,6 +66,30 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `a line of prose or of a table with an avoided word fails, outside code and the excluded files`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: a.md
+                    source: "test"
+                  - path: old.md
+                    source: "test"
+                """
+            )
+        repository.write("a.md", "# A gate\n\n| the drift |\n```\na gate\n```\nthe `gate` task\n")
+        repository.write("old.md", "a gate\n")
+        val toml =
+            "[markdown]\n\n[vocabulary]\nexclude = ['old.md']\n\n" +
+                "[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
+
+        val result = check(repository, toml)
+
+        assertThat(result.violations.map { "${it.path}:${it.line}" }).containsExactly("a.md:1", "a.md:3")
+    }
+
+    @Test
     fun `an edit of the ADR template reports the ADRs that it breaks`() {
         val repository =
             repository(

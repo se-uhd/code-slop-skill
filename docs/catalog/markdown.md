@@ -13,6 +13,7 @@ files instead.
 | MD6 | A decision record has the structure of its template | deterministic | `check-markdown` |
 | MD7 | The decision records are numbered without a gap | deterministic | `check-markdown` |
 | MD8 | The lists of the rule files match their front matter | deterministic | `check-markdown` |
+| MD9 | The prose uses none of the words that the repository avoids | deterministic | `check-markdown` |
 
 ## Rules
 
@@ -136,3 +137,19 @@ Exemption: None.
 References:
 
 - campus-coffee-consumption, doc/adr/014-instructions-for-agents.md
+
+### MD9: The prose uses none of the words that the repository avoids
+
+A line outside the front matter and the code blocks uses none of the words and phrases that the configuration of the
+repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not prose.
+
+Why: A glossary that lists a word to avoid does not stop the next agent from writing it, and a review finds a use only
+by chance. A check finds every use, and its message names the term to use instead.
+
+Fix: Rewrite the sentence with the term that the message names, and put a quoted name in a code span.
+
+Exemption: The files that the configuration excludes, such as a record that keeps the terms of its date.
+
+References:
+
+- ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)

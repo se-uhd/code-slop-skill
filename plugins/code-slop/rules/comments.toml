@@ -213,3 +213,20 @@ rationale = "A position goes stale when the code moves, and a name can be search
 fix = "Name the symbol, the file, or the section."
 exemption = "None."
 references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
+
+[[rule]]
+id = "CM13"
+title = "A comment uses none of the words that the repository avoids"
+detection = "deterministic"
+checked-by = ["check-comments"]
+principle = """
+A comment uses none of the words and phrases that the configuration of the repository lists as avoided, each with \
+the term to use instead. A directive of a tool, a code span, and a URL are not prose.\
+"""
+rationale = """
+A glossary that lists a word to avoid does not stop the next agent from writing it in a comment, and a review finds \
+a use only by chance. A check finds every use, and its message names the term to use instead.\
+"""
+fix = "Rewrite the comment with the term that the message names, and put a quoted name in a code span."
+exemption = "The files that the configuration excludes. An identifier keeps its name until a rename changes it."
+references = ["ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)"]

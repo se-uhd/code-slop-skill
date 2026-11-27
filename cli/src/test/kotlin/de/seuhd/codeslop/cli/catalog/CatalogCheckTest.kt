@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
@@ -109,6 +110,19 @@ class CatalogCheckTest {
         assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: N1:") && "'determinstic'" in it }
         assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: N2:") && "detection" in it }
         assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: T1:") && "detector" in it }
+    }
+
+    @Test
+    fun `reports each line of a catalog or a profile that uses a word that the repository avoids`() {
+        write("rules/tests.toml", "# The gate of the tests.\n" + rule("N1", "judgment", "fix = \"Keep the gate.\"\n"))
+        write("profiles/kotlin/junit5/profile.toml", "title = \"Gates of JUnit\"\n")
+        val words = AvoidedWords(mapOf("gate" to "check"))
+        val check = CatalogCheck(Resources(plugin), emptyList(), emptyList(), Languages.all, words = words)
+
+        val violations = check.check(documents()).violations
+
+        assertThat(violations.map { "${it.path}:${it.line}" })
+            .containsExactly("rules/tests.toml:1", "rules/tests.toml:6", "profiles/kotlin/junit5/profile.toml:1")
     }
 
     @Test

@@ -1,10 +1,14 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 
-/** The checks of the text of the general rules: the references that they cite and the names that they must not use. */
+/**
+ * The checks of the text of the general rules: the references that they cite, the names that they must not use, and
+ * the words that the repository avoids in the catalogs and the profiles.
+ */
 internal class CatalogTexts(
     private val resources: Resources,
     private val catalog: Catalog,
@@ -61,6 +65,25 @@ internal class CatalogTexts(
                     }.distinct()
             }
     }
+
+    /** Each line of the catalogs and the profiles that uses one of the [words] that the repository avoids. */
+    fun avoided(words: AvoidedWords): List<Violation> =
+        listOf("rules", "profiles").flatMap { directory ->
+            resources
+                .list(directory)
+                .filterKeys { it.endsWith(".toml") && words.checks("plugins/code-slop/$directory/$it") }
+                .flatMap { (name, text) ->
+                    text.lines().withIndex().flatMap { (index, line) ->
+                        words.find(line).map {
+                            Violation(
+                                "$directory/$name",
+                                index + 1,
+                                "uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}."
+                            )
+                        }
+                    }
+                }
+        }
 
     private fun texts(value: Any?): List<String> =
         when (value) {
