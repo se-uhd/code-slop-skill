@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.models.statechart
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertTimeoutPreemptively
 import java.time.Duration
@@ -133,6 +134,128 @@ class ParserTest {
     @Test
     fun `TlcConfig turns the check for deadlocks off with CHECK_DEADLOCK FALSE`() {
         assertThat(TlcConfig.parse("SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n").checksDeadlock).isFalse()
+    }
+
+    @Test
+    fun `parseDot keeps one step for an edge that the dump lists twice`() {
+        val nodes = "1 [label=\"x = 0\",style = filled]\n2 [label=\"x = 1\"]\n"
+        val dot = nodes + "1 -> 2 [label=\"Up\"];\n1 -> 2 [label=\"Up\"];"
+
+        val graph = parseDot(dot)
+
+        assertThat(graph.steps).containsExactly(Step("1", "2", "Up"))
+        assertThat(graph.initial).containsExactly("1")
+        assertThat(graph.states.getValue("2")["x"].int).isEqualTo(1L)
+    }
+
+    @Test
+    fun `parseDot fails for a step from or to a state that the dump does not list`() {
+        val node = "1 [label=\"x = 0\",style = filled]\n"
+
+        assertThatThrownBy { parseDot(node + "1 -> 2 [label=\"Up\"];") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { parseDot(node + "2 -> 1 [label=\"Down\"];") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `parseViolations reads a path that follows the violation without the line about the behavior`() {
+        val output =
+            "Error: Invariant Small is violated.\nState 1: <Initial predicate>\n/\\ x = 0\n\n" +
+                "State 2: <Up line 3, col 1 to line 3, col 9 of module M>\n/\\ x = 1\n\nThe end"
+
+        val rule = parseViolations(output).single()
+
+        assertThat(rule.name).isEqualTo("Small")
+        assertThat(rule.shortestPath.map { it.action to it.state["x"].int }).containsExactly(null to 0L, "Up" to 1L)
+        assertThat(rule.states.map { it["x"].int }).containsExactly(1L)
+    }
+
+    @Test
+    fun `parseViolations keeps the order of the rules and a rule without a path`() {
+        val second = "Error: Invariant Second is violated."
+        val first = "Error: Invariant First is violated by the initial state:\n/\\ x = 5"
+
+        val rules = parseViolations("$second\n$first")
+
+        val (withoutPath, initial) = rules
+        assertThat(rules.map { it.name }).containsExactly("Second", "First")
+        assertThat(withoutPath.states).isEmpty()
+        assertThat(withoutPath.shortestPath).isEmpty()
+        assertThat(initial.shortestPath.map { it.state["x"].int }).containsExactly(5L)
+    }
+
+    @Test
+    fun `parseViolations reads a violation and a path at the end of the output`() {
+        val withoutPath = parseViolations("Error: Invariant Small is violated.").single()
+        val withPath = parseViolations("Error: Invariant Small is violated.\nState 1: <Initial predicate>\n/\\ x = 0")
+
+        assertThat(withoutPath.shortestPath).isEmpty()
+        assertThat(withPath.single().shortestPath.map { it.state["x"].int }).containsExactly(0L)
+    }
+
+    @Test
+    fun `parseViolations takes the first of two shortest paths`() {
+        val path = { x: Int ->
+            "Error: Invariant Small is violated.\nState 1: <Initial predicate>\n/\\ x = 0\n\n" +
+                "State 2: <Up line 3, col 1 to line 3, col 9 of module M>\n/\\ x = $x\n\n"
+        }
+
+        val rule = parseViolations(path(1) + path(2)).single()
+
+        assertThat(
+            rule.shortestPath
+                .last()
+                .state["x"]
+                .int
+        ).isEqualTo(1L)
+    }
+
+    @Test
+    fun `parseViolations collects each state that breaks a rule across its paths`() {
+        val path = { x: Int -> "Error: Invariant Small is violated.\nState 1: <Initial predicate>\n/\\ x = $x\n\n" }
+
+        val rule = parseViolations(path(3) + path(4) + path(3)).single()
+
+        assertThat(rule.states.map { it["x"].int }).containsExactlyInAnyOrder(3L, 4L)
+    }
+
+    @Test
+    fun `deadlock follows the steps in breadth-first order from each initial state`() {
+        val state = { x: Long -> ModelState(mapOf("x" to TlaValue.IntValue(x))) }
+        val graph =
+            StateGraph(
+                states = mapOf("a" to state(0), "b" to state(1), "c" to state(2), "d" to state(3), "e" to state(4)),
+                initial = setOf("a", "e"),
+                steps =
+                    listOf(
+                        Step("a", "a", "Stay"),
+                        Step("a", "b", "Up"),
+                        Step("b", "a", "Down"),
+                        Step("e", "d", "Fall"),
+                        Step("b", "c", "Up"),
+                        Step("c", "b", "Down"),
+                        Step("b", "d", "Jump")
+                    )
+            )
+
+        val rule = deadlock(graph)!!
+
+        assertThat(rule.name).isEqualTo("NoDeadlock")
+        assertThat(rule.states).containsExactly(state(3))
+        assertThat(rule.shortestPath.map { it.action to it.state })
+            .containsExactly(null to state(4), "Fall" to state(3))
+    }
+
+    @Test
+    fun `deadlock reports a stuck state that no initial state reaches without a path`() {
+        val state = { x: Long -> ModelState(mapOf("x" to TlaValue.IntValue(x))) }
+        val graph = StateGraph(mapOf("a" to state(0), "b" to state(1)), setOf("a"), listOf(Step("a", "a", "Stay")))
+
+        val rule = deadlock(graph)!!
+
+        assertThat(rule.states).containsExactly(state(1))
+        assertThat(rule.shortestPath).isEmpty()
     }
 
     @Test
