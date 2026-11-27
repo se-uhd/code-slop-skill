@@ -1,0 +1,149 @@
+package de.seuhd.codeslop.models.alloy
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+
+class ClassDiagramTest {
+    private val model =
+        """
+        abstract sig Text {}
+        one sig ShortText extends Text {}
+        abstract sig Kind {}
+        one sig RED, GREEN extends Kind {}
+        sig Owner { name: one Text, nickname: lone Text, kind: one Kind }
+        sig Thing { owner: one Owner, friend: lone Thing }
+        """.trimIndent()
+
+    private fun lines(text: String) = toClassDiagram("Toy", text).lines()
+
+    @Test
+    fun `toClassDiagram writes a class with an attribute for each field of a value sig`() {
+        assertThat(lines(model)).containsSubsequence("class Owner {", "  name : Text", "  nickname : Text [0..1]")
+    }
+
+    @Test
+    fun `toClassDiagram writes an enum with a constant for each one sig of an abstract sig`() {
+        assertThat(lines(model)).containsSubsequence("enum Kind {", "  RED", "  GREEN", "}")
+    }
+
+    @Test
+    fun `the tail of an arrow has the number of objects that the facts let refer to one object`() {
+        val oneThingPerOwner = "$model\nfact OneThingPerOwner { all o: Owner | one owner.o }"
+
+        assertThat(lines(model)).contains("Thing \"*\" --> \"1\" Owner : owner")
+        assertThat(lines(oneThingPerOwner)).contains("Thing \"1\" --> \"1\" Owner : owner")
+    }
+
+    @Test
+    fun `the legend shows whether each assertion holds`() {
+        val check = "\nassert NoSelfFriend { no t: Thing | t.friend = t }\ncheck NoSelfFriend"
+        val fact = "\nfact NoSelf { no t: Thing | t.friend = t }"
+
+        assertThat(lines(model + check)).contains("| NoSelfFriend | assertion | breaks |")
+        assertThat(
+            lines(model + fact + check)
+        ).contains("| NoSelf | fact | assumed |", "| NoSelfFriend | assertion | holds |")
+    }
+
+    @Test
+    fun `with the model name in the caption, the title is the start of the header comment`() {
+        val source = toClassDiagram("Toy", "/* The toy model of things (draft). More text. */\n$model")
+
+        assertThat(source.lines()).contains(
+            "title Toy model of things",
+            "caption The classes come from the Alloy model Toy.als, and the Alloy Analyzer derived the " +
+                "multiplicities\\nat the source ends of the arrows (scope 4)."
+        )
+    }
+
+    @Test
+    fun `with the model name in the title, the title ends with the file name of the model`() {
+        val source =
+            toClassDiagram("Toy", "/* The toy model of things. */\n$model", ClassDiagramOptions(ModelNameIn.TITLE))
+
+        assertThat(source.lines()).contains(
+            "title Toy model of things (Toy.als)",
+            "caption Multiplicities at the source ends of the arrows were derived with the Alloy Analyzer (scope 4)."
+        )
+    }
+
+    @Test
+    fun `without a header comment, the title names the classes of the model`() {
+        val inTitle = toClassDiagram("Toy", model, ClassDiagramOptions(ModelNameIn.TITLE)).lines()
+
+        assertThat(lines(model)).contains("title Classes of Toy")
+        assertThat(inTitle).contains("title Classes of Toy.als")
+    }
+
+    @Test
+    fun `a sig that the options do not name as a value sig becomes a class`() {
+        val withInstant = "$model\nsig Instant {}\nsig Event { at: one Instant }"
+        val textOnly = toClassDiagram("Toy", withInstant, ClassDiagramOptions(valueSigs = setOf("Text"))).lines()
+
+        assertThat(lines(withInstant)).contains("  at : Instant").doesNotContain("class Instant {")
+        assertThat(textOnly).contains("class Instant {", "Event \"*\" --> \"1\" Instant : at")
+    }
+
+    @Test
+    fun `classDiagrams writes the source and the SVG of each model, which check then finds current`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+
+        val written = classDiagrams(arrayOf("write", "$models", "$diagrams"))
+
+        assertThat(written).isEmpty()
+        assertThat(diagrams.resolve("Toy.puml").readText()).contains("class Owner {")
+        assertThat(diagrams.resolve("Toy.svg").readText()).startsWith("<svg")
+        assertThat(classDiagrams(arrayOf("check", "$models", "$diagrams"))).isEmpty()
+    }
+
+    @Test
+    fun `check names the task that writes a diagram that differs from its model`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+        classDiagrams(arrayOf("write", "$models", "$diagrams"))
+        models.resolve("Toy.als").writeText("$model\nsig Extra {}")
+
+        val stale = classDiagrams(arrayOf("check", "$models", "$diagrams", "--write-task=:doc:diagrams"))
+
+        assertThat(stale).containsExactly(
+            "${diagrams.resolve("Toy.puml")} differs from its model. Run `gradle :doc:diagrams`.",
+            "${diagrams.resolve("Toy.svg")} differs from its model. Run `gradle :doc:diagrams`."
+        )
+    }
+
+    @Test
+    fun `check reads the place of the model name and the value sigs from its options`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+        val options = arrayOf("--model-name-in=title", "--value-sigs=Text")
+
+        classDiagrams(arrayOf("write", "$models", "$diagrams", *options))
+
+        assertThat(diagrams.resolve("Toy.puml").readText()).contains("title Classes of Toy.als")
+        assertThat(classDiagrams(arrayOf("check", "$models", "$diagrams", *options))).isEmpty()
+        assertThat(classDiagrams(arrayOf("check", "$models", "$diagrams"))).hasSize(2)
+    }
+
+    @Test
+    fun `classDiagrams refuses an unknown place for the model name`() {
+        assertThatThrownBy { classDiagrams(arrayOf("check", "models", "diagrams", "--model-name-in=legend")) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("Unknown place LEGEND")
+    }
+}

@@ -1,0 +1,112 @@
+package de.seuhd.codeslop.models.statechart
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+
+/** Runs TLC from mise.toml, or from the environment variable TLA2TOOLS, on a counter that stops at 2. */
+class StatechartsTest {
+    private val spec =
+        """
+        ---- MODULE Counter ----
+        EXTENDS Naturals
+        VARIABLE count
+        Init == count = 0
+        Up == count < 2 /\ count' = count + 1
+        Next == Up
+        Small == count < 2
+        ====
+        """.trimIndent()
+
+    private val view =
+        object : ChartView {
+            override val title = "Counter"
+            override val rules = mapOf("Small" to "The count stays below 2.")
+
+            override fun state(state: ModelState) = listOf("count ${state["count"].int}")
+
+            override fun step(
+                action: String,
+                from: ModelState,
+                to: ModelState
+            ) = "a user presses $action"
+        }
+
+    private fun models(dir: Path): Path {
+        val models = dir.resolve("tla").createDirectories()
+        models.resolve("Counter.tla").writeText(spec)
+        models.resolve("Counter.cfg").writeText("INIT Init\nNEXT Next\nINVARIANT Small\n")
+        return models
+    }
+
+    private fun run(
+        dir: Path,
+        mode: String,
+        vararg options: String
+    ): List<String> {
+        val paths = listOf("tla", "charts", "work").map { dir.resolve(it).toString() }
+        return statecharts(arrayOf(mode, *paths.toTypedArray(), *options), mapOf("Counter" to view)) {
+            Tlc(javaCommand(), tla2tools())
+        }
+    }
+
+    @Test
+    fun `write draws the chart of each model and reports the shortest path to each broken rule`(
+        @TempDir dir: Path
+    ) {
+        models(dir)
+
+        val problems = run(dir, "write")
+
+        val chart = dir.resolve("charts/Counter.puml").readText()
+        val report = dir.resolve("work/Counter/report.txt").readText()
+        assertThat(problems).isEmpty()
+        assertThat(chart).contains(
+            "title Counter",
+            "s0 --> s1 : \u2193 a user presses Up",
+            "| count 2 | NoDeadlock\\nThe count stays below 2. |"
+        )
+        assertThat(dir.resolve("charts/Counter.svg").readText()).startsWith("<svg")
+        assertThat(report).contains(
+            "Model Counter: 3 states and 2 steps, 2 runs of TLC.",
+            "  breaks Small: The count stays below 2.",
+            "  breaks NoDeadlock: (the view has no sentence for this rule)",
+            "  3. a user presses Up -> count 2"
+        )
+    }
+
+    @Test
+    fun `check reports each broken rule and each chart that differs from its model`(
+        @TempDir dir: Path
+    ) {
+        models(dir)
+        run(dir, "write")
+        val chart = dir.resolve("charts/Counter.puml")
+        chart.writeText(chart.readText().replace("Counter", "Old counter"))
+        val report = dir.resolve("work/Counter/report.txt")
+
+        val problems = run(dir, "check", "--write-task=:doc:charts")
+
+        assertThat(problems).containsExactly(
+            "$chart differs from the model Counter. Run `gradle :doc:charts` and commit it.",
+            "The model Counter breaks the rule Small. See $report.",
+            "The model Counter breaks the rule NoDeadlock. See $report."
+        )
+    }
+
+    @Test
+    fun `check fails with the output of TLC when TLC stops without checking the model`(
+        @TempDir dir: Path
+    ) {
+        models(dir).resolve("Counter.tla").writeText(spec.replace("Up == count < 2", "Up == count <"))
+
+        assertThatThrownBy { run(dir, "check") }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("TLC stopped with exit code")
+    }
+}

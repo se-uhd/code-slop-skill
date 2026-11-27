@@ -21,6 +21,11 @@ pitest-junit5 = "1.2.3"
 pitest-plugin = "1.19.0"
 # PMD holds the copy-paste detector (CPD).
 pmd = "7.29.0"
+# The MIT build of PlantUML and the Alloy Analyzer, against which the models library compiles. A repository that uses
+# the library declares both itself, so that it chooses their versions.
+plantuml = "1.2026.10"
+alloy = "6.2.0"
+slf4j = "2.0.20"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -38,6 +43,9 @@ pitest = { module = "org.pitest:pitest", version.ref = "pitest-tool" }
 pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5" }
 pmd-cli = { module = "net.sourceforge.pmd:pmd-cli", version.ref = "pmd" }
 pmd-kotlin = { module = "net.sourceforge.pmd:pmd-kotlin", version.ref = "pmd" }
+plantuml-mit = { module = "net.sourceforge.plantuml:plantuml-mit", version.ref = "plantuml" }
+alloy-core = { module = "org.alloytools:org.alloytools.alloy.core", version.ref = "alloy" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 
 [plugins]
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
