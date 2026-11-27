@@ -19,9 +19,11 @@ class KotlinLanguage : LanguageAdapter {
             strings =
                 listOf(
                     StringForm("`", escapes = false, literal = false),
-                    StringForm("\"\"\"", escapes = false, multiLine = true),
-                    StringForm("\""),
+                    StringForm("\"\"\"", escapes = false, multiLine = true, interpolation = KOTLIN_INTERPOLATION),
+                    StringForm("\"", interpolation = KOTLIN_INTERPOLATION),
                     StringForm("'")
                 )
         )
 }
+
+private val KOTLIN_INTERPOLATION = "\${" to "}"

@@ -4,7 +4,10 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.StringForm
 import de.seuhd.codeslop.cli.lang.Syntax
 
-/** Lua: `--` line comments, `--[[ ]]` block comments, and tests in `*_spec.lua` or `*_test.lua` files. */
+/**
+ * Lua: `--` line comments, block comments and strings in long brackets of any level, such as `--[==[ ]==]`, and tests
+ * in `*_spec.lua` or `*_test.lua` files.
+ */
 class LuaLanguage : LanguageAdapter {
     override val id = "lua"
     override val names = listOf("Lua")
@@ -14,13 +17,9 @@ class LuaLanguage : LanguageAdapter {
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("--"),
-            blockComment = "--[[" to "]]",
+            blockComment = null,
             nestedBlockComments = false,
-            strings =
-                listOf(
-                    StringForm("[[", "]]", escapes = false, multiLine = true),
-                    StringForm("\""),
-                    StringForm("'")
-                )
+            strings = listOf(StringForm("\""), StringForm("'")),
+            longBrackets = true
         )
 }

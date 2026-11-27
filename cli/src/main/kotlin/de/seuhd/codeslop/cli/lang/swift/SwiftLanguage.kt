@@ -19,9 +19,11 @@ class SwiftLanguage : LanguageAdapter {
             strings =
                 listOf(
                     StringForm("#\"\"\"", "\"\"\"#", escapes = false, multiLine = true),
-                    StringForm("\"\"\"", multiLine = true),
+                    StringForm("\"\"\"", multiLine = true, interpolation = SWIFT_INTERPOLATION),
                     StringForm("#\"", "\"#", escapes = false),
-                    StringForm("\"")
+                    StringForm("\"", interpolation = SWIFT_INTERPOLATION)
                 )
         )
 }
+
+private val SWIFT_INTERPOLATION = "\\(" to ")"

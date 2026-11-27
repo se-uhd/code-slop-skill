@@ -34,16 +34,10 @@ class CommentExtractor(
         raw: String,
         file: SourceFile
     ): CommentGroup.Kind {
-        val block = (file.language.syntax as? Syntax.CLike)?.blockComment
+        val block = (file.language.syntax as? Syntax.CLike)?.blockDelimiters(raw)
         return when {
-            syntax.docMarkers.any {
-                raw.startsWith(
-                    it
-                )
-            } && raw != "/**/" && !raw.startsWith("--[[") -> CommentGroup.Kind.DOC
-
-            block != null && raw.startsWith(block.first) -> CommentGroup.Kind.BLOCK
-
+            syntax.docMarkers.any { raw.startsWith(it) } && raw != "/**/" -> CommentGroup.Kind.DOC
+            block != null -> CommentGroup.Kind.BLOCK
             else -> CommentGroup.Kind.LINE
         }
     }
@@ -53,8 +47,8 @@ class CommentExtractor(
         file: SourceFile
     ): List<String> {
         val clike = file.language.syntax as? Syntax.CLike
-        val block = clike?.blockComment
-        if (block != null && raw.startsWith(block.first)) {
+        val block = clike?.blockDelimiters(raw)
+        if (block != null) {
             val inner = raw.removePrefix(block.first).removeSuffix(block.second).removePrefix("*")
             return inner
                 .split('\n')

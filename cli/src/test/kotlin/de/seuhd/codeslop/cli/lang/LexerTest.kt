@@ -1,0 +1,69 @@
+package de.seuhd.codeslop.cli.lang
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class LexerTest {
+    private fun comments(
+        language: String,
+        text: String
+    ): List<String> {
+        val file = SourceFile("a", Languages.byId(language)!!, text)
+        return file.comments.map { file.text.substring(it.range) }
+    }
+
+    @Test
+    fun `Lua long brackets of any level delimit block comments and strings`() {
+        val text =
+            "--[==[\nA comment with ]] inside.\n]==]\nlocal s = [==[ a string with -- inside ]==]\n" +
+                "local p = [=[ pattern [[ ]=]\n-- a comment after the pattern\nlocal t = a[b[1]]\n"
+
+        assertThat(comments("lua", text))
+            .containsExactly("--[==[\nA comment with ]] inside.\n]==]", "-- a comment after the pattern")
+    }
+
+    @Test
+    fun `a TypeScript template keeps its interpolations, with comments and nested templates, apart from its text`() {
+        val text =
+            "const s = `value: \${/* inside */ 1}`;\nconst u = `\${`https://example.org`}`;\n" +
+                "const v = `a \${f(`b \${c}`)} d`; // after\n"
+
+        assertThat(comments("typescript", text)).containsExactly("/* inside */", "// after")
+    }
+
+    @Test
+    fun `a slash after a non-null assertion or a postfix increment divides, and after a negation starts a regex`() {
+        val text = "total! / n; // one\ni++ / 2; // two\nif (!/\\/\\//.test(s)) x(); // three\n"
+
+        assertThat(comments("typescript", text)).containsExactly("// one", "// two", "// three")
+    }
+
+    @Test
+    fun `a Swift interpolation holds strings of its own`() {
+        val text = "let s = \"\\(prefix ?? \"https://example.org\")\" // after\n"
+
+        assertThat(comments("swift", text)).containsExactly("// after")
+    }
+
+    @Test
+    fun `a Kotlin template holds strings of its own`() {
+        val text = "val s = \"\${map[\"https://example.org\"]}\" // after\nval t = \"\"\"\${\"//\"}\"\"\"\n"
+
+        assertThat(comments("kotlin", text)).containsExactly("// after")
+    }
+
+    @Test
+    fun `a here-string, a shift in arithmetic, and an ANSI-C string open no heredoc and hide no comment`() {
+        val text =
+            "cmd <<< \"yes\"\n# one\nmask=\$((1 << bits))\n# two\n((n <<= 1))\n# three\necho \$'it\\'s'\n# four\n"
+
+        assertThat(comments("shell", text)).containsExactly("# one", "# two", "# three", "# four")
+    }
+
+    @Test
+    fun `the body of a heredoc with a quoted or escaped delimiter is a string`() {
+        val text = "cat <<\\END\n# not a comment\nEND\ncat <<'EOF'\n# neither\nEOF\n# a comment\n"
+
+        assertThat(comments("shell", text)).containsExactly("# a comment")
+    }
+}

@@ -34,8 +34,27 @@ sealed interface Syntax {
         val nestedBlockComments: Boolean,
         val strings: List<StringForm>,
         /** Whether a `/` where an expression starts opens a regular expression literal, as in JavaScript. */
-        val regexLiterals: Boolean = false
-    ) : Syntax
+        val regexLiterals: Boolean = false,
+        /**
+         * Whether the long brackets of Lua delimit strings, `[[ ]]` or `[==[ ]==]` with any number of `=`, and block
+         * comments after a line comment marker, such as `--[=[ ]=]`.
+         */
+        val longBrackets: Boolean = false
+    ) : Syntax {
+        /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
+        fun blockDelimiters(raw: String): Pair<String, String>? {
+            val long = if (longBrackets) LONG_COMMENT.find(raw)?.groupValues?.get(1) else null
+            return when {
+                blockComment != null && raw.startsWith(blockComment.first) -> blockComment
+                long != null -> "--[$long[" to "]$long]"
+                else -> null
+            }
+        }
+
+        private companion object {
+            val LONG_COMMENT = Regex("""^--\[(=*)\[""")
+        }
+    }
 
     data object Shell : Syntax
 }
@@ -47,7 +66,12 @@ data class StringForm(
     val escapes: Boolean = true,
     val multiLine: Boolean = false,
     /** Whether the form is a string literal. A quoted identifier, such as a name in backticks, is none. */
-    val literal: Boolean = true
+    val literal: Boolean = true,
+    /**
+     * The opening marker and the closing bracket of an interpolation, such as `${` and `}`, whose code can hold
+     * strings and comments of its own. The literal includes the interpolation, as before.
+     */
+    val interpolation: Pair<String, String>? = null
 )
 
 /** The registry of the language adapters. */
