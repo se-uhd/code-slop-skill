@@ -556,9 +556,12 @@ Escape hatch: `code-slop: allow I1c <reason>`
 
 ### I2: The test checks calls, call counts, or call order where the outcome is observable
 
-The test verifies the number or the order of calls on a double while the outcome is observable.
+The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did
+not happen checks an outcome, and a count of one is the plain verification, so neither is a finding.
 
-Why: A refactoring that keeps the behavior, such as a batched call, fails the test.
+Why: A refactoring that keeps the behavior, such as a batched call, fails the test. Whether the outcome is observable
+needs judgment, so a repository keeps the findings in its baseline or only reports them, and the escape hatch names an
+interaction that is the requirement.
 
 Fix: Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be
 sent once or a lock order that a decision record requires, and say so in the escape hatch.

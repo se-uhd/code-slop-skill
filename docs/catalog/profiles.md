@@ -46,6 +46,7 @@ Good:
 
 ```go
 require.Equal(t, []Order{order}, store.Orders())
+store.AssertNumberOfCalls(t, "Delete", 0)
 ```
 
 ### T3
@@ -632,13 +633,16 @@ Bad:
 
 ```kotlin
 verify(repository, times(2)).save(any())
-verifyNoMoreInteractions(repository)
+inOrder(lock, repository)
 ```
 
 Good:
 
 ```kotlin
 assertThat(repository.findAll()).containsExactly(order)
+verify(repository, never()).delete(any())
+verify(repository, times(0)).delete(any())
+verifyNoInteractions(mailer)
 ```
 
 ### N4
@@ -665,13 +669,18 @@ Bad:
 
 ```kotlin
 verify(exactly = 2) { repository.save(any()) }
-confirmVerified(repository)
+verifyOrder {
+    lock.acquire()
+    repository.save(any())
+}
 ```
 
 Good:
 
 ```kotlin
 assertThat(repository.findAll()).containsExactly(order)
+verify(exactly = 0) { repository.delete(any()) }
+confirmVerified(mailer)
 ```
 
 ## kotlin/spring-boot-test: Spring Boot Test
@@ -1103,6 +1112,7 @@ Good:
 
 ```typescript
 expect(store.orders()).toEqual([order])
+expect(remove).toHaveBeenCalledTimes(0)
 ```
 
 ### T3
@@ -1582,6 +1592,7 @@ Good:
 
 ```typescript
 expect(store.orders()).toEqual([order])
+expect(remove).toHaveBeenCalledTimes(0)
 ```
 
 ### T3

@@ -79,6 +79,7 @@ expect(save).toHaveBeenCalledTimes(2)
 '''
 good = '''
 expect(store.orders()).toEqual([order])
+expect(remove).toHaveBeenCalledTimes(0)
 '''
 
 [[rule]]
