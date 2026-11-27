@@ -1,13 +1,13 @@
-# Mutation testing with PIT over every class at the bar of gradle.properties (ADR 011), in six parallel jobs. The last
-# job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing from a
-# list runs twice instead of not at all.
+# Mutation testing with PIT over every class with the thresholds of gradle.properties (ADR 011), in six parallel jobs.
+# The last job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing
+# from a list runs twice instead of not at all.
 #
 # - Each night, and on a manual run, every job runs PIT in full on main and keeps the results as the history of PIT in
 #   the cache, under a key over the settings of PIT and the toolchain.
 # - The build of a pull request or of a push (build.yml) runs PIT incrementally from the newest history: PIT analyzes
-#   again only the mutants whose class or covering tests changed, the whole job holds the bar, and the mutants of the
-#   files that changed since the base hold it on their own (pitestChanged). Without a history that matches, or without
-#   a known base, the job runs in full. It never skips.
+#   again only the mutants whose class or covering tests changed, the whole job meets the thresholds, and the mutants of
+#   the files that changed since the base meet them on their own (pitestChanged). Without a history that matches, or
+#   without a known base, the job runs in full. It never skips.
 # - The release (release.yml) runs every job in full, without a history, and publishes only when all of them pass.
 name: pitest
 

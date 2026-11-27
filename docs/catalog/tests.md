@@ -84,7 +84,7 @@ Why: Deleting the production code that the test names leaves the test green, bec
 Fix: Trace the asserted value back to its source. Assert a value that only the code under test can produce, or delete
 the test.
 
-Escape hatch: `code-slop: allow T1 <reason>`
+Exemption: `code-slop: allow T1 <reason>`
 
 ### T1b: The test sets a configuration value of the unit under test
 
@@ -97,7 +97,7 @@ three hits, and no false positive.
 Fix: Test the default of the production code, or inject a clock or a configuration through the public interface and
 assert the behavior that depends on it.
 
-Escape hatch: `code-slop: allow T1b <reason>`
+Exemption: `code-slop: allow T1b <reason>`
 
 - Not in `kotlin`: A Kotlin unit receives its settings through its constructor, so a test that sets one passes it in
   plain sight, and the review judges it.
@@ -116,7 +116,7 @@ Why: A bug in the logic appears on both sides of the comparison, so the test pas
 
 Fix: Write the expected value as a literal that a person derived from the requirement.
 
-Escape hatch: `code-slop: allow T2 <reason>`
+Exemption: `code-slop: allow T2 <reason>`
 
 References:
 
@@ -134,7 +134,7 @@ passed. Mutation testing cannot see the case when the constant is inlined or an 
 Fix: Write the boundary as a literal in the test. Accept the reference only where the test checks that the constant is
 the single source, such as a test that a published definition shows it.
 
-Escape hatch: `code-slop: allow T2b <reason>`
+Exemption: `code-slop: allow T2b <reason>`
 
 - Not in `go`: A test of a package sees its constants without a qualifier, so a reference cannot be told from a local
   value, and the review judges it.
@@ -154,7 +154,7 @@ Why: Such a test passes whatever the code does, and it counts toward the coverag
 Fix: Assert the result of the code under test against an independent value. Before a loop with assertions, assert that
 the collection is not empty.
 
-Escape hatch: `code-slop: allow T3 <reason>`
+Exemption: `code-slop: allow T3 <reason>`
 
 References:
 
@@ -177,7 +177,7 @@ Why: A review found two tests of an API definition that passed for a missing def
 
 Fix: Assert the status of every request whose response the test reads, in the helper that loads it.
 
-Escape hatch: `code-slop: allow T3b <reason>`
+Exemption: `code-slop: allow T3b <reason>`
 
 ### T3c: The test logs instead of failing
 
@@ -187,7 +187,7 @@ Why: A review deleted the code that such a test names, and the package still pas
 
 Fix: Turn the log line into a failure, or delete the test when it is a probe that documents behavior.
 
-Escape hatch: `code-slop: allow T3c <reason>`
+Exemption: `code-slop: allow T3c <reason>`
 
 - Not in `kotlin`: A test fails by an exception, so a test that only logs has no assertion, which T3 covers in a review.
 - Not in `shell`: A test that only echoes has no check, which T3 covers through an unread run.
@@ -206,7 +206,7 @@ Fix: Assert the condition itself first, then assert the value.
 Detection: heuristic. Whether the condition reads a value of the code under test depends on the flow of the data, so a
 scanner can only report candidates. No detector reports them yet.
 
-Escape hatch: `code-slop: allow T3d <reason>`
+Exemption: `code-slop: allow T3d <reason>`
 
 ### T4: A change detector
 
@@ -216,7 +216,7 @@ Why: The test fails on every intended change and on no bug.
 
 Fix: Test the behavior that depends on the constant, or delete the test.
 
-Escape hatch: `code-slop: allow T4 <reason>`
+Exemption: `code-slop: allow T4 <reason>`
 
 ### T5: The test verifies an interaction that the test itself performed
 
@@ -226,7 +226,7 @@ Why: The verification holds whatever the code under test does.
 
 Fix: Verify an interaction that only the code under test performs, or assert the outcome.
 
-Escape hatch: `code-slop: allow T5 <reason>`
+Exemption: `code-slop: allow T5 <reason>`
 
 References:
 
@@ -241,7 +241,7 @@ Why: The test checks the stub, not the unit.
 
 Fix: Test the real unit, and replace only its collaborators.
 
-Escape hatch: `code-slop: allow T6 <reason>`
+Exemption: `code-slop: allow T6 <reason>`
 
 ### T6b: The harness drives a copy of the production sequence
 
@@ -251,7 +251,7 @@ Why: Deleting a step from the production code passes, because the test runs its 
 
 Fix: Drive the production code through its public interface. Mutation testing confirms the gap.
 
-Escape hatch: `code-slop: allow T6b <reason>`
+Exemption: `code-slop: allow T6b <reason>`
 
 ### T6c: The tests exercise a copy of a production function
 
@@ -263,7 +263,7 @@ Why: A change to the real function passes. A review found such a copy of a helpe
 Fix: Name the production function in a comment "code-slop: follows <path>#<function>" with the hash of its source. The
 scan then fails when the function changes, until someone reviews the copy and records the new hash.
 
-Escape hatch: `code-slop: allow T6c <reason>`
+Exemption: `code-slop: allow T6c <reason>`
 
 ### T7: The test rewrites its own expected output
 
@@ -273,7 +273,7 @@ Why: Every change of the output passes.
 
 Fix: Write the expected output only through an explicit command that a person runs, and fail the test on a difference.
 
-Escape hatch: `code-slop: allow T7 <reason>`
+Exemption: `code-slop: allow T7 <reason>`
 
 ### T8: A race keeps the guard under test from running
 
@@ -283,7 +283,7 @@ Why: Deleting the guard passed 30 of 30 runs in a review.
 
 Fix: Wait for an observable event, such as the first request, before the test changes the state.
 
-Escape hatch: `code-slop: allow T8 <reason>`
+Exemption: `code-slop: allow T8 <reason>`
 
 ### T9: A test double discards the data that a rule needs
 
@@ -293,7 +293,7 @@ Why: A rule such as "never log the raw reply" cannot be tested through such a do
 
 Fix: Use a double that records every argument, and assert on the recorded data.
 
-Escape hatch: `code-slop: allow T9 <reason>`
+Exemption: `code-slop: allow T9 <reason>`
 
 ### T10: A fixture cannot produce the failing case
 
@@ -304,7 +304,7 @@ Why: The check for exactly-once delivery cannot fail when nothing is ever sent t
 
 Fix: Extend the fixture so that it produces the failing case, and assert that the check catches it.
 
-Escape hatch: `code-slop: allow T10 <reason>`
+Exemption: `code-slop: allow T10 <reason>`
 
 ### T11: A check whose status the runner ignores
 
@@ -315,7 +315,7 @@ Why: The check never fails the test. In a review, an injected option passed all 
 
 Fix: Put the check on a line of its own, in a form whose failure ends the test.
 
-Escape hatch: `code-slop: allow T11 <reason>`
+Exemption: `code-slop: allow T11 <reason>`
 
 - Not in `go`: Go has no command lists whose status the runner ignores.
 - Not in `kotlin`: Kotlin has no command lists whose status the runner ignores.
@@ -330,7 +330,7 @@ Why: The failed assertion never reaches the runner.
 
 Fix: Record the arguments in the double and assert them after the call, in the test.
 
-Escape hatch: `code-slop: allow T12 <reason>`
+Exemption: `code-slop: allow T12 <reason>`
 
 ## N: Tests that never run or pass vacuously
 
@@ -343,7 +343,7 @@ Why: The test looks complete and never runs.
 
 Fix: Give the test the form that the runner requires.
 
-Escape hatch: `code-slop: allow N1 <reason>`
+Exemption: `code-slop: allow N1 <reason>`
 
 - Not in `go`: go test reports a test function with the wrong form under N2.
 - Not in `kotlin/assertj`: AssertJ runs no tests, so the form of a test is a matter of the runner.
@@ -364,7 +364,7 @@ Why: The test never runs. Some runners report it, and others pass without it.
 
 Fix: Rename or move the test so that the runner finds it.
 
-Escape hatch: `code-slop: allow N2 <reason>`
+Exemption: `code-slop: allow N2 <reason>`
 
 - Not in `kotlin`: The runners find a test by its annotation, and the build decides which source sets run, which a
   review checks.
@@ -381,7 +381,7 @@ Why: The test ends before the assertion fails.
 
 Fix: Await the assertion.
 
-Escape hatch: `code-slop: allow N3 <reason>`
+Exemption: `code-slop: allow N3 <reason>`
 
 - Not in `go`: The assertions of the testing package are synchronous.
 - Not in `kotlin`: The assertions of the profiles are synchronous, and coroutine tests run in runTest.
@@ -396,7 +396,7 @@ Why: The builder alone checks nothing.
 
 Fix: Add the check, such as an equality.
 
-Escape hatch: `code-slop: allow N4 <reason>`
+Exemption: `code-slop: allow N4 <reason>`
 
 - Not in `go`: The testing package has no assertion builders.
 - Not in `kotlin/junit5`: A JUnit assertion checks when it is called, so it has no builder that needs a final call.
@@ -417,7 +417,7 @@ Why: The test turns into a silent gap.
 
 Fix: Fix the test or delete it. A justified skip names its reason and an issue.
 
-Escape hatch: `code-slop: allow N5 <reason>`
+Exemption: `code-slop: allow N5 <reason>`
 
 References:
 
@@ -438,7 +438,7 @@ Why: Every other test of the file or the run stops running.
 
 Fix: Remove the mark before the commit, and let the pipeline refuse it.
 
-Escape hatch: `code-slop: allow N6 <reason>`
+Exemption: `code-slop: allow N6 <reason>`
 
 - Not in `go`: go test has no mark that runs one test alone in the source.
 - Not in `kotlin`: JUnit has no mark that runs one test alone.
@@ -455,7 +455,7 @@ Fix: Record the value in the callback and assert it after the call, or assert th
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow N7 <reason>`
+Exemption: `code-slop: allow N7 <reason>`
 
 ### N8: A swallowed failure
 
@@ -465,7 +465,7 @@ Why: A failed assertion inside the block passes.
 
 Fix: Catch only the error that the code throws, or use the assertion for an expected error.
 
-Escape hatch: `code-slop: allow N8 <reason>`
+Exemption: `code-slop: allow N8 <reason>`
 
 - Not in `go`: A failed test stops its goroutine through runtime.Goexit, which recover does not catch.
 - Not in `shell`: A check that || true swallows is a case of T11, which the review judges beyond the && form.
@@ -481,7 +481,7 @@ Why: The test passes for the wrong failure, such as a missing dependency.
 
 Fix: Expect the exact error type, and assert its message or code where it is a contract.
 
-Escape hatch: `code-slop: allow N9 <reason>`
+Exemption: `code-slop: allow N9 <reason>`
 
 - Not in `go`: The testing package has no expected errors. go/testify covers its error assertions.
 - Not in `kotlin/mockito`: Mockito does not expect failures. The assertions of the runner and of AssertJ do.
@@ -503,7 +503,7 @@ Fix: Move the setup out of the block, so that only the statement under test is i
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow N10 <reason>`
+Exemption: `code-slop: allow N10 <reason>`
 
 ### N11: A weak assertion where the exact value is known
 
@@ -513,7 +513,7 @@ Why: A wrong value passes.
 
 Fix: Assert the exact value.
 
-Escape hatch: `code-slop: allow N11 <reason>`
+Exemption: `code-slop: allow N11 <reason>`
 
 ## I: Tests coupled to implementation details
 
@@ -521,13 +521,13 @@ Escape hatch: `code-slop: allow N11 <reason>`
 
 An assertion compares a text of several words that the production code also spells out, such as an error message.
 
-Why: The two copies drift apart. A wording change fails the test, and a contract text has no single source. Reviews
-counted 94 such assertions in one repository and 201 test lines in another.
+Why: A change of the wording fails the test, because the test holds a second copy of the text, and a contract text has
+no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.
 
 Fix: Assert what the text means, such as an error code. A contract text that a document defines keeps an independent
-spelling on purpose, and the escape hatch names the document.
+spelling on purpose, and the exemption comment names the document.
 
-Escape hatch: `code-slop: allow I1 <the document that defines the text>`
+Exemption: `code-slop: allow I1 <the document that defines the text>`
 
 ### I1b: The test compares incidental prose
 
@@ -537,7 +537,7 @@ Why: A rewording breaks the test while the behavior stays the same.
 
 Fix: Assert the part that the behavior defines, such as a value or an identifier, and leave the wording to a review.
 
-Escape hatch: `code-slop: allow I1b <reason>`
+Exemption: `code-slop: allow I1b <reason>`
 
 ### I1c: The test compares an error by its text instead of its identity
 
@@ -547,7 +547,7 @@ Why: Wrapping the error so that its identity is lost keeps the message, and the 
 
 Fix: Compare the identity of the error.
 
-Escape hatch: `code-slop: allow I1c <reason>`
+Exemption: `code-slop: allow I1c <reason>`
 
 - Not in `kotlin`: Exceptions are compared by their type, and N9 covers a type that is too broad.
 - Not in `shell`: Shell has no error values.
@@ -560,13 +560,13 @@ The test verifies the number or the order of calls on a double while the outcome
 not happen checks an outcome, and a count of one is the plain verification, so neither is a finding.
 
 Why: A refactoring that keeps the behavior, such as a batched call, fails the test. Whether the outcome is observable
-needs judgment, so a repository keeps the findings in its baseline or only reports them, and the escape hatch names an
-interaction that is the requirement.
+needs judgment, so a repository keeps the findings in its baseline or only reports them, and an exemption comment names
+an interaction that is the requirement.
 
 Fix: Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be
-sent once or a lock order that a decision record requires, and say so in the escape hatch.
+sent once or a lock order that a decision record requires, and say so in the exemption comment.
 
-Escape hatch: `code-slop: allow I2 <reason>`
+Exemption: `code-slop: allow I2 <reason>`
 
 References:
 
@@ -594,7 +594,7 @@ Why: A refactoring of the internals fails the test while the behavior stays the 
 
 Fix: Test through the public interface.
 
-Escape hatch: `code-slop: allow I3 <reason>`
+Exemption: `code-slop: allow I3 <reason>`
 
 References:
 
@@ -618,7 +618,7 @@ Why: A change of the format fails the test while the behavior stays the same.
 
 Fix: Parse the output and assert its content, and select elements by their role or label.
 
-Escape hatch: `code-slop: allow I4 <reason>`
+Exemption: `code-slop: allow I4 <reason>`
 
 ### I4b: The test decides on a log level by searching the console text
 
@@ -628,7 +628,7 @@ Why: The test breaks when another line contains the word, or when the log patter
 
 Fix: Capture the log events in memory and assert their level and fields.
 
-Escape hatch: `code-slop: allow I4b <reason>`
+Exemption: `code-slop: allow I4b <reason>`
 
 - Not in `go`: A test captures log output through a handler that it passes in, so a search of the console text is rare
   and the review judges it.
@@ -650,7 +650,7 @@ Why: Renaming the identifier keeps the output and fails the test.
 
 Fix: Assert what the rendered output shows.
 
-Escape hatch: `code-slop: allow I4c <reason>`
+Exemption: `code-slop: allow I4c <reason>`
 
 ### I5: The test waits a fixed time
 
@@ -660,7 +660,7 @@ Why: The test is slow when the time is long and flaky when it is short.
 
 Fix: Wait for the event with a deadline, or inject a clock that the test advances.
 
-Escape hatch: `code-slop: allow I5 <reason>`
+Exemption: `code-slop: allow I5 <reason>`
 
 References:
 
@@ -675,7 +675,7 @@ tests, are no case of this rule.
 
 Fix: Test the behavior, or turn the search into a declared rule check with its own decision record.
 
-Escape hatch: `code-slop: allow I6 <reason>`
+Exemption: `code-slop: allow I6 <reason>`
 
 References:
 
@@ -698,7 +698,7 @@ Fix: Compare the values.
 Detection: judgment. A string form is the contract where a test checks a rendering, so whether a comparison of string
 forms is sensitive needs a review.
 
-Escape hatch: `code-slop: allow I7 <reason>`
+Exemption: `code-slop: allow I7 <reason>`
 
 References:
 
@@ -715,7 +715,7 @@ Fix: Assert the behavior, and leave the log to a review.
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow I8 <reason>`
+Exemption: `code-slop: allow I8 <reason>`
 
 ### I9: A large snapshot that nobody reads
 
@@ -728,7 +728,7 @@ Fix: Assert the parts that the behavior defines.
 Detection: heuristic. A limit of the size finds a large snapshot, but whether anybody reads it needs a review, so the
 detectors report candidates.
 
-Escape hatch: `code-slop: allow I9 <reason>`
+Exemption: `code-slop: allow I9 <reason>`
 
 ### I10: A double where a real value or a fake fits
 
@@ -741,7 +741,7 @@ Fix: Use the real value, a fake that the project maintains, or the real dependen
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow I10 <reason>`
+Exemption: `code-slop: allow I10 <reason>`
 
 References:
 
@@ -758,7 +758,7 @@ Fix: Inject the dependency through the public interface instead.
 
 Detection: judgment. The cases are in the production code, which the scanner of the tests does not read.
 
-Escape hatch: `code-slop: allow I11 <reason>`
+Exemption: `code-slop: allow I11 <reason>`
 
 ### I12: A double that reads arguments by position
 
@@ -768,7 +768,7 @@ Why: Reordering the flags fails many tests while the behavior stays the same.
 
 Fix: Parse the arguments by name in a shared fake.
 
-Escape hatch: `code-slop: allow I12 <reason>`
+Exemption: `code-slop: allow I12 <reason>`
 
 ### I13: Nothing changed, proven only by the absence of a log line
 
@@ -778,7 +778,7 @@ Why: A rewording of the log passes the test while the state changes.
 
 Fix: Assert the state.
 
-Escape hatch: `code-slop: allow I13 <reason>`
+Exemption: `code-slop: allow I13 <reason>`
 
 ## F: Flaky tests
 
@@ -790,7 +790,7 @@ Why: A slower machine fails the test, and a faster one wastes the time.
 
 Fix: Wait for an observable event, or prove the absence with a later event.
 
-Escape hatch: `code-slop: allow F1 <reason>`
+Exemption: `code-slop: allow F1 <reason>`
 
 References:
 
@@ -804,7 +804,7 @@ Why: The test fails at midnight, in another time zone, or on another machine.
 
 Fix: Inject a fixed clock, time zone, and locale.
 
-Escape hatch: `code-slop: allow F2 <reason>`
+Exemption: `code-slop: allow F2 <reason>`
 
 ### F3: Randomness without a seed
 
@@ -816,7 +816,7 @@ Fix: Fix the seed, and print it on a failure.
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow F3 <reason>`
+Exemption: `code-slop: allow F3 <reason>`
 
 ### F4: Order dependence between tests
 
@@ -828,7 +828,7 @@ Fix: Give each test its own state, and reset shared resources before each test.
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow F4 <reason>`
+Exemption: `code-slop: allow F4 <reason>`
 
 ### F5: An external resource
 
@@ -840,7 +840,7 @@ Fix: Bring the resource into the repository or a container that the test starts.
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow F5 <reason>`
+Exemption: `code-slop: allow F5 <reason>`
 
 References:
 
@@ -854,7 +854,7 @@ Why: A flaky test stays flaky and green.
 
 Fix: Remove the retry, or fail the run on a test that passed only on a retry, and fix the cause of the flakiness.
 
-Escape hatch: `code-slop: allow F6 <reason>`
+Exemption: `code-slop: allow F6 <reason>`
 
 - Not in `go`: go test does not retry a failed test.
 - Not in `kotlin/assertj`: AssertJ runs no tests, so it retries none.
@@ -876,7 +876,7 @@ Fix: Give each test its own state, or run the tests that share it one after anot
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow F7 <reason>`
+Exemption: `code-slop: allow F7 <reason>`
 
 ## D: Design of tests
 
@@ -888,7 +888,7 @@ Why: The logic of the test can have the same bug as the code. This rule is relat
 
 Fix: Write straight-line tests with literal expected values.
 
-Escape hatch: `code-slop: allow D1 <reason>`
+Exemption: `code-slop: allow D1 <reason>`
 
 References:
 
@@ -904,7 +904,7 @@ Why: A failure does not tell which behavior broke.
 
 Fix: Split the test into one test per behavior.
 
-Escape hatch: `code-slop: allow D2 <reason>`
+Exemption: `code-slop: allow D2 <reason>`
 
 References:
 
@@ -921,7 +921,7 @@ Fix: Rename the test, or assert what the name says.
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow D3 <reason>`
+Exemption: `code-slop: allow D3 <reason>`
 
 ### D4: Duplicated tests
 
@@ -934,7 +934,7 @@ Fix: Merge the tests into one parameterized test.
 Detection: judgment. Equal bodies are spread over the files of a suite, and the scanner checks one file at a time. A
 detector of copied code in the build finds them across files.
 
-Escape hatch: `code-slop: allow D4 <reason>`
+Exemption: `code-slop: allow D4 <reason>`
 
 ### D5: A test of the language or the framework
 
@@ -945,7 +945,7 @@ Why: The test costs time and finds no bug of the project.
 
 Fix: Delete the test, or test the behavior of the project that uses the feature.
 
-Escape hatch: `code-slop: allow D5 <reason>`
+Exemption: `code-slop: allow D5 <reason>`
 
 ### D6: A test that executes code without checking its result
 
@@ -955,7 +955,7 @@ Why: Mutation testing shows such a test as one that kills no mutant.
 
 Fix: Assert the result, or delete the test.
 
-Escape hatch: `code-slop: allow D6 <reason>`
+Exemption: `code-slop: allow D6 <reason>`
 
 ## A: Changes that weaken tests
 
@@ -970,18 +970,18 @@ Fix: Name the requirement that defines the new value, or restore the old one.
 
 Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
-Escape hatch: `code-slop: allow A1 <reason>`
+Exemption: `code-slop: allow A1 <reason>`
 
 ### A2: A change that weakens a test
 
-A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an escape hatch or a
+A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an exemption or a
 baseline entry.
 
 Why: The test checks less after the change, and the diff hides it among other edits.
 
 Fix: Restore the check, or justify the change in the review.
 
-Escape hatch: `code-slop: allow A2 <reason>`
+Exemption: `code-slop: allow A2 <reason>`
 
 ### A3: Comments that narrate the steps of a test
 
@@ -991,7 +991,7 @@ Why: The comments add text and no information.
 
 Fix: Delete the comments, and name the steps by helper functions where the test is long.
 
-Escape hatch: `code-slop: allow A3 <reason>`
+Exemption: `code-slop: allow A3 <reason>`
 
 ## G: Gaps
 
@@ -1004,7 +1004,7 @@ Why: Changing the derivation passes every test while the stored data breaks.
 
 Fix: Add a test that pins the derived value for a fixed input.
 
-Escape hatch: `code-slop: allow G1 <reason>`
+Exemption: `code-slop: allow G1 <reason>`
 
 ## P: Patterns behind custom annotations
 
@@ -1017,7 +1017,7 @@ Why: Without the check, a new endpoint is open by mistake, or an open endpoint r
 
 Fix: Add the annotation and the architecture test.
 
-Escape hatch: `code-slop: allow P1 <reason>`
+Exemption: `code-slop: allow P1 <reason>`
 
 ### P2: Documented statuses that no test exercises
 
@@ -1028,4 +1028,4 @@ client.
 
 Fix: Keep each documented status in one place, such as a response annotation, and test each one.
 
-Escape hatch: `code-slop: allow P2 <reason>`
+Exemption: `code-slop: allow P2 <reason>`

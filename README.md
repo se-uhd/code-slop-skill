@@ -89,9 +89,9 @@ mise install
 gradle build
 ```
 
-`gradle build` compiles with warnings as errors, runs ktlint, detekt, the tests, the coverage gate, CPD, the test
-scanner over the own tests, the check of the catalog, and TLC on the model of the Stop hook. CI also runs PIT, the
-checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the conventions, and
+`gradle build` compiles with warnings as errors, runs ktlint, detekt, the tests, the check of the coverage minimums,
+CPD, the test scanner over the own tests, the check of the catalog, and TLC on the model of the Stop hook. CI also runs
+PIT, the checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the conventions, and
 [docs/design.md](docs/design.md) the design.
 
 ## Versioning

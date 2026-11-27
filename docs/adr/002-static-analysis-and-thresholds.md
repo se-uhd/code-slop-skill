@@ -40,5 +40,5 @@ The second option, because a threshold without a measurement on this code cannot
 ## Consequences
 
 * Code that the default rules of detekt reject, such as a class with more than 11 functions, is split.
-* The coverage gate, the mutation thresholds, and the limit of the duplicate check follow from measurements that this
-  ADR records once the code exists.
+* The coverage minimums, the mutation thresholds, and the limit of the duplicate check follow from measurements that
+  this ADR records once the code exists.

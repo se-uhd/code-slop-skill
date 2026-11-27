@@ -92,8 +92,8 @@ tasks.named<JacocoReport>("jacocoTestReport") {
     }
 }
 
-// ADR-007 the coverage gate with the minimums of gradle.properties
-val coverageGate =
+// ADR-007 the check of the coverage minimums of gradle.properties
+val coverageCheck =
     tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         dependsOn(tasks.named("test"))
         val lines =
@@ -132,7 +132,7 @@ val coverageGate =
             }
         }
     }
-tasks.named("check") { dependsOn(coverageGate) }
+tasks.named("check") { dependsOn(coverageCheck) }
 
 // ADR-001 reproducible jars, so that a build of a commit has the checksum of its release
 tasks.withType<AbstractArchiveTask>().configureEach {

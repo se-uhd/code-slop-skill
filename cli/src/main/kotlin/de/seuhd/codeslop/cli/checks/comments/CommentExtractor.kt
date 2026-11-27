@@ -1,16 +1,16 @@
 package de.seuhd.codeslop.cli.checks.comments
 
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. A line
- * that holds only a valid escape hatch of [escapeHatch] is no comment text.
+ * that holds only a valid exemption comment, as [exemptionComment] parses it, is no comment text.
  */
 class CommentExtractor(
     private val syntax: CommentSyntax,
-    private val escapeHatch: EscapeHatch
+    private val exemptionComment: ExemptionComment
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
         val bodies = syntax.functionKeyword?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
@@ -29,15 +29,15 @@ class CommentExtractor(
                     lines = lines,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
-                    escapes = lines.map(::escapes)
+                    exemptions = lines.map(::exempt)
                 )
             }
         return merge(single).map { lead(it, file, bodies) }
     }
 
-    /** Whether [line] is an escape hatch or a follows marker and nothing else, which the rules leave out. */
-    private fun escapes(line: String): Boolean =
-        escapeHatch.parse(line).let { it != null && it !is EscapeHatch.Invalid && it.prefix.isBlank() }
+    /** Whether [line] holds an exemption comment or a follows marker and nothing else, which the rules leave out. */
+    private fun exempt(line: String): Boolean =
+        exemptionComment.parse(line).let { it != null && it !is ExemptionComment.Invalid && it.prefix.isBlank() }
 
     private fun kind(
         raw: String,
@@ -85,7 +85,7 @@ class CommentExtractor(
                         endLine = comment.endLine,
                         lines = last.lines + comment.lines,
                         directives = last.directives + comment.directives,
-                        escapes = last.escapes + comment.escapes
+                        exemptions = last.exemptions + comment.exemptions
                     )
             } else {
                 groups += comment

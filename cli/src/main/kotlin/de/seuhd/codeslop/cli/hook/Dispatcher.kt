@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.BaselineGuard
-import de.seuhd.codeslop.cli.tests.HatchExample
+import de.seuhd.codeslop.cli.tests.ExemptionExample
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
@@ -113,7 +113,7 @@ class Dispatcher(
             } else {
                 CheckResult()
             }
-        val allow = HatchExample(config).directive()
+        val allow = ExemptionExample(config).directive()
         return CheckResult(notes = notes) +
             message.withAdvice("Rewrite the message with git commit --amend before the commit leaves this clone.") +
             tests.withAdvice("Fix the tests and amend the commit, or allow a justified case: $allow.") +

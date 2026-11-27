@@ -61,7 +61,7 @@ class Junit5TestReturnsValue : Detector {
     }
 }
 
-/** N5: a disabled test without a reason of at least two words, as an escape hatch needs. */
+/** N5: a disabled test without a reason of at least two words, as an exemption comment needs. */
 class Junit5DisabledWithoutReason : Detector {
     override val rule = "N5"
     override val profile = PROFILE

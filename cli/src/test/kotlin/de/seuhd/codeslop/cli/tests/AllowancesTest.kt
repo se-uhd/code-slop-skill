@@ -1,6 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
@@ -10,7 +10,7 @@ class AllowancesTest {
     private fun allowances(text: String) =
         Allowances(
             SourceFile("src/test/kotlin/ATest.kt", Languages.byId("kotlin")!!, text),
-            EscapeHatch(emptyList(), setOf("I5", "T3"))
+            ExemptionComment(emptyList(), setOf("I5", "T3"))
         )
 
     private fun Allowances.covered(

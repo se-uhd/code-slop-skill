@@ -12,7 +12,7 @@ places:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
+| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
@@ -132,10 +132,10 @@ download URL of GitHub is untested until the first release. The jars are reprodu
 release has the checksum of the release asset.
 
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
-the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
-`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation tools),
-`launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. The launcher runs
-the jar through the runner, which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a
+the configuration `code-slop.toml` to `.claude/code-slop/`, so that the root holds none of these files. `[vendor]` sets
+`skills`, `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation
+tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. The launcher
+runs the jar through the runner, which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a
 launcher needs its runner. `vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in
 `registrations` with the templates of the plugin, because `vendor` does not rewrite them. Next to the launcher and the
 runner, `vendor` writes a `.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code
@@ -166,7 +166,7 @@ and the baseline do.
 
 ## Thresholds after a merge
 
-The coverage gate and the thresholds of PIT follow the bar of Coffee Kitty and campus (ADR 011), and the limit of CPD
+The coverage minimums and the thresholds of PIT are those of Coffee Kitty and campus (ADR 011), and the limit of CPD
 is measured on the code of `main` (ADR 007). A merge measures them again and records the new values in ADR 011,
 without lowering a threshold. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
 `gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out.
@@ -245,9 +245,9 @@ the files on disk without the generated ones and says so, and a root that does n
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
-  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The escape hatch starts the text of
-  its comment line, or follows a pattern of `[escape-hatch] after`, such as `ADR-NNN `, in a repository whose comment
-  rules allow only some forms of comment. `EscapeHatch` parses it for the scanner and for `check-comments`.
+  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The exemption comment starts the text
+  of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository whose comment
+  rules allow only some forms of comment. `ExemptionComment` parses it for the scanner and for `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
@@ -315,8 +315,8 @@ tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bat
   an edit tool changes the baseline or a configuration file, or after a patch deletes or moves one, it compares with
   HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the session record
   holds from `UserPromptSubmit`, or with HEAD without a record, so that a raise through the shell or a commit in the
-  turn blocks the end of the turn. The message says that the baseline only falls, how to restore it, and the escape
-  hatch in the form of `[escape-hatch] after`.
+  turn blocks the end of the turn. The message says that the baseline only falls, how to restore it, and the exemption
+  comment in the form of `[exemptions] after`.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
   in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration

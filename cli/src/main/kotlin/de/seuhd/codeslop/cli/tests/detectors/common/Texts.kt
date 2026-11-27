@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
-/** I1: an asserted text that the production code spells out as well, so the two copies can drift apart. */
+/** I1: an asserted text that the production code spells out as well, so a change of the wording fails the test. */
 class TextSpelledTwice : Detector {
     override val rule = "I1"
     override val profile = Detector.ANY
@@ -23,8 +23,8 @@ class TextSpelledTwice : Detector {
     }
 
     private fun message(text: String) =
-        "The test spells out \"${text.take(MAX_QUOTE)}\" as the production code does, so the copies drift apart. " +
-            "Assert what the text means, or allow it with the document that defines the text."
+        "The test spells out \"${text.take(MAX_QUOTE)}\" as the production code does, so a change of the wording " +
+            "fails the test. Assert what the text means, or allow it with the document that defines the text."
 
     private companion object {
         const val MAX_QUOTE = 60

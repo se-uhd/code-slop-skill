@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
@@ -26,9 +26,9 @@ import kotlin.io.path.readText
 /**
  * Checks the comments of each code file in a language of `[comments] languages` against the rules CM1 to CM3, with the
  * comment conventions of the profile `profiles/<language>/comments`. Without files, it checks every file that Git
- * tracks or would track. A repository that names no languages has nothing to check. A line that holds only an escape
- * hatch of the test scanner is no comment text. The rules CM1 to CM3 have escapes of their own in the catalog, a tool
- * directive or a limit of the configuration, so the escape hatch exempts none of them.
+ * tracks or would track. A repository that names no languages has nothing to check. A line that holds only an
+ * exemption comment of the test scanner is no comment text. The catalog gives CM1 to CM3 exemptions of their own, a
+ * tool directive or a limit of the configuration, so an exemption comment exempts none of them.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -42,8 +42,8 @@ class CommentCheck : Check {
         request: CheckRequest,
         policy: CommentPolicy
     ): CheckResult {
-        val escapeHatch =
-            EscapeHatch.from(
+        val exemptionComment =
+            ExemptionComment.from(
                 request.config,
                 Catalog.bundled.rules
                     .map { it.id }
@@ -74,7 +74,7 @@ class CommentCheck : Check {
                 if (language == null) {
                     emptyList()
                 } else {
-                    check(SourceFile(path, language, file.readText()), rules, escapeHatch)
+                    check(SourceFile(path, language, file.readText()), rules, exemptionComment)
                 }
             }
         return CheckResult(violations)
@@ -83,9 +83,9 @@ class CommentCheck : Check {
     private fun check(
         file: SourceFile,
         rules: CommentRules,
-        escapeHatch: EscapeHatch
+        exemptionComment: ExemptionComment
     ): List<Violation> =
-        CommentExtractor(syntax(file.language.id), escapeHatch).groups(file).mapNotNull { group ->
+        CommentExtractor(syntax(file.language.id), exemptionComment).groups(file).mapNotNull { group ->
             rules.check(group)?.let { Violation(file.path, group.line, it) }
         }
 

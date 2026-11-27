@@ -3,42 +3,42 @@ package de.seuhd.codeslop.cli.check
 import de.seuhd.codeslop.cli.config.Config
 
 /**
- * The escape hatch in a comment line: `code-slop: allow <ID>[,<ID>...] <reason>` exempts the rules with these IDs on
- * its line, and `code-slop: allow-file <ID> <reason>` in the whole file (ADR 005). It needs known rule IDs and a reason
- * of at least two words. The escape hatch starts the text of the line, or, in a repository that sets
- * `[escape-hatch] after`, follows one of these patterns, so that the comment keeps a form that the comment rules allow,
+ * The exemption comments of a repository: `code-slop: allow <ID>[,<ID>...] <reason>` exempts its line from the rules
+ * with these IDs, and `code-slop: allow-file <ID> <reason>` the whole file (ADR 005). An exemption comment needs known
+ * rule IDs and a reason of at least two words. It starts the text of the line, or, in a repository that sets
+ * `[exemptions] after`, follows one of these patterns, so that the comment keeps a form that the comment rules allow,
  * such as `// ADR-024 code-slop: allow N5 <reason>`. The marker `code-slop: follows` of rule T6c takes the same place.
  */
-class EscapeHatch(
+class ExemptionComment(
     private val after: List<Regex>,
     private val knownRules: Set<String>
 ) {
     /** What a comment line holds after its [prefix], the text before `code-slop:`. */
-    sealed interface Hatch {
+    sealed interface Directive {
         val prefix: String
     }
 
-    /** A valid escape hatch of [rules], for the whole file with [file]. */
+    /** A valid exemption from [rules], for the whole file with [file]. */
     data class Allow(
         override val prefix: String,
         val file: Boolean,
         val rules: Set<String>,
         val reason: String
-    ) : Hatch
+    ) : Directive
 
     /** A marker `code-slop: follows <path>#<function>` in a valid place. */
     data class Follows(
         override val prefix: String
-    ) : Hatch
+    ) : Directive
 
-    /** An escape hatch that exempts nothing, with the [message] that says why. */
+    /** An exemption comment that exempts nothing, with the [message] that says why. */
     data class Invalid(
         override val prefix: String,
         val message: String
-    ) : Hatch
+    ) : Directive
 
-    /** The escape hatch of [line], the text of a comment line without its marker, or null when it has none. */
-    fun parse(line: String): Hatch? {
+    /** The directive of [line], the text of a comment line without its marker, or null when it has none. */
+    fun parse(line: String): Directive? {
         val at = line.indexOf(MARK)
         val match = if (at < 0) null else DIRECTIVE.matchEntire(line.substring(at).trimEnd())
         val prefix = line.substring(0, maxOf(at, 0))
@@ -50,8 +50,8 @@ class EscapeHatch(
         }
     }
 
-    /** The escape hatches of [comment], a comment with its markers, by the index of their line in the comment. */
-    fun find(comment: String): List<IndexedValue<Hatch>> =
+    /** The directives of [comment], a comment with its markers, by the index of their line in the comment. */
+    fun find(comment: String): List<IndexedValue<Directive>> =
         comment
             .split('\n')
             .withIndex()
@@ -62,9 +62,9 @@ class EscapeHatch(
 
     private fun misplaced(): String =
         if (after.isEmpty()) {
-            "The escape hatch starts the comment: code-slop: allow <ID> <reason>."
+            "An exemption comment starts its line: code-slop: allow <ID> <reason>."
         } else {
-            "The escape hatch follows a form of [escape-hatch] after in code-slop.toml, as in " +
+            "An exemption comment follows a form of [exemptions] after in code-slop.toml, as in " +
                 "'ADR-NNN code-slop: allow <ID> <reason>'."
         }
 
@@ -72,7 +72,7 @@ class EscapeHatch(
         prefix: String,
         file: Boolean,
         rest: String
-    ): Hatch {
+    ): Directive {
         val ids = IDS.find(rest)
         val rules =
             ids
@@ -90,8 +90,8 @@ class EscapeHatch(
                 .trim()
         val unknown = rules - knownRules
         return when {
-            rules.isEmpty() -> Invalid(prefix, "The escape hatch names no rule: code-slop: allow <ID> <reason>.")
-            unknown.isNotEmpty() -> Invalid(prefix, "The escape hatch names an unknown rule: $unknown.")
+            rules.isEmpty() -> Invalid(prefix, "The exemption comment names no rule: code-slop: allow <ID> <reason>.")
+            unknown.isNotEmpty() -> Invalid(prefix, "The exemption comment names an unknown rule: $unknown.")
             WORD.findAll(reason).count() < MIN_REASON_WORDS -> Invalid(prefix, NO_REASON)
             else -> Allow(prefix, file, rules, reason)
         }
@@ -100,7 +100,7 @@ class EscapeHatch(
     companion object {
         private const val MARK = "code-slop:"
         private const val MIN_REASON_WORDS = 2
-        private const val NO_REASON = "The escape hatch needs a reason: code-slop: allow <ID> <reason>."
+        private const val NO_REASON = "The exemption comment needs a reason: code-slop: allow <ID> <reason>."
         private val DIRECTIVE = Regex("""code-slop:\s*(allow-file|allow|follows)\b\s*(.*)""")
         private val IDS = Regex("""^[A-Za-z]+\d+[a-z]?(?:\s*,\s*[A-Za-z]+\d+[a-z]?)*""")
         private val FOLLOWS = Regex("""^\S+#\S""")
@@ -109,10 +109,10 @@ class EscapeHatch(
         /** The marker at the start of a comment line: `//`, `#`, `--`, the opening of a block comment, or `*`. */
         private val MARKER = Regex("""^\s*(?:/\*+|//+|\*+|#+|--+(?:\[=*\[)?|\(\*+)?\s*""")
 
-        /** The escape hatch of the repository with [config], which knows the rules [knownRules]. */
+        /** The exemption comments of the repository with [config], which knows the rules [knownRules]. */
         fun from(
             config: Config,
             knownRules: Set<String>
-        ): EscapeHatch = EscapeHatch(config.strings("escape-hatch.after").orEmpty().map(::Regex), knownRules)
+        ): ExemptionComment = ExemptionComment(config.strings("exemptions.after").orEmpty().map(::Regex), knownRules)
     }
 }

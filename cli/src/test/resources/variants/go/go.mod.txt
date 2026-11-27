@@ -1,4 +1,4 @@
-module lab
+module variant
 
 go 1.23
 

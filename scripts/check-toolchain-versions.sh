@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when a pinned toolchain or build input drifts or is not pinned (ADR 002):
+# Fails when the copies of a pinned version disagree or a toolchain or build input is not pinned (ADR 002):
 #
 #  1. The Java major of gradle/libs.versions.toml (`java`, the source of truth), mise.toml, and
 #     gradle/gradle-daemon-jvm.properties agree.

@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.tests.BaselineGuard
-import de.seuhd.codeslop.cli.tests.HatchExample
+import de.seuhd.codeslop.cli.tests.ExemptionExample
 import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Path
 
@@ -35,7 +35,7 @@ class StopHook(
         val result = if (config.hookEnabled("stop")) scan(record) + weakened else CheckResult()
         val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
         val stateFile = StopGuard.stateFile(worktrees.commonDir(root), event.sessionId)
-        val guard = StopGuard(stateFile, maxBlocks, HatchExample(config).directive())
+        val guard = StopGuard(stateFile, maxBlocks, ExemptionExample(config).directive())
         val decision = guard.decide(result.violations.map { it.toString() }, event.stopHookActive)
         if (decision is StopGuard.Decision.Allow) session.update { it.copy(touched = emptyList()) }
         val advice = weakened.notes.joinToString("") { "\n$it" }

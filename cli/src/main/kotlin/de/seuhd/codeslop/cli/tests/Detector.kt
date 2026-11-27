@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import java.util.ServiceLoader
 
 /**
- * How a finding of a detector counts. An error fails the scan unless an escape hatch or the baseline covers it. A
+ * How a finding of a detector counts. An error fails the scan unless an exemption or the baseline covers it. A
  * candidate needs judgment, so only the review skills read it.
  */
 enum class Severity { ERROR, CANDIDATE }

@@ -19,7 +19,7 @@ Accepted, amended by [ADR-009](009-snakeyaml-in-the-cli-jar.md)
 
 Four repositories each had their own hook for agents and their own checks of commit messages, Markdown files, and
 comments: coffee-kitty in Bash and Gradle, campus-coffee-consumption in Python, mattermost-plugins in Go, and pi-mail in
-Node. The copies drifted apart. The students of Coffee Kitty have mise, Java 25, Gradle 9.9, and Docker, and nothing
+Node. The copies no longer matched. The students of Coffee Kitty have mise, Java 25, Gradle 9.9, and Docker, and nothing
 else. They must not notice a new dependency, and their setup must not change.
 
 ## Considered Options

@@ -5,7 +5,7 @@ code-slop, on 2026-11-27, with the defaults and without a configuration file. Th
 `coffeekitty/server/knowledge/` and `coffeekitty/spec/`, and the clone of pi-mail leaves out `local/`. The table counts
 the errors per rule and repository after the tuning that the next sections describe. A false positive is a hit where
 the pattern of the rule is absent. A justified hit has the pattern on purpose, and the repository allows it with an
-escape hatch, a configuration, or the baseline. The time is the median of three runs of the jar on one machine (16
+exemption, a configuration, or the baseline. The time is the median of three runs of the jar on one machine (16
 cores, Apple M4 Max), with other builds running.
 
 | Repository | Commit | Test files | Time |

@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -15,7 +15,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Scans test files with the detectors of the profiles that apply to each file, applies the escape hatches and the
+ * Scans test files with the detectors of the profiles that apply to each file, applies the exemptions and the
  * baseline, and splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, the findings of
  * the heuristic rules that it only reports.
  */
@@ -30,7 +30,7 @@ class Scanner(
     files: List<String>? = null
 ) {
     private val testFiles = TestFiles(config, languages)
-    private val hatch = EscapeHatch.from(config, catalog.rules.map { it.id }.toSet())
+    private val exemptionComment = ExemptionComment.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
     /** `report`: the errors of a heuristic rule, such as I1, are only reported. `baseline`: they count. */
@@ -101,7 +101,7 @@ class Scanner(
             stale,
             failures,
             reported.sortedWith(order),
-            HatchExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
+            ExemptionExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
                 decisions.notes.takeIf { full }.orEmpty(),
             decisions.violations
         )
@@ -129,7 +129,7 @@ class Scanner(
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
     private fun scanFile(file: SourceFile): List<Finding> {
-        val allowances = Allowances(file, hatch)
+        val allowances = Allowances(file, exemptionComment)
         val invalid = allowances.invalid.map { Finding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
         val hits =
             detectors
@@ -153,7 +153,7 @@ class Scanner(
     }
 
     companion object {
-        /** The rule ID of a finding about an escape hatch itself. */
+        /** The rule ID of a finding about an exemption comment itself. */
         const val ALLOW = "ALLOW"
 
         /** The values of `[tests] heuristics`. */

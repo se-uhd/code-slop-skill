@@ -28,7 +28,7 @@ adr-status-message = "the status is one of Proposed/Rejected/Accepted/Deprecated
 
 [markdown.rule-index]
 
-# The sheets allow only the comments '// ADR-NNN <text>' and '// External: <link> <reason>' in Kotlin, so an escape
-# hatch of code-slop stands inside one of them, as in '// ADR-024 code-slop: allow N5 <reason>'.
-[escape-hatch]
+# The sheets allow only the comments '// ADR-NNN <text>' and '// External: <link> <reason>' in Kotlin, so an
+# exemption comment of code-slop stands inside one of them, as in '// ADR-024 code-slop: allow N5 <reason>'.
+[exemptions]
 after = ['ADR-\d{3} ', 'External: https?://\S+ ']

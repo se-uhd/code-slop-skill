@@ -5,15 +5,15 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * The example of the escape hatch that a scan with errors shows, in the comment form of the repository: after the text
- * that `[escape-hatch] after` requires, such as `// ADR-NNN code-slop: allow I2 <reason>`.
+ * The example of an exemption comment that a scan with errors shows, in the comment form of the repository: after the
+ * text that `[exemptions] after` requires, such as `// ADR-NNN code-slop: allow I2 <reason>`.
  */
-class HatchExample(
+class ExemptionExample(
     config: Config
 ) {
     private val prefix =
         config
-            .strings("escape-hatch.after")
+            .strings("exemptions.after")
             .orEmpty()
             .firstOrNull()
             ?.let(::example)
@@ -26,7 +26,7 @@ class HatchExample(
                 "line above."
         }
 
-    /** The escape hatch of [rule] without the comment marker, such as `ADR-NNN code-slop: allow I5 <reason>`. */
+    /** The exemption comment for [rule] without the comment marker, such as `ADR-NNN code-slop: allow I5 <reason>`. */
     fun directive(rule: String = "<ID>"): String = "${prefix}code-slop: allow $rule <reason>"
 
     private fun marker(path: String): String =

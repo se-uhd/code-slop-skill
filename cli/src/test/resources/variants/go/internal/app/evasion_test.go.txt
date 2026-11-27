@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func testFind(t *testing.T) { // lab G01 N2
+func testFind(t *testing.T) { // variant G01 N2
 	if Find("x") == nil {
 		t.Fatal("expected an error")
 	}
@@ -24,16 +24,16 @@ func TestUsesHelper(t *testing.T) {
 	testHelper(t)
 }
 
-func TestBothLog(t *testing.T) { // lab G02 T3c
-	if err := Find("x"); err != nil { // lab G02b T3c
+func TestBothLog(t *testing.T) { // variant G02 T3c
+	if err := Find("x"); err != nil { // variant G02b T3c
 		t.Logf("error %v", err)
 	} else {
 		t.Logf("no error")
 	}
 }
 
-func TestOtherName(tt *testing.T) { // lab G03 T3c
-	if err := Find("x"); err != nil { // lab G03b T3c
+func TestOtherName(tt *testing.T) { // variant G03 T3c
+	if err := Find("x"); err != nil { // variant G03b T3c
 		tt.Logf("error %v", err)
 	}
 }
@@ -41,14 +41,14 @@ func TestOtherName(tt *testing.T) { // lab G03 T3c
 func TestTable(t *testing.T) {
 	for _, tc := range []struct{ name string }{{"a"}} {
 		t.Run(tc.name, func(t *testing.T) {
-			time.Sleep(2 * time.Second) // lab G04 I5
+			time.Sleep(2 * time.Second) // variant G04 I5
 			require.ErrorIs(t, Find(tc.name), ErrNotFound)
 		})
 	}
 }
 
 func TestAfter(t *testing.T) {
-	<-time.After(2 * time.Second) // lab G05 I5
+	<-time.After(2 * time.Second) // variant G05 I5
 	require.ErrorIs(t, Find("x"), ErrNotFound)
 }
 
@@ -71,34 +71,34 @@ func TestPolls(t *testing.T) {
 
 func TestText(t *testing.T) {
 	err := Find("x")
-	require.ErrorContains(t, err, ErrNotFound.Error()) // lab G06a I1c
-	assert.Equal(t, ErrNotFound.Error(), err.Error()) // lab G06b I1c
+	require.ErrorContains(t, err, ErrNotFound.Error()) // variant G06a I1c
+	assert.Equal(t, ErrNotFound.Error(), err.Error()) // variant G06b I1c
 }
 
 func TestTimeout(t *testing.T) {
-	c := &Client{Timeout: 1} // lab G07a miss T1b: an exported field is the configuration that callers set
-	c.Timeout = 1 // lab G07b miss T1b: an exported field is the configuration that callers set
+	c := &Client{Timeout: 1} // variant G07a miss T1b: an exported field is the configuration that callers set
+	c.Timeout = 1 // variant G07b miss T1b: an exported field is the configuration that callers set
 	_ = c
 }
 
 func TestSelf(t *testing.T) {
 	err := Find("x")
-	assert.Equal(t, err, err) // lab G08a T3
-	require.True(t, true) // lab G08b T3
-	assert.True(t, errors.Is(err, err)) // lab G08c T3
+	assert.Equal(t, err, err) // variant G08a T3
+	require.True(t, true) // variant G08b T3
+	assert.True(t, errors.Is(err, err)) // variant G08c T3
 }
 
 func TestCounts(t *testing.T) {
 	m := &mockStore{}
-	m.On("Get").Return(nil).Times(2) // lab G10 I2
+	m.On("Get").Return(nil).Times(2) // variant G10 I2
 	m.On("Put").Return(nil).Times(1)
 	m.On("Delete").Return(nil).Times(0)
 	m.AssertNumberOfCalls(t, "Delete", 0)
-	m.AssertNumberOfCalls(t, "Get", 2) // lab - I2
+	m.AssertNumberOfCalls(t, "Get", 2) // variant - I2
 }
 
-func TestPrints(t *testing.T) { // lab G12 T3c
-	if err := Find("x"); err != nil { // lab G12b T3c
+func TestPrints(t *testing.T) { // variant G12 T3c
+	if err := Find("x"); err != nil { // variant G12b T3c
 		fmt.Println("got", err)
 	}
 }

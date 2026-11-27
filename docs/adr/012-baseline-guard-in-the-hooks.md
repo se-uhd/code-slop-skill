@@ -50,8 +50,8 @@ between two turns never blocks the agent.
   turn, with HEAD at that time, or with HEAD without a record. A raise through the shell or a commit counts as well.
 * The Stop hook and the commit check read the configuration that HEAD held at the start of the turn, so that a
   configuration that the turn commits takes effect in the next turn.
-* The message says that the baseline only falls, how to restore it, and the escape hatch in the form of
-  `[escape-hatch] after`, such as `// ADR-NNN code-slop: allow I5 <reason>`.
+* The message says that the baseline only falls, how to restore it, and the exemption comment in the form of
+  `[exemptions] after`, such as `// ADR-NNN code-slop: allow I5 <reason>`.
 
 ## Consequences
 
