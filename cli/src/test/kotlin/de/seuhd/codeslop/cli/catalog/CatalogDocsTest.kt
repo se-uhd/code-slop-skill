@@ -48,7 +48,7 @@ class CatalogDocsTest {
         "[[group]]\nid = \"T\"\ntitle = \"Group of T\"\n[[group]]\nid = \"Z\"\ntitle = \"Group without rules\"\n" +
             "[[rule]]\nid = \"T1\"\ntitle = \"First\"\ndetection = \"heuristic\"\nbaseline = true\n" +
             "principle = \"$long\"\nreferences = [\"paper\", \"missing-reference\"]\n" +
-            "[[rule]]\nid = \"T2\"\ntitle = \"Second\"\ndetection = \"deterministic\"\nescape = \"own escape hatch\"\n"
+            "[[rule]]\nid = \"T2\"\ntitle = \"Second\"\ndetection = \"deterministic\"\nexemption = \"its own\"\n"
 
     @Test
     fun `renders a document per catalog and one of the profiles`() {
@@ -74,13 +74,13 @@ class CatalogDocsTest {
     }
 
     @Test
-    fun `gives each rule of a group a section with its escape hatch and leaves out a group without rules`() {
+    fun `gives each rule of a group a section with its exemption and leaves out a group without rules`() {
         write("rules/tests.toml", rules)
 
         val document = render().getValue("docs/catalog/tests.md")
 
         assertThat(document).contains("## T: Group of T", "### T1: First", "### T2: Second")
-        assertThat(document).contains("`code-slop: allow T1 <reason>`", "Escape hatch: own escape hatch")
+        assertThat(document).contains("`code-slop: allow T1 <reason>`", "Exemption: its own")
         assertThat(document).doesNotContain("Group without rules")
     }
 

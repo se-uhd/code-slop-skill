@@ -285,8 +285,8 @@ class BaselineGuardTest {
     }
 
     @Test
-    fun `names the escape hatch in the form of the repository when it blocks a raise`() {
-        start("claude", "[escape-hatch]\nafter = ['ADR-\\d{3} ']\n")
+    fun `names the exemption comment in the form of the repository when it blocks a raise`() {
+        start("claude", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
         repository.write(baseline, entries("I5 $test 2"))
 
         val output = stop("claude")

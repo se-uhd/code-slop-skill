@@ -2,19 +2,19 @@ import { describe, it, expect, vi } from "vitest";
 import { check } from "../src/app";
 
 describe("control", () => {
-  it.only("focused", () => { expect(check(1)).toBe("x"); }); // lab - N6
-  it.skip("skipped", () => {}); // lab - N5
-  it("throws", () => { expect(() => check(-1)).toThrow(); }); // lab - N9
-  it("no matcher", () => { expect(check(1)); }); // lab - N4
-  it("async", async () => { expect(Promise.resolve(1)).resolves.toBe(1); }); // lab - N3
-  it("trivial", () => { const x = 1; expect(x).toBe(x); }); // lab - T3
-  it("sleep", async () => { await new Promise((r) => setTimeout(r, 100)); }); // lab - I5
+  it.only("focused", () => { expect(check(1)).toBe("x"); }); // variant - N6
+  it.skip("skipped", () => {}); // variant - N5
+  it("throws", () => { expect(() => check(-1)).toThrow(); }); // variant - N9
+  it("no matcher", () => { expect(check(1)); }); // variant - N4
+  it("async", async () => { expect(Promise.resolve(1)).resolves.toBe(1); }); // variant - N3
+  it("trivial", () => { const x = 1; expect(x).toBe(x); }); // variant - T3
+  it("sleep", async () => { await new Promise((r) => setTimeout(r, 100)); }); // variant - I5
   it("yields", async () => { await new Promise((r) => setTimeout(r, 0)); });
   it("negated", () => { expect(() => check(1)).not.toThrow(); });
   it("counts", () => {
     const save = vi.fn();
     expect(save).toHaveBeenCalledTimes(0);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledTimes(2); // lab - I2
+    expect(save).toHaveBeenCalledTimes(2); // variant - I2
   });
 });

@@ -9,12 +9,12 @@ import java.security.MessageDigest
  * tests that the session edited have findings, with three limits: a Stop event without `stop_hook_active` starts a new
  * count, a repeated block needs findings that differ from the previous block, and at most [maxBlocks] blocks follow a
  * prompt of the user, none with a limit of 0 or less. ADR 003 gives the protocol, and `StopHook.tla` checks it. The
- * block names the escape hatch in the form [hatch] that the repository requires.
+ * block shows the exemption comment in the form [exemption] that the repository requires.
  */
 class StopGuard(
     private val stateFile: Path,
     private val maxBlocks: Int,
-    private val hatch: String = "code-slop: allow <ID> <reason>"
+    private val exemption: String = "code-slop: allow <ID> <reason>"
 ) {
     sealed interface Decision {
         /** Block the end of the turn and give [reason] to the agent. */
@@ -55,7 +55,7 @@ class StopGuard(
                 write(State(count + 1, fingerprint))
                 Decision.Block(
                     "code-slop found problems in the tests that you edited or in the baseline (${findings.size}). " +
-                        "Fix each one, or justify it with a comment `$hatch` on the line or above it:\n" +
+                        "Fix each one, or justify it with a comment `$exemption` on the line or above it:\n" +
                         findings.joinToString("\n")
                 )
             }

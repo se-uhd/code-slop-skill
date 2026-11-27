@@ -162,7 +162,7 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `a line with only a valid escape hatch is no comment text, and the rest of its comment still counts`() {
+    fun `a line with only a valid exemption comment is no comment text, and the rest of its comment still counts`() {
         val code =
             """
             // code-slop: allow T3 the fake answers late
@@ -194,11 +194,11 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `a repository can require the escape hatch inside a pointer, so that a bare one fails as a comment`() {
+    fun `a repository can require the exemption comment inside a pointer, so that a bare one fails as a comment`() {
         val code =
             "// code-slop: allow T3 the fake answers late\nconst a = 1;\n" +
                 "// ADR-001 code-slop: allow T3 the fake answers late\nconst b = 2;\n"
-        val toml = PI_MAIL + "[escape-hatch]\nafter = ['ADR-\\d{3} ']\n"
+        val toml = PI_MAIL + "[exemptions]\nafter = ['ADR-\\d{3} ']\n"
 
         assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 CM1")
     }

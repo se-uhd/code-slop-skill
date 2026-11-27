@@ -16,9 +16,9 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
- * The syntactic variants of `src/test/resources/variants/`: each line with a comment `lab <ID> <rules>` gives an error
- * of each rule, `lab <ID> miss <rule>: <reason>` documents a variant that the scanner does not reach, and a fixture
- * gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
+ * The syntactic variants of `src/test/resources/variants/`: each line with a comment `variant <ID> <rules>` gives an
+ * error of each rule, `variant <ID> miss <rule>: <reason>` documents a variant that the scanner does not reach, and a
+ * fixture gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
  */
 class VariantsTest {
     @TempDir
@@ -70,7 +70,7 @@ class VariantsTest {
 
     private companion object {
         val ROOT: Path = Path.of(System.getProperty("user.dir"), "src/test/resources/variants")
-        val MARKER = Regex("""lab (\S+) (miss )?([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)""")
+        val MARKER = Regex("""variant (\S+) (miss )?([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)""")
 
         @JvmStatic
         fun fixtures(): List<String> =

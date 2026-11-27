@@ -18,11 +18,14 @@ class ReadPropertiesTest {
     private fun config(toml: String) = Config(Toml.parse(toml))
 
     @Test
-    fun `an escape hatch gives its rules and reason, an invalid one its message, and each the text before it`() {
-        val pointer = EscapeHatch.from(config("[escape-hatch]\nafter = ['ADR-\\d{3} ']\n"), setOf("N5"))
+    fun `an exemption comment gives its rules and reason, an invalid one its message, and each the text before it`() {
+        val pointer = ExemptionComment.from(config("[exemptions]\nafter = ['ADR-\\d{3} ']\n"), setOf("N5"))
 
-        val allow = pointer.parse("ADR-020 code-slop: allow N5 the lock order is the requirement") as EscapeHatch.Allow
-        val invalid = pointer.parse("code-slop: allow N5 the order is required") as EscapeHatch.Invalid
+        val allow =
+            pointer.parse(
+                "ADR-020 code-slop: allow N5 the lock order is the requirement"
+            ) as ExemptionComment.Allow
+        val invalid = pointer.parse("code-slop: allow N5 the order is required") as ExemptionComment.Invalid
 
         assertThat(listOf(allow.prefix, allow.rules, allow.reason))
             .containsExactly("ADR-020 ", setOf("N5"), "the lock order is the requirement")
@@ -32,10 +35,10 @@ class ReadPropertiesTest {
 
     @Test
     fun `a follows marker gives the text before it`() {
-        val hatch =
-            EscapeHatch(emptyList(), emptySet()).parse("code-slop: follows src/a.kt#total sha256:0123456789ab")
+        val directive =
+            ExemptionComment(emptyList(), emptySet()).parse("code-slop: follows src/a.kt#total sha256:0123456789ab")
 
-        assertThat((hatch as EscapeHatch.Follows).prefix).isEmpty()
+        assertThat((directive as ExemptionComment.Follows).prefix).isEmpty()
     }
 
     @Test

@@ -42,7 +42,7 @@ Git repository, stop and suggest `/code-slop:review-tests`.
    - A1: an expected value of a test changes in the same diff as the production code that computes it. Ask which
      requirement explains the new value. Without one, the agent may have copied the output of the code into the test.
    - A2: a change weakens a test: it removes an assertion, adds a skip, broadens an expected exception, lowers a
-     threshold in a build file, or adds an escape hatch or a baseline entry. Check that each reason holds.
+     threshold in a build file, or adds an exemption or a baseline entry. Check that each reason holds.
    - A3 belongs to the comment catalog: comments that narrate the steps of a test.
 
 4. **Judgment.** For each changed test, apply the rules of `review-tests` step 4 to the changed lines and the lines

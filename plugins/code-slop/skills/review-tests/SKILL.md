@@ -42,7 +42,7 @@ apply the deterministic rules by reading the code, with the examples of the prof
 2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on
    stdout, both as `path:line: [ID] message`. Every error is a finding unless a test proves the scanner wrong, which
    you report as a false positive with the reason. Each candidate needs judgment: read the test and the
-   production code, and report it as a finding or as an accepted case. Note the escape hatches
+   production code, and report it as a finding or as an accepted case. Note the exemption comments
    (`code-slop: allow <ID> <reason>`) and the baseline `code-slop-baseline.tsv`, and check whether each reason holds.
 
 3. **Mutation data.** If the repository has a mutation testing tool with an adapter in `mutation/`, read its last
@@ -68,7 +68,8 @@ apply the deterministic rules by reading the code, with the examples of the prof
 6. **Deterministic checks.** For each pattern that you found, and for the patterns that the repository could easily
    acquire, propose a check: a detector of `scan-tests`, or the native tool that the profile names, such as a detekt,
    ESLint, or golangci-lint rule. State what it flags, what it cannot see, the hits and false positives on the current
-   code (measured or estimated, and say which), and the escape hatch. Say plainly when a pattern needs judgment.
+   code (measured or estimated, and say which), and the exemption that it accepts. Say plainly when a pattern needs
+   judgment.
 
 7. **Report.** Write `build/code-slop/review-tests.md` below the root of the repository with the template of
    `references/report-template.md`. Git and the Markdown checks of a build ignore `build/`, so the report stays out of

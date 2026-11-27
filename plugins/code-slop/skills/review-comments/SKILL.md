@@ -20,7 +20,7 @@ first of these directories that exists: `<skill-dir>/catalog/` (a copy that `cod
 `<skill-dir>/../../` (the plugin).
 
 - `rules/comments.toml` holds the general rules CM1 to CM12, each with its principle, rationale, detection class, fix,
-  and escape hatch.
+  and exemption.
 - `profiles/<language>/comments/profile.toml` holds the conventions of a language: the markers of a doc comment, the
   directives of its tools, a bad and a good example per rule, the rules that do not apply, and the native tool that
   checks a rule, such as a detekt rule.
@@ -48,8 +48,8 @@ guide.
 2. **Deterministic checks.** Run `check-comments` with the paths of the scope. For a language whose profile names a
    native tool, run that tool as the repository runs it, such as `gradle detekt` for Kotlin with the rule set
    `code-slop-comments`, and read its report. Every finding is a finding unless you show that the check is wrong,
-   which you report as a false positive with the reason. The escape hatch `code-slop: allow <ID> <reason>` exempts
-   only the rules that it names and no comment rule; check that its reason holds.
+   which you report as a false positive with the reason. The exemption comment `code-slop: allow <ID> <reason>`
+   exempts only the rules that it names and no comment rule. Check that its reason holds.
 
 3. **Judgment.** Read each remaining comment with the code around it, and apply the rules whose detection class is
    `judgment` or that no tool of the repository checks:
@@ -71,8 +71,8 @@ guide.
    - Scope: the repository, the commit, the languages, the policy of the repository, and the version of code-slop.
    - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A
      finding of a tool names the tool.
-   - Accepted cases: comments that look like findings and are not, each with the reason, and the escape hatches whose
-     reason holds.
+   - Accepted cases: comments that look like findings and are not, each with the reason, and the exemption comments
+     whose reason holds.
    - Checks: which rules a check already enforces in the build, which rules only a review finds, and the configuration
      that would let a check enforce more, such as a `[comments]` table or a native rule in a profile.
    Report the numbers that you counted, and do not estimate them.

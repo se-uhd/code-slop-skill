@@ -133,6 +133,6 @@ class CommonDetectorsTest {
             // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d
             """.trimIndent()
 
-        assertThat(lines(FollowsDrift(), text, files)).containsExactly(1, 2, 3)
+        assertThat(lines(FollowedFunctionChanged(), text, files)).containsExactly(1, 2, 3)
     }
 }

@@ -116,7 +116,11 @@ class CatalogCheckTest {
         write(
             "rules/tests.toml",
             "[[group]]\nid = \"N\"\ntitle = \"Tests of Kotest\"\n" +
-                rule("N1", "judgment", "principle = \"A Kotlin-style test\"\nescape = \"code-slop: allow N1 in Go\"\n")
+                rule(
+                    "N1",
+                    "judgment",
+                    "principle = \"A Kotlin-style test\"\nexemption = \"code-slop: allow N1 in Go\"\n"
+                )
         )
         write("profiles/kotlin/junit5/profile.toml", "names = [\"Jupiter\"]\nmarkers = ['org.junit']\n")
         write("rules/comments.toml", rule("CM1", "judgment", "fix = \"Run Jupiter.\"\n"))
@@ -124,7 +128,7 @@ class CatalogCheckTest {
         assertThat(violations()).containsExactlyInAnyOrder(
             "rules/tests.toml: the group N names Kotest",
             "rules/tests.toml: N1: the principle names Kotlin",
-            "rules/tests.toml: N1: the escape names Go",
+            "rules/tests.toml: N1: the exemption names Go",
             "rules/comments.toml: CM1: the fix names Jupiter"
         )
     }

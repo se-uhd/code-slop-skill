@@ -5,7 +5,8 @@
 # detection: "deterministic" (the scanner decides), "heuristic" (the scanner reports candidates for a review, or counts
 # them against the baseline when baseline is true), or "judgment" (only a review finds the cases). detection-reason says
 # why a rule has a weaker class than the seed of the catalog gave it.
-# Every rule accepts the escape hatch "code-slop: allow <ID> <reason>" in a comment; escape names a stricter one.
+# Every rule accepts the exemption comment "code-slop: allow <ID> <reason>", and the field exemption names a stricter
+# form.
 
 [[group]]
 id = "T"
@@ -226,9 +227,9 @@ title = "The test spells out a text that the production code spells out as well"
 detection = "heuristic"
 baseline = true
 principle = '''An assertion compares a text of several words that the production code also spells out, such as an error message.'''
-rationale = '''The two copies drift apart. A wording change fails the test, and a contract text has no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
-fix = '''Assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose, and the escape hatch names the document.'''
-escape = '''code-slop: allow I1 <the document that defines the text>'''
+rationale = '''A change of the wording fails the test, because the test holds a second copy of the text, and a contract text has no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
+fix = '''Assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose, and the exemption comment names the document.'''
+exemption = '''code-slop: allow I1 <the document that defines the text>'''
 references = []
 
 [[rule]]
@@ -255,8 +256,8 @@ title = "The test checks calls, call counts, or call order where the outcome is 
 detection = "heuristic"
 baseline = true
 principle = '''The test verifies the number or the order of calls on a double while the outcome is observable. A check that a call did not happen checks an outcome, and a count of one is the plain verification, so neither is a finding.'''
-rationale = '''A refactoring that keeps the behavior, such as a batched call, fails the test. Whether the outcome is observable needs judgment, so a repository keeps the findings in its baseline or only reports them, and the escape hatch names an interaction that is the requirement.'''
-fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and say so in the escape hatch.'''
+rationale = '''A refactoring that keeps the behavior, such as a batched call, fails the test. Whether the outcome is observable needs judgment, so a repository keeps the findings in its baseline or only reports them, and an exemption comment names an interaction that is the requirement.'''
+fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and say so in the exemption comment.'''
 references = ["fowler-mocks", "swe-google-test-doubles"]
 
 [[rule]]
@@ -620,7 +621,7 @@ id = "A2"
 title = "A change that weakens a test"
 detection = "deterministic"
 checked-by = ["diff"]
-principle = '''A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an escape hatch or a baseline entry.'''
+principle = '''A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an exemption or a baseline entry.'''
 rationale = '''The test checks less after the change, and the diff hides it among other edits.'''
 fix = '''Restore the check, or justify the change in the review.'''
 references = []

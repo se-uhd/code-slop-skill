@@ -15,8 +15,8 @@ in the README. Every release is also a Git tag.
 - `code-slop.toml` in the root of a repository configures the checks, and the command line reads its TOML without a
   dependency.
 - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the test catalog.
-- `scan-tests` accepts the escape hatch `code-slop: allow <ID> <reason>`, a baseline that may only fall, and hashes of
-  the production functions that a test-side copy follows.
+- `scan-tests` accepts the exemption comment `code-slop: allow <ID> <reason>`, a baseline that may only fall, and hashes
+  of the production functions that a test-side copy follows.
 - The test catalog has general rules in `plugins/code-slop/rules/tests.toml`, which name no language or tool, and
   profiles for 16 frameworks with a bad and a good example per detector.
 - `catalog --check` keeps the layers apart, and `docs/catalog/tests.md` is generated from the rules and profiles.
@@ -71,7 +71,7 @@ in the README. Every release is also a Git tag.
   `plugins/code-slop/rules/models.toml`, and the guide `docs/models/jvm.md` on connecting a JVM app to its models.
 - `check-commit` checks commit messages, `check-markdown` the Markdown limits, the changelog, the ADRs, and the lists
   of the rule files, and `check-comments` the comments of the languages that `code-slop.toml` names.
-- The escape hatch exempts only the rules that it names, and `[escape-hatch] after` keeps it inside a comment of an
+- An exemption comment exempts only the rules that it names, and `[exemptions] after` keeps it inside a comment of an
   allowed form, such as `// ADR-024 code-slop: allow N5 <reason>`.
 - `[commit] scope-directories` adds the folders of a repository to the scopes, such as the plugins of a monorepo.
 - The Markdown limits of pi-mail and mattermost-plugins: long lines that an entry keeps, the lines of several files
@@ -86,6 +86,8 @@ in the README. Every release is also a Git tag.
 ### Changed
 
 - `[tests] heuristics = "baseline"` and the field `baseline` of a catalog rule replace their figurative first names,
+  without an alias, since no release had them.
+- The config table `[escape-hatch]` is now `[exemptions]`, and the field `escape` of a catalog rule is `exemption`,
   without an alias, since no release had them.
 - `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection
   class, an unknown reference ID, and a stale file in `docs/catalog/`.
@@ -107,11 +109,11 @@ in the README. Every release is also a Git tag.
   code, without test names, messages, fixtures, and helpers.
 - `--check-baseline-against` fails when the revision does not resolve, reads the baseline of the revision at the path
   that its configuration names, and keeps the count of a renamed file, as the scan and `--update-baseline` do.
-- A rule that `code-slop.toml` turns off or narrows needs a `reason`, and a scan with errors shows the escape hatch in
-  the comment form of the repository.
+- A rule that `code-slop.toml` turns off or narrows needs a `reason`, and a scan with errors shows an exemption comment
+  in the comment form of the repository.
 - Outside a Git work tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
   language adapter declares relative to the root.
 - The hooks compare the baseline as `--check-baseline-against` does, and at the end of a turn with its start, so that a
   committed raise or a new path of the baseline blocks the turn, and a deleted baseline does not (ADR 012).
-- The Stop hook and the commit check read `code-slop.toml` of HEAD at the start of the turn, and a block names the
-  escape hatch in the comment form of the repository.
+- The Stop hook and the commit check read `code-slop.toml` of HEAD at the start of the turn, and a block shows the
+  exemption comment in the comment form of the repository.

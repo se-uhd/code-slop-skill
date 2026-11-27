@@ -78,7 +78,7 @@ jobs:
     with:
       mode: full
 
-  # The release waits for the full run of PIT, so that no version is published below the bar of ADR 011.
+  # The release waits for the full run of PIT, so that no version is published below the thresholds of ADR 011.
   publish:
     name: Publish the release
     needs: [build, pitest]

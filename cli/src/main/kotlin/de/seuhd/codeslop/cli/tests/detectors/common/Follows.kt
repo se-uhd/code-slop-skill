@@ -11,7 +11,7 @@ import java.security.MessageDigest
  * T6c: a test-side copy of a production function names the function in a comment `code-slop: follows <path>#<name>
  * sha256:<hash>`. The detector fails when the function changed since someone reviewed the copy.
  */
-class FollowsDrift : Detector {
+class FollowedFunctionChanged : Detector {
     override val rule = "T6c"
     override val profile = Detector.ANY
 
