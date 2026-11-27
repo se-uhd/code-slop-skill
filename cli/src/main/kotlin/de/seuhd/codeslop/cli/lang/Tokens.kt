@@ -1,0 +1,233 @@
+package de.seuhd.codeslop.cli.lang
+
+/** A token of the code of a source file. The [text] of a string literal is its content without the quotes. */
+data class Token(
+    val kind: Kind,
+    val start: Int,
+    val end: Int,
+    val text: String
+) {
+    enum class Kind { WORD, NUMBER, STRING, SYMBOL }
+
+    fun isSymbol(symbol: String): Boolean = kind == Kind.SYMBOL && text == symbol
+
+    fun isWord(vararg words: String): Boolean = kind == Kind.WORD && text in words
+}
+
+/**
+ * The tokens of the code of a source file, from the output of the lexer: words, numbers, string literals, and symbols.
+ * Comments, whitespace, and line breaks separate tokens and leave no token of their own, so that a rule that matches
+ * tokens does not depend on them. Each bracket knows its partner.
+ */
+class Tokens(
+    val file: SourceFile
+) {
+    private val list: List<Token> = Tokenizer(file).run()
+    private val partners: IntArray = pair(list)
+    private val lines: IntArray = IntArray(list.size) { file.lineOf(list[it].start) }
+
+    val size: Int get() = list.size
+    val indices: IntRange get() = list.indices
+
+    operator fun get(index: Int): Token = list[index]
+
+    fun getOrNull(index: Int): Token? = list.getOrNull(index)
+
+    /** The index of the bracket that pairs with the bracket at [index], or -1. */
+    fun partner(index: Int): Int = partners.getOrElse(index) { -1 }
+
+    /** The line of the token at [index], counted from 1. */
+    fun line(index: Int): Int = lines[index]
+
+    fun isSymbol(
+        index: Int,
+        symbol: String
+    ): Boolean = getOrNull(index)?.isSymbol(symbol) == true
+
+    fun isWord(
+        index: Int,
+        vararg words: String
+    ): Boolean = getOrNull(index)?.isWord(*words) == true
+
+    /** The index of the first token that starts at or after [offset]. */
+    fun indexAt(offset: Int): Int {
+        var low = 0
+        var high = list.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (list[middle].start < offset) low = middle + 1 else high = middle
+        }
+        return low
+    }
+
+    /** The tokens of [range] as one text, with single spaces between the tokens and string literals in quotes. */
+    fun render(range: IntRange): String =
+        range.joinToString(" ") { index ->
+            val token = list[index]
+            if (token.kind == Token.Kind.STRING) "\"${token.text}\"" else token.text
+        }
+
+    /**
+     * The arguments between the parenthesis at [open] and its partner, as index ranges, split at the commas outside
+     * nested brackets. Empty arguments, such as after a trailing comma, are left out.
+     */
+    fun arguments(open: Int): List<IntRange> {
+        val close = partner(open)
+        if (close < 0) return emptyList()
+        val parts = mutableListOf<IntRange>()
+        var start = open + 1
+        var index = open + 1
+        while (index < close) {
+            when {
+                list[index].kind == Token.Kind.SYMBOL && list[index].text in OPENING -> {
+                    index = partner(index) + 1
+                }
+
+                list[index].isSymbol(",") -> {
+                    parts += start until index
+                    start = ++index
+                }
+
+                else -> {
+                    index++
+                }
+            }
+            if (index <= 0) break
+        }
+        parts += start until close
+        return parts.filter { !it.isEmpty() }
+    }
+
+    private companion object {
+        val OPENING = setOf("(", "[", "{")
+        val CLOSING = mapOf(")" to "(", "]" to "[", "}" to "{")
+
+        fun pair(list: List<Token>): IntArray {
+            val partners = IntArray(list.size) { -1 }
+            val open = ArrayDeque<Int>()
+            list.forEachIndexed { index, token ->
+                if (token.kind != Token.Kind.SYMBOL) return@forEachIndexed
+                if (token.text in OPENING) open.addLast(index)
+                val opening = CLOSING[token.text] ?: return@forEachIndexed
+                val match = open.indexOfLast { list[it].text == opening }
+                if (match >= 0) {
+                    val partner = open[match]
+                    while (open.size > match) open.removeLast()
+                    partners[partner] = index
+                    partners[index] = partner
+                }
+            }
+            return partners
+        }
+    }
+}
+
+private class Tokenizer(
+    private val file: SourceFile
+) {
+    private val code = file.code
+    private val strings = file.strings.associateBy { it.start }
+    private val tokens = mutableListOf<Token>()
+    private var pos = 0
+
+    fun run(): List<Token> {
+        while (pos < code.length) {
+            val c = code[pos]
+            when {
+                c.isWhitespace() -> pos++
+                c in QUOTES && string() -> Unit
+                c == '`' -> quotedName()
+                c.isLetter() || c == '_' || c == '$' -> add(Token.Kind.WORD, pos + word(pos))
+                c.isDigit() -> add(Token.Kind.NUMBER, number())
+                else -> add(Token.Kind.SYMBOL, pos + (OPERATORS.firstOrNull { code.startsWith(it, pos) }?.length ?: 1))
+            }
+        }
+        return tokens
+    }
+
+    private fun word(from: Int): Int {
+        var end = from
+        while (end < code.length && wordChar(code[end])) end++
+        return end - from
+    }
+
+    private fun wordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c == '$'
+
+    private fun number(): Int {
+        var end = pos
+        while (end < code.length && (wordChar(code[end]) || decimalPoint(end))) end++
+        return end
+    }
+
+    private fun decimalPoint(index: Int): Boolean = code[index] == '.' && code.getOrNull(index + 1)?.isDigit() == true
+
+    private fun quoteAt(index: Int): Boolean = index < code.length && code[index] in QUOTES
+
+    /** Adds a string literal that opens at [pos], with its quotes, and returns whether one opens there. */
+    private fun string(): Boolean {
+        var quotes = 1
+        var span: Span? = null
+        while (span == null && quotes <= MAX_QUOTES && quoteAt(pos + quotes - 1)) {
+            span = strings[pos + quotes]
+            if (span == null) quotes++
+        }
+        if (span != null) {
+            var end = span.end
+            while (end < code.length && end - span.end < quotes && code[end] in QUOTES) end++
+            tokens += Token(Token.Kind.STRING, pos, end, file.text.substring(span.range))
+            pos = end
+        }
+        return span != null
+    }
+
+    /** A name in backticks, such as a Kotlin test name, which the lexer does not count as a string literal. */
+    private fun quotedName() {
+        val close = code.indexOf('`', pos + 1).takeIf { it >= 0 && code.indexOf('\n', pos) !in pos..it }
+        if (close == null) {
+            add(Token.Kind.SYMBOL, pos + 1)
+        } else {
+            tokens += Token(Token.Kind.WORD, pos, close + 1, file.text.substring(pos + 1, close))
+            pos = close + 1
+        }
+    }
+
+    private fun add(
+        kind: Token.Kind,
+        end: Int
+    ) {
+        tokens += Token(kind, pos, end, code.substring(pos, end))
+        pos = end
+    }
+
+    private companion object {
+        const val QUOTES = "\"'`#/"
+        const val MAX_QUOTES = 4
+        val OPERATORS =
+            listOf(
+                "===",
+                "!==",
+                "...",
+                "?.",
+                "?:",
+                "::",
+                "->",
+                "=>",
+                "==",
+                "!=",
+                "<=",
+                ">=",
+                "&&",
+                "||",
+                "!!",
+                "+=",
+                "-=",
+                "*=",
+                "/=",
+                ":=",
+                "<-",
+                "..",
+                "++",
+                "--"
+            )
+    }
+}

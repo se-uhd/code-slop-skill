@@ -1,0 +1,51 @@
+package app
+
+import (
+	"testing"
+	tt "testing"
+	"time"
+)
+
+func Testfoo(t *testing.T) {} // lab - N2
+
+func TestSkip(t *testing.T) { t.Skip() } // lab - N5
+
+func TestLogs(t *testing.T) { // lab - T3c
+	if err := Find("x"); err != nil { // lab - T3c
+		t.Logf("got %v", err)
+	}
+}
+
+func TestSleep(t *testing.T) { time.Sleep(time.Second) } // lab - I5
+
+func TestTiming(t *testing.T) {
+	c := &Client{}
+	c.pollTimeout = 1 // lab - T1b
+}
+
+func TestSentinel(t *testing.T) {
+	if err := Find("x"); err.Error() != ErrNotFound.Error() { // lab - I1c
+		t.Fatal("wrong")
+	}
+}
+
+func TestSame(t *testing.T) {
+	x := 1
+	if x != x { // lab - T3
+		t.Fatal("x")
+	}
+}
+
+func TestUnnamed(*testing.T) {}
+
+func TestAliased(t *tt.T) {}
+
+func TestComments(t *testing.T) {
+	s := "time.Sleep(time.Second); t.Skip()"
+	r := `if x != x {
+		t.Logf("x")
+	}`
+	if s+r == "" {
+		t.Fatal("empty")
+	}
+}

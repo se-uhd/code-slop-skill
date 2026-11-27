@@ -1,0 +1,59 @@
+import { describe, it, test, expect } from "vitest";
+import { setTimeout as wait } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
+import { check } from "../src/app";
+
+describe("evasion", () => {
+  it.only.each([1, 2])("focused each %i", (n) => { expect(check(n)).toBe("x"); }); // lab V01 N6
+  describe.only.each([1])("focused describe each %i", () => {}); // lab V02 N6
+  test.concurrent.only("focused concurrent", async () => {}); // lab V03 N6
+  it.skip.each([1])("skipped each %i", () => {}); // lab V04 N5
+  test.skipIf(true)("skipped if", () => {}); // lab V05 N5
+  it("prop", () => {
+    expect(check(1)).toBeTruthy; // lab V06 N4
+  });
+  it("not", () => {
+    expect(check(1)).not; // lab V07 N4
+  });
+  it("soft", () => {
+    expect.soft(check(1)); // lab V08 N4
+  });
+  it("broad", () => {
+    expect(() => check(-1)).toThrow(Error); // lab V09a N9
+    expect(() => check(-1)).toThrow(""); // lab V09b N9
+  });
+  it("void", async () => {
+    void expect(Promise.resolve(1)).resolves.toBe(2); // lab V10 N3
+  });
+  it("catch", async () => {
+    expect(Promise.resolve(1)).resolves.toBe(2).catch(() => {}); // lab V11 N3
+  });
+  it("forEach", async () => {
+    [1, 2].forEach(async (n) => expect(Promise.resolve(n)).resolves.toBe(3)); // lab V12 N3
+    [1, 2].forEach(async (n) => {
+      await expect(Promise.resolve(n)).resolves.toBe(3); // lab V12b N3
+    });
+  });
+  it("trivial", () => {
+    expect("a").toBe("a"); // lab V13a T3
+    expect(true).toBeTruthy(); // lab V13b T3
+  });
+  it("sleep", async () => {
+    await setTimeout(1000); // lab V14 I5
+    await wait(1000); // lab V14b I5
+  });
+  it("loop", async () => {
+    for (let i = 0; i < 1; i++) {
+      await new Promise((r) => globalThis.setTimeout(r, 1000)); // lab V15 I5
+    }
+  });
+  it("polls", async () => {
+    while (check(1) !== "ok") {
+      await new Promise((r) => globalThis.setTimeout(r, 10));
+    }
+  });
+  it("returns", () => expect(Promise.resolve(1)).resolves.toBe(1));
+  it("chai", () => {
+    expect(check(1)).to.be.ok;
+  });
+});

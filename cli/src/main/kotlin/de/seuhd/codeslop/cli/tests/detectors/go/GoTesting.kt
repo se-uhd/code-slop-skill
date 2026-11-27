@@ -1,7 +1,10 @@
 package de.seuhd.codeslop.cli.tests.detectors.go
 
-import de.seuhd.codeslop.cli.lang.Blocks
+import de.seuhd.codeslop.cli.lang.Call
+import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.PatternDetector
@@ -10,16 +13,22 @@ import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "go/testing"
 
-/** The test functions of a Go file with the offsets of their bodies. */
+/** The functions of a Go file: the top-level functions with their parameters and bodies, and the build tags. */
 internal object GoFunctions {
-    private val test = Regex("""^func\s+(Test\w*)\s*\(([^)]*)\)[^{\n]*\{""", RegexOption.MULTILINE)
-
     data class Function(
         val name: String,
-        val parameters: String,
+        /** The index of `func`. */
         val start: Int,
+        val parameters: List<IntRange>,
+        /** The index range of the body from `{` to `}`. */
         val body: IntRange
     )
+
+    private val LOGS = setOf("Log", "Logf", "Print", "Printf", "Println", "println", "print")
+
+    /** The words of `testing.T` and the spaces of the rendered `* testing . T`. */
+    private const val TYPE_WORDS = 2
+    private const val TYPE_SPACES = 3
 
     /** Whether the file has a build tag that exempts it from [rule], such as a probe or an end-to-end test. */
     fun tagged(
@@ -32,13 +41,76 @@ internal object GoFunctions {
         return tags.any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(buildLine) }
     }
 
-    fun tests(file: SourceFile): List<Function> =
-        test
-            .findAll(file.code)
-            .map {
-                val open = it.range.last
-                Function(it.groupValues[1], it.groupValues[2], it.range.first, open..maxOf(open, file.closing(open)))
-            }.toList()
+    /** The top-level functions, without methods. */
+    fun functions(file: SourceFile): List<Function> {
+        val tokens = file.tokens
+        return tokens.indices
+            .filter {
+                tokens.isWord(it, "func") && tokens.getOrNull(it + 1)?.kind == Token.Kind.WORD &&
+                    tokens.isSymbol(it + 2, "(")
+            }.mapNotNull { start ->
+                val close = tokens.partner(start + 2)
+                val open =
+                    (close + 1 until tokens.size).firstOrNull {
+                        tokens.isSymbol(it, "{") ||
+                            tokens.isWord(it, "func")
+                    }
+                if (close < 0 || open == null || !tokens.isSymbol(open, "{")) return@mapNotNull null
+                Function(tokens[start + 1].text, start, tokens.arguments(start + 2), open..tokens.partner(open))
+            }
+    }
+
+    fun tests(file: SourceFile): List<Function> = functions(file).filter { it.name.startsWith("Test") }
+
+    /** Whether [parameter] is a `*testing.T` under any import name of `testing`, with or without a name. */
+    fun testingT(
+        file: SourceFile,
+        parameter: IntRange
+    ): Boolean {
+        val tokens = file.tokens
+        val words = parameter.filter { tokens[it].kind == Token.Kind.WORD }.map { tokens[it].text }
+        val type = parameter.dropWhile { !tokens.isSymbol(it, "*") }
+        val rendered = tokens.render(type.firstOrNull()?.let { it..parameter.last } ?: IntRange.EMPTY)
+        val named = words.size == TYPE_WORDS || words.size == TYPE_WORDS + 1
+        return named && rendered.endsWith(". T") && rendered.count { it == ' ' } == TYPE_SPACES &&
+            file.imports.resolve(words[words.size - TYPE_WORDS]) == "testing"
+    }
+
+    /** The name of the `*testing.T` parameter of [function], or null. */
+    fun parameterName(
+        file: SourceFile,
+        function: Function
+    ): String? =
+        function.parameters
+            .singleOrNull()
+            ?.takeIf {
+                testingT(file, it) && file.tokens[it.first].kind == Token.Kind.WORD
+            }?.let {
+                file.tokens[it.first].text
+            }
+
+    /** Whether the statements of [body], the inside of braces, are all calls that log or print. */
+    fun logsOnly(
+        file: SourceFile,
+        body: IntRange
+    ): Boolean {
+        val tokens = file.tokens
+        var index = body.first
+        var logs = false
+        var other = false
+        while (!other && index <= body.last) {
+            val chain = if (tokens.isSymbol(index, ";")) null else Chain.at(tokens, index)
+            val last = chain?.links?.last()
+            val logged = last != null && last.name in LOGS && last.called && chain.links.size <= 2
+            other = !tokens.isSymbol(index, ";") && !logged
+            logs = logs || logged
+            index = (chain?.end ?: index) + 1
+        }
+        return logs && !other
+    }
+
+    /** Whether [call] logs or prints. */
+    fun logs(call: Call): Boolean = call.simpleName in LOGS && call.chain.links.size <= 2
 }
 
 /** N2: go test does not run a function whose name or signature does not match. */
@@ -49,91 +121,154 @@ class GoTestSignature : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
-        GoFunctions
-            .tests(file)
+    ): List<Hit> {
+        val tokens = file.tokens
+        val functions = GoFunctions.functions(file)
+        return functions
             .filter { it.name != "TestMain" }
             .mapNotNull { function ->
-                val lowercase = function.name.length > "Test".length && function.name["Test".length].isLowerCase()
-                val signature = !Regex("""^\s*\w+\s+\*testing\.T\s*$""").matches(function.parameters)
+                val name = function.name
+                val lowercase =
+                    name.startsWith("Test") && name.length > "Test".length && name["Test".length].isLowerCase()
+                val signature =
+                    function.parameters.size == 1 && GoFunctions.testingT(file, function.parameters.single())
+                val unused = tokens.indices.count { tokens.isWord(it, name) } == 1
                 when {
-                    lowercase -> "go test does not run ${function.name}, because a lowercase letter follows Test."
-                    signature -> "go test does not run ${function.name}, because it does not take a *testing.T."
+                    lowercase -> "go test does not run $name, because a lowercase letter follows Test."
+
+                    name.startsWith(
+                        "Test"
+                    ) && !signature -> "go test does not run $name, because it does not take a *testing.T."
+
+                    name.startsWith(
+                        "test"
+                    ) && signature && unused -> "go test does not run $name, because it does not start with Test."
+
                     else -> null
-                }?.let { Hit(file.lineOf(function.start), it) }
+                }?.let { Hit(tokens.line(function.start), it) }
             }
+    }
 }
 
 /** N5: a skip without a reason. */
-class GoSkipWithoutReason :
-    PatternDetector("N5", PROFILE, """\bt\.Skip(?:Now)?\(\s*\)""", "A skip without a reason. Pass the reason.")
+class GoSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a reason. Pass the reason.") {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val blank =
+            call.arguments.all {
+                it.count() == 1 && tokens[it.first].kind == Token.Kind.STRING &&
+                    tokens[it.first].text.isBlank()
+            }
+        return call.simpleName in setOf("Skip", "SkipNow", "Skipf") && call.position > 0 && blank
+    }
+}
 
-/** T3c: an `if` whose body only logs, and a test that logs and never fails. Probes under a build tag are exempt. */
+/** T3c: an `if` whose branches only log, and a test that logs and never fails. Probes under a build tag are exempt. */
 class GoLogInsteadOfFailure : Detector {
     override val rule = "T3c"
     override val profile = PROFILE
-
-    private val logOnly = Regex("""^(?:\s*t\.Logf?\([^\n]*\)\s*)+$""")
-    private val failure = Regex("""\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow|Skip\w*)\(|\b(?:require|assert)\.""")
-    private val passesT = Regex("""\(\s*t\s*[,)]""")
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else logOnlyIfs(file) + logOnlyTests(file)
 
-    private fun logOnlyIfs(file: SourceFile): List<Hit> =
-        Regex("""\bif\b[^{\n]*\{""")
-            .findAll(file.code)
-            .mapNotNull { match ->
-                val open = match.range.last
-                val close = file.closing(open)
-                val body = if (close > open) file.code.substring(open + 1, close) else ""
-                val elseFollows =
-                    file.code
-                        .substring(close + 1)
-                        .trimStart()
-                        .startsWith("else")
-                if (close > open && logOnly.matches(body) && !elseFollows) {
-                    Hit(
-                        file.lineOf(match.range.first),
-                        "The if only logs, so the test passes in the case it checks. Fail."
-                    )
-                } else {
-                    null
-                }
-            }.toList()
+    private fun logOnlyIfs(file: SourceFile): List<Hit> {
+        val tokens = file.tokens
+        return tokens.indices
+            .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") }
+            .filter { start ->
+                val bodies = branches(file, start)
+                bodies.isNotEmpty() && bodies.all { it != null && GoFunctions.logsOnly(file, it) }
+            }.map { Hit(tokens.line(it), "The if only logs, so the test passes in the case it checks. Fail.") }
+    }
 
-    private fun logOnlyTests(file: SourceFile): List<Hit> =
-        GoFunctions.tests(file).mapNotNull { function ->
-            val body = file.code.substring(function.body.first, function.body.last + 1)
-            if ("t.Log" in body && !failure.containsMatchIn(body) && !passesT.containsMatchIn(body)) {
-                Hit(file.lineOf(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
+    /** The insides of the branches of the `if` at [start], with null for a branch whose body is not found. */
+    private fun branches(
+        file: SourceFile,
+        start: Int
+    ): List<IntRange?> {
+        val tokens = file.tokens
+        val bodies = mutableListOf<IntRange?>()
+        var index = start
+        while (index >= 0) {
+            val open = (index + 1 until tokens.size).firstOrNull { tokens.isSymbol(it, "{") }
+            val close = open?.let { tokens.partner(it) } ?: -1
+            bodies += if (open != null && close > open) (open + 1) until close else null
+            index =
+                when {
+                    close < 0 || !tokens.isWord(close + 1, "else") -> -1
+                    tokens.isWord(close + 2, "if") -> close + 2
+                    else -> close + 1
+                }
+        }
+        return bodies
+    }
+
+    private fun logOnlyTests(file: SourceFile): List<Hit> {
+        val tokens = file.tokens
+        return GoFunctions.tests(file).mapNotNull { function ->
+            val name = GoFunctions.parameterName(file, function) ?: "t"
+            val calls = file.calls.filter { it.link.index in function.body }
+            val logs = calls.any { GoFunctions.logs(it) }
+            val fails =
+                calls.any { call ->
+                    (
+                        call.chain.links
+                            .first()
+                            .name == name && call.simpleName in FAILURES
+                    ) ||
+                        file.imports
+                            .resolve(
+                                call.chain.links
+                                    .first()
+                                    .name
+                            ).startsWith(TESTIFY)
+                } ||
+                    function.body.any {
+                        tokens.isWord(it, name) &&
+                            (tokens.isSymbol(it - 1, "(") || tokens.isSymbol(it - 1, ","))
+                    }
+            if (logs &&
+                !fails
+            ) {
+                Hit(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
             } else {
                 null
             }
         }
-}
-
-/** I5: a fixed sleep in a unit test, outside a polling loop. */
-class GoSleep : Detector {
-    override val rule = "I5"
-    override val profile = PROFILE
-
-    override fun detect(
-        file: SourceFile,
-        context: ScanContext
-    ): List<Hit> {
-        if (GoFunctions.tagged(file, context, rule)) return emptyList()
-        return Regex("""\btime\.Sleep\(""")
-            .findAll(file.code)
-            .filter { !Blocks.inPollingLoop(file, it.range.first) }
-            .map { Hit(file.lineOf(it.range.first), MESSAGE) }
-            .toList()
     }
 
     private companion object {
-        const val MESSAGE = "A fixed sleep makes the test slow and flaky. Wait for the event, or poll with a deadline."
+        val FAILURES = setOf("Error", "Errorf", "Fatal", "Fatalf", "Fail", "FailNow", "Skip", "Skipf", "SkipNow")
+        const val TESTIFY = "github.com/stretchr/testify/"
+    }
+}
+
+/** I5: a fixed sleep or a bare `<-time.After(...)` in a unit test, outside a polling loop. */
+class GoSleep :
+    CallDetector(
+        "I5",
+        PROFILE,
+        "A fixed sleep makes the test slow and flaky. Wait for the event, or poll with a deadline."
+    ) {
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else super.detect(file, context)
+
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val start = call.chain.start
+        val receive = tokens.isSymbol(start - 1, "<-") && !tokens.isWord(start - 2, "case")
+        val sleeps = call.name == "time.Sleep" || (call.name == "time.After" && receive)
+        return sleeps && !file.loops.polling(tokens[call.link.index].start)
     }
 }
 

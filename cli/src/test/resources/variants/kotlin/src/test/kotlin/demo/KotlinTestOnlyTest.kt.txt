@@ -1,0 +1,9 @@
+package demo
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class KotlinTestOnlyTest {
+    @Test
+    fun e26() = runCatching { assertEquals(1, Rating(1).stars) } // lab E26 N1
+}

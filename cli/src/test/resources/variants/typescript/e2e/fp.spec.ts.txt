@@ -1,0 +1,13 @@
+import { test, expect } from "@playwright/test";
+
+test("both banners", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit has no clipboard API, see issue #12");
+  await Promise.all([
+    expect(page.getByText("a")).toBeVisible(),
+    expect(page.getByText("b")).toBeVisible(),
+  ]);
+  await expect(page.getByText("c"))
+    .toBeVisible();
+  test.skip(); // lab - N5
+});
+test.skip("declared", async () => {}); // lab - N5

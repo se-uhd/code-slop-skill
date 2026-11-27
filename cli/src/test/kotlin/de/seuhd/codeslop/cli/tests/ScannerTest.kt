@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
@@ -152,5 +153,21 @@ class ScannerTest {
                 "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    [ \"\$status\" -eq 0 ]\n}\n"
 
         assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3, "T11" to 6)
+    }
+
+    @Test
+    @Timeout(LINEAR_SECONDS)
+    fun `finds the loops of a long file in one pass`() {
+        repository.write("tests/long.bats", "@test \"x\" {\n" + "  sleep 1\n".repeat(LINES) + "}\n")
+        repository.write(path, "fun a() {\n" + "    Thread.sleep(1)\n".repeat(LINES) + "}\n")
+
+        val result = Scanner(repository.root, Config.EMPTY).scan(listOf("tests/long.bats", path))
+
+        assertThat(result.errors).hasSize(2 * LINES)
+    }
+
+    private companion object {
+        const val LINES = 20_000
+        const val LINEAR_SECONDS = 20L
     }
 }

@@ -18,6 +18,18 @@ class SourceFile(
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 
+    /** The tokens of [code], for the rules that match the structure of the code. */
+    val tokens: Tokens by lazy { Tokens(this) }
+
+    /** The names that the imports bind. */
+    val imports: Imports by lazy { Imports(tokens) }
+
+    /** The calls, with their names resolved by the imports. */
+    val calls: List<Call> by lazy { Call.of(this) }
+
+    /** The loops, each with its header and body. */
+    val loops: Loops by lazy { Loops(tokens) }
+
     private val lineStarts: IntArray =
         IntArray(lines.size).also { starts ->
             var offset = 0

@@ -1,0 +1,135 @@
+package demo
+
+import org.assertj.core.api.Assertions.assertThat as expectThat
+import org.assertj.core.api.Assertions.assertThatObject
+import org.assertj.core.api.Assertions.assertThatExceptionOfType
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test as Check
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import java.lang.Thread.sleep
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFails
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import demo.Rating.Companion.MAX_STARS as LIMIT
+
+class EvasionTest {
+    @Check
+    fun e01() = assertThat(Rating(1).stars).isEqualTo(1) // lab E01 N1
+
+    @org.junit.jupiter.api.Test
+    fun e02() = assertThat(Rating(2).stars).isEqualTo(2) // lab E02 N1
+
+    @org.junit.jupiter.api.Test
+    fun e03() {
+        expectThat(Rating(1).stars) // lab E03 N4
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e04() {
+        assertThat(Rating(1).stars).describedAs("stars") // lab E04 N4
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e05() {
+        assertThat(Rating(1)).usingRecursiveComparison() // lab E05 N4
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e06() {
+        assertThatObject(Rating(1)) // lab E06 N4
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e07() {
+        assertThatExceptionOfType(IllegalArgumentException::class.java) // lab E07 N4
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e08() {
+        assertThat("x").isEqualTo("x") // lab E08a T3
+        assertEquals("x", "x") // lab E08b T3
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e09() {
+        val r = Rating(1)
+        assertThat(r.toString()).isEqualTo(r.toString()) // lab E09 T3
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e10() {
+        assertTrue(1 == 1) // lab E10a T3
+        kotlin.test.assertTrue { true } // lab E10b T3
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e11() {
+        assertThrows<java.lang.Exception> { Rating(9) } // lab E11 N9
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e12() {
+        assertFailsWith(Exception::class) { Rating(9) } // lab E12a N9
+        assertFails { Rating(9) } // lab E12b N9
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e13() {
+        assertThatExceptionOfType(Exception::class.java).isThrownBy { Rating(9) } // lab E13 N9
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e14() {
+        try {
+            Rating(9)
+        } catch (e: java.lang.Throwable) { // lab E14 N8
+        }
+    }
+
+    @org.junit.jupiter.api.Disabled("") // lab E15 N5
+    @org.junit.jupiter.api.Test
+    fun e15() {}
+
+    @org.junit.jupiter.api.Test
+    fun e16() {
+        sleep(100) // lab E16 I5
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e17() {
+        repeat(1) { Thread.sleep(1000) } // lab E17 I5
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e18() {
+        runBlocking { delay(1000) } // lab E18 I5
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e19() {
+        assertThrows<IllegalArgumentException> { Rating(LIMIT + 1) } // lab E19 T2b
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e20() {
+        assertThat(Rating(MAX_NOTE + 1).stars).isEqualTo(501) // lab E20 T2b
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e21() {
+        assertThrows<IllegalArgumentException> { Rating(Rating.Companion.MAX_STARS + 1) } // lab E21 T2b
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e22() {
+        with(Limits) { assertThat(MAX_CUPS).isEqualTo(3) } // lab E22 T2b
+    }
+
+    @org.junit.jupiter.api.Test
+    fun m10() {
+        assertThrows<IllegalArgumentException> { Rating(Rating.MAX_STARS + 1) } // lab M10 T2b
+    }
+}

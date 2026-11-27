@@ -9,7 +9,7 @@ files instead.
 | T1b | The test sets a configuration value of the unit under test | deterministic | go/testing |
 | T2 | The expected value comes from the code under test | judgment |  |
 | T2b | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm |
-| T3 | The test cannot fail | deterministic | go/testing, kotlin/assertj, kotlin/junit5, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
+| T3 | The test cannot fail | deterministic | go/testify, go/testing, kotlin/assertj, kotlin/junit5, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | T3b | The test ignores the status of the request that loads its input | judgment |  |
 | T3c | The test logs instead of failing | deterministic | go/testing |
 | T3d | An assertion guarded by a condition on the result | heuristic |  |
@@ -33,7 +33,7 @@ files instead.
 | I4 | The test checks the structure of an output that is no contract | judgment |  |
 | I4b | The test decides on a log level by searching the console text | deterministic | kotlin/spring-boot-test |
 | I4c | The test checks an internal identifier of a generated artifact | judgment |  |
-| I5 | The test waits a fixed time | deterministic | go/testing, kotlin/jvm, shell/bats, swift/xctest, typescript/node |
+| I5 | The test waits a fixed time | deterministic | go/testing, kotlin/jvm, shell/bats, swift/xctest, typescript/node, typescript/playwright |
 | I6 | The test searches the source text where it could test the behavior | deterministic | kotlin/jvm |
 | I7 | Sensitive equality | judgment |  |
 | I8 | An assertion on log output that is no requirement | judgment |  |

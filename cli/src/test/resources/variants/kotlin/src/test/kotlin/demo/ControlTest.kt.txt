@@ -1,0 +1,71 @@
+package demo
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+class ControlTest {
+    @Test
+    fun n1() = assertThat(Rating(1).stars).isEqualTo(1) // lab - N1
+
+    @Test
+    fun n4() {
+        assertThat(Rating(1).stars) // lab - N4
+    }
+
+    @Test
+    fun t3() {
+        val x = Rating(1)
+        assertThat(x).isEqualTo(x) // lab - T3
+        assertThat(true).isTrue() // lab - T3
+    }
+
+    @Disabled // lab - N5
+    @Test
+    fun n5() {}
+
+    @Test
+    fun n9() {
+        assertThrows<Exception> { Rating(9) } // lab - N9
+    }
+
+    @Test
+    fun n8() {
+        try { Rating(9) } catch (e: Throwable) { } // lab - N8
+    }
+
+    @Test
+    fun i5() {
+        Thread.sleep(100) // lab - I5
+    }
+
+    @Test
+    fun t2b() {
+        assertThat(Limits.MAX_CUPS).isEqualTo(3) // lab - T2b
+    }
+
+    @Test
+    fun i1() {
+        val e = assertThrows<IllegalArgumentException> { Rating(9) }
+        assertThat(e.message).isEqualTo("The rating has too many stars for this coffee") // lab - I1
+    }
+
+    @Test
+    fun polls() {
+        while (Rating(1).stars < 1) {
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun `the user's rating keeps its stars`() = assertThat(Rating(1).stars).isEqualTo(1) // lab - N1
+
+    @Test
+    fun nested() {
+        listOf(1, 2).forEach { n -> run { assertThat(n) } } // lab - N4
+    }
+}
+
+/** A custom entry point that returns the assertion, as the AssertJ guide recommends. */
+fun assertThatStars(rating: Rating) = assertThat(rating.stars)

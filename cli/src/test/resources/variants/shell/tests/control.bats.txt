@@ -1,0 +1,10 @@
+#!/usr/bin/env bats
+
+@test "control" {
+  run bin/tool.sh
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # lab - T11
+  sleep 2 # lab - I5
+  skip # lab - N5
+  run bin/tool.sh # lab - T3
+  echo done
+}

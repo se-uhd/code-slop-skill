@@ -1,6 +1,10 @@
 package de.seuhd.codeslop.cli.tests.detectors.typescript
 
+import de.seuhd.codeslop.cli.lang.Call
+import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.PatternDetector
@@ -40,7 +44,12 @@ private val PLAYWRIGHT_MATCHERS =
         "toHaveClass",
         "toHaveId",
         "toHaveValue",
-        "toHaveValues"
+        "toHaveValues",
+        "toBeOK",
+        "toHaveAccessibleDescription",
+        "toHaveAccessibleErrorMessage",
+        "toMatchAriaSnapshot",
+        "toContainClass"
     )
 
 class VitestFocusedTest : FocusedTest(VITEST)
@@ -103,13 +112,47 @@ class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
-class PlaywrightRetry :
-    PatternDetector(
-        "F6",
+/** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the template. */
+class PlaywrightRetry : Detector {
+    override val rule = "F6"
+    override val profile = PLAYWRIGHT
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> {
+        val tokens = file.tokens
+        return tokens.indices
+            .filter { tokens.isWord(it, "retries") && tokens.isSymbol(it + 1, ":") }
+            .filter { start ->
+                var index = start + 2
+                var retries = false
+                while (index < tokens.size && !tokens.isSymbol(index, ",") && !tokens.isSymbol(index, "}")) {
+                    val token = tokens[index]
+                    if (token.kind == Token.Kind.NUMBER &&
+                        token.text.toDoubleOrNull()?.let { it > 0 } == true
+                    ) {
+                        retries = true
+                    }
+                    index = if (tokens.partner(index) > index) tokens.partner(index) + 1 else index + 1
+                }
+                retries
+            }.map { Hit(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
+    }
+}
+
+/** I5: `waitForTimeout`, which waits a fixed time where a web-first assertion waits for the page. */
+class PlaywrightSleep :
+    CallDetector(
+        "I5",
         PLAYWRIGHT,
-        """\bretries\s*:\s*[1-9]""",
-        "A retry hides a flaky test. Fix the cause of the flakiness."
-    )
+        "A fixed wait makes the test slow and flaky. Wait for the element or the response."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean = call.simpleName == "waitForTimeout" && !file.loops.polling(file.tokens[call.link.index].start)
+}
 
 /** N6 and N5 of node:test, which marks a focused or skipped test with an option or a method. */
 class NodeTestFocusedTest :
@@ -176,6 +219,49 @@ class NodeTestAnyError : Detector {
     }
 }
 
+class NodeTestTrivialAssertion :
+    CallDetector(
+        "T3",
+        NODE_TEST,
+        "The assertion cannot fail. Compare the result of the code under test with an independent value."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val arguments = call.arguments
+        return call.chain.links
+            .first()
+            .name == "assert" && call.position <= 1 &&
+            when (if (call.position == 0) "ok" else call.simpleName) {
+                "ok" -> arguments.firstOrNull()?.let { Expressions.constant(tokens, it) } == true
+                in COMPARISONS -> arguments.size >= 2 && Expressions.same(tokens, arguments[0], arguments[1])
+                else -> false
+            }
+    }
+
+    private companion object {
+        val COMPARISONS = setOf("equal", "strictEqual", "deepEqual", "deepStrictEqual")
+    }
+}
+
+/** I5: a timer that waits, from `setTimeout(callback, ms)` or the `setTimeout(ms)` of `timers/promises`. */
+class NodeSleep :
+    CallDetector("I5", NODE, "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers.") {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val promises = call.name.startsWith("timers/promises.")
+        val delay = call.arguments.getOrNull(if (promises) 0 else 1)
+        val waits = delay != null && !(delay.count() == 1 && tokens[delay.first].text == "0")
+        return (call.simpleName == "setTimeout" || call.name == "timers/promises.setTimeout") && waits &&
+            !file.loops.polling(tokens[call.link.index].start)
+    }
+}
+
 /** I2: the call count of a mock function of node:test. */
 class NodeTestCallCounts :
     PatternDetector(
@@ -203,24 +289,6 @@ class NodeTestAsyncWithoutAwait :
         return !Regex("""\b(?:await|return)\b|=>\s*$""").containsMatchIn(statement)
     }
 }
-
-class NodeTestTrivialAssertion :
-    PatternDetector(
-        "T3",
-        NODE_TEST,
-        """\bassert(?:\.ok)?\s*\(\s*true\s*\)|""" +
-            """\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual)\s*\(\s*([\w.]+)\s*,\s*\1\s*\)""",
-        "The assertion cannot fail. Compare the result of the code under test with an independent value."
-    )
-
-class NodeSleep :
-    PatternDetector(
-        "I5",
-        NODE,
-        """\bsetTimeout\s*\((?![^(),]*\)|[^()]*,\s*0\s*\))""",
-        "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers.",
-        inPollingLoops = false
-    )
 
 class NodeClock :
     PatternDetector(

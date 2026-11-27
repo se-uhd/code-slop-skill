@@ -13,6 +13,7 @@ de.seuhd.codeslop.cli.tests.detectors.go.GoTrivialComparison
 de.seuhd.codeslop.cli.tests.detectors.go.TestifyAnyError
 de.seuhd.codeslop.cli.tests.detectors.go.TestifyCallCounts
 de.seuhd.codeslop.cli.tests.detectors.go.TestifySentinelText
+de.seuhd.codeslop.cli.tests.detectors.go.TestifyTrivialAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjAssertionWithoutCheck
 de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjBroadException
 de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjTrivialAssertion
@@ -72,6 +73,7 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightExpectWithoutMatcher
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightFocusedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightRetry
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightSkippedTest
+de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightSleep
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightThrowWithoutType
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightTrivialExpect
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestAsyncWithoutAwait
