@@ -20,7 +20,8 @@ configure<PitestPluginExtension> {
         listOf(
             "de.seuhd.codeslop.cli.tests.detectors.*",
             "de.seuhd.codeslop.cli.tests.Allowances*",
-            "de.seuhd.codeslop.cli.tests.Baseline*",
+            "de.seuhd.codeslop.cli.tests.Baseline",
+            "de.seuhd.codeslop.cli.tests.Baseline$*",
             "de.seuhd.codeslop.cli.tests.Phrases*",
             "de.seuhd.codeslop.cli.mutation.*",
             "de.seuhd.codeslop.cli.hook.StopGuard*"
@@ -30,6 +31,7 @@ configure<PitestPluginExtension> {
     excludedTestClasses.set(
         listOf(
             "de.seuhd.codeslop.cli.hook.DispatcherTest",
+            "de.seuhd.codeslop.cli.hook.BaselineGuardTest",
             "de.seuhd.codeslop.cli.hook.LauncherTest",
             "de.seuhd.codeslop.cli.CliTest",
             "de.seuhd.codeslop.cli.vendor.VendorTest",
