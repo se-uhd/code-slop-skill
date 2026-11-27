@@ -142,7 +142,10 @@ class ScannerTest {
                 )
             )
 
-        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", config).errors).isEmpty()
+        val result = scan("fun a() {\n    Thread.sleep(1)\n}\n", config)
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.configViolations).isEmpty()
     }
 
     @Test
@@ -226,9 +229,14 @@ class ScannerTest {
         Files.writeString(plain.resolve("build/tmp/OldTest.kt"), "fun a() {\n    Thread.sleep(1)\n}\n")
 
         val onDisk = Scanner(plain, Config.EMPTY).scan(null)
+        val given = Scanner(plain, Config.EMPTY).scan(listOf(path))
         val missing = Scanner(plain.resolve("missing"), Config.EMPTY).scan(null)
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+        val tracked = Scanner(repository.root, Config.EMPTY).scan(null)
 
         assertThat(onDisk.lines()).containsExactly("I5" to 2)
+        assertThat(onDisk.notes).anyMatch { "Git" in it }
+        assertThat(given.notes + tracked.notes).hasSize(2).noneMatch { "Git" in it }
         assertThat(missing.failures).hasSize(1)
     }
 
