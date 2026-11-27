@@ -5,14 +5,15 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
-import de.seuhd.codeslop.cli.tests.Baseline
+import de.seuhd.codeslop.cli.tests.BaselineGuard
+import de.seuhd.codeslop.cli.tests.HatchExample
 import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Path
 
 /**
- * The end of a turn: scans the test files that the session touched (ADR 010) and lets the [StopGuard] decide whether
- * the agent goes on (ADR 003). The turn belongs to the worktree of its `cwd`, or to the project when the agent ended
- * the turn outside of it.
+ * The end of a turn: scans the test files that the session touched (ADR 010), compares the baseline with the start of
+ * the turn (ADR 011), and lets the [StopGuard] decide whether the agent goes on (ADR 003). The turn belongs to the
+ * worktree of its `cwd`, or to the project when the agent ended the turn outside of it.
  */
 class StopHook(
     private val worktrees: Worktrees,
@@ -27,15 +28,18 @@ class StopHook(
         event: HookEvent,
         root: Path
     ): HookOutput {
-        val config = Config.committed(root)
         val session = worktrees.session(root, event.sessionId)
-        val touched = session.read().touched
-        val result = if (config.hookEnabled("stop")) scan(touched) + weakened(touched, root) else CheckResult()
+        val record = session.read()
+        val config = Config.committed(root, record.start(root))
+        val weakened = if (config.hookEnabled("stop")) weakened(record, root) else CheckResult()
+        val result = if (config.hookEnabled("stop")) scan(record) + weakened else CheckResult()
         val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
-        val guard = StopGuard(StopGuard.stateFile(worktrees.commonDir(root), event.sessionId), maxBlocks)
+        val stateFile = StopGuard.stateFile(worktrees.commonDir(root), event.sessionId)
+        val guard = StopGuard(stateFile, maxBlocks, HatchExample(config).directive())
         val decision = guard.decide(result.violations.map { it.toString() }, event.stopHookActive)
         if (decision is StopGuard.Decision.Allow) session.update { it.copy(touched = emptyList()) }
-        val note = if (result.violations.isEmpty()) "" else uncommitted(root)
+        val advice = weakened.notes.joinToString("") { "\n$it" }
+        val note = if (result.violations.isEmpty()) "" else advice + uncommitted(root, record.start(root))
         val json =
             when {
                 decision is StopGuard.Decision.Block -> {
@@ -57,36 +61,47 @@ class StopHook(
         return HookOutput(CheckResult.EXIT_CLEAN, json?.let(Json::write).orEmpty())
     }
 
-    /** A note on a change of the configuration that the hook ignores until a commit, or an empty string. */
-    private fun uncommitted(root: Path): String =
+    /**
+     * A note on a change of the configuration since the commit [start] of the turn, which the hook ignores until the
+     * next turn after its commit, or an empty string.
+     */
+    private fun uncommitted(
+        root: Path,
+        start: String
+    ): String =
         Config
-            .uncommitted(root)
-            ?.let { "\n$it has changes that are not committed, and the hook reads the configuration of HEAD." }
-            .orEmpty()
+            .uncommitted(root, start)
+            ?.let {
+                "\n$it differs from the configuration that the hook reads, which HEAD held at the start of the turn."
+            }.orEmpty()
 
     /**
-     * A2: what the [touched] files weaken against HEAD, by the worktree of each, and a baseline of the worktree [root]
-     * that allows more than at HEAD, also after an edit through the shell.
+     * A2: what the touched files of [record] weaken against HEAD, by the worktree of each, and a baseline of these
+     * worktrees and of the worktree [root] that allows more than at the start of the turn, or than at HEAD when the
+     * record has no baseline of the worktree, also after an edit through the shell or a commit (ADR 011).
      */
     private fun weakened(
-        touched: List<String>,
+        record: Session.Record,
         root: Path
     ): CheckResult {
-        val files = touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
+        val files = record.touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
         val groups = worktrees.group(files).toMutableMap().apply { putIfAbsent(root, emptyList()) }
         return groups.entries.fold(CheckResult()) { sum, (worktree, paths) ->
-            val config = Config.committed(worktree)
-            val baseline = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
-            val relative = (worktrees.relative(worktree, paths) + baseline).distinct()
-            if (config.hookEnabled("tests")) sum + weakened(worktree, config, "HEAD", relative) else sum
+            val config = Config.committed(worktree, record.start(worktree))
+            if (!config.hookEnabled("tests")) return@fold sum
+            val start = record.baselines[worktree.toString()]
+            val base = start ?: BaselineGuard(worktree, config).at("HEAD")
+            val label = if (start == null) "HEAD" else "the start of the turn"
+            sum + weakened(worktree, config, "HEAD", worktrees.relative(worktree, paths)) +
+                guarded(worktree, config, base, label)
         }
     }
 
-    /** The scan of the test files among the [touched] files, by the configuration of the worktree of each. */
-    private fun scan(touched: List<String>): CheckResult {
-        val files = touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
+    /** The scan of the test files among the touched files of [record], by the configuration of the worktree of each. */
+    private fun scan(record: Session.Record): CheckResult {
+        val files = record.touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
         return worktrees.group(files).entries.fold(CheckResult()) { sum, (root, paths) ->
-            val config = Config.committed(root)
+            val config = Config.committed(root, record.start(root))
             val tested = worktrees.relative(root, paths).filter(TestFiles(config)::isTest)
             if (tested.isEmpty()) sum else sum + tests.runSafely(root, config, CheckTarget.Files(tested.map(Path::of)))
         }

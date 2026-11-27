@@ -12,7 +12,8 @@ object Events {
         cwd: Path,
         file: String = "",
         command: String = "",
-        active: Boolean = false
+        active: Boolean = false,
+        target: String = ""
     ): String {
         val resource = Events::class.java.getResource("/events/$client/$name.json") ?: error("no event $client/$name")
         return resource
@@ -21,6 +22,7 @@ object Events {
             .replace("{{FILE}}", file)
             .replace("{{COMMAND}}", command.replace("\"", "\\\""))
             .replace("{{ACTIVE}}", active.toString())
+            .replace("{{TARGET}}", target)
     }
 
     fun parse(
@@ -29,8 +31,10 @@ object Events {
         cwd: Path,
         file: String = "",
         command: String = "",
-        active: Boolean = false
-    ): HookEvent = HookEvent.parse(text(client, name, cwd, file, command, active), cwd) ?: error("cannot parse $name")
+        active: Boolean = false,
+        target: String = ""
+    ): HookEvent =
+        HookEvent.parse(text(client, name, cwd, file, command, active, target), cwd) ?: error("cannot parse $name")
 
     /** The event of an edit: Edit of Claude Code, apply_patch of Codex, and edit of pi. */
     fun edit(

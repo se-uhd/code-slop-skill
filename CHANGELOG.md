@@ -108,3 +108,7 @@ in the README. Every release is also a Git tag.
   the comment form of the repository.
 - Outside a Git work tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
   language adapter declares relative to the root.
+- The hooks compare the baseline as `--check-baseline-against` does, and at the end of a turn with its start, so that a
+  committed raise, a move, or a deletion of the baseline blocks the turn (ADR 011).
+- The Stop hook and the commit check read `code-slop.toml` of HEAD at the start of the turn, and a block names the
+  escape hatch in the comment form of the repository.

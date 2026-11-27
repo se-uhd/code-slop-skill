@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.tests.BaselineGuard
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
@@ -11,8 +12,9 @@ import java.time.Instant
 
 /**
  * What the hook keeps about one session in the state directory of a repository: the files that the edit tools of the
- * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files, and the HEAD of each
- * worktree that the session saw last. A lock on one file of the state directory orders the hooks of parallel calls.
+ * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files, the HEAD of each
+ * worktree that the session saw last, and the baseline at the start of the turn (ADR 011). A lock on one file of the
+ * state directory orders the hooks of parallel calls.
  */
 class Session(
     private val dir: Path,
@@ -22,8 +24,13 @@ class Session(
         /** The absolute paths of the touched files, in the order of their first edit. */
         val touched: List<String> = emptyList(),
         /** The commit at HEAD of each worktree by its root, at the start of the turn or after a commit check. */
-        val heads: Map<String, String> = emptyMap()
-    )
+        val heads: Map<String, String> = emptyMap(),
+        /** The baseline of the worktree of the turn by its root, as the turn found it. */
+        val baselines: Map<String, BaselineGuard.State> = emptyMap()
+    ) {
+        /** The commit at HEAD of the worktree [root] at the start of the turn, or HEAD without a record of it. */
+        fun start(root: Path): String = baselines[root.toString()]?.commit ?: "HEAD"
+    }
 
     private val file = dir.resolve("session-${name(sessionId)}.json")
     private val lock = dir.resolve("lock")
@@ -38,19 +45,37 @@ class Session(
                 Files.deleteIfExists(file)
             } else {
                 val temporary = Files.createTempFile(dir, "session", ".tmp")
-                Files.writeString(temporary, Json.write(mapOf("touched" to record.touched, "heads" to record.heads)))
+                Files.writeString(temporary, Json.write(json(record)))
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             }
             record
         }
 
+    private fun json(record: Record): Map<String, Any?> =
+        mapOf(
+            "touched" to record.touched,
+            "heads" to record.heads,
+            "baselines" to
+                record.baselines.mapValues { (_, state) ->
+                    mapOf("commit" to state.commit, "path" to state.path, "text" to state.text)
+                }
+        )
+
     private fun load(): Record {
         val values = (runCatching { Json.parse(Files.readString(file)) }.getOrNull() as? Map<*, *>).orEmpty()
         val heads = (values["heads"] as? Map<*, *>).orEmpty().entries
+        val baselines = (values["baselines"] as? Map<*, *>).orEmpty().entries
         return Record(
             (values["touched"] as? List<*>).orEmpty().filterIsInstance<String>(),
-            heads.mapNotNull { (root, head) -> (head as? String)?.let { root.toString() to it } }.toMap()
+            heads.mapNotNull { (root, head) -> (head as? String)?.let { root.toString() to it } }.toMap(),
+            baselines.mapNotNull { (root, state) -> state(state)?.let { root.toString() to it } }.toMap()
         )
+    }
+
+    private fun state(value: Any?): BaselineGuard.State? {
+        val fields = (value as? Map<*, *>).orEmpty()
+        val path = fields["path"] as? String ?: return null
+        return BaselineGuard.State(fields["commit"] as? String, path, fields["text"] as? String)
     }
 
     private fun <T> locked(action: () -> T): T {

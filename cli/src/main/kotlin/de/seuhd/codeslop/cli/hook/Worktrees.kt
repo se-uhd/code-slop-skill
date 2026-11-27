@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
@@ -44,6 +45,17 @@ class Worktrees(
             .filter { !Git.ignored(root, it) }
             .distinct()
 
+    /** [files], also deleted ones, relative to the worktree [root] by the real path of their folder. */
+    fun named(
+        root: Path,
+        files: List<Path>
+    ): List<String> =
+        files
+            .mapNotNull { file ->
+                runCatching { root.relativize(file.parent.toRealPath().resolve(file.fileName)).toString() }
+                    .getOrNull()
+            }.distinct()
+
     /** The common Git directory of the worktree [root], which all worktrees of its repository share. */
     fun commonDir(root: Path): Path = Git.commonDir(root) ?: root.resolve(".git")
 
@@ -77,3 +89,16 @@ internal fun weakened(
 ): CheckResult =
     runCatching { CheckResult(violations = Weakening(root, config, base).violations(paths)) }
         .getOrElse { CheckResult(failures = listOf("${Weakening.RULE} failed: $it")) }
+
+/**
+ * A2 of the baseline (ADR 011): what the working tree of [root] lets the baseline allow beyond [base], which [label]
+ * names, with the advice on how to go on as notes.
+ */
+internal fun guarded(
+    root: Path,
+    config: Config,
+    base: BaselineGuard.State?,
+    label: String
+): CheckResult =
+    runCatching { BaselineGuard(root, config).check(base, label) }
+        .getOrElse { CheckResult(failures = listOf("${BaselineGuard.RULE} failed: $it")) }

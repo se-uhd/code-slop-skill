@@ -1,0 +1,1 @@
+{"session_id":"s-codex","turn_id":"t-1","transcript_path":null,"cwd":"{{CWD}}","hook_event_name":"PostToolUse","model":"gpt-5.5","permission_mode":"default","tool_name":"apply_patch","tool_use_id":"call_4","tool_input":{"command":"*** Begin Patch\n*** Update File: {{FILE}}\n*** Move to: {{TARGET}}\n@@\n-a\n+b\n*** End Patch"},"tool_response":"Success."}

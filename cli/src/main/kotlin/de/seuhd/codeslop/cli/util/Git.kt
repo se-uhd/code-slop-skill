@@ -81,11 +81,24 @@ object Git {
         return heads
     }
 
-    /** The files that the commit [revision] adds or changes, relative to the root of the worktree [root]. */
+    /**
+     * The files that the commit [revision] adds or changes, or deletes with [filter] `D`, relative to the root of the
+     * worktree [root].
+     */
     fun commitFiles(
         root: Path,
-        revision: String
+        revision: String,
+        filter: String = "d"
     ): List<String> =
-        paths(root, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--root", "--diff-filter=d", revision)
-            .orEmpty()
+        paths(
+            root,
+            "diff-tree",
+            "-z",
+            "--no-commit-id",
+            "--name-only",
+            "-r",
+            "--root",
+            "--diff-filter=$filter",
+            revision
+        ).orEmpty()
 }

@@ -6,7 +6,8 @@ import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
-import de.seuhd.codeslop.cli.tests.Baseline
+import de.seuhd.codeslop.cli.tests.BaselineGuard
+import de.seuhd.codeslop.cli.tests.HatchExample
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
@@ -35,12 +36,19 @@ class Dispatcher(
 
     /**
      * The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved, and
-     * deletes the records of sessions that ended long ago.
+     * the baseline of the worktree, which the Stop hook compares with (ADR 011), and deletes the records of sessions
+     * that ended long ago.
      */
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
-            worktrees.session(root, event.sessionId).update { it.copy(heads = Git.worktreeHeads(root)) }
+            val baseline = runCatching { BaselineGuard(root, Config.committed(root)).working() }.getOrNull()
+            worktrees.session(root, event.sessionId).update { record ->
+                record.copy(
+                    heads = Git.worktreeHeads(root),
+                    baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty()
+                )
+            }
         }
         return HookOutput(CheckResult.EXIT_CLEAN)
     }
@@ -54,13 +62,18 @@ class Dispatcher(
                     .mapNotNull(worktrees::of)
                     .distinct()
                     .filter { root -> headMoved(root, event.sessionId) }
-                    .fold(CheckResult()) { sum, root -> sum + commit(root) }
+                    .fold(CheckResult()) { sum, root -> sum + commit(root, event.sessionId) }
             } else {
-                worktrees.group(Commands.editedFiles(event)).entries.fold(CheckResult()) { sum, (root, files) ->
-                    worktrees.session(root, event.sessionId).update { record ->
-                        record.copy(touched = (record.touched + files.map { it.toString() }).distinct())
-                    }
-                    sum + edits(root, files)
+                val edited = Commands.editedFiles(event)
+                val removed = Commands.removedFiles(event)
+                worktrees.group(edited + removed).entries.fold(CheckResult()) { sum, (root, files) ->
+                    val existing = files.filter { it in edited }
+                    val record =
+                        worktrees.session(root, event.sessionId).update { record ->
+                            record.copy(touched = (record.touched + existing.map { it.toString() }).distinct())
+                        }
+                    val config = Config.committed(root, record.start(root))
+                    sum + edits(root, config, existing, worktrees.named(root, files))
                 }
             }
         return HookOutput.of(result, event.name)
@@ -84,27 +97,36 @@ class Dispatcher(
         return seen != head
     }
 
-    private fun commit(root: Path): CheckResult {
-        val config = Config.committed(root)
+    /** The checks of the commit at HEAD, by the configuration of the start of the turn (ADR 011). */
+    private fun commit(
+        root: Path,
+        sessionId: String?
+    ): CheckResult {
+        val config = Config.committed(root, worktrees.session(root, sessionId).read().start(root))
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()
+        val files = Git.commitFiles(root, "HEAD")
         val tests =
             if (config.hookEnabled("tests")) {
-                tests.runSafely(root, config, target) + weakened(root, config, "HEAD^", Git.commitFiles(root, "HEAD"))
+                tests.runSafely(root, config, target) + weakened(root, config, "HEAD^", files)
             } else {
                 CheckResult()
             }
+        val allow = HatchExample(config).directive()
         return CheckResult(notes = notes) +
             message.withAdvice("Rewrite the message with git commit --amend before the commit leaves this clone.") +
-            tests.withAdvice("Fix the tests and amend the commit, or allow a justified case: $ALLOW.")
+            tests.withAdvice("Fix the tests and amend the commit, or allow a justified case: $allow.") +
+            baseline(root, config, "HEAD^", files + Git.commitFiles(root, "HEAD", "D"))
     }
 
+    /** The checks of the [files] that an edit tool changed, and the guard of the baseline when [named] names it. */
     private fun edits(
         root: Path,
-        files: List<Path>
+        config: Config,
+        files: List<Path>,
+        named: List<String>
     ): CheckResult {
-        val config = Config.committed(root)
         val testFiles = TestFiles(config)
         val relative = worktrees.relative(root, files)
         val markdown = relative.filter { it.lowercase().endsWith(".md") }
@@ -118,23 +140,23 @@ class Dispatcher(
             .fold(CheckResult()) { sum, (key, check, paths) ->
                 val target = CheckTarget.Files(paths.map { Path.of(it) })
                 sum + check.runSafely(root, config, target, fix = key == "markdown")
-            } + baseline(root, config, relative)
+            } + baseline(root, config, "HEAD", named)
     }
 
-    /** A2 after an edit of the baseline: a count above the one at HEAD, or a new entry. */
+    /**
+     * A2 of the baseline after a tool call that changed [paths]: the baseline of the working tree against the one of
+     * [revision], when [paths] name either baseline or a configuration file (ADR 011).
+     */
     private fun baseline(
         root: Path,
         config: Config,
-        edited: List<String>
+        revision: String,
+        paths: List<String>
     ): CheckResult {
-        val path = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
-        return if (path in edited &&
-            config.hookEnabled("tests")
-        ) {
-            weakened(root, config, "HEAD", listOf(path))
-        } else {
-            CheckResult()
-        }
+        if (!config.hookEnabled("tests")) return CheckResult()
+        val guard = BaselineGuard(root, config)
+        val base = guard.at(revision)
+        return if (guard.concerns(paths, base)) guarded(root, config, base, revision) else CheckResult()
     }
 
     private fun gitHooksNote(
@@ -157,8 +179,6 @@ class Dispatcher(
         if (violations.isEmpty()) this else copy(notes = notes + advice)
 
     private companion object {
-        const val ALLOW = "code-slop: allow <ID> <reason>"
-
         /** The shell tools: `Bash` of Claude Code and Codex, and `bash` and `powershell` of pi. */
         val SHELLS = setOf("bash", "powershell")
     }

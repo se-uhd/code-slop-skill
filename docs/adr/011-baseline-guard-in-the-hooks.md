@@ -1,0 +1,65 @@
+# How do the hooks keep a turn from raising the baseline?
+
+## Decision Metadata
+
+### Status
+
+Accepted
+
+### Date
+
+2026-11-27
+
+### Involved
+
+* Sebastian Baltes (decision)
+* Claude Code (analysis and implementation)
+
+## Context
+
+The baseline of the test scanner may only fall (ADR 005), and CI runs `scan-tests --check-baseline-against` against
+the base of a pull request. The hooks compared the baseline with HEAD after an edit and at the end of a turn. A turn
+got past that comparison when it committed the raise without a commit check that saw it, such as through an alias or
+in the first of two commits of one command, when it moved the baseline to another path in `code-slop.toml`, when it
+deleted the baseline, and when it committed a configuration that turns the hook off together with the raise. The
+comparison also ignored renames, so it blocked a renamed test whose entry moved with it, which CI accepts.
+
+## Considered Options
+
+* Compare with HEAD, as before.
+* Compare with the baseline at the start of the session, for every turn of the session.
+* Compare with the baseline at the start of the turn, which the hook records at `UserPromptSubmit`.
+
+## Decision(s)
+
+The third option, because it catches every raise of a turn, also a committed one, and a change that the user makes
+between two turns never blocks the agent.
+
+* The hooks run the baseline guard of `--check-baseline-against` (`Baseline.raisesOver`): both baselines follow the
+  renames since the commit of the earlier one. The earlier baseline is at the path that its configuration names, and
+  the baseline of the working tree at the path that the configuration of the working tree names, which CI reads after
+  a commit.
+* A higher count, a new entry, another path of the baseline, and a deleted baseline are A2 violations, each with the
+  path and the rule of the entry. A lower count and a removed entry pass. The hook cannot tell a move or a deletion by
+  the user from a step around the baseline guard, so it blocks both, and the user decides.
+* After an edit tool changes the baseline or a configuration file, or a patch of Codex deletes or moves one, the hook
+  compares with HEAD and exits with 2. After a commit, it compares with HEAD^. The launcher passes these events.
+* At the end of a turn, the Stop hook compares with the baseline that the session record holds from the start of the
+  turn, with HEAD at that time, or with HEAD without a record. A raise through the shell or a commit counts as well.
+* The Stop hook and the commit check read the configuration that HEAD held at the start of the turn, so that a
+  configuration that the turn commits takes effect in the next turn.
+* The message says that the baseline only falls, how to restore it, and the escape hatch in the form of
+  `[escape-hatch] after`, such as `// ADR-NNN code-slop: allow I5 <reason>`.
+
+## Consequences
+
+* The Stop guard (ADR 003) decides on these violations as on the findings of the tests, so its bound holds. At the
+  bound, the turn ends, the user sees the violations in `systemMessage`, and `--check-baseline-against` in CI still
+  fails.
+* The next turn starts from the baseline that it finds. A raise that outlived the bound is not reported again, and a
+  baseline that the user creates between two turns, such as with `--create-baseline`, does not block the agent.
+* A change of the baseline by the user or another session during a turn blocks the agent.
+* The model `StopHook.tla` keeps its states: the baseline guard adds findings, which the model chooses freely. Its
+  `MaxBlocks` is now the configuration of the start of the turn, which a commit in the turn cannot change.
+* An edit of a baseline at a path without the extension `tsv` reaches the Stop hook, not the hook after the edit,
+  because the launcher passes only the file types that it knows.

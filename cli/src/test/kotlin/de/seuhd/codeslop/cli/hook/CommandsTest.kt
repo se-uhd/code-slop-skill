@@ -66,6 +66,17 @@ class CommandsTest {
     }
 
     @Test
+    fun `reads the files that a patch of Codex deletes or moves away`() {
+        val patch =
+            "*** Begin Patch\n*** Update File: README.md\n@@\n*** Update File: old.tsv\n*** Move to: new.tsv\n" +
+                "*** Delete File: gone.tsv\n*** End Patch"
+
+        val files = Commands.removedFiles(event(tool = "apply_patch", command = patch))
+
+        assertThat(files).containsExactly(work.resolve("old.tsv"), work.resolve("gone.tsv"))
+    }
+
+    @Test
     fun `reads no file from a tool that edits nothing`() {
         assertThat(Commands.editedFiles(event(tool = "read", file = "a.md"))).isEmpty()
     }

@@ -16,7 +16,30 @@ class Baseline(
         val path: String
     )
 
+    /** An entry that allows [count] errors where the baseline it is compared with [allowed] fewer. */
+    data class Raise(
+        val key: Key,
+        val count: Int,
+        val allowed: Int
+    )
+
     fun allowed(key: Key): Int = counts[key] ?: 0
+
+    /**
+     * The entries that allow more than [base], after the files that [renames] moved get their new paths in both, by
+     * path and rule. `scan-tests --check-baseline-against` and the hooks compare a baseline this way (ADR 011).
+     */
+    fun raisesOver(
+        base: Baseline,
+        renames: Map<String, String>
+    ): List<Raise> {
+        val old = base.renamed(renames)
+        return renamed(renames)
+            .counts
+            .filter { (key, count) -> count > old.allowed(key) }
+            .map { (key, count) -> Raise(key, count, old.allowed(key)) }
+            .sortedWith(compareBy({ it.key.path }, { it.key.rule }))
+    }
 
     /** The baseline with the paths that [renames] moved replaced by their new paths, with the counts added up. */
     fun renamed(renames: Map<String, String>): Baseline =

@@ -4,7 +4,7 @@
 
 ### Status
 
-Accepted
+Accepted, amended by [ADR-011](011-baseline-guard-in-the-hooks.md)
 
 ### Date
 
@@ -45,3 +45,5 @@ The second option, because one form works in every language and in the reports o
   repository whose comment rules allow only some forms of comment, such as `// ADR-NNN <text>`, names these forms in
   `[escape-hatch] after`, and the directive then stands inside such a comment.
 * The review skills check whether the reason of each escape hatch and baseline entry holds (rule A2).
+* The hooks check the baseline in a turn as well: against HEAD after an edit, against HEAD^ after a commit, and
+  against the start of the turn at its end ([ADR 011](011-baseline-guard-in-the-hooks.md)).
