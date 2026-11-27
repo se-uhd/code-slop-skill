@@ -6,8 +6,9 @@
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error, and
  *   notes (additionalContext on stdout) are appended without the mark.
  * - Before pi ends a run, a block of the hook ({"decision": "block"}) adds its reason as a message and continues the
- *   run. The extension sets stop_hook_active after its own block and clears it on input of the user, as Claude Code
- *   does, so that the hook cannot keep the agent running forever.
+ *   run. The extension sets stop_hook_active after its own block and clears it only on input of the user, not when
+ *   another extension continues the run, as Claude Code keeps it until the next prompt. The hook then counts its
+ *   blocks across such runs, so that it cannot keep the agent running forever (ADR 003).
  *
  * Pi loads this file from .pi/extensions/ once the project is trusted.
  */
@@ -63,8 +64,8 @@ function json(text: string): Record<string, unknown> | undefined {
 export default function (pi: ExtensionAPI) {
 	let stopHookActive = false;
 
-	pi.on("input", async (_event, ctx) => {
-		stopHookActive = false;
+	pi.on("input", async (event, ctx) => {
+		if (event.source !== "extension") stopHookActive = false;
 		const hookEvent = { hook_event_name: "UserPromptSubmit", session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd };
 		await runHook(hookEvent, ctx.cwd, ctx.signal);
 		return { action: "continue" as const };
@@ -112,7 +113,6 @@ export default function (pi: ExtensionAPI) {
 				continue: true,
 			};
 		}
-		stopHookActive = false;
 		if (typeof output?.systemMessage === "string" && ctx.hasUI) ctx.ui.notify(output.systemMessage, "warning");
 		return undefined;
 	});

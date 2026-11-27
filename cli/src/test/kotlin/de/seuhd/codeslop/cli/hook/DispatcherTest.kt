@@ -159,6 +159,17 @@ class DispatcherTest {
     }
 
     @Test
+    fun `reports the findings of a turn without a block when stop-blocks is 0`() {
+        repository.write("code-slop.toml", "[hook]\nstop-blocks = 0\n")
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+
+        val output = Json.parse(dispatcher.handle(Events.parse("claude", "stop", repository.root)).stdout) as Map<*, *>
+
+        assertThat(output.keys).containsExactly("systemMessage")
+    }
+
+    @Test
     fun `lets a turn end without output when the touched tests are clean`() {
         repository.write("README.md", "x\n")
         repository.commit()

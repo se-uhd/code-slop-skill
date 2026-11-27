@@ -1,27 +1,31 @@
 ------------------------------ MODULE StopHook ------------------------------
 (***************************************************************************)
 (* The protocol of the Stop hook of code-slop (ADR 003). An agent works,   *)
-(* then tries to end the turn. The hook scans the changed tests and either *)
-(* lets the turn end or blocks it, which makes the agent work on with      *)
-(* stop_hook_active set. The hook keeps a count and the fingerprint of the *)
-(* findings of its last block. The user starts a new turn after the end.   *)
-(* The model checks that the hook blocks at most MaxBlocks times in a row  *)
-(* and that every attempt to end a turn ends it eventually, whatever the   *)
-(* agent does with the findings.                                           *)
+(* then tries to end the turn. The hook scans the tests that the agent     *)
+(* edited and either lets the turn end or blocks it, which makes the agent *)
+(* work on with stop_hook_active set. The hook keeps a count and the       *)
+(* fingerprint of the findings of its last block. After the end, the user  *)
+(* starts a new turn, which clears stop_hook_active, or the run goes on    *)
+(* without the user: another Stop hook of Claude Code or Codex blocked,    *)
+(* which sets stop_hook_active, or another extension of pi continues the   *)
+(* run, which keeps it. The model checks that the hook blocks at most      *)
+(* MaxBlocks times between two prompts of the user, never with MaxBlocks   *)
+(* = 0, and that every attempt to end a turn ends it eventually, whatever  *)
+(* the agent does with the findings.                                       *)
 (***************************************************************************)
 EXTENDS Naturals
 
 CONSTANTS
-    MaxBlocks,      \* the setting hook.stop-blocks
+    MaxBlocks,      \* the setting hook.stop-blocks, where 0 turns the blocks off
     Fingerprints    \* the fingerprints of the findings; 0 stands for no finding
 
 VARIABLES
     phase,          \* "working", "stopping", or "ended"
-    findings,       \* the fingerprint of the findings of the changed tests
+    findings,       \* the fingerprint of the findings of the edited tests
     active,         \* stop_hook_active of the next Stop event
     blocks,         \* the count in the state file of the hook
     last,           \* the fingerprint in the state file of the hook
-    chain           \* the blocks in a row in this turn, which the properties read
+    chain           \* the blocks since the last prompt of the user, which the properties read
 
 vars == <<phase, findings, active, blocks, last, chain>>
 
@@ -41,6 +45,10 @@ Init ==
     /\ last = 0
     /\ chain = 0
 
+\* The state that the hook reads: a Stop event without stop_hook_active starts a new count.
+count == IF active THEN blocks ELSE 0
+previous == IF active THEN last ELSE 0
+
 \* The agent edits the tests, which may change the findings in any way, and tries to end the turn.
 Work ==
     /\ phase = "working"
@@ -48,25 +56,27 @@ Work ==
     /\ phase' = "stopping"
     /\ UNCHANGED <<active, blocks, last, chain>>
 
-\* The hook ends the turn: without findings, or when a block in a row repeats the last one or reaches the limit.
+\* The hook ends the turn: without findings, at the limit, or when the findings repeat those of its last block. It
+\* keeps its count, so that a run that goes on without the user continues it.
 Allow ==
     /\ phase = "stopping"
     /\ \/ findings = 0
-       \/ active /\ (blocks >= MaxBlocks \/ last = findings)
+       \/ count >= MaxBlocks
+       \/ previous = findings
     /\ phase' = "ended"
-    /\ blocks' = 0
-    /\ last' = 0
+    /\ blocks' = count
+    /\ last' = previous
     /\ UNCHANGED <<findings, active, chain>>
 
-\* The hook blocks the end of the turn. Without stop_hook_active, the count starts again.
+\* The hook blocks the end of the turn, and the agent works on with stop_hook_active.
 Block ==
     /\ phase = "stopping"
     /\ findings # 0
-    /\ \/ ~active
-       \/ blocks < MaxBlocks /\ last # findings
-    /\ blocks' = IF active THEN blocks + 1 ELSE 1
+    /\ count < MaxBlocks
+    /\ previous # findings
+    /\ blocks' = count + 1
     /\ last' = findings
-    /\ chain' = IF active THEN chain + 1 ELSE 1
+    /\ chain' = chain + 1
     /\ active' = TRUE
     /\ phase' = "working"
     /\ UNCHANGED findings
@@ -79,11 +89,18 @@ Prompt ==
     /\ chain' = 0
     /\ UNCHANGED <<findings, blocks, last>>
 
-Next == Work \/ Allow \/ Block \/ Prompt
+\* The run goes on without the user: another Stop hook blocked, or another extension of pi continues the run.
+Continue ==
+    /\ phase = "ended"
+    /\ phase' = "working"
+    /\ active' \in {active, TRUE}
+    /\ UNCHANGED <<findings, blocks, last, chain>>
+
+Next == Work \/ Allow \/ Block \/ Prompt \/ Continue
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Work) /\ WF_vars(Allow \/ Block)
 
-\* The hook blocks at most MaxBlocks times in a row.
+\* The hook blocks at most MaxBlocks times between two prompts of the user.
 BoundedBlocks == chain <= MaxBlocks /\ blocks <= MaxBlocks
 
 \* Every attempt to end a turn ends the turn eventually.

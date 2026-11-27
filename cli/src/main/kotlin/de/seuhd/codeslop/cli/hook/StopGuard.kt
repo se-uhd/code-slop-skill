@@ -6,9 +6,9 @@ import java.security.MessageDigest
 
 /**
  * Decides whether the Stop hook blocks the end of a turn, and keeps it from blocking forever. It blocks while the
- * tests that the session edited have findings, with three limits: a new turn starts a new count, a repeated block
- * needs findings that differ from the previous block, and at most [maxBlocks] blocks follow each other. ADR 003 gives
- * the protocol, and `cli/src/test/tla/StopHook.tla` checks it.
+ * tests that the session edited have findings, with three limits: a Stop event without `stop_hook_active` starts a new
+ * count, a repeated block needs findings that differ from the previous block, and at most [maxBlocks] blocks follow a
+ * prompt of the user, none with a limit of 0 or less. ADR 003 gives the protocol, and `StopHook.tla` checks it.
  */
 class StopGuard(
     private val stateFile: Path,
@@ -30,26 +30,32 @@ class StopGuard(
         findings: List<String>,
         stopHookActive: Boolean
     ): Decision {
-        if (findings.isEmpty()) {
-            Files.deleteIfExists(stateFile)
-            return Decision.Allow(null)
-        }
-        val fingerprint = fingerprint(findings)
+        // ADR-003 the count goes on while stop_hook_active is set, also in a run that goes on after an allowed end
         val state = if (stopHookActive) read() else null
-        val repeated = state != null && (state.blocks >= maxBlocks || state.fingerprint == fingerprint)
-        return if (repeated) {
-            Files.deleteIfExists(stateFile)
-            Decision.Allow(
-                "code-slop: the turn ended with findings in the tests that it edited (${findings.size}):\n" +
-                    findings.joinToString("\n")
-            )
-        } else {
-            write(State((state?.blocks ?: 0) + 1, fingerprint))
-            Decision.Block(
-                "code-slop found problems in the tests that you edited (${findings.size}). Fix each one, or " +
-                    "justify it with a comment `code-slop: allow <ID> <reason>` on the line or above it:\n" +
-                    findings.joinToString("\n")
-            )
+        val count = state?.blocks ?: 0
+        val fingerprint = fingerprint(findings)
+        val allowed = findings.isEmpty() || count >= maxBlocks || state?.fingerprint == fingerprint
+        if (allowed && state == null) Files.deleteIfExists(stateFile)
+        return when {
+            findings.isEmpty() -> {
+                Decision.Allow(null)
+            }
+
+            allowed -> {
+                Decision.Allow(
+                    "code-slop: the turn ended with findings in the tests that it edited (${findings.size}):\n" +
+                        findings.joinToString("\n")
+                )
+            }
+
+            else -> {
+                write(State(count + 1, fingerprint))
+                Decision.Block(
+                    "code-slop found problems in the tests that you edited (${findings.size}). Fix each one, or " +
+                        "justify it with a comment `code-slop: allow <ID> <reason>` on the line or above it:\n" +
+                        findings.joinToString("\n")
+                )
+            }
         }
     }
 

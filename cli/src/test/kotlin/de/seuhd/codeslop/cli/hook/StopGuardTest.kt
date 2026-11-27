@@ -47,6 +47,21 @@ class StopGuardTest {
     }
 
     @Test
+    fun `blocks at most the limit between two prompts, also when the run goes on after the end of the turn`() {
+        val decisions = (1..6).map { guard.decide(listOf("finding $it"), stopHookActive = it > 1) }
+
+        assertThat(decisions.count { it is StopGuard.Decision.Block }).isEqualTo(3)
+    }
+
+    @Test
+    fun `never blocks with a limit of 0 or less`() {
+        val decisions =
+            listOf(0, -1).map { StopGuard(work.resolve("state-$it"), it).decide(listOf("a"), stopHookActive = false) }
+
+        assertThat(decisions).allMatch { it is StopGuard.Decision.Allow && it.message != null }
+    }
+
+    @Test
     fun `counts again in a new turn`() {
         (1..3).forEach { guard.decide(listOf("finding $it"), stopHookActive = it > 1) }
 
@@ -54,15 +69,23 @@ class StopGuardTest {
     }
 
     @Test
-    fun `uses the limit of the model that TLC checks`() {
-        val config =
+    fun `uses the limits of the models that TLC checks`() {
+        val limits =
             Path
                 .of(System.getProperty("user.dir"))
-                .resolve("src/test/tla/StopHook.cfg")
+                .resolve("src/test/tla")
                 .toFile()
-                .readText()
+                .listFiles { file -> file.name.startsWith("StopHook") && file.name.endsWith(".cfg") }
+                .orEmpty()
+                .mapNotNull {
+                    Regex("""MaxBlocks = (\d+)""")
+                        .find(it.readText())
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toInt()
+                }
 
-        assertThat(config).contains("MaxBlocks = ${StopGuard.DEFAULT_MAX_BLOCKS}")
+        assertThat(limits).contains(0, 1, StopGuard.DEFAULT_MAX_BLOCKS)
     }
 
     @Test

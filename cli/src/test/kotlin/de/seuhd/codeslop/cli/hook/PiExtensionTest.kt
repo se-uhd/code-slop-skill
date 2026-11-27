@@ -79,6 +79,26 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `keeps stop_hook_active until the user sends input, also when another extension continues the run`() {
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val block = """{"decision":"block","reason":"fix the test"}"""
+        val steps =
+            listOf(
+                settle,
+                settle,
+                """{"on":"input","event":{"text":"go on","source":"extension"}}""",
+                settle,
+                """{"on":"input","event":{"text":"next","source":"interactive"}}""",
+                settle
+            )
+
+        val events = run(*steps.toTypedArray(), stop = "$block\n\n\n\n").events
+
+        assertThat(events.filter { it["hook_event_name"] == "Stop" }.map { it["stop_hook_active"] })
+            .containsExactly(false, true, true, false)
+    }
+
+    @Test
     fun `is the extension that this repository loads`() {
         assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
     }

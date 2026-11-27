@@ -27,7 +27,7 @@ remain keeps an agent running forever when the agent cannot or will not fix a fi
 
 * Block only without `stop_hook_active`, so at most once per turn.
 * Block while findings remain, with no limit.
-* Block while the findings change, at most a fixed number of times in a row.
+* Block while the findings change, at most a fixed number of times after a prompt of the user.
 
 ## Decision(s)
 
@@ -36,14 +36,18 @@ progress stops.
 
 * Without `stop_hook_active`, a turn starts a new count, and the hook blocks once.
 * With `stop_hook_active`, the hook blocks again only when the findings differ from those of its previous block.
-* At most `stop-blocks` blocks (default 3) follow each other. Then the hook lets the turn end and shows the remaining
-  findings to the user as `systemMessage`.
+* At most `stop-blocks` blocks (default 3) follow a prompt of the user. Then the hook lets the turn end and shows the
+  remaining findings to the user as `systemMessage`. With 0 or less, the hook never blocks and only shows them.
 * The hook keeps the count and a hash of the findings per session in `<common-dir>/code-slop/stop-<session>`, which all
   worktrees of a repository share. [ADR 010](010-files-that-a-turn-touched.md) defines which test files it scans.
-* The pi extension sets `stop_hook_active` after its own block and clears it on input of the user.
-* The model `cli/src/test/tla/StopHook.tla` checks with TLC that at most `stop-blocks` blocks follow each other and that
-  every attempt to end a turn ends it, whatever the agent does with the findings. Without the two limits, TLC finds a
-  behavior in which the turn never ends.
+* When the hook lets a turn end with `stop_hook_active`, it keeps the count, because the run can go on without a
+  prompt: another Stop hook of Claude Code or Codex blocks, or another extension of pi continues the run.
+* The pi extension sets `stop_hook_active` after its own block and clears it on input of the user (the sources
+  `interactive` and `rpc`), not on the input of another extension and not when the hook lets the run end.
+* The model `cli/src/test/tla/StopHook.tla` checks with TLC, for `stop-blocks` of 0, 1, and 3, that at most
+  `stop-blocks` blocks follow a prompt of the user, also when the run goes on without one, and that every attempt to
+  end a turn ends it, whatever the agent does with the findings. Without the two limits, TLC finds a behavior in which
+  the turn never ends, and with a count that starts again after an allowed end, one with more blocks than the limit.
 
 ## Consequences
 
