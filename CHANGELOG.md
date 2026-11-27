@@ -44,6 +44,10 @@ in the README. Every release is also a Git tag.
   checksums from a separate job, once per version.
 - The library `code-slop-models` runs TLC and the Alloy Analyzer, draws statecharts and class diagrams with PlantUML,
   and reads the mapping between a model and the code. A Gradle build resolves it from a GitHub release (ADR 008).
+- The checks of `code-slop-models` fail on a counterexample to an Alloy assertion, on a sentence of a view for a rule
+  that the TLC configuration does not check, on a diagram without a model, and on a diagram that PlantUML cannot read.
+  The library reads the comments of a TLC configuration and every action of `Next`, tells overloaded functions apart,
+  and finds TLC without mise on the `PATH`. A test compiles the examples of `docs/models/jvm.md`.
 - The skills `/code-slop:statechart` and `/code-slop:domain-model`, the rules M1 to M12 for models of the code in
   `plugins/code-slop/rules/models.toml`, and the guide `docs/models/jvm.md` on connecting a JVM app to its models.
 - `check-commit` checks commit messages, `check-markdown` the Markdown limits, the changelog, the ADRs, and the lists
