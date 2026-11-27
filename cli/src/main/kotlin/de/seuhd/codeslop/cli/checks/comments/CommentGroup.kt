@@ -5,7 +5,6 @@ package de.seuhd.codeslop.cli.checks.comments
  * kind on consecutive lines.
  *
  * @property lines the text of each line without the comment markers and without the one space after a line marker
- * @property raw the text of the first comment with its markers
  * @property trailing whether code comes before the comment on its first line
  * @property directives whether each of [lines] comes from a directive of a tool
  * @property escapes whether each of [lines] is an escape hatch or a follows marker of code-slop and nothing else, which
@@ -16,7 +15,6 @@ data class CommentGroup(
     val endLine: Int,
     val kind: Kind,
     val lines: List<String>,
-    val raw: String,
     val trailing: Boolean,
     val directives: List<Boolean>,
     val escapes: List<Boolean> = lines.map { false }

@@ -18,8 +18,8 @@ import java.nio.file.Path
  * @property source where the limits come from, which the message of a violation repeats
  */
 data class MarkdownEntry(
-    val path: String?,
-    val glob: String?,
+    private val path: String?,
+    private val glob: String?,
     val maxLines: Int?,
     val maxSectionLines: Int?,
     val includeUnscopedRules: Boolean,

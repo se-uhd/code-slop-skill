@@ -123,11 +123,11 @@ class CommitMessage(
         const val MIN_LINES = 3
         const val NO_BODY = "a blank line and at least one bullet must follow the subject"
         const val NO_BULLET_BEFORE_TRAILERS = "a bullet must follow the subject, before the trailers"
-        val BULLET = Regex("^- [^ ]")
-        val CONTINUATION = Regex("^ {2}[^ ]")
-        val SCISSORS = Regex("^# -+ >8 -+$")
+        private val BULLET = Regex("^- [^ ]")
+        private val CONTINUATION = Regex("^ {2}[^ ]")
+        private val SCISSORS = Regex("^# -+ >8 -+$")
 
         /** The characters of the class `[:space:]` of the C.UTF-8 locale that the shell scripts trimmed. */
-        val SPACE = charArrayOf(' ', '\t', '\n', '\u000B', '\u000C', '\r')
+        private val SPACE = charArrayOf(' ', '\t', '\n', '\u000B', '\u000C', '\r')
     }
 }
