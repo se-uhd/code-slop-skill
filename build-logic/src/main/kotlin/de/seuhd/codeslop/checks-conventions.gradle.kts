@@ -39,6 +39,11 @@ configurations.matching { it.name.startsWith("detekt") }.configureEach {
     }
 }
 
+// ADR-006 the comment rules of code-slop-detekt, which config/detekt/detekt.yml activates, for build-logic as well
+dependencies {
+    "detektPlugins"(project(":detekt"))
+}
+
 // ADR-002 the subprojects check their own sources, and this task checks build-logic and the Gradle scripts
 val detektBuildLogic =
     tasks.register<Detekt>("detektBuildLogic") {

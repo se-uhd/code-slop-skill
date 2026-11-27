@@ -92,6 +92,9 @@ in the README. Every release is also a Git tag.
 - `[tests] heuristics = "baseline"` and the field `baseline` of a catalog rule replace their earlier figurative names,
   without an alias, since no release had them.
 - The messages of `LineComment` and `PrivateKDoc`, of the runner, and of some detectors say the same in plainer words.
+- A detector returns a `Finding`, the former `Hit`, and the finding of a scan with its path and rule is a `ScanFinding`.
+- The build runs the detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` on this repository, as
+  coffee-kitty and campus-coffee-consumption do, and KDoc stays on public declarations.
 - The config table `[escape-hatch]` is now `[exemptions]`, and the field `escape` of a catalog rule is `exemption`,
   without an alias, since no release had them.
 - `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection

@@ -44,7 +44,8 @@ The general rules stay apart from their implementations (ADR 004):
   `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
 - The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
 - Markdown lines have at most 120 characters, outside tables and code blocks.
-- KDoc only on public declarations, with at most 6 lines on a type and 3 on another declaration. A line comment is an
+- KDoc only on public declarations, also in tests, with at most 6 lines on a type and 3 on another declaration and one
+  line per tag, which the detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` check. A line comment is an
   `// ADR-NNN` pointer or `// External: <url> <reason>`.
 - Every check, every detector, and the dispatcher have tests, and the hook tests use events of Claude Code, Codex, and
   pi as fixtures (`cli/src/test/resources/events/`). The tests pass the test scanner, and a test asserts what a message
