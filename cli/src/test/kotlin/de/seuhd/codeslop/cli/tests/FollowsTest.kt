@@ -20,9 +20,12 @@ class FollowsTest {
 
     private fun rules() = Scanner(repository.root, Config.EMPTY).scan(listOf(test)).errors.map { it.rule }
 
-    private fun updateFollows() {
+    private fun updateFollows(): String {
+        val out = ByteArrayOutputStream()
         val quiet = PrintStream(ByteArrayOutputStream())
-        ScanTestsCommand(repository.root, Config.EMPTY, quiet, quiet).run(Options.parse(listOf("--update-follows")))
+        ScanTestsCommand(repository.root, Config.EMPTY, PrintStream(out), quiet)
+            .run(Options.parse(listOf("--update-follows")))
+        return out.toString()
     }
 
     @Test
@@ -51,5 +54,28 @@ class FollowsTest {
         repository.write(test, "// code-slop: follows Sources/main.swift#\"apply(_ update:\" sha256:000000000000\n")
 
         assertThat(rules()).containsExactly("T6c")
+    }
+
+    @Test
+    fun `records the hash of each reference in a file and keeps a quoted name`() {
+        val cart = "src/test/kotlin/CartTest.kt"
+        repository.write("src/main/kotlin/Cart.kt", "fun total(): Int {\n    return 1\n}\n")
+        repository.write("Sources/main.swift", "func apply(_ update: Int) -> Int {\n    return update + 1\n}\n")
+        repository.write("src/test/kotlin/OtherTest.kt", "val b = 2\n")
+        repository.write(
+            cart,
+            "// code-slop: follows src/main/kotlin/Cart.kt#total sha256:000000000000\n" +
+                "// code-slop: follows Sources/main.swift#\"apply(_ update:\"\n" +
+                "// code-slop: follows src/main/kotlin/Cart.kt#missing\nval a = 1\n"
+        )
+
+        val printed = updateFollows()
+
+        assertThat(Files.readString(repository.root.resolve(cart))).isEqualTo(
+            "// code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d916f\n" +
+                "// code-slop: follows Sources/main.swift#\"apply(_ update:\" sha256:07db0f5a6d35\n" +
+                "// code-slop: follows src/main/kotlin/Cart.kt#missing\nval a = 1\n"
+        )
+        assertThat(Regex("\\d+").find(printed)?.value).isEqualTo("1")
     }
 }
