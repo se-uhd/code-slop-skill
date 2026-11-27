@@ -22,9 +22,19 @@ class CommitCheck : Check {
         val format = CommitFormat.from(request.config.table("commit"))
         val result =
             when (val target = request.target) {
-                is CheckTarget.MessageFile -> checkFile(request.root, target.path, format)
-                is CheckTarget.Commits -> checkRange(request.root, target.range, format)
-                is CheckTarget.Files -> CheckResult(failures = listOf("$name needs --range <range> or --message-file <file>."))
+                is CheckTarget.MessageFile -> {
+                    checkFile(request.root, target.path, format)
+                }
+
+                is CheckTarget.Commits -> {
+                    checkRange(request.root, target.range, format)
+                }
+
+                is CheckTarget.Files -> {
+                    CheckResult(
+                        failures = listOf("$name needs --range <range> or --message-file <file>.")
+                    )
+                }
             }
         return if (result.violations.isEmpty()) result else result + CheckResult(notes = advice(format))
     }
@@ -32,36 +42,38 @@ class CommitCheck : Check {
     private fun checkFile(
         root: Path,
         file: Path,
-        format: CommitFormat,
-    ): CheckResult {
-        if (!Files.isReadable(file) || Files.isDirectory(file)) {
-            return CheckResult(failures = listOf("Cannot read the message file $file."))
+        format: CommitFormat
+    ): CheckResult =
+        when {
+            !Files.isReadable(file) || Files.isDirectory(file) -> {
+                CheckResult(failures = listOf("Cannot read the message file $file."))
+            }
+
+            !format.checkMerges && Git.run(root, "rev-parse", "-q", "--verify", "MERGE_HEAD") != null -> {
+                CheckResult()
+            }
+
+            else -> {
+                val violations = CommitMessage(format).check(Files.readString(file), fromFile = true)
+                CheckResult(violations.map { Violation(MESSAGE_LABEL, null, it) })
+            }
         }
-        if (!format.checkMerges && Git.run(root, "rev-parse", "-q", "--verify", "MERGE_HEAD") != null) {
-            return CheckResult()
-        }
-        val text = Files.readString(file)
-        return CheckResult(CommitMessage(format).check(text, fromFile = true).map { Violation(MESSAGE_LABEL, null, it) })
-    }
 
     private fun checkRange(
         root: Path,
         range: String,
-        format: CommitFormat,
+        format: CommitFormat
     ): CheckResult {
-        if (range.startsWith("-")) return CheckResult(failures = listOf("The range $range is not a revision range."))
         val log =
-            Git.run(root, "log", "--no-merges", "-z", "--format=%H%n%ae%n%B", range, "--")
+            (if (range.startsWith("-")) null else Git.run(root, "log", "--no-merges", "-z", FORMAT, range, "--"))
                 ?: return CheckResult(failures = listOf("git log $range failed in $root."))
         val checker = CommitMessage(format)
         val violations =
             log.split('\u0000').filter { it.isNotEmpty() }.flatMap { record ->
                 val (sha, email, message) = record.split('\n', limit = 3) + listOf("", "")
-                if (format.skips(email)) {
-                    emptyList()
-                } else {
-                    checker.check(message, fromFile = false).map { Violation("commit ${sha.take(SHORT_SHA)}", null, it) }
-                }
+                val label = "commit ${sha.take(SHORT_SHA)}"
+                val violations = if (format.skips(email)) emptyList() else checker.check(message, fromFile = false)
+                violations.map { Violation(label, null, it) }
             }
         return CheckResult(violations)
     }
@@ -72,5 +84,6 @@ class CommitCheck : Check {
     private companion object {
         const val MESSAGE_LABEL = "commit message"
         const val SHORT_SHA = 7
+        const val FORMAT = "--format=%H%n%ae%n%B"
     }
 }

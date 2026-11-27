@@ -1,0 +1,169 @@
+package de.seuhd.codeslop.cli.checks.markdown
+
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.MarkdownCheck
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+class MarkdownCheckTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    private fun repository(limits: String): GitRepository =
+        GitRepository
+            .init(
+                dir.resolve("repo")
+            ).also { it.write("config/markdown/limits.yml", limits.trimIndent() + "\n") }
+
+    private fun check(
+        repository: GitRepository,
+        toml: String = "[markdown]\n",
+        files: List<String> = emptyList(),
+        fix: Boolean = false
+    ): CheckResult =
+        MarkdownCheck().check(
+            CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(files.map { Path.of(it) }), fix)
+        )
+
+    @Test
+    fun `an unlisted file and a long line outside a code block and a table fail, and an ignored file is left out`() {
+        val repository =
+            repository(
+                """
+                lineLength: 20
+                files:
+                  - path: listed.md
+                    maxLines: 9
+                    source: "test"
+                """
+            )
+        repository.write(
+            "listed.md",
+            "short\n```\na code line that is long\n```\n| a table row that is long |\na line that is too long\n"
+        )
+        repository.write("unlisted.md", "a\n")
+        repository.write(".gitignore", "report.md\n")
+        Files.writeString(repository.root.resolve("report.md"), "an ignored report\n")
+
+        val result = check(repository)
+
+        assertThat(result.violations.map { it.toString() }).containsExactly(
+            "listed.md:6: the line has 23 characters, more than 20. Wrap it.",
+            "unlisted.md: no entry of config/markdown/limits.yml lists this file. Add the text to a listed file."
+        )
+    }
+
+    @Test
+    fun `the file of an entry with includeUnscopedRules counts the rule files without paths`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: CLAUDE.md
+                    maxLines: 4
+                    includeUnscopedRules: true
+                    source: "test"
+                  - glob: ".claude/rules/*.md"
+                    source: "test"
+                """
+            )
+        repository.write("CLAUDE.md", "# Rules\n")
+        repository.write(".claude/rules/always.md", "---\ndescription: \"always\"\n---\n\n# Always\n")
+        repository.write(".claude/rules/scoped.md", "---\ndescription: \"scoped\"\npaths:\n  - \"src/**\"\n---\n")
+
+        val result = check(repository, files = listOf(".claude/rules/always.md"))
+
+        assertThat(result.violations.map { it.toString() }).containsExactly(
+            "CLAUDE.md: 6 lines with .claude/rules/always.md, more than 4 (test). " +
+                MarkdownLimits.DEFAULT_MAX_LINES_ADVICE
+        )
+    }
+
+    private val ruleLimits =
+        """
+        lineLength: 90
+        files:
+          - glob: "*.md"
+            source: "test"
+          - glob: ".claude/rules/*.md"
+            source: "test"
+        """
+
+    private fun ruleRepository(): GitRepository {
+        val repository = repository(ruleLimits)
+        val marker = "intro\n${RuleIndex.BEGIN}\nold\n${RuleIndex.END}\n"
+        repository.write("CLAUDE.md", marker)
+        repository.write("AGENTS.md", marker)
+        repository.write(
+            ".claude/rules/tests.md",
+            "---\ndescription: \"$DESCRIPTION\"\npaths:\n  - \"src/test/**\"\n---\n"
+        )
+        return repository
+    }
+
+    @Test
+    fun `a stale list fails, and the fix writes a wrapped list and a compact table`() {
+        val repository = ruleRepository()
+
+        val stale = check(repository, "[markdown.rule-index]\n")
+        val fixed = check(repository, "[markdown.rule-index]\n", fix = true)
+
+        assertThat(stale.violations.map { it.toString() }).containsExactly(
+            "CLAUDE.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run gradle " +
+                "ruleIndex instead of editing the list.",
+            "AGENTS.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run gradle " +
+                "ruleIndex instead of editing the list."
+        )
+        assertThat(fixed.violations).isEmpty()
+        assertThat(Files.readString(repository.root.resolve("CLAUDE.md"))).isEqualTo(
+            "intro\n${RuleIndex.BEGIN}\n" +
+                "- `tests.md`: the tests of every module, their names, their levels, and the fixtures that\n" +
+                "  the tests of each level share.\n${RuleIndex.END}\n"
+        )
+        assertThat(Files.readString(repository.root.resolve("AGENTS.md"))).contains(
+            "| Rule file | Read it before you change | Content |\n|---|---|---|\n" +
+                "| `.claude/rules/tests.md` | `src/test/**` | $DESCRIPTION |\n"
+        )
+    }
+
+    @Test
+    fun `an aligned table pads the columns, and blank lines surround the list`() {
+        val repository = ruleRepository()
+
+        check(repository, "[markdown.rule-index]\ntable-style = \"aligned\"\nblank-lines = true\n", fix = true)
+
+        val width = DESCRIPTION.length
+        assertThat(Files.readString(repository.root.resolve("AGENTS.md"))).isEqualTo(
+            "intro\n${RuleIndex.BEGIN}\n\n" +
+                "| Rule file                | Read it before you change | ${"Content".padEnd(width)} |\n" +
+                "| ------------------------ | ------------------------- | ${"-".repeat(width)} |\n" +
+                "| `.claude/rules/tests.md` | `src/test/**`             | $DESCRIPTION |\n" +
+                "\n${RuleIndex.END}\n"
+        )
+    }
+
+    @Test
+    fun `a rule file without front matter is a failure of the check`() {
+        val repository = ruleRepository()
+        repository.write(".claude/rules/plain.md", "# Plain\n")
+
+        val result = check(repository, "[markdown.rule-index]\n")
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures).containsExactly(".claude/rules/plain.md has no front matter.")
+    }
+
+    private companion object {
+        const val DESCRIPTION =
+            "the tests of every module, their names, their levels, and the fixtures that the tests of each level share."
+    }
+}

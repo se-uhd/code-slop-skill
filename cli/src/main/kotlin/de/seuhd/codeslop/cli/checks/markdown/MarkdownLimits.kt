@@ -1,0 +1,154 @@
+package de.seuhd.codeslop.cli.checks.markdown
+
+import de.seuhd.codeslop.cli.check.Violation
+import org.yaml.snakeyaml.Yaml
+
+/**
+ * The limits of a limits file such as `config/markdown/limits.yml`: the line length of the prose and an entry for each
+ * group of Markdown files.
+ *
+ * @property name the path of the limits file, which the messages name
+ * @property maxLinesAdvice the advice after the message of a file with too many lines
+ */
+class MarkdownLimits(
+    val lineLength: Int,
+    private val entries: List<MarkdownEntry>,
+    private val name: String,
+    private val maxLinesAdvice: String
+) {
+    /** @param files the lines of each Markdown file by its path relative to the root of the repository */
+    fun check(files: Map<String, List<String>>): List<Violation> {
+        val adrs = files.keys.filter { path -> entryFor(path)?.adr != null }.toSet()
+        return files.toSortedMap().flatMap { (path, lines) ->
+            val entry = entryFor(path)
+            if (entry == null) {
+                listOf(Violation(path, null, "no entry of $name lists this file. Add the text to a listed file."))
+            } else {
+                checkLineLength(path, lines) + checkEntry(path, lines, entry, files) +
+                    checkAdr(path, lines, entry, files, adrs)
+            }
+        } + AdrStructure.checkNumbering(adrs)
+    }
+
+    /** Whether an entry with `includeUnscopedRules` lists [path]. */
+    fun includesUnscopedRules(path: String): Boolean = entryFor(path)?.includeUnscopedRules == true
+
+    private fun entryFor(path: String): MarkdownEntry? = entries.firstOrNull { it.matches(path) }
+
+    private fun checkAdr(
+        path: String,
+        lines: List<String>,
+        entry: MarkdownEntry,
+        files: Map<String, List<String>>,
+        adrs: Set<String>
+    ): List<Violation> {
+        val adr = entry.adr ?: return emptyList()
+        val template = files[adr.template] ?: error("$name names the missing template ${adr.template}.")
+        return AdrStructure(template, adr, entry.source).check(path, lines, adrs)
+    }
+
+    private fun checkLineLength(
+        path: String,
+        lines: List<String>
+    ): List<Violation> =
+        MarkdownLines(lines).prose().filter { (_, line) -> line.length > lineLength }.map { (index, line) ->
+            Violation(path, index + 1, "the line has ${line.length} characters, more than $lineLength. Wrap it.")
+        }
+
+    private fun checkEntry(
+        path: String,
+        lines: List<String>,
+        entry: MarkdownEntry,
+        files: Map<String, List<String>>
+    ): List<Violation> {
+        val violations = mutableListOf<Violation>()
+        val unscoped =
+            if (entry.includeUnscopedRules) {
+                files.filterKeys { it.startsWith(RULES) && !MarkdownLines(files.getValue(it)).scoped() }
+            } else {
+                emptyMap()
+            }
+        val total = lines.size + unscoped.values.sumOf { it.size }
+        entry.maxLines?.takeIf { total > it }?.let { max ->
+            val counted = if (unscoped.isEmpty()) "" else " with ${unscoped.keys.joinToString()}"
+            violations +=
+                Violation(path, null, "$total lines$counted, more than $max (${entry.source}). $maxLinesAdvice")
+        }
+        entry.maxSectionLines?.let { max ->
+            MarkdownLines(lines).sections().filter { it.second > max }.forEach { (heading, size) ->
+                violations +=
+                    Violation(path, heading + 1, "the section has $size lines, more than $max (${entry.source}).")
+            }
+        }
+        entry.changelog?.let { violations += ChangelogStructure(it, entry.source).check(path, lines) }
+        return violations
+    }
+
+    companion object {
+        /** The folder of the rule files, whose files without `paths` load with an entry of `includeUnscopedRules`. */
+        const val RULES = ".claude/rules/"
+
+        const val DEFAULT_MAX_LINES_ADVICE =
+            "Move text verbatim to a file that a path-scoped rule or a document in doc/ holds, and never shorten " +
+                "text to meet the limit."
+
+        /**
+         * Reads a limits file. An entry of the changelog is either `changelog: true` with `maxBulletLines`, or a map
+         * with `maxBulletLines` and `lastReleaseBeforeCap`.
+         *
+         * @param text the YAML of the limits file
+         */
+        @Suppress("UNCHECKED_CAST")
+        fun parse(
+            text: String,
+            name: String,
+            maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE
+        ): MarkdownLimits {
+            val root = Yaml().load<Map<String, Any?>>(text)
+            val entries =
+                (root["files"] as List<Map<String, Any?>>).map {
+                    MarkdownEntry(
+                        path = it["path"] as String?,
+                        glob = it["glob"] as String?,
+                        maxLines = it["maxLines"] as Int?,
+                        maxSectionLines = it["maxSectionLines"] as Int?,
+                        includeUnscopedRules = it["includeUnscopedRules"] as Boolean? ?: false,
+                        changelog = changelog(it["changelog"], it["maxBulletLines"] as Int?),
+                        adr = (it["adr"] as Map<String, Any?>?)?.let(::adr),
+                        source = it["source"] as String? ?: error("An entry of $name has no source.")
+                    )
+                }
+            return MarkdownLimits(root["lineLength"] as Int, entries, name, maxLinesAdvice)
+        }
+
+        private fun changelog(
+            value: Any?,
+            maxBulletLines: Int?
+        ): ChangelogSettings? =
+            when (value) {
+                true -> {
+                    ChangelogSettings(maxBulletLines ?: 2, null)
+                }
+
+                is Map<*, *> -> {
+                    ChangelogSettings(
+                        value["maxBulletLines"] as Int,
+                        value["lastReleaseBeforeCap"] as String?
+                    )
+                }
+
+                else -> {
+                    null
+                }
+            }
+
+        @Suppress("UNCHECKED_CAST")
+        private fun adr(value: Map<String, Any?>): AdrSettings =
+            AdrSettings(
+                template = value["template"] as String,
+                minOptions = value["minOptions"] as Int,
+                maxOptions = value["maxOptions"] as Int?,
+                maxSectionLines = (value["maxSectionLines"] as Map<String, Int>?).orEmpty()
+            )
+    }
+}

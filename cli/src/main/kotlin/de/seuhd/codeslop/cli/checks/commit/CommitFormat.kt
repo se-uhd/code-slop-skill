@@ -20,7 +20,7 @@ data class CommitFormat(
     val skipAuthors: List<String> = listOf("*[bot]@users.noreply.github.com"),
     val checkMerges: Boolean = false,
     val advice: String? = null,
-    val example: List<String> = emptyList(),
+    val example: List<String> = emptyList()
 ) {
     val subject = Regex("""^(${types.joinToString("|") { Regex.escape(it) }})(\([a-z0-9-]+\))?!?: [^ ]""")
 
@@ -50,7 +50,7 @@ data class CommitFormat(
                 skipAuthors = config.strings("skip-authors") ?: defaults.skipAuthors,
                 checkMerges = config.bool("check-merges") ?: defaults.checkMerges,
                 advice = config.string("advice"),
-                example = config.strings("example") ?: defaults.example,
+                example = config.strings("example") ?: defaults.example
             )
         }
 

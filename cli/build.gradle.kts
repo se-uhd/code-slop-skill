@@ -7,6 +7,10 @@ base {
     archivesName.set("code-slop-cli")
 }
 
+dependencies {
+    implementation(libs.snakeyaml)
+}
+
 tasks.jar {
     manifest {
         attributes("Main-Class" to "de.seuhd.codeslop.cli.MainKt", "Implementation-Version" to project.version)

@@ -112,7 +112,7 @@ class Cli(
 
             Commands:
               check-commit [--range <range> | --message-file <file>]  check commit messages
-              check-markdown [<file>...]                               check Markdown files
+              check-markdown [--fix] [<file>...]                       check Markdown files
               check-comments [<file>...]                               check the comments of code files
               scan-tests [<file>...]                                   scan test files for the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
@@ -147,7 +147,8 @@ private object Commands {
                 messageFile != null -> CheckTarget.MessageFile(terminal.workingDir.resolve(messageFile))
                 else -> CheckTarget.Files(options.positional.map { Path.of(it) })
             }
-        return terminal.report(Checks.byName(name)!!.check(CheckRequest(root, terminal.config(options, root), target)))
+        val request = CheckRequest(root, terminal.config(options, root), target, fix = options.flag("--fix"))
+        return terminal.report(Checks.byName(name)!!.check(request))
     }
 
     fun scanTests(

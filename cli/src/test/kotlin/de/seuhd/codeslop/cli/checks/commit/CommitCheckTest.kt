@@ -4,9 +4,9 @@ import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.CommitCheck
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
-import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -22,7 +22,7 @@ class CommitCheckTest {
     private fun check(
         repository: GitRepository,
         target: CheckTarget,
-        toml: String = "",
+        toml: String = ""
     ): CheckResult = check.check(CheckRequest(repository.root, Config(Toml.parse(toml)), target))
 
     @Test
@@ -42,7 +42,7 @@ class CommitCheckTest {
         assertThat(broken.violations.map { it.toString() }).containsExactly(
             "commit ${sha.take(7)}: the subject 'Add a feature' must have the form 'type(scope): description' with a " +
                 "type of feat, fix, docs, refactor, test, build, ci, chore, perf, or revert",
-            "commit ${sha.take(7)}: a blank line and at least one bullet must follow the subject",
+            "commit ${sha.take(7)}: a blank line and at least one bullet must follow the subject"
         )
         assertThat(broken.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
     }
@@ -68,12 +68,14 @@ class CommitCheckTest {
 
         val result = check(repository, CheckTarget.MessageFile(file), toml)
 
-        assertThat(result.violations.map { it.toString() }).containsExactly("commit message: the subject ends with a period")
+        assertThat(
+            result.violations.map { it.toString() }
+        ).containsExactly("commit message: the subject ends with a period")
         assertThat(result.notes).containsExactly(
             "Write the message as ADR 13 describes, for example:",
             "  docs: fix a typo",
             "  ",
-            "  - Correct the name.",
+            "  - Correct the name."
         )
     }
 

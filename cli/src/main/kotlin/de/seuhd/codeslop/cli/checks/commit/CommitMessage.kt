@@ -5,7 +5,7 @@ package de.seuhd.codeslop.cli.checks.commit
  * `scripts/check-commit-message.sh` in coffee-kitty and campus-coffee-consumption, which this class replaces.
  */
 class CommitMessage(
-    private val format: CommitFormat,
+    private val format: CommitFormat
 ) {
     /**
      * Returns the violations of [text], without a label.
@@ -15,24 +15,31 @@ class CommitMessage(
      */
     fun check(
         text: String,
-        fromFile: Boolean,
+        fromFile: Boolean
     ): List<String> {
         val lines = lines(text, fromFile)
-        if (lines.isEmpty()) return listOf("the message is empty")
+        return if (lines.isEmpty()) listOf("the message is empty") else subject(lines[0]) + structure(lines)
+    }
+
+    private fun subject(subject: String): List<String> {
         val violations = mutableListOf<String>()
-        val subject = lines[0]
         if (!format.subject.containsMatchIn(subject)) {
             violations += "the subject '$subject' must have the form 'type(scope): description' with a type of " +
                 format.typeList
         }
         val length = subject.characters()
-        if (length > format.maxSubject) violations += "the subject has $length characters, more than ${format.maxSubject}"
+        val max = format.maxSubject
+        if (length > max) violations += "the subject has $length characters, more than $max"
         if (subject.endsWith(".")) violations += "the subject ends with a period"
-        if (lines.size < MIN_LINES || lines[1].isNotEmpty()) {
-            return violations + "a blank line and at least one bullet must follow the subject"
-        }
-        return violations + body(lines.subList(BODY_START, endOfBody(lines)))
+        return violations
     }
+
+    private fun structure(lines: List<String>): List<String> =
+        if (lines.size < MIN_LINES || lines[1].isNotEmpty()) {
+            listOf("a blank line and at least one bullet must follow the subject")
+        } else {
+            body(lines.subList(BODY_START, endOfBody(lines)))
+        }
 
     private fun body(body: List<String>): List<String> {
         val violations = mutableListOf<String>()
@@ -58,7 +65,11 @@ class CommitMessage(
                 }
             }
             val length = line.characters()
-            if (length > format.maxLine) violations += "line $number has $length characters, more than ${format.maxLine}"
+            if (length >
+                format.maxLine
+            ) {
+                violations += "line $number has $length characters, more than ${format.maxLine}"
+            }
         }
         if (bullets == 0) violations += "the body has no bullet"
         if (bullets > format.maxBullets) violations += "the body has $bullets bullets, more than ${format.maxBullets}"
@@ -75,7 +86,7 @@ class CommitMessage(
 
     private fun lines(
         text: String,
-        fromFile: Boolean,
+        fromFile: Boolean
     ): List<String> {
         val raw = text.split('\n').let { if (it.last().isEmpty()) it.dropLast(1) else it }
         val kept =

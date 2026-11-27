@@ -162,7 +162,7 @@ nothing, and adds its own files next to them. The branch `main` does not edit th
 
 ```text
 code-slop check-commit   [--root <dir>] [--config <file>] (--range <range> | --message-file <file>)
-code-slop check-markdown [--root <dir>] [--config <file>] [<file>...]
+code-slop check-markdown [--root <dir>] [--config <file>] [--fix] [<file>...]
 code-slop check-comments [--root <dir>] [--config <file>] [<file>...]
 ```
 

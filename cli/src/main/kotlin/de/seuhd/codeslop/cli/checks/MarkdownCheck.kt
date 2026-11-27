@@ -3,13 +3,152 @@ package de.seuhd.codeslop.cli.checks
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownLimits
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
+import de.seuhd.codeslop.cli.checks.markdown.RuleIndex
+import de.seuhd.codeslop.cli.checks.markdown.RuleIndexSettings
+import de.seuhd.codeslop.cli.util.Git
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.name
+import kotlin.io.path.readText
 
 /**
- * Checks the limits and the structure of each Markdown file. The branch `checkers` replaces this placeholder, which
- * reports nothing.
+ * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
+ * `[markdown]`, and checks that the lists of the rule files match their front matter. With `--fix`, it writes these
+ * lists first. With files, it reports the violations of these files and of the files whose limits depend on them.
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"
 
-    override fun check(request: CheckRequest): CheckResult = CheckResult()
+    override fun check(request: CheckRequest): CheckResult =
+        try {
+            checkFiles(request)
+        } catch (e: IllegalArgumentException) {
+            CheckResult(failures = listOf(e.message ?: e.toString()))
+        } catch (e: IllegalStateException) {
+            CheckResult(failures = listOf(e.message ?: e.toString()))
+        }
+
+    private fun checkFiles(request: CheckRequest): CheckResult {
+        val config = request.config.table("markdown")
+        val limitsPath = config.string("limits") ?: DEFAULT_LIMITS
+        val limitsFile = request.root.resolve(limitsPath)
+        if (!limitsFile.isRegularFile()) {
+            return CheckResult(
+                failures = listOf("The limits file $limitsPath does not exist.")
+            )
+        }
+        val limits =
+            MarkdownLimits.parse(
+                limitsFile.readText(),
+                limitsPath,
+                config.string("max-lines-advice") ?: MarkdownLimits.DEFAULT_MAX_LINES_ADVICE
+            )
+        val ruleIndex = RuleIndexSettings.from(config)
+        val stale = ruleIndex?.let { checkRuleIndex(request.root, it, limits.lineLength, request.fix) }.orEmpty()
+        val files =
+            markdownFiles(
+                request.root
+            ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
+        val violations = limits.check(files) + stale
+        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
+        return CheckResult(
+            if (requested.isEmpty()) {
+                violations
+            } else {
+                violations.filter {
+                    related(it, requested, limits, ruleIndex)
+                }
+            }
+        )
+    }
+
+    private fun checkRuleIndex(
+        root: Path,
+        settings: RuleIndexSettings,
+        lineLength: Int,
+        fix: Boolean
+    ): List<Violation> {
+        val folder = root.resolve(settings.folder)
+        val rules =
+            if (Files.isDirectory(folder)) {
+                Files
+                    .list(folder)
+                    .use { paths ->
+                        paths.filter { it.isRegularFile() && it.name.endsWith(".md") }.toList()
+                    }.associate { it.name to MarkdownLines.split(it.readText()) }
+            } else {
+                emptyMap()
+            }
+        val index = RuleIndex(rules, settings, lineLength)
+        return settings.targets.filter { root.resolve(it).isRegularFile() }.mapNotNull { target ->
+            val file = root.resolve(target)
+            val text = file.readText()
+            val generated = index.render(target, text)
+            when {
+                generated == text -> {
+                    null
+                }
+
+                fix -> {
+                    null.also { Files.writeString(file, generated) }
+                }
+
+                else -> {
+                    Violation(
+                        target,
+                        null,
+                        "the list of the rule files differs from the front matter of ${settings.folder}*.md. Run " +
+                            "${settings.command} instead of editing the list."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun related(
+        violation: Violation,
+        requested: List<String>,
+        limits: MarkdownLimits,
+        ruleIndex: RuleIndexSettings?
+    ): Boolean {
+        val rule =
+            requested.any {
+                it.startsWith(ruleIndex?.folder ?: MarkdownLimits.RULES) ||
+                    it.startsWith(MarkdownLimits.RULES)
+            }
+        return violation.path in requested ||
+            requested.any { it.startsWith(violation.path + "/") } ||
+            (rule && (limits.includesUnscopedRules(violation.path) || violation.path in ruleIndex?.targets.orEmpty()))
+    }
+
+    private fun relative(
+        root: Path,
+        path: Path
+    ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
+
+    /** The Markdown files that Git tracks or would track, so that ignored files such as reports stay out. */
+    private fun markdownFiles(root: Path): List<String> {
+        val listed = Git.run(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md")
+        val paths =
+            listed?.split('\u0000')?.filter { it.isNotEmpty() }?.distinct()
+                ?: Files.walk(root).use { walk ->
+                    walk
+                        .filter { it.isRegularFile() && it.name.endsWith(".md") }
+                        .map { root.relativize(it).invariantSeparatorsPathString }
+                        .filter { path -> path.split('/').none { it in OUTSIDE } }
+                        .toList()
+                }
+        return paths.filter { root.resolve(it).isRegularFile() }
+    }
+
+    private companion object {
+        const val DEFAULT_LIMITS = "config/markdown/limits.yml"
+        val OUTSIDE = setOf(".git", "build", ".gradle", "node_modules")
+    }
 }

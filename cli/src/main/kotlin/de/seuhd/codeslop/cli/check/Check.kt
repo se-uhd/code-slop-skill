@@ -15,11 +15,15 @@ interface Check {
     fun check(request: CheckRequest): CheckResult
 }
 
-/** The input of a check: the root of the worktree, the configuration of the repository, and the target. */
+/**
+ * The input of a check: the root of the worktree, the configuration of the repository, and the target. With [fix], a
+ * check writes what it can generate, such as the lists of the rule files, before it checks.
+ */
 data class CheckRequest(
     val root: Path,
     val config: Config,
-    val target: CheckTarget
+    val target: CheckTarget,
+    val fix: Boolean = false
 )
 
 /** What a check inspects. */
