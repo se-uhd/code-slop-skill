@@ -93,7 +93,8 @@ class Allowances(
     private fun balance(code: String): Int = code.count { it == '(' } - code.count { it == ')' }
 
     private companion object {
-        val DIRECTIVE = Regex("""code-slop:\s*allow(-file)?\s+([A-Za-z]+\d+[a-z]?(?:\s*,\s*[A-Za-z]+\d+[a-z]?)*)(.*)""")
+        private val DIRECTIVE =
+            Regex("""code-slop:\s*allow(-file)?\s+([A-Za-z]+\d+[a-z]?(?:\s*,\s*[A-Za-z]+\d+[a-z]?)*)(.*)""")
         const val MIN_REASON_WORDS = 2
     }
 }

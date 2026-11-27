@@ -80,7 +80,7 @@ class BatsCheckBeforeAnd : Detector {
         }
 
     private companion object {
-        val CONDITIONAL = Regex("""\[\[.*?]]|\(\(.*?\)\)""")
+        private val CONDITIONAL = Regex("""\[\[.*?]]|\(\(.*?\)\)""")
         const val AND =
             "bats ignores the status of a check before && unless it ends the test, so this check never fails. " +
                 "Split it into its own line."

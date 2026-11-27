@@ -35,7 +35,7 @@ class TestFiles(
     private fun isGenerated(path: String): Boolean = GENERATED.any { it.containsMatchIn(path) }
 
     private companion object {
-        val GENERATED =
+        private val GENERATED =
             listOf(
                 Regex("(^|/)(build|node_modules|dist|vendor|\\.gradle)/"),
                 Regex("\\.d\\.ts$"),
