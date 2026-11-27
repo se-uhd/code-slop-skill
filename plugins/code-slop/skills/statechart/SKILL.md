@@ -38,14 +38,16 @@ chart in one place, such as `VIEWS` in `Statechart.kt` on the JVM.
 
 ```shell
 mise install                            # once: installs tla2tools.jar, which mise.toml pins with its checksum
-gradle :models:statecharts              # checks each model and writes the chart of each model with a view
-gradle :models:checkStatecharts         # part of `gradle check`
+gradle -Pmodels :models:statecharts     # checks each model and writes the chart of each model with a view
+gradle -Pmodels :models:checkStatecharts  # also part of `gradle -Pmodels check`
 ```
 
 These are the commands of the JVM library
-([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop). A
-repository with optional models adds its option, such as `gradle -Pmodels :models:statecharts`, and the file `readme`
-names it. `checkStatecharts` fails when a rule breaks or when a chart differs from its model (M2, M4). Commit the
+([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop).
+`-Pmodels` includes the subproject in a repository with optional models, such as Coffee Kitty, and Gradle ignores it
+in a repository that always includes the subproject. The file `readme` names the commands of the repository.
+`checkStatecharts` fails when a rule breaks, when a view has a sentence for a rule that the configuration does not
+check, when a chart differs from its model, or when a chart has no model with a view (M2, M4). Commit the
 `.puml` and the `.svg` together with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so
 the build needs no Graphviz.
 

@@ -33,14 +33,16 @@ Read the file `readme` first. It names the model, its conformance test, and the 
 ## Run
 
 ```shell
-gradle :models:classDiagrams            # writes the class diagram of each Alloy model
-gradle :models:check                    # runs the conformance test and fails when a diagram differs from its model
+gradle -Pmodels :models:classDiagrams   # writes the class diagram of each Alloy model
+gradle -Pmodels :models:check           # runs the conformance test and checks each assertion and each diagram
 ```
 
 These are the commands of the JVM library
-([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop). A
-repository with optional models adds its option, such as `gradle -Pmodels :models:classDiagrams`, and the file `readme`
-names it. Commit the diagram together with the model (M4).
+([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop).
+`-Pmodels` includes the subproject in a repository with optional models, such as Coffee Kitty, and Gradle ignores it
+in a repository that always includes the subproject. The file `readme` names the commands of the repository.
+`checkClassDiagrams` fails when the Alloy Analyzer finds a counterexample to an assertion, when a diagram differs from
+its model, or when a diagram has no model. Commit the diagram together with the model (M4).
 
 ## Write the model
 
