@@ -3,6 +3,7 @@ package de.seuhd.codeslop.models.alloy
 import de.seuhd.codeslop.models.Arguments
 import de.seuhd.codeslop.models.renderSvg
 import de.seuhd.codeslop.models.writeOrCompare
+import edu.mit.csail.sdg.ast.Command
 import edu.mit.csail.sdg.ast.Sig
 import java.nio.file.Path
 import kotlin.io.path.listDirectoryEntries
@@ -49,25 +50,26 @@ data class ClassDiagramOptions(
 )
 
 /**
- * Runs [classDiagrams] and ends the JVM with exit code 1 when a diagram differs from its model.
+ * Runs [classDiagrams] and ends the JVM with exit code 1 when it reports a problem.
  *
  * @param args the arguments of [classDiagrams]
  */
 fun main(args: Array<String>) {
-    val stale = classDiagrams(args)
-    if (stale.isNotEmpty()) {
-        System.err.println(stale.joinToString("\n"))
+    val problems = classDiagrams(args)
+    if (problems.isNotEmpty()) {
+        System.err.println(problems.joinToString("\n"))
         exitProcess(1)
     }
 }
 
 /**
  * Writes or checks the class diagram of each Alloy model in a directory. The mode `write` writes the diagram as
- * PlantUML source and as SVG. The mode `check` reports each diagram that differs from its model.
+ * PlantUML source and as SVG. The mode `check` reports each assertion with a counterexample and each diagram that
+ * differs from its model.
  *
  * @param args the mode (`write` or `check`), the directory of the Alloy models, the directory of the diagrams, and
  *   optionally `--write-task=<task>`, `--model-name-in=title|caption`, and `--value-sigs=<sig>,<sig>`
- * @return a message for each diagram that differs, which is empty in the mode `write`
+ * @return the problems, which is empty in the mode `write`
  */
 fun classDiagrams(args: Array<String>): List<String> {
     val arguments = Arguments.parse(args, POSITIONAL, setOf(WRITE_TASK, MODEL_NAME_IN, VALUE_SIGS), USAGE)
@@ -84,20 +86,36 @@ fun classDiagrams(args: Array<String>): List<String> {
                 .filter { it.isNotEmpty() }
                 .toSet()
         )
-    val files =
-        models.listDirectoryEntries("*.als").sorted().flatMap { model ->
-            val name = model.nameWithoutExtension
-            val source = toClassDiagram(name, model.readText(), options)
-            listOf(
-                diagrams.resolve("$name.puml") to source,
-                diagrams.resolve("$name.svg") to EndLabelPlacement.place(renderSvg(source))
-            )
+    val results =
+        models.listDirectoryEntries("*.als").sorted().associate { model ->
+            model.nameWithoutExtension to classDiagram(model.nameWithoutExtension, model.readText(), options)
         }
+    val files =
+        results
+            .flatMap { (name, result) ->
+                listOf(
+                    diagrams.resolve("$name.puml") to result.source,
+                    diagrams.resolve("$name.svg") to EndLabelPlacement.place(renderSvg(result.source))
+                )
+            }.toMap()
     val task = arguments.option(WRITE_TASK, CLASS_DIAGRAM_TASK)
-    return writeOrCompare(arguments.mode, diagrams, files.toMap()).map {
-        "$it differs from its model. Run `gradle $task`."
-    }
+    val stale =
+        writeOrCompare(arguments.mode, diagrams, files).map { "$it differs from its model. Run `gradle $task`." }
+    if (arguments.mode == "write") return stale
+    val broken =
+        results.flatMap { (name, result) ->
+            result.brokenAssertions.map {
+                "The Alloy model $name.als breaks the assertion $it: the Alloy Analyzer found a counterexample. " +
+                    "Run its check in the Alloy Analyzer to see it."
+            }
+        }
+    return broken + stale
 }
+
+private class ClassDiagram(
+    val source: String,
+    val brokenAssertions: List<String>
+)
 
 /**
  * Returns the PlantUML source of the class diagram of the Alloy model [name]. Each class sig becomes a class, each
@@ -113,31 +131,45 @@ fun toClassDiagram(
     name: String,
     text: String,
     options: ClassDiagramOptions = ClassDiagramOptions()
-): String {
-    val classes = AlloyModel.parse(text, options.valueSigs).classSigs
+): String = classDiagram(name, text, options).source
+
+private fun classDiagram(
+    name: String,
+    text: String,
+    options: ClassDiagramOptions
+): ClassDiagram {
+    val parsed = AlloyModel.parse(text, options.valueSigs)
+    val classes = parsed.classSigs
     val classNames = classes.map { it.name }.toSet()
     val references =
         classes.flatMap { sig ->
             sig.fields.filter { it.target in classNames }.map { Reference(sig.name, it.label, it.target) }
         }
     val model = AlloyModel.parse(text + references.joinToString("") { it.commands() }, options.valueSigs)
-    return buildString {
-        appendLine("@startuml")
-        appendLine("!pragma layout smetana")
-        appendLine("hide methods")
-        appendLine("skinparam classAttributeIconSize 0")
-        appendLine("title ${title(name, text, options.modelNameIn)}")
-        model.classSigs.forEach { appendClass(it, classNames) }
-        model.enumSigs.forEach { sig ->
-            appendLine("enum ${sig.name} {")
-            model.children(sig.name).forEach { appendLine("  $it") }
-            appendLine("}")
+    val arrows = references.map { it.arrow(model) }
+    val checks =
+        model.world.allCommands
+            .filter { it.check }
+            .associateWith { model.execute(it).satisfiable() }
+    val source =
+        buildString {
+            appendLine("@startuml")
+            appendLine("!pragma layout smetana")
+            appendLine("hide methods")
+            appendLine("skinparam classAttributeIconSize 0")
+            appendLine("title ${title(name, text, options.modelNameIn)}")
+            model.classSigs.forEach { appendClass(it, classNames) }
+            model.enumSigs.forEach { sig ->
+                appendLine("enum ${sig.name} {")
+                model.children(sig.name).forEach { appendLine("  $it") }
+                appendLine("}")
+            }
+            arrows.forEach { appendLine(it) }
+            appendRules(model, checks)
+            appendLine("caption ${caption(name, options.modelNameIn)}")
+            appendLine("@enduml")
         }
-        references.forEach { appendLine(it.arrow(model)) }
-        appendRules(model)
-        appendLine("caption ${caption(name, options.modelNameIn)}")
-        appendLine("@enduml")
-    }
+    return ClassDiagram(source, checks.filterValues { it }.keys.map { it.label })
 }
 
 private fun caption(
@@ -196,16 +228,17 @@ private fun StringBuilder.appendClass(
     appendLine("}")
 }
 
-private fun StringBuilder.appendRules(model: AlloyModel) {
+private fun StringBuilder.appendRules(
+    model: AlloyModel,
+    checks: Map<Command, Boolean>
+) {
     val facts = model.world.allFacts.map { it.a.removePrefix("this/") }
-    val checks = model.world.allCommands.filter { it.check }
     if (facts.isEmpty() && checks.isEmpty()) return
     appendLine("legend right")
     appendLine("|= Rule |= Kind |= Result |")
     facts.forEach { appendLine("| $it | fact | assumed |") }
-    checks.forEach {
-        val result = if (model.execute(it).satisfiable()) "breaks" else "holds"
-        appendLine("| ${it.label} | assertion | $result |")
+    checks.forEach { (check, counterexample) ->
+        appendLine("| ${check.label} | assertion | ${if (counterexample) "breaks" else "holds"} |")
     }
     appendLine("endlegend")
 }

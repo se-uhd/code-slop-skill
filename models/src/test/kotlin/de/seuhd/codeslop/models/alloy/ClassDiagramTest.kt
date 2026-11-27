@@ -125,6 +125,23 @@ class ClassDiagramTest {
     }
 
     @Test
+    fun `check fails for each assertion with a counterexample, and write only marks it in the legend`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        val check = "\nassert NoSelfFriend { no t: Thing | t.friend = t }\ncheck NoSelfFriend"
+        models.resolve("Toy.als").writeText(model + check)
+        val diagrams = dir.resolve("diagrams")
+
+        val written = classDiagrams(arrayOf("write", "$models", "$diagrams"))
+        val problems = classDiagrams(arrayOf("check", "$models", "$diagrams"))
+
+        assertThat(written).isEmpty()
+        assertThat(diagrams.resolve("Toy.puml").readText()).contains("| NoSelfFriend | assertion | breaks |")
+        assertThat(problems).singleElement().asString().contains("Toy", "NoSelfFriend")
+    }
+
+    @Test
     fun `check reads the place of the model name and the value sigs from its options`(
         @TempDir dir: Path
     ) {
