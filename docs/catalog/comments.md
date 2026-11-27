@@ -152,7 +152,7 @@ References:
 ### CM8: A comment has no filler phrase and no inflated word
 
 A comment states its point without a lead-in such as "note that" or "it is worth noting", without praise such as
-"powerful" or "seamless", and with the plain word instead of an inflated one, such as use instead of utilize.
+"powerful" or "seamless", and with the plain word instead of an inflated one, such as `use` instead of `utilize`.
 
 Why: These phrases add words and no information, and they mark text that an agent wrote without review. The list follows
 the general layer of the writing rules of ai-slop.

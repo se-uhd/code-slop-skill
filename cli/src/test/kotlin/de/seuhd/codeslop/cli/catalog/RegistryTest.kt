@@ -6,6 +6,8 @@ import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Detectors
+import de.seuhd.codeslop.cli.writing.WritingDetector
+import de.seuhd.codeslop.cli.writing.WritingDetectors
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -39,12 +41,13 @@ class RegistryTest {
             .toSet()
 
     @ParameterizedTest
-    @ValueSource(strings = ["detector", "language", "mutation"])
+    @ValueSource(strings = ["detector", "language", "mutation", "writing"])
     fun `registers every implementation as a service`(kind: String) {
         val (type, registered) =
             when (kind) {
                 "detector" -> Detector::class.java to Detectors.all
                 "language" -> LanguageAdapter::class.java to Languages.all
+                "writing" -> WritingDetector::class.java to WritingDetectors.all
                 else -> MutationAdapter::class.java to MutationAdapters.all
             }
 

@@ -38,3 +38,12 @@ reason = "An unexported declaration is the private declaration of Go, and its do
 [[not-applicable]]
 id = "CM7"
 reason = "No framework of the consumer repositories generates API documentation from Go annotations."
+
+# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
+# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
+# (rules/writing.toml).
+[messages]
+calls = [
+  'fmt\.(?:Errorf|Print\w*|Fprint\w*)', 'errors\.New', 'log\.\w+', 'slog\.\w+', 'panic',
+  '(?:\w+\.)*(?:logger|log)\.(?:Debug|Info|Warn|Error)f?',
+]

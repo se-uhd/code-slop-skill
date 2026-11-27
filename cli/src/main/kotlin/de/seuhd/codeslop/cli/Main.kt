@@ -13,6 +13,8 @@ import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.glossary.GlossaryCheck
+import de.seuhd.codeslop.cli.glossary.GlossaryCommand
 import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
 import de.seuhd.codeslop.cli.hook.HookOutput
@@ -26,10 +28,15 @@ import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
+import de.seuhd.codeslop.cli.writing.TextKind
+import de.seuhd.codeslop.cli.writing.Tropes
+import de.seuhd.codeslop.cli.writing.WritingReport
+import de.seuhd.codeslop.cli.writing.WritingRulesSync
 import java.io.InputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
@@ -79,10 +86,7 @@ class Cli(
             when (command) {
                 "--version", "version" -> CheckResult.EXIT_CLEAN.also { terminal.out.println("code-slop $VERSION") }
                 "hook" -> hook(rest)
-                "scan-tests" -> Commands.scanTests(terminal, rest)
-                "vendor" -> Commands.vendor(terminal, rest)
-                "mutation" -> Commands.mutation(terminal, rest)
-                "catalog" -> Commands.catalog(terminal, rest)
+                in Commands.ALL -> Commands.ALL.getValue(command.orEmpty())(terminal, rest)
                 else -> Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
             }
         } catch (e: UsageException) {
@@ -139,6 +143,12 @@ class Cli(
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
+              writing [--kinds <kinds>] [--range <range>] [<file>...] report the writing rules of a repository
+                [--max-count <n>] [--candidates]
+              glossary [--check] [--glossary <file>] [--exclude <globs>] list the terms of a repository, or check them
+                [--min-uses <n>]
+              tropes                                                   fetch the trope catalog of tropes.fyi
+              writing-rules [--check] --source <dir> [--root <dir>]    copy the writing rules of ai-slop, or check them
               --version                                                print the version
 
             Options of the checks, scan-tests, and vendor:
@@ -150,6 +160,19 @@ class Cli(
 
 /** The subcommands besides `hook`. */
 private object Commands {
+    /** The subcommands besides `hook` and the checks, by name. */
+    val ALL: Map<String, (Terminal, List<String>) -> Int> =
+        mapOf(
+            "scan-tests" to ::scanTests,
+            "vendor" to ::vendor,
+            "mutation" to ::mutation,
+            "catalog" to ::catalog,
+            "writing-rules" to ::writingRules,
+            "writing" to ::writing,
+            "glossary" to ::glossary,
+            "tropes" to ::tropes
+        )
+
     fun check(
         terminal: Terminal,
         name: String,
@@ -224,6 +247,97 @@ private object Commands {
             val documents = Resources(root).list("docs/catalog").mapKeys { "docs/catalog/${it.key}" }
             terminal.report(check.check(documents))
         }
+    }
+
+    fun writing(
+        terminal: Terminal,
+        args: List<String>
+    ): Int {
+        val options =
+            Options.parse(
+                args,
+                valued = setOf("--root", "--config", "--kinds", "--range", "--max-count"),
+                known = setOf("--candidates")
+            )
+        val root = terminal.root(options)
+        val kinds =
+            options
+                .value("--kinds")
+                ?.split(',')
+                ?.map { key ->
+                    TextKind.of(key.trim()) ?: throw UsageException("--kinds names $key, which is no kind of text")
+                }?.toSet() ?: TextKind.entries.toSet()
+        val report = WritingReport(root, terminal.config(options, root))
+        val paths =
+            options.positional.map { path ->
+                val absolute = terminal.workingDir.resolve(path).normalize()
+                root.relativize(absolute).invariantSeparatorsPathString
+            }
+        val maxCount =
+            options.value("--max-count")?.let {
+                it.toIntOrNull()
+                    ?: throw UsageException("--max-count is a number")
+            }
+        report.findings(kinds, paths, options.value("--range"), maxCount, options.flag("--candidates")).forEach {
+            terminal.out.println(if (report.candidate(it)) "$it [candidate]" else it.toString())
+        }
+        return CheckResult.EXIT_CLEAN
+    }
+
+    fun glossary(
+        terminal: Terminal,
+        args: List<String>
+    ): Int {
+        val options =
+            Options.parse(
+                args,
+                valued = setOf("--root", "--config", "--glossary", "--exclude", "--min-uses"),
+                known = setOf("--check")
+            )
+        val root = terminal.root(options)
+        val minUses =
+            options.value("--min-uses")?.let { it.toIntOrNull() ?: throw UsageException("--min-uses is a number") }
+                ?: GlossaryCheck.DEFAULT_MIN_USES
+        val exclude =
+            options
+                .value("--exclude")
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+        val command = GlossaryCommand(root, terminal.config(options, root))
+        return terminal.report(command.run(options.flag("--check"), options.value("--glossary"), exclude, minUses))
+    }
+
+    fun tropes(
+        terminal: Terminal,
+        args: List<String>
+    ): Int {
+        if (args.isNotEmpty()) throw UsageException("takes no arguments")
+        return Tropes().fetch().fold(
+            onSuccess = { catalog ->
+                terminal.out.print(catalog)
+                terminal.err.println(Tropes.describe(catalog))
+                CheckResult.EXIT_CLEAN
+            },
+            onFailure = { error ->
+                terminal.err.println("error: ${error.message}")
+                CheckResult.EXIT_FAILURE
+            }
+        )
+    }
+
+    fun writingRules(
+        terminal: Terminal,
+        args: List<String>
+    ): Int {
+        val options = Options.parse(args, valued = setOf("--root", "--source"), known = setOf("--check"))
+        val root = terminal.root(options)
+        val source =
+            options.value("--source")?.let { terminal.workingDir.resolve(it).normalize() }
+                ?: throw UsageException("--source names the directory with the files of ai-slop at the pinned commit")
+        val sync = WritingRulesSync(root, source)
+        return terminal.report(if (options.flag("--check")) sync.check() else sync.write())
     }
 
     fun mutation(

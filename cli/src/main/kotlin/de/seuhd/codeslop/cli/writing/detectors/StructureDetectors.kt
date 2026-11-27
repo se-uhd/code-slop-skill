@@ -1,0 +1,225 @@
+package de.seuhd.codeslop.cli.writing.detectors
+
+import de.seuhd.codeslop.cli.writing.Passage
+import de.seuhd.codeslop.cli.writing.Sentence
+import de.seuhd.codeslop.cli.writing.WritingContext
+import de.seuhd.codeslop.cli.writing.WritingDetector
+import de.seuhd.codeslop.cli.writing.WritingFinding
+import de.seuhd.codeslop.cli.writing.WritingRule
+
+/**
+ * Headings in title case (rule W11): after an ID such as `FR-10` or `ADR 013:`, every word after the first but the
+ * short ones starts with a capital. Two or more of them are no acronym and no proper noun, that is, no word that the
+ * Markdown files write with a capital in the middle of a sentence, as [WritingContext.properNouns] lists them.
+ */
+class TitleCaseDetector : WritingDetector {
+    override val name = "title-case"
+
+    override fun find(
+        rule: WritingRule,
+        passages: List<Passage>,
+        context: WritingContext
+    ): List<WritingFinding> {
+        val proper = context.properNouns + properNouns(passages)
+        return passages.filter { it.heading }.mapNotNull { heading ->
+            val all =
+                heading.prose
+                    .joinToString(" ")
+                    .split(Regex("""\s+"""))
+                    .filter { it.isNotEmpty() }
+            val first = all.indexOfFirst { word -> word.none(Char::isDigit) && !word.endsWith(":") }
+            val words =
+                all
+                    .drop(first + 1)
+                    .filter { word -> word.any(Char::isLetter) }
+                    .map(::bare)
+                    .filter { it.isNotEmpty() && it.lowercase() !in MINOR }
+            val capitals =
+                words.filter {
+                    it.first().isUpperCase() &&
+                        it
+                            .drop(
+                                1
+                            ).all(Char::isLowerCase) && it !in proper
+                }
+            val title = words.all { it.first().isUpperCase() || !it.first().isLetter() }
+            rule.finding(heading, heading.line, "writes ${capitals.joinToString(", ")} with a capital").takeIf {
+                title && capitals.size >= MIN_CAPITALS
+            }
+        }
+    }
+
+    companion object {
+        private const val MIN_CAPITALS = 2
+        private val MINOR =
+            setOf(
+                "a",
+                "an",
+                "the",
+                "and",
+                "or",
+                "nor",
+                "but",
+                "of",
+                "in",
+                "on",
+                "at",
+                "to",
+                "for",
+                "by",
+                "with",
+                "from",
+                "as",
+                "vs"
+            )
+
+        private fun bare(word: String): String = word.trim { !it.isLetterOrDigit() }
+
+        /** The words that [passages] write with a capital in the middle of a sentence, outside headings. */
+        fun properNouns(passages: List<Passage>): Set<String> =
+            passages
+                .filter { !it.heading }
+                .flatMap { it.sentences }
+                .flatMap { sentence ->
+                    sentence.text
+                        .split(' ')
+                        .drop(1)
+                        .map(::bare)
+                }.filter { it.firstOrNull()?.isUpperCase() == true }
+                .toSet()
+    }
+}
+
+/** Runs of short sentences in one passage (rule W31): at least `min-run` sentences of at most `max-words` words. */
+class FragmentsDetector : WritingDetector {
+    override val name = "fragments"
+
+    override fun find(
+        rule: WritingRule,
+        passages: List<Passage>,
+        context: WritingContext
+    ): List<WritingFinding> {
+        val max = rule.maxWords ?: return emptyList()
+        return passages.flatMap { passage ->
+            runs(passage.sentences) { it.words.size in 1..max }.filter { it.size >= rule.minRun }.map { run ->
+                rule.finding(passage, run.first().line, "has ${run.size} fragments in a row")
+            }
+        }
+    }
+}
+
+/** Runs of passages in a row, such as paragraphs or bullets, whose first sentence matches a pattern (rule W38). */
+class OpeningsDetector : WritingDetector {
+    override val name = "openings"
+
+    override fun find(
+        rule: WritingRule,
+        passages: List<Passage>,
+        context: WritingContext
+    ): List<WritingFinding> =
+        runs(passages) { passage ->
+            val first =
+                passage.sentences
+                    .firstOrNull()
+                    ?.text
+                    .orEmpty()
+            (passage.role == Passage.Role.TEXT || passage.role == Passage.Role.ITEM) &&
+                rule.patterns.any { it.containsMatchIn(first) }
+        }.filter { it.size >= rule.minRun }.map { run ->
+            rule.finding(run[1], run[1].line, "opens ${run.size} paragraphs or items in a row with an ordinal")
+        }
+}
+
+/** Sentences of a passage, or items of a list, in a row that open with the same two words (rule W40). */
+class AnaphoraDetector : WritingDetector {
+    override val name = "anaphora"
+
+    override fun find(
+        rule: WritingRule,
+        passages: List<Passage>,
+        context: WritingContext
+    ): List<WritingFinding> {
+        val inPassages =
+            passages.flatMap { passage ->
+                sameOpening(passage.sentences, rule.minRun).map { (run, opening) ->
+                    rule.finding(passage, run.first().line, "opens ${run.size} sentences in a row with \"$opening\"")
+                }
+            }
+        val inLists =
+            lists(passages).flatMap { items ->
+                val firsts = items.mapNotNull { item -> item.sentences.firstOrNull()?.let { item to it } }
+                sameOpening(firsts.map { it.second }, rule.minRun).map { (run, opening) ->
+                    val item = firsts.first { it.second == run.first() }.first
+                    rule.finding(item, item.line, "opens ${run.size} items in a row with \"$opening\"")
+                }
+            }
+        return inPassages + inLists
+    }
+
+    private fun sameOpening(
+        sentences: List<Sentence>,
+        minRun: Int
+    ): List<Pair<List<Sentence>, String>> {
+        fun opening(sentence: Sentence): String? =
+            sentence.words
+                .take(2)
+                .takeIf { it.size == 2 }
+                ?.joinToString(" ") { it.lowercase() }
+        val runs = mutableListOf<Pair<List<Sentence>, String>>()
+        var start = 0
+        while (start < sentences.size) {
+            val opening = opening(sentences[start])
+            var end = start + 1
+            while (opening != null && end < sentences.size && opening(sentences[end]) == opening) end++
+            if (opening != null && end - start >= minRun) runs += sentences.subList(start, end) to opening
+            start = end
+        }
+        return runs
+    }
+}
+
+/** Lists in which most items open with bold, as the first words of an item (rule W41). */
+class BoldItemsDetector : WritingDetector {
+    override val name = "bold-items"
+
+    override fun find(
+        rule: WritingRule,
+        passages: List<Passage>,
+        context: WritingContext
+    ): List<WritingFinding> =
+        lists(passages).filter { it.size >= rule.minRun }.mapNotNull { items ->
+            val bold =
+                items.count {
+                    it.lines
+                        .first()
+                        .trimStart()
+                        .startsWith("**")
+                }
+            rule
+                .finding(items.first(), items.first().line, "bolds the first words of $bold of ${items.size} items")
+                .takeIf { bold * 2 > items.size }
+        }
+}
+
+/** The lists among [passages]: the runs of items of one file with nothing else between them. */
+internal fun lists(passages: List<Passage>): List<List<Passage>> =
+    runs(passages) { it.role == Passage.Role.ITEM }.map { run -> run.filter { it.lines.isNotEmpty() } }
+
+/** The runs of consecutive elements of [items] for which [test] holds. */
+internal fun <T> runs(
+    items: List<T>,
+    test: (T) -> Boolean
+): List<List<T>> {
+    val runs = mutableListOf<List<T>>()
+    var run = mutableListOf<T>()
+    for (item in items) {
+        if (test(item)) {
+            run += item
+        } else {
+            if (run.isNotEmpty()) runs += run
+            run = mutableListOf()
+        }
+    }
+    if (run.isNotEmpty()) runs += run
+    return runs
+}

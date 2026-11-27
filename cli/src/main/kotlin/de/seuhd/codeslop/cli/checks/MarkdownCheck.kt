@@ -15,6 +15,10 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.writing.Sources
+import de.seuhd.codeslop.cli.writing.TextKind
+import de.seuhd.codeslop.cli.writing.WritingChecks
+import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -34,7 +38,8 @@ class MarkdownCheck : Check {
 
     override fun check(request: CheckRequest): CheckResult =
         try {
-            checkFiles(request)
+            val problems = WritingChecks(request.config, request.root).problems
+            if (problems.isEmpty()) checkFiles(request) else CheckResult(failures = problems)
         } catch (e: IllegalArgumentException) {
             CheckResult(failures = listOf(e.message ?: e.toString()))
         } catch (e: IllegalStateException) {
@@ -88,8 +93,15 @@ class MarkdownCheck : Check {
                 config.string("files") == "tree",
                 config.strings("tree-exclude") ?: TREE_EXCLUDE
             ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
+        val writing = WritingChecks(request.config, request.root)
+        val documents = files.toSortedMap().mapValues { (path, lines) -> Sources.markdown(path, lines) }
+        val properNouns = TitleCaseDetector.properNouns(documents.values.flatten())
+        val prose =
+            documents.filterKeys { writing.applies(TextKind.DOC, it) }.flatMap { (_, passages) ->
+                writing.violations(passages, properNouns = properNouns)
+            }
         val violations =
-            limits.check(files) + vocabulary(files, AvoidedWords.from(request.config)) +
+            limits.check(files) + vocabulary(files, AvoidedWords.forRepository(request.config, request.root)) + prose +
                 stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
         return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
@@ -211,8 +223,8 @@ class MarkdownCheck : Check {
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
     /**
-     * The Markdown files that Git tracks or would track, so that ignored files such as reports stay out, or with [tree]
-     * every Markdown file of the worktree outside the globs [treeExclude], as the old check of coffee-kitty read them.
+     * The Markdown files that Git tracks or would track, so that ignored files such as reports stay out. With [tree],
+     * every Markdown file of the worktree outside [treeExclude], as the old check of coffee-kitty read them.
      */
     private fun markdownFiles(
         root: Path,

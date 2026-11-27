@@ -39,6 +39,11 @@ files:
   - glob: "plugins/code-slop/mutation/*/README.md"
     maxLines: 200
     source: "the guide of a mutation tool, which a consumer vendors and checks with these limits"
+  - glob: "plugins/code-slop/rules/ai-slop/*.md"
+    source: "the copy of the rules of ai-slop that gradle syncWritingRules generates from config/writing-rules.toml"
+  - path: plugins/code-slop/rules/tropes-in-code.md
+    maxLines: 200
+    source: "a reference of the review skills, which a consumer vendors and checks with these limits"
   - glob: "docs/catalog/*.md"
     source: "the catalog that gradle :cli:catalogDocs generates from the rules and the profiles"
   - glob: "docs/*.md"

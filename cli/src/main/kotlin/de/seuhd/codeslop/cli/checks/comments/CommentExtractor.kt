@@ -20,6 +20,7 @@ class CommentExtractor(
                 val line = file.lineOf(span.start)
                 val column = span.start - file.startOf(line)
                 val lines = text(raw, file)
+                val dropped = leading(raw, file)
                 val shebang = span.start == 0 && raw.startsWith("#!")
                 val directive = shebang || syntax.directives.any { it.containsMatchIn(raw) }
                 CommentGroup(
@@ -29,7 +30,8 @@ class CommentExtractor(
                     lines = lines,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
-                    exemptions = lines.map(::exempt)
+                    exemptions = lines.map(::exempt),
+                    textLine = line + dropped
                 )
             }
         return merge(single).map { lead(it, file, bodies) }
@@ -73,6 +75,27 @@ class CommentExtractor(
                 .orEmpty()
         val rest = raw.removePrefix(marker)
         return listOf(if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest)
+    }
+
+    /** The number of lines of a block comment before its first line of text, such as the line of its opening marker. */
+    private fun leading(
+        raw: String,
+        file: SourceFile
+    ): Int {
+        val block = (file.language.syntax as? Syntax.CLike)?.blockDelimiters(raw) ?: return 0
+        val inner = raw.removePrefix(block.first).removeSuffix(block.second).removePrefix("*")
+        return inner
+            .split('\n')
+            .takeWhile {
+                it
+                    .trim()
+                    .removePrefix("*")
+                    .trim()
+                    .isEmpty()
+            }.size
+            .takeIf {
+                it < inner.split('\n').size
+            } ?: 0
     }
 
     /** Merges consecutive line comments of the same kind that do not follow code. */

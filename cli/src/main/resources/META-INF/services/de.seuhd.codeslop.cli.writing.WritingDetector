@@ -1,0 +1,10 @@
+de.seuhd.codeslop.cli.writing.detectors.CharactersDetector
+de.seuhd.codeslop.cli.writing.detectors.WordsDetector
+de.seuhd.codeslop.cli.writing.detectors.VocabularyDetector
+de.seuhd.codeslop.cli.writing.detectors.SentenceLengthDetector
+de.seuhd.codeslop.cli.writing.detectors.PatternsDetector
+de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
+de.seuhd.codeslop.cli.writing.detectors.FragmentsDetector
+de.seuhd.codeslop.cli.writing.detectors.OpeningsDetector
+de.seuhd.codeslop.cli.writing.detectors.AnaphoraDetector
+de.seuhd.codeslop.cli.writing.detectors.BoldItemsDetector

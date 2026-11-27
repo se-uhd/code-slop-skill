@@ -71,8 +71,10 @@ internal class CatalogTexts(
         listOf("rules", "profiles").flatMap { directory ->
             resources
                 .list(directory)
-                .filterKeys { it.endsWith(".toml") && words.checks("plugins/code-slop/$directory/$it") }
-                .flatMap { (name, text) ->
+                .filterKeys {
+                    it.endsWith(".toml") && words.checks("plugins/code-slop/$directory/$it") &&
+                        !(directory == "rules" && it == WORD_LISTS)
+                }.flatMap { (name, text) ->
                     text.lines().withIndex().flatMap { (index, line) ->
                         words.find(line).map {
                             Violation(
@@ -94,7 +96,24 @@ internal class CatalogTexts(
 
     private companion object {
         /** The fields of a rule that hold IDs or classes rather than text. */
-        private val UNCHECKED_FIELDS = setOf("id", "detection", "references", "baseline", "checked-by")
+        private val UNCHECKED_FIELDS =
+            setOf(
+                "id",
+                "detection",
+                "references",
+                "baseline",
+                "checked-by",
+                "detector",
+                "kinds",
+                "patterns",
+                "scope",
+                "characters",
+                "ranges",
+                "trope"
+            )
+
+        /** The catalog that defines the words of its rules, which the check of the avoided words skips. */
+        private const val WORD_LISTS = "writing.toml"
 
         /** A reference in the form of an ID, as opposed to a citation in words. */
         private val REFERENCE_ID = Regex("[a-z0-9][a-z0-9-]*")

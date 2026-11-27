@@ -15,3 +15,12 @@ id = "CM10"
 tool = "SwiftLint: todo"
 bad = "// TODO: remove the wait"
 good = "wait()"
+
+# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
+# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
+# (rules/writing.toml).
+[messages]
+calls = [
+  'print', 'fatalError', 'preconditionFailure', 'assertionFailure', 'NSLog',
+  '(?:\w+\.)*(?:logger|log)\.(?:trace|debug|info|notice|warning|error|critical|fault)',
+]

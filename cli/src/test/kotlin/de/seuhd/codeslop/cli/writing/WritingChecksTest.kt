@@ -1,0 +1,145 @@
+package de.seuhd.codeslop.cli.writing
+
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.checks.CommentCheck
+import de.seuhd.codeslop.cli.checks.CommitCheck
+import de.seuhd.codeslop.cli.checks.MarkdownCheck
+import de.seuhd.codeslop.cli.checks.MessageCheck
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/** The writing rules in the checks of the kinds of text that a repository opts in to. */
+class WritingChecksTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    private fun config(toml: String) = Config(Toml.parse(toml))
+
+    private fun rules(violations: List<Violation>): List<String> =
+        violations.map {
+            "${it.path}:${it.line ?: 0} ${Regex(
+                """\((W\d+):"""
+            ).find(it.message)?.groupValues?.get(1) ?: "-"}"
+        }
+
+    @Test
+    fun `the settings name the kinds, the excluded files, and the rules turned off with a reason`() {
+        val checks =
+            WritingChecks(
+                config(
+                    "[writing]\nkinds = ['comment', 'name']\nexclude = ['docs/**']\n" +
+                        "[writing.rules.W7]\nenabled = false\nreason = 'a reason'\n" +
+                        "[writing.rules.W8]\nenabled = false\n" +
+                        "[writing.rules.W99]\nenabled = false\nreason = 'a reason'\n"
+                ),
+                null
+            )
+
+        assertThat(checks.kinds).containsExactly(TextKind.COMMENT)
+        assertThat(checks.applies(TextKind.COMMENT, "src/a.kt")).isTrue()
+        assertThat(checks.applies(TextKind.COMMENT, "docs/a.kt")).isFalse()
+        assertThat(checks.applies(TextKind.DOC, "a.md")).isFalse()
+        assertThat(checks.applies(TextKind.COMMENT, ".claude/code-slop/catalog/rules/a.toml")).isFalse()
+        assertThat(
+            checks.problems
+        ).hasSize(3).anyMatch { "name" in it }.anyMatch { "W99" in it }.anyMatch { "W8" in it }
+        val passages = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("quietly utilize")))
+        assertThat(rules(checks.violations(passages))).containsExactly("a.kt:2 W18")
+        assertThat(checks.violations(passages, withLine = false).single().message).startsWith("line 2 ")
+    }
+
+    @Test
+    fun `the checks of comments, Markdown, and messages apply the rules of the kinds that a repository opts in to`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("src/Main.kt", "// Utilizes the cache\nfun main() {\n    println(\"Quietly started\")\n}\n")
+        repository.write("src/MainTest.kt", "fun t() {\n    println(\"Quietly tested\")\n}\n")
+        repository.write("README.md", "# Title\n\nThe tool leverages a cache.\n")
+        repository.write("docs/limits.yml", "lineLength: 120\nfiles:\n  - glob: \"*.md\"\n    source: \"a test\"\n")
+        val toml =
+            "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[markdown]\nlimits = 'docs/limits.yml'\n" +
+                "[writing]\nkinds = ['comment', 'doc', 'message']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+        val off =
+            CheckRequest(
+                repository.root,
+                config(toml.replace("kinds = ['comment', 'doc', 'message']", "")),
+                request.target
+            )
+
+        assertThat(rules(CommentCheck().check(request).violations)).containsExactly("src/Main.kt:1 W18")
+        assertThat(rules(MarkdownCheck().check(request).violations)).containsExactly("README.md:3 W18")
+        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Main.kt:3 W7")
+        assertThat(CommentCheck().check(off).violations).isEmpty()
+        assertThat(MarkdownCheck().check(off).violations).isEmpty()
+        assertThat(MessageCheck().check(off).exitCode).isEqualTo(0)
+        assertThat(MessageCheck().check(off).notes).isEmpty()
+    }
+
+    @Test
+    fun `check-messages names the missing languages, and a problem of the settings fails every check`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("config/markdown/limits.yml", "lineLength: 120\nfiles: []\n")
+        val noLanguages =
+            CheckRequest(repository.root, config("[writing]\nkinds = ['message']\n"), CheckTarget.Files(emptyList()))
+        val broken =
+            CheckRequest(repository.root, config("[writing]\nkinds = ['prose']\n"), CheckTarget.Files(emptyList()))
+
+        assertThat(MessageCheck().check(noLanguages).notes).hasSize(1)
+        assertThat(MessageCheck().check(broken).failures).hasSize(1)
+        assertThat(CommentCheck().check(broken).failures).hasSize(1)
+        assertThat(MarkdownCheck().check(broken).failures).hasSize(1)
+        assertThat(CommitCheck().check(broken.copy(target = CheckTarget.Commits("HEAD"))).failures).hasSize(1)
+    }
+
+    @Test
+    fun `check-commit applies the rules of commit messages to a range and to a message file`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("a.txt", "a")
+        repository.git("add", "-A")
+        repository.git("commit", "-q", "--no-verify", "-m", "fix: keep a\n\n- This commit keeps a")
+        repository.write("MSG", "fix: keep a\n\n- Keep a, which I need\n")
+        val toml = "[writing]\nkinds = ['commit']\n"
+        val range = CheckRequest(repository.root, config(toml), CheckTarget.Commits("HEAD"))
+        val file = CheckRequest(repository.root, config(toml), CheckTarget.MessageFile(repository.root.resolve("MSG")))
+
+        assertThat(rules(CommitCheck().check(range).violations)).anyMatch { it.endsWith(" W6") }
+        assertThat(rules(CommitCheck().check(file).violations)).containsExactly("commit message:0 W5")
+        assertThat(CommitCheck().check(file.copy(config = Config.EMPTY)).violations).isEmpty()
+    }
+
+    @Test
+    fun `the report reads every kind of text with the candidates, and leaves out excluded and generated files`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("src/Main.kt", "// Utilizes the cache\nfun main() {\n    println(\"Quietly started\")\n}\n")
+        repository.write("build/Gen.kt", "// Utilizes the cache\n")
+        repository.write("README.md", "# Title\n\nFast. Simple. Tested.\n")
+        repository.write("copy/a.md", "Utilize.\n")
+        repository.git("add", "-A", "-f")
+        repository.git("commit", "-q", "--no-verify", "-m", "fix: keep a\n\n- This commit keeps a")
+        val report = WritingReport(repository.root, config("[writing]\nexclude = ['copy/**']\n"))
+
+        val all = report.findings(TextKind.entries.toSet(), emptyList(), "HEAD", 5, candidates = true)
+        val deterministic =
+            report.findings(
+                setOf(TextKind.COMMENT),
+                listOf("src/Main.kt"),
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(all.map { "${it.path}:${it.line} ${it.rule}" })
+            .contains("src/Main.kt:1 W18", "src/Main.kt:3 W7", "README.md:3 W31")
+            .anyMatch { it.startsWith("commit ") && it.endsWith(" W6") }
+            .noneMatch { it.startsWith("build/") || it.startsWith("copy/") }
+        assertThat(all.filter(report::candidate).map { it.rule }).containsExactly("W31")
+        assertThat(deterministic.map { it.rule }).containsExactly("W18")
+    }
+}

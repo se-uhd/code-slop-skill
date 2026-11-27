@@ -123,7 +123,7 @@ internal fun wrap(
 ): String {
     val lines = mutableListOf<String>()
     var line = StringBuilder()
-    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+    for (word in markdownWords(text)) {
         if (line.isNotEmpty() && line.toString() != indent && line.length + 1 + word.length > MARKDOWN_WIDTH) {
             lines += line.toString()
             line = StringBuilder(indent)
@@ -136,3 +136,17 @@ internal fun wrap(
 }
 
 private const val MARKDOWN_WIDTH = 120
+
+/**
+ * The words of a line of Markdown, split at the spaces outside code spans. A wrap then keeps each code span on one
+ * line, where a reader and a check see the span whole.
+ */
+internal fun markdownWords(text: String): List<String> {
+    val words = mutableListOf<String>()
+    var open = false
+    for (part in text.split(' ').filter { it.isNotEmpty() }) {
+        if (open) words[words.lastIndex] = words.last() + " " + part else words += part
+        if (part.count { it == '`' } % 2 == 1) open = !open
+    }
+    return words
+}

@@ -9,3 +9,9 @@ id = "CM1"
 tool = "check-comments"
 bad = "-- Bind the key.\nhs.hotkey.bind(mods, key, fn)"
 good = "-- ADR-004 the key of the mail window\nhs.hotkey.bind(mods, key, fn)"
+
+# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
+# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
+# (rules/writing.toml).
+[messages]
+calls = ['print', 'error', 'hs\.alert\.show', '(?:\w+\.)*(?:log|logger)\.(?:d|i|w|e|f|debug|info|warn|warning|error)']

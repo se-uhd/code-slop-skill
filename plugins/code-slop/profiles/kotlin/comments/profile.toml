@@ -70,3 +70,12 @@ id = "CM12"
 tool = "detekt: ForbiddenComment"
 bad = "// ADR-012 see above for the limit"
 good = "// ADR-012 the limit of MAX_PRICE"
+
+# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
+# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
+# (rules/writing.toml).
+[messages]
+calls = [
+  'println', 'print', 'error', 'require', 'check', 'requireNotNull', 'checkNotNull', '[A-Z]\w*(?:Exception|Error)',
+  '(?:\w+\.)*(?:log|logger|LOG|LOGGER)\.(?:trace|debug|info|warn|error)',
+]

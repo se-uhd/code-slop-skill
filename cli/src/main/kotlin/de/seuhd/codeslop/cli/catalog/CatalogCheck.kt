@@ -6,12 +6,15 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.writing.WritingDetector
+import de.seuhd.codeslop.cli.writing.WritingDetectors
+import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists,
- * every rule has a known detection class, every deterministic rule is detected or declared not applicable in each
- * profile, no general rule names a language, a framework, or a tool, no catalog or profile uses one of the [words] that
- * the repository avoids, and the generated documents are current. `docs/design.md` describes the check.
+ * Checks that the layers stay apart. Every detector, profile entry, reference, and adapter names something that
+ * exists, and every rule has a known detection class. Every deterministic rule is detected or declared not applicable
+ * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
+ * [words] that the repository avoids, and the generated documents are current. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -19,7 +22,8 @@ class CatalogCheck(
     private val mutationAdapters: List<MutationAdapter>,
     private val languages: List<LanguageAdapter>,
     private val implementations: Implementations = Implementations(null),
-    private val words: AvoidedWords = AvoidedWords(emptyMap())
+    private val words: AvoidedWords = AvoidedWords(emptyMap()),
+    private val writingDetectors: List<WritingDetector> = WritingDetectors.all
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
@@ -32,7 +36,7 @@ class CatalogCheck(
             violations =
                 references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
-                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + documents(documents)
+                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + writing() + documents(documents)
         )
 
     private fun references(): List<Violation> =
@@ -122,6 +126,42 @@ class CatalogCheck(
         profile.config.tables("rule").any {
             it.string("id") == rule && it.string("bad") != null && it.string("good") != null
         }
+
+    /**
+     * Each rule of the writing catalog names known kinds of text and has a bad and a good example for each of them. A
+     * rule other than a judgment rule names a detector of the registry, and each detector serves a rule.
+     */
+    private fun writing(): List<Violation> {
+        val rules = WritingRule.of(catalog)
+        val path = "rules/${WritingRule.CATALOG}.toml"
+        return rules.flatMap { rule ->
+            val detector =
+                Violation(path, null, "${rule.id}: names the detector ${rule.detector}, which no writing detector has")
+                    .takeIf {
+                        rule.detection != Detection.JUDGMENT && writingDetectors.none { it.name == rule.detector }
+                    }
+            val kinds =
+                rule.unknownKinds.map {
+                    Violation(
+                        path,
+                        null,
+                        "${rule.id}: names the unknown kind of text $it"
+                    )
+                }
+            val examples =
+                rule.kinds
+                    .filter { kind ->
+                        rule.examples.none { it.kind == kind.key && it.bad != null && it.good != null }
+                    }.map { Violation(path, null, "${rule.id}: has no bad and good example of the kind ${it.key}") }
+            listOfNotNull(detector) + kinds + examples
+        } +
+            writingDetectors
+                .filter { detector ->
+                    rules.isNotEmpty() && rules.none { it.detector == detector.name }
+                }.map {
+                    Violation(it.javaClass.name, null, "is the writing detector ${it.name}, which no rule names")
+                }
+    }
 
     private fun mutation(): List<Violation> {
         val documented =

@@ -8,9 +8,10 @@ rules = ["CM13"]
 
 # The words that the prose of the repository avoids, with the text to use instead (GLOSSARY.md). check-markdown applies
 # them to the Markdown files, check-comments to the comments above, and catalog --check to the catalogs and the
-# profiles. The test resources are fixtures, many of them copies of the files of other repositories.
+# profiles. The test resources are fixtures, many of them copies of the files of other repositories, and
+# plugins/code-slop/rules/ai-slop/ is the copy of the rules of ai-slop, which quote the words that they replace.
 [vocabulary]
-exclude = ["cli/src/test/resources/**", "models/src/test/resources/**"]
+exclude = ["cli/src/test/resources/**", "models/src/test/resources/**", "plugins/code-slop/rules/ai-slop/**"]
 
 [vocabulary.avoid]
 "escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <ID> <reason>`"

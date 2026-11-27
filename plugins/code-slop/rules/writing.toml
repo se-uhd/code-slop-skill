@@ -1,0 +1,979 @@
+# The catalog of the writing rules of code-slop for the text of a code repository: comments, commit messages,
+# Markdown documents, the messages that a program prints or logs, and the descriptions of pull requests. Each rule
+# names the kinds of text where it applies, and most follow a trope of the catalog of tropes.fyi by ossama.is, which
+# the field trope names with its status there. The wording, the lists, and the examples are code-slop's own, and the
+# catalog of tropes.fyi stays third-party text that the review skills fetch live. The general rules that code-slop
+# takes from ai-slop are in rules/ai-slop/, and the references name the rule of ai-slop that a rule applies.
+#
+# A repository opts in per kind of text with [writing] kinds of code-slop.toml, and then the checks of these kinds
+# fail on the deterministic rules. The heuristic rules report candidates for the review skills. The lists of words
+# and the examples are data: this file defines the words that it lists, so the check of the avoided words skips it.
+
+[[rule]]
+id = "W1"
+title = "The text uses the typed characters for dashes, arrows, and quotes"
+trope = "Em-dash addiction (consistent); Unicode decoration (fading)"
+detection = "deterministic"
+detector = "characters"
+kinds = ["comment", "commit", "doc", "message"]
+checked-by = ["check-comments", "check-markdown", "check-commit", "check-messages"]
+principle = """
+Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
+go, `->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow \
+character of the plain or the double arrows, no curly quote, and no ellipsis character. A symbol of a key, such as \
+the arrow of the shift key, is no arrow of prose.\
+"""
+rationale = """
+Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one, so these characters in source \
+code, a commit message, or a Markdown file come from a generator. A check finds every one, and a reader who sees them \
+stops trusting the text.\
+"""
+fix = """
+Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a colon \
+where it fits.\
+"""
+exemption = """
+A code span, a code block, a quoted passage of a Markdown file, and a quotation in straight double quotes keep their \
+characters. A file whose text keeps its typography, such as a copy of a third-party text, goes into \
+`[writing] exclude`.\
+"""
+references = ["ai-slop-skill, rules-general.md (G.em-dash-glyphs)", "tropes.fyi, Em-dash addiction and Unicode decoration"]
+characters = ["\u2014", "\u2018", "\u2019", "\u201c", "\u201d", "\u2026"]
+ranges = ["2190-2195", "21D0-21D4"]
+examples = [
+  { kind = "comment", bad = "ADR-012 the cache \u2014 not the database \u2014 holds the prices", good = "ADR-012 the cache, not the database, holds the prices" },
+  { kind = "commit", bad = "fix(cart): keep the total\n\n- Keep the total when the cart \u2192 checkout step fails", good = "fix(cart): keep the total\n\n- Keep the total when the step from the cart to the checkout fails" },
+  { kind = "doc", bad = "The hook reads the event \u2014 and blocks.", good = "The hook reads the event and blocks." },
+  { kind = "message", bad = "Can\u2019t read the configuration", good = "Cannot read the configuration" },
+]
+
+[[rule]]
+id = "W2"
+title = "A commit message or a message of a program has no emoji"
+trope = "Unicode decoration (fading)"
+detection = "deterministic"
+detector = "characters"
+kinds = ["commit", "message"]
+checked-by = ["check-commit", "check-messages"]
+principle = "A commit message and a message that a program prints or logs state their point in words, without emoji."
+rationale = """
+An emoji in a subject line or a log line decorates the text, takes the place of a word that a search would find, and \
+renders differently in each terminal.\
+"""
+fix = "Delete the emoji, and state the status or the kind of change in words."
+exemption = "A message of a user interface that shows a symbol on purpose is no message of this rule."
+references = ["tropes.fyi, Unicode decoration"]
+ranges = ["1F000-1FAFF", "2600-26FF", "2700-27BF"]
+examples = [
+  { kind = "commit", bad = "feat(cli): add the glossary \u2728\n\n- Add the subcommand glossary", good = "feat(cli): add the glossary\n\n- Add the subcommand glossary" },
+  { kind = "message", bad = "\U0001F680 Started the server", good = "Started the server" },
+]
+
+[[rule]]
+id = "W3"
+title = "A sentence of a comment or a message has at most 35 words"
+detection = "deterministic"
+detector = "sentence-length"
+kinds = ["comment", "message"]
+checked-by = ["check-comments", "check-messages"]
+principle = """
+A sentence of a comment or of a message has at most 35 words, with a code span, a quotation, and a placeholder of a \
+value counted as one word each. A sentence of 26 to 35 words stays when it has one point.\
+"""
+rationale = """
+A reader meets a comment or a message in passing, in the editor or the log, and a sentence that holds several \
+clauses before its point makes the reader read it twice. The limit is that of STE, which ai-slop adapts.\
+"""
+fix = "Split the sentence at a clause boundary, or move a qualification into a sentence of its own."
+exemption = "A list item and a tag of a doc comment are sentences of their own, so a long list is no long sentence."
+references = ["ai-slop-skill, rules-ste.md (T.short-sentences)"]
+max-words = 35
+examples = [
+  { kind = "comment", bad = "Reads the configuration of the repository from the first file that exists among the places that the design notes list, and falls back to the defaults of each check when none of these files exists in the root or in its subdirectories.", good = "Reads the configuration from the first file that exists among the places that the design notes list. Without a file, each check uses its defaults." },
+  { kind = "message", bad = "The baseline allows more errors than the baseline of the revision that the configuration names, which means that a change raised it, and the scan fails until the baseline holds the counts of that revision again or lower ones.", good = "The baseline allows more errors than at the revision. Restore the counts of the revision, or lower them." },
+]
+
+[[rule]]
+id = "W4"
+title = "A commit message or a message uses none of the words that the repository avoids"
+trope = "Synonym cycling (new); Forced figurative language (new)"
+detection = "deterministic"
+detector = "vocabulary"
+kinds = ["commit", "message"]
+checked-by = ["check-commit", "check-messages"]
+principle = """
+A commit message and a message of a program use none of the words that the repository lists in \
+`[vocabulary] avoid` or in the table of vocabulary to avoid of its glossary. CM13 is the same rule for comments and \
+MD9 for Markdown files.\
+"""
+rationale = """
+A glossary that names one term for a concept does not stop the next commit message or error message from naming it \
+with another, and the reader then searches for two words. A check finds every use and names the term to use instead.\
+"""
+fix = "Write the term that the message of the check names."
+exemption = "A code span and a quoted name keep their wording, and an identifier keeps its name until a rename."
+references = ["ai-slop-skill, rules-general.md (G.one-term)", "tropes.fyi, Synonym cycling"]
+examples = [
+  { kind = "commit", bad = "fix(scanner): keep the escape hatch\n\n- Keep the escape hatch of T3", good = "fix(scanner): keep the exemption\n\n- Keep the exemption of T3" },
+  { kind = "message", bad = "The escape hatch needs a reason", good = "The exemption needs a reason" },
+]
+
+[[rule]]
+id = "W5"
+title = "A comment or a commit message does not speak as the writer"
+trope = "Reasoning leak (new)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["comment", "commit"]
+checked-by = ["check-comments", "check-commit"]
+principle = """
+A comment and a commit message state what the code or the change does. They do not speak in the first person of the \
+writer, as in `I'll handle the empty case`, `let me`, or `as requested`.\
+"""
+rationale = """
+The first person of an agent narrates its work in the session that wrote the text. A later reader of the code or \
+the log has no session, and the sentence tells that reader nothing about the code.\
+"""
+fix = "State what the code or the change does, with the code or the change as the subject."
+exemption = "A quotation in straight double quotes and a code span keep their words."
+references = ["tropes.fyi, Reasoning leak"]
+scope = "line"
+patterns = ['\bI\b(?![/-])', "(?i)\\b(?:I'll|I've|I'm|let me|as requested)\\b"]
+examples = [
+  { kind = "comment", bad = "I'll skip the empty lines here", good = "The empty lines carry no prose" },
+  { kind = "commit", bad = "fix(lexer): skip the empty lines\n\n- As requested, skip the empty lines", good = "fix(lexer): skip the empty lines\n\n- Skip the empty lines, which carry no prose" },
+]
+
+[[rule]]
+id = "W6"
+title = "A commit message or a pull request does not announce itself"
+trope = "Preamble (new)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["commit", "pr"]
+checked-by = ["check-commit"]
+principle = """
+A commit message or the description of a pull request states the change. It does not open a sentence with \
+`This commit adds` or `This PR introduces`, which names the text instead of the change.\
+"""
+rationale = """
+Every commit adds or changes something, so the announcement carries no information, and the reader of a log of \
+one-line subjects and bullets reads it hundreds of times.\
+"""
+fix = "Start with the verb of the change: Add, Fix, or Remove, followed by what changes."
+exemption = "None."
+references = ["tropes.fyi, Preamble"]
+scope = "sentence-start"
+patterns = ['(?i)^This (?:commit|PR|pull request|change|changeset|MR|merge request|patch) (?:\w+s|is|will)\b']
+examples = [
+  { kind = "commit", bad = "feat(cli): add the glossary\n\n- This commit adds the subcommand glossary", good = "feat(cli): add the glossary\n\n- Add the subcommand glossary" },
+  { kind = "pr", bad = "This PR introduces the glossary command.", good = "Adds the glossary command, which lists the terms of a repository." },
+]
+
+[[rule]]
+id = "W7"
+title = "The text uses no magic adverb"
+trope = "\"Quietly\" and other magic adverbs (consistent)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "message"]
+checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
+principle = """
+The text states what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or \
+`remarkably`.\
+"""
+rationale = """
+These adverbs make an ordinary step sound subtle or powerful. In code text they hide the fact that matters, such as \
+that an error is dropped without a log line.\
+"""
+fix = "Delete the adverb, or state the fact that it hints at, such as that no log line is written."
+exemption = "A code span and a quotation keep their words."
+references = ["tropes.fyi, `Quietly` and other magic adverbs"]
+words = { quietly = "the fact, such as without a log line", seamlessly = "nothing, or the fact", effortlessly = "nothing, or the fact", remarkably = "nothing, or the measurement", arguably = "nothing, or the argument" }
+examples = [
+  { kind = "comment", bad = "Quietly drops the events of a closed session", good = "Drops the events of a closed session without a log line" },
+  { kind = "commit", bad = "fix(hook): drop the events\n\n- Drop the events of a closed session seamlessly", good = "fix(hook): drop the events\n\n- Drop the events of a closed session" },
+  { kind = "doc", bad = "The launcher starts the jar effortlessly.", good = "The launcher starts the jar." },
+  { kind = "message", bad = "Remarkably, no file changed", good = "No file changed" },
+]
+
+[[rule]]
+id = "W8"
+title = "The text does not appeal to what everyone knows"
+trope = "Appeal to familiarity (new)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc"]
+checked-by = ["check-comments", "check-commit", "check-markdown"]
+principle = """
+The text states a claim and its source instead of an appeal to common knowledge, such as `famously`, \
+`as everyone knows`, or `a classic`.\
+"""
+rationale = """
+The appeal borrows the weight of a consensus without naming it, and it marks the claim that most needs a source. \
+ai-slop lists the same phrases in G.phrases-to-avoid.\
+"""
+fix = "State the claim with its source or its measurement, or drop the appeal."
+exemption = "A code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)", "tropes.fyi, Appeal to familiarity"]
+words = { famously = "the claim and its source", notoriously = "the claim and its source", "as is well known" = "the claim and its source", "a classic" = "the name of the pattern", "as everyone knows" = "the claim and its source", "as we all know" = "the claim and its source" }
+examples = [
+  { kind = "comment", bad = "A classic double-checked lock", good = "A double-checked lock, see ADR-004" },
+  { kind = "commit", bad = "perf(scanner): cache the lexer\n\n- Cache the lexer, which is famously slow", good = "perf(scanner): cache the lexer\n\n- Cache the lexer, which took 40% of a scan" },
+  { kind = "doc", bad = "As everyone knows, mutation testing is slow.", good = "A run of PIT over the CLI takes 20 minutes." },
+]
+
+[[rule]]
+id = "W9"
+title = "The text does not advertise"
+trope = "Promotional language (new)"
+detection = "deterministic"
+detector = "words"
+kinds = ["doc", "message", "pr"]
+checked-by = ["check-markdown", "check-messages"]
+principle = """
+A document, a message, or a pull request describes what the code does instead of praising it with words such as \
+`blazing fast`, `seamless`, or `production-ready`.\
+"""
+rationale = """
+Praise in a README or a pull request reads as marketing, makes no claim that a reader can check, and hides the \
+measurement or the limit that the reader needs.\
+"""
+fix = "State what the code does, with a measurement or a limit where the praise hinted at one."
+exemption = "A code span, a quotation, and the name of a product keep their words."
+references = ["tropes.fyi, Promotional language"]
+words = { "blazing fast" = "a measurement", "blazing-fast" = "a measurement", "lightning-fast" = "a measurement", "lightning fast" = "a measurement", seamless = "a description of what works together", elegant = "a description of the design", "game-changing" = "the change and its effect", "enterprise-grade" = "the property that it names", "production-ready" = "the checks that it passes", "best-in-class" = "a comparison with its source", "cutting-edge" = "the version or the method", "world-class" = "a comparison with its source" }
+examples = [
+  { kind = "doc", bad = "A blazing fast scanner for test smells.", good = "A scanner for test smells that checks 1,000 test files in two seconds." },
+  { kind = "message", bad = "Seamless setup finished", good = "The setup finished" },
+  { kind = "pr", bad = "Adds a production-ready cache.", good = "Adds a cache with a limit of 1,000 entries and a test for the eviction." },
+]
+
+[[rule]]
+id = "W10"
+title = "A heading names its topic instead of asking a question"
+trope = "\"Where / What / Why\" headers (new)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["doc"]
+checked-by = ["check-markdown"]
+principle = """
+A heading of a Markdown file names its topic with a noun phrase. It does not open with Where, What, Why, or How \
+followed by a clause, as in `Why this matters` or `How it works`.\
+"""
+rationale = """
+A heading in the form of a question is the default of generated documents and slides. A noun phrase tells the reader \
+the topic without the detour of a question.\
+"""
+fix = "Name the topic, as in `Design of the hook` instead of `How the hook works`."
+exemption = """
+A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that asks a \
+direct question, and the title of a document, such as the question of a decision record, keep their question. A \
+file of frequent questions goes into `[writing] exclude`.\
+"""
+references = ["tropes.fyi, \"Where / What / Why\" headers"]
+scope = "heading"
+patterns = ['^(?:Where|What|Why|How)(?!\s+(?:to|do|does|did|is|are|was|were|can|could|should|would|will|shall|may|might|must|has|have|had)\b)(?:\s+[\w\x27-]+){2,}']
+examples = [
+  { kind = "doc", bad = "## How the hook works", good = "## Design of the hook" },
+]
+
+[[rule]]
+id = "W11"
+title = "A heading is in sentence case"
+trope = "Title case headings (consistent)"
+detection = "deterministic"
+detector = "title-case"
+kinds = ["doc"]
+checked-by = ["check-markdown"]
+principle = """
+A heading capitalizes its first word and the proper nouns, and writes every other word in lowercase, as the running \
+text does. A heading in title case capitalizes every word but the short ones, such as `Running The Tests Locally`.\
+"""
+rationale = """
+Title case in the headings of a Markdown file is a habit of generated documents, and it makes ordinary words look \
+like names.\
+"""
+fix = "Write the heading in sentence case, and keep the capitals of the proper nouns."
+exemption = """
+A word that a Markdown file of the repository writes with a capital in the middle of a sentence counts as a proper \
+noun, such as the name of a product, and a heading with a word in lowercase besides the short ones is in sentence \
+case.\
+"""
+references = ["tropes.fyi, Title case headings"]
+examples = [
+  { kind = "doc", bad = "## Running The Tests Locally\n\nRun the tests locally before a push.", good = "## Running the tests locally\n\nRun the tests locally before a push." },
+]
+
+[[rule]]
+id = "W12"
+title = "The text says where a thing is without saying that it lives there"
+trope = "\"Where it actually lives\" (new)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "doc"]
+checked-by = ["check-comments", "check-markdown"]
+principle = """
+The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it \
+`lives in` the place.\
+"""
+rationale = """
+Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced, \
+which the reader needs to know. ai-slop names the plain verb in G.plain-words.\
+"""
+fix = "Write is in, is defined in, or is stored in, whichever is true."
+exemption = "A code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.plain-words)", "tropes.fyi, \"Where it actually lives\""]
+words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined" }
+examples = [
+  { kind = "comment", bad = "The limit lives in the configuration", good = "The limit is defined in the configuration" },
+  { kind = "doc", bad = "The catalog lives in rules/.", good = "The catalog is in rules/." },
+]
+
+[[rule]]
+id = "W13"
+title = "The text uses no suspense transition"
+trope = "\"Here's the kicker\" (consistent)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "pr"]
+checked-by = ["check-comments", "check-commit", "check-markdown"]
+principle = """
+The text states its point without a transition that promises a revelation, such as `here's the catch` or \
+`here's the thing`.\
+"""
+rationale = "The transition builds suspense for a point that needs none, and it delays the point by a sentence."
+fix = "Delete the transition, and state the point."
+exemption = "A code span and a quotation keep their words."
+references = ["tropes.fyi, \"Here's the kicker\""]
+words = { "here's the kicker" = "the point", "here's the thing" = "the point", "here's the catch" = "the point", "here's the deal" = "the point", "here is the catch" = "the point", "here is the thing" = "the point", "here's the twist" = "the point" }
+examples = [
+  { kind = "comment", bad = "Here's the catch: the lock is not reentrant", good = "The lock is not reentrant" },
+  { kind = "commit", bad = "fix(lock): release the lock\n\n- Here's the thing: the lock is not reentrant", good = "fix(lock): release the lock\n\n- Release the lock before the retry, because it is not reentrant" },
+  { kind = "doc", bad = "Here's the kicker: the hook blocks only three times.", good = "The hook blocks at most three times after a prompt." },
+  { kind = "pr", bad = "Here's the catch: the lock is not reentrant.", good = "The lock is not reentrant, so the retry releases it first." },
+]
+
+[[rule]]
+id = "W14"
+title = "The text uses no ornate noun for a field or a whole"
+trope = "\"Tapestry\" and \"landscape\" (consistent)"
+detection = "deterministic"
+detector = "words"
+kinds = ["doc", "pr"]
+checked-by = ["check-markdown"]
+principle = """
+A document names the field, the tools, or the parts that it means instead of an ornate noun such as `tapestry`, \
+`landscape`, or `synergy`.\
+"""
+rationale = "The ornate noun stands for a whole that the text never lists, so the reader learns nothing from it."
+fix = "Name the tools, the parts, or the field."
+exemption = "A literal sense, such as the orientation of a page, keeps the word."
+references = ["tropes.fyi, \"Tapestry\" and \"landscape\""]
+words = { tapestry = "the parts that it means", landscape = "the field, or the tools that it means", synergy = "the effect that it means", "paradigm shift" = "the change" }
+examples = [
+  { kind = "doc", bad = "The landscape of test tools is large.", good = "Five mutation tools support the languages of the repository." },
+  { kind = "pr", bad = "Adds synergy between the checks.", good = "Lets the comment check read the avoided words of the Markdown check." },
+]
+
+[[rule]]
+id = "W15"
+title = "The text explains without a patronizing analogy"
+trope = "\"Think of it as...\" (fading)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["comment", "doc"]
+checked-by = ["check-comments", "check-markdown"]
+principle = """
+The text explains a concept in its own terms. It does not ask the reader to picture the concept as something else, \
+as in `think of the cache as a notebook`.\
+"""
+rationale = """
+The analogy assumes a reader who needs a picture, and it is often less precise than the concept. ai-slop allows one \
+marked analogy for an unfamiliar concept, which this form is not.\
+"""
+fix = "State what the thing is and does."
+exemption = "A code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.no-figurative-language)", "tropes.fyi, \"Think of it as...\""]
+scope = "line"
+patterns = ['(?i)\b(?:think of|imagine) (?:it|this|that|them|the [\w-]+|[\w-]+) as\b']
+examples = [
+  { kind = "comment", bad = "Think of the baseline as a ledger of debts", good = "The baseline holds the count of errors per rule and file" },
+  { kind = "doc", bad = "Think of it as a firewall for tests.", good = "The hook scans each edited test file and reports its findings to the agent." },
+]
+
+[[rule]]
+id = "W16"
+title = "A document does not open a paragraph with Imagine"
+trope = "\"Imagine a world where...\" (fading)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["doc", "pr"]
+checked-by = ["check-markdown"]
+principle = """
+A paragraph of a document or a pull request starts with its claim. It does not invite the reader to imagine a \
+better world.\
+"""
+rationale = "The invitation sells the premise before the text states it, and a reader of documentation wants the claim."
+fix = "State the claim or the problem that the paragraph addresses."
+exemption = "None."
+references = ["tropes.fyi, \"Imagine a world where...\""]
+scope = "paragraph-start"
+patterns = ['^Imagine\b']
+examples = [
+  { kind = "doc", bad = "Imagine a repository where every test can fail.", good = "The scanner finds the tests that cannot fail." },
+  { kind = "pr", bad = "Imagine never writing a flaky test again.", good = "Adds a check that fails a test that sleeps." },
+]
+
+[[rule]]
+id = "W17"
+title = "The text uses a plain copula instead of `serves as`"
+trope = "The \"serves as\" dodge (fading)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "doc"]
+checked-by = ["check-comments", "check-markdown"]
+principle = """
+The text uses is where it means is, instead of `serves as` or `stands as`. A modal or a plural form, as in \
+`can serve as`, stays, because there the phrase does not replace a plain copula.\
+"""
+rationale = "The phrase replaces a plain copula with a pompous one and adds no meaning."
+fix = "Write is or are, or the verb that names what the thing does."
+exemption = "A code span and a quotation keep their words."
+references = ["tropes.fyi, The \"serves as\" dodge"]
+words = { "serves as" = "is", "stands as" = "is" }
+examples = [
+  { kind = "comment", bad = "This class serves as the entry point of the command line", good = "The entry point of the command line" },
+  { kind = "doc", bad = "The manifest serves as the record of the copy.", good = "The manifest records the copy." },
+]
+
+[[rule]]
+id = "W18"
+title = "The text uses the plain verb instead of an inflated one"
+trope = "\"Delve\" and friends (fading)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "message"]
+checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
+principle = """
+The text uses the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have no \
+accepted sense in code text that the plain verb lacks.\
+"""
+rationale = """
+Generated text uses these verbs many times more often than people do, so they mark the text, and the plain verb says \
+the same. ai-slop restricts them in G.restricted-words, and this rule takes the ones without a technical sense.\
+"""
+fix = "Write the plain verb that the message names."
+exemption = "A code span and a quotation keep their words. A test harness is no use of an inflated verb, so harness is not in the list."
+references = ["ai-slop-skill, rules-general.md (G.restricted-words)", "tropes.fyi, \"Delve\" and friends"]
+words = { delve = "look into", delves = "looks into", delving = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", utilization = "use", leverages = "uses", leveraged = "used", leveraging = "using" }
+examples = [
+  { kind = "comment", bad = "Utilizes the cache of the lexer", good = "Uses the cache of the lexer" },
+  { kind = "commit", bad = "perf(scanner): reuse the lexer\n\n- Leverage the cache by leveraging the lexer", good = "perf(scanner): reuse the lexer\n\n- Reuse the lexer and its cache" },
+  { kind = "doc", bad = "The guide delves into the layers.", good = "The guide describes the layers." },
+  { kind = "message", bad = "Utilizing the defaults", good = "Using the defaults" },
+]
+
+[[rule]]
+id = "W19"
+title = "The text has no lead-in that announces a note"
+trope = "\"It's worth noting\" (fading)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc"]
+checked-by = ["check-comments", "check-commit", "check-markdown"]
+principle = """
+The text states the point without a lead-in such as `it is worth noting that` or a sentence adverb such as \
+`importantly,`.\
+"""
+rationale = """
+The lead-in announces that the next words matter, which every sentence of the text claims anyway, and it connects \
+the point to nothing. ai-slop counts it as padding in G.sentence-padding.\
+"""
+fix = "Delete the lead-in, and connect the point to the sentence before it where it needs a connection."
+exemption = "A code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.sentence-padding)", "tropes.fyi, \"It's worth noting\""]
+words = { "it's worth noting" = "the point", "it is worth noting" = "the point", "it bears mentioning" = "the point", "it's important to note" = "the point", "it is important to note" = "the point", "importantly," = "the point", "interestingly," = "the point", "notably," = "the point" }
+examples = [
+  { kind = "comment", bad = "It is worth noting that the list is sorted", good = "The list is sorted" },
+  { kind = "commit", bad = "fix(vendor): sort the manifest\n\n- Sort the manifest. Importantly, keep the old order", good = "fix(vendor): sort the manifest\n\n- Sort the manifest, and keep the old order for the check" },
+  { kind = "doc", bad = "It's important to note that the hook reads HEAD.", good = "The hook reads the configuration of HEAD." },
+]
+
+[[rule]]
+id = "W20"
+title = "The text does not walk the reader through the steps"
+trope = "\"Let's break this down\" (fading)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["comment", "doc", "pr"]
+checked-by = ["check-comments", "check-markdown"]
+principle = """
+The text states the steps or the parts. It does not invite the reader to break something down, walk through it, or \
+dive in, as a teacher does.\
+"""
+rationale = "The invitation assumes a reader who needs guidance and delays the content by a sentence."
+fix = "Delete the invitation, and state the steps."
+exemption = "A code span and a quotation keep their words."
+references = ["tropes.fyi, \"Let's break this down\""]
+scope = "line"
+patterns = ["(?i)\\blet'?s (?:break|walk|dive|unpack|explore|delve|take a look|look at|go through)\\b"]
+examples = [
+  { kind = "comment", bad = "Let's walk through the states of the guard", good = "The states of the guard: open, blocked, and done" },
+  { kind = "doc", bad = "Let's break down the layers.", good = "The repository has five layers." },
+  { kind = "pr", bad = "Let's dive into the changes.", good = "Changes the order of the checks." },
+]
+
+[[rule]]
+id = "W21"
+title = "A comment or a commit message does not announce a summary"
+trope = "Signposted conclusion (consistent)"
+detection = "deterministic"
+detector = "patterns"
+kinds = ["comment", "commit"]
+checked-by = ["check-comments", "check-commit"]
+principle = """
+A comment or a commit message does not open a sentence with `In summary`, `In conclusion`, `To sum up`, or \
+`Overall,`. These texts are short, so a summary only repeats them.\
+"""
+rationale = """
+The signpost announces a summary of a text of a few lines, which the reader just read. ai-slop allows such openings \
+only in a summary section, which a comment or a commit message does not have.\
+"""
+fix = "Delete the sentence, or keep the point that it adds without the signpost."
+exemption = "None."
+references = ["ai-slop-skill, rules-general.md (G.no-formulaic-closings)", "tropes.fyi, Signposted conclusion"]
+scope = "sentence-start"
+patterns = ['(?i)^(?:in summary|in conclusion|to sum up|to summarize|overall,)']
+examples = [
+  { kind = "comment", bad = "Reads the file. In summary, the file is read once", good = "Reads the file once" },
+  { kind = "commit", bad = "fix(hook): read the file once\n\n- Read the file once. Overall, the hook is faster", good = "fix(hook): read the file once\n\n- Read the file once, which halves the time of the hook" },
+]
+
+[[rule]]
+id = "W22"
+title = "The text uses plain words instead of figurative jargon"
+trope = "Forced figurative language (new)"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "message"]
+checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
+principle = """
+The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
+`under the hood`, or `escape hatch`.\
+"""
+rationale = """
+The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop \
+asks for the plain word in G.plain-words and G.no-figurative-language.\
+"""
+fix = "Write what the message of the check names, or state the fact that the figure stands for."
+exemption = "A code span and a quotation keep their words. A repository adds its own words in `[vocabulary] avoid`."
+references = ["ai-slop-skill, rules-general.md (G.no-figurative-language)", "tropes.fyi, Forced figurative language"]
+words = { footgun = "the mistake that it allows", "under the hood" = "inside, or the name of the part", "escape hatch" = "exemption", "load-bearing" = "important, or required", "heavy lifting" = "the work that it means", "first-class citizen" = "the support that it means", "battle-tested" = "the use or the tests that it means", "low-hanging fruit" = "the easiest change", "move the needle" = "the effect that it means", "double-edged sword" = "the benefit and the cost" }
+examples = [
+  { kind = "comment", bad = "Under the hood, the parser reads the tokens twice", good = "The parser reads the tokens twice" },
+  { kind = "commit", bad = "fix(config): refuse a link\n\n- Remove the footgun of a link out of the repository", good = "fix(config): refuse a link\n\n- Refuse a configuration that links out of the repository" },
+  { kind = "doc", bad = "The baseline is load-bearing for the hook.", good = "The hook needs the baseline." },
+  { kind = "message", bad = "Under the hood, the cache was cleared", good = "The cache was cleared" },
+]
+
+[[rule]]
+id = "W23"
+title = "The text uses none of the stock phrases of ai-slop"
+detection = "deterministic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "message"]
+checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
+principle = """
+The text uses the plain form of the stock phrases that ai-slop lists, such as `does not have to` instead of \
+`need not` and `example` instead of `worked example`.\
+"""
+rationale = """
+The phrases read as filler or as a stilted register, and their plain forms say the same. ai-slop lists them with \
+their replacements in G.phrases-to-avoid.\
+"""
+fix = "Write the replacement that the message names."
+exemption = "A code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)"]
+words = { "worked example" = "example", "earn its keep" = "what the element contributes", "earns its keep" = "what the element contributes", "earn its place" = "what the element contributes", "earns its place" = "what the element contributes", "pull its weight" = "what the element contributes", "pulls its weight" = "what the element contributes", "headline numbers" = "the figures", "headline figures" = "the figures", "need not" = "does not have to", "need only" = "only has to" }
+examples = [
+  { kind = "comment", bad = "The caller need not close the stream", good = "The caller does not have to close the stream" },
+  { kind = "commit", bad = "docs: add a worked example\n\n- Add a worked example of a profile", good = "docs: add an example\n\n- Add an example of a profile" },
+  { kind = "doc", bad = "A profile need only name its markers.", good = "A profile only has to name its markers." },
+  { kind = "message", bad = "The file need not exist", good = "The file does not have to exist" },
+]
+
+[[rule]]
+id = "W30"
+title = "The text does not correct a claim that nobody made"
+trope = "Negative parallelism (consistent)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["commit", "doc", "pr"]
+principle = """
+The text states what a thing is. It does not first deny a claim that nobody made, as in `This isn't a refactor; it's \
+a fix` or `not in the parser, but in the lexer`.\
+"""
+rationale = """
+The denial frames every point as a surprise. Once it can make a distinction clear, but repeated it becomes the most \
+recognized form of generated prose.\
+"""
+fix = "State the positive claim, and keep the contrast only where a reader would assume the denied claim."
+exemption = "A contrast with a claim that the text or its reader makes stays."
+references = ["tropes.fyi, Negative parallelism"]
+scope = "sentence"
+patterns = ["(?i)\\b(?:isn't|is not|aren't|are not|wasn't|was not)\\b[^.;]{0,60}[;,.] (?:it's|it is|they're|they are|this is)\\b", '(?i)\bnot (?:just |only |merely )?(?:an? |the )?[\w-]+(?: [\w-]+){0,3}, but\b']
+examples = [
+  { kind = "commit", bad = "fix(lexer): close the string\n\n- This isn't a refactor, it's a fix of the lexer", good = "fix(lexer): close the string\n\n- Close an unterminated string at the end of the line" },
+  { kind = "doc", bad = "The fault is not in the parser, but in the lexer.", good = "The lexer drops the last token." },
+  { kind = "pr", bad = "It isn't a rewrite; it's a cleanup.", good = "Renames the classes of the hook." },
+]
+
+[[rule]]
+id = "W31"
+title = "The text does not break into short fragments"
+trope = "Short punchy fragments (rising)"
+detection = "heuristic"
+detector = "fragments"
+kinds = ["commit", "doc", "pr"]
+principle = """
+The text connects its points in sentences. It does not set three or more fragments of at most three words in a row, \
+as in `Fast. Simple. Tested.`\
+"""
+rationale = "A run of fragments manufactures emphasis and leaves the reader to supply the relations between the points."
+fix = "Join the fragments into a sentence that states how they relate."
+exemption = "A list of short items is a list, not a run of fragments."
+references = ["ai-slop-skill, rules-general.md (G.paragraph-length)", "tropes.fyi, Short punchy fragments"]
+max-words = 3
+min-run = 3
+examples = [
+  { kind = "commit", bad = "feat(cli): add the scan\n\n- One jar. No setup. Fast.", good = "feat(cli): add the scan\n\n- Add the scan to the jar, which needs no setup" },
+  { kind = "doc", bad = "Fast. Simple. Tested.", good = "The scanner checks a repository in seconds and has tests for each rule." },
+  { kind = "pr", bad = "Smaller jar. Fewer classes. Faster start.", good = "Removes snakeyaml, so the jar is smaller and starts faster." },
+]
+
+[[rule]]
+id = "W32"
+title = "A comment does not narrate the code as we"
+trope = "Collaborative communication (consistent); Reasoning leak (new)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["comment", "commit"]
+principle = """
+A comment states what the code does, with the code as the subject. It does not narrate the code as the work of a \
+team, as in `here we check the header` or `now we call the parser`.\
+"""
+rationale = "The narration adds a narrator that the code does not have and hides which function acts."
+fix = "Make the code the subject, as in `Checks the header`."
+exemption = "A comment that states a decision of the team, such as a convention, keeps its we."
+references = ["tropes.fyi, Collaborative communication"]
+scope = "line"
+patterns = ['(?i)\b(?:now|here|first,|next,|then|so) we\b', '(?i)^we (?:check|call|parse|read|write|loop|iterate|create|set|get|need|have|use|return|handle|store)\b']
+examples = [
+  { kind = "comment", bad = "Here we check the header first", good = "Checks the header first" },
+  { kind = "commit", bad = "fix(hook): check the header\n\n- Now we check the header before the body", good = "fix(hook): check the header\n\n- Check the header before the body" },
+]
+
+[[rule]]
+id = "W33"
+title = "The text states the effect instead of inflating it"
+trope = "Grandiose stakes inflation (rising)"
+detection = "heuristic"
+detector = "words"
+kinds = ["commit", "doc", "pr"]
+principle = """
+The text states the effect of a change, with a measurement where it has one, instead of an intensifier such as \
+`dramatically` or `critical`.\
+"""
+rationale = "The intensifier claims an importance that the text does not show, and every change of a generated log is critical."
+fix = "State the effect or the measurement, or drop the intensifier."
+exemption = "A critical section, a critical path, and a level of a log or an alert keep their word."
+references = ["tropes.fyi, Grandiose stakes inflation"]
+words = { dramatically = "the effect", massively = "the effect", fundamentally = "the effect", greatly = "the effect", hugely = "the effect", vastly = "the effect", drastically = "the effect", tremendously = "the effect", critical = "the effect" }
+examples = [
+  { kind = "commit", bad = "perf(scanner): cache the lexer\n\n- Dramatically speed up the scan", good = "perf(scanner): cache the lexer\n\n- Cut the time of a scan from 9 to 2 seconds" },
+  { kind = "doc", bad = "The baseline greatly improves the reliability of the build.", good = "The baseline lets a build fail only on new errors." },
+  { kind = "pr", bad = "A critical fix that fundamentally changes the hook.", good = "Fixes the hook, which blocked a turn without findings." },
+]
+
+[[rule]]
+id = "W34"
+title = "The text does not count what the reader does not track"
+trope = "Compulsive counting (new)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["commit", "doc", "pr"]
+principle = """
+The text states the items. It does not announce their number, as in `This change makes three improvements:`, unless \
+a later sentence refers to the number.\
+"""
+rationale = "The count is a preamble that the reader cannot use, and it breaks when an item is added or removed."
+fix = "Delete the count, and state the first item. ai-slop describes the exception in G.no-announced-counts."
+exemption = "A count that a later sentence refers to, or that a specification requires, stays."
+references = ["ai-slop-skill, rules-general.md (G.no-announced-counts)", "tropes.fyi, Compulsive counting"]
+scope = "line"
+patterns = ['(?i)\b(?:two|three|four|five|six|seven) (?:main |key |major )?(?:changes|improvements|fixes|reasons|things|steps|parts|benefits|points|problems|issues|goals)\b']
+examples = [
+  { kind = "commit", bad = "fix(hook): read HEAD\n\n- This makes three improvements to the hook", good = "fix(hook): read HEAD\n\n- Read the configuration of HEAD" },
+  { kind = "doc", bad = "There are three reasons for the jar.", good = "Students already have a JDK, so the checks run from a jar." },
+  { kind = "pr", bad = "Four changes to the scanner:", good = "Changes the scanner:" },
+]
+
+[[rule]]
+id = "W35"
+title = "The text names its source instead of a vague authority"
+trope = "Vague attributions (consistent)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["comment", "doc", "pr"]
+principle = """
+The text names the source of a claim with a link or a reference. It does not rest the claim on `best practice`, \
+`the industry standard`, or `experts`.\
+"""
+rationale = "An unnamed authority cannot be checked, and it often stands for the opinion of the writer."
+fix = "Name the source, such as a decision record, a standard, or a measurement, or state the reason."
+exemption = "A claim with a link or a reference in the same sentence."
+references = ["tropes.fyi, Vague attributions"]
+scope = "sentence"
+patterns = ['(?i)\b(?:best practices?|industry standard|industry-standard|it is (?:widely|generally) (?:known|accepted|agreed)|experts (?:say|recommend|agree)|studies show)\b(?![^.]*(?:https?://|ADR|\[))']
+examples = [
+  { kind = "comment", bad = "Closes the stream, as best practice demands", good = "Closes the stream, because the pool has eight connections" },
+  { kind = "doc", bad = "Experts recommend one assertion per test.", good = "One assertion per test keeps the failure message specific (ADR 005)." },
+  { kind = "pr", bad = "Follows the industry standard for retries.", good = "Retries with the backoff of RFC 8555, section 6.6." },
+]
+
+[[rule]]
+id = "W36"
+title = "A sentence ends with its point, not with a clipped tail"
+trope = "Comma-clipped trailing phrase (new)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["commit", "pr"]
+principle = "A sentence ends with its point, not with an adverb hung off a comma, as in `Fixed the parser, finally.`"
+rationale = "The tail finishes the thought sideways and often carries a judgment that the sentence does not support."
+fix = "Delete the tail, or state its point in the sentence."
+exemption = "None."
+references = ["tropes.fyi, Comma-clipped trailing phrase"]
+scope = "sentence"
+patterns = ['(?i), (?:finally|again|too|anyway|at last|for good|once more|cleanly|properly)[.!]?$']
+examples = [
+  { kind = "commit", bad = "fix(lexer): close the string\n\n- Close the string at the end of the line, finally", good = "fix(lexer): close the string\n\n- Close the string at the end of the line" },
+  { kind = "pr", bad = "Fixes the flaky test, for good.", good = "Fixes the flaky test, which waited for a fixed time." },
+]
+
+[[rule]]
+id = "W37"
+title = "The text does not narrow down through denials"
+trope = "\"Not X. Not Y. Just Z.\" (consistent)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["doc", "pr"]
+principle = """
+The text states what a thing is. It does not deny two things in a row before the point, as in `Not a framework. Not \
+a library. Just a script.`\
+"""
+rationale = "The sequence builds tension for a point that a plain sentence states at once."
+fix = "State the point in one sentence."
+exemption = "None."
+references = ["tropes.fyi, \"Not X. Not Y. Just Z.\""]
+scope = "passage"
+patterns = ['\bNot [^.!?]{1,60}[.!?] Not [^.!?]{1,60}[.!?] (?:Just|Only|But|A|An)\b']
+examples = [
+  { kind = "doc", bad = "Not a framework. Not a library. Just a jar.", good = "code-slop is one jar with a command line." },
+  { kind = "pr", bad = "Not a rewrite. Not a refactor. A fix.", good = "Fixes the order of the checks." },
+]
+
+[[rule]]
+id = "W38"
+title = "Consecutive paragraphs do not count themselves"
+trope = "Excessive enumeration (rising)"
+detection = "heuristic"
+detector = "openings"
+kinds = ["commit", "doc", "pr"]
+principle = """
+Consecutive paragraphs or bullets open with their own claims, not with ordinals such as `The first change` and \
+`The second change`, which number a list in disguise.\
+"""
+rationale = "The ordinals make the reader track a count, and the text either is a list or argues, not both."
+fix = "Set the items as a list, or open each paragraph with its claim. ai-slop describes the fix in G.no-prose-listicle."
+exemption = "Ordinals that name the stages of a procedure stay."
+references = ["ai-slop-skill, rules-general.md (G.no-prose-listicle)", "tropes.fyi, Excessive enumeration"]
+min-run = 2
+patterns = ['(?i)^(?:the )?(?:first|second|third|fourth|fifth|sixth)\b']
+examples = [
+  { kind = "commit", bad = "fix(hook): read HEAD\n\n- The first change reads HEAD\n- The second change keeps the record", good = "fix(hook): read HEAD\n\n- Read the configuration of HEAD\n- Keep the record of the session" },
+  { kind = "doc", bad = "The first layer holds the rules.\n\nThe second layer holds the profiles.", good = "The general rules name no language.\n\nThe profiles show each rule in a framework." },
+  { kind = "pr", bad = "The first fix reads HEAD.\n\nThe second fix keeps the record.", good = "Reads the configuration of HEAD.\n\nKeeps the record of the session." },
+]
+
+[[rule]]
+id = "W39"
+title = "The text does not answer its own short question"
+trope = "\"The X? A Y.\" (fading)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["comment", "commit", "doc", "pr"]
+principle = "The text states its point. It does not ask a question that nobody asked and answer it, as in `The fix? A lock.`"
+rationale = "The question stages a reveal for a point that needs none."
+fix = "State the point in one sentence."
+exemption = "A question that a reader asks, such as in a list of frequent questions, stays."
+references = ["tropes.fyi, \"The X? A Y.\""]
+scope = "passage"
+patterns = ['(?:^|[.!?] )The [\w-]+(?: [\w-]+){0,3}\? [A-Z][^.?!]{0,50}(?:[.!]|$)']
+examples = [
+  { kind = "comment", bad = "The cause? A missing lock.", good = "A missing lock caused the race" },
+  { kind = "commit", bad = "fix(cache): lock the map\n\n- The cause? A missing lock", good = "fix(cache): lock the map\n\n- Lock the map, whose writes raced" },
+  { kind = "doc", bad = "The result? A build of two minutes.", good = "The build takes two minutes." },
+  { kind = "pr", bad = "The fix? A lock.", good = "Adds a lock around the map." },
+]
+
+[[rule]]
+id = "W40"
+title = "Consecutive sentences or bullets do not open with the same words"
+trope = "Anaphora abuse (fading)"
+detection = "heuristic"
+detector = "anaphora"
+kinds = ["doc", "pr"]
+principle = """
+Three or more consecutive sentences or bullets do not open with the same two words, as in five bullets that start \
+with `It checks`.\
+"""
+rationale = "The repetition reads as rhetoric, and it hides the difference between the items in their second half."
+fix = "Move the shared words into the sentence that introduces the list, and open each item with what sets it apart."
+exemption = "Parallel items of a specification, such as one sentence per exit code, stay."
+references = ["tropes.fyi, Anaphora abuse"]
+min-run = 3
+examples = [
+  { kind = "doc", bad = "- It checks the tests.\n- It checks the comments.\n- It checks the commits.", good = "It checks:\n\n- the tests;\n- the comments;\n- the commits." },
+  { kind = "pr", bad = "It adds the scan. It adds the hook. It adds the check.", good = "Adds the scan, the hook, and the check." },
+]
+
+[[rule]]
+id = "W41"
+title = "A list does not bold the first words of every item"
+trope = "Bold-first bullets (fading)"
+detection = "heuristic"
+detector = "bold-items"
+kinds = ["doc", "pr"]
+principle = """
+A list bolds the lead-in of an item only when the lead-in names the item, such as the term that the item defines. It \
+does not bold the first words of most of its items.\
+"""
+rationale = """
+Bold on the first words of every item is how generated documentation formats a list, and the bold then marks \
+nothing. ai-slop describes the exception in G.no-excess-bold.\
+"""
+fix = "Remove the bold, or turn the items into a table with the lead-ins as a column."
+exemption = "A list whose items define terms, such as a glossary, keeps the bold terms."
+references = ["ai-slop-skill, rules-general.md (G.no-excess-bold)", "tropes.fyi, Bold-first bullets"]
+min-run = 3
+examples = [
+  { kind = "doc", bad = "- **Speed**: the scan takes seconds.\n- **Safety**: the scan reads only.\n- **Scope**: the scan covers five languages.", good = "- The scan takes seconds.\n- The scan only reads files.\n- The scan covers five languages." },
+  { kind = "pr", bad = "- **Hook**: reads HEAD.\n- **Scanner**: skips builds.\n- **Docs**: names the check.", good = "- The hook reads HEAD.\n- The scanner skips builds.\n- The docs name the check." },
+]
+
+[[rule]]
+id = "W42"
+title = "The text does not perform honesty"
+trope = "False vulnerability (fading)"
+detection = "heuristic"
+detector = "words"
+kinds = ["commit", "pr"]
+principle = "The text states its point without a frame such as `to be honest` or `full disclosure`."
+rationale = "The frame suggests that the rest of the text is less than honest and adds no information."
+fix = "Delete the frame, and state the limit or the doubt as a fact."
+exemption = "None."
+references = ["tropes.fyi, False vulnerability"]
+words = { "to be honest" = "the fact", "honestly" = "the fact", "full disclosure" = "the fact", "frankly" = "the fact" }
+examples = [
+  { kind = "commit", bad = "fix(hook): retry once\n\n- To be honest, the retry is a guess", good = "fix(hook): retry once\n\n- Retry once, which the test of the timeout does not cover" },
+  { kind = "pr", bad = "Honestly, I am not sure about the lock.", good = "The test does not cover the lock under load." },
+]
+
+[[rule]]
+id = "W43"
+title = "The text does not list things as a range"
+trope = "False ranges (fading)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["doc", "pr"]
+principle = """
+The text lists the things that it means. It does not set them on a range that has no middle, as in `from parsing \
+to deployment to observability`.\
+"""
+rationale = "The range suggests a scale that the items are not on, and it hides which of them the text covers."
+fix = "List the items, or name the steps of a real sequence."
+exemption = "A real range with a middle, such as a range of versions, stays."
+references = ["tropes.fyi, False ranges"]
+scope = "line"
+patterns = ['(?i)\bfrom [\w-]+(?: [\w-]+)? to [\w-]+(?: [\w-]+)? to\b']
+examples = [
+  { kind = "doc", bad = "It covers everything from parsing to testing to deployment.", good = "It covers the parser, the tests, and the release." },
+  { kind = "pr", bad = "Touches everything from the lexer to the hook to the docs.", good = "Changes the lexer, the hook, and the design notes." },
+]
+
+[[rule]]
+id = "W44"
+title = "A commit message does not claim a quality that the change does not show"
+trope = "Superficial analyses (fading)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["commit", "pr"]
+principle = """
+A commit message or a pull request states the change and its effect. It does not hang a claim of quality off the \
+end, as in `, improving maintainability` or `, making the code more robust`.\
+"""
+rationale = "The claim adds a judgment that the change does not show and that a reviewer cannot check."
+fix = "Delete the claim, or state the effect that a reviewer can check, such as a test or a measurement."
+exemption = "None."
+references = ["tropes.fyi, Superficial analyses"]
+scope = "sentence"
+patterns = ['(?i), (?:improving|enhancing|increasing|boosting|ensuring|making [\w ]{0,20}more)\b[^.]{0,40}\b(?:maintainability|readability|robustness|clarity|overall quality|reliability|code quality|maintainable|readable|robust)\b']
+examples = [
+  { kind = "commit", bad = "refactor(hook): split the dispatcher\n\n- Split the dispatcher, improving maintainability", good = "refactor(hook): split the dispatcher\n\n- Split the dispatcher into one class per event" },
+  { kind = "pr", bad = "Extracts the lexer, making the code more robust.", good = "Extracts the lexer, so that the scanner and the comment check share it." },
+]
+
+[[rule]]
+id = "W45"
+title = "The text does not set a hyphen as a dash"
+trope = "Em-dash addiction (consistent)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["comment", "commit", "doc"]
+principle = """
+The text does not use a spaced hyphen or a double hyphen as a dash between words. The rules of ai-slop on dashes \
+apply to any mark that stands for one.\
+"""
+rationale = "A typed substitute for a dash is still a dash, and a ban on the character moves the habit to the hyphen."
+fix = "Restructure the sentence, or use a period, a comma, or a colon where it fits."
+exemption = "A list item, a range of numbers, and a command line option stay."
+references = ["ai-slop-skill, rules-general.md (G.em-dashes)", "tropes.fyi, Em-dash addiction"]
+scope = "line"
+patterns = ['[a-z,)] --? [a-zA-Z]']
+examples = [
+  { kind = "comment", bad = "the cache -- not the database -- holds the prices", good = "the cache, not the database, holds the prices" },
+  { kind = "commit", bad = "fix(cache): hold the prices\n\n- Keep the prices in the cache - not in the database", good = "fix(cache): hold the prices\n\n- Keep the prices in the cache instead of the database" },
+  { kind = "doc", bad = "The hook reads the event -- and blocks.", good = "The hook reads the event and blocks." },
+]
+
+[[rule]]
+id = "W46"
+title = "A doc comment does not announce its declaration"
+trope = "Preamble (new)"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["comment"]
+principle = """
+A doc comment states what its declaration does or is. It does not open with `This function is responsible for` or \
+`This class is used to`.\
+"""
+rationale = "The opening repeats what the position of the comment already says and delays the contract."
+fix = "Start with the verb of the contract, as in `Reads the configuration`."
+exemption = "None."
+references = ["tropes.fyi, Preamble"]
+scope = "sentence-start"
+patterns = ['(?i)^This (?:function|method|class|module|file|object|interface|type|struct|helper) (?:is responsible for|is used to|will|serves to|handles)\b']
+examples = [
+  { kind = "comment", bad = "This function is responsible for reading the configuration", good = "Reads the configuration" },
+]

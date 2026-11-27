@@ -15,10 +15,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
- * scanner, an edited file to the Markdown check, which first writes what it generates, the test scanner, or the comment
- * check, and the end of a turn to the test scanner over the test files that the session touched (ADR 010). It acts
- * only in the worktrees of the repository of [project], or in any repository when [project] is null.
+ * Dispatches a hook event of Claude Code, Codex, or pi to the checks. A commit goes to the commit check and the test
+ * scanner. An edited file goes to the Markdown check, which first writes what it generates, the test scanner, or the
+ * checks of comments and messages. The end of a turn goes to the test scanner over the touched test files (ADR 010).
+ * It acts only in the worktrees of the repository of [project], or in any repository when [project] is null.
  */
 class Dispatcher(
     project: Path?,
@@ -35,9 +35,8 @@ class Dispatcher(
         }
 
     /**
-     * The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved, and
-     * the baseline of the worktree, which the Stop hook compares with (ADR 012), and deletes the records of sessions
-     * that ended long ago.
+     * The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved. It
+     * records the baseline of the worktree, which the Stop hook compares with (ADR 012), and deletes old records.
      */
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
@@ -135,7 +134,8 @@ class Dispatcher(
         return listOf(
             Triple("markdown", Checks.markdown, markdown),
             Triple("tests", tests, tested),
-            Triple("comments", Checks.comments, code)
+            Triple("comments", Checks.comments, code),
+            Triple("messages", Checks.messages, code)
         ).filter { (key, _, paths) -> paths.isNotEmpty() && config.hookEnabled(key) }
             .fold(CheckResult()) { sum, (key, check, paths) ->
                 val target = CheckTarget.Files(paths.map { Path.of(it) })

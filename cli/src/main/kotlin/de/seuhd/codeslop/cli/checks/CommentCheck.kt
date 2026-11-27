@@ -20,6 +20,9 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.UnsafePathException
+import de.seuhd.codeslop.cli.writing.Sources
+import de.seuhd.codeslop.cli.writing.TextKind
+import de.seuhd.codeslop.cli.writing.WritingChecks
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
@@ -38,7 +41,9 @@ class CommentCheck : Check {
     override fun check(request: CheckRequest): CheckResult {
         val policy = CommentPolicy.from(request.config.table("comments")).withDrafts(request.drafts)
         val unknown = policy.rules - CommentPolicy.RULES
+        val problems = WritingChecks(request.config, request.root).problems
         return when {
+            problems.isNotEmpty() -> CheckResult(failures = problems)
             unknown.isNotEmpty() -> CheckResult(failures = listOf("[comments] rules names the unknown rules $unknown."))
             policy.languages == null -> CheckResult(notes = listOf(NO_LANGUAGES))
             else -> check(request, policy)
@@ -56,7 +61,10 @@ class CommentCheck : Check {
                     .map { it.id }
                     .toSet()
             )
-        val words = AvoidedWords.from(request.config).takeIf { "CM13" in policy.rules } ?: AvoidedWords(emptyMap())
+        val words =
+            AvoidedWords.forRepository(request.config, request.root).takeIf { "CM13" in policy.rules }
+                ?: AvoidedWords(emptyMap())
+        val writing = WritingChecks(request.config, request.root)
         val rules =
             try {
                 CommentRules(request.root, policy)
@@ -82,7 +90,7 @@ class CommentCheck : Check {
                 if (language == null) {
                     emptyList()
                 } else {
-                    check(SourceFile(path, language, file.readText()), rules, exemptionComment, words)
+                    check(SourceFile(path, language, file.readText()), rules, exemptionComment, words, writing)
                 }
             }
         return CheckResult(violations)
@@ -92,12 +100,23 @@ class CommentCheck : Check {
         file: SourceFile,
         rules: CommentRules,
         exemptionComment: ExemptionComment,
-        words: AvoidedWords
-    ): List<Violation> =
-        CommentExtractor(syntax(file.language.id), exemptionComment).groups(file).flatMap { group ->
-            listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
-                if (words.checks(file.path)) vocabulary(file.path, group, words) else emptyList()
-        }
+        words: AvoidedWords,
+        writing: WritingChecks
+    ): List<Violation> {
+        val groups = CommentExtractor(syntax(file.language.id), exemptionComment).groups(file)
+        val own =
+            groups.flatMap { group ->
+                listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
+                    if (words.checks(file.path)) vocabulary(file.path, group, words) else emptyList()
+            }
+        val prose =
+            if (writing.applies(TextKind.COMMENT, file.path)) {
+                writing.violations(Sources.comments(file.path, groups))
+            } else {
+                emptyList()
+            }
+        return (own + prose).sortedBy { it.line ?: 0 }
+    }
 
     private fun vocabulary(
         path: String,
@@ -108,7 +127,7 @@ class CommentCheck : Check {
             words.find(line).map {
                 Violation(
                     path,
-                    group.line + index,
+                    group.textLine + index,
                     "the comment uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead} (CM13)."
                 )
             }
