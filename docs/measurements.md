@@ -12,7 +12,7 @@ baseline.
 | campus-coffee-consumption | 80944ccf | Kotlin, TypeScript | 3.7 s |
 | mattermost-plugins | 1d96774 | Go, TypeScript | 1.1 s |
 | pi-mail | dd986d0 | TypeScript, shell | 0.8 s |
-| seuhd-infra | 3509185 | bats | 0.3 s |
+| seuhd-infra | v7.1.1 (35007b5) | bats | 0.3 s |
 
 ## Errors
 
