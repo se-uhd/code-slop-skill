@@ -13,6 +13,7 @@ files instead.
 | MD6 | A decision record has the structure of its template | deterministic | `check-markdown` |
 | MD7 | The decision records are numbered without a gap | deterministic | `check-markdown` |
 | MD8 | The lists of the rule files match their front matter | deterministic | `check-markdown` |
+| MD9 | The prose uses none of the words that the repository avoids | deterministic | `check-markdown` |
 
 ## Rules
 
@@ -24,7 +25,7 @@ Why: A new file without an entry escapes every limit, and an agent creates new f
 
 Fix: Add the text to a listed file, or add an entry with a source for the new kind of file.
 
-Escape hatch: Files that the repository ignores are not checked.
+Exemption: Files that the repository ignores are not checked.
 
 References:
 
@@ -39,7 +40,7 @@ Why: Short lines keep a diff readable and a review comment on one line.
 
 Fix: Wrap the line.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
@@ -47,16 +48,16 @@ References:
 
 ### MD3: A file has at most the lines of its entry
 
-A file has at most the number of lines of its entry. A file that an agent loads on every turn counts the rule files that
-load with it.
+A file has at most the number of lines of its entry. For a file that an agent loads on every turn, the count includes
+the lines of the rule files that load with it.
 
 Why: The instructions of an agent compete with the task for the context, and the documentation of the agents recommends
 a target size for them.
 
-Fix: Move text verbatim into a file that a path-scoped rule or a document holds, or delete text that a check already
-enforces. Never shorten text only to meet the limit.
+Fix: Move text verbatim into a path-scoped rule or a document, or delete text that a check already enforces. Never
+shorten text only to meet the limit.
 
-Escape hatch: An entry without a limit, with a source that states why.
+Exemption: An entry without a limit, with a source that states why.
 
 References:
 
@@ -70,7 +71,7 @@ Why: A long section hides its point, and a reader skips it.
 
 Fix: Split the section, or move its detail into a document that it names.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
@@ -86,7 +87,7 @@ Why: A fixed structure lets a reader and a release tool find a change.
 
 Fix: Move the entry into its section, split a long bullet, and order the versions.
 
-Escape hatch: The releases up to a configured version keep their longer bullets, because a released entry is a record.
+Exemption: The releases up to a configured version keep their longer bullets, because a released entry is a record.
 
 References:
 
@@ -102,7 +103,7 @@ Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a 
 
 Fix: Follow the template, and move details that do not fit into a document that the record links.
 
-Escape hatch: A record that holds measurements keeps only the structure, without the limits of its sections.
+Exemption: A record that holds measurements keeps only the structure, without the limits of its sections.
 
 References:
 
@@ -116,7 +117,7 @@ Why: A pointer names a record by its number, so a duplicate makes the pointer am
 
 Fix: Renumber the new record.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
@@ -127,12 +128,29 @@ References:
 The lists of the rule files of the agents, between the generated markers, match the description and the paths in the
 front matter of each rule file.
 
-Why: A hand-edited list drifts from the rules that an agent actually loads.
+Why: A hand-edited list stops matching the rules that an agent loads when a rule file changes.
 
 Fix: Run the command that writes the lists, such as check-markdown --fix.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
 - campus-coffee-consumption, doc/adr/014-instructions-for-agents.md
+
+### MD9: The prose uses none of the words that the repository avoids
+
+A line outside the front matter and the code blocks uses none of the words and phrases that the configuration of the
+repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not prose.
+
+Why: A glossary that lists a word to avoid does not stop the next agent from writing it, and a review finds a use only
+by chance. A check finds every use, and its message names the term to use instead.
+
+Fix: Rewrite the sentence with the term that the message names, and put a quoted name in a code span.
+
+Exemption: An exemption comment in an HTML comment, `<!-- code-slop: allow MD9 <reason> -->`, on the line or above the
+paragraph.
+
+References:
+
+- ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)

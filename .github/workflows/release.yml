@@ -3,9 +3,9 @@
 #
 # The job `build` runs the whole build, with third-party Gradle plugins, test libraries, and TLC, and gets only a
 # read-only token. The job `pitest` runs PIT over every class in full, without a history (pitest.yml, ADR 011). The job
-# `publish` runs no code of the repository or of its dependencies: it checks the checksums of the jars that `build`
+# `publish` runs no code of the repository or of its dependencies. It checks the checksums of the jars that `build`
 # passed on, attests their build provenance, and is the only job with `contents: write`. A version is published once:
-# when a release of the tag exists, `publish` fails instead of replacing an asset, also on a re-run. The repository uses
+# When a release of the tag exists, `publish` fails instead of replacing an asset, also on a re-run. The repository uses
 # immutable releases (docs/release.md).
 name: release
 
@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 
-# Two pushes of the same tag never publish at the same time, and a running release is never cancelled.
+# Two pushes of the same tag never publish at the same time, and a running release is never canceled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -78,7 +78,7 @@ jobs:
     with:
       mode: full
 
-  # The release waits for the full run of PIT, so that no version is published below the bar of ADR 011.
+  # The release waits for the full run of PIT, so that no version is published below the thresholds of ADR 011.
   publish:
     name: Publish the release
     needs: [build, pitest]
@@ -118,7 +118,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::$GITHUB_REF_NAME has a release. A version is published once; tag a new revision instead."
+            echo "::error::$GITHUB_REF_NAME has a release. A version is published once. Tag a new revision instead."
             exit 1
           fi
 

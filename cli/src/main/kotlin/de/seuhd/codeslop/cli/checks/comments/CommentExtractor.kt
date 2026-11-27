@@ -1,16 +1,16 @@
 package de.seuhd.codeslop.cli.checks.comments
 
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. A line
- * that holds only a valid escape hatch of [escapeHatch] is no comment text.
+ * that holds only a valid exemption comment, as [exemptionComment] parses it, is no comment text.
  */
 class CommentExtractor(
     private val syntax: CommentSyntax,
-    private val escapeHatch: EscapeHatch
+    private val exemptionComment: ExemptionComment
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
         val bodies = syntax.functionKeyword?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
@@ -29,15 +29,14 @@ class CommentExtractor(
                     lines = lines,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
-                    escapes = lines.map(::escapes)
+                    exemptions = lines.map(::exempt)
                 )
             }
         return merge(single).map { lead(it, file, bodies) }
     }
 
-    /** Whether [line] is an escape hatch or a follows marker and nothing else, which the rules leave out. */
-    private fun escapes(line: String): Boolean =
-        escapeHatch.parse(line).let { it != null && it !is EscapeHatch.Invalid && it.prefix.isBlank() }
+    private fun exempt(line: String): Boolean =
+        exemptionComment.parse(line).let { it != null && it !is ExemptionComment.Invalid && it.prefix.isBlank() }
 
     private fun kind(
         raw: String,
@@ -75,7 +74,6 @@ class CommentExtractor(
         return listOf(if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest)
     }
 
-    /** Merges consecutive line comments of the same kind that do not follow code. */
     private fun merge(comments: List<CommentGroup>): List<CommentGroup> =
         comments.fold(mutableListOf()) { groups, comment ->
             val last = groups.lastOrNull()
@@ -85,7 +83,7 @@ class CommentExtractor(
                         endLine = comment.endLine,
                         lines = last.lines + comment.lines,
                         directives = last.directives + comment.directives,
-                        escapes = last.escapes + comment.escapes
+                        exemptions = last.exemptions + comment.exemptions
                     )
             } else {
                 groups += comment
@@ -100,7 +98,6 @@ class CommentExtractor(
         !last.trailing && !comment.trailing && last.kind == comment.kind && comment.kind != CommentGroup.Kind.BLOCK &&
             comment.line == last.endLine + 1
 
-    /** Marks a lead comment as a doc comment by the declaration below it, as a profile without a doc marker needs. */
     private fun lead(
         group: CommentGroup,
         file: SourceFile,
@@ -136,7 +133,6 @@ class CommentExtractor(
         return group.copy(kind = kind)
     }
 
-    /** Whether only blank lines and a shebang on the first line come before [line]. */
     private fun header(
         file: SourceFile,
         line: Int
@@ -145,7 +141,6 @@ class CommentExtractor(
             text.isBlank() || (index == 0 && text.startsWith("#!"))
         }
 
-    /** Whether a comment after [code] documents it, such as a comment after a field. */
     private fun documents(code: String): Boolean =
         syntax.trailingDoc && syntax.trailingDocExcept?.containsMatchIn(code) != true
 }

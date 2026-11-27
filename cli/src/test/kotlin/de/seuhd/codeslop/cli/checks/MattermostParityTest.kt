@@ -15,7 +15,9 @@ import java.nio.file.Path
 /**
  * Compares the checks under the settings of mattermost-plugins with `textcheck` of mattermost-plugins on the same
  * files. `expected-old/` holds what `textcheck check`, `textcheck comments`, and `textcheck comments --drafts` printed
- * and the rule lists that `textcheck rules` wrote, and each setting changes the result when it is missing.
+ * and the rule lists that `textcheck rules` wrote, and each setting changes the result when it is missing. The
+ * comparison with `textcheck check` covers only the Markdown files and leaves out the ADR rules, which stay in
+ * textcheck.
  */
 class MattermostParityTest {
     @TempDir
@@ -51,7 +53,6 @@ class MattermostParityTest {
         return Fixture.locations(CommentCheck().check(request).violations)
     }
 
-    /** The violations of `textcheck check` of the Markdown files, without the ADR rules that stay in textcheck. */
     private val oldMarkdown =
         Fixture
             .locations(Fixture.text(FIXTURE, "expected-old/check.txt"))

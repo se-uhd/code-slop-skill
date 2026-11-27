@@ -17,8 +17,8 @@ Accepted, amended by [ADR-012](012-baseline-guard-in-the-hooks.md)
 
 ## Context
 
-The measurement of `docs/measurements.md` found justified hits of deterministic rules, such as a call order that a
-decision record requires, and hundreds of hits of rule I1, whose cases need judgment. A repository that adopts the
+The measurement of `docs/measurements.md` found justified findings of deterministic rules, such as a call order that a
+decision record requires, and hundreds of findings of rule I1, whose cases need judgment. A repository that adopts the
 scanner cannot fix them all at once, and a scanner without an exception would be turned off.
 
 ## Considered Options
@@ -41,9 +41,9 @@ The second option, because one form works in every language and in the reports o
 
 ## Consequences
 
-* The directive exempts only the rules that it names, also from the comment rules, and never a whole comment. A
-  repository whose comment rules allow only some forms of comment, such as `// ADR-NNN <text>`, names these forms in
-  `[escape-hatch] after`, and the directive then stands inside such a comment.
-* The review skills check whether the reason of each escape hatch and baseline entry holds (rule A2).
+* An exemption comment exempts only the rules that it names, also from the comment rules, and never a whole comment.
+  A repository that allows only some forms of comment, such as `// ADR-NNN <text>`, names these forms in
+  `[exemptions] after`, and the exemption comment then stands inside such a comment.
+* The review skills check whether the reason of each exemption and of each baseline entry holds (rule A2).
 * The hooks check the baseline in a turn as well: against HEAD after an edit, against HEAD^ after a commit, and
   against the start of the turn at its end ([ADR 012](012-baseline-guard-in-the-hooks.md)).

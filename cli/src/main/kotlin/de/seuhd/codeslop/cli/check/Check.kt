@@ -69,15 +69,15 @@ data class Violation(
 }
 
 /**
- * The result of a check. A failure is a check that could not run, such as a file that it could not read. A note does
- * not block and goes to the agent as additional context, such as the advice to enable the Git hooks.
+ * The result of a check. A failure is the reason why a check could not run, such as a file that it could not read. A
+ * note does not block and goes to the agent as additional context, such as the advice to enable the Git hooks.
  */
 data class CheckResult(
     val violations: List<Violation> = emptyList(),
     val failures: List<String> = emptyList(),
     val notes: List<String> = emptyList()
 ) {
-    /** The exit code of the existing hooks: 2 for violations, 1 for a check that failed, and 0 otherwise. */
+    /** The exit code of a hook of Claude Code: 2 for violations, which block, 1 for a failed check, and 0 otherwise. */
     val exitCode: Int
         get() =
             when {

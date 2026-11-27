@@ -1,9 +1,10 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -22,7 +23,7 @@ class CatalogCheckTest {
         override fun detect(
             file: SourceFile,
             context: ScanContext
-        ): List<Hit> = emptyList()
+        ): List<Finding> = emptyList()
     }
 
     private fun write(
@@ -112,11 +113,28 @@ class CatalogCheckTest {
     }
 
     @Test
+    fun `reports each line of a catalog or a profile that uses a word that the repository avoids`() {
+        write("rules/tests.toml", "# The gate of the tests.\n" + rule("N1", "judgment", "fix = \"Keep the gate.\"\n"))
+        write("profiles/kotlin/junit5/profile.toml", "title = \"The gate of JUnit\"\n")
+        val words = AvoidedWords(mapOf("gate" to "check"))
+        val check = CatalogCheck(Resources(plugin), emptyList(), emptyList(), Languages.all, words = words)
+
+        val violations = check.check(documents()).violations
+
+        assertThat(violations.map { "${it.path}:${it.line}" })
+            .containsExactly("rules/tests.toml:1", "rules/tests.toml:6", "profiles/kotlin/junit5/profile.toml:1")
+    }
+
+    @Test
     fun `reports a general rule that names a language or a tool in any field`() {
         write(
             "rules/tests.toml",
             "[[group]]\nid = \"N\"\ntitle = \"Tests of Kotest\"\n" +
-                rule("N1", "judgment", "principle = \"A Kotlin-style test\"\nescape = \"code-slop: allow N1 in Go\"\n")
+                rule(
+                    "N1",
+                    "judgment",
+                    "principle = \"A Kotlin-style test\"\nexemption = \"code-slop: allow N1 in Go\"\n"
+                )
         )
         write("profiles/kotlin/junit5/profile.toml", "names = [\"Jupiter\"]\nmarkers = ['org.junit']\n")
         write("rules/comments.toml", rule("CM1", "judgment", "fix = \"Run Jupiter.\"\n"))
@@ -124,7 +142,7 @@ class CatalogCheckTest {
         assertThat(violations()).containsExactlyInAnyOrder(
             "rules/tests.toml: the group N names Kotest",
             "rules/tests.toml: N1: the principle names Kotlin",
-            "rules/tests.toml: N1: the escape names Go",
+            "rules/tests.toml: N1: the exemption names Go",
             "rules/comments.toml: CM1: the fix names Jupiter"
         )
     }
@@ -133,12 +151,16 @@ class CatalogCheckTest {
     fun `reports a general rule that names a language by another name of its adapter`() {
         write(
             "rules/tests.toml",
-            rule("N1", "judgment", "principle = \"In Bash.\"\nescape = \"Not in JavaScript.\"\nfix = \"Use Swift.\"\n")
+            rule(
+                "N1",
+                "judgment",
+                "principle = \"In Bash.\"\nexemption = \"Not in JavaScript.\"\nfix = \"Use Swift.\"\n"
+            )
         )
 
         assertThat(violations()).containsExactlyInAnyOrder(
             "rules/tests.toml: N1: the principle names Bash",
-            "rules/tests.toml: N1: the escape names JavaScript",
+            "rules/tests.toml: N1: the exemption names JavaScript",
             "rules/tests.toml: N1: the fix names Swift"
         )
     }

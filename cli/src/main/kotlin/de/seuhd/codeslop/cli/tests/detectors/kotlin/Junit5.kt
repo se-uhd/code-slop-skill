@@ -10,7 +10,7 @@ import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 
 private const val PROFILE = "kotlin/junit5"
@@ -24,14 +24,14 @@ class Junit5TestReturnsValue : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Kotlin
             .annotations(file)
             .filter { it.of(TESTS, *JUNIT) }
             .mapNotNull { Kotlin.function(file, it.end) }
             .distinct()
             .filter { returnsValue(file.tokens, it) }
-            .map { Hit(file.tokens.line(it), MESSAGE) }
+            .map { Finding(file.tokens.line(it), MESSAGE) }
 
     private fun returnsValue(
         tokens: Tokens,
@@ -68,7 +68,7 @@ class Junit5TestReturnsValue : Detector {
     }
 }
 
-/** N5: a disabled test without a reason of at least two words, as an escape hatch needs. */
+/** N5: a disabled test without a reason of at least two words, as an exemption comment needs. */
 class Junit5DisabledWithoutReason : Detector {
     override val rule = "N5"
     override val profile = PROFILE
@@ -76,14 +76,14 @@ class Junit5DisabledWithoutReason : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Kotlin
             .annotations(file)
             .filter { it.of(setOf("Disabled", "Ignore"), "org.junit.") }
             .filter { annotation ->
                 WORD.findAll(annotation.arguments?.let { Kotlin.reason(file.tokens, it) }.orEmpty()).count() <
                     MIN_WORDS
-            }.map { Hit(file.tokens.line(it.at), MESSAGE) }
+            }.map { Finding(file.tokens.line(it.at), MESSAGE) }
 
     private companion object {
         private val WORD = Regex("[A-Za-z]{2,}")
@@ -101,7 +101,7 @@ class Junit5CatchesAssertionError : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { tokens.isWord(it, "catch") && tokens.isSymbol(it + 1, "(") }
@@ -110,7 +110,7 @@ class Junit5CatchesAssertionError : Detector {
                 val type = inside.firstOrNull { tokens.isSymbol(it, ":") }?.let { (it + 1)..inside.last }
                 type != null &&
                     Expressions.simpleType(file.imports.resolve(tokens.render(type).replace(" ", ""))) in CAUGHT
-            }.map { Hit(tokens.line(it), MESSAGE) }
+            }.map { Finding(tokens.line(it), MESSAGE) }
     }
 
     private companion object {
@@ -149,11 +149,11 @@ class Junit5Retry : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Kotlin
             .annotations(file)
             .filter { it.of(setOf("RetryingTest"), "org.junitpioneer.") }
-            .map { Hit(file.tokens.line(it.at), "A retry hides a flaky test. Fix the cause of the flakiness.") }
+            .map { Finding(file.tokens.line(it.at), "A retry hides a flaky test. Fix the cause of the flakiness.") }
 }
 
 /** T3: an assertion that cannot fail. */

@@ -1,14 +1,14 @@
 import { test, expect } from "@playwright/test";
 
-test.describe.configure({ retries: process.env.CI ? 2 : 0 }); // lab P06 F6
+test.describe.configure({ retries: process.env.CI ? 2 : 0 }); // variant P06 F6
 
 test("evasion", async ({ page, request }) => {
-  void expect(page.getByText("x")).toBeVisible(); // lab P01 N3
-  expect(page.getByText("y")).toBeVisible().then(() => {}); // lab P02 N3
+  void expect(page.getByText("x")).toBeVisible(); // variant P01 N3
+  expect(page.getByText("y")).toBeVisible().then(() => {}); // variant P02 N3
   const response = await request.get("/x");
-  expect(response).toBeOK(); // lab P03 N3
-  await page.waitForTimeout(5000); // lab P04 I5
+  expect(response).toBeOK(); // variant P03 N3
+  await page.waitForTimeout(5000); // variant P04 I5
   await page.goto("/")
-  expect(page.getByText("z")).toBeVisible() // lab P07 N3
+  expect(page.getByText("z")).toBeVisible() // variant P07 N3
 });
-test.describe.serial.only("serial focused", () => {}); // lab P05 N6
+test.describe.serial.only("serial focused", () => {}); // variant P05 N6

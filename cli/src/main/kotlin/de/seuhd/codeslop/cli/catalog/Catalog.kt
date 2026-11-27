@@ -15,7 +15,7 @@ enum class Detection {
     JUDGMENT;
 
     companion object {
-        /** The class that [value] names in any case, or null for a missing or unknown value. */
+        /** The class that [value] names, ignoring case, or null for a missing or unknown value. */
         fun parse(value: String?): Detection? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
     }
 }

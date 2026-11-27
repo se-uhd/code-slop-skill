@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.catalog.CatalogDocs
 import de.seuhd.codeslop.cli.catalog.Implementations
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.catalog.Resources
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
@@ -67,7 +68,10 @@ class Terminal(
     }
 }
 
-/** The command line of code-slop. Each subcommand returns the exit code of [CheckResult]. */
+/**
+ * The command line of code-slop. Each subcommand returns the exit code of [CheckResult]. When `hook` cannot handle an
+ * event, it prints one line and returns 1, which no agent reads as a block.
+ */
 class Cli(
     private val terminal: Terminal
 ) {
@@ -96,10 +100,6 @@ class Cli(
         }
     }
 
-    /**
-     * Dispatches the event on stdin. A failure prints one line and exits with 1, which no client reads as a block,
-     * so that an event that the dispatcher cannot handle never stops the agent.
-     */
     private fun hook(args: List<String>): Int {
         val options = Options.parse(args, valued = setOf("--root"))
         val project = options.value("--root")?.let { terminal.workingDir.resolve(it).normalize() }
@@ -131,7 +131,7 @@ class Cli(
               check-commit [--range <range> | --message-file <file>]  check commit messages
               check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
               check-comments [--drafts] [<file>...]                    check the comments of code files
-              scan-tests [<file>...]                                   scan test files for the test catalog
+              scan-tests [<file>...]                                   scan test files against the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
               hook [--root <dir>]                                      dispatch a hook event from stdin
@@ -147,7 +147,6 @@ class Cli(
     }
 }
 
-/** The subcommands besides `hook`. */
 private object Commands {
     fun check(
         terminal: Terminal,
@@ -209,7 +208,9 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
         val root = terminal.root(options)
         val resources = Resources.repository(root)
-        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root))
+        val words = AvoidedWords.from(terminal.config(options, root))
+        val check =
+            CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root), words)
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
             docs.render().forEach { (path, text) ->
@@ -237,7 +238,6 @@ private object Commands {
         return CheckResult.EXIT_CLEAN
     }
 
-    /** The report at [path], or a usage error when it cannot be read or has no mutants, as a report of another tool. */
     private fun parse(
         adapter: MutationAdapter,
         path: Path

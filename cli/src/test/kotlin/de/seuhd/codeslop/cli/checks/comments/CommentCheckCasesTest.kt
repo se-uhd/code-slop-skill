@@ -149,7 +149,7 @@ class CommentCheckCasesTest {
     }
 
     @Test
-    fun `by default, a directive exempts only its own line, and the escape hatch is a directive`() {
+    fun `by default, a directive exempts only its own line, and an exemption comment is a directive`() {
         val code =
             """
             // eslint-disable-next-line no-console

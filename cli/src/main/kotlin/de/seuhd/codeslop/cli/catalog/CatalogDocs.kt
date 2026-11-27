@@ -70,9 +70,9 @@ class CatalogDocs(
                 appendLine(wrap("Detection: ${detection(rule)}. $it"))
                 appendLine()
             }
-            val escape = rule.config.string("escape") ?: "code-slop: allow ${rule.id} <reason>"
-            val directive = escape.startsWith("code-slop:")
-            appendLine(if (directive) "Escape hatch: `$escape`" else wrap("Escape hatch: $escape"))
+            val exemption = rule.config.string("exemption") ?: "code-slop: allow ${rule.id} <reason>"
+            val directive = exemption.startsWith("code-slop:")
+            appendLine(if (directive) "Exemption: `$exemption`" else wrap("Exemption: $exemption"))
             val cited =
                 rule.config.strings("references").orEmpty().map { id ->
                     references[id]?.let { "[${it.string("citation")}](${it.string("url")})" } ?: id
@@ -116,7 +116,6 @@ class CatalogDocs(
         ).joinToString(", ")
 }
 
-/** Wraps Markdown text at 120 characters, with [indent] before each continuation line. */
 internal fun wrap(
     text: String,
     indent: String = ""

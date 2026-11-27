@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails when a pinned toolchain or build input drifts or is not pinned (ADR 002):
+# Fails when the copies of a pinned version disagree or a toolchain or build input is not pinned (ADR 002):
 #
 #  1. The Java major of gradle/libs.versions.toml (`java`, the source of truth), mise.toml, and
 #     gradle/gradle-daemon-jvm.properties agree.
@@ -22,7 +22,7 @@ fail() {
 
 unreachable() {
     [ -z "${CI:-}" ] || fail "could not fetch $1, so the check did not run"
-    echo "::warning::could not fetch $1; skipping that check"
+    echo "::warning::could not fetch $1, so the check did not run"
 }
 
 ### 1. Java ###
@@ -31,7 +31,7 @@ mise=$(sed -n "s/^java *= *.*-\([0-9][0-9]*\).*/\1/p" mise.toml)
 daemon=$(sed -n 's/^toolchainVersion=\([0-9][0-9]*\)$/\1/p' gradle/gradle-daemon-jvm.properties)
 [ -n "$catalog" ] && [ -n "$mise" ] && [ -n "$daemon" ] || fail "could not read the Java major of the catalog, mise.toml, or the daemon"
 [ "$catalog" = "$mise" ] || fail "mise.toml pins Java $mise, the version catalog $catalog"
-[ "$catalog" = "$daemon" ] || fail "gradle/gradle-daemon-jvm.properties pins Java $daemon; run gradle updateDaemonJvm --jvm-version=$catalog"
+[ "$catalog" = "$daemon" ] || fail "gradle/gradle-daemon-jvm.properties pins Java $daemon, so run gradle updateDaemonJvm --jvm-version=$catalog"
 echo "Java $catalog in the catalog, mise.toml, and the Gradle daemon."
 
 ### 2. detekt and its Kotlin ###
@@ -70,5 +70,5 @@ lax=$(grep -En '(^|[[:space:]])gradle[[:space:]]' .github/workflows/*.yml | grep
     fail "gradle.properties must set org.gradle.dependency.verification=lenient"
 echo "Gradle verifies the dependencies, strictly in CI."
 pinned=$(sed -n '/<trusted-keys>/,/<\/trusted-keys>/p' gradle/verification-metadata.xml | grep -E '<(trusted-key|trusting)[[:space:]][^>]*version=' || true)
-[ -z "$pinned" ] || fail "key trust scopes in gradle/verification-metadata.xml name a version: $(printf '%s' "$pinned" | head -3 | tr '\n' ' ')"
+[ -z "$pinned" ] || fail "trusted keys in gradle/verification-metadata.xml name a version: $(printf '%s' "$pinned" | head -3 | tr '\n' ' ')"
 echo "No trusted key is pinned to a version."

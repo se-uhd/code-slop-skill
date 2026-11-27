@@ -8,7 +8,7 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
-/** Runs a script in place of the JVM of TLC, which prints what TLC would print for a run of each rule. */
+/** Runs, in place of the JVM of TLC, a script that prints what TLC would print for a run of each rule. */
 class TlcTest {
     @TempDir
     lateinit var dir: Path

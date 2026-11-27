@@ -46,7 +46,6 @@ class CoffeeKittyParityTest {
         return sections
     }
 
-    /** The message files while Git records a merge, which the old script checked as any other message file. */
     private fun messageFiles(config: Config): Map<String, List<String>> {
         val repository = GitRepository.init(fresh("files"))
         repository.commit("test@example.org", "docs: fix a typo\n\n- a")

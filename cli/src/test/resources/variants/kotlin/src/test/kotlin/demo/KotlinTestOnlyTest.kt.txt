@@ -5,5 +5,5 @@ import kotlin.test.assertEquals
 
 class KotlinTestOnlyTest {
     @Test
-    fun e26() = runCatching { assertEquals(1, Rating(1).stars) } // lab E26 N1
+    fun e26() = runCatching { assertEquals(1, Rating(1).stars) } // variant E26 N1
 }

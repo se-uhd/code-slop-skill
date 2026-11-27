@@ -6,12 +6,10 @@ import de.seuhd.codeslop.cli.config.Config
  * The settings of the comment rules from the table `[comments]` of `code-slop.toml`.
  *
  * @property languages the languages to check, which a repository names, or null when it names none
- *
+ * @property rules the rules that the check applies, all of [RULES] by default
  * @property pointers the kinds of pointer that CM1 accepts: `adr`, `adr-draft`, `doc`, and `external`
- * @property onePointerLine whether a pointer other than an external constraint has one line (`pointer-lines = "one"`),
- *   or whether CM2 limits every pointer to [maxPointerLines]
- * @property directiveExemptsGroup whether a directive exempts the further lines of its group, or whether the rules
- *   leave out only the lines of the directives
+ * @property onePointerLine whether a pointer other than an external one has one line instead of up to [maxPointerLines]
+ * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
  */
@@ -26,7 +24,8 @@ data class CommentPolicy(
     val maxPackageLines: Int,
     val directiveExemptsGroup: Boolean,
     val countBlankDocLines: Boolean,
-    val draftFlag: Boolean = false
+    val draftFlag: Boolean = false,
+    val rules: Set<String> = RULES
 ) {
     /** The policy of a run with `--drafts` when [drafts] is set, which accepts drafts when [draftFlag] allows it. */
     fun withDrafts(drafts: Boolean): CommentPolicy =
@@ -46,9 +45,13 @@ data class CommentPolicy(
                 maxPackageLines = config.int("max-package-lines") ?: maxDocLines,
                 directiveExemptsGroup = config.bool("directive-exempts-group") ?: false,
                 countBlankDocLines = config.bool("count-blank-doc-lines") ?: false,
-                draftFlag = config.bool("draft-flag") ?: false
+                draftFlag = config.bool("draft-flag") ?: false,
+                rules = config.strings("rules")?.toSet() ?: RULES
             )
         }
+
+        /** The rules of `check-comments`. */
+        val RULES = setOf("CM1", "CM2", "CM3", "CM13")
 
         private const val DEFAULT_DOC_LINES = 5
         private const val DEFAULT_POINTER_LINES = 3

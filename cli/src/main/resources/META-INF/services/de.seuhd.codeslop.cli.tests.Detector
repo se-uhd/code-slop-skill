@@ -1,4 +1,4 @@
-de.seuhd.codeslop.cli.tests.detectors.common.FollowsDrift
+de.seuhd.codeslop.cli.tests.detectors.common.FollowedFunctionChanged
 de.seuhd.codeslop.cli.tests.detectors.common.ProseInAssertion
 de.seuhd.codeslop.cli.tests.detectors.common.TextSpelledTwice
 de.seuhd.codeslop.cli.tests.detectors.go.GoClock

@@ -45,7 +45,7 @@ class Worktrees(
             .filter { !Git.ignored(root, it) }
             .distinct()
 
-    /** [files], also deleted ones, relative to the worktree [root] by the real path of their folder. */
+    /** [files], also deleted ones, relative to the worktree [root] by the real path of their directory. */
     fun named(
         root: Path,
         files: List<Path>
@@ -66,7 +66,6 @@ class Worktrees(
     ): Session = Session(Session.stateDir(commonDir(root)), sessionId)
 }
 
-/** Runs [check] on [target] and turns an exception into a failure, so that one broken check stops no other. */
 internal fun Check.runSafely(
     root: Path,
     config: Config,
@@ -76,11 +75,9 @@ internal fun Check.runSafely(
     runCatching { check(CheckRequest(root, config, target, fix)) }
         .getOrElse { CheckResult(failures = listOf("$name failed: $it")) }
 
-/** Whether `[hook] <key>` of [this] configuration is not false; the comment check needs `[comments] languages` too. */
 internal fun Config.hookEnabled(key: String): Boolean =
     bool("hook.$key") != false && (key != "comments" || strings("comments.languages") != null)
 
-/** A2: what the change of [paths] since [base] weakens in the worktree [root] (`Weakening`). */
 internal fun weakened(
     root: Path,
     config: Config,
@@ -90,10 +87,6 @@ internal fun weakened(
     runCatching { CheckResult(violations = Weakening(root, config, base).violations(paths)) }
         .getOrElse { CheckResult(failures = listOf("${Weakening.RULE} failed: $it")) }
 
-/**
- * A2 of the baseline (ADR 012): what the working tree of [root] lets the baseline allow beyond [base], which [label]
- * names, with the advice on how to go on as notes.
- */
 internal fun guarded(
     root: Path,
     config: Config,

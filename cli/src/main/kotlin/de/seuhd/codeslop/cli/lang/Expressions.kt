@@ -60,7 +60,6 @@ object Expressions {
             (comparison != null && same(tokens, range.first until comparison, (comparison + 1)..range.last))
     }
 
-    /** The index of the first comparison in [range] outside brackets, or null. */
     private fun comparison(
         tokens: Tokens,
         range: IntRange

@@ -18,8 +18,8 @@ class MockkTest {
 
     @Test
     fun `counts and orders calls`() {
-        verify(exactly = 2) { store.save(1) } // lab - I2
-        verifyOrder { // lab - I2
+        verify(exactly = 2) { store.save(1) } // variant - I2
+        verifyOrder { // variant - I2
             store.load(1)
             store.save(1)
         }

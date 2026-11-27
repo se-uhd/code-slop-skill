@@ -2,19 +2,22 @@ package de.seuhd.codeslop.cli.checks
 
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
+import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentRules
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.UnsafePathException
@@ -24,31 +27,38 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * Checks the comments of each code file in a language of `[comments] languages` against the rules CM1 to CM3, with the
- * comment conventions of the profile `profiles/<language>/comments`. Without files, it checks every file that Git
- * tracks or would track. A repository that names no languages has nothing to check. A line that holds only an escape
- * hatch of the test scanner is no comment text. The rules CM1 to CM3 have escapes of their own in the catalog, a tool
- * directive or a limit of the configuration, so the escape hatch exempts none of them.
+ * Checks the comments of each code file in a language of `[comments] languages` against the rules of
+ * `[comments] rules`, CM1 to CM3 and CM13 by default, with the conventions of `profiles/<language>/comments`. Without
+ * files, it checks every file that Git tracks or would track, and without languages nothing. A line that holds only an
+ * exemption comment of the test scanner is no comment text. The catalog gives CM1 to CM3 exemptions of their own, so
+ * an exemption comment exempts none of them. CM13 refuses the words of `[vocabulary.avoid]` where no exemption comment
+ * `code-slop: allow CM13 <reason>` covers the line.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
 
     override fun check(request: CheckRequest): CheckResult {
         val policy = CommentPolicy.from(request.config.table("comments")).withDrafts(request.drafts)
-        return if (policy.languages == null) CheckResult(notes = listOf(NO_LANGUAGES)) else check(request, policy)
+        val unknown = policy.rules - CommentPolicy.RULES
+        return when {
+            unknown.isNotEmpty() -> CheckResult(failures = listOf("[comments] rules names the unknown rules $unknown."))
+            policy.languages == null -> CheckResult(notes = listOf(NO_LANGUAGES))
+            else -> check(request, policy)
+        }
     }
 
     private fun check(
         request: CheckRequest,
         policy: CommentPolicy
     ): CheckResult {
-        val escapeHatch =
-            EscapeHatch.from(
+        val exemptionComment =
+            ExemptionComment.from(
                 request.config,
                 Catalog.bundled.rules
                     .map { it.id }
                     .toSet()
             )
+        val words = AvoidedWords.from(request.config).takeIf { CM13 in policy.rules } ?: AvoidedWords(emptyMap())
         val rules =
             try {
                 CommentRules(request.root, policy)
@@ -74,7 +84,7 @@ class CommentCheck : Check {
                 if (language == null) {
                     emptyList()
                 } else {
-                    check(SourceFile(path, language, file.readText()), rules, escapeHatch)
+                    check(SourceFile(path, language, file.readText()), rules, exemptionComment, words)
                 }
             }
         return CheckResult(violations)
@@ -83,11 +93,36 @@ class CommentCheck : Check {
     private fun check(
         file: SourceFile,
         rules: CommentRules,
-        escapeHatch: EscapeHatch
-    ): List<Violation> =
-        CommentExtractor(syntax(file.language.id), escapeHatch).groups(file).mapNotNull { group ->
-            rules.check(group)?.let { Violation(file.path, group.line, it) }
+        exemptionComment: ExemptionComment,
+        words: AvoidedWords
+    ): List<Violation> {
+        val allowances by lazy { Allowances(file, exemptionComment) }
+        return CommentExtractor(syntax(file.language.id), exemptionComment).groups(file).flatMap { group ->
+            listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
+                if (words.isEmpty) emptyList() else vocabulary(file, group, words, allowances)
         }
+    }
+
+    private fun vocabulary(
+        file: SourceFile,
+        group: CommentGroup,
+        words: AvoidedWords,
+        allowances: Allowances
+    ): List<Violation> =
+        group.lines
+            .withIndex()
+            .filterNot { (index, _) ->
+                group.directives[index] || allowances.covers(CM13, group.line + index)
+            }.flatMap { (index, line) ->
+                words.find(line).map {
+                    Violation(
+                        file.path,
+                        group.line + index,
+                        "the comment uses \"${it.word}\", which the repository avoids. Use instead: " +
+                            "${it.instead} (CM13)."
+                    )
+                }
+            }
 
     private fun language(
         path: String,
@@ -125,6 +160,7 @@ class CommentCheck : Check {
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
     private companion object {
+        const val CM13 = "CM13"
         const val NO_LANGUAGES =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages."
         private val PYTHON = Regex("""\bpython""")

@@ -1,11 +1,15 @@
 package de.seuhd.codeslop.cli.checks
 
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.markdown.Compatibility
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownExemptions
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLimits
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndex
@@ -24,8 +28,10 @@ import kotlin.io.path.readText
 /**
  * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
  * `[markdown]`, and checks that the lists of the rule files match their front matter. Without a limits file, a
- * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these
- * lists first. With files, it reports the violations of these files and of the files whose limits depend on them.
+ * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these lists
+ * first. With files, it reports the violations of these files and of the files with limits that depend on them. A line
+ * that uses a word of `[vocabulary.avoid]` outside the front matter and the code blocks fails as well, unless an
+ * exemption comment `<!-- code-slop: allow MD9 <reason> -->` covers it (MD9).
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"
@@ -86,9 +92,39 @@ class MarkdownCheck : Check {
                 config.string("files") == "tree",
                 config.strings("tree-exclude") ?: TREE_EXCLUDE
             ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
-        val violations = limits.check(files) + stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
+        val violations =
+            limits.check(files) + vocabulary(files, request.config) +
+                stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
         return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
+    }
+
+    private fun vocabulary(
+        files: Map<String, List<String>>,
+        config: Config
+    ): List<Violation> {
+        val words = AvoidedWords.from(config)
+        if (words.isEmpty) return emptyList()
+        val exemptionComment =
+            ExemptionComment.from(
+                config,
+                Catalog.bundled.rules
+                    .map { it.id }
+                    .toSet()
+            )
+        return files.toSortedMap().flatMap { (path, lines) ->
+            val exemptions = MarkdownExemptions(lines, exemptionComment)
+            exemptions.invalid.map { (index, message) -> Violation(path, index + 1, message) } +
+                MarkdownLines(lines).text().filterNot { exemptions.covers(MD9, it.first) }.flatMap { (index, line) ->
+                    words.find(line).map {
+                        Violation(
+                            path,
+                            index + 1,
+                            "the line uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}."
+                        )
+                    }
+                }
+        }
     }
 
     private fun staleLists(
@@ -159,7 +195,6 @@ class MarkdownCheck : Check {
         return stale to unmatched
     }
 
-    /** Every file that Git tracks or would track, for the paths of the rules. */
     private fun allFiles(root: Path): List<String> =
         Git
             .run(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
@@ -190,10 +225,6 @@ class MarkdownCheck : Check {
         path: Path
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
-    /**
-     * The Markdown files that Git tracks or would track, so that ignored files such as reports stay out, or with [tree]
-     * every Markdown file of the worktree outside the globs [treeExclude], as the old check of coffee-kitty read them.
-     */
     private fun markdownFiles(
         root: Path,
         tree: Boolean,
@@ -231,6 +262,7 @@ class MarkdownCheck : Check {
     private companion object {
         const val DEFAULT_LIMITS = "config/markdown/limits.yml"
         const val RULE_INDEX = "rule-index"
+        const val MD9 = "MD9"
         private val OUTSIDE = listOf(".git/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
         private val TREE_EXCLUDE =
             listOf("**/build/**", "**/.gradle/**", ".git/**", ".claude/worktrees/**", "**/node_modules/**", ".idea/**")

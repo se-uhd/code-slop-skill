@@ -1,10 +1,10 @@
 # code-slop
 
-Agent Skills, hooks, and checks that catch tests which cannot fail when the behavior breaks, tests that fail when only
+Agent Skills, hooks, and checks that catch tests that cannot fail when the behavior breaks, tests that fail when only
 the implementation changes, tests that never run, and flaky tests. The plugin works in Claude Code, Codex, and pi, and
 one command line runs the checks of commit messages, Markdown files, and comments for the repositories that use it.
 
-## What it contains
+## Contents
 
 - The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as T3 "The test cannot fail", and
   profiles that show each rule in a framework with a bad and a good example.
@@ -54,9 +54,9 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 
 Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills, the launcher
 `.claude/hooks/code-slop-hook.sh`, and the pi extension into the repository, with one shared copy of the catalogs and
-the manifest of hashes in `.claude/code-slop/`. `vendor --check` in CI fails when a copy was edited, deleted, renamed,
-or added, or comes from another version, as [docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM
-only for an event that a check needs. Wire it in `.claude/settings.json` and `.codex/hooks.json` as
+the manifest of hashes in `.claude/code-slop/`. `vendor --check` in CI fails when a vendored file was edited, deleted,
+renamed, or added, or comes from another version, as [docs/consumers.md](docs/consumers.md) shows. The launcher starts
+the JVM only for an event that a check needs. Register it in `.claude/settings.json` and `.codex/hooks.json` as
 `plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build resolves the same jar from
 the release, as [docs/design.md](docs/design.md) describes.
 
@@ -71,14 +71,14 @@ exclude = ["models/**"]
 ```
 
 A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the
-existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the hits in five
-repositories.
+existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in
+five repositories.
 
 ## Connect a JVM application to its models
 
-The models library checks a TLA+ model and an Alloy model against the code of a JVM application. How an application
-marks the classes and functions that a model describes, with its own annotations or marker interfaces, is in
-[docs/models/jvm.md](docs/models/jvm.md).
+The models library checks a TLA+ model and an Alloy model against the code of a JVM application.
+[docs/models/jvm.md](docs/models/jvm.md) shows how an application marks the classes and functions that a model
+describes, with its own annotations or marker interfaces.
 
 ## Build
 
@@ -89,9 +89,9 @@ mise install
 gradle build
 ```
 
-`gradle build` compiles with warnings as errors, runs ktlint, detekt, the tests, the coverage gate, CPD, the test
-scanner over the own tests, the check of the catalog, and TLC on the model of the Stop hook. CI also runs PIT, the
-checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the conventions, and
+`gradle build` compiles with warnings as errors, runs ktlint, detekt, the tests, the check of the coverage minimums,
+CPD, the test scanner over the tests of the repository, the check of the catalog, and TLC on the model of the Stop hook.
+CI also runs PIT, the checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the conventions, and
 [docs/design.md](docs/design.md) the design.
 
 ## Versioning

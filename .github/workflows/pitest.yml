@@ -1,13 +1,13 @@
-# Mutation testing with PIT over every class at the bar of gradle.properties (ADR 011), in six parallel jobs. The last
-# job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing from a
-# list runs twice instead of not at all.
+# Mutation testing with PIT over every class with the thresholds of gradle.properties (ADR 011), in six parallel jobs.
+# The last job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing
+# from a list runs twice instead of not at all.
 #
 # - Each night, and on a manual run, every job runs PIT in full on main and keeps the results as the history of PIT in
 #   the cache, under a key over the settings of PIT and the toolchain.
 # - The build of a pull request or of a push (build.yml) runs PIT incrementally from the newest history: PIT analyzes
-#   again only the mutants whose class or covering tests changed, the whole job holds the bar, and the mutants of the
-#   files that changed since the base hold it on their own (pitestChanged). Without a history that matches, or without
-#   a known base, the job runs in full. It never skips.
+#   again only the mutants whose class or covering tests changed. The whole job has to meet the thresholds, and the
+#   mutants of the files that changed since the base have to meet them on their own (pitestChanged). Without a history
+#   that matches, or without a known base, the job runs in full. It never skips PIT.
 # - The release (release.yml) runs every job in full, without a history, and publishes only when all of them pass.
 name: pitest
 
@@ -30,8 +30,8 @@ on:
 permissions:
   contents: read
 
-# A run never cancels another: a release and the history of the night always run in full. The group of a call holds the
-# workflow and the ref of the caller.
+# A run never cancels another, because a release and the nightly run that writes the history always run in full. The
+# group of a call holds the workflow and the ref of the caller.
 concurrency:
   group: pitest-${{ github.workflow }}-${{ github.ref }}-${{ inputs.mode }}
   cancel-in-progress: false

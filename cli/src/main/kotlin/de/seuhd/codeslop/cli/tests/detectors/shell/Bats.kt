@@ -3,16 +3,14 @@ package de.seuhd.codeslop.cli.tests.detectors.shell
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "shell/bats"
 
-/** The bodies of the `@test` blocks and of the functions of a bats file, and its commands. */
 internal object BatsTests {
-    /** The lines of a body, from the line after its opening brace to the line before its closing brace. */
     data class Test(
         val lines: List<Int>
     )
@@ -23,11 +21,9 @@ internal object BatsTests {
 
     fun tests(file: SourceFile): List<Test> = blocks(file).filter { it.first == null }.map { it.second }
 
-    /** The functions that the file defines at the top level, by name. */
     fun functions(file: SourceFile): Map<String, Test> =
         blocks(file).mapNotNull { (name, body) -> name?.let { it to body } }.toMap()
 
-    /** The `@test` blocks with a null name and the top-level functions with their names. */
     private fun blocks(file: SourceFile): List<Pair<String?, Test>> {
         val blocks = mutableListOf<Pair<String?, Test>>()
         var open: Block? = null
@@ -51,7 +47,6 @@ internal object BatsTests {
         return blocks
     }
 
-    /** The block that [line] opens: a `@test`, or a function at the top level. */
     private fun header(line: String): Block? {
         val trimmed = line.trim()
         val declared = function.matchEntire(line)
@@ -72,14 +67,12 @@ internal object BatsTests {
         }
     }
 
-    /** A block while it is read: its lines, without the functions that it defines. */
     private class Block(
         val name: String?
     ) {
         val lines = mutableListOf<Int>()
         private var skipDepth = 0
 
-        /** Whether a function was declared without its brace, which opens on the next line. */
         private var awaitsBrace = false
 
         fun add(
@@ -110,7 +103,6 @@ internal object BatsTests {
 
     private fun braces(line: String): Int = line.count { it == '{' } - line.count { it == '}' }
 
-    /** Whether [command] checks something, such as `[ ... ]`, `assert_output`, or `grep`. */
     fun check(command: ShellCommands.Command): Boolean {
         val name = command.name
         return name in
@@ -125,14 +117,11 @@ internal object BatsTests {
             name.startsWith("assert") || name.startsWith("refute")
     }
 
-    /** Whether [commands] read the status or the output of `run`. */
     fun readsRun(commands: List<ShellCommands.Command>): Boolean = commands.any { runVariable.containsMatchIn(it.text) }
 
-    /** Whether [commands], a pipeline, only prints. */
     fun printsOnly(commands: List<ShellCommands.Command>): Boolean =
         commands.size == 1 && commands.single().name in prints
 
-    /** The pipelines of a line: the commands joined by `|`, each with the operator after its last command. */
     fun pipelines(commands: List<ShellCommands.Command>): List<List<ShellCommands.Command>> {
         val pipelines = mutableListOf<MutableList<ShellCommands.Command>>(mutableListOf())
         for (command in commands) {
@@ -155,7 +144,7 @@ class BatsCheckBeforeAnd : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val commands = ShellCommands(file)
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
         val oldBash = context.config.string("tests.bats.bash")?.let(::beforeFourOne) == true
@@ -164,28 +153,25 @@ class BatsCheckBeforeAnd : Detector {
                 body.lines.dropLast(1).mapNotNull { line ->
                     val pipelines = BatsTests.pipelines(commands.commands(line))
                     when {
-                        ignored(pipelines) -> Hit(line, AND)
-                        oldBash && conditional(pipelines) -> Hit(line, OLD_BASH)
+                        ignored(pipelines) -> Finding(line, AND)
+                        oldBash && conditional(pipelines) -> Finding(line, OLD_BASH)
                         else -> null
                     }
                 }
             }.distinct()
     }
 
-    /** Whether a check in [pipelines] comes before `&&`, where its status is ignored. */
     private fun ignored(pipelines: List<List<ShellCommands.Command>>): Boolean =
         pipelines.zipWithNext().any { (left, right) ->
             val check = BatsTests.check(left.last())
             left.last().operator == "&&" && check && (BatsTests.readsRun(left) || BatsTests.check(right.first()))
         }
 
-    /** Whether [version], such as `3.2` or `5.2.21`, is a Bash before 4.1. */
     private fun beforeFourOne(version: String): Boolean {
         val (major, minor) = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
         return major < FOUR || (major == FOUR && minor < 1)
     }
 
-    /** Whether the line starts with `[[ ]]` or `(( ))` and no `||` follows it. */
     private fun conditional(pipelines: List<List<ShellCommands.Command>>): Boolean {
         val first =
             pipelines
@@ -207,7 +193,7 @@ class BatsCheckBeforeAnd : Detector {
     }
 }
 
-/** T3: a `run` whose status and output the test never reads, where printing them counts as no read. */
+/** T3: a `run` with a status and output that the test never reads. Printing them does not count as reading. */
 class BatsUnreadRun : Detector {
     override val rule = "T3"
     override val profile = PROFILE
@@ -215,7 +201,7 @@ class BatsUnreadRun : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val commands = ShellCommands(file)
         val functions = BatsTests.functions(file)
         val readers =
@@ -226,7 +212,7 @@ class BatsUnreadRun : Detector {
                 .filter { (_, line) -> runs(commands.commands(line)) }
                 .mapNotNull { (position, line) ->
                     val rest = test.lines.drop(position + 1).takeWhile { !runs(commands.commands(it)) }
-                    if (rest.none { reads(commands.commands(it), readers) }) Hit(line, MESSAGE) else null
+                    if (rest.none { reads(commands.commands(it), readers) }) Finding(line, MESSAGE) else null
                 }
         }
     }
@@ -259,11 +245,11 @@ abstract class CommandDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val commands = ShellCommands(file)
         return commands.lines.indices
             .filter { index -> commands.commands(index + 1).any { matches(file, it) } }
-            .map { Hit(it + 1, message) }
+            .map { Finding(it + 1, message) }
     }
 
     protected abstract fun matches(
@@ -311,9 +297,9 @@ class BatsFocusedTest : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         file.lines.withIndex().filter { tag.containsMatchIn(it.value) }.map {
-            Hit(it.index + 1, "The tag bats:focus turns off every other test. Remove it.")
+            Finding(it.index + 1, "The tag bats:focus turns off every other test. Remove it.")
         }
 }
 

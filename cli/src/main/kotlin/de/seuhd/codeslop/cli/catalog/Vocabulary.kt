@@ -3,8 +3,9 @@ package de.seuhd.codeslop.cli.catalog
 /**
  * The names of languages, frameworks, and tools that a general rule must not use. A name matches in any case, with or
  * without hyphens, dots, or spaces between its parts, and with a plural or version suffix, so that `JUnit` matches
- * `junit-style`, `JUnit5`, and `JUnit's`. A name that is also an English word, such as `Go`, matches only in the
- * spelling that the vocabulary gives, and the vocabulary leaves it out when that spelling is lowercase.
+ * `junit-style`, `JUnit5`, and `JUnit's`. A name of at least four characters also matches a word that starts with it,
+ * such as `kotlinx` for `kotlin`. A name that is also an English word, such as `Go`, matches only in the spelling that
+ * the vocabulary gives, and the vocabulary leaves it out when that spelling is lowercase.
  */
 class Vocabulary(
     names: Collection<String>
@@ -35,7 +36,6 @@ class Vocabulary(
         val name: String,
         val key: String,
         val parts: Int,
-        /** The only spelling that matches, for a name that is also an English word. */
         val spelling: String?
     ) {
         fun matches(
@@ -53,15 +53,12 @@ class Vocabulary(
     }
 
     private companion object {
-        /** The words of the English language that are also the names of languages or tools, such as `go`. */
         val COMMON = setOf("go", "node", "shell", "swift", "testing", "test", "tests", "comments", "rust", "deno")
 
         val PLURALS = setOf("s", "es")
 
-        /** The length of a name from which any word that starts with it counts, such as `kotlinx` for `kotlin`. */
         const val MIN_PREFIX = 4
 
-        /** How many more parts than the longest name a joined run of words may have, as in `assert-j`. */
         const val SPLIT_PARTS = 1
 
         fun words(text: String): List<String> =

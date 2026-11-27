@@ -6,8 +6,8 @@ version: "1.0"
 # scripts/check-toolchain-versions.sh fails when the two differ.
 linter: jetbrains/qodana-jvm-community:2026.3
 
-# The profile `recommended` has the inspections of the default profile of IntelliJ IDEA. The negated test scope takes
-# the tests back in, which the profile leaves out.
+# The profile `recommended` has the inspections of the default profile of IntelliJ IDEA. The negated test scope
+# includes the tests, which the profile leaves out.
 profile:
   name: qodana.recommended
   inspections:

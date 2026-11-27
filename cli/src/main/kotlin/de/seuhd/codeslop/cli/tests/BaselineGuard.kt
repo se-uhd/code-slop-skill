@@ -49,7 +49,10 @@ class BaselineGuard(
         runCatching { Config.load(root).string("tests.baseline") ?: Baseline.DEFAULT_PATH }
             .getOrElse { config.string("tests.baseline") ?: Baseline.DEFAULT_PATH }
 
-    /** Whether [paths], relative to the root, name the baseline of [base] or of the working tree, or a config file. */
+    /**
+     * Whether [paths], relative to the root, name the baseline of [base] or of the working tree, or a configuration
+     * file.
+     */
     fun concerns(
         paths: List<String>,
         base: State?
@@ -59,8 +62,9 @@ class BaselineGuard(
     }
 
     /**
-     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`, with the advice
-     * on how to go on as notes. Without [base], as in a repository without a commit, nothing came before.
+     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`, with notes that
+     * say how to restore the baseline and how to fix each error or allow it in the comment form of the repository.
+     * Without [base], as in a repository without a commit, nothing came before.
      */
     fun check(
         base: State?,
@@ -88,7 +92,6 @@ class BaselineGuard(
         return CheckResult(violations = violations, notes = notes)
     }
 
-    /** How to go on: restore the baseline, then fix each error or allow it in the comment form of the repository. */
     private fun advice(
         before: State,
         current: State,
@@ -97,12 +100,12 @@ class BaselineGuard(
     ): List<String> {
         val command = before.commit?.let { ", such as with git checkout ${it.take(SHORT)} -- ${before.path}" }.orEmpty()
         val path = if (current.path == before.path) "" else ", and set [tests] baseline back to ${before.path}"
-        val errors = raises.map { Finding(it.key.path, 0, it.key.rule, Severity.ERROR, "") }
+        val errors = raises.map { ScanFinding(it.key.path, 0, it.key.rule, Severity.ERROR, "") }
         return listOf(
-            "The baseline only falls: scan-tests --update-baseline lowers a count and never raises it, and CI fails " +
-                "on a baseline that allows more than the base of the change. Restore ${before.path} as it was at " +
-                "$label$command$path, then fix each new error of the tests."
-        ) + HatchExample(config).lines(errors)
+            "The baseline only falls: The command scan-tests --update-baseline lowers a count and never raises it, " +
+                "and CI fails on a baseline that allows more than the base of the change. Restore ${before.path} " +
+                "as it was at $label$command$path, then fix each new error of the tests."
+        ) + ExemptionExample(config).lines(errors)
     }
 
     companion object {

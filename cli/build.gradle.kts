@@ -65,6 +65,18 @@ val checkMarkdown =
     }
 tasks.named("check") { dependsOn(checkMarkdown) }
 
+// ADR-002 the comments of the repository use none of the words of [vocabulary] in config/code-slop.toml
+val checkComments =
+    tasks.register<JavaExec>("checkComments") {
+        group = "verification"
+        description = "Checks the comments of the repository with code-slop check-comments."
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("de.seuhd.codeslop.cli.MainKt")
+        workingDir = rootProject.projectDir
+        args("check-comments", "--root", rootProject.projectDir.absolutePath)
+    }
+tasks.named("check") { dependsOn(checkComments) }
+
 // ADR-004 the layers of the catalog stay apart, and the generated catalog documents are current
 val catalogCheck =
     tasks.register<JavaExec>("catalogCheck") {

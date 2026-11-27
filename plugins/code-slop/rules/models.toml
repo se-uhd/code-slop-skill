@@ -18,7 +18,7 @@ between them, and a test covers only the orders that its author thought of.
 fix = """
 Write a model of the flow with the steps as named actions (M3) and the rules as invariants (M2).
 """
-escape = """
+exemption = """
 A flow of one step without shared state needs no model.
 """
 references = []
@@ -40,7 +40,7 @@ fix = """
 Compare the shortest path to the broken state with the requirement. Change the code or, with the stakeholder, the
 requirement, and keep the rule.
 """
-escape = """
+exemption = """
 A rule that the stakeholder rejects leaves the model, and the commit names the decision.
 """
 references = []
@@ -63,7 +63,7 @@ fix = """
 Split the relation into named actions, and replace a clock or a large domain by the order of events or by a few
 classes of values, such as \"recent\" and \"old\".
 """
-escape = """
+exemption = """
 A model of concurrent requests that only a rule checks, without a chart, can be larger.
 """
 references = []
@@ -85,7 +85,7 @@ A diagram that nobody checks becomes wrong when the code changes, as an outdated
 fix = """
 Regenerate the diagram with the model and commit both together.
 """
-escape = """
+exemption = """
 None.
 """
 references = []
@@ -105,13 +105,13 @@ split into panels or merges the states that behave the same for the reader. Two 
 stay apart.
 """
 rationale = """
-The stakeholder reviews the chart, not the model. A label in the words of the code asks the stakeholder to read the
+The stakeholder reviews the chart, not the model. A label in the words of the code makes the stakeholder read the
 code.
 """
 fix = """
 Rewrite the labels of the view, merge states, or split the chart into panels by actor.
 """
-escape = """
+exemption = """
 None.
 """
 references = []
@@ -131,7 +131,7 @@ than it checks.
 fix = """
 Add the missing paths and the list of left-out behavior to the hand-off.
 """
-escape = """
+exemption = """
 None.
 """
 references = []
@@ -156,7 +156,7 @@ fix = """
 Write the replay test, and when it fails, compare the step with the requirement before changing the model or the
 code.
 """
-escape = """
+exemption = """
 A model of a design that has no code yet has no replay test until the code exists.
 """
 references = []
@@ -172,12 +172,12 @@ names the function that takes the step. Each function of the interface of the mo
 that changes nothing, or left out with a reason. Two tests fail when either side has no counterpart.
 """
 rationale = """
-A new function that the model does not know escapes the replay, and so does an action that no function takes.
+The replay does not cover a new function without an action in the model, or an action that no function takes.
 """
 fix = """
 Add the action to the model, or add the function to the queries or to the left-out functions with the reason.
 """
-escape = """
+exemption = """
 None.
 """
 references = []
@@ -198,7 +198,7 @@ states to the limits.
 fix = """
 Build each state a second time at the limits of the code.
 """
-escape = """
+exemption = """
 A bound without a counterpart in the code, such as the number of users, is replayed as it is.
 """
 references = []
@@ -217,9 +217,9 @@ rationale = """
 A model that holds only with a lock proves nothing when the code does not take the lock.
 """
 fix = """
-Add a test for the assumption, and a configuration of the model without the mechanism that breaks a rule.
+Add a test for the assumption, and a configuration of the model without the mechanism, in which a rule breaks.
 """
-escape = """
+exemption = """
 None.
 """
 references = []
@@ -241,7 +241,7 @@ A class diagram of a model that the code no longer follows documents a design th
 fix = """
 Add the entity or the field to the model, or add the class to the list with the reason.
 """
-escape = """
+exemption = """
 None.
 """
 references = []
@@ -264,7 +264,7 @@ A value that one layer accepts and another refuses passes every test of a single
 fix = """
 Compare the differing place with the requirement, and change the model or the code.
 """
-escape = """
+exemption = """
 A place that states a looser bound on purpose, such as a wider column, names the reason in the test.
 """
 references = []

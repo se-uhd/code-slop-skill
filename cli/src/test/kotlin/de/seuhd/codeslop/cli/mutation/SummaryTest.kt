@@ -8,8 +8,8 @@ class SummaryTest {
         status: MutantStatus,
         file: String = "a.kt",
         line: Int = 1,
-        killers: List<String> = emptyList()
-    ) = Mutant(file, line, "Math", status, killingTests = killers)
+        killingTests: List<String> = emptyList()
+    ) = Mutant(file, line, "Math", status, killingTests = killingTests)
 
     private fun summary(
         vararg mutants: Mutant,
@@ -53,7 +53,7 @@ class SummaryTest {
     fun `lists each test that kills no mutant once and in order`() {
         val summary =
             summary(
-                mutant(MutantStatus.KILLED, killers = listOf("b")),
+                mutant(MutantStatus.KILLED, killingTests = listOf("b")),
                 tests = listOf("d", "b", "c", "d")
             )
 
@@ -78,7 +78,7 @@ class SummaryTest {
     fun `prints the percentages, the tests without a kill, and the place of each survivor`() {
         val text =
             summary(
-                mutant(MutantStatus.KILLED, killers = listOf("kills")),
+                mutant(MutantStatus.KILLED, killingTests = listOf("kills")),
                 mutant(MutantStatus.SURVIVED, file = "lib/a.kt", line = 7),
                 tests = listOf("idle")
             ).format()

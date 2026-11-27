@@ -17,12 +17,12 @@ it("keeps the title and the greeting", () => {
 });
 
 it("names the user", () => {
-  expect(notFound("7")).toBe("User with ID 7 does not exist."); // lab M7a I1
+  expect(notFound("7")).toBe("User with ID 7 does not exist."); // variant M7a I1
 });
 
 it("shows the banner", () => {
   expect(banner).toEqual(
-    "Your order is on its way", // lab M7b I1
+    "Your order is on its way", // variant M7b I1
   );
 });
 

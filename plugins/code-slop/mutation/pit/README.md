@@ -16,7 +16,7 @@ The report is `build/reports/pitest/mutations.xml` (Gradle) or `target/pit-repor
 code-slop mutation --tool pit build/reports/pitest/mutations.xml
 ```
 
-Without the full matrix, PIT names only the first killing test of a mutant, so the summary says that it cannot tell
-which tests kill no mutant.
-The mutation score is the share of killed mutants, and the test strength leaves out the mutants that no test covers.
-PIT does not mutate the arguments of annotations or inlined constants, so it cannot see rule T2b.
+Without the full matrix, PIT names only the first killing test of a mutant, so the summary reports the tests that kill
+no mutant as unknown. The mutation score is the share of killed mutants, and the test strength leaves out the mutants
+that no test covers. PIT does not mutate the arguments of annotations or inlined constants, so it cannot find the cases
+of rule T2b.

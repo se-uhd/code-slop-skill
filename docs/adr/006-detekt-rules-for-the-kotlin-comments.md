@@ -33,8 +33,8 @@ findings of the task `detekt`.
 
 ## Decision(s)
 
-The six rules move into the subproject `detekt` (the third option), as the detectors of the comment rules for the
-Kotlin profile. `check-comments` covers the languages that have no such tool.
+The six rules move into the subproject `detekt` (the third option), as the detectors of the comment rules for the Kotlin
+profile. `check-comments` covers the languages without a linter such as detekt.
 
 * Each release attaches `code-slop-detekt-<version>.jar` with its checksum next to the other two jars. The jar holds
   only the rules and compiles against `detekt-api` of the detekt version in `gradle/libs.versions.toml`.

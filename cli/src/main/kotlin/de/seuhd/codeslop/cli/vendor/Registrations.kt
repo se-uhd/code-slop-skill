@@ -6,17 +6,10 @@ import de.seuhd.codeslop.cli.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
 
-/**
- * Compares the hook registrations of Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`) with the
- * events that the launcher needs, as the templates of the plugin register them. `vendor` does not rewrite these files,
- * so `vendor --check` names each missing registration with the snippet to add, and each event that the launcher does
- * not handle. The pi extension registers its events itself and is a copy that `vendor --check` compares as a whole.
- */
 internal class Registrations(
     private val root: Path,
     private val plugin: Resources,
     private val launcher: String,
-    /** The agents whose registrations a repository keeps: `claude`, `codex`, or both. */
     private val agents: List<String>
 ) {
     fun violations(): List<Violation> =
@@ -55,7 +48,6 @@ internal class Registrations(
         } + extra.map { event -> Violation(path, null, "registers $launcher for $event, which it does not handle.") }
     }
 
-    /** The pairs of event and entry of the `hooks` table of a settings file. */
     private fun entries(settings: Any?): List<Pair<String, Map<*, *>>> =
         ((settings as? Map<*, *>)?.get("hooks") as? Map<*, *>).orEmpty().flatMap { (event, list) ->
             (list as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map { event.toString() to it }
@@ -64,7 +56,6 @@ internal class Registrations(
     private fun commands(entry: Map<*, *>): List<String> =
         (entry["hooks"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().mapNotNull { it["command"]?.toString() }
 
-    /** The tools of the matcher of an entry, or null for an entry without a matcher, which matches every tool. */
     private fun matcher(entry: Map<*, *>): Set<String>? =
         (entry["matcher"] as? String)
             ?.split('|')

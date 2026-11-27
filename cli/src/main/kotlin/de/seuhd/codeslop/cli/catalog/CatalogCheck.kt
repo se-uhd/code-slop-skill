@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
@@ -7,17 +8,18 @@ import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.tests.Detector
 
 /**
- * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists,
- * every rule has a known detection class, every deterministic rule is detected or declared not applicable in each
- * profile, no general rule names a language, a framework, or a tool, and the generated documents are current.
- * `docs/design.md` describes the check.
+ * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists;
+ * every rule has a known detection class; every deterministic rule is detected or declared not applicable in each
+ * profile; no general rule names a language, a framework, or a tool; no catalog or profile uses one of the [words] that
+ * the repository avoids; and the generated documents are current. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
     private val detectors: List<Detector>,
     private val mutationAdapters: List<MutationAdapter>,
     private val languages: List<LanguageAdapter>,
-    private val implementations: Implementations = Implementations(null)
+    private val implementations: Implementations = Implementations(null),
+    private val words: AvoidedWords = AvoidedWords(emptyMap())
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
@@ -30,7 +32,7 @@ class CatalogCheck(
             violations =
                 references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
-                    texts.vocabulary(Vocabulary(names())) + documents(documents)
+                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + documents(documents)
         )
 
     private fun references(): List<Violation> =
@@ -66,7 +68,6 @@ class CatalogCheck(
             }
         }
 
-    /** Each deterministic rule outside the test catalog names what checks it, and each name exists. */
     private fun checkedBy(): List<Violation> =
         catalog.rules
             .filter { rule ->
@@ -94,7 +95,6 @@ class CatalogCheck(
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
         }
 
-    /** Each detector has a bad and a good example in its profile, and a detector of `*` in at least one profile. */
     private fun examples(): List<Violation> =
         detectors
             .flatMap { detector ->
@@ -135,7 +135,6 @@ class CatalogCheck(
             (documented - tools.toSet()).map { Violation("mutation/$it/", null, "has no adapter") }
     }
 
-    /** The names of the languages, frameworks, and tools of the adapters and the profiles, and of other tools. */
     private fun names(): List<String> =
         languages.flatMap { it.names + it.id } +
             profiles
@@ -161,7 +160,6 @@ class CatalogCheck(
         const val TESTS = "tests"
         private val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
 
-        /** Tools that a general rule must not name either, although no profile or adapter describes them yet. */
         private val TOOLS_WITHOUT_PROFILE =
             listOf(
                 "Ruby",

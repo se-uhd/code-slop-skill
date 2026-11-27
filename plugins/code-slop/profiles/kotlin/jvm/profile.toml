@@ -128,7 +128,7 @@ fun total(prices: List<Int>): Int {
 
 [[not-applicable]]
 id = "T1b"
-reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it in plain sight, and the review judges it."
+reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an argument, and the review judges it."
 
 [[not-applicable]]
 id = "T3c"

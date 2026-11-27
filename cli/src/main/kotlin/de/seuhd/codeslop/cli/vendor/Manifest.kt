@@ -6,17 +6,11 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 
-/**
- * The manifest of a vendored copy, such as `.claude/code-slop/vendor.tsv`: the version of code-slop that wrote it and
- * the SHA-256 of each copy by its path. [problems] holds each line that `vendor` does not act on, such as a path that
- * leads out of the root or a file that `vendor` does not manage.
- */
 internal class Manifest(
     val exists: Boolean,
     val version: String?,
     val hashes: Map<String, String>,
     val problems: List<Violation>,
-    /** The languages of the profiles and the mutation tools, or null in a manifest of an earlier version. */
     val languages: List<String>? = null
 ) {
     companion object {
@@ -25,7 +19,6 @@ internal class Manifest(
         private const val LANGUAGES = "# Languages: "
         private const val RESTORE = "Restore the manifest that code-slop vendor wrote."
 
-        /** The text of a manifest of [version] with the profiles and tools of [languages] and [hashes] by path. */
         fun render(
             version: String,
             languages: List<String>,
@@ -39,7 +32,6 @@ internal class Manifest(
                 ) + hashes.map { (path, hash) -> "$hash\t$path" }
             ).joinToString("\n", postfix = "\n")
 
-        /** Reads the manifest at [path] below [root], where a line may name only a path that [manages] accepts. */
         fun read(
             root: Path,
             path: String,
@@ -54,7 +46,6 @@ internal class Manifest(
             }
         }
 
-        /** The violation of a symbolic link at [path], which `vendor` neither reads nor writes through. */
         fun linked(path: String): Violation =
             Violation(
                 path,

@@ -9,8 +9,9 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * The detectors of the comment rules CM1 to CM3 for every language without a native tool: a doc comment is short,
- * and any other comment is a short pointer to a decision record, a document, or an external constraint.
+ * The detectors of the comment rules CM1 to CM3 for every language without a native tool: A doc comment is short,
+ * and any other comment is a short pointer to a decision record, a document, or an external constraint. A rule that
+ * `[comments] rules` leaves out is not checked.
  */
 class CommentRules(
     private val root: Path,
@@ -20,12 +21,12 @@ class CommentRules(
     private val adrIds: Set<String> by lazy { adrIds() }
     private val anchors = mutableMapOf<String, Set<String>>()
 
-    /** Returns the line and the message of each violation of [group]. */
+    /** Returns the message of the violation of [group], or null when it has none. */
     fun check(group: CommentGroup): String? {
         val lines = group.text
         return when {
             (group.directive && policy.directiveExemptsGroup) || lines.isEmpty() -> null
-            group.isDoc -> doc(group, lines)
+            group.isDoc -> if ("CM3" in policy.rules) doc(group, lines) else null
             else -> pointer(lines)
         }
     }
@@ -47,14 +48,14 @@ class CommentRules(
     private fun pointer(lines: List<String>): String? {
         val first = lines.firstOrNull().orEmpty()
         val external = "external" in policy.pointers && EXTERNAL.containsMatchIn(first)
-        val broken = if (external) null else target(first)
+        val broken = if (external || "CM1" !in policy.rules) null else target(first)
         val max = if (policy.onePointerLine && !external) 1 else policy.maxPointerLines
         return when {
             broken != null -> {
                 "$broken (CM1)."
             }
 
-            lines.size > max -> {
+            lines.size > max && "CM2" in policy.rules -> {
                 "the comment has ${lines.size} lines, more than $max. Move the explanation into the record " +
                     "that it points to (CM2)."
             }
@@ -65,7 +66,6 @@ class CommentRules(
         }
     }
 
-    /** Returns why [first] is not a pointer to an existing target, or null when it is one. */
     private fun target(first: String): String? {
         val adr = (if ("adr-draft" in policy.pointers) ADR_OR_DRAFT else ADR).find(first)
         val doc = if ("doc" in policy.pointers) DOC.find(first) else null
