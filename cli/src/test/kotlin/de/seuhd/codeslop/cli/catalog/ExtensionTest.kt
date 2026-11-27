@@ -36,6 +36,7 @@ class ExtensionTest {
 
     private class CargoMutants : MutationAdapter {
         override val tool = "cargo-mutants"
+        override val languages = setOf("rust")
 
         override fun parse(report: Path) = MutationReport(tool, emptyList(), emptyList())
     }
