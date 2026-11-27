@@ -3,7 +3,7 @@ package de.seuhd.codeslop
 import info.solidsoft.gradle.pitest.PitestPluginExtension
 import org.gradle.api.artifacts.VersionCatalogsExtension
 
-// ADR-007 mutation testing with the thresholds that ADR 007 measured
+// ADR-011 mutation testing with the thresholds of gradle.properties
 plugins {
     id("info.solidsoft.pitest")
 }

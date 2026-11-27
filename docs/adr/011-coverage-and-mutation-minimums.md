@@ -70,8 +70,9 @@ Leaving classes out would hide the code with the most mutants that survive or ti
 
 ## Consequences
 
-* `gradle pitest` still runs every class of each subproject in one task, as before a release (docs/release.md).
+* `gradle pitest` still runs every class of each subproject in one task, as the steps of a release require
+  (docs/release.md).
 * A change that lowers a group of packages below 90% fails its job, even when all of `cli` stays above 90%.
 * A package that grows large or slow gets a job of its own, and the table above records the groups.
-* The values of ADR 007 no longer apply. A merge measures again and records the values here, without lowering a
-  threshold (`docs/design.md`, Thresholds after a merge).
+* The values of ADR 007 no longer apply. After a merge, the values are measured again and recorded here, and no
+  threshold is lowered (`docs/design.md`, Thresholds after a merge).

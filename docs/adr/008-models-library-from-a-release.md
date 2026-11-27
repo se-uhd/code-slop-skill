@@ -1,4 +1,4 @@
-# How do the repositories get the model library?
+# How do the repositories get the models library?
 
 ## Decision Metadata
 

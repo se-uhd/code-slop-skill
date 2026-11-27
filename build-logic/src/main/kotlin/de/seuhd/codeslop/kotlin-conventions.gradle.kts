@@ -119,10 +119,10 @@ val coverageCheck =
                     minimum = branches
                 }
             }
-            // ADR-007 a test runs a line of every function, as in Coffee Kitty
+            // ADR-011 a test runs a line of every function, as in Coffee Kitty
             rule {
                 element = "METHOD"
-                // ADR-007 the methods that Kotlin generates for default arguments, which a full call skips
+                // ADR-011 the methods that Kotlin generates for default arguments, which a full call skips
                 excludes = listOf("*lambda*", "*\$default(*", "*DefaultConstructorMarker*")
                 limit {
                     counter = "LINE"

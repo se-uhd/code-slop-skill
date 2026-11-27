@@ -1,5 +1,5 @@
-# The rules that detekt applies with type resolution in detektMain and detektTest. Each matches an inspection of Qodana
-# and reports nothing without type resolution (docs/adr/002-static-analysis.md).
+# The rules that detekt applies with type resolution in detektMain and detektTest. Each rule matches an inspection of
+# Qodana and reports nothing without type resolution (docs/adr/002-static-analysis-and-thresholds.md).
 style:
   active: true
   OptionalUnit:

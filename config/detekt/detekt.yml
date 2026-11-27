@@ -1,4 +1,4 @@
-# The rules that differ from the defaults of detekt (docs/adr/002-static-analysis.md).
+# The rules that differ from the defaults of detekt (docs/adr/002-static-analysis-and-thresholds.md).
 style:
   active: true
   UseIfInsteadOfWhen:
