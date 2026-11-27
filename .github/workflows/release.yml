@@ -1,0 +1,51 @@
+# Publishes a release when a tag of the CalVer version is pushed: both jars with their SHA-256 checksums, and the notes
+# of the version from CHANGELOG.md. The tag must equal the version in gradle.properties.
+name: release
+
+on:
+  push:
+    tags: ["20[0-9][0-9]-[0-9][0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and upload its assets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+
+      - name: Check that the tag names the version of the build
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          [ "$version" = "$GITHUB_REF_NAME" ] || { echo "::error::gradle.properties has version $version"; exit 1; }
+
+      - name: Build, test, and check
+        run: gradle build --dependency-verification strict
+
+      - name: Collect the jars and their checksums
+        run: |
+          mkdir dist
+          cp "cli/build/libs/code-slop-cli-$GITHUB_REF_NAME.jar" "models/build/libs/code-slop-models-$GITHUB_REF_NAME.jar" dist/
+          cd dist
+          for jar in *.jar; do sha256sum "$jar" >"$jar.sha256"; done
+          cat ./*.sha256
+
+      - name: Write the notes of the version from the changelog
+        run: |
+          awk -v version="$GITHUB_REF_NAME" '
+            /^## \[/ { inside = index($0, "## [" version "]") == 1; next }
+            inside { print }
+          ' CHANGELOG.md >notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "code-slop $GITHUB_REF_NAME" --notes-file notes.md

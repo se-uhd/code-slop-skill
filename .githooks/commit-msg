@@ -1,0 +1,12 @@
+#!/bin/sh
+# Checks the message of a new commit with code-slop check-commit, built from this checkout. A merge is skipped, as in
+# the check of a revision range. Git runs the hook in the root of the worktree. mise install enables it with
+# `git config core.hooksPath .githooks`.
+git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
+jar() {
+    for candidate in cli/build/libs/code-slop-cli-*.jar; do
+        [ -f "$candidate" ] && echo "$candidate" && return
+    done
+}
+[ -n "$(jar)" ] || mise exec -- gradle -q :cli:jar >&2 || exit 1
+exec java -jar "$(jar)" check-commit --message-file "$1"

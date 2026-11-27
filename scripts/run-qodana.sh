@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs the Qodana scan of .github/workflows/qodana.yml locally with the linter, the profile, and the fail threshold of
+# qodana.yaml, on a copy of the files that Git tracks, and fails as the job does. It needs Docker.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+linter=$(sed -n 's/^linter: *//p' "$root/qodana.yaml")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+git -C "$root" ls-files -z | (cd "$root" && xargs -0 tar -cf -) | tar -xf - -C "$work"
+docker run --rm -v "$work":/data/project -v "$work/.qodana-results":/data/results "$linter" --fail-threshold 0

@@ -1,0 +1,24 @@
+# The configuration of Qodana, which runs the inspections of IntelliJ IDEA without the IDE (ADR 002). CI runs it in
+# .github/workflows/qodana.yml, and scripts/run-qodana.sh runs it locally with Docker. gradle build does not run it.
+version: "1.0"
+
+# The linter of the release of qodana-action that .github/workflows/qodana.yml pins.
+# scripts/check-toolchain-versions.sh fails when the two differ.
+linter: jetbrains/qodana-jvm-community:2026.3
+
+# The profile `recommended` has the inspections of the default profile of IntelliJ IDEA. The negated test scope takes
+# the tests back in, which the profile leaves out.
+profile:
+  name: qodana.recommended
+  inspections:
+    - group: ALL
+      ignore:
+        - "**/build/**"
+        - "!scope#test:*..*"
+    - inspection: RedundantSuppression
+      enabled: true
+
+projectJDK: "25"
+
+# The scan fails at the first problem, and the repository has no baseline.
+failThreshold: 0

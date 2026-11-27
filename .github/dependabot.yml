@@ -1,0 +1,35 @@
+# Dependabot keeps the GitHub Actions and the Gradle dependencies current. It proposes a release only 7 days after it
+# is published (cooldown), because a hijacked release is usually withdrawn within days. Security updates are not
+# delayed. mise.toml is no Dependabot ecosystem, so .github/workflows/mise-outdated.yml checks its pins.
+version: 2
+updates:
+  # Every action is pinned to a full commit SHA with its release in a trailing `# vX.Y.Z` comment, which Dependabot
+  # updates together with the SHA. The Qodana linter of qodana.yaml has to follow qodana-action by hand.
+  - package-ecosystem: github-actions
+    directory: /
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # The version catalog gradle/libs.versions.toml, for the root build and build-logic. detekt and its Kotlin compiler
+  # move together by hand, which scripts/check-toolchain-versions.sh checks.
+  - package-ecosystem: gradle
+    directory: /
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      gradle-minor-and-patch:
+        update-types: ["minor", "patch"]

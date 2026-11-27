@@ -1,0 +1,32 @@
+# Qodana runs the inspections of IntelliJ IDEA with the settings of qodana.yaml on each pull request and on main. It
+# finds problems for which detekt has no rule. scripts/run-qodana.sh runs the same scan locally before a push.
+name: code quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  code-quality:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # post the summary of the scan on a pull request
+      checks: write # publish the problems as annotations
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Qodana Scan
+        uses: JetBrains/qodana-action@aa698739cd4b8204ad53291bea7e16cd75da3c9f # v2026.3.1
+        with:
+          # Scan the whole project on a pull request too, so that a change cannot hide a problem that it causes
+          # elsewhere.
+          pr-mode: false
