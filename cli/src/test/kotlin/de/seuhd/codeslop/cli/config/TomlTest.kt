@@ -3,6 +3,10 @@ package de.seuhd.codeslop.cli.config
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 
 class TomlTest {
     @Test
@@ -49,10 +53,117 @@ class TomlTest {
         assertThat(config.string("i")).isEqualTo("raw\\n")
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("values")
+    fun `reads each kind of value`(
+        text: String,
+        expected: Any?
+    ) {
+        assertThat(Toml.parse("a = $text\n")["a"]).isEqualTo(expected)
+    }
+
+    @Test
+    fun `reads every escape of a basic string`() {
+        val text = """a = "\n\t\r\b\f\"\\\u00E9\U0001F600""""
+
+        assertThat(Toml.parse(text)["a"]).isEqualTo("\n\t\r\b\u000c\"\\é\uD83D\uDE00")
+    }
+
+    @Test
+    fun `trims the first line break of a multi-line string and joins a line that ends with a backslash`() {
+        val text = "a = \"\"\"\r\none \\\n   two\\tthree\"\"\"\nb = '''\nC:\\x\n'''\n"
+
+        assertThat(Toml.parse(text)).isEqualTo(mapOf("a" to "one two\tthree", "b" to "C:\\x\n"))
+    }
+
+    @Test
+    fun `reads quoted keys as one part and dotted keys with blanks as several`() {
+        val text = "\"a.b\" = 1\n'c d' = 2\nx . y = 3\n"
+
+        assertThat(Toml.parse(text)).isEqualTo(mapOf("a.b" to 1L, "c d" to 2L, "x" to mapOf("y" to 3L)))
+    }
+
+    @Test
+    fun `adds keys to a table that a header opened before`() {
+        val text = "[a.b]\nc = 1\n[a]\nd = 2\n"
+
+        assertThat(Toml.parse(text)).isEqualTo(mapOf("a" to mapOf("b" to mapOf("c" to 1L), "d" to 2L)))
+    }
+
+    @Test
+    fun `puts a subtable into the last entry of an array of tables`() {
+        val text = "[[x]]\nn = 1\n[x.y]\nm = 2\n[[x]]\nn = 3\n"
+        val first = mapOf("n" to 1L, "y" to mapOf("m" to 2L))
+
+        assertThat(Toml.parse(text)).isEqualTo(mapOf("x" to listOf(first, mapOf("n" to 3L))))
+    }
+
+    @Test
+    fun `reads lines that end with a carriage return and a line feed`() {
+        assertThat(Toml.parse("a = 1\r\nb = 'x' # c\r\n")).isEqualTo(mapOf("a" to 1L, "b" to "x"))
+    }
+
+    @Test
+    fun `reads an array over several lines with comments and a trailing comma`() {
+        val text = "a = [\n  1, # one\n\n  2, # two\n]\n"
+
+        assertThat(Toml.parse(text)["a"]).isEqualTo(listOf(1L, 2L))
+    }
+
     @Test
     fun `names the line of an error`() {
         assertThatThrownBy { Toml.parse("a = 1\na = 2\n") }
             .isInstanceOf(Toml.TomlException::class.java)
             .hasMessageStartingWith("line 2:")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("errorLines")
+    fun `names the line where the text stops being TOML`(
+        text: String,
+        line: Int
+    ) {
+        assertThatThrownBy { Toml.parse(text) }
+            .isInstanceOf(Toml.TomlException::class.java)
+            .hasMessageStartingWith("line $line:")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+        strings = [
+            "a = \"x", "a = \"x\ny\"", "a = 'x", "a = 'x\ny'", "a = \"\"\"x", "a = \"\\q\"", "a = \"\\uZZZZ\"",
+            "a = x", "a = 1979-05-27", "a = 1\n[a]", "a = [1]\n[a.b]", "[a]\n[[a]]", "a = { b = 1\n}", "[a\n",
+            "[[a]\n", "a 1\n", "a = 1 2\n"
+        ]
+    )
+    fun `rejects text that is no TOML`(text: String) {
+        assertThatThrownBy { Toml.parse(text) }.isInstanceOf(Toml.TomlException::class.java)
+    }
+
+    companion object {
+        @JvmStatic
+        fun values(): List<Arguments> =
+            listOf(
+                Arguments.of("+1", 1L),
+                Arguments.of("-1_024", -1024L),
+                Arguments.of("1e3", 1000.0),
+                Arguments.of("0.5", 0.5),
+                Arguments.of("false", false),
+                Arguments.of("'C:\\x'", "C:\\x"),
+                Arguments.of("[]", emptyList<Any?>()),
+                Arguments.of("[ [1, 2], ['a'] ]", listOf(listOf(1L, 2L), listOf("a"))),
+                Arguments.of("{}", emptyMap<String, Any?>()),
+                Arguments.of("{ a = 1, b.c = 'x' }", mapOf("a" to 1L, "b" to mapOf("c" to "x")))
+            )
+
+        @JvmStatic
+        fun errorLines(): List<Arguments> =
+            listOf(
+                Arguments.of("a = 1\nb = 1 2\n", 2),
+                Arguments.of("\n\n= 1\n", 3),
+                Arguments.of("a = 1\nb = [\n1,\n2 3]\n", 4),
+                Arguments.of("# c\n[a\n", 2),
+                Arguments.of("a = 1\n\nb = \"\\q\"\n", 3)
+            )
     }
 }
