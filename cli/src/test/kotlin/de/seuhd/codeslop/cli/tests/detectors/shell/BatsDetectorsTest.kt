@@ -1,0 +1,109 @@
+package de.seuhd.codeslop.cli.tests.detectors.shell
+
+import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.tests.detectors.Detection
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+class BatsDetectorsTest {
+    @TempDir
+    lateinit var root: Path
+
+    private fun lines(
+        detector: Detector,
+        text: String
+    ) = Detection(root).lines(detector, "deploy.bats", text)
+
+    @Test
+    fun `finds a check before && that does not end the test`() {
+        val text =
+            """
+            setup() {
+                [ -f config ] && echo found
+            }
+            @test "deploy refuses an unsigned tag" {
+                run deploy v1.0.0
+                [ -f refused ] && grep -q refused log
+                [[ -f a && -f b ]]
+                test -f out && echo ok
+                grep -q a log && true
+                (( count > 0 )) && echo yes
+                echo done && true
+                [ -f last ] && echo last
+            }
+            @test "the last check" {
+                [ -f only ] && echo only
+
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6, 8, 9, 10)
+    }
+
+    @Test
+    fun `skips the functions that a test defines`() {
+        val text =
+            """
+            @test "stubs curl" {
+                curl() {
+                    [ -f stub ] && echo stub
+                }
+                function wget {
+                    run stub
+                }
+                run curl
+                [ -f out ] && echo out
+                assert_success
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(9)
+        assertThat(lines(BatsUnreadRun(), text)).isEmpty()
+    }
+
+    @Test
+    fun `finds a run whose status and output the test never reads`() {
+        val text =
+            """
+            @test "backup writes a dump" {
+                run backup
+            }
+            @test "reads the status" {
+                run backup
+                [ "${'$'}status" -eq 0 ]
+            }
+            @test "two runs" {
+                run first
+                run second
+                assert_success
+            }
+            @test "negated run" {
+                run ! backup
+                run -1 backup
+            }
+            @test "reads the lines" {
+                run backup
+                echo "${'$'}{lines[0]}"
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsUnreadRun(), text)).containsExactly(2, 9)
+    }
+
+    @Test
+    fun `finds a fixed sleep only outside a loop`() {
+        val text =
+            """
+            @test "the service starts" {
+                sleep 1
+                while ! ready; do
+                    sleep 0.1
+                done
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsSleep(), text)).containsExactly(2)
+    }
+}
