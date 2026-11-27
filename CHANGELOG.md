@@ -33,6 +33,8 @@ in the README. Every release is also a Git tag.
   manifest, the baseline of `scan-tests`, the files of `check-markdown` and `check-comments`, and the configuration
   file itself, which every command and the hook refuse as a link out of the repository. `vendor` writes through no
   symbolic link, and `check-markdown --fix` writes no file that Git ignores.
+- `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
+  hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the

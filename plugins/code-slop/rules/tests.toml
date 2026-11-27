@@ -250,7 +250,8 @@ references = []
 [[rule]]
 id = "I2"
 title = "The test checks calls, call counts, or call order where the outcome is observable"
-detection = "deterministic"
+detection = "heuristic"
+ratchet = true
 principle = '''The test verifies the number or the order of calls on a double while the outcome is observable.'''
 rationale = '''A refactoring that keeps the behavior, such as a batched call, fails the test.'''
 fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and say so in the escape hatch.'''

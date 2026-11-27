@@ -28,7 +28,7 @@ files instead.
 | I1 | The test spells out a text that the production code spells out as well | heuristic, baseline | all languages |
 | I1b | The test compares incidental prose | heuristic | all languages |
 | I1c | The test compares an error by its text instead of its identity | deterministic | go/testify, go/testing |
-| I2 | The test checks calls, call counts, or call order where the outcome is observable | deterministic | go/testify, kotlin/mockito, kotlin/mockk, typescript/jest, typescript/vitest |
+| I2 | The test checks calls, call counts, or call order where the outcome is observable | heuristic, baseline | go/testify, kotlin/mockito, kotlin/mockk, typescript/jest, typescript/vitest |
 | I3 | The test reaches into internals | deterministic | kotlin/jvm |
 | I4 | The test checks the structure of an output that is no contract | judgment |  |
 | I4b | The test decides on a log level by searching the console text | deterministic | kotlin/spring-boot-test |

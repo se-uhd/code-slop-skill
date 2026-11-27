@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -11,7 +12,8 @@ import java.nio.file.Path
 
 /**
  * Scans test files with the detectors of the profiles that apply to each file, applies the escape hatches and the
- * baseline, and splits the findings into errors and candidates.
+ * baseline, and splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, the findings of
+ * the heuristic rules that it only reports.
  */
 class Scanner(
     private val root: Path,
@@ -22,6 +24,9 @@ class Scanner(
 ) {
     private val testFiles = TestFiles(config)
     private val context = ScanContext(root, config, testFiles, profiles)
+
+    /** `report`: the errors of a heuristic rule, such as I1, are only reported. `ratchet`: they count. */
+    private val heuristics: String = config.string("tests.heuristics") ?: RATCHET
 
     /** The path of the baseline, relative to the root. */
     val baselinePath: String = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
@@ -57,15 +62,22 @@ class Scanner(
             }
             findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
         }
-        val (errors, candidates) = findings.partition { it.severity == Severity.ERROR }
+        if (heuristics != RATCHET && heuristics != REPORT) {
+            failures += "[tests] heuristics = \"$heuristics\" is neither \"$RATCHET\" nor \"$REPORT\"."
+        }
+        val (all, candidates) = findings.partition { it.severity == Severity.ERROR }
+        val (reported, errors) = all.partition { reportsOnly(it.rule) }
         val groups = errors.groupBy { Baseline.Key(it.rule, it.path) }
         val (over, within) = groups.entries.partition { it.value.size > baseline.allowed(it.key) }
         val stale =
             if (paths == null) {
-                baseline.counts.filter { (key, allowed) -> (groups[key]?.size ?: 0) < allowed }.map { (key, allowed) ->
-                    "$baselinePath: allows $allowed of ${key.rule} in ${key.path}, which has " +
-                        "${groups[key]?.size ?: 0}. Run scan-tests --update-baseline."
-                }
+                baseline.counts
+                    .filter { (key, allowed) ->
+                        !reportsOnly(key.rule) && (groups[key]?.size ?: 0) < allowed
+                    }.map { (key, allowed) ->
+                        "$baselinePath: allows $allowed of ${key.rule} in ${key.path}, which has " +
+                            "${groups[key]?.size ?: 0}. Run scan-tests --update-baseline."
+                    }
             } else {
                 emptyList()
             }
@@ -75,9 +87,13 @@ class Scanner(
             within.flatMap { it.value }.sortedWith(order),
             candidates,
             stale,
-            failures
+            failures,
+            reported.sortedWith(order)
         )
     }
+
+    private fun reportsOnly(rule: String): Boolean =
+        heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC
 
     /** The current count of errors per rule and file, before the baseline, for [paths] or the whole repository. */
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
@@ -110,5 +126,9 @@ class Scanner(
     companion object {
         /** The rule ID of a finding about an escape hatch itself. */
         const val ALLOW = "ALLOW"
+
+        /** The values of `[tests] heuristics`. */
+        const val RATCHET = "ratchet"
+        const val REPORT = "report"
     }
 }

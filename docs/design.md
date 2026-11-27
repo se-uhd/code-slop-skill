@@ -226,6 +226,9 @@ the profile applies to the file. The exit codes are those of the checks.
 
 The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and
 `[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1.
+`heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
+fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
+`"ratchet"` counts them as errors.
 
 ## Hook dispatcher
 

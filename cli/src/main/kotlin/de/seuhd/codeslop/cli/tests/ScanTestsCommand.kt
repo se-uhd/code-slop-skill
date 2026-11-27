@@ -63,6 +63,7 @@ class ScanTestsCommand(
         val check = TestScanCheck.toResult(result)
         check.violations.forEach { err.println(it) }
         check.failures.forEach { err.println(it) }
+        check.notes.forEach { out.println(it) }
         if (candidates) result.candidates.forEach { out.println(it) }
         if (result.tolerated.isNotEmpty()) {
             out.println("${result.tolerated.size} errors are tolerated by ${scanner.baselinePath}.")
