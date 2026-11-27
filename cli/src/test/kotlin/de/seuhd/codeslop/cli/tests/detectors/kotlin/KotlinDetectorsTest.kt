@@ -42,6 +42,119 @@ class KotlinDetectorsTest {
     }
 
     @Test
+    fun `skips an assertion builder that a helper returns`() {
+        val text =
+            """
+            private fun assertThatTotal(cart: Cart): AbstractIntegerAssert<*> =
+                assertThat(cart.total())
+
+            private fun assertThatCount(cart: Cart): AbstractIntegerAssert<*> {
+                return assertThat(cart.count())
+            }
+
+            @Test
+            fun `adds the price`() {
+                val assertion = assertThat(cart.total())
+            }
+            """.trimIndent()
+
+        assertThat(lines(AssertjAssertionWithoutCheck(), text)).containsExactly(10)
+    }
+
+    @Test
+    fun `finds an assertion of a literal or of a value with itself`() {
+        val text =
+            """
+            assertThat(true).isTrue()
+            assertThat(total).isEqualTo(total)
+            assertThat(1).isEqualTo(1)
+            assertThat("a").isNotEqualTo("b")
+            assertThat(300).isEqualTo(cart.total())
+            assertThat(cart.total()).isEqualTo(300)
+            assertThat(cart).isSameAs(cart)
+            assertThat(cart).isSameAs(store.cart())
+            """.trimIndent()
+
+        assertThat(lines(AssertjTrivialAssertion(), text)).containsExactly(1, 2, 3, 4, 7)
+    }
+
+    @Test
+    fun `finds a broad expected exception of AssertJ`() {
+        val text =
+            """
+            assertThatThrownBy { service.order(-1) }.isExactlyInstanceOf(Exception::class.java)
+            assertThatThrownBy { service.order(-1) }.isNotInstanceOf(RuntimeException::class.java)
+            assertThatExceptionOfType(RuntimeException::class.java).isThrownBy { service.order(-1) }
+            assertThatExceptionOfType(InvalidQuantityException::class.java).isThrownBy { service.order(-1) }
+            assertThatThrownBy { service.order(-1) }.hasMessage("x").isInstanceOf(InvalidQuantityException::class.java)
+            """.trimIndent()
+
+        assertThat(lines(AssertjBroadException(), text)).containsExactly(1, 3)
+    }
+
+    @Test
+    fun `finds an assertion of JUnit that cannot fail`() {
+        val text =
+            """
+            assertTrue(true)
+            assertFalse(false)
+            assertTrue { total == total }
+            assertFalse(cart.isEmpty())
+            assertSame(cart, cart)
+            assertSame(cart, store.cart())
+            assertEquals(300, cart.total())
+            assertNotNull(cart)
+            """.trimIndent()
+
+        assertThat(lines(Junit5TrivialAssertion(), text)).containsExactly(1, 2, 3, 5)
+    }
+
+    @Test
+    fun `finds a disabled test whose reason has fewer than two words`() {
+        val text =
+            """
+            @Disabled("Fails upstream")
+            @Test
+            fun `rejects a negative price`() {
+            }
+            @Disabled(value = "x")
+            @Test
+            fun `rejects a missing price`() {
+            }
+            @Ignore
+            @Test
+            fun `rejects a zero price`() {
+            }
+            """.trimIndent()
+
+        assertThat(lines(Junit5DisabledWithoutReason(), text)).containsExactly(5, 9)
+    }
+
+    @Test
+    fun `finds call counts and call order of Mockito and MockK`() {
+        val mockito =
+            """
+            val order = inOrder(store, mailer)
+            verify(store, times(2)).save(item)
+            verify(store, times(1)).save(item)
+            verify(store, never()).delete(item)
+            assertThat(mockingDetails(store).invocations).hasSize(2)
+            """.trimIndent()
+        val mockk =
+            """
+            verifyOrder { store.save(item) }
+            verifySequence { store.save(item) }
+            verify(exactly = 2) { store.save(item) }
+            verify(exactly = 1) { store.save(item) }
+            verify { store.save(item) }
+            confirmVerified(store)
+            """.trimIndent()
+
+        assertThat(lines(MockitoInteractions(), mockito)).containsExactly(1, 2, 5)
+        assertThat(lines(MockkInteractions(), mockk)).containsExactly(1, 2, 3)
+    }
+
+    @Test
     fun `finds a test function that returns a value`() {
         val text =
             """
@@ -88,6 +201,19 @@ class KotlinDetectorsTest {
     }
 
     @Test
+    fun `finds a test function that returns a value after other annotations and modifiers`() {
+        val text =
+            """
+            @Test
+            @DisplayName("adds the price")
+            internal fun adds() = assertThat(cart.total()).isEqualTo(300)
+            @Test @Tag("slow") fun waits() = assertThat(cart.await()).isTrue()
+            """.trimIndent()
+
+        assertThat(lines(Junit5TestReturnsValue(), text)).containsExactly(3, 4)
+    }
+
+    @Test
     fun `finds a test that reads the production source text`() {
         val text =
             """
@@ -98,6 +224,17 @@ class KotlinDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(JvmSourceText(), text)).containsExactly(1, 2)
+    }
+
+    @Test
+    fun `joins the path from strings, and skips a path under another directory`() {
+        val text =
+            """
+            File(tempDir, "src/main/kotlin/Cart.kt").writeText("class Cart")
+            val source = Path.of("src", "main", "kotlin", "Cart.kt")
+            """.trimIndent()
+
+        assertThat(lines(JvmSourceText(), text)).containsExactly(2)
     }
 
     @Test
@@ -148,6 +285,91 @@ class KotlinDetectorsTest {
     }
 
     @Test
+    fun `finds a top-level constant of a package with several segments`() {
+        val production = mapOf("src/main/kotlin/Limits.kt" to "package shop.cart\n\nconst val MAX_ITEMS = 5\n")
+        val text = "import shop.cart.MAX_ITEMS\n\nval many = MAX_ITEMS + 1\n"
+
+        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3)
+    }
+
+    @Test
+    fun `skips a constant that the test declares under the name of a production constant`() {
+        val production = mapOf("src/main/kotlin/Limits.kt" to "package shop\n\nconst val MAX_ITEMS = 5\n")
+        val text = "package shop\n\nprivate const val MAX_ITEMS = 3\n\nval many = MAX_ITEMS + 1\n"
+
+        assertThat(lines(JvmConstraintConstant(), text, production)).isEmpty()
+    }
+
+    @Test
+    fun `finds a limit in the scope of with and run, and after another argument`() {
+        val production =
+            mapOf(
+                "src/main/kotlin/Limits.kt" to
+                    "object Bounds {\n    const val MAX_ITEMS = 5\n    const val MIN_ITEMS = 1\n}\n"
+            )
+        val text =
+            """
+            val many = with(Bounds) { MAX_ITEMS + 1 }
+            val few = Bounds.run { MIN_ITEMS }
+            val sizes = listOf(0, Bounds.MAX_ITEMS + 1)
+            val other = cart.run { MAX_ITEMS }
+            """.trimIndent()
+
+        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(1, 2, 3)
+    }
+
+    @Test
+    fun `finds the class of a constant in a companion object with a name`() {
+        val production =
+            mapOf(
+                "src/main/kotlin/Order.kt" to
+                    """
+                    package shop
+
+                    class Order(val items: List<String>) {
+                        companion object Limits {
+                            const val MAX_ITEMS = 50
+                        }
+                    }
+                    """.trimIndent()
+            )
+        val text = "val many = List(Order.MAX_ITEMS + 1) { \"item\" }\n"
+
+        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(1)
+    }
+
+    @Test
+    fun `finds the class of a constant after a lambda parameter and a nested class without a body`() {
+        val production =
+            mapOf(
+                "src/main/kotlin/Handler.kt" to
+                    """
+                    package shop
+
+                    class Handler(val onDone: () -> Unit = {}) {
+                        companion object {
+                            const val MAX_RETRIES = 3
+                        }
+                    }
+                    """.trimIndent(),
+                "src/main/kotlin/Cart.kt" to
+                    """
+                    package shop
+
+                    class Cart(val items: List<String>) {
+                        data class Item(val id: Int)
+                        internal companion object {
+                            const val MIN_ITEMS = 1
+                        }
+                    }
+                    """.trimIndent()
+            )
+        val text = "val retries = Handler.MAX_RETRIES + 1\nval empty = Cart.MIN_ITEMS - 1\n"
+
+        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(1, 2)
+    }
+
+    @Test
     fun `finds no limit without production constants`() {
         assertThat(lines(JvmConstraintConstant(), "val many = Bounds.MAX_ITEMS + 1\n")).isEmpty()
     }
@@ -171,6 +393,37 @@ class KotlinDetectorsTest {
     }
 
     @Test
+    fun `reports a star import of kotlin reflect full, and access that a test opens`() {
+        val text =
+            """
+            import kotlin.reflect.full.*
+
+            val method = Cart::class.java.getMethod("total")
+            method.setAccessible(true)
+            method.setAccessible(false)
+            """.trimIndent()
+
+        assertThat(lines(JvmReflection(), text)).containsExactly(1, 4)
+    }
+
+    @Test
+    fun `finds a delay in runBlocking, and no delay in runTest`() {
+        val text =
+            """
+            @Test
+            fun blocks() = runBlocking {
+                delay(100)
+            }
+            @Test
+            fun `runs on virtual time`() = runTest {
+                delay(100)
+            }
+            """.trimIndent()
+
+        assertThat(lines(JvmSleep(), text)).containsExactly(3)
+    }
+
+    @Test
     fun `skips a call count in a loop, which counts the calls of one item`() {
         val text = "fun checks() {\n    for (item in items) {\n        verify(store, times(1)).save(item)\n    }\n}\n"
 
@@ -188,5 +441,19 @@ class KotlinDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(SpringOutputCapture(), text)).containsExactly(3)
+    }
+
+    @Test
+    fun `finds a test that redirects the console of System`() {
+        val text =
+            """
+            val buffer = ByteArrayOutputStream()
+            System.setOut(PrintStream(buffer))
+            System.setErr(PrintStream(buffer))
+            printer.setOut(PrintStream(buffer))
+            setOut(PrintStream(buffer))
+            """.trimIndent()
+
+        assertThat(lines(SpringOutputCapture(), text)).containsExactly(2, 3)
     }
 }
