@@ -8,8 +8,10 @@ of a model, and ADR 008 records how a repository gets the library.
 
 How the build follows the rules:
 
-- M2: `checkStatecharts` fails when an INVARIANT breaks, and the conformance test runs each `check` of an Alloy model.
-- M4: `checkStatecharts` and `checkClassDiagrams` regenerate each diagram and fail when a committed one differs.
+- M2: `checkStatecharts` fails when an INVARIANT breaks or when a view has a sentence for a rule that the configuration
+  does not check, and `checkClassDiagrams` fails when the Alloy Analyzer finds a counterexample to an assertion.
+- M4: `checkStatecharts` and `checkClassDiagrams` regenerate each diagram and fail when a committed one differs or has
+  no model. Each command owns its directory of diagrams.
 - M5: The view of a chart implements `ChartView`.
 - M7 and M8: The replay test runs `Tlc.check` and replays each step of the `StateGraph`. `nextActions`,
   `functionNames`, and `annotatedActions` read both sides of the mapping.
@@ -27,12 +29,15 @@ How the build follows the rules:
     rules, and `nextActions`, `functionNames`, and `annotatedActions` for the mapping of a replay test.
 - `de.seuhd.codeslop.models.alloy`:
   - `main` (`ClassDiagramKt`) writes or checks the class diagram of each Alloy model in a directory;
-  - `AlloyModel` reads a model with its class sigs, enum sigs, and `bounds`, and runs its commands.
-- `de.seuhd.codeslop.models`: `renderSvg` and `isCurrent`, which render a PlantUML source and compare a committed
-  diagram by the source that its SVG embeds.
+  - `AlloyModel` reads a model with its class sigs, abstract class sigs, enum sigs, and `bounds`, and runs its commands.
+- `de.seuhd.codeslop.models`: `renderSvg`, which fails when PlantUML cannot read a source, `isCurrent`, which compares
+  a committed diagram by the source that its SVG embeds, and `unknownDiagrams`, which finds each diagram without a
+  model.
 
-`tla2tools()` takes the jar from the environment variable `TLA2TOOLS`, or else from `mise where http:tla2tools`, so the
-repository pins TLC in its `mise.toml` with the `http:` backend and a checksum.
+The repository pins TLC in its `mise.toml` with the `http:` backend and a checksum. `tla2tools()` takes the jar from the
+environment variable `TLA2TOOLS`, from the directory where mise installed the version of `http:tla2tools` in the
+nearest `mise.toml`, or from `mise where http:tla2tools`. The second way needs no mise on the `PATH`, so the tasks
+run in a build that IntelliJ starts.
 
 ## Commands and options
 
@@ -50,42 +55,50 @@ class-diagram <write|check> <model directory> <diagram directory> [--write-task=
 
 ## Gradle
 
-The jar has no dependencies, so the repository declares PlantUML and the Alloy Analyzer next to it. In
-`gradle/libs.versions.toml`:
-
-```toml
-[versions]
-code-slop = "2026-11"
-
-[libraries]
-code-slop-models = { module = "de.seuhd.codeslop:code-slop-models", version.ref = "code-slop" }
-```
-
-In `settings.gradle.kts`, next to Maven Central. A repository with optional models declares the repository only when it
-includes the subproject:
+The repository pins the version of code-slop once, as the tool `http:code-slop-cli` of its `mise.toml`
+(`docs/design.md`). `settings.gradle.kts` reads the version from there, declares the library in a version catalog
+`codeSlop`, and declares the Ivy repository next to Maven Central. A repository with optional models does all of this
+only when it includes the subproject, so that a build without the models neither reads the pin nor resolves anything
+from the release:
 
 ```kotlin
-dependencyResolutionManagement {
-    repositories {
-        exclusiveContent {
-            forRepository {
-                ivy {
-                    name = "code-slop releases"
-                    url =
-                        uri(
-                            providers
-                                .gradleProperty("codeSlopReleases")
-                                .getOrElse("https://github.com/se-uhd/code-slop-skill/releases/download")
-                        )
-                    patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
-                    metadataSources { artifact() }
+if (providers.gradleProperty("models").isPresent) {
+    include("models")
+    val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{\s*version\s*=\s*["']([^"']+)["']""")
+    val codeSlopVersion =
+        file("mise.toml").readLines().firstNotNullOfOrNull { pin.find(it)?.groupValues?.get(1) }
+            ?: error("mise.toml pins no version of http:code-slop-cli")
+    dependencyResolutionManagement {
+        repositories {
+            exclusiveContent {
+                forRepository {
+                    ivy {
+                        name = "code-slop releases"
+                        url =
+                            uri(
+                                providers
+                                    .gradleProperty("codeSlopReleases")
+                                    .getOrElse("https://github.com/se-uhd/code-slop-skill/releases/download")
+                            )
+                        patternLayout { artifact("[revision]/[artifact]-[revision](-[classifier]).[ext]") }
+                        metadataSources { artifact() }
+                    }
                 }
+                filter { includeGroup("de.seuhd.codeslop") }
             }
-            filter { includeGroup("de.seuhd.codeslop") }
+        }
+        versionCatalogs {
+            create("codeSlop") {
+                library("models", "de.seuhd.codeslop", "code-slop-models").version(codeSlopVersion)
+            }
         }
     }
 }
 ```
+
+The pattern takes the classifier, so that a request of IntelliJ for the sources jar asks for
+`code-slop-models-<version>-sources.jar`, which the release does not have, instead of getting the jar under the name of
+the sources jar, which fails the dependency verification.
 
 `gradle/verification-metadata.xml` holds the SHA-256 checksum of the jar. A repository that verifies every dependency
 adds a `component` for `de.seuhd.codeslop:code-slop-models`. A repository without dependency verification trusts every
@@ -106,7 +119,7 @@ runs the one of the library:
 
 ```kotlin
 dependencies {
-    implementation(libs.code.slop.models)
+    implementation(codeSlop.models)
     implementation(libs.plantuml.mit)
     implementation(libs.alloy)
 }

@@ -76,10 +76,10 @@ of the release and its checksum, as `README.md` shows. Everything else reads the
   `PATH`. Dependency verification checks the checksum of the library in `gradle/verification-metadata.xml`.
 
 ```kotlin
+val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{\s*version\s*=\s*["']([^"']+)["']""")
 val codeSlopVersion =
-    file("mise.toml").readLines().firstNotNullOfOrNull {
-        Regex("""^"http:code-slop-cli" = \{ version = "([^"]+)"""").find(it)?.groupValues?.get(1)
-    } ?: error("mise.toml pins no version of http:code-slop-cli")
+    file("mise.toml").readLines().firstNotNullOfOrNull { pin.find(it)?.groupValues?.get(1) }
+        ?: error("mise.toml pins no version of http:code-slop-cli")
 
 dependencyResolutionManagement {
     repositories {
@@ -87,7 +87,7 @@ dependencyResolutionManagement {
             forRepository {
                 ivy {
                     url = uri("https://github.com/se-uhd/code-slop-skill/releases/download")
-                    patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
+                    patternLayout { artifact("[revision]/[artifact]-[revision](-[classifier]).[ext]") }
                     metadataSources { artifact() }
                 }
             }
@@ -104,11 +104,16 @@ dependencyResolutionManagement {
 ```
 
 A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
-subproject depends on `codeSlop.models`. A consumer with a local Ivy repository of the same layout resolved the jar
-this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for.
-`gradle localRelease` writes such a repository with the three jars to `build/release`, which a consumer passes as
-`-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
-jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
+subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML. A repository
+that needs only the library and makes the models optional reads the pin only when it includes the subproject, as
+`models/README.md` shows, so that a build without the models does not depend on the spelling of the pin. The classifier
+in the pattern of the Ivy repository makes a request of IntelliJ for a sources jar ask for a file that the release does
+not have, instead of returning the jar under the name of the sources jar, which fails the dependency verification. A
+consumer with a local Ivy repository of the same layout resolved the jar this way on 2026-11-27, and mise installed it
+as `code-slop-cli-<version>.jar`, the name that the launcher looks for. `gradle localRelease` writes such a repository
+with the three jars to `build/release`, which a consumer passes as `-PcodeSlopReleases=file://...`. The redirect of the
+download URL of GitHub is untested until the first release. The jars are reproducible, so a build of the commit of a
+release has the checksum of the release asset.
 
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
