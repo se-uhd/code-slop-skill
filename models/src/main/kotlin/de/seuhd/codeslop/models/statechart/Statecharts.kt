@@ -4,6 +4,8 @@ import de.seuhd.codeslop.models.Arguments
 import de.seuhd.codeslop.models.renderSvg
 import de.seuhd.codeslop.models.writeOrCompare
 import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readLines
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.system.exitProcess
@@ -100,11 +102,18 @@ fun javaCommand(): String =
         .orElse("java")
 
 /**
- * Returns the path of tla2tools.jar: the environment variable `TLA2TOOLS`, or else the jar that mise installed for the
- * tool `http:tla2tools` of mise.toml.
+ * Returns the path of tla2tools.jar: the environment variable `TLA2TOOLS`, the jar that mise installed for the version
+ * of `http:tla2tools` in the nearest mise.toml, or the jar of `mise where http:tla2tools`. The second needs no mise on
+ * the `PATH`, as in a build that an IDE starts.
  */
 fun tla2tools(): Path {
-    System.getenv("TLA2TOOLS")?.let { return Path.of(it) }
+    val environment = System.getenv()
+    return environment["TLA2TOOLS"]?.let { Path.of(it) }
+        ?: installedTla2tools(environment, Path.of("").toAbsolutePath())
+        ?: miseWhereTla2tools()
+}
+
+private fun miseWhereTla2tools(): Path {
     val help = "Run `mise install` in the repository, or set TLA2TOOLS to the path of tla2tools.jar."
     val command = ProcessBuilder("mise", "where", "http:tla2tools").redirectError(ProcessBuilder.Redirect.INHERIT)
     val failure = "Cannot run mise to find tla2tools.jar."
@@ -117,4 +126,35 @@ fun tla2tools(): Path {
             ?.trim()
     check(process.waitFor() == 0) { "Cannot find tla2tools.jar. $help" }
     return Path.of(checkNotNull(directory) { "mise printed no directory for tla2tools.jar. $help" }, "tla2tools.jar")
+}
+
+private val MISE_FILES = listOf("mise.toml", ".mise.toml")
+
+private val TLA2TOOLS_PIN = Regex("""^\s*["']http:tla2tools["']\s*=\s*(?:\{.*?\bversion\s*=\s*)?["']([^"']+)["']""")
+
+private fun installedTla2tools(
+    environment: Map<String, String>,
+    directory: Path
+): Path? {
+    val version =
+        generateSequence(directory) { it.parent }
+            .flatMap { dir -> MISE_FILES.asSequence().map { dir.resolve(it) } }
+            .filter { it.isRegularFile() }
+            .firstNotNullOfOrNull { file -> file.readLines().firstNotNullOfOrNull { TLA2TOOLS_PIN.find(it) } }
+            ?.groupValues
+            ?.get(1) ?: return null
+    return miseDataDirectories(environment)
+        .map { it.resolve("installs/http-tla2tools/$version/tla2tools.jar") }
+        .firstOrNull { it.isRegularFile() }
+}
+
+// External: https://mise.jdx.dev/directories.html The data directory of mise, which holds the installed tools.
+private fun miseDataDirectories(environment: Map<String, String>): List<Path> {
+    val home = environment["HOME"] ?: System.getProperty("user.home")
+    return listOfNotNull(
+        environment["MISE_DATA_DIR"]?.let { Path.of(it) },
+        environment["XDG_DATA_HOME"]?.let { Path.of(it, "mise") },
+        environment["LOCALAPPDATA"]?.let { Path.of(it, "mise") },
+        Path.of(home, ".local", "share", "mise")
+    )
 }
