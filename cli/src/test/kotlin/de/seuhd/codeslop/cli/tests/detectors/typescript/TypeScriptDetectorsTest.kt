@@ -73,6 +73,65 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
+    fun `finds an assertion in a callback of forEach, in each form of a function`() {
+        val text =
+            """
+            test('loads', async () => {
+              items.forEach(item => expect(load(item)).resolves.toBe(1))
+              items.forEach((item) => expect(load(item)).resolves.toBe(1))
+              items.forEach(async function (item) {
+                await expect(load(item)).resolves.toBe(1)
+              })
+              items.forEach(async function check(item) {
+                await expect(load(item)).resolves.toBe(1)
+              })
+              for (const item of items) {
+                await expect(load(item)).resolves.toBe(1)
+              }
+            })
+            """.trimIndent()
+
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(2, 3, 5, 8)
+    }
+
+    @Test
+    fun `finds the assertions in a Promise all that nobody awaits`() {
+        val text =
+            """
+            test('loads', async () => {
+              Promise.all([
+                expect(load(1)).resolves.toBe(1),
+                expect(load(2)).resolves.toBe(2),
+              ])
+              await Promise.all([
+                expect(load(1)).resolves.toBe(1),
+                expect(load(2)).resolves.toBe(2),
+              ])
+            })
+            """.trimIndent()
+
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(3, 4)
+    }
+
+    @Test
+    fun `follows a statement over line breaks, but not into the statement before`() {
+        val text =
+            """
+            test('loads', () => {
+              return ready
+                ? expect(load()).resolves.toBe(1)
+                : expect(load()).rejects.toThrow('closed')
+            })
+            test('saves', async () => {
+              await save(load())
+              expect(load()).resolves.toBe(1)
+            })
+            """.trimIndent()
+
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(8)
+    }
+
+    @Test
     fun `finds an assertion of node test that passes for any error`() {
         val text =
             """
