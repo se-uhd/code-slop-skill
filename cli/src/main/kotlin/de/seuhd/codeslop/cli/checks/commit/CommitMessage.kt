@@ -100,14 +100,10 @@ class CommitMessage(
         text: String,
         fromFile: Boolean
     ): List<String> {
-        val raw = text.split('\n').let { if (it.last().isEmpty()) it.dropLast(1) else it }
-        val kept =
-            if (fromFile) {
-                raw.map { it.removeSuffix("\r") }.takeWhile { !SCISSORS.matches(it) }.filterNot { it.startsWith("#") }
-            } else {
-                raw.map { it.removeSuffix("\r") }
-            }
-        val trimmed = kept.map { it.trimEnd(*SPACE) }
+        val raw = text.split('\n').let { if (it.last().isEmpty()) it.dropLast(1) else it }.map { it.removeSuffix("\r") }
+        val cut = if (fromFile && format.cleanup.scissors) raw.takeWhile { !SCISSORS.matches(it) } else raw
+        val kept = if (fromFile || format.cleanup.commentLinesAlways) cut.filterNot { it.startsWith("#") } else cut
+        val trimmed = if (format.cleanup.trimTrailingWhitespace) kept.map { it.trimEnd(*SPACE) } else kept
         val collapsed =
             if (format.collapseBlankLines) {
                 trimmed.filterIndexed { index, line ->

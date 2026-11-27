@@ -63,9 +63,11 @@ class AdrStructure(
         val violations = mutableListOf<String>()
         val status = firstParagraph(prose, "### Status")
         if (status == null || !isValidStatus(status, allAdrPaths)) {
-            violations += "the status is one of ${statuses.joinToString("/")} from ${settings.template}, and " +
-                "$SUPERSEDED_STATUS takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', $AMENDED_BY " +
-                "[ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it. Each link names an existing ADR."
+            violations +=
+                settings.statusMessage
+                    ?: "the status is one of ${statuses.joinToString("/")} from ${settings.template}, and " +
+                    "$SUPERSEDED_STATUS takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', $AMENDED_BY " +
+                    "[ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it. Each link names an existing ADR."
         }
         if (firstLine(prose, "### Date")?.let(::isDate) != true) violations += "the date is YYYY-MM-DD."
         if (body(prose, "### Involved").none(::isBullet)) violations += "Involved lists a person."
@@ -87,7 +89,7 @@ class AdrStructure(
         return violations
     }
 
-    private fun isBullet(line: String): Boolean = line.startsWith("- ") || line.startsWith("* ")
+    private fun isBullet(line: String): Boolean = settings.bullets.any { line.startsWith(it) }
 
     private fun isValidStatus(
         status: String,

@@ -102,7 +102,8 @@ class MarkdownLimits(
         fun parse(
             text: String,
             name: String,
-            maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE
+            maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE,
+            compatibility: Compatibility = Compatibility()
         ): MarkdownLimits {
             val root = Yaml().load<Map<String, Any?>>(text)
             val entries =
@@ -113,8 +114,17 @@ class MarkdownLimits(
                         maxLines = it["maxLines"] as Int?,
                         maxSectionLines = it["maxSectionLines"] as Int?,
                         includeUnscopedRules = it["includeUnscopedRules"] as Boolean? ?: false,
-                        changelog = changelog(it["changelog"], it["maxBulletLines"] as Int?),
-                        adr = (it["adr"] as Map<String, Any?>?)?.let(::adr),
+                        changelog =
+                            changelog(it["changelog"], it["maxBulletLines"] as Int?)?.copy(
+                                blankLineEndsBullet = compatibility.blankLineEndsBullet
+                            ),
+                        adr =
+                            (it["adr"] as Map<String, Any?>?)?.let(::adr)?.let { adr ->
+                                adr.copy(
+                                    bullets = compatibility.adrBullets ?: adr.bullets,
+                                    statusMessage = compatibility.adrStatusMessage
+                                )
+                            },
                         source = it["source"] as String? ?: error("An entry of $name has no source.")
                     )
                 }
@@ -152,3 +162,13 @@ class MarkdownLimits(
             )
     }
 }
+
+/**
+ * The settings of `[markdown]` that keep the behavior of a repository whose old check differed from the defaults: a
+ * blank line that ends a bullet of the changelog, the bullet markers of an ADR, and the message of an invalid status.
+ */
+data class Compatibility(
+    val blankLineEndsBullet: Boolean = false,
+    val adrBullets: List<String>? = null,
+    val adrStatusMessage: String? = null
+)

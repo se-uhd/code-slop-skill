@@ -32,6 +32,22 @@ class CommitMessageTest {
     }
 
     @Test
+    fun `the old rules of coffee-kitty drop hash lines everywhere and keep trailing whitespace and the scissors`() {
+        val old =
+            CommitMessage(
+                CommitFormat(
+                    cleanup = Cleanup(commentLinesAlways = true, scissors = false, trimTrailingWhitespace = false)
+                )
+            )
+        val hash = "docs: fix a typo\n\n- Correct the name.\n# a comment line\n"
+        val spaces = "docs: fix a typo\n\n- Correct the name.${" ".repeat(70)}\n"
+
+        assertThat(old.check(hash, fromFile = false)).isEmpty()
+        assertThat(old.check(spaces, fromFile = true)).hasSize(1)
+        assertThat(checker.check(spaces, fromFile = true)).isEmpty()
+    }
+
+    @Test
     fun `a range keeps a line that starts with a hash, which a message file drops`() {
         val message = "docs: fix a typo\n\n- Correct the name.\n# not a comment in a commit\n"
 

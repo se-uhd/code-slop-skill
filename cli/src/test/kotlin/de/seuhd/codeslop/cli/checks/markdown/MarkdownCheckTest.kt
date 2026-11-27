@@ -63,6 +63,26 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `the tree of files also reads an ignored file, as the old check of coffee-kitty did`() {
+        val repository =
+            repository(
+                """
+                lineLength: 20
+                files:
+                  - path: listed.md
+                    source: "test"
+                """
+            )
+        repository.write("listed.md", "short\n")
+        repository.write(".gitignore", "report.md\n")
+        Files.writeString(repository.root.resolve("report.md"), "an ignored report\n")
+
+        val result = check(repository, "[markdown]\nfiles = \"tree\"\n")
+
+        assertThat(result.violations.map { it.path }).containsExactly("report.md")
+    }
+
+    @Test
     fun `the file of an entry with includeUnscopedRules counts the rule files without paths`() {
         val repository =
             repository(

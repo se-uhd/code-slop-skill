@@ -34,7 +34,9 @@ data class MarkdownEntry(
  */
 data class ChangelogSettings(
     val maxBulletLines: Int,
-    val lastReleaseBeforeCap: String?
+    val lastReleaseBeforeCap: String?,
+    /** Whether a blank line ends a bullet, so that an indented line after it is no continuation. */
+    val blankLineEndsBullet: Boolean = false
 )
 
 /**
@@ -46,5 +48,9 @@ data class AdrSettings(
     val template: String,
     val minOptions: Int,
     val maxOptions: Int?,
-    val maxSectionLines: Map<String, Int>
+    val maxSectionLines: Map<String, Int>,
+    /** The markers of a bullet of Involved and Considered Options. */
+    val bullets: List<String> = listOf("- ", "* "),
+    /** The message of an invalid status, or null for the default. */
+    val statusMessage: String? = null
 )

@@ -5,11 +5,13 @@ import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.checks.markdown.Compatibility
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLimits
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndex
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndexSettings
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -49,13 +51,20 @@ class MarkdownCheck : Check {
             MarkdownLimits.parse(
                 limitsFile.readText(),
                 limitsPath,
-                config.string("max-lines-advice") ?: MarkdownLimits.DEFAULT_MAX_LINES_ADVICE
+                config.string("max-lines-advice") ?: MarkdownLimits.DEFAULT_MAX_LINES_ADVICE,
+                Compatibility(
+                    blankLineEndsBullet = config.bool("changelog-blank-line-ends-bullet") ?: false,
+                    adrBullets = config.strings("adr-bullets"),
+                    adrStatusMessage = config.string("adr-status-message")
+                )
             )
         val ruleIndex = RuleIndexSettings.from(config)
         val stale = ruleIndex?.let { checkRuleIndex(request.root, it, limits.lineLength, request.fix) }.orEmpty()
         val files =
             markdownFiles(
-                request.root
+                request.root,
+                config.string("files") == "tree",
+                config.strings("tree-exclude") ?: TREE_EXCLUDE
             ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
         val violations = limits.check(files) + stale
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
@@ -134,16 +143,39 @@ class MarkdownCheck : Check {
         path: Path
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
-    /** The Markdown files that Git tracks or would track, so that ignored files such as reports stay out. */
-    private fun markdownFiles(root: Path): List<String> {
-        val listed = Git.run(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md")
+    /**
+     * The Markdown files that Git tracks or would track, so that ignored files such as reports stay out, or with [tree]
+     * every Markdown file of the worktree outside the globs [treeExclude], as the old check of coffee-kitty read them.
+     */
+    private fun markdownFiles(
+        root: Path,
+        tree: Boolean,
+        treeExclude: List<String>
+    ): List<String> {
+        val listed =
+            if (tree) {
+                null
+            } else {
+                Git.run(
+                    root,
+                    "ls-files",
+                    "-z",
+                    "--cached",
+                    "--others",
+                    "--exclude-standard",
+                    "--",
+                    "*.md"
+                )
+            }
+        val excluded = (if (tree) treeExclude else OUTSIDE).map(::Glob)
         val paths =
             listed?.split('\u0000')?.filter { it.isNotEmpty() }?.distinct()
                 ?: Files.walk(root).use { walk ->
                     walk
                         .filter { it.isRegularFile() && it.name.endsWith(".md") }
                         .map { root.relativize(it).invariantSeparatorsPathString }
-                        .filter { path -> path.split('/').none { it in OUTSIDE } }
+                        .filter { path -> excluded.none { it.matches(path) } }
+                        .sorted()
                         .toList()
                 }
         return paths.filter { root.resolve(it).isRegularFile() }
@@ -151,6 +183,8 @@ class MarkdownCheck : Check {
 
     private companion object {
         const val DEFAULT_LIMITS = "config/markdown/limits.yml"
-        val OUTSIDE = setOf(".git", "build", ".gradle", "node_modules")
+        val OUTSIDE = listOf(".git/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
+        val TREE_EXCLUDE =
+            listOf("**/build/**", "**/.gradle/**", ".git/**", ".claude/worktrees/**", "**/node_modules/**", ".idea/**")
     }
 }

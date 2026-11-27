@@ -21,9 +21,14 @@ and without the table it uses the defaults below. The general rules are in `plug
 | `trailer-pattern` | `^[A-Za-z][A-Za-z0-9-]*: .+` | the pattern of a trailer line |
 | `trailers-after-subject` | `false` | whether the paragraph right after the subject can be the trailers |
 | `advice`, `example` | none | the lines after the violations, such as the record that describes the format |
+| `comment-lines` | `message-file` | `always` drops `#` lines from a stored message as well |
+| `scissors` | `true` | whether a message file ends at the scissors line |
+| `trim-trailing-whitespace` | `true` | whether a line loses its trailing whitespace before the checks |
 
 A message file loses its comment lines, the diff below the scissors line, and its trailing whitespace before the check,
-as Git does. A range keeps every line of a stored message.
+as Git does. A range keeps every line of a stored message. The keys `comment-lines`, `scissors`, and
+`trim-trailing-whitespace` restore the old rules of coffee-kitty, which the parity runs compared with 0
+differences over 683 messages and 120 commits.
 
 ## `[markdown]`
 
@@ -31,12 +36,18 @@ as Git does. A range keeps every line of a stored message.
 | --- | --- | --- |
 | `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, there is nothing to check |
 | `max-lines-advice` | move text verbatim | the advice after the message of a file with too many lines |
+| `files` | `git` | `tree` reads every Markdown file of the worktree, also an ignored one, outside `tree-exclude` |
+| `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |
+| `changelog-blank-line-ends-bullet` | `false` | whether a blank line ends a bullet of the changelog |
+| `adr-bullets` | `- `, `* ` | the markers of a bullet of Involved and Considered Options |
+| `adr-status-message` | the generic message | the message of an invalid status of an ADR |
 
 The limits file has `lineLength` and a list `files` of entries with `path` or `glob`, `maxLines`, `maxSectionLines`,
 `includeUnscopedRules`, `changelog`, `adr`, and `source`, the first matching entry applying to a file. `changelog` is
 `true` with `maxBulletLines`, or a map with `maxBulletLines` and `lastReleaseBeforeCap`. `adr` has `template`,
 `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files that Git tracks or
-would track.
+would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and `adr-status-message` restore the
+old check of coffee-kitty, which gave the same 26 violations on a mutated tree.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
 `AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact` or `aligned`), `blank-lines`, and `command`

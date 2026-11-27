@@ -23,8 +23,9 @@ class ChangelogStructure(
         lines
             .withIndex()
             .drop(1)
-            .filterNot { (_, line) -> line.isBlank() || MarkdownLines.LINK_TARGET.matches(line) }
-            .forEach { (index, line) -> scan.read(index, line) }
+            .filterNot { (_, line) ->
+                (line.isBlank() && !settings.blankLineEndsBullet) || MarkdownLines.LINK_TARGET.matches(line)
+            }.forEach { (index, line) -> scan.read(index, line) }
         scan.endSection(lines.size)
         return scan.violations
     }
@@ -55,6 +56,7 @@ class ChangelogStructure(
             line: String
         ) {
             when {
+                line.isBlank() && settings.blankLineEndsBullet -> bulletStart = -1
                 line.startsWith("## ") -> readVersion(index, line)
                 line.startsWith("### ") -> readSection(index, line)
                 versions.isNotEmpty() && (section >= 0 || capped()) -> readEntry(index, line)

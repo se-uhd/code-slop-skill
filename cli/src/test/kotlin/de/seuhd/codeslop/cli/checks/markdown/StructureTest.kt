@@ -24,6 +24,20 @@ class StructureTest {
     }
 
     @Test
+    fun `a blank line ends a bullet when the repository keeps that rule`() {
+        val violations =
+            ChangelogStructure(ChangelogSettings(2, null, blankLineEndsBullet = true), "test")
+                .check(
+                    "CHANGELOG.md",
+                    listOf("# Changelog", "", "## [Unreleased]", "", "### Added", "", "- four", "", "  five")
+                ).map { it.toString() }
+
+        assertThat(violations).containsExactly(
+            "CHANGELOG.md:9: a section holds only bullets ('- ') and their continuation lines (two spaces)."
+        )
+    }
+
+    @Test
     fun `sections out of the order of Keep a Changelog fail, and the message names the latest section in order`() {
         val violations = changelog("## [Unreleased]", "", "### Fixed", "", "- a", "", "### Added", "", "### Security")
 

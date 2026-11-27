@@ -32,7 +32,8 @@ data class CommitFormat(
     val collapseBlankLines: Boolean = false,
     val utf16: Boolean = false,
     val trailer: Regex = Regex("^[A-Za-z][A-Za-z0-9-]*: .+", RegexOption.DOT_MATCHES_ALL),
-    val trailersAfterSubject: Boolean = false
+    val trailersAfterSubject: Boolean = false,
+    val cleanup: Cleanup = Cleanup()
 ) {
     private val scope = scopes?.joinToString("|", "(", ")") { Regex.escape(it) } ?: "[a-z0-9-]+"
 
@@ -73,7 +74,8 @@ data class CommitFormat(
                 collapseBlankLines = config.bool("collapse-blank-lines") ?: false,
                 utf16 = config.string("count") == "utf16",
                 trailer = config.string("trailer-pattern")?.let(::Regex) ?: defaults.trailer,
-                trailersAfterSubject = config.bool("trailers-after-subject") ?: false
+                trailersAfterSubject = config.bool("trailers-after-subject") ?: false,
+                cleanup = Cleanup.from(config)
             )
         }
 
@@ -85,5 +87,28 @@ data class CommitFormat(
             }
 
         private fun glob(pattern: String): Regex = Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) })
+    }
+}
+
+/**
+ * How a message is cleaned up before the checks.
+ *
+ * @property commentLinesAlways whether `#` lines leave every message (`comment-lines = "always"`) or a message file
+ * @property scissors whether a message file ends at the scissors line of `git commit --verbose`
+ * @property trimTrailingWhitespace whether a line loses its trailing whitespace, as Git stores a message
+ */
+data class Cleanup(
+    val commentLinesAlways: Boolean = false,
+    val scissors: Boolean = true,
+    val trimTrailingWhitespace: Boolean = true
+) {
+    companion object {
+        /** Reads the keys `comment-lines`, `scissors`, and `trim-trailing-whitespace` of `[commit]`. */
+        fun from(config: Config): Cleanup =
+            Cleanup(
+                commentLinesAlways = config.string("comment-lines") == "always",
+                scissors = config.bool("scissors") ?: true,
+                trimTrailingWhitespace = config.bool("trim-trailing-whitespace") ?: true
+            )
     }
 }
