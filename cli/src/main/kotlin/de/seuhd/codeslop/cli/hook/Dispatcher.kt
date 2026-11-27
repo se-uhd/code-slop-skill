@@ -32,9 +32,13 @@ class Dispatcher(
             else -> postToolUse(event)
         }
 
-    /** The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved. */
+    /**
+     * The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved, and
+     * deletes the records of sessions that ended long ago.
+     */
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
+            Session.prune(Session.stateDir(worktrees.commonDir(root)))
             worktrees.session(root, event.sessionId).update { it.copy(heads = Git.worktreeHeads(root)) }
         }
         return HookOutput(CheckResult.EXIT_CLEAN)

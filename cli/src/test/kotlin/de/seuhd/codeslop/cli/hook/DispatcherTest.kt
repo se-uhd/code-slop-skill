@@ -10,6 +10,9 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.time.Duration
+import java.time.Instant
 
 class DispatcherTest {
     @TempDir
@@ -146,6 +149,19 @@ class DispatcherTest {
 
         assertThat(specific["hookEventName"]).isEqualTo("PostToolUseFailure")
         assertThat(specific["additionalContext"].toString()).contains("core.hooksPath")
+    }
+
+    @Test
+    fun `deletes the records of sessions that ended a month ago at the start of a turn`() {
+        val state = Files.createDirectories(repository.root.resolve(".git/code-slop"))
+        val old = listOf("session-old.json", "stop-old").map { Files.writeString(state.resolve(it), "{}") }
+        old.forEach { Files.setLastModifiedTime(it, FileTime.from(Instant.now().minus(Duration.ofDays(DAYS)))) }
+        val recent = Files.writeString(state.resolve("session-recent.json"), "{}")
+
+        dispatcher.handle(Events.parse("claude", "user-prompt-submit", repository.root))
+
+        assertThat(old).allMatch { Files.notExists(it) }
+        assertThat(recent).exists()
     }
 
     @ParameterizedTest
@@ -336,5 +352,9 @@ class DispatcherTest {
         assertThat(
             dispatcher.handle(Events.parse("codex", "post-tool-use-bash", repository.root, command = "git commit"))
         ).isEqualTo(HookOutput(0))
+    }
+
+    private companion object {
+        const val DAYS = 31L
     }
 }

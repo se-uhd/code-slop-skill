@@ -45,7 +45,8 @@ of the user and of other sessions.
 * At the end of a turn, the hook scans the touched files that still exist, belong to a worktree of the project, are
   test files by the configuration of their worktree, and are not ignored by Git, whether committed or not.
 * When the Stop guard lets the turn end, the hook forgets the touched files. When it blocks, the record stays, and the
-  edits of the continued turn add to it.
+  edits of the continued turn add to it. At the start of a turn, the hook deletes the records and the states of the
+  Stop guard that nobody changed for 30 days.
 * The directory of the turn (`cwd`) chooses only the configuration and the state. When `cwd` is outside the project,
   the project at `--root` holds them.
 

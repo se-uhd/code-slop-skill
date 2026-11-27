@@ -6,6 +6,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.time.Duration
+import java.time.Instant
 
 /**
  * What the hook keeps about one session in the state directory of a repository: the files that the edit tools of the
@@ -62,10 +64,32 @@ class Session(
         /** The directory of the records and of the state of the Stop guard, shared by the worktrees of a repository. */
         fun stateDir(commonDir: Path): Path = commonDir.resolve("code-slop")
 
+        /** Deletes the records and the states of the Stop guard in [dir] that nobody changed for [age]. */
+        fun prune(
+            dir: Path,
+            age: Duration = MAX_AGE
+        ) {
+            if (!Files.isDirectory(dir)) return
+            val oldest = Instant.now().minus(age)
+            Files.list(dir).use { files ->
+                files
+                    .filter {
+                        it.fileName.toString().let { name ->
+                            name.startsWith("session-") ||
+                                name.startsWith("stop-")
+                        }
+                    }.filter {
+                        runCatching { Files.getLastModifiedTime(it).toInstant() < oldest }
+                            .getOrDefault(false)
+                    }.forEach { runCatching { Files.deleteIfExists(it) } }
+            }
+        }
+
         /** The session ID [sessionId] reduced to characters that are safe in a file name, or `default`. */
         fun name(sessionId: String?): String =
             sessionId?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(MAX_SESSION_LENGTH) ?: "default"
 
         private const val MAX_SESSION_LENGTH = 80
+        private val MAX_AGE: Duration = Duration.ofDays(30)
     }
 }
