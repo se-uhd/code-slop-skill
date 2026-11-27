@@ -1,0 +1,12 @@
+{
+  "name": "code-slop",
+  "version": "2026-11",
+  "description": "Review tests for tautologies, coupling to implementation details, and flakiness. A deterministic scanner checks Kotlin, Go, TypeScript, Swift, and shell tests, and the hooks give its findings back to the agent after each edit and before the end of a turn.",
+  "homepage": "https://github.com/se-uhd/code-slop-skill",
+  "repository": "https://github.com/se-uhd/code-slop-skill",
+  "license": "MIT",
+  "author": {
+    "name": "Software Engineering Group, Heidelberg University",
+    "url": "https://github.com/se-uhd"
+  }
+}

@@ -1,0 +1,7 @@
+[tools]
+java = 'temurin-25'
+gradle = '9.9'
+
+[hooks]
+# Enables the Git hooks of .githooks/, such as the check of a commit message, in every clone.
+postinstall = "git config core.hooksPath .githooks"

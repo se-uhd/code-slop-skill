@@ -1,0 +1,18 @@
+{
+  "name": "code-slop",
+  "description": "Agent Skills and hooks that catch tests which cannot fail, tests coupled to implementation details, and further test smells, with a deterministic scanner, review skills for a repository and a diff, and one hook dispatcher for Claude Code, Codex, and pi.",
+  "owner": {
+    "name": "Software Engineering Group, Heidelberg University",
+    "url": "https://github.com/se-uhd"
+  },
+  "plugins": [
+    {
+      "name": "code-slop",
+      "source": "./plugins/code-slop",
+      "description": "Review tests for tautologies, coupling to implementation details, and flakiness. A deterministic scanner checks Kotlin, Go, TypeScript, Swift, and shell tests, and the hooks give its findings back to the agent after each edit and before the end of a turn.",
+      "version": "2026-11",
+      "homepage": "https://github.com/se-uhd/code-slop-skill",
+      "license": "MIT"
+    }
+  ]
+}

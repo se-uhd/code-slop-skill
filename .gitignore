@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Editor and IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# Local Claude Code state, such as settings.local.json and worktrees/. The project settings, which run the hooks, are
+# committed.
+.claude/*
+!.claude/settings.json
+
+# Reports of the review skills
+code-slop-report.md
