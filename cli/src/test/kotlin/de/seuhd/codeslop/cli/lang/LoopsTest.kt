@@ -1,7 +1,10 @@
 package de.seuhd.codeslop.cli.lang
 
+import de.seuhd.codeslop.cli.lang.go.GoLanguage
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
+import de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
+import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -10,7 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource
 
 class LoopsTest {
     @ParameterizedTest(name = "{1}")
-    @MethodSource("loops")
+    @MethodSource("kotlinAndSwift", "typescript", "go", "shell")
     fun `finds whether the call to here lies in the body of a loop that waits for a condition`(
         language: LanguageAdapter,
         text: String,
@@ -26,15 +29,26 @@ class LoopsTest {
         val text = "while (a) {\n}\nafter()"
         val file = SourceFile("a", KotlinLanguage(), text)
 
+        assertThat(file.loops.polling(text.indexOf("while"))).isTrue()
         assertThat(file.loops.polling(text.indexOf('{'))).isTrue()
         assertThat(file.loops.polling(text.indexOf("after"))).isFalse()
     }
 
+    @Test
+    fun `counts the last token of a file as part of its loop, and an offset past the end as outside`() {
+        val text = "while (a) {\n    wait()\n}"
+        val file = SourceFile("a", KotlinLanguage(), text)
+
+        assertThat(file.loops.polling(text.lastIndexOf('}'))).isTrue()
+        assertThat(file.loops.polling(text.length)).isFalse()
+        assertThat(SourceFile("a", KotlinLanguage(), "").loops.polling(0)).isFalse()
+    }
+
     companion object {
         @JvmStatic
-        fun loops(): List<Arguments> {
+        fun kotlinAndSwift(): List<Arguments> {
             val kotlin = KotlinLanguage()
-            val shell = ShellLanguage()
+            val swift = SwiftLanguage()
             return listOf(
                 Arguments.of(kotlin, "while (a) {\n    if (b) {\n        here()\n    }\n}", true),
                 Arguments.of(kotlin, "do {\n    here()\n} while (a)", true),
@@ -46,12 +60,91 @@ class LoopsTest {
                 Arguments.of(kotlin, "if (a) {\n} else {\n    here()\n}", false),
                 Arguments.of(kotlin, "xs.forEach {\n    here()\n}", false),
                 Arguments.of(kotlin, "for (x in xs) println(\"{\")\nhere()", false),
+                Arguments.of(kotlin, "repeat(3) {\n    if (ready()) return\n    here()\n}", true),
+                Arguments.of(kotlin, "repeat(3) {\n    if (ready()) return@repeat\n    here()\n}", false),
+                Arguments.of(kotlin, "xs.forEach {\n    if (it.done) return\n    here()\n}", true),
+                Arguments.of(kotlin, "while (ready()) {\n    xs.forEach { here(it) }\n}", false),
+                Arguments.of(kotlin, "do {\n    poll()\n} while (busy())\nhere()", false),
+                Arguments.of(kotlin, "for (x in xs) if (here(x)) break", true),
+                Arguments.of(kotlin, "while (busy()) wait(here())", true),
+                Arguments.of(kotlin, "while (busy()) wait()\nhere()", false),
+                Arguments.of(kotlin, "while (here())", false),
+                Arguments.of(kotlin, "while (a) {\n    here()", false),
+                Arguments.of(swift, "while !ready() {\n    poll()\n    here()\n}", true),
+                Arguments.of(swift, "repeat {\n    here()\n} while busy()", true),
+                Arguments.of(swift, "do {\n    here()\n} catch {\n}", false)
+            )
+        }
+
+        @JvmStatic
+        fun typescript(): List<Arguments> {
+            val typescript = TypeScriptLanguage()
+            return listOf(
+                Arguments.of(
+                    typescript,
+                    "for await (const chunk of stream) {\n  if (chunk.done) break\n  here()\n}",
+                    true
+                ),
+                Arguments.of(typescript, "for (let i = 0; ; i++) {\n  here()\n}", true),
+                Arguments.of(typescript, "for (start(); !finished(); tick()) {\n  here()\n}", true),
+                Arguments.of(
+                    typescript,
+                    "for (const f of files.filter((f) => { const name = basename(f); " +
+                        "return !name.startsWith(\".\"); })) {\n  here()\n}",
+                    false
+                ),
+                Arguments.of(
+                    typescript,
+                    "for (const id of ids) {\n  const item = items.find((x) => { return x.id === id })\n  here()\n}",
+                    false
+                ),
+                Arguments.of(
+                    typescript,
+                    "for (const x of xs) {\n  function check(y) {\n    return y > 0\n  }\n  here()\n}",
+                    false
+                ),
+                Arguments.of(typescript, "while (!ready()) {\n  items.forEach((item) => here(item))\n}", false)
+            )
+        }
+
+        @JvmStatic
+        fun go(): List<Arguments> {
+            val go = GoLanguage()
+            return listOf(
+                Arguments.of(
+                    go,
+                    "for _, tc := range cases {\n\tt.Run(tc.name, func(t *testing.T) {\n" +
+                        "\t\tif tc.skip {\n\t\t\treturn\n\t\t}\n\t})\n\there()\n}",
+                    false
+                ),
+                Arguments.of(go, "for !ready() {}\nif ok {\n\there()\n}", false),
+                Arguments.of(
+                    go,
+                    "func TestCart(t *testing.T) {\n\tfor _, c := range cases {\n\t\there()\n\t}\n}",
+                    false
+                ),
+                Arguments.of(
+                    go,
+                    "for _, c := range []string{\"a\", \"b\"} {\n\tif c == x {\n\t\tbreak\n\t}\n\there()\n}",
+                    true
+                ),
+                Arguments.of(go, "for i := 0; i < 3; i++ {\n\there()\n}", false),
+                Arguments.of(go, "for {\n\there()", false)
+            )
+        }
+
+        @JvmStatic
+        fun shell(): List<Arguments> {
+            val shell = ShellLanguage()
+            return listOf(
                 Arguments.of(shell, "while read l\ndo\n  here\ndone", true),
                 Arguments.of(shell, "for f in a b; do\n  [ -f ready ] && break\n  here\ndone", true),
                 Arguments.of(shell, "for f in a b; do\n  here\ndone", false),
                 Arguments.of(shell, "for f in a b; do\n  echo\ndone\nhere", false),
                 Arguments.of(shell, "if a; then\n  here\nfi", false),
-                Arguments.of(shell, "echo \"a do it\"\nhere", false)
+                Arguments.of(shell, "echo \"a do it\"\nhere", false),
+                Arguments.of(shell, "echo retry while the server starts, do not stop it\nhere\necho done", false),
+                Arguments.of(shell, "while true\ndo\n  here\n", false)
             )
         }
     }
