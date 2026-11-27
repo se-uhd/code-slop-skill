@@ -62,15 +62,7 @@ class Scanner(
     ): ScanResult {
         val findings = mutableListOf<Finding>()
         val failures = mutableListOf<String>()
-        val exists = Files.isDirectory(root)
-        if (!exists) failures += "$root: no such directory"
-        val baseline =
-            given ?: try {
-                if (exists) baseline() else Baseline(emptyMap())
-            } catch (e: UnsafePathException) {
-                failures += e.message.orEmpty()
-                Baseline(emptyMap())
-            }
+        val baseline = given ?: readBaseline(failures)
         for (path in testFiles(paths)) {
             val text = context.read(path)
             if (text == null) {
@@ -117,6 +109,20 @@ class Scanner(
 
     private fun reportsOnly(rule: String): Boolean =
         heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC
+
+    /** The baseline of the repository, or an empty one with a failure when the root or the path of the file is bad. */
+    private fun readBaseline(failures: MutableList<String>): Baseline =
+        try {
+            if (Files.isDirectory(root)) {
+                baseline()
+            } else {
+                failures += "$root: no such directory"
+                Baseline(emptyMap())
+            }
+        } catch (e: UnsafePathException) {
+            failures += e.message.orEmpty()
+            Baseline(emptyMap())
+        }
 
     /** The current count of errors per rule and file, before the baseline, for [paths] or the whole repository. */
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
