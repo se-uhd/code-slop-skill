@@ -15,6 +15,9 @@ import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
 import de.seuhd.codeslop.cli.hook.HookOutput
+import de.seuhd.codeslop.cli.hook.SessionText
+import de.seuhd.codeslop.cli.hook.Text
+import de.seuhd.codeslop.cli.hook.TextRules
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
@@ -78,10 +81,7 @@ class Cli(
             when (command) {
                 "--version", "version" -> CheckResult.EXIT_CLEAN.also { terminal.out.println("code-slop $VERSION") }
                 "hook" -> hook(rest)
-                "scan-tests" -> Commands.scanTests(terminal, rest)
-                "vendor" -> Commands.vendor(terminal, rest)
-                "mutation" -> Commands.mutation(terminal, rest)
-                "catalog" -> Commands.catalog(terminal, rest)
+                in SUBCOMMANDS -> SUBCOMMANDS.getValue(command.orEmpty())(terminal, rest)
                 else -> Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
             }
         } catch (e: UsageException) {
@@ -101,12 +101,13 @@ class Cli(
      * so that an event that the dispatcher cannot handle never stops the agent.
      */
     private fun hook(args: List<String>): Int {
-        val options = Options.parse(args, valued = setOf("--root"))
+        val options = Options.parse(args, valued = setOf("--root"), known = setOf("--session"))
         val project = options.value("--root")?.let { terminal.workingDir.resolve(it).normalize() }
         val text = terminal.input.readBytes().toString(Charsets.UTF_8)
         val event = HookEvent.parse(text, terminal.workingDir) ?: return CheckResult.EXIT_CLEAN
+        val dispatcher = Dispatcher(project, session = options.flag("--session"))
         val output =
-            runCatching { Dispatcher(project).handle(event) }.getOrElse { e ->
+            runCatching { dispatcher.handle(event) }.getOrElse { e ->
                 if (e is Toml.TomlException) throw e
                 HookOutput(CheckResult.EXIT_FAILURE, stderr = "code-slop hook: ${e.javaClass.simpleName}: ${e.message}")
             }
@@ -134,7 +135,8 @@ class Cli(
               scan-tests [<file>...]                                   scan test files for the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
-              hook [--root <dir>]                                      dispatch a hook event from stdin
+              hook [--root <dir>] [--session]                          dispatch a hook event from stdin
+              check-text --kind <kind> [<file>...]                     check a post, brief, report, or reply
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
@@ -146,6 +148,16 @@ class Cli(
             """.trimIndent()
     }
 }
+
+/** The subcommands besides `hook` and the checks, by their names. */
+private val SUBCOMMANDS: Map<String, (Terminal, List<String>) -> Int> =
+    mapOf(
+        "scan-tests" to Commands::scanTests,
+        "vendor" to Commands::vendor,
+        "mutation" to Commands::mutation,
+        "catalog" to Commands::catalog,
+        "check-text" to Commands::checkText
+    )
 
 /** The subcommands besides `hook`. */
 private object Commands {
@@ -174,6 +186,34 @@ private object Commands {
                 drafts = options.flag("--drafts")
             )
         return terminal.report(Checks.byName(name)!!.check(request))
+    }
+
+    /**
+     * The writing rules of the hooks for texts that no file of the repository holds: each file, or the standard input
+     * without one, is one text of the kind of `--kind`. The blocking findings go to stderr with exit code 2, and the
+     * notes to stdout.
+     */
+    fun checkText(
+        terminal: Terminal,
+        args: List<String>
+    ): Int {
+        val options = Options.parse(args, valued = setOf("--root", "--config", "--kind"))
+        val key = options.value("--kind")
+        val kinds = SessionText.entries.joinToString(", ") { it.key }
+        val kind =
+            SessionText.entries.firstOrNull { it.key == key }
+                ?: throw UsageException("--kind names ${key ?: "no kind"}, and the kinds are $kinds")
+        val root = terminal.root(options)
+        val texts =
+            if (options.positional.isEmpty()) {
+                listOf(Text("stdin", terminal.input.readBytes().toString(Charsets.UTF_8)))
+            } else {
+                options.positional.map { Text(it, Files.readString(terminal.workingDir.resolve(it))) }
+            }
+        val findings = TextRules.bundled.check(root, terminal.config(options, root), kind, texts)
+        return terminal.report(
+            CheckResult(findings.blocking, findings.failures, findings.notes.map { it.toString() })
+        )
     }
 
     fun scanTests(

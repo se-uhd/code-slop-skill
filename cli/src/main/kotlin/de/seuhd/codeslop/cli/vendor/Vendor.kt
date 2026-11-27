@@ -17,7 +17,7 @@ import java.nio.file.Path
  */
 class Vendor(
     root: Path,
-    config: Config,
+    private val config: Config,
     private val plugin: Resources = Resources.bundled(),
     private val version: String,
     private val force: Boolean = false,
@@ -57,7 +57,16 @@ class Vendor(
                 findings.outdated(expected) + added.keys.map { Violation(it, null, ADDED) } +
                 findings.languages(contents) + jarPin.violations(version)
         val registrations =
-            layout.launcher?.let { Registrations(root, plugin, it, layout.registrations).violations() }.orEmpty()
+            layout.launcher
+                ?.let {
+                    Registrations(
+                        root,
+                        plugin,
+                        it,
+                        layout.registrations,
+                        config
+                    ).violations()
+                }.orEmpty()
         return CheckResult(violations = violations.distinctBy { it.path to it.line } + registrations)
     }
 

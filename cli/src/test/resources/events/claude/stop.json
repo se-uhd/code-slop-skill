@@ -1,1 +1,1 @@
-{"session_id":"s-claude","transcript_path":"/tmp/transcript.jsonl","cwd":"{{CWD}}","permission_mode":"default","hook_event_name":"Stop","stop_hook_active":{{ACTIVE}}}
+{"session_id":"s-claude","transcript_path":"/tmp/transcript.jsonl","cwd":"{{CWD}}","prompt_id":"p-1","permission_mode":"default","hook_event_name":"Stop","stop_hook_active":{{ACTIVE}},"last_assistant_message":"{{TEXT}}","background_tasks":[],"session_crons":[]}

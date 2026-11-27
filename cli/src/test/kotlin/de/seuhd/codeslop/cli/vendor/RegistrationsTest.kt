@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.cli.vendor
 
 import de.seuhd.codeslop.cli.catalog.Resources
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.json.Json
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -23,8 +26,10 @@ class RegistrationsTest {
         Files.writeString(root.resolve(path), text)
     }
 
-    private fun violations(agents: List<String> = listOf("claude", "codex")) =
-        Registrations(root, plugin, launcher, agents).violations()
+    private fun violations(
+        agents: List<String> = listOf("claude", "codex"),
+        config: String = ""
+    ) = Registrations(root, plugin, launcher, agents, Config(Toml.parse(config))).violations()
 
     @Test
     fun `the registrations of the templates pass`() {
@@ -59,6 +64,30 @@ class RegistrationsTest {
         assertThat(violations(listOf("claude")).map { it.message.substringBefore(" that runs") })
             .containsExactly("registers no PostToolUse hook")
         assertThat(violations(emptyList())).isEmpty()
+    }
+
+    @Test
+    fun `needs the hook before a tool call only for posts, and the hooks of the session only for a part of it`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        val codex = Json.parse(plugin.read("hooks/codex-hooks.json")) as Map<*, *>
+        write(".claude/settings.json", Json.write(mapOf("hooks" to (claude["hooks"] as Map<*, *>) - "PreToolUse")))
+        val repositoryOnly =
+            (codex["hooks"] as Map<*, *>)
+                .mapValues { (_, groups) ->
+                    (groups as List<*>).filter { "--session" !in it.toString() }
+                }.filterValues { it.isNotEmpty() } - "PreToolUse"
+        write(".codex/hooks.json", Json.write(mapOf("hooks" to repositoryOnly)))
+
+        val parts = violations(config = "[hook]\nposts = true\n[session]\nreplies = true\n")
+
+        assertThat(violations()).isEmpty()
+        assertThat(parts.map { it.path to it.message.substringBefore(" that runs") }).containsExactlyInAnyOrder(
+            ".claude/settings.json" to "registers no PreToolUse hook",
+            ".codex/hooks.json" to "registers no UserPromptSubmit hook",
+            ".codex/hooks.json" to "registers no PreToolUse hook",
+            ".codex/hooks.json" to "registers no SubagentStop hook",
+            ".codex/hooks.json" to "registers no Stop hook"
+        )
     }
 
     private companion object {

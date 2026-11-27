@@ -1,0 +1,1 @@
+{"session_id":"s-codex","turn_id":"t-2","transcript_path":null,"cwd":"{{CWD}}","model":"gpt-5.5","permission_mode":"default","hook_event_name":"SubagentStop","agent_transcript_path":null,"stop_hook_active":{{ACTIVE}},"agent_id":"01a21ec6-61ff-70f3-ba5f-bc54daf7e7e1","agent_type":"default","last_assistant_message":"{{TEXT}}"}

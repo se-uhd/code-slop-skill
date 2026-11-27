@@ -21,10 +21,11 @@ class PiExtensionTest {
     private val repository: Path = Path.of(System.getProperty("user.dir")).parent
     private val extension: Path = repository.resolve("plugins/code-slop/hooks/pi-extension.ts")
 
-    /** What the handlers returned, one map per step, and the events that the launcher got. */
+    /** What the handlers returned, one map per step, and the events of the launcher without and with --session. */
     private data class Run(
         val results: List<Map<*, *>>,
-        val events: List<Map<*, *>>
+        val events: List<Map<*, *>>,
+        val sessionEvents: List<Map<*, *>> = emptyList()
     )
 
     private fun run(
@@ -32,21 +33,28 @@ class PiExtensionTest {
         stop: String? = null,
         environment: Map<String, String> = emptyMap()
     ): Run {
-        val copy = Files.copy(extension, work.resolve("code-slop.ts"))
-        val harness = copy(work, "harness.mjs")
-        val launcher = copy(work, "fake-launcher.sh")
-        val log = work.resolve("events.log")
-        val stepsFile = Files.writeString(work.resolve("steps.json"), steps.joinToString(",", "[", "]"))
-        val process = ProcessBuilder(node, harness.toString(), copy.toString(), work.toString(), stepsFile.toString())
+        val dir = Files.createTempDirectory(work, "run")
+        val copy = Files.copy(extension, dir.resolve("code-slop.ts"))
+        val harness = copy(dir, "harness.mjs")
+        val launcher = copy(dir, "fake-launcher.sh")
+        val log = dir.resolve("events.log")
+        val stepsFile = Files.writeString(dir.resolve("steps.json"), steps.joinToString(",", "[", "]"))
+        val process = ProcessBuilder(node, harness.toString(), copy.toString(), dir.toString(), stepsFile.toString())
         process.environment().putAll(
             mapOf("CODE_SLOP_HOOK" to launcher.toString(), "FAKE_LOG" to log.toString()) + environment
         )
-        stop?.let { process.environment()["FAKE_STOP"] = Files.writeString(work.resolve("stop.json"), it).toString() }
+        stop?.let { process.environment()["FAKE_STOP"] = Files.writeString(dir.resolve("stop.json"), it).toString() }
         val started = process.redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val output = started.inputStream.bufferedReader().readText()
         check(started.waitFor(TIMEOUT, TimeUnit.SECONDS) && started.exitValue() == 0) { "harness failed: $output" }
         val events = if (Files.exists(log)) Files.readAllLines(log) else emptyList()
-        return Run(output.lines().filter { it.isNotBlank() }.map(::parse), events.map(::parse))
+        val session = dir.resolve("events.log.session")
+        val sessionEvents = if (Files.exists(session)) Files.readAllLines(session) else emptyList()
+        return Run(
+            output.lines().filter { it.isNotBlank() }.map(::parse),
+            events.map(::parse),
+            sessionEvents.map(::parse)
+        )
     }
 
     private fun parse(line: String): Map<*, *> = Json.parse(line) as Map<*, *>
@@ -129,6 +137,107 @@ class PiExtensionTest {
         val events = run(toolResult("powershell")).events
 
         assertThat(events.single()["tool_name"]).isEqualTo("powershell")
+    }
+
+    private fun toolCall(
+        tool: String = "bash",
+        input: String = "{\"command\":\"gh pr create --body x\"}"
+    ) = """{"on":"tool_call","event":{"toolName":"$tool","toolCallId":"c-1","input":$input}}"""
+
+    private fun result(tool: String = "bash") =
+        """{"on":"tool_result","event":{"toolName":"$tool","toolCallId":"c-1","input":{},""" +
+            """"content":[],"isError":false}}"""
+
+    private fun pre(
+        decision: String,
+        reason: String = "R1"
+    ) = """{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"$decision",""" +
+        """"permissionDecisionReason":"$reason"}}"""
+
+    @Test
+    fun `blocks a call that the hook refuses before it runs, with the reason`() {
+        val run = run(toolCall(), environment = mapOf("FAKE_PRE" to pre("deny")))
+
+        assertThat(run.results.single()["result"]).isEqualTo(
+            mapOf(
+                "block" to true,
+                "reason" to "R1"
+            )
+        )
+        assertThat(run.events.single()["hook_event_name"]).isEqualTo("PreToolUse")
+        assertThat(run.events.single()["tool_use_id"]).isEqualTo("c-1")
+        assertThat(run.events.single()["client"]).isEqualTo("pi")
+    }
+
+    @Test
+    fun `asks the user about a text that the agent sends again, and blocks it when the user says no`() {
+        val no = run(toolCall(), environment = mapOf("FAKE_PRE" to pre("ask"), "FAKE_CONFIRM" to "no")).results.single()
+        val yes =
+            run(
+                toolCall(),
+                environment = mapOf("FAKE_PRE" to pre("ask"), "FAKE_CONFIRM" to "yes")
+            ).results.single()
+
+        assertThat((no["result"] as Map<*, *>)["block"]).isEqualTo(true)
+        assertThat((no["result"] as Map<*, *>)["reason"].toString()).startsWith("The user did not let the command run.")
+        assertThat(no["notes"] as List<*>).singleElement().asString().startsWith("confirm: R1")
+        assertThat(yes["result"]).isNull()
+    }
+
+    @Test
+    fun `lets the call run without a UI and adds the reason or the note to its result`() {
+        val asked = run(toolCall(), result(), environment = mapOf("FAKE_PRE" to pre("ask"), "FAKE_NO_UI" to "yes"))
+        val note = """{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"code-slop: a note"}}"""
+        val noted = run(toolCall(), result(), environment = mapOf("FAKE_PRE" to note))
+
+        assertThat(asked.results.first()["result"]).isNull()
+        assertThat(asked.results.last()["result"].toString()).contains("R1")
+        assertThat(noted.results.last()["result"].toString()).contains("code-slop: a note")
+    }
+
+    @Test
+    fun `passes a brief of a subagent tool to the launcher with --session and no other call`() {
+        val agent = run(toolCall("Agent", "{\"prompt\":\"Fix it\",\"description\":\"x\"}"), toolCall("read", "{}"))
+
+        assertThat(agent.events).isEmpty()
+        assertThat(agent.sessionEvents.single()["tool_name"]).isEqualTo("Agent")
+        assertThat(agent.sessionEvents.single()["tool_input"]).isEqualTo(
+            mapOf(
+                "prompt" to "Fix it",
+                "description" to "x"
+            )
+        )
+    }
+
+    @Test
+    fun `passes the last reply at the end of a run and adds the note of the next prompt before the run starts`() {
+        val reply =
+            """{"on":"message_end","event":{"message":{"role":"assistant",""" +
+                """"content":[{"type":"text","text":"Done."}]}}}"""
+        val tool = """{"on":"message_end","event":{"message":{"role":"toolResult","content":"output"}}}"""
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val input = """{"on":"input","event":{"text":"next","source":"interactive"}}"""
+        val start = """{"on":"before_agent_start","event":{"messageType":"user","prompt":"next"}}"""
+        val note =
+            """{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit",""" +
+                """"additionalContext":"N1"}}"""
+
+        val run = run(reply, tool, settle, input, start, start, environment = mapOf("FAKE_SESSION" to note))
+
+        assertThat(run.events.first()["last_assistant_message"]).isEqualTo("Done.")
+        assertThat(run.sessionEvents.map { it["hook_event_name"] }).containsExactly("Stop", "UserPromptSubmit")
+        assertThat(run.sessionEvents.first()["last_assistant_message"]).isEqualTo("Done.")
+        assertThat(run.results[4]["result"].toString()).contains("N1", "display=false")
+        assertThat(run.results[5]["result"]).isNull()
+    }
+
+    @Test
+    fun `lets a call run when the hook before it runs longer than the timeout or prints no JSON`() {
+        val slow = run(toolCall(), environment = mapOf("FAKE_SLEEP" to "10", "CODE_SLOP_HOOK_TIMEOUT_MS" to "500"))
+        val malformed = run(toolCall(), environment = mapOf("FAKE_PRE" to "not json"))
+
+        assertThat(slow.results.single()["result"]).isNull()
+        assertThat(malformed.results.single()["result"]).isNull()
     }
 
     @Test

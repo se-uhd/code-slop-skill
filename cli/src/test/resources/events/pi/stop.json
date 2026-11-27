@@ -1,1 +1,1 @@
-{"hook_event_name":"Stop","session_id":"s-pi","stop_hook_active":{{ACTIVE}},"cwd":"{{CWD}}"}
+{"hook_event_name":"Stop","session_id":"s-pi","stop_hook_active":{{ACTIVE}},"last_assistant_message":"{{TEXT}}","cwd":"{{CWD}}","client":"pi"}

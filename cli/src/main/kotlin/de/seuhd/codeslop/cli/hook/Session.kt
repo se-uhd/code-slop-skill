@@ -13,8 +13,9 @@ import java.time.Instant
 /**
  * What the hook keeps about one session in the state directory of a repository: the files that the edit tools of the
  * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files, the HEAD of each
- * worktree that the session saw last, and the baseline at the start of the turn (ADR 012). A lock on one file of the
- * state directory orders the hooks of parallel calls.
+ * worktree that the session saw last, the baseline at the start of the turn (ADR 012), and what the hooks of the texts
+ * keep: the texts that they refused, and the findings in the last reply. A lock on one file of the state directory
+ * orders the hooks of parallel calls.
  */
 class Session(
     private val dir: Path,
@@ -26,7 +27,15 @@ class Session(
         /** The commit at HEAD of each worktree by its root, at the start of the turn or after a commit check. */
         val heads: Map<String, String> = emptyMap(),
         /** The baseline of the worktree of the turn by its root, as the turn found it. */
-        val baselines: Map<String, BaselineGuard.State> = emptyMap()
+        val baselines: Map<String, BaselineGuard.State> = emptyMap(),
+        /** The hashes of the texts that the hook refused before a tool call, the newest last. */
+        val refused: List<String> = emptyList(),
+        /** The refusals before a tool call since the last prompt of the user, by the key of the kind of text. */
+        val refusals: Map<String, Int> = emptyMap(),
+        /** The output of the hook before each tool call by its `tool_use_id`, so that two hooks of one call agree. */
+        val decisions: Map<String, String> = emptyMap(),
+        /** The findings of the writing rules in the last reply of the agent, which the next prompt gets as a note. */
+        val reply: List<String> = emptyList()
     ) {
         /** The commit at HEAD of the worktree [root] at the start of the turn, or HEAD without a record of it. */
         fun start(root: Path): String = baselines[root.toString()]?.commit ?: "HEAD"
@@ -35,7 +44,8 @@ class Session(
     private val file = dir.resolve("session-${name(sessionId)}.json")
     private val lock = dir.resolve("lock")
 
-    fun read(): Record = locked { load() }
+    /** The record, or an empty one without a file, which a read does not create. */
+    fun read(): Record = if (Files.exists(file)) locked { load() } else Record()
 
     /** Changes the record with [change] under the lock and returns the new record. */
     fun update(change: (Record) -> Record): Record =
@@ -58,7 +68,11 @@ class Session(
             "baselines" to
                 record.baselines.mapValues { (_, state) ->
                     mapOf("commit" to state.commit, "path" to state.path, "text" to state.text)
-                }
+                },
+            "refused" to record.refused,
+            "refusals" to record.refusals,
+            "decisions" to record.decisions,
+            "reply" to record.reply
         )
 
     private fun load(): Record {
@@ -66,11 +80,27 @@ class Session(
         val heads = (values["heads"] as? Map<*, *>).orEmpty().entries
         val baselines = (values["baselines"] as? Map<*, *>).orEmpty().entries
         return Record(
-            (values["touched"] as? List<*>).orEmpty().filterIsInstance<String>(),
+            strings(values["touched"]),
             heads.mapNotNull { (root, head) -> (head as? String)?.let { root.toString() to it } }.toMap(),
-            baselines.mapNotNull { (root, state) -> state(state)?.let { root.toString() to it } }.toMap()
+            baselines.mapNotNull { (root, state) -> state(state)?.let { root.toString() to it } }.toMap(),
+            strings(values["refused"]),
+            (values["refusals"] as? Map<*, *>)
+                .orEmpty()
+                .entries
+                .mapNotNull { (kind, count) ->
+                    (count as? Long)?.let { kind.toString() to it.toInt() }
+                }.toMap(),
+            (values["decisions"] as? Map<*, *>)
+                .orEmpty()
+                .entries
+                .mapNotNull { (id, output) ->
+                    (output as? String)?.let { id.toString() to it }
+                }.toMap(),
+            strings(values["reply"])
         )
     }
+
+    private fun strings(value: Any?): List<String> = (value as? List<*>).orEmpty().filterIsInstance<String>()
 
     private fun state(value: Any?): BaselineGuard.State? {
         val fields = (value as? Map<*, *>).orEmpty()

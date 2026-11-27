@@ -1,0 +1,322 @@
+package de.seuhd.codeslop.cli.hook
+
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.support.Repository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The hooks of the texts with the recorded events of the three clients: the posts before a tool call, the briefs and
+ * the reports of subagents, the replies, and the texts of the files that a turn edited. The rules here find a typed
+ * dash, which blocks, and the word `gate`, which only adds a note; `WritingTextsTest` covers the writing rules.
+ */
+class TextHooksTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val repository by lazy { Repository(work.resolve("repo")) }
+
+    private val rules =
+        TextRules { _, _, _, texts ->
+            fun find(
+                needle: String,
+                rule: String
+            ) = texts.flatMap { text ->
+                text.body.lines().mapIndexedNotNull { index, line ->
+                    if (needle in line) Violation(text.label, index + 1, "uses \"$needle\" ($rule)") else null
+                }
+            }
+            TextFindings(find(DASH, "W1"), find("gate", "W22"))
+        }
+
+    private fun dispatcher(session: Boolean = false) = Dispatcher(repository.root, texts = rules, session = session)
+
+    private fun configure(text: String) {
+        repository.write("code-slop.toml", text)
+        repository.commit()
+    }
+
+    private fun output(hook: HookOutput): Map<*, *> = Json.parse(hook.stdout) as Map<*, *>
+
+    private fun decision(hook: HookOutput): String? =
+        (output(hook)["hookSpecificOutput"] as Map<*, *>)["permissionDecision"] as String?
+
+    private fun context(hook: HookOutput): String =
+        (output(hook)["hookSpecificOutput"] as Map<*, *>)["additionalContext"].toString()
+
+    private fun post(
+        client: String,
+        body: String,
+        id: String = "call-1"
+    ): HookEvent =
+        Events.parse(
+            client,
+            "pre-tool-use-bash",
+            repository.root,
+            command = "gh pr create --title T --body '$body'",
+            id = id
+        )
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `refuses a post with findings before the call, with the findings and the exemption`(client: String) {
+        configure("[hook]\nposts = true\n")
+
+        val hook = dispatcher().handle(post(client, "Adds the parser $DASH and its tests."))
+        val reason = (output(hook)["hookSpecificOutput"] as Map<*, *>)["permissionDecisionReason"].toString()
+
+        assertThat(hook.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(decision(hook)).isEqualTo("deny")
+        assertThat(
+            reason
+        ).contains("gh pr create --body:1: uses \"$DASH\" (W1)", "<!--")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "pi"])
+    fun `asks the user when the agent posts the identical text again`(client: String) {
+        configure("[hook]\nposts = true\n")
+        dispatcher().handle(post(client, "A $DASH B"))
+
+        val again = dispatcher().handle(post(client, "A $DASH B", id = "call-2"))
+
+        assertThat(decision(again)).isEqualTo("ask")
+    }
+
+    @Test
+    fun `lets the identical post through with a note in Codex, which cannot ask`() {
+        configure("[hook]\nposts = true\n")
+        dispatcher().handle(post("codex", "A $DASH B"))
+
+        val again = dispatcher().handle(post("codex", "A $DASH B", id = "call-2"))
+
+        assertThat(decision(again)).isNull()
+        assertThat(context(again)).contains("(W1)")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `lets a post with only a note through and counts the refusals again after a prompt`(client: String) {
+        configure("[hook]\nposts = true\nstop-blocks = 1\n")
+        dispatcher().handle(post(client, "A $DASH B"))
+        val atLimit = dispatcher().handle(post(client, "C $DASH D", id = "call-2"))
+        dispatcher().handle(Events.parse(client, "user-prompt-submit", repository.root))
+
+        val noted = dispatcher().handle(post(client, "Check the gate.", id = "call-3"))
+        val counted = dispatcher().handle(post(client, "E $DASH F", id = "call-4"))
+
+        assertThat(decision(atLimit)).isEqualTo(if (client == "codex") null else "ask")
+        assertThat(decision(noted)).isNull()
+        assertThat(context(noted)).contains("uses \"gate\" (W22)")
+        assertThat(decision(counted)).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks no post in a repository that does not switch the posts on, and keeps no record`(client: String) {
+        configure("[hook]\nstop-blocks = 3\n")
+
+        val hook = dispatcher().handle(post(client, "A $DASH B"))
+
+        assertThat(hook).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(repository.root.resolve(".git/code-slop")).doesNotExist()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `lets a malformed event before a tool call through without output`(client: String) {
+        configure("[hook]\nposts = true\n")
+        val event = Events.text(client, "pre-tool-use-bash", repository.root, command = "gh pr create --body x")
+        val malformed = listOf(event.replace("\"command\":", "\"command\":5,\"x\":"), event.dropLast(3), "[]")
+
+        val hooks = malformed.map { text -> HookEvent.parse(text, repository.root)?.let { dispatcher().handle(it) } }
+
+        assertThat(hooks).allMatch { it == null || it == HookOutput(CheckResult.EXIT_CLEAN) }
+    }
+
+    @Test
+    fun `checks the fields of the MCP tools that the configuration names`() {
+        configure("[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__.*\", fields = [\"text\"] }]\n")
+        val event =
+            """{"session_id":"s","cwd":"${repository.root}","hook_event_name":"PreToolUse",
+            |"tool_name":"mcp__chat__post","tool_input":{"text":"Shipped $DASH now"},"tool_use_id":"m-1"}
+            """.trimMargin()
+
+        val hook = dispatcher().handle(HookEvent.parse(event, repository.root)!!)
+
+        assertThat(decision(hook)).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude:pre-tool-use-agent", "claude:pre-tool-use-send-message", "pi:pre-tool-use-agent"])
+    fun `refuses a brief with findings once and lets the identical brief through with a note`(event: String) {
+        val (client, name) = event.split(':')
+        configure("[session]\nbriefs = true\n")
+        val brief = { id: String -> Events.parse(client, name, repository.root, text = "Fix it $DASH now.", id = id) }
+
+        val first = dispatcher(session = true).handle(brief("a"))
+        val again = dispatcher(session = true).handle(brief("b"))
+
+        assertThat(decision(first)).isEqualTo("deny")
+        assertThat(decision(again)).isNull()
+        assertThat(context(again)).contains("(W1)")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude:pre-tool-use-agent", "claude:stop", "codex:subagent-stop", "pi:stop"])
+    fun `lets a malformed event of the session through without output`(event: String) {
+        val (client, name) = event.split(':')
+        configure("[session]\nbriefs = true\nreports = true\nreplies = true\n")
+        val text = Events.text(client, name, repository.root, text = "x")
+        val wrongTypes =
+            text
+                .replace("\"prompt\":\"x\"", "\"prompt\":5")
+                .replace("\"last_assistant_message\":\"x\"", "\"x\":1")
+        val malformed = listOf(wrongTypes, text.dropLast(2), "\"$name\"")
+
+        val hooks =
+            malformed.map { json ->
+                HookEvent.parse(json, repository.root)?.let { dispatcher(session = true).handle(it) }
+            }
+
+        assertThat(hooks).allMatch { it == null || it == HookOutput(CheckResult.EXIT_CLEAN) }
+    }
+
+    @Test
+    fun `cannot read the encrypted brief of Codex and lets it through`() {
+        configure("[session]\nbriefs = true\n")
+
+        val hook = dispatcher(session = true).handle(Events.parse("codex", "pre-tool-use-spawn-agent", repository.root))
+
+        assertThat(hook).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `refuses the report of a Claude Code subagent once, before the hand-back`() {
+        configure("[session]\nreports = true\n")
+        val report = { id: String ->
+            Events.parse("claude", "pre-tool-use-subagent-handback", repository.root, text = "Done $DASH all.", id = id)
+        }
+
+        val first = dispatcher(session = true).handle(report("a"))
+        val again = dispatcher(session = true).handle(report("b"))
+
+        assertThat(decision(first)).isEqualTo("deny")
+        assertThat(context(again)).contains("(W1)")
+    }
+
+    @Test
+    fun `makes a Codex subagent rewrite its report under the limits of the Stop guard`() {
+        configure("[session]\nreports = true\n")
+        val stop = { text: String, active: Boolean ->
+            dispatcher(
+                session = true
+            ).handle(Events.parse("codex", "subagent-stop", repository.root, text = text, active = active))
+        }
+
+        val first = stop("Done $DASH all.", false)
+        val same = stop("Done $DASH all.", true)
+        val clean = stop("Done, all.", true)
+
+        assertThat(output(first)["decision"]).isEqualTo("block")
+        assertThat(output(first)["reason"].toString()).contains("report:1: uses \"$DASH\" (W1)")
+        assertThat(same).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(clean).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `lets a Claude Code subagent stop, whose event carries no report`() {
+        configure("[session]\nreports = true\n")
+
+        val hook = dispatcher(session = true).handle(Events.parse("claude", "subagent-stop", repository.root))
+
+        assertThat(hook).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `notes the findings of a reply at the next prompt, never blocks the reply, and notes them once`(
+        client: String
+    ) {
+        configure("[session]\nreplies = true\n")
+        val reply = "The gate passes $DASH the gate holds.\nThe gate is green."
+
+        val stop = dispatcher(session = true).handle(Events.parse(client, "stop", repository.root, text = reply))
+        val prompt = dispatcher(session = true).handle(Events.parse(client, "user-prompt-submit", repository.root))
+        val next = dispatcher(session = true).handle(Events.parse(client, "user-prompt-submit", repository.root))
+
+        assertThat(stop).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(context(prompt))
+            .startsWith("code-slop:")
+            .contains(" 3 ")
+            .contains("- uses \"gate\" (W22) (2 times)", "- uses \"$DASH\" (W1)")
+        assertThat(next).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "[session]\nbriefs = true\n"])
+    fun `does nothing in the session without the part, as the hooks of the plugin run in every project`(
+        config: String
+    ) {
+        repository.write("README.md", "x\n")
+        configure(config)
+        val events =
+            listOf(
+                Events.parse("claude", "stop", repository.root, text = "A $DASH B"),
+                Events.parse("claude", "user-prompt-submit", repository.root),
+                Events.parse("codex", "subagent-stop", repository.root, text = "A $DASH B"),
+                Events.parse("claude", "pre-tool-use-subagent-handback", repository.root, text = "A $DASH B"),
+                Events.parse("pi", "pre-tool-use-bash", repository.root, command = "gh pr create --body 'A $DASH B'")
+            )
+
+        val hooks = events.map { dispatcher(session = true).handle(it) }
+
+        assertThat(hooks).containsOnly(HookOutput(CheckResult.EXIT_CLEAN))
+        if (config.isEmpty()) assertThat(repository.root.resolve(".git/code-slop")).doesNotExist()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `blocks the end of a turn while an edited file has findings of its text checks`(client: String) {
+        configure("[hook]\nstop-texts = true\n[markdown]\nlimits = \"limits.yml\"\n")
+        repository.write("limits.yml", "lineLength: 40\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")
+        repository.commit()
+        repository.write("docs/notes.md", "# Notes\n\n${"word ".repeat(12)}\n")
+        dispatcher().handle(Events.edit(client, repository.root, "docs/notes.md"))
+
+        val first = dispatcher().handle(Events.parse(client, "stop", repository.root))
+        Files.writeString(repository.root.resolve("docs/notes.md"), "# Notes\n\nShort.\n")
+        val fixed = dispatcher().handle(Events.parse(client, "stop", repository.root, active = true))
+
+        assertThat(output(first)["decision"]).isEqualTo("block")
+        assertThat(output(first)["reason"].toString()).contains("docs/notes.md:3:")
+        assertThat(fixed).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `only gives feedback after the edit without stop-texts, as in Coffee Kitty`(client: String) {
+        configure("[markdown]\nlimits = \"limits.yml\"\n")
+        repository.write("limits.yml", "lineLength: 40\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")
+        repository.commit()
+        repository.write("docs/notes.md", "# Notes\n\n${"word ".repeat(12)}\n")
+
+        val edit = dispatcher().handle(Events.edit(client, repository.root, "docs/notes.md"))
+        val stop = dispatcher().handle(Events.parse(client, "stop", repository.root))
+
+        assertThat(edit.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(edit.stderr).contains("docs/notes.md:3:")
+        assertThat(stop).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    private companion object {
+        const val DASH = "—"
+    }
+}

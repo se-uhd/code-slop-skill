@@ -4,7 +4,9 @@ import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.Git
@@ -75,6 +77,33 @@ internal fun Check.runSafely(
 ): CheckResult =
     runCatching { check(CheckRequest(root, config, target, fix)) }
         .getOrElse { CheckResult(failures = listOf("$name failed: $it")) }
+
+/**
+ * The checks of the texts of the files [relative] of the worktree [root]: the Markdown check of the Markdown files and
+ * the comment check of the files of a language, each unless `[hook]` turns it off. With [fix], the Markdown check
+ * first writes what it generates.
+ */
+internal fun textChecks(
+    root: Path,
+    config: Config,
+    relative: List<String>,
+    fix: Boolean
+): CheckResult {
+    val markdown = relative.filter { it.lowercase().endsWith(".md") }
+    val code = relative.filter { Languages.of(it) != null }
+    return listOf(Triple("markdown", Checks.markdown, markdown), Triple("comments", Checks.comments, code))
+        .filter { (key, _, paths) -> paths.isNotEmpty() && config.hookEnabled(key) }
+        .fold(CheckResult()) { sum, (key, check, paths) ->
+            sum +
+                check.runSafely(
+                    root,
+                    config,
+                    CheckTarget.Files(paths.map { Path.of(it) }),
+                    fix =
+                        fix && key == "markdown"
+                )
+        }
+}
 
 /** Whether `[hook] <key>` of [this] configuration is not false; the comment check needs `[comments] languages` too. */
 internal fun Config.hookEnabled(key: String): Boolean =

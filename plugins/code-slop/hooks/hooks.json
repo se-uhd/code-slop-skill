@@ -1,0 +1,26 @@
+{
+  "description": "The parts of a session of code-slop: the briefs and the reports of subagents and the replies, in a repository whose code-slop.toml switches them on in [session].",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/code-slop-hook.sh\" --session" }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Agent|SendMessage|SubagentHandback",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/code-slop-hook.sh\" --session" }]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/code-slop-hook.sh\" --session" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/code-slop-hook.sh\" --session" }]
+      }
+    ]
+  }
+}

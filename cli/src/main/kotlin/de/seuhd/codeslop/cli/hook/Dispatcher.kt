@@ -5,7 +5,6 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.HatchExample
 import de.seuhd.codeslop.cli.tests.TestFiles
@@ -17,21 +16,62 @@ import java.nio.file.Path
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
  * scanner, an edited file to the Markdown check, which first writes what it generates, the test scanner, or the comment
- * check, and the end of a turn to the test scanner over the test files that the session touched (ADR 010). It acts
- * only in the worktrees of the repository of [project], or in any repository when [project] is null.
+ * check, a text that a tool call is about to post to the writing rules, and the end of a turn to the test scanner and
+ * the checks of the texts over the files that the session touched (ADR 010). With [session], it runs only the parts of
+ * the session instead (`SessionHook`). It acts only in the worktrees of the repository of [project], or in any
+ * repository when [project] is null.
  */
 class Dispatcher(
     project: Path?,
-    private val tests: Check = TestScanCheck()
+    private val tests: Check = TestScanCheck(),
+    private val texts: TextRules = TextRules.bundled,
+    private val session: Boolean = false
 ) {
     private val worktrees = Worktrees(project)
     private val stopHook = StopHook(worktrees, tests)
+    private val sessionHook = SessionHook(worktrees, texts)
 
     fun handle(event: HookEvent): HookOutput =
         when {
+            session -> sessionHook.handle(event)
             event.isStop -> stopHook.handle(event)
             event.name == "UserPromptSubmit" -> prompt(event)
+            event.name == "PreToolUse" -> beforeTool(event)
             else -> postToolUse(event)
+        }
+
+    /**
+     * Before a tool call: the texts that it posts where others read them, in a repository whose `[hook] posts` is
+     * true, which the [TextGuard] refuses with their findings, and asks the user about when the agent sends them again.
+     */
+    private fun beforeTool(event: HookEvent): HookOutput {
+        val root = worktrees.of(event.cwd)
+        val session = root?.let { worktrees.session(it, event.sessionId) }
+        val config =
+            if (root == null ||
+                session == null
+            ) {
+                Config.EMPTY
+            } else {
+                Config.committed(root, session.read().start(root))
+            }
+        val posts = if (config.bool("hook.posts") == true) posts(event, config) else emptyList()
+        if (root == null || session == null || posts.isEmpty()) return HookOutput(CheckResult.EXIT_CLEAN)
+        val findings = texts.check(root, config, SessionText.POST, posts)
+        val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
+        val guard = TextGuard(session, maxBlocks, HatchExample(config).directive())
+        return HookOutput.beforeTool(guard.decide(SessionText.POST, posts, findings, event.canAsk, event.toolUseId))
+    }
+
+    /** The texts that the call of [event] posts: those of a shell command, or of a tool of `[[hook.post-tools]]`. */
+    private fun posts(
+        event: HookEvent,
+        config: Config
+    ): List<Text> =
+        if (event.tool in SHELLS) {
+            event.command?.let { Posts.ofCommand(it, event.cwd) }.orEmpty()
+        } else {
+            Posts.ofTool(event, PostTool.of(config))
         }
 
     /**
@@ -46,7 +86,8 @@ class Dispatcher(
             worktrees.session(root, event.sessionId).update { record ->
                 record.copy(
                     heads = Git.worktreeHeads(root),
-                    baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty()
+                    baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
+                    refusals = record.refusals - SessionText.POST.key
                 )
             }
         }
@@ -127,20 +168,15 @@ class Dispatcher(
         files: List<Path>,
         named: List<String>
     ): CheckResult {
-        val testFiles = TestFiles(config)
         val relative = worktrees.relative(root, files)
-        val markdown = relative.filter { it.lowercase().endsWith(".md") }
-        val tested = relative.filter(testFiles::isTest)
-        val code = relative.filter { Languages.of(it) != null }
-        return listOf(
-            Triple("markdown", Checks.markdown, markdown),
-            Triple("tests", tests, tested),
-            Triple("comments", Checks.comments, code)
-        ).filter { (key, _, paths) -> paths.isNotEmpty() && config.hookEnabled(key) }
-            .fold(CheckResult()) { sum, (key, check, paths) ->
-                val target = CheckTarget.Files(paths.map { Path.of(it) })
-                sum + check.runSafely(root, config, target, fix = key == "markdown")
-            } + baseline(root, config, "HEAD", named)
+        val tested = relative.filter(TestFiles(config)::isTest)
+        val scan =
+            if (tested.isNotEmpty() && config.hookEnabled("tests")) {
+                tests.runSafely(root, config, CheckTarget.Files(tested.map { Path.of(it) }))
+            } else {
+                CheckResult()
+            }
+        return textChecks(root, config, relative, fix = true) + scan + baseline(root, config, "HEAD", named)
     }
 
     /**

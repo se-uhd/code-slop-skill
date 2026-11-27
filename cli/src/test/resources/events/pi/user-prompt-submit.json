@@ -1,1 +1,1 @@
-{"hook_event_name":"UserPromptSubmit","session_id":"s-pi","cwd":"{{CWD}}"}
+{"hook_event_name":"UserPromptSubmit","session_id":"s-pi","cwd":"{{CWD}}","client":"pi"}

@@ -1,1 +1,1 @@
-{"hook_event_name":"PostToolUse","session_id":"s-pi","tool_name":"edit","tool_input":{"path":"@{{FILE}}","oldText":"a","newText":"b"},"cwd":"{{CWD}}"}
+{"hook_event_name":"PostToolUse","session_id":"s-pi","tool_name":"edit","tool_input":{"path":"@{{FILE}}","oldText":"a","newText":"b"},"cwd":"{{CWD}}","client":"pi"}
