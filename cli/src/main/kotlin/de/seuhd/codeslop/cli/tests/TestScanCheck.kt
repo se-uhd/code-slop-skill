@@ -43,7 +43,7 @@ class TestScanCheck : Check {
                             )
                         },
                 failures = result.failures,
-                notes = reported(result)
+                notes = reported(result) + result.notes
             )
 
         /** The reported findings, each as `path:line: [ID] message`, and a line that says why they pass. */

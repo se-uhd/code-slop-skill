@@ -125,4 +125,19 @@ class ScanTestsCommandTest {
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(Files.readString(repository.root.resolve("README.md"))).isEqualTo("# Readme\n")
     }
+
+    @Test
+    fun `shows the escape hatch in the comment form of the repository`() {
+        repository.write(path, sleeps(1))
+        repository.write("tests/a.bats", "@test \"a\" {\n  sleep 1\n}\n")
+        val after = Config(mapOf("escape-hatch" to mapOf("after" to listOf("ADR-\\d{3} "))))
+
+        run()
+        val plain = out.toString()
+        out.reset()
+        run(after)
+
+        assertThat(plain).contains("# code-slop: allow I5 <reason>", "// code-slop: allow I5 <reason>")
+        assertThat(out.toString()).contains("// ADR-NNN code-slop: allow I5 <reason>")
+    }
 }

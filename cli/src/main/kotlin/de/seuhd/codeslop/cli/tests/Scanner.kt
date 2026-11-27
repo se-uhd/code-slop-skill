@@ -87,13 +87,15 @@ class Scanner(
                 emptyList()
             }
         val order = compareBy<Finding>({ it.path }, { it.line }, { it.rule })
+        val failing = over.flatMap { it.value }.sortedWith(order)
         return ScanResult(
-            over.flatMap { it.value }.sortedWith(order),
+            failing,
             within.flatMap { it.value }.sortedWith(order),
             candidates,
             stale,
             failures,
-            reported.sortedWith(order)
+            reported.sortedWith(order),
+            HatchExample(config).lines(failing)
         )
     }
 

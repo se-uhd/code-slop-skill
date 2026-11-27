@@ -13,8 +13,9 @@ data class Finding(
 
 /**
  * The result of a scan. [errors] fail the scan, [tolerated] are errors that the baseline allows, [candidates] need
- * judgment, [baselineViolations] are entries of the baseline that no longer match the code, and [reported] are the
- * findings of heuristic rules that `[tests] heuristics = "report"` only reports.
+ * judgment, [baselineViolations] are entries of the baseline that no longer match the code, [reported] are the
+ * findings of heuristic rules that `[tests] heuristics = "report"` only reports, and [notes] tell the reader what to do
+ * next, such as the form of the escape hatch.
  */
 data class ScanResult(
     val errors: List<Finding>,
@@ -22,5 +23,6 @@ data class ScanResult(
     val candidates: List<Finding>,
     val baselineViolations: List<String>,
     val failures: List<String>,
-    val reported: List<Finding> = emptyList()
+    val reported: List<Finding> = emptyList(),
+    val notes: List<String> = emptyList()
 )
