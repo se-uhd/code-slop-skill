@@ -18,6 +18,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 const LAUNCHERS = [".claude/hooks/code-slop-hook.sh", "plugins/code-slop/hooks/code-slop-hook.sh"];
+// The limit of a run of the launcher, as the timeout of 120 seconds of .codex/hooks.json.
+const TIMEOUT_MS = Number(process.env.CODE_SLOP_HOOK_TIMEOUT_MS) || 120_000;
 const TOOLS = new Set(["bash", "edit", "write"]);
 
 interface HookResult {
@@ -45,8 +47,21 @@ function runHook(event: object, cwd: string, signal?: AbortSignal): Promise<Hook
 		child.stderr.on("data", (chunk) => {
 			stderr += chunk;
 		});
-		child.on("error", (error) => resolve({ code: null, stdout, stderr: String(error) }));
-		child.on("close", (code) => resolve({ code, stdout, stderr }));
+		// A child of the launcher, such as the JVM, can keep the pipes open after a kill, so the timer resolves at once.
+		const timer = setTimeout(() => {
+			child.kill("SIGKILL");
+			child.stdout.destroy();
+			child.stderr.destroy();
+			resolve({ code: null, stdout, stderr: `the hook ran longer than ${TIMEOUT_MS} ms` });
+		}, TIMEOUT_MS);
+		child.on("error", (error) => {
+			clearTimeout(timer);
+			resolve({ code: null, stdout, stderr: String(error) });
+		});
+		child.on("close", (code) => {
+			clearTimeout(timer);
+			resolve({ code, stdout, stderr });
+		});
 		child.stdin.on("error", () => {});
 		child.stdin.end(JSON.stringify(event));
 	});

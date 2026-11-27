@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 /**
@@ -99,12 +100,28 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `gives up on a launcher that runs longer than the timeout`() {
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val started = System.nanoTime()
+
+        val results =
+            run(
+                settle,
+                environment = mapOf("FAKE_SLEEP" to "10", "CODE_SLOP_HOOK_TIMEOUT_MS" to "500")
+            ).results
+
+        assertThat(results.single()["result"]).isNull()
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(SLOW))
+    }
+
+    @Test
     fun `is the extension that this repository loads`() {
         assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
     }
 
     private companion object {
         const val TIMEOUT = 60L
+        const val SLOW = 6L
 
         /** Node from the PATH, or from the install directory of mise, where the build of an IDE finds it. */
         val node: String by lazy {

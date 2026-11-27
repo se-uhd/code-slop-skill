@@ -2,29 +2,39 @@ package de.seuhd.codeslop.cli.util
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 /** Runs Git in a directory. Every method returns null when Git fails, such as outside a repository. */
 object Git {
-    private const val TIMEOUT_SECONDS = 60L
+    private val TIMEOUT: Duration = Duration.ofSeconds(60)
 
-    /** Runs `git -C dir args` and returns its standard output without the final newline, or null when it fails. */
+    /**
+     * Runs `git -C dir args` and returns its standard output without the final newline, or null when it fails or runs
+     * longer than [timeout]. The output goes to a temporary file, so that the timeout holds while Git still writes.
+     */
     fun run(
         dir: Path,
-        vararg args: String
+        vararg args: String,
+        timeout: Duration = TIMEOUT
     ): String? {
-        val process =
-            runCatching {
-                ProcessBuilder(listOf("git", "-C", dir.toString()) + args)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start()
-            }.getOrNull()
-        if (process == null || !Files.isDirectory(dir)) return null
-        process.outputStream.close()
-        val output = process.inputStream.bufferedReader().readText()
-        val finished = process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        if (!finished) process.destroyForcibly()
-        return output.trimEnd('\n').takeIf { finished && process.exitValue() == 0 }
+        if (!Files.isDirectory(dir)) return null
+        val output = Files.createTempFile("code-slop-git", ".out")
+        return try {
+            val process =
+                runCatching {
+                    ProcessBuilder(listOf("git", "-C", dir.toString()) + args)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .redirectOutput(output.toFile())
+                        .start()
+                }.getOrNull()
+            process?.outputStream?.close()
+            val finished = process?.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS) == true
+            if (!finished) process?.destroyForcibly()
+            String(Files.readAllBytes(output)).trimEnd('\n').takeIf { finished && process.exitValue() == 0 }
+        } finally {
+            Files.deleteIfExists(output)
+        }
     }
 
     /** The root of the worktree that holds [dir]. */
