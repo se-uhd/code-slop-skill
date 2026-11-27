@@ -18,6 +18,14 @@ class Baseline(
 
     fun allowed(key: Key): Int = counts[key] ?: 0
 
+    /** The baseline with the paths that [renames] moved replaced by their new paths, with the counts added up. */
+    fun renamed(renames: Map<String, String>): Baseline =
+        Baseline(
+            counts.entries
+                .groupBy({ Key(it.key.rule, renames[it.key.path] ?: it.key.path) }, { it.value })
+                .mapValues { it.value.sum() }
+        )
+
     fun write(file: Path) {
         val lines =
             counts.entries

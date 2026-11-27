@@ -140,4 +140,60 @@ class ScanTestsCommandTest {
         assertThat(plain).contains("# code-slop: allow I5 <reason>", "// code-slop: allow I5 <reason>")
         assertThat(out.toString()).contains("// ADR-NNN code-slop: allow I5 <reason>")
     }
+
+    @Test
+    fun `fails when the revision of the baseline guard is missing`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        repository.commit()
+
+        assertThat(run("--check-baseline-against", "origin/main")).isEqualTo(CheckResult.EXIT_FAILURE)
+    }
+
+    @Test
+    fun `compares a moved baseline with the baseline of the revision at its old path`() {
+        repository.write(path, sleeps(2))
+        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t1\n")
+        repository.commit()
+        repository.write("config/tolerated.tsv", "I5\t$path\t2\n")
+        val moved = Config(mapOf("tests" to mapOf("baseline" to "config/tolerated.tsv")))
+
+        assertThat(run(moved, "--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
+    fun `counts a baseline that the revision does not have as a raise`() {
+        repository.write(path, sleeps(1))
+        repository.commit()
+        run("--create-baseline")
+
+        assertThat(run("--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
+    fun `carries the count of a renamed test file over`() {
+        val renamed = "src/test/kotlin/RenamedTest.kt"
+        repository.write(path, sleeps(2))
+        run("--create-baseline")
+        repository.commit()
+        repository.git("mv", path, renamed)
+
+        val scan = run()
+        val update = run("--update-baseline")
+        val check = run("--check-baseline-against", "HEAD")
+
+        assertThat(listOf(scan, update, check)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(baseline()).containsExactly("I5\t$renamed\t2")
+    }
+
+    @Test
+    fun `carries the count over after a commit that renamed the file without the baseline`() {
+        repository.write(path, sleeps(2))
+        run("--create-baseline")
+        repository.commit()
+        repository.git("mv", path, "src/test/kotlin/RenamedTest.kt")
+        repository.commit()
+
+        assertThat(run()).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
 }

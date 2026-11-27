@@ -89,7 +89,7 @@ class ScanTestsCommand(
     }
 
     private fun updateBaseline(baselineFile: Path): Int {
-        val old = Baseline.read(baselineFile)
+        val old = scanner.baseline(baselineFile)
         val counts = scanner.counts()
         val raised = counts.filter { (key, count) -> count > old.allowed(key) }
         if (raised.isNotEmpty()) {
@@ -104,17 +104,29 @@ class ScanTestsCommand(
         return CheckResult.EXIT_CLEAN
     }
 
+    /**
+     * Fails when the baseline allows more than the baseline of [revision], which it reads at the path that the
+     * configuration of the revision names. A missing baseline allows nothing, and renamed files keep their counts.
+     */
     private fun checkBaseline(
         revision: String,
         baselineFile: Path
     ): Int {
-        val text = Git.run(root, "show", "$revision:${scanner.baselinePath}")
-        if (text == null) {
-            out.println("$revision has no ${scanner.baselinePath}, so there is nothing to compare.")
-            return CheckResult.EXIT_CLEAN
+        val commit = Git.run(root, "rev-parse", "--verify", "--quiet", "$revision^{commit}")
+        if (commit == null) {
+            err.println("$revision is no commit of this repository. Fetch it, such as with fetch-depth: 0 in CI.")
+            return CheckResult.EXIT_FAILURE
         }
-        val old = Baseline.parse(text)
-        val raised = Baseline.read(baselineFile).counts.filter { (key, count) -> count > old.allowed(key) }
+        val path = Renames.baselinePathAt(root, commit)
+        val text = Git.run(root, "show", "$commit:$path")
+        if (text == null) out.println("$revision has no $path, so its baseline allows no error.")
+        val renames = Renames.since(root, commit)
+        val old = Baseline.parse(text.orEmpty()).renamed(renames)
+        val raised =
+            Baseline.read(baselineFile).renamed(renames).counts.filter { (key, count) ->
+                count >
+                    old.allowed(key)
+            }
         raised.forEach { (key, count) ->
             err.println(
                 "${scanner.baselinePath}: allows $count of ${key.rule} in ${key.path}, $revision ${old.allowed(key)}."

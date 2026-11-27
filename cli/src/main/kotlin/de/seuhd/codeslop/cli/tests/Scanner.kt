@@ -43,6 +43,13 @@ class Scanner(
     /** The test files among [paths], or all test files of the repository when [paths] is null. */
     fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
 
+    /** The baseline at [file], with each file renamed since the baseline changed under its new path. */
+    fun baseline(file: Path = baselineFile()): Baseline {
+        val baseline = Baseline.read(file)
+        val vanished = baseline.counts.keys.any { !Files.exists(root.resolve(it.path)) }
+        return if (vanished) baseline.renamed(Renames.ofBaseline(root, baselinePath)) else baseline
+    }
+
     /**
      * Scans [paths], relative to the root, or every test file of the repository when [paths] is null, against [given],
      * or against the file of the baseline when [given] is null.
@@ -57,7 +64,7 @@ class Scanner(
         if (!exists) failures += "$root: no such directory"
         val baseline =
             given ?: try {
-                if (exists) Baseline.read(baselineFile()) else Baseline(emptyMap())
+                if (exists) baseline() else Baseline(emptyMap())
             } catch (e: UnsafePathException) {
                 failures += e.message.orEmpty()
                 Baseline(emptyMap())
