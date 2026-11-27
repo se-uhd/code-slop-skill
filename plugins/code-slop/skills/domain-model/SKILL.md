@@ -1,6 +1,10 @@
 ---
 name: domain-model
 description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use for /domain-model, when a class or a property of the domain changes, to find where the layers of an app disagree on a limit, or to review the domain as a diagram."
+license: MIT
+metadata:
+  version: "2026-11"
+  homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
 # Domain model
@@ -9,7 +13,8 @@ An Alloy model of the domain holds a sig for each stored class, a field for each
 of each property. The Alloy Analyzer checks its assertions, a conformance test checks the model against the classes and
 against every place in the code that states a limit, and a class diagram shows the model. The rules M2, M4, M11, and M12
 of [`rules/models.toml`](https://github.com/se-uhd/code-slop-skill/blob/main/plugins/code-slop/rules/models.toml) of
-code-slop state the principles, and a vendored copy of this skill has them in `catalog/rules/models.toml`.
+code-slop state the principles, and a copy that `code-slop vendor` wrote has them in
+`<skill-dir>/../../code-slop/catalog/rules/models.toml`.
 This skill applies them with Alloy and PlantUML.
 
 ## Settings and files

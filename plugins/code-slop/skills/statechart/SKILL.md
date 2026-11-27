@@ -1,6 +1,10 @@
 ---
 name: statechart
 description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use for /statechart, to review a requirement as states and steps, or to show a bug as a path through states."
+license: MIT
+metadata:
+  version: "2026-11"
+  homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
 # Statechart
@@ -9,7 +13,8 @@ A statechart shows one flow of an app as states and steps, labeled in the words 
 the stakeholder of a requirement, a student, or a reviewer. TLC checks the rules of the flow in every state of a TLA+
 model, and the chart marks the states in which a rule breaks. The rules M1 to M10 of
 [`rules/models.toml`](https://github.com/se-uhd/code-slop-skill/blob/main/plugins/code-slop/rules/models.toml) of
-code-slop state the principles, and a vendored copy of this skill has them in `catalog/rules/models.toml`.
+code-slop state the principles, and a copy that `code-slop vendor` wrote has them in
+`<skill-dir>/../../code-slop/catalog/rules/models.toml`.
 This skill applies them with TLA+, TLC, and PlantUML.
 
 ## Settings and files
