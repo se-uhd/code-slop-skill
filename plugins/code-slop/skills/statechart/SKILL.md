@@ -1,0 +1,126 @@
+---
+name: statechart
+description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use for /statechart, to review a requirement as states and steps, or to show a bug as a path through states."
+---
+
+# Statechart
+
+A statechart shows one flow of an app as states and steps, labeled in the words of the person who judges the behavior:
+the stakeholder of a requirement, a student, or a reviewer. TLC checks the rules of the flow in every state of a TLA+
+model, and the chart marks the states in which a rule breaks. The rules M1 to M10 of
+[`rules/models.md`](https://github.com/se-uhd/code-slop-skill/blob/main/rules/models.md) of code-slop state the
+principles. This skill applies them with TLA+, TLC, and PlantUML.
+
+## Settings and files
+
+The table `[models]` of `code-slop.toml` (or `.code-slop.toml` or `config/code-slop.toml`) can change each path. Without
+the file or a key, the default applies.
+
+| Key | Default | Content |
+|---|---|---|
+| `readme` | `models/README.md` | the models of the repository, the commands that check them, and what they leave out |
+| `tla` | `models/src/main/tla` | `<Model>.tla`, the TLA+ module, and `<Model>.cfg`, its constants and INVARIANTS |
+| `views` | the directory of the existing views | `<Model>View`, the words of the chart |
+| `statecharts` | `doc/statecharts` | `<Model>.puml` and `<Model>.svg`, the chart |
+| `reports` | `models/build/statecharts` | `<Model>/report.txt`, the report, next to the output of each run of TLC |
+
+Read the file `readme` first. It names each model with the requirements that it covers, the commands of the
+repository, the replay tests, and what the models leave out. The repository lists the view of each model that has a
+chart in one place, such as `VIEWS` in `Statechart.kt` on the JVM.
+
+## Run
+
+```shell
+mise install                            # once: installs tla2tools.jar, which mise.toml pins with its checksum
+gradle :models:statecharts              # checks each model and writes the chart of each model with a view
+gradle :models:checkStatecharts         # part of `gradle check`
+```
+
+These are the commands of the JVM profile
+([`profiles/jvm/models/`](https://github.com/se-uhd/code-slop-skill/tree/main/profiles/jvm/models) of code-slop). A
+repository with optional models adds its option, such as `gradle -Pmodels :models:statecharts`, and the file `readme`
+names it. `checkStatecharts` fails when a rule breaks or when a chart differs from its model (M2, M4). Commit the
+`.puml` and the `.svg` together with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so
+the build needs no Graphviz.
+
+## Write the model
+
+- One model covers one flow (M1). The comment at the top of the module names the requirements and the classes that it
+  follows.
+- For a model of existing code, give each check of the code a named operator and name the function in a comment, such as
+  `CanUndo` for the function `undo` of a consumption service (M3).
+- Each rule that the stakeholder accepts is an INVARIANT in the `.cfg`. A rule about information that the model does
+  not hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold (M2).
+- `Next` is a disjunction of named actions, such as `AddCoffee \/ Undo`, because the view labels each step by its
+  action and the replay test maps each action to a function (M3).
+- Small constants, such as `MaxCount = 2`, and an order of events instead of a clock keep the number of states small,
+  such as a model that stores each coffee time as "recent" or "old" and ends the grace periods in the order of the
+  coffees (M3).
+- The command reports a state without a next step as the broken rule `NoDeadlock`. When such a state is a correct end,
+  add an action that only this state enables and that changes no variable. The command does not support a CONSTRAINT,
+  with which TLC leaves out the steps from the states at the bound, or a PROPERTY.
+
+## Write the view
+
+The view gives the chart the words of its reader (M5). On the JVM, it implements `ChartView` of the library
+`code-slop-models`.
+
+- `state()` maps a model state to its label, after the labels of its parent states, such as
+  `listOf("The coffee count is above 0", "A user can undo a coffee")`. A label states the property that defines the
+  state, with the terms of `GLOSSARY.md`, not the names of variables. Model states with the same label become one chart
+  state.
+- `title` names the flow and its requirements in the words of the stakeholder, such as "Coffee count of a user (FR-3,
+  FR-8, FR-13)". The caption names the TLA+ model as the source of the chart, so that a reader knows that TLC derived
+  every state and step and that a test checks the model against the code.
+- `step()` maps a step to the label of its arrow, or returns null to hide the step. A label names the actor in the third
+  person, such as "a user adds a coffee" or "an admin corrects the coffee count of a user". The reader of the chart is a
+  stakeholder or a reviewer, not a user in the model, so a label never says "you". A label says "a user", not "the
+  user", because no label refers to a user that the reader already knows.
+- `rules` maps each INVARIANT to the sentence that the stakeholder accepted.
+- `panels` splits the chart into panels side by side, such as one for the steps of a user and one for the steps of an
+  admin. Each panel draws every state and the arrows of the actions that it lists. The command fails unless exactly one
+  panel lists the action of an arrow. Use panels when the steps of one actor lead between almost all states and hide the
+  flow of another actor.
+- A chart with more than about 20 arrows is hard to review. Merge states that behave the same for the stakeholder, and
+  keep two states apart when they break different rules.
+- A step that stays in one chart state has no arrow. The report lists such steps, and a finer label makes one visible.
+
+## Read the report
+
+- TLC names only the first rule that a state breaks, so the command checks each rule in a run of its own, after a
+  run that writes the complete state graph. A state of the graph without a step out breaks the rule `NoDeadlock`.
+  The report gives the shortest path to a state that breaks each rule, in the words of the chart.
+- Red marks a chart state in which every model state breaks a rule, and orange one in which only some do. The legend
+  names the rules.
+- The run that writes the state graph checks no rule, so the chart also contains the states after a state that breaks
+  a rule.
+
+## Link the model to the code
+
+A model of existing code gets a replay test (M7), which the file `readme` names for each model:
+
+- The test runs TLC with a larger bound than the chart, in a configuration of its own, such as `<Model>Replay.cfg`. For
+  each step, it builds the state before the step in the code in several ways, including the last instant of a grace
+  period, calls the function of the action, and compares the result with the state after the step.
+- Random walks start at the initial state, let the code build its own state, and move the clock between the steps.
+- A mapping names the function of each action and the functions that change nothing. Two tests fail when an action of
+  the model or a function of the port has no counterpart (M8).
+- An input class of the model becomes a concrete value at its limit, such as a note of the largest length for the class
+  "longest" and one character more for the class "too long" (M9).
+- A bound of the model that stands for a limit of the code is replayed at that limit. A bound for the largest count
+  that the code stores means that the test builds each state a second time with each count raised to that limit (M9).
+
+A model of concurrent requests has no chart. It extends the model of one request and computes the result of each
+request with its operators, which the replay test of the model of one request checks against the code. Its rule
+`Serializable` requires that the requests end in a state that some order of the same requests reaches one after
+another. Its test checks the model with and without each lock and checks each assumption of the model in the code, such
+as the transaction of each function and the function that reads a row with a lock (M10).
+
+[`connecting-apps.md`](https://github.com/se-uhd/code-slop-skill/blob/main/profiles/jvm/models/connecting-apps.md) of
+code-slop shows how a JVM app connects its functions to the actions and how the tests find them.
+
+## Hand off
+
+Give the stakeholder the SVG, and for each broken rule its sentence and its shortest path from the report. Name what the
+model leaves out (M6). When the replay test fails, compare the step with the requirement before you change the model or
+the code.

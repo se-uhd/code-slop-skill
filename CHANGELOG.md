@@ -36,3 +36,7 @@ in the README. Every release is also a Git tag.
 - The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate
   of 45 tokens. CI also runs PIT with measured thresholds, the toolchain check, the check of the commit messages,
   and Qodana, and a release workflow publishes both jars with their SHA-256 checksums.
+- The library `code-slop-models` runs TLC and the Alloy Analyzer, draws statecharts and class diagrams with PlantUML,
+  and reads the mapping between a model and the code. A Gradle build resolves it from a GitHub release (ADR 003).
+- The skills `/code-slop:statechart` and `/code-slop:domain-model`, the rules M1 to M12 for models of the code in
+  `rules/models.md`, and the profile `profiles/jvm/models/` with a guide on connecting a JVM app to its models.
