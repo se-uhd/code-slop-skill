@@ -182,8 +182,8 @@ class JvmFileWrite :
 
 /**
  * T2b: the test takes its boundary values from the constant that the production check uses. The detector finds a
- * reference to a `const val` of the production code: qualified by its class or object, imported under any alias, in the
- * scope of `with(Owner)`, or bare in the package of a top-level constant.
+ * reference to a `const val` of the production code, qualified by its class or object or imported under any alias. It
+ * also finds one in the scope of `with(Owner)`, or bare in the package of a top-level constant.
  */
 class JvmConstraintConstant : Detector {
     override val rule = "T2b"

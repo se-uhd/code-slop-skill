@@ -1,8 +1,8 @@
 package de.seuhd.codeslop.cli.config
 
 /**
- * Reads the subset of TOML 1.0 that the configuration of a repository needs: tables, arrays of tables, dotted and
- * quoted keys, basic and literal strings on one or several lines, integers, floats, booleans, arrays, and inline
+ * Reads the subset of TOML 1.0 that the configuration of a repository needs. It reads tables, arrays of tables, dotted
+ * and quoted keys, and strings on one or several lines. It also reads integers, floats, booleans, arrays, and inline
  * tables. Dates and times are not supported. A table is a [Map], an array is a [List], and an integer is a [Long].
  */
 object Toml {

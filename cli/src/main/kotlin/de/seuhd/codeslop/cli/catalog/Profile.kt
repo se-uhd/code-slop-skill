@@ -5,9 +5,9 @@ import de.seuhd.codeslop.cli.config.Toml
 
 /**
  * How the general rules appear in one framework of one language, as `profiles/<language>/<framework>/profile.toml`
- * describes it. The profile applies to a test file of its language that contains one of its [markers], to every test
- * file of the language when it has none, and to every test file when a build file of the repository matches one of
- * its [buildMarkers].
+ * describes it. The profile applies to a test file of its language that contains one of its [markers], and to every
+ * test file of the language when it has none. It applies to every test file when a build file of the repository
+ * matches one of its [buildMarkers].
  */
 data class Profile(
     val id: String,

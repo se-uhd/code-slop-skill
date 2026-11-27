@@ -3,8 +3,9 @@ package de.seuhd.codeslop.cli.checks.comments
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The function bodies of a source file, found in the code that the lexer leaves after each [keyword]: the brackets of
- * the receiver, the type parameters, and the parameters, then the result type up to the brace of the body. A result
+ * The function bodies of a source file, found in the code that the lexer leaves after each [keyword]. After the
+ * keyword come the brackets of the receiver, the type parameters, and the parameters, then the result type up to the
+ * brace of the body. A result
  * type holds braces only after a keyword of [typeBraces], such as `struct{}`. A signature that ends at the end of its
  * line, or at a bracket or comma that closes around it, has no body.
  */

@@ -5,8 +5,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * The structure of an ADR after its template: the sections and metadata headings of the template in its order, a
- * status from the status line of the template, a date, the people involved, a number of options, and section lengths.
+ * The structure of an ADR after its template: the sections and metadata headings of the template in its order, and
+ * a status from its status line. An ADR also names a date and the people involved, and has its options and lengths.
  *
  * @property source where the limits come from, which the messages of the sizes repeat
  */

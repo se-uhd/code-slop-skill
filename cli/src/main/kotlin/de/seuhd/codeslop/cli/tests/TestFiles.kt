@@ -28,7 +28,7 @@ class TestFiles(
 
     /**
      * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
-     * support of the tests, such as a fixture or a helper in a directory `test`, `e2e`, or `testdata`.
+     * support of the tests. A fixture or a helper in a directory `test`, `e2e`, or `testdata` supports the tests.
      */
     fun isProduction(path: String): Boolean {
         val language = Languages.of(path, languages) ?: return false

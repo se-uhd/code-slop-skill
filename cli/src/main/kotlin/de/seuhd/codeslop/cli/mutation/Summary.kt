@@ -1,8 +1,9 @@
 package de.seuhd.codeslop.cli.mutation
 
 /**
- * The numbers of a mutation report that the review skills use: the mutation score (killed of all valid mutants), the
- * test strength (killed of the covered valid mutants), the tests that kill no mutant, and the surviving mutants.
+ * The numbers of a mutation report that the review skills use. The mutation score counts the killed of all valid
+ * mutants, and the test strength the killed of the covered ones. The tests that kill no mutant and the surviving
+ * mutants follow.
  */
 data class Summary(
     val total: Int,

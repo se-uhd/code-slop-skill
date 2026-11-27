@@ -8,7 +8,7 @@ import kotlin.math.sin
 
 /**
  * Moves each multiplicity in the SVG of a class diagram to the nearest place where it overlaps no edge, arrowhead,
- * class, or other label, because PlantUML places it on the arrowhead and has no setting for its distance.
+ * class, or other label. PlantUML places it on the arrowhead and has no setting for its distance.
  */
 object EndLabelPlacement {
     private val link = Regex("""<g class="link"[^>]*>.*?</g>""", RegexOption.DOT_MATCHES_ALL)

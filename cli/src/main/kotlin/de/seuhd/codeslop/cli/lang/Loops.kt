@@ -1,10 +1,10 @@
 package de.seuhd.codeslop.cli.lang
 
 /**
- * The loops of a source file, found once per file. A polling loop waits for a condition: a `while` or `until` loop, a
- * loop with clauses whose condition calls a function, a Go `for` without a range and without clauses, or any loop whose
- * body leaves it with `break` or `return`. A loop over a collection or a count, such as the cases of a table-driven
- * test, polls nothing.
+ * The loops of a source file, found once per file. A polling loop waits for a condition, as a `while` or `until` loop
+ * does, or a loop with clauses whose condition calls a function. A Go `for` without a range and without clauses polls,
+ * and so does any loop whose body leaves it with `break` or `return`. A loop over a collection or a count, such as the
+ * cases of a table-driven test, polls nothing.
  */
 class Loops(
     private val tokens: Tokens

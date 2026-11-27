@@ -11,8 +11,8 @@ import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Path
 
 /**
- * The end of a turn: scans the test files that the session touched (ADR 010), compares the baseline with the start of
- * the turn (ADR 012), and lets the [StopGuard] decide whether the agent goes on (ADR 003). The turn belongs to the
+ * The end of a turn: scans the test files that the session touched (ADR 010), and compares the baseline with the start
+ * of the turn (ADR 012). The [StopGuard] then decides whether the agent goes on (ADR 003). The turn belongs to the
  * worktree of its `cwd`, or to the project when the agent ended the turn outside of it.
  */
 class StopHook(
@@ -76,9 +76,9 @@ class StopHook(
             }.orEmpty()
 
     /**
-     * A2: what the touched files of [record] weaken against HEAD, by the worktree of each, and a baseline of these
-     * worktrees and of the worktree [root] that allows more than at the start of the turn, or than at HEAD when the
-     * record has no baseline of the worktree, also after an edit through the shell or a commit (ADR 012).
+     * A2: what the touched files of [record] weaken against HEAD, by the worktree of each. A baseline of these
+     * worktrees and of [root] fails when it allows more than at the start of the turn, or than at HEAD without a
+     * record. An edit through the shell or a commit counts too (ADR 012).
      */
     private fun weakened(
         record: Session.Record,

@@ -9,8 +9,8 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * The detectors of the comment rules CM1 to CM3 for every language without a native tool: a doc comment is short,
- * and any other comment is a short pointer to a decision record, a document, or an external constraint. A rule that
+ * The detectors of the comment rules CM1 to CM3 for every language without a native tool. A doc comment is short, and
+ * any other comment is a short pointer to a decision record, a document, or an external constraint. A rule that
  * `[comments] rules` leaves out is not checked.
  */
 class CommentRules(

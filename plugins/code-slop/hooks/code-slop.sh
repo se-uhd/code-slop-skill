@@ -2,7 +2,7 @@
 # Runs a command of code-slop, such as `check-commit --message-file <file>`, with the Java and the jar that mise.toml of
 # the repository pins, and exits with the code of the command. It finds both without mise on the PATH, as in the commit
 # dialog of an IDE, in the data directory of mise. When Java or the jar is missing, or the installed jar differs from
-# the checksum in mise.toml, it prints a note and exits 0, because CI runs the same check; with CI set, it exits 1.
+# the checksum in mise.toml, it prints a note and exits 0, because CI runs the same check. With CI set, it exits 1.
 #
 # The jar is the file or the directory in CODE_SLOP_JAR, the jar of the pinned version in the data directory of mise, or
 # the jar of `mise where http:code-slop-cli`. docs/consumers.md of code-slop describes the launchers.

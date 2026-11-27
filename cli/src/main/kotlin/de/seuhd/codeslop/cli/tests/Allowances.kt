@@ -4,8 +4,8 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The exemptions of a test file, as [ExemptionComment] parses them for every check: a comment `code-slop: allow
- * <ID>[,<ID>...] <reason>` covers its own line, or the next statement and the block that the statement opens, and
+ * The exemptions of a test file, as [ExemptionComment] parses them for every check. A comment `code-slop: allow
+ * <ID>[,<ID>...] <reason>` covers its own line, or the next statement and the block that the statement opens.
  * `code-slop: allow-file <ID> <reason>` covers the file.
  */
 class Allowances(

@@ -19,7 +19,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Holds the mutants of the source files that changed since [base] to the thresholds of PIT, after an incremental run
- * (ADR 011): the score over all their mutants and the test strength over the covered ones.
+ * (ADR 011). The score counts all their mutants, and the test strength the covered ones.
  */
 @UntrackedTask(because = "it reads the history of Git")
 abstract class PitestChanged

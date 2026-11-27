@@ -15,7 +15,7 @@ import java.nio.file.Path
 
 /**
  * A language, a profile, a detector, and a mutation adapter that exist only in this test pass the catalog check and
- * the test of the examples, so that adding them to the plugin changes no other code.
+ * the test of the examples. Adding them to the plugin then changes no other code.
  */
 class ExtensionTest {
     @TempDir

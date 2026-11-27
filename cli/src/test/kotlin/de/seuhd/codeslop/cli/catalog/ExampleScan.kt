@@ -37,7 +37,7 @@ data class Example(
 
 /**
  * Runs the examples of a profile through [Scanner] in a directory, as a test file at the example path of its language
- * adapter, after the header of the profile, so that the selection of the profiles decides as it does in use.
+ * adapter, after the header of the profile. The selection of the profiles then decides as it does in use.
  */
 class ExampleScan(
     private val profiles: List<Profile>,

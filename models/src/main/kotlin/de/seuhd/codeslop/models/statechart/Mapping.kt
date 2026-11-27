@@ -11,7 +11,7 @@ private val ACTION = Regex("""^([A-Za-z_]\w*)\s*(\(.*\))?$""", RegexOption.DOT_M
 
 /**
  * Returns the names of the actions of the next-state relation of a TLA+ module: the disjuncts of the definition
- * `Next ==` up to the next line that starts in its first column, such as `AddCoffee` and `Undo` for
+ * `Next ==` up to the next line that starts in its first column. They are `AddCoffee` and `Undo` for
  * `Next == AddCoffee \/ Undo`. An action may take parameters below an existential quantifier, as in
  * `\E r \in R : A(r)`.
  *

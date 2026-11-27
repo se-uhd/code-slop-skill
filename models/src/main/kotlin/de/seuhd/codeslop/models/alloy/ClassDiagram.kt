@@ -124,10 +124,10 @@ private class ClassDiagram(
 
 /**
  * Returns the PlantUML source of the class diagram of the Alloy model [name]. Each class sig becomes a class, each
- * abstract sig with one sigs an enum, each other abstract sig an abstract class with an arrow from each sig that
- * extends it, a field of a value sig or an enum an attribute, and a field of a class sig an arrow. Two runs of the
- * Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists the facts and whether
- * each assertion holds. The title is the start of the header comment of the model.
+ * abstract sig with one sigs an enum, and each other abstract sig an abstract class with an arrow from each sig that
+ * extends it. A field of a value sig or an enum becomes an attribute, and a field of a class sig an arrow. Two runs of
+ * the Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists the facts and
+ * whether each assertion holds. The title is the start of the header comment of the model.
  *
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model

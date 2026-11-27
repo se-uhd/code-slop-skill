@@ -16,8 +16,8 @@ import kotlin.io.path.name
  * @property advice the line that follows the violations, or null for none
  * @property example the lines of an example message, which follow [advice] with an indentation of two spaces
  * @property scopes the allowed scopes, or null for any scope of lowercase letters, digits, and hyphens
- * @property scopeDirectories patterns such as `internal/*` or `*/plugin.json`, each of which adds the name of every
- *   directory at its `*` to [scopes] when the rest of the pattern exists below it, so that a new folder is a scope
+ * @property scopeDirectories patterns such as `internal/*` or `*/plugin.json`. Each adds the name of every directory at
+ *   its `*` to [scopes] when the rest of the pattern exists below it, so that a new folder is a scope
  * @property collapseBlankLines whether a message drops its leading blank lines and collapses each run of blank lines
  * @property utf16 whether a length counts UTF-16 code units instead of code points
  * @property trailer the pattern of a trailer line

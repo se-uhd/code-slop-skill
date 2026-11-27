@@ -8,9 +8,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The shell sampler of `mutation/shell-sampler/`: `results.tsv` with the file, the line, the operator, the status, the
- * mutated line, and the failing tests separated by `|`, each as `<file>: <name>` where the runner names the file, and
- * `tests.tsv` next to it with the file and the name of every test. Without `tests.tsv`, or with a killing test whose
+ * The shell sampler of `mutation/shell-sampler/`. Its `results.tsv` holds the file, the line, the operator, the status,
+ * the mutated line, and the failing tests separated by `|`, each as `<file>: <name>` where the runner names the file.
+ * `tests.tsv` next to it holds the file and the name of every test. Without `tests.tsv`, or with a killing test whose
  * name several files use, the report cannot tell which tests kill no mutant.
  */
 class ShellSamplerAdapter : MutationAdapter {

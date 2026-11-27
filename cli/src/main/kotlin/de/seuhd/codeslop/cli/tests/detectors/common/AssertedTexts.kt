@@ -11,9 +11,9 @@ import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
 
 /**
- * The string literals that an assertion compares: the arguments of `assertThat` or `expect` and of their checks, the
- * values of an assertion function, a string next to `==` or `!=`, and the words of a check command in shell. The name
- * of a test, the message of an assertion, and a check that a text is absent are no compared texts.
+ * The string literals that an assertion compares: the arguments of `assertThat` or `expect` and of their checks, and
+ * the values of an assertion function. A string next to `==` or `!=` counts, and so do the words of a check command.
+ * The name of a test, the message of an assertion, and a check that a text is absent are no compared texts.
  */
 internal object AssertedTexts {
     private val MESSAGES = setOf("as", "describedAs", "withFailMessage", "overridingErrorMessage")

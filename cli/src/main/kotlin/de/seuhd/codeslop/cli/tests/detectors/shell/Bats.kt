@@ -144,8 +144,8 @@ internal object BatsTests {
 }
 
 /**
- * T11: bats ignores the status of a check in an `&&` list unless it is the last command of the test, and Bash before
- * 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false` follows it. The
+ * T11: bats ignores the status of a check in an `&&` list unless it is the last command of the test. Bash before 4.1
+ * does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false` follows it. The
  * second case applies only when `[tests.bats] bash` names a Bash before 4.1 that runs the tests.
  */
 class BatsCheckBeforeAnd : Detector {
