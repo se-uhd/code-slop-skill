@@ -19,11 +19,11 @@ This skill applies them with Alloy and PlantUML.
 
 ## Settings and files
 
-The table `[models]` of `code-slop.toml` (or `.code-slop.toml` or `config/code-slop.toml`) can change each path. Without
-the file or a key, the default applies.
+The table `[models]` of `code-slop.toml` (or `.code-slop.toml`, `config/code-slop.toml`, or
+`.claude/code-slop/code-slop.toml`) can change each path. Without the file or a key, the default applies.
 
 | Key | Default | Content |
-|---|---|---|
+| --- | --- | --- |
 | `readme` | `models/README.md` | the models of the repository, the commands that check them, and what they leave out |
 | `alloy` | `models/src/main/alloy` | `<Model>.als`, the Alloy model |
 | `class-diagrams` | `doc/class-diagrams` | `<Model>.puml` and `<Model>.svg`, the class diagram |

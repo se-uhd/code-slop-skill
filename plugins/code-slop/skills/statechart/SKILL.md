@@ -19,11 +19,11 @@ This skill applies them with TLA+, TLC, and PlantUML.
 
 ## Settings and files
 
-The table `[models]` of `code-slop.toml` (or `.code-slop.toml` or `config/code-slop.toml`) can change each path. Without
-the file or a key, the default applies.
+The table `[models]` of `code-slop.toml` (or `.code-slop.toml`, `config/code-slop.toml`, or
+`.claude/code-slop/code-slop.toml`) can change each path. Without the file or a key, the default applies.
 
 | Key | Default | Content |
-|---|---|---|
+| --- | --- | --- |
 | `readme` | `models/README.md` | the models of the repository, the commands that check them, and what they leave out |
 | `tla` | `models/src/main/tla` | `<Model>.tla`, the TLA+ module, and `<Model>.cfg`, its constants and INVARIANTS |
 | `views` | the directory of the existing views | `<Model>View`, the words of the chart |
