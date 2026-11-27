@@ -115,3 +115,5 @@ in the README. Every release is also a Git tag.
   committed raise or a new path of the baseline blocks the turn, and a deleted baseline does not (ADR 012).
 - The Stop hook and the commit check read `code-slop.toml` of HEAD at the start of the turn, and a block names the
   escape hatch in the comment form of the repository.
+- T3c of Go finds the body of an `if` past a composite literal in its condition, such as `[]int{1}` in a call or in
+  the statement before `;`, so that an `if` that only logs is no longer missed there.

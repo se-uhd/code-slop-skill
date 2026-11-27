@@ -4,7 +4,10 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.firstAfter
+import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
@@ -195,7 +198,7 @@ class GoLogInsteadOfFailure : Detector {
         val bodies = mutableListOf<IntRange?>()
         var index: Int? = start
         while (index != null) {
-            val body = tokens.firstAfter(index) { tokens.isSymbol(it, "{") }?.let { tokens.pair(it) }
+            val body = tokens.forward(index + 1).firstOrNull { opensBody(tokens, it) }?.let { tokens.pair(it) }
             bodies += body?.let { tokens.inside(it.first) }
             index =
                 body?.last?.takeIf { tokens.isWord(it + 1, "else") }?.let { close ->
@@ -203,6 +206,18 @@ class GoLogInsteadOfFailure : Detector {
                 }
         }
         return bodies
+    }
+
+    private fun opensBody(
+        tokens: Tokens,
+        open: Int
+    ): Boolean {
+        val next = tokens.group(open).last + 1
+        return tokens.isSymbol(open, "{") &&
+            (
+                next == tokens.size || tokens.line(next) != tokens.line(next - 1) || tokens.isWord(next, "else") ||
+                    tokens.isSymbol(next, "}") || tokens.isSymbol(next, ")")
+            )
     }
 
     private fun logOnlyTests(file: SourceFile): List<Hit> {
