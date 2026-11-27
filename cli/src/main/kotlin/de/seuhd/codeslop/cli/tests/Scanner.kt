@@ -98,6 +98,8 @@ class Scanner(
             }
         val order = compareBy<Finding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
+        val decisions = Decisions(root, config)
+        val full = paths == null
         return ScanResult(
             failing,
             within.flatMap { it.value }.sortedWith(order),
@@ -105,7 +107,9 @@ class Scanner(
             stale,
             failures,
             reported.sortedWith(order),
-            HatchExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { paths == null && context.fromDisk })
+            HatchExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
+                decisions.notes.takeIf { full }.orEmpty(),
+            decisions.violations
         )
     }
 

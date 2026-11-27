@@ -35,7 +35,7 @@ class TestScanCheck : Check {
             CheckResult(
                 violations =
                     result.errors.map { Violation(it.path, it.line, "[${it.rule}] ${it.message}") } +
-                        result.baselineViolations.map {
+                        (result.baselineViolations + result.configViolations).map {
                             Violation(
                                 it.substringBefore(": "),
                                 null,

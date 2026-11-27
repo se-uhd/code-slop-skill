@@ -95,9 +95,35 @@ class ScannerTest {
     }
 
     @Test
+    fun `needs a reason to turn a rule off or to exclude files from it, and names the reason`() {
+        val rules =
+            mapOf(
+                "I5" to mapOf("enabled" to false),
+                "N5" to mapOf("exclude" to listOf("legacy/**")),
+                "T3" to mapOf("enabled" to false, "reason" to "ADR-012 the models check nothing"),
+                "N1" to mapOf("min-words" to 2L)
+            )
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        val result = Scanner(repository.root, Config(mapOf("tests" to mapOf("rules" to rules)))).scan(null)
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.configViolations).hasSize(2).allMatch { "I5" in it || "N5" in it }
+        assertThat(result.notes).anyMatch { "T3" in it && "ADR-012 the models check nothing" in it }
+    }
+
+    @Test
     fun `turns a rule off for some files`() {
         val config =
-            Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("exclude" to listOf("src/test/**"))))))
+            Config(
+                mapOf(
+                    "tests" to
+                        mapOf(
+                            "rules" to
+                                mapOf("I5" to mapOf("exclude" to listOf("src/test/**"), "reason" to "real timers"))
+                        )
+                )
+            )
 
         assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", config).errors).isEmpty()
     }

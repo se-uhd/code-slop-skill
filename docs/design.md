@@ -263,7 +263,9 @@ the files on disk without the generated ones and says so, and a root that does n
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and
-`[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1.
+`[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1. A rule that
+the configuration turns off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in
+the same table. A scan fails without it, and a full scan prints each such decision with its reason.
 `heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
 fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
 `"ratchet"` counts them as errors.
