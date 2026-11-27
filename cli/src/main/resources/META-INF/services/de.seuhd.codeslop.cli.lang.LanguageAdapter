@@ -1,0 +1,5 @@
+de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
+de.seuhd.codeslop.cli.lang.go.GoLanguage
+de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
+de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
+de.seuhd.codeslop.cli.lang.shell.ShellLanguage

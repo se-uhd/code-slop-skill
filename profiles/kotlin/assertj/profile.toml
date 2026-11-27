@@ -1,0 +1,2 @@
+title = "AssertJ"
+markers = ['org\.assertj\.']

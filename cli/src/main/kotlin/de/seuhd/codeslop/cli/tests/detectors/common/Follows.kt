@@ -1,0 +1,116 @@
+package de.seuhd.codeslop.cli.tests.detectors.common
+
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.ScanContext
+import java.security.MessageDigest
+
+/**
+ * T6c: a test-side copy of a production function names the function in a comment `code-slop: follows <path>#<name>
+ * sha256:<hash>`. The detector fails when the function changed since someone reviewed the copy.
+ */
+class FollowsDrift : Detector {
+    override val rule = "T6c"
+    override val profile = Detector.ANY
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> =
+        Follows.references(file).mapNotNull { reference ->
+            val current = Follows.hash(context, reference.path, reference.symbol)
+            val message =
+                when {
+                    current == null -> {
+                        "The function ${reference.symbol} is not in ${reference.path}."
+                    }
+
+                    reference.hash == null -> {
+                        "Record the hash of ${reference.symbol}: scan-tests --update-follows."
+                    }
+
+                    !current.startsWith(reference.hash) -> {
+                        "${reference.symbol} in ${reference.path} changed since the copy was reviewed. Review the " +
+                            "copy, then run scan-tests --update-follows."
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            message?.let { Hit(reference.line, it) }
+        }
+}
+
+/** The references of test-side copies to the production functions that they follow. */
+object Follows {
+    private const val HASH_LENGTH = 12
+    private const val HEX = "%02x"
+    private val reference =
+        Regex(
+            """code-slop:\s*follows\s+(?<path>\S+?)#(?:"(?<quoted>[^"]+)"|(?<bare>\S+?))""" +
+                """(?:\s+sha256:(?<hash>[0-9a-f]+))?(?=\s|$)"""
+        )
+
+    data class Reference(
+        val line: Int,
+        val path: String,
+        val symbol: String,
+        val hash: String?,
+        val range: IntRange
+    )
+
+    fun references(file: SourceFile): List<Reference> =
+        file.comments.flatMap { span ->
+            reference
+                .findAll(file.text.substring(span.range))
+                .map {
+                    val range = (span.start + it.range.first)..(span.start + it.range.last)
+                    val symbol = it.groups["quoted"]?.value ?: it.groups["bare"]?.value.orEmpty()
+                    val path = it.groups["path"]?.value.orEmpty()
+                    Reference(file.lineOf(span.start), path, symbol, it.groups["hash"]?.value, range)
+                }.toList()
+        }
+
+    /** The first 12 hexadecimal digits of the SHA-256 of the function [symbol] in [path], or null. */
+    fun hash(
+        context: ScanContext,
+        path: String,
+        symbol: String
+    ): String? {
+        val text = context.read(path)
+        val language = Languages.of(path)
+        val source = if (text != null && language != null) SourceFile(path, language, text) else null
+        return source?.let { body(it, symbol) }?.let { body ->
+            val normalized = body.lines().joinToString("\n") { it.trimEnd() }
+            val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray())
+            digest.joinToString("") { HEX.format(it) }.take(HASH_LENGTH)
+        }
+    }
+
+    private fun body(
+        source: SourceFile,
+        symbol: String
+    ): String? {
+        val declaration = declaration(symbol).find(source.code)
+        val open = declaration?.let { source.code.indexOf('{', it.range.last) } ?: -1
+        val close = if (open < 0) -1 else source.closing(open)
+        val start = declaration?.let { source.startOf(source.lineOf(it.range.first)) } ?: 0
+        return if (close < 0) null else source.text.substring(start, close + 1)
+    }
+
+    private fun declaration(symbol: String): Regex {
+        val keyword = """(?:fun|func|function|def)\s+(?:\([^)]*\)\s*)?"""
+        return if ('(' in symbol) {
+            Regex(keyword + Regex.escape(symbol))
+        } else {
+            Regex(
+                """$keyword${Regex.escape(
+                    symbol
+                )}\b|\b${Regex.escape(symbol)}\s*[:=]\s*(?:async\s*)?(?:function\b|\()"""
+            )
+        }
+    }
+}

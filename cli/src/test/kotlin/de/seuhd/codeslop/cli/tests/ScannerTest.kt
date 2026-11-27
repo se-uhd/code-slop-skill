@@ -1,0 +1,121 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.Repository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+class ScannerTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val repository by lazy { Repository(work) }
+    private val path = "src/test/kotlin/ATest.kt"
+
+    private fun scan(
+        text: String,
+        config: Config = Config.EMPTY
+    ): ScanResult {
+        repository.write(path, text)
+        return Scanner(repository.root, config).scan(listOf(path))
+    }
+
+    private fun ScanResult.lines() = errors.map { it.rule to it.line }
+
+    @Test
+    fun `reports an error with its rule and line`() {
+        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n").lines()).containsExactly("I5" to 2)
+    }
+
+    @Test
+    fun `ignores code in comments and string literals`() {
+        assertThat(scan("// Thread.sleep(1)\nval s = \"Thread.sleep(1)\"\n").errors).isEmpty()
+    }
+
+    @Test
+    fun `accepts an escape hatch with a reason on the line or above it`() {
+        val text =
+            "fun a() {\n    Thread.sleep(1) // code-slop: allow I5 the clock of the fake has no hook\n" +
+                "    // code-slop: allow I5 the fake server answers late on purpose\n    Thread.sleep(2)\n}\n"
+
+        assertThat(scan(text).errors).isEmpty()
+    }
+
+    @Test
+    fun `covers the block that follows an escape hatch`() {
+        val text =
+            "// code-slop: allow I5 waits for the timer of the library\n@Suppress(\"x\")\nfun a() {\n" +
+                "    Thread.sleep(1)\n    Thread.sleep(2)\n}\nfun b() {\n    Thread.sleep(3)\n}\n"
+
+        assertThat(scan(text).lines()).containsExactly("I5" to 8)
+    }
+
+    @Test
+    fun `refuses an escape hatch without a reason or with an unknown rule`() {
+        val text =
+            "fun a() {\n    Thread.sleep(1) // code-slop: allow I5\n    // code-slop: allow X99 some reason here\n}\n"
+
+        assertThat(scan(text).lines()).containsExactly(Scanner.ALLOW to 2, "I5" to 2, Scanner.ALLOW to 3)
+    }
+
+    @Test
+    fun `covers the whole file with allow-file`() {
+        val text =
+            "// code-slop: allow-file I5 the file tests timeouts of a real server\nfun a() {\n    Thread.sleep(1)\n}\n"
+
+        assertThat(scan(text).errors).isEmpty()
+    }
+
+    @Test
+    fun `tolerates the errors that the baseline allows and fails on more`() {
+        val text = "fun a() {\n    Thread.sleep(1)\n    Thread.sleep(2)\n}\n"
+        repository.write(path, text)
+        val scanner = Scanner(repository.root, Config.EMPTY)
+
+        val within = scanner.scan(listOf(path), Baseline(mapOf(Baseline.Key("I5", path) to 2)))
+        val over = scanner.scan(listOf(path), Baseline(mapOf(Baseline.Key("I5", path) to 1)))
+
+        assertThat(within.errors).isEmpty()
+        assertThat(within.tolerated).hasSize(2)
+        assertThat(over.lines()).containsExactly("I5" to 2, "I5" to 3)
+    }
+
+    @Test
+    fun `reports a baseline entry above the current count in a full scan`() {
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        val result = Scanner(repository.root, Config.EMPTY).scan(null, Baseline(mapOf(Baseline.Key("I5", path) to 2)))
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.baselineViolations).hasSize(1)
+    }
+
+    @Test
+    fun `turns a rule off for some files`() {
+        val config =
+            Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("exclude" to listOf("src/test/**"))))))
+
+        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", config).errors).isEmpty()
+    }
+
+    @Test
+    fun `skips files that are no tests`() {
+        repository.write("src/main/kotlin/A.kt", "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        assertThat(Scanner(repository.root, Config.EMPTY).scan(listOf("src/main/kotlin/A.kt")).errors).isEmpty()
+    }
+
+    @Test
+    fun `scans the tracked and new test files of the repository`() {
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+        repository.write("other_test.go", "package x\n\nfunc Testx(t *testing.T) {\n}\n")
+
+        assertThat(
+            Scanner(repository.root, Config.EMPTY).scan(null).errors.map {
+                it.path
+            }
+        ).containsExactlyInAnyOrder(path, "other_test.go")
+    }
+}

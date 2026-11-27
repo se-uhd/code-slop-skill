@@ -1,0 +1,68 @@
+package de.seuhd.codeslop.cli.lang
+
+/**
+ * A source file with its comments and the contents of its string literals blanked out in [code], so that a rule
+ * matches only code. The quotes stay, and each blanked character keeps its offset, so that offsets in [code] are
+ * offsets in [text].
+ */
+class SourceFile(
+    val path: String,
+    val language: LanguageAdapter,
+    val text: String
+) {
+    private val lexed = Lexer.lex(text, language.syntax)
+
+    val code: String = lexed.code
+    val comments: List<Span> = lexed.comments
+    val strings: List<Span> = lexed.strings
+    val lines: List<String> = text.split('\n')
+    val codeLines: List<String> = code.split('\n')
+
+    private val lineStarts: IntArray =
+        IntArray(lines.size).also { starts ->
+            var offset = 0
+            lines.forEachIndexed { index, line ->
+                starts[index] = offset
+                offset += line.length + 1
+            }
+        }
+
+    /** The line of [offset], counted from 1. */
+    fun lineOf(offset: Int): Int {
+        val index = lineStarts.binarySearch(offset)
+        return if (index >= 0) index + 1 else -index - 1
+    }
+
+    /** The offset of the first character of [line], counted from 1. */
+    fun startOf(line: Int): Int = lineStarts[line - 1]
+
+    /** The text of the comments that start on [line]. */
+    fun commentsOn(line: Int): List<String> =
+        comments.filter { lineOf(it.start) == line }.map { text.substring(it.range) }
+
+    /** The offset of the bracket that closes the one at [open] in [code], or -1. */
+    fun closing(open: Int): Int {
+        val close = PAIRS[code.getOrNull(open)]
+        var depth = 0
+        var i = open
+        while (close != null && i < code.length) {
+            if (code[i] == code[open]) depth++
+            if (code[i] == close) depth--
+            if (depth == 0) break
+            i++
+        }
+        return if (close != null && i < code.length) i else -1
+    }
+
+    private companion object {
+        val PAIRS = mapOf('(' to ')', '{' to '}', '[' to ']')
+    }
+}
+
+/** A range of offsets in a source file, such as a comment or the contents of a string literal. */
+data class Span(
+    val start: Int,
+    val end: Int
+) {
+    val range: IntRange get() = start until end
+}

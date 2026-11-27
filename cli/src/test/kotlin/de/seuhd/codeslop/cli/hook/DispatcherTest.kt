@@ -1,0 +1,111 @@
+package de.seuhd.codeslop.cli.hook
+
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.support.Repository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Path
+
+class DispatcherTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val repository by lazy { Repository(work.resolve("repo")) }
+    private val dispatcher by lazy { Dispatcher(repository.root) }
+
+    private val sleepyTest = "src/test/kotlin/SleepyTest.kt"
+    private val sleepy =
+        "import org.junit.jupiter.api.Test\n\nclass SleepyTest {\n    @Test\n    fun x() {\n" +
+            "        Thread.sleep(10)\n    }\n}\n"
+    private val clean = "class CleanTest {\n    fun x() {\n        check(1 + 1 == 2)\n    }\n}\n"
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `returns the findings of an edited test file with exit code 2`(client: String) {
+        repository.write(sleepyTest, sleepy)
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, sleepyTest))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("$sleepyTest:6: [I5]")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `stays silent after an edit of a clean test file`(client: String) {
+        repository.write("src/test/kotlin/CleanTest.kt", clean)
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, "src/test/kotlin/CleanTest.kt"))
+
+        assertThat(output).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `scans the test files of a new commit`(client: String) {
+        repository.write(sleepyTest, sleepy)
+        repository.commit()
+
+        val output =
+            dispatcher.handle(
+                Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit -m x")
+            )
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("[I5]")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `blocks the end of a turn once and then lets it end when nothing changed`(client: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+
+        val first = dispatcher.handle(Events.parse(client, "stop", repository.root, active = false))
+        val second = dispatcher.handle(Events.parse(client, "stop", repository.root, active = true))
+
+        assertThat(Json.parse(first.stdout)).isInstanceOf(Map::class.java).extracting("decision").isEqualTo("block")
+        assertThat((Json.parse(second.stdout) as Map<*, *>).keys).containsExactly("systemMessage")
+        assertThat(listOf(first.exitCode, second.exitCode)).containsOnly(CheckResult.EXIT_CLEAN)
+    }
+
+    @Test
+    fun `lets a turn end without output when the changed tests are clean`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write("src/test/kotlin/CleanTest.kt", clean)
+
+        assertThat(dispatcher.handle(Events.parse("claude", "stop", repository.root))).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `ignores an edit in another repository`() {
+        val other = Repository(work.resolve("other"))
+        other.write(sleepyTest, sleepy)
+
+        assertThat(dispatcher.handle(Events.edit("claude", other.root, sleepyTest))).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `ignores a shell command without a commit`() {
+        val output =
+            dispatcher.handle(
+                Events.parse("claude", "post-tool-use-bash", repository.root, command = "ls -la")
+            )
+
+        assertThat(output).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `turns a check off through the configuration`() {
+        repository.write("code-slop.toml", "[hook]\ntests = false\n")
+        repository.write(sleepyTest, sleepy)
+
+        assertThat(dispatcher.handle(Events.edit("claude", repository.root, sleepyTest)).exitCode).isEqualTo(0)
+    }
+}

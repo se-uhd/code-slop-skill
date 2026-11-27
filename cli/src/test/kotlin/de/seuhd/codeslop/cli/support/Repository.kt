@@ -1,0 +1,50 @@
+package de.seuhd.codeslop.cli.support
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+
+/** A Git repository in a temporary directory for the tests that run Git. */
+class Repository(
+    dir: Path
+) {
+    val root: Path = Files.createDirectories(dir).toRealPath()
+
+    init {
+        git("init", "-q", "-b", "main")
+        git("config", "user.name", "Test")
+        git("config", "user.email", "test@example.org")
+        git("config", "commit.gpgsign", "false")
+    }
+
+    fun write(
+        path: String,
+        text: String
+    ): Path {
+        val file = root.resolve(path)
+        Files.createDirectories(file.parent)
+        Files.writeString(file, text)
+        return file
+    }
+
+    fun commit(message: String = "test: add files") {
+        git("add", "-A")
+        git("commit", "-q", "--no-verify", "-m", message)
+    }
+
+    fun git(vararg args: String): String {
+        val process =
+            ProcessBuilder(listOf("git", "-C", root.toString()) + args)
+                .redirectErrorStream(true)
+                .start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(
+            process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0
+        ) { "git ${args.toList()}: $output" }
+        return output.trim()
+    }
+
+    private companion object {
+        const val TIMEOUT = 60L
+    }
+}

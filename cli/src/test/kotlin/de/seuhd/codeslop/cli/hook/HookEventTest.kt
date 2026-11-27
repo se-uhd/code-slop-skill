@@ -1,0 +1,57 @@
+package de.seuhd.codeslop.cli.hook
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Path
+
+class HookEventTest {
+    @TempDir
+    lateinit var work: Path
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `reads the command of a shell call`(client: String) {
+        val event = Events.parse(client, "post-tool-use-bash", work, command = "git commit -m \"x\"")
+
+        assertThat(event.tool).isEqualTo("bash")
+        assertThat(event.command).isEqualTo("git commit -m \"x\"")
+        assertThat(event.cwd).isEqualTo(work)
+        assertThat(event.isStop).isFalse()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `reads the edited file`(client: String) {
+        val event = Events.edit(client, work, "docs/a.md")
+
+        assertThat(Commands.editedFiles(event)).containsExactly(work.resolve("docs/a.md"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `reads the end of a turn and whether a Stop hook blocked it before`(client: String) {
+        val first = Events.parse(client, "stop", work, active = false)
+        val again = Events.parse(client, "stop", work, active = true)
+
+        assertThat(first.isStop).isTrue()
+        assertThat(first.stopHookActive).isFalse()
+        assertThat(again.stopHookActive).isTrue()
+        assertThat(again.sessionId).isEqualTo("s-$client")
+    }
+
+    @Test
+    fun `falls back to the working directory when the event names none that exists`() {
+        val event = HookEvent.parse("""{"hook_event_name":"Stop","cwd":"/does/not/exist"}""", work)
+
+        assertThat(event?.cwd).isEqualTo(work)
+    }
+
+    @Test
+    fun `reads no event from text that is no JSON object`() {
+        assertThat(HookEvent.parse("[1]", work)).isNull()
+        assertThat(HookEvent.parse("not json", work)).isNull()
+    }
+}

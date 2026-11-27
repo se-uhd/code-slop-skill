@@ -1,0 +1,2 @@
+title = "Playwright Test"
+markers = ['@playwright/test']

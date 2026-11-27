@@ -1,0 +1,99 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.Glob
+import java.nio.file.Path
+
+/**
+ * Scans test files with the detectors of the profiles that apply to each file, applies the escape hatches and the
+ * baseline, and splits the findings into errors and candidates.
+ */
+class Scanner(
+    private val root: Path,
+    private val config: Config,
+    private val catalog: Catalog = Catalog.bundled,
+    profiles: List<Profile> = Profile.bundled,
+    private val detectors: List<Detector> = Detectors.all
+) {
+    private val testFiles = TestFiles(config)
+    private val context = ScanContext(root, config, testFiles, profiles)
+
+    /** The path of the baseline, relative to the root. */
+    val baselinePath: String = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
+
+    /** The test files among [paths], or all test files of the repository when [paths] is null. */
+    fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
+
+    /** Scans [paths], relative to the root, or every test file of the repository when [paths] is null. */
+    fun scan(
+        paths: List<String>?,
+        baseline: Baseline = Baseline.read(root.resolve(baselinePath))
+    ): ScanResult {
+        val findings = mutableListOf<Finding>()
+        val failures = mutableListOf<String>()
+        for (path in testFiles(paths)) {
+            val text = context.read(path)
+            if (text == null) {
+                failures += "$path: cannot read the file"
+                continue
+            }
+            findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
+        }
+        val (errors, candidates) = findings.partition { it.severity == Severity.ERROR }
+        val groups = errors.groupBy { Baseline.Key(it.rule, it.path) }
+        val (over, within) = groups.entries.partition { it.value.size > baseline.allowed(it.key) }
+        val stale =
+            if (paths == null) {
+                baseline.counts.filter { (key, allowed) -> (groups[key]?.size ?: 0) < allowed }.map { (key, allowed) ->
+                    "$baselinePath: allows $allowed of ${key.rule} in ${key.path}, which has " +
+                        "${groups[key]?.size ?: 0}. Run scan-tests --update-baseline."
+                }
+            } else {
+                emptyList()
+            }
+        val order = compareBy<Finding>({ it.path }, { it.line }, { it.rule })
+        return ScanResult(
+            over.flatMap { it.value }.sortedWith(order),
+            within.flatMap { it.value }.sortedWith(order),
+            candidates,
+            stale,
+            failures
+        )
+    }
+
+    /** The current count of errors per rule and file, before the baseline, for [paths] or the whole repository. */
+    fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
+        scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
+
+    private fun scanFile(file: SourceFile): List<Finding> {
+        val allowances = Allowances(file, catalog.rules.map { it.id }.toSet())
+        val invalid = allowances.invalid.map { Finding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
+        val hits =
+            detectors
+                .filter { enabled(it.rule, file.path) }
+                .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
+                .flatMap { detector ->
+                    detector.detect(file, context).map {
+                        Finding(file.path, it.line, detector.rule, detector.severity, it.message)
+                    }
+                }.filter { !allowances.covers(it.rule, it.line) }
+        return (invalid + hits).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+    }
+
+    private fun enabled(
+        rule: String,
+        path: String
+    ): Boolean {
+        val ruleConfig = context.ruleConfig(rule)
+        val excluded = ruleConfig.strings("exclude").orEmpty().any { Glob(it).matches(path) }
+        return ruleConfig.bool("enabled") != false && !excluded
+    }
+
+    companion object {
+        /** The rule ID of a finding about an escape hatch itself. */
+        const val ALLOW = "ALLOW"
+    }
+}

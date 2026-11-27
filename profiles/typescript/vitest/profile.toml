@@ -1,0 +1,6 @@
+title = "Vitest"
+markers = ["from\\s+[\"']vitest[\"']", "\\bvi\\."]
+
+[[build]]
+file = "package.json"
+contains = '"vitest"'

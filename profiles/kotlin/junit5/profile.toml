@@ -1,0 +1,2 @@
+title = "JUnit 5 and 6 (Jupiter)"
+markers = ['org\.junit\.']

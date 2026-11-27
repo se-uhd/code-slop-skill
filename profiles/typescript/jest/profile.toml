@@ -1,0 +1,6 @@
+title = "Jest"
+markers = ['@jest/globals', '\bjest\.']
+
+[[build]]
+file = "package.json"
+contains = '"jest"'

@@ -1,0 +1,332 @@
+# The general catalog of test smells. docs/catalog/tests.md is generated from this file and the profiles.
+
+[[rule]]
+id = "T1"
+title = "The assertion checks only what the test set up"
+detection = "judgment"
+
+[[rule]]
+id = "T1b"
+title = "The test sets a configuration value of the unit under test"
+detection = "deterministic"
+
+[[rule]]
+id = "T2"
+title = "The expected value comes from the code under test"
+detection = "judgment"
+
+[[rule]]
+id = "T2b"
+title = "The test takes a boundary value from the constant of the production check"
+detection = "deterministic"
+
+[[rule]]
+id = "T3"
+title = "The test cannot fail"
+detection = "deterministic"
+
+[[rule]]
+id = "T3b"
+title = "The test ignores the status of the request that loads its input"
+detection = "judgment"
+
+[[rule]]
+id = "T3c"
+title = "The test logs instead of failing"
+detection = "deterministic"
+
+[[rule]]
+id = "T3d"
+title = "An assertion guarded by a condition on the result"
+detection = "heuristic"
+
+[[rule]]
+id = "T4"
+title = "A change detector"
+detection = "judgment"
+
+[[rule]]
+id = "T5"
+title = "The test verifies an interaction that the test itself performed"
+detection = "judgment"
+
+[[rule]]
+id = "T6"
+title = "The test replaces the behavior that it claims to test"
+detection = "judgment"
+
+[[rule]]
+id = "T6b"
+title = "The harness drives a copy of the production sequence"
+detection = "judgment"
+
+[[rule]]
+id = "T6c"
+title = "The tests exercise a copy of a production function"
+detection = "deterministic"
+
+[[rule]]
+id = "T7"
+title = "The test rewrites its own expected output"
+detection = "heuristic"
+
+[[rule]]
+id = "T8"
+title = "A race keeps the guard under test from running"
+detection = "judgment"
+
+[[rule]]
+id = "T9"
+title = "A test double discards the data that a rule needs"
+detection = "heuristic"
+
+[[rule]]
+id = "T10"
+title = "A fixture cannot produce the failing case"
+detection = "judgment"
+
+[[rule]]
+id = "T11"
+title = "A check whose status the runner ignores"
+detection = "deterministic"
+
+[[rule]]
+id = "T12"
+title = "An assertion inside a double whose error the production code catches"
+detection = "heuristic"
+
+[[rule]]
+id = "G1"
+title = "A derivation that stored data depends on has no golden test"
+detection = "judgment"
+
+[[rule]]
+id = "I1"
+title = "The test spells out a text that the production code spells out as well"
+detection = "heuristic"
+ratchet = true
+
+[[rule]]
+id = "I1b"
+title = "The test compares incidental prose"
+detection = "heuristic"
+
+[[rule]]
+id = "I1c"
+title = "The test compares an error by its text instead of its identity"
+detection = "deterministic"
+
+[[rule]]
+id = "I2"
+title = "The test checks calls, call counts, or call order where the outcome is observable"
+detection = "deterministic"
+
+[[rule]]
+id = "I3"
+title = "The test reaches into internals"
+detection = "deterministic"
+
+[[rule]]
+id = "I4"
+title = "The test checks the structure of an output that is no contract"
+detection = "judgment"
+
+[[rule]]
+id = "I4b"
+title = "The test decides on a log level by searching the console text"
+detection = "deterministic"
+
+[[rule]]
+id = "I4c"
+title = "The test checks an internal identifier of a generated artifact"
+detection = "judgment"
+
+[[rule]]
+id = "I5"
+title = "The test waits a fixed time"
+detection = "deterministic"
+
+[[rule]]
+id = "I6"
+title = "The test searches the source text where it could test the behavior"
+detection = "deterministic"
+
+[[rule]]
+id = "I7"
+title = "Sensitive equality"
+detection = "judgment"
+
+[[rule]]
+id = "I8"
+title = "An assertion on log output that is no requirement"
+detection = "judgment"
+
+[[rule]]
+id = "I9"
+title = "A large snapshot that nobody reads"
+detection = "heuristic"
+
+[[rule]]
+id = "I10"
+title = "A double where a real value or a fake fits"
+detection = "judgment"
+
+[[rule]]
+id = "I11"
+title = "Production code that exists only for tests"
+detection = "judgment"
+
+[[rule]]
+id = "I12"
+title = "A double that reads arguments by position"
+detection = "heuristic"
+
+[[rule]]
+id = "I13"
+title = "Nothing changed, proven only by the absence of a log line"
+detection = "judgment"
+
+[[rule]]
+id = "N1"
+title = "The runner skips a test because of its form"
+detection = "deterministic"
+
+[[rule]]
+id = "N2"
+title = "The runner does not discover the test"
+detection = "deterministic"
+
+[[rule]]
+id = "N3"
+title = "An asynchronous assertion that nobody awaits"
+detection = "deterministic"
+
+[[rule]]
+id = "N4"
+title = "An assertion without a check"
+detection = "deterministic"
+
+[[rule]]
+id = "N5"
+title = "A test that skips itself without a reason"
+detection = "deterministic"
+
+[[rule]]
+id = "N6"
+title = "A focused test that turns off the others"
+detection = "deterministic"
+
+[[rule]]
+id = "N7"
+title = "An assertion in a callback that never runs"
+detection = "judgment"
+
+[[rule]]
+id = "N8"
+title = "A swallowed failure"
+detection = "deterministic"
+
+[[rule]]
+id = "N9"
+title = "An expected failure that is too broad"
+detection = "deterministic"
+
+[[rule]]
+id = "N10"
+title = "An expected failure around several statements"
+detection = "judgment"
+
+[[rule]]
+id = "N11"
+title = "A weak assertion where the exact value is known"
+detection = "heuristic"
+
+[[rule]]
+id = "F1"
+title = "A fixed wait"
+detection = "judgment"
+
+[[rule]]
+id = "F2"
+title = "The wall clock, the time zone, or the locale without control"
+detection = "heuristic"
+
+[[rule]]
+id = "F3"
+title = "Randomness without a seed"
+detection = "judgment"
+
+[[rule]]
+id = "F4"
+title = "Order dependence between tests"
+detection = "judgment"
+
+[[rule]]
+id = "F5"
+title = "An external resource"
+detection = "judgment"
+
+[[rule]]
+id = "F6"
+title = "A retry that hides a flaky test"
+detection = "deterministic"
+
+[[rule]]
+id = "F7"
+title = "Parallel tests that share state"
+detection = "judgment"
+
+[[rule]]
+id = "D1"
+title = "Logic in a test that computes the expected value"
+detection = "judgment"
+
+[[rule]]
+id = "D2"
+title = "An eager test"
+detection = "judgment"
+
+[[rule]]
+id = "D3"
+title = "A name that does not match the assertion"
+detection = "judgment"
+
+[[rule]]
+id = "D4"
+title = "Duplicated tests"
+detection = "judgment"
+
+[[rule]]
+id = "D5"
+title = "A test of the language or the framework"
+detection = "judgment"
+
+[[rule]]
+id = "D6"
+title = "A test that executes code without checking its result"
+detection = "judgment"
+
+[[rule]]
+id = "A1"
+title = "An expected value that changes together with the code that it checks"
+detection = "judgment"
+
+[[rule]]
+id = "A2"
+title = "A change that weakens a test"
+detection = "judgment"
+
+[[rule]]
+id = "A3"
+title = "Comments that narrate the steps of a test"
+detection = "judgment"
+
+[[rule]]
+id = "P1"
+title = "An endpoint without its access rule"
+detection = "judgment"
+
+[[rule]]
+id = "P2"
+title = "Documented statuses that no test exercises"
+detection = "judgment"

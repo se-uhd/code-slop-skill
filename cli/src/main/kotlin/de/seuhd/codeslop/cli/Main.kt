@@ -6,7 +6,11 @@ import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.hook.Dispatcher
+import de.seuhd.codeslop.cli.hook.HookEvent
+import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
+import java.io.InputStream
 import java.io.PrintStream
 import java.nio.file.Path
 import kotlin.system.exitProcess
@@ -19,7 +23,8 @@ fun main(args: Array<String>) {
 class Cli(
     private val out: PrintStream,
     private val err: PrintStream,
-    private val workingDir: Path = Path.of("").toAbsolutePath()
+    private val workingDir: Path = Path.of("").toAbsolutePath(),
+    private val input: InputStream = System.`in`
 ) {
     fun run(args: List<String>): Int {
         val command = args.firstOrNull()
@@ -28,6 +33,8 @@ class Cli(
         return try {
             when {
                 command == "--version" || command == "version" -> version()
+                command == "hook" -> hook(rest)
+                command == "scan-tests" -> scanTests(rest)
                 check != null -> runCheck(check.name, rest)
                 else -> usage()
             }
@@ -54,6 +61,10 @@ class Cli(
               check-commit [--range <range> | --message-file <file>]  check commit messages
               check-markdown [<file>...]                               check Markdown files
               check-comments [<file>...]                               check the comments of code files
+              scan-tests [<file>...]                                   scan test files for the test catalog
+                [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
+                [--update-follows]
+              hook [--root <dir>]                                      dispatch a hook event from stdin
               --version                                                print the version
 
             Options of every check:
@@ -63,6 +74,40 @@ class Cli(
         )
         return CheckResult.EXIT_FAILURE
     }
+
+    private fun hook(args: List<String>): Int {
+        val options = Options.parse(args, valued = setOf("--root"))
+        val project = options.value("--root")?.let { workingDir.resolve(it).normalize() }
+        val event =
+            HookEvent.parse(input.readBytes().toString(Charsets.UTF_8), workingDir) ?: return CheckResult.EXIT_CLEAN
+        val output = Dispatcher(project).handle(event)
+        if (output.stdout.isNotEmpty()) out.println(output.stdout)
+        if (output.stderr.isNotEmpty()) err.println(output.stderr)
+        return output.exitCode
+    }
+
+    private fun scanTests(args: List<String>): Int {
+        val options =
+            Options.parse(
+                args,
+                valued = setOf("--root", "--config", "--check-baseline-against"),
+                known = setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows")
+            )
+        val root = root(options)
+        return ScanTestsCommand(root, config(options, root), out, err).run(options)
+    }
+
+    private fun root(options: Options): Path =
+        (options.value("--root")?.let { workingDir.resolve(it).normalize() } ?: defaultRoot()).toRealPath()
+
+    private fun config(
+        options: Options,
+        root: Path
+    ): Config =
+        options.value("--config")?.let { file ->
+            val path = root.resolve(file)
+            Config(Toml.parse(path.toFile().readText()), path)
+        } ?: Config.load(root)
 
     private fun runCheck(
         name: String,
