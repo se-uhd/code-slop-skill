@@ -80,7 +80,7 @@ class Dispatcher(
     }
 
     private fun commit(root: Path): CheckResult {
-        val config = Config.load(root)
+        val config = Config.committed(root)
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()
@@ -94,7 +94,7 @@ class Dispatcher(
         root: Path,
         files: List<Path>
     ): CheckResult {
-        val config = Config.load(root)
+        val config = Config.committed(root)
         val testFiles = TestFiles(config)
         val relative = worktrees.relative(root, files)
         val markdown = relative.filter { it.lowercase().endsWith(".md") }

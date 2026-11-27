@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.config
 
+import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -50,5 +51,24 @@ class Config(
             val file = FILE_NAMES.map { root.resolve(it) }.firstOrNull { Files.isRegularFile(it) } ?: return EMPTY
             return Config(Toml.parse(Files.readString(file)), file)
         }
+
+        /**
+         * Reads the configuration that HEAD of the worktree [root] holds, or returns [EMPTY] without one, without a
+         * commit, or when it is no valid TOML. The hook reads it, so that an uncommitted change cannot turn it off.
+         */
+        fun committed(root: Path): Config {
+            val (name, text) =
+                FILE_NAMES.firstNotNullOfOrNull { name -> Git.run(root, "show", "HEAD:$name")?.let { name to it } }
+                    ?: return EMPTY
+            return runCatching { Config(Toml.parse(text), root.resolve(name)) }.getOrDefault(EMPTY)
+        }
+
+        /** The configuration file of the worktree [root] that differs from the one of HEAD, or null. */
+        fun uncommitted(root: Path): String? =
+            FILE_NAMES.firstOrNull { name ->
+                val file = root.resolve(name)
+                val working = if (Files.isRegularFile(file)) String(Files.readAllBytes(file)).trimEnd('\n') else null
+                working != Git.run(root, "show", "HEAD:$name")
+            }
     }
 }

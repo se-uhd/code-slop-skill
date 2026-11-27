@@ -26,21 +26,22 @@ class StopHook(
         event: HookEvent,
         root: Path
     ): HookOutput {
-        val config = Config.load(root)
+        val config = Config.committed(root)
         val session = worktrees.session(root, event.sessionId)
         val result = if (config.hookEnabled("stop")) scan(session.read().touched) else CheckResult()
         val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
         val guard = StopGuard(StopGuard.stateFile(worktrees.commonDir(root), event.sessionId), maxBlocks)
         val decision = guard.decide(result.violations.map { it.toString() }, event.stopHookActive)
         if (decision is StopGuard.Decision.Allow) session.update { it.copy(touched = emptyList()) }
+        val note = if (result.violations.isEmpty()) "" else uncommitted(root)
         val json =
             when {
                 decision is StopGuard.Decision.Block -> {
-                    mapOf("decision" to "block", "reason" to decision.reason)
+                    mapOf("decision" to "block", "reason" to decision.reason + note)
                 }
 
                 decision is StopGuard.Decision.Allow && decision.message != null -> {
-                    mapOf("systemMessage" to decision.message)
+                    mapOf("systemMessage" to decision.message + note)
                 }
 
                 result.failures.isNotEmpty() -> {
@@ -54,11 +55,18 @@ class StopHook(
         return HookOutput(CheckResult.EXIT_CLEAN, json?.let(Json::write).orEmpty())
     }
 
+    /** A note on a change of the configuration that the hook ignores until a commit, or an empty string. */
+    private fun uncommitted(root: Path): String =
+        Config
+            .uncommitted(root)
+            ?.let { "\n$it has changes that are not committed, and the hook reads the configuration of HEAD." }
+            .orEmpty()
+
     /** The scan of the test files among the [touched] files, by the configuration of the worktree of each. */
     private fun scan(touched: List<String>): CheckResult {
         val files = touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
         return worktrees.group(files).entries.fold(CheckResult()) { sum, (root, paths) ->
-            val config = Config.load(root)
+            val config = Config.committed(root)
             val tested = worktrees.relative(root, paths).filter(TestFiles(config)::isTest)
             if (tested.isEmpty()) sum else sum + tests.runSafely(root, config, CheckTarget.Files(tested.map(Path::of)))
         }

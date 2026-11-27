@@ -25,7 +25,7 @@ in the README. Every release is also a Git tag.
   most three times after a prompt of the user, and a TLA+ model that `gradle check` runs with TLC for the limits 0, 1,
   and 3 shows that every turn ends. A change
   of the user or of another session never blocks a turn (ADR 010). A commit is checked only when HEAD moved since the
-  start of the turn or the last check, also after a shell command that failed.
+  start of the turn or the last check, also after a shell command that failed. The hook reads `code-slop.toml` of HEAD.
 - The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - `vendor` copies the skills, the catalogs, the launcher with a `.gitattributes` that keeps its LF line endings, and

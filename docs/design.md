@@ -237,7 +237,9 @@ The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for t
   continue, or `{"systemMessage": ...}` to tell the user about findings that remain, and exits with 0 in both cases.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
-  in `git-hooks-path` (default `.githooks`, and an empty string turns the note off).
+  in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration
+  of HEAD, so that a change takes effect with its commit, which a reviewer sees, and an agent cannot turn the Stop hook
+  off, or break it, in the turn that it blocks. The Stop hook names an uncommitted change of the file in its message.
 
 ### End of a turn without a loop
 

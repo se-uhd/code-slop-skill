@@ -88,8 +88,9 @@ class CliTest {
     @Test
     fun `turns an error of the dispatcher into one line and exit code 1`() {
         val repository = Repository(work)
-        Files.write(repository.root.resolve("code-slop.toml"), byteArrayOf(0xFF.toByte(), 0xFE.toByte()))
-        val event = """{"hook_event_name":"Stop","cwd":"${repository.root}"}"""
+        repository.write("a.kt", "val a = 1\n")
+        Files.writeString(repository.root.resolve(".git/code-slop"), "a file where the state directory belongs\n")
+        val event = """{"tool_name":"Edit","tool_input":{"file_path":"a.kt"},"cwd":"${repository.root}"}"""
 
         assertThat(run("hook", "--root", repository.root.toString(), input = event)).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString().trim().lines()).singleElement().asString().startsWith("code-slop hook:")

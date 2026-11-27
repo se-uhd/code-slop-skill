@@ -161,12 +161,28 @@ class DispatcherTest {
     @Test
     fun `reports the findings of a turn without a block when stop-blocks is 0`() {
         repository.write("code-slop.toml", "[hook]\nstop-blocks = 0\n")
+        repository.commit()
         repository.write(sleepyTest, sleepy)
         dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
 
         val output = Json.parse(dispatcher.handle(Events.parse("claude", "stop", repository.root)).stdout) as Map<*, *>
 
         assertThat(output.keys).containsExactly("systemMessage")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["[hook]\nstop = false\n", "[hook]\nstop-blocks = 0\n", "[hook\n"])
+    fun `blocks the end of a turn whatever the agent wrote into the configuration without a commit`(config: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+        repository.write("code-slop.toml", config)
+
+        val output = dispatcher.handle(Events.parse("claude", "stop", repository.root))
+
+        assertThat(decision(output)).isEqualTo("block")
+        assertThat(output.stdout).contains("code-slop.toml")
     }
 
     @Test
@@ -274,6 +290,7 @@ class DispatcherTest {
     @Test
     fun `turns a check off through the configuration`() {
         repository.write("code-slop.toml", "[hook]\ntests = false\n")
+        repository.commit()
         repository.write(sleepyTest, sleepy)
 
         assertThat(dispatcher.handle(Events.edit("claude", repository.root, sleepyTest)).exitCode).isEqualTo(0)
