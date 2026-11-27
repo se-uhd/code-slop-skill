@@ -14,7 +14,7 @@ class UndocumentedFunctionParameterTest {
             /** Adds two numbers. */
             fun add(a: Int, b: Int) = a + b
             """.trimIndent()
-        assertEquals(2, rule.lintSource(code).size)
+        assertEquals(listOf("a", "b"), rule.reportedNames(code))
     }
 
     @Test

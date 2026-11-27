@@ -27,7 +27,9 @@ class UndocumentedContractTest {
         val code =
             "package app.ports.api\n\n/** The users. */\ninterface UserService {\n    /** Returns all. */\n" +
                 "    fun getAll(): List<String>\n}\n\nclass Helper {\n    fun help() = 1\n}"
+        val outside = "package app.domain\n\ninterface Clock {\n    fun now(): Long\n}"
 
         assertEquals(emptyList<String>(), rule.reportedNames(code))
+        assertEquals(emptyList<String>(), rule.reportedNames(outside))
     }
 }

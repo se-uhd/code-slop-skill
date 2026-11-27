@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.detekt
 
 import dev.detekt.api.Config
+import org.jetbrains.kotlin.psi.KtCallElement
+import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -9,12 +12,17 @@ class OpenApiTextLengthTest {
 
     private fun text(length: Int) = "\"" + "a".repeat(length - 1) + ".\""
 
+    private fun reported(code: String): List<String> =
+        rule.lintSource(code).map {
+            val argument = it.entity.ktElement as KtValueArgument
+            val annotation = argument.getStrictParentOfType<KtCallElement>()?.calleeExpression?.text
+            "$annotation.${argument.getArgumentName()?.asName}"
+        }
+
     private fun controller(
         summary: Int,
-        schema: Int,
-        body: Int,
-        operation: Int,
-        api: Int
+        description: Int,
+        longDescription: Int
     ) = """
         import io.swagger.v3.oas.annotations.OpenAPIDefinition
         import io.swagger.v3.oas.annotations.Operation
@@ -22,28 +30,35 @@ class OpenApiTextLengthTest {
         import io.swagger.v3.oas.annotations.media.Schema
         import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 
-        @OpenAPIDefinition(info = Info(title = "API", description = ${text(api)}))
-        class Dto(@field:Schema(description = "a" + ${text(schema - 1)}) val x: Int)
+        @OpenAPIDefinition(info = Info(title = ${text(summary)}, description = ${text(longDescription)}))
+        class Dto(@field:Schema(description = "a" + ${text(description - 1)}) val x: Int)
 
         class Controller {
-            @Operation(summary = ${text(summary)}, description = ${text(operation)})
-            fun f(@ApiRequestBody(description = ${text(body)}) dto: Dto) = dto
+            @Operation(summary = ${text(summary)}, description = ${text(longDescription)})
+            fun f(@ApiRequestBody(description = ${text(description)}) dto: Dto) = dto
         }
         """.trimIndent()
 
     @Test
-    fun `OpenApiTextLength accepts a summary of 60 characters and descriptions of 120 and 360 characters`() {
+    fun `OpenApiTextLength accepts a title and summary of 60 characters and descriptions of 120 and 360 characters`() {
         assertEquals(
-            0,
-            rule.lintSource(controller(summary = 60, schema = 120, body = 120, operation = 360, api = 360)).size
+            emptyList<String>(),
+            reported(controller(summary = 60, description = 120, longDescription = 360))
         )
     }
 
     @Test
-    fun `OpenApiTextLength reports a summary of 61 characters and descriptions of 121 and 361 characters`() {
+    fun `OpenApiTextLength reports a title and summary of 61 characters and descriptions of 121 and 361 characters`() {
         assertEquals(
-            5,
-            rule.lintSource(controller(summary = 61, schema = 121, body = 121, operation = 361, api = 361)).size
+            listOf(
+                "Info.title",
+                "Info.description",
+                "Schema.description",
+                "Operation.summary",
+                "Operation.description",
+                "ApiRequestBody.description"
+            ),
+            reported(controller(summary = 61, description = 121, longDescription = 361))
         )
     }
 
@@ -53,13 +68,13 @@ class OpenApiTextLengthTest {
             "import io.swagger.v3.oas.annotations.Operation\n\n" +
                 "@Operation(summary = \"Get a user. Admins only.\")\nfun f() = 1"
 
-        assertEquals(1, rule.lintSource(code).size)
+        assertEquals(listOf("Operation.summary"), reported(code))
     }
 
     @Test
     fun `OpenApiTextLength reports no annotation outside the Swagger annotations`() {
         val code = "import app.Operation\n\n@Operation(summary = ${text(200)})\nfun f() = 1"
 
-        assertEquals(0, rule.lintSource(code).size)
+        assertEquals(emptyList<String>(), reported(code))
     }
 }

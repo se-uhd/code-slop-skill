@@ -14,20 +14,20 @@ class KDocLengthTest {
         val code =
             kdoc(6) + " */\nclass Holder {\n" + kdoc(3) + " *\n * @param x the value\n */\n    fun f(x: Int) = x\n}"
 
-        assertEquals(0, rule.lintSource(code).size)
+        assertEquals(emptyList<String>(), rule.reportedNames(code))
     }
 
     @Test
     fun `KDocLength reports 7 lines on a type and 4 on a function`() {
         val code = kdoc(7) + " */\nclass Holder {\n" + kdoc(4) + " */\n    fun f() = 1\n}"
 
-        assertEquals(2, rule.lintSource(code).size)
+        assertEquals(listOf("f", "Holder"), rule.reportedNames(code))
     }
 
     @Test
     fun `KDocLength reports a tag that takes two lines`() {
         val code = "/**\n * Adds.\n *\n * @param x the value,\n *   which is positive\n */\nfun f(x: Int) = x"
 
-        assertEquals(1, rule.lintSource(code).size)
+        assertEquals(listOf("f"), rule.reportedNames(code))
     }
 }
