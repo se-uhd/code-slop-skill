@@ -1,10 +1,12 @@
 package de.seuhd.codeslop.cli.checks
 
+import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.EscapeHatch
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
@@ -24,7 +26,9 @@ import kotlin.io.path.readText
 /**
  * Checks the comments of each code file in a language of `[comments] languages` against the rules CM1 to CM3, with the
  * comment conventions of the profile `profiles/<language>/comments`. Without files, it checks every file that Git
- * tracks or would track. A repository that names no languages has nothing to check.
+ * tracks or would track. A repository that names no languages has nothing to check. A line that holds only an escape
+ * hatch of the test scanner is no comment text. The rules CM1 to CM3 have escapes of their own in the catalog, a tool
+ * directive or a limit of the configuration, so the escape hatch exempts none of them.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -38,6 +42,13 @@ class CommentCheck : Check {
         request: CheckRequest,
         policy: CommentPolicy
     ): CheckResult {
+        val escapeHatch =
+            EscapeHatch.from(
+                request.config,
+                Catalog.bundled.rules
+                    .map { it.id }
+                    .toSet()
+            )
         val rules =
             try {
                 CommentRules(request.root, policy)
@@ -60,16 +71,21 @@ class CommentCheck : Check {
             paths.sorted().flatMap { path ->
                 val file = request.root.resolve(path)
                 val language = if (file.isRegularFile()) language(path, file, policy) else null
-                if (language == null) emptyList() else check(SourceFile(path, language, file.readText()), rules)
+                if (language == null) {
+                    emptyList()
+                } else {
+                    check(SourceFile(path, language, file.readText()), rules, escapeHatch)
+                }
             }
         return CheckResult(violations)
     }
 
     private fun check(
         file: SourceFile,
-        rules: CommentRules
+        rules: CommentRules,
+        escapeHatch: EscapeHatch
     ): List<Violation> =
-        CommentExtractor(syntax(file.language.id)).groups(file).mapNotNull { group ->
+        CommentExtractor(syntax(file.language.id), escapeHatch).groups(file).mapNotNull { group ->
             rules.check(group)?.let { Violation(file.path, group.line, it) }
         }
 

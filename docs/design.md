@@ -235,8 +235,9 @@ the profile applies to the file. The exit codes are those of the checks.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
-  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The comment check of each repository
-  accepts this directive in any comment, also after an `ADR-NNN` pointer.
+  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The escape hatch starts the text of
+  its comment line, or follows a pattern of `[escape-hatch] after`, such as `ADR-NNN `, in a repository whose comment
+  rules allow only some forms of comment. `EscapeHatch` parses it for the scanner and for `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,

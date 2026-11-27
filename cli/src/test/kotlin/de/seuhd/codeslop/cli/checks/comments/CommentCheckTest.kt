@@ -162,6 +162,48 @@ class CommentCheckTest {
     }
 
     @Test
+    fun `a line with only a valid escape hatch is no comment text, and the rest of its comment still counts`() {
+        val code =
+            """
+            // code-slop: allow T3 the fake answers late
+            const a = 1;
+
+            // code-slop: allow CM2 the license text stays verbatim
+            // External: https://example.org/x The text of the license.
+            // Line two.
+            // Line three.
+            // Line four.
+            const b = 2;
+
+            // code-slop: allow
+            // A narrative comment.
+            const c = 3;
+
+            /**
+             * One.
+             * Two.
+             * Three.
+             * Four.
+             * Five.
+             * code-slop: allow CM3 the doc comment is generated
+             */
+            export function f() {}
+            """.trimIndent()
+
+        assertThat(check(mapOf("src/a.ts" to code), PI_MAIL)).containsExactly("src/a.ts:4 CM2", "src/a.ts:11 CM1")
+    }
+
+    @Test
+    fun `a repository can require the escape hatch inside a pointer, so that a bare one fails as a comment`() {
+        val code =
+            "// code-slop: allow T3 the fake answers late\nconst a = 1;\n" +
+                "// ADR-001 code-slop: allow T3 the fake answers late\nconst b = 2;\n"
+        val toml = PI_MAIL + "[escape-hatch]\nafter = ['ADR-\\d{3} ']\n"
+
+        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 CM1")
+    }
+
+    @Test
     fun `the anchors of the headings follow the slugs of GitHub`() {
         val slugs =
             CommentRules.slugs(

@@ -1,11 +1,16 @@
 package de.seuhd.codeslop.cli.checks.comments
 
+import de.seuhd.codeslop.cli.check.EscapeHatch
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
-/** Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. */
+/**
+ * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. A line
+ * that holds only a valid escape hatch of [escapeHatch] is no comment text.
+ */
 class CommentExtractor(
-    private val syntax: CommentSyntax
+    private val syntax: CommentSyntax,
+    private val escapeHatch: EscapeHatch
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
         val bodies = syntax.functionKeyword?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
@@ -16,8 +21,7 @@ class CommentExtractor(
                 val column = span.start - file.startOf(line)
                 val lines = text(raw, file)
                 val shebang = span.start == 0 && raw.startsWith("#!")
-                val directive =
-                    shebang || SCANNER_DIRECTIVE.containsMatchIn(raw) || syntax.directives.any { it.containsMatchIn(raw) }
+                val directive = shebang || syntax.directives.any { it.containsMatchIn(raw) }
                 CommentGroup(
                     line = line,
                     endLine = file.lineOf(maxOf(span.start, span.end - 1)),
@@ -25,11 +29,16 @@ class CommentExtractor(
                     lines = lines,
                     raw = raw,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
-                    directives = lines.map { directive }
+                    directives = lines.map { directive },
+                    escapes = lines.map(::escapes)
                 )
             }
         return merge(single).map { lead(it, file, bodies) }
     }
+
+    /** Whether [line] is an escape hatch or a follows marker and nothing else, which the rules leave out. */
+    private fun escapes(line: String): Boolean =
+        escapeHatch.parse(line).let { it != null && it !is EscapeHatch.Invalid && it.prefix.isBlank() }
 
     private fun kind(
         raw: String,
@@ -76,7 +85,8 @@ class CommentExtractor(
                     last.copy(
                         endLine = comment.endLine,
                         lines = last.lines + comment.lines,
-                        directives = last.directives + comment.directives
+                        directives = last.directives + comment.directives,
+                        escapes = last.escapes + comment.escapes
                     )
             } else {
                 groups += comment
@@ -139,9 +149,4 @@ class CommentExtractor(
     /** Whether a comment after [code] documents it, such as a comment after a field. */
     private fun documents(code: String): Boolean =
         syntax.trailingDoc && syntax.trailingDocExcept?.containsMatchIn(code) != true
-
-    private companion object {
-        /** The escape hatch and the follows marker of the test scanner, which every comment may hold. */
-        val SCANNER_DIRECTIVE = Regex("""code-slop: (allow|allow-file|follows)\b""")
-    }
 }

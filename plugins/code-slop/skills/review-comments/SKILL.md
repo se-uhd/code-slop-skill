@@ -48,8 +48,8 @@ guide.
 2. **Deterministic checks.** Run `check-comments` with the paths of the scope. For a language whose profile names a
    native tool, run that tool as the repository runs it, such as `gradle detekt` for Kotlin with the rule set
    `code-slop-comments`, and read its report. Every finding is a finding unless you show that the check is wrong,
-   which you report as a false positive with the reason. A comment with `code-slop: allow <ID> <reason>` is exempt;
-   check that the reason holds.
+   which you report as a false positive with the reason. The escape hatch `code-slop: allow <ID> <reason>` exempts
+   only the rules that it names and no comment rule; check that its reason holds.
 
 3. **Judgment.** Read each remaining comment with the code around it, and apply the rules whose detection class is
    `judgment` or that no tool of the repository checks:

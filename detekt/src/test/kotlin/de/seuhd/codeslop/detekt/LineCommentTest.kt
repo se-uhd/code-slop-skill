@@ -50,10 +50,18 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts the escape hatch of the test scanner, also after a pointer`() {
+    fun `LineComment reports an escape hatch outside a pointer, and a group that ends with one`() {
         val code =
             "// code-slop: allow I1 the message is the contract\nval a = 1\n\n" +
-                "// ADR-010 the limit\n// code-slop: allow T2b the constant is the requirement\nval b = 2"
+                "// This comment narrates the code.\n// code-slop: allow\nval b = 2\n\n" +
+                "/* A block comment. code-slop: follows */\nval c = 3"
+
+        assertEquals(listOf(FORMAT, FORMAT, FORMAT), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment accepts the escape hatch inside a pointer to an ADR`() {
+        val code = "// ADR-010 code-slop: allow T2b the constant is the requirement\nval b = 2"
 
         assertEquals(emptyList<String>(), findings(code))
     }

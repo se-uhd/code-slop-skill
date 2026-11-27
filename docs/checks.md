@@ -73,4 +73,21 @@ the task `ruleIndexCheck` of Coffee Kitty.
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A
 shebang is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): a
-consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`. A comment that holds `code-slop: allow` passes both.
+consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+
+## `[escape-hatch]`
+
+The escape hatch `code-slop: allow <ID>[,<ID>...] <reason>` exempts only the rules that it names, on the lines that
+`docs/design.md` describes, and `allow-file` exempts them in the whole file. It needs known rule IDs and a reason of
+at least two words, and it starts the text of its comment line. The comment rules CM1 to CM3 have escapes of their
+own in the catalog, so the escape hatch exempts none of them. In `check-comments`, a line that holds only a valid
+escape hatch or a `code-slop: follows` marker is no comment text, and the rest of its comment still counts.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `after` | none | patterns that come right before `code-slop:`, such as `'ADR-\d{3} '` |
+
+A repository whose comment rules allow only some forms of comment sets `after`, so that the escape hatch stands inside
+such a comment, as in `// ADR-024 code-slop: allow N5 <reason>`. A bare escape hatch is then invalid, and the comment
+rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception for the escape hatch, because
+the comment forms of Kotlin already accept it inside a pointer.
