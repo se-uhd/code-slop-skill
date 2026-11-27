@@ -1,0 +1,7 @@
+package app
+
+import "fmt"
+
+func Summary(n int) string { return fmt.Sprintf("In all, %d changes are not listed here.", n) }
+
+func Find(text string) string { return "the user was not found" }

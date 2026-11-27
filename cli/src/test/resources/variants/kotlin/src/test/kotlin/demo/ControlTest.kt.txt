@@ -52,6 +52,11 @@ class ControlTest {
     }
 
     @Test
+    fun mvc() {
+        mvc.perform(get("/rating")).andExpect(jsonPath("$.message").value("The rating has too many stars for this coffee")) // lab - I1
+    }
+
+    @Test
     fun polls() {
         while (Rating(1).stars < 1) {
             Thread.sleep(10)

@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Span
 import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
 
@@ -20,6 +21,11 @@ internal object AssertedTexts {
         Regex("""^(?:not|doesNot|isNot|hasNo|Not|No|assertNot|assertFalse|XCTAssertNot|XCTAssertFalse|refute)\w*$""")
     private val SINGLE = Regex("""(?:True|False|Null|Nil|Empty|ok|Error|Zero|assert)$""")
     private val CONTAINS = setOf("strings.Contains", "strings.HasPrefix", "strings.HasSuffix", "bytes.Contains")
+    private val EXPECTATIONS = setOf("andExpect", "andExpectAll")
+    private val EQUALITY = setOf("slices.Equal", "reflect.DeepEqual", "cmp.Equal", "cmp.Diff", "maps.Equal")
+    private val STOPS = setOf("&&", "||", "{", ";", ",", "=", ":=", "?", ":")
+    private val OPENING = setOf("(", "[", "{")
+    private val CLOSING = setOf(")", "]", "}")
     private val COMPARISONS = setOf("==", "!=", "===", "!==")
 
     const val I1 = "I1"
@@ -58,15 +64,41 @@ internal object AssertedTexts {
     private fun code(file: SourceFile): List<IntRange> {
         val tokens = file.tokens
         val compared =
-            tokens.indices.filter { index ->
-                tokens[index].kind == Token.Kind.STRING &&
-                    (comparison(tokens.getOrNull(index - 1)) || comparison(tokens.getOrNull(index + 1)))
-            }
-        return (file.calls.flatMap { values(file, it) } + compared.map { it..it })
-            .map { tokens[it.first].start until tokens[it.last].end }
+            tokens.indices
+                .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
+                .flatMap { listOf(operand(tokens, it, -1), operand(tokens, it, 1)) }
+                .filter { !it.isEmpty() }
+        return (file.calls.flatMap { values(file, it) } + compared).map {
+            tokens[it.first].start until
+                tokens[it.last].end
+        }
     }
 
-    private fun comparison(token: Token?): Boolean = token?.kind == Token.Kind.SYMBOL && token.text in COMPARISONS
+    /** The operand of the comparison at [operator] in [direction], up to `&&`, `{`, a comma, or an open bracket. */
+    private fun operand(
+        tokens: Tokens,
+        operator: Int,
+        direction: Int
+    ): IntRange {
+        var index = operator + direction
+        var last = operator
+        while (index in 0 until tokens.size && !stops(tokens[index], direction)) {
+            last = index
+            val partner = tokens.partner(index)
+            if (partner >= 0 && (partner - index) * direction > 0) last = partner
+            index = last + direction
+        }
+        return if (direction > 0) (operator + 1)..last else last until operator
+    }
+
+    private fun stops(
+        token: Token,
+        direction: Int
+    ): Boolean {
+        val open = if (direction > 0) token.text in CLOSING else token.text in OPENING
+        return token.text in STOPS || (token.kind == Token.Kind.SYMBOL && open) ||
+            token.isWord("if", "return", "case", "else")
+    }
 
     /** The token ranges of the values that [call] compares, if it is an assertion. */
     private fun values(
@@ -85,6 +117,10 @@ internal object AssertedTexts {
 
             call.name in CONTAINS -> {
                 call.arguments.drop(1).take(1)
+            }
+
+            call.name in EQUALITY || name in EXPECTATIONS -> {
+                call.arguments
             }
 
             ABSENT.matches(call.simpleName) -> {
