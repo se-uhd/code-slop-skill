@@ -1,6 +1,6 @@
 {
   "name": "code-slop",
-  "description": "Agent Skills and hooks that catch tests which cannot fail, tests coupled to implementation details, and further test smells, with a deterministic scanner, review skills for a repository and a diff, and one hook dispatcher for Claude Code, Codex, and pi.",
+  "description": "Agent Skills and hooks that catch tests that cannot fail, tests coupled to implementation details, and further test smells, with a deterministic scanner, review skills for a repository and a diff, and one hook dispatcher for Claude Code, Codex, and pi.",
   "owner": {
     "name": "Software Engineering Group, Heidelberg University",
     "url": "https://github.com/se-uhd"

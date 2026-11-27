@@ -30,13 +30,13 @@ files instead.
 | I1c | The test compares an error by its text instead of its identity | deterministic | go/testify, go/testing |
 | I2 | The test checks calls, call counts, or call order where the outcome is observable | heuristic, baseline | go/testify, kotlin/mockito, kotlin/mockk, typescript/jest, typescript/node-test, typescript/vitest |
 | I3 | The test reaches into internals | deterministic | kotlin/jvm |
-| I4 | The test checks the structure of an output that is no contract | judgment |  |
+| I4 | The test checks the structure of an output that is not a contract | judgment |  |
 | I4b | The test decides on a log level by searching the console text | deterministic | kotlin/spring-boot-test |
 | I4c | The test checks an internal identifier of a generated artifact | judgment |  |
 | I5 | The test waits a fixed time | deterministic | go/testing, kotlin/jvm, shell/bats, swift/xctest, typescript/node, typescript/playwright |
 | I6 | The test searches the source text where it could test the behavior | deterministic | kotlin/jvm |
 | I7 | Sensitive equality | judgment |  |
-| I8 | An assertion on log output that is no requirement | judgment |  |
+| I8 | An assertion on log output that is not a requirement | judgment |  |
 | I9 | A large snapshot that nobody reads | heuristic | typescript/jest, typescript/vitest |
 | I10 | A double where a real value or a fake fits | judgment |  |
 | I11 | Production code that exists only for tests | judgment |  |
@@ -88,8 +88,8 @@ Exemption: `code-slop: allow T1 <reason>`
 
 ### T1b: The test sets a configuration value of the unit under test
 
-The test assigns a timeout, a wait, or another setting of the unit under test, so the test never exercises the value
-that production uses.
+The test assigns a timeout, a wait, or another setting of the unit under test, so the test never runs the unit with the
+value that production uses.
 
 Why: Deleting the setting from the production code goes unnoticed. A review of a repository found two such tests among
 three hits, and no false positive.
@@ -99,13 +99,13 @@ assert the behavior that depends on it.
 
 Exemption: `code-slop: allow T1b <reason>`
 
-- Not in `kotlin`: A Kotlin unit receives its settings through its constructor, so a test that sets one passes it in
-  plain sight, and the review judges it.
-- Not in `shell`: A script reads its settings from the environment, which a test sets in plain sight, and the review
-  judges it.
-- Not in `swift/xctest`: A type receives its settings through its initializer, so a test that sets one passes it in
-  plain sight, and the review judges it.
-- Not in `typescript`: A module receives its settings as options, so a test that sets one passes it in plain sight, and
+- Not in `kotlin`: A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an
+  argument, and the review judges it.
+- Not in `shell`: A script reads its settings from environment variables, which a test sets before it runs the script,
+  and the review judges it.
+- Not in `swift/xctest`: A type receives its settings through its initializer, so a test that sets one passes it as an
+  argument, and the review judges it.
+- Not in `typescript`: A module receives its settings as options, so a test that sets one passes it as an option, and
   the review judges it.
 
 ### T2: The expected value comes from the code under test
@@ -129,7 +129,7 @@ The test builds its boundary values from the same constant that the production c
 plus one.
 
 Why: A wrong constant moves the check and the test together. A review changed three such constants, and every test still
-passed. Mutation testing cannot see the case when the constant is inlined or an argument of an annotation.
+passed. Mutation testing does not find the case when the constant is inlined or an argument of an annotation.
 
 Fix: Write the boundary as a literal in the test. Accept the reference only where the test checks that the constant is
 the single source, such as a test that a published definition shows it.
@@ -369,7 +369,7 @@ Exemption: `code-slop: allow N2 <reason>`
 - Not in `kotlin`: The runners find a test by its annotation, and the build decides which source sets run, which a
   review checks.
 - Not in `shell`: Bats runs the files that the command names, which the scanner does not read.
-- Not in `swift/xctest`: A method whose name does not start with test can be a helper, so only the review can tell a
+- Not in `swift/xctest`: A method whose name does not start with test can be a helper, so only the review can identify a
   forgotten test.
 - Not in `typescript`: The configuration of the runner decides which files are tests, which the scanner does not read.
 
@@ -413,7 +413,7 @@ Exemption: `code-slop: allow N4 <reason>`
 The test is disabled or skips itself without a reason, or under a condition that always holds in the pipeline, such as a
 missing container runtime.
 
-Why: The test turns into a silent gap.
+Why: The behavior that the test should check goes untested, and the run still passes.
 
 Fix: Fix the test or delete it. A justified skip names its reason and an issue.
 
@@ -436,7 +436,7 @@ A test is marked to run alone.
 
 Why: Every other test of the file or the run stops running.
 
-Fix: Remove the mark before the commit, and let the pipeline refuse it.
+Fix: Remove the mark before the commit, and make the pipeline fail on a marked test.
 
 Exemption: `code-slop: allow N6 <reason>`
 
@@ -609,7 +609,7 @@ References:
 - Not in `typescript`: Private members are private only for the compiler, so a test that reaches one does so through a
   cast, which the review judges.
 
-### I4: The test checks the structure of an output that is no contract
+### I4: The test checks the structure of an output that is not a contract
 
 The test checks the order of fields, the text of a query, the format of a log line, style classes, or the number of
 queries, where no contract defines them.
@@ -671,7 +671,7 @@ References:
 The test reads the production source text and searches it for a string.
 
 Why: A refactoring that keeps the behavior fails the test. Deliberate rule checks over the source, such as architecture
-tests, are no case of this rule.
+tests, are not cases of this rule.
 
 Fix: Test the behavior, or turn the search into a declared rule check with its own decision record.
 
@@ -704,12 +704,12 @@ References:
 
 - [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
-### I8: An assertion on log output that is no requirement
+### I8: An assertion on log output that is not a requirement
 
 The test asserts a log line that no requirement asks for.
 
-Why: A change of the logging fails the test while the behavior stays the same. An audit log is a requirement and no case
-of this rule.
+Why: A change of the logging fails the test while the behavior stays the same. An audit log is a requirement and not a
+case of this rule.
 
 Fix: Assert the behavior, and leave the log to a review.
 
@@ -784,7 +784,7 @@ Exemption: `code-slop: allow I13 <reason>`
 
 ### F1: A fixed wait
 
-The test waits a fixed time for an absence or a settle, which rule I5 does not decide.
+The test waits a fixed time for an absence or for a state to settle, which rule I5 does not decide.
 
 Why: A slower machine fails the test, and a faster one wastes the time.
 
@@ -912,8 +912,8 @@ References:
 
 ### D3: A name that does not match the assertion
 
-The name of the test says one thing and the assertion checks another, such as a name that says "rejects" over a test
-that asserts success.
+The name of the test says one thing and the assertion checks another, such as a name that says "rejects" on a test that
+asserts success.
 
 Why: The reader trusts the name and misses the gap.
 

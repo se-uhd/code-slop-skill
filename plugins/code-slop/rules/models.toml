@@ -105,7 +105,7 @@ split into panels or merges the states that behave the same for the reader. Two 
 stay apart.
 """
 rationale = """
-The stakeholder reviews the chart, not the model. A label in the words of the code asks the stakeholder to read the
+The stakeholder reviews the chart, not the model. A label in the words of the code makes the stakeholder read the
 code.
 """
 fix = """
@@ -172,7 +172,7 @@ names the function that takes the step. Each function of the interface of the mo
 that changes nothing, or left out with a reason. Two tests fail when either side has no counterpart.
 """
 rationale = """
-A new function that the model does not know escapes the replay, and so does an action that no function takes.
+The replay does not cover a new function without an action in the model, or an action that no function takes.
 """
 fix = """
 Add the action to the model, or add the function to the queries or to the left-out functions with the reason.
@@ -217,7 +217,7 @@ rationale = """
 A model that holds only with a lock proves nothing when the code does not take the lock.
 """
 fix = """
-Add a test for the assumption, and a configuration of the model without the mechanism that breaks a rule.
+Add a test for the assumption, and a configuration of the model without the mechanism, in which a rule breaks.
 """
 exemption = """
 None.

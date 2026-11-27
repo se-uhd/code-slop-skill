@@ -61,7 +61,7 @@ throw new OrderError('EMPTY_ORDER', 'An order needs at least one item')
 
 [[not-applicable]]
 id = "T1b"
-reason = "A module receives its settings as options, so a test that sets one passes it in plain sight, and the review judges it."
+reason = "A module receives its settings as options, so a test that sets one passes it as an option, and the review judges it."
 
 [[not-applicable]]
 id = "T2b"

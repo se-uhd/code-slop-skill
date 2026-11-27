@@ -13,7 +13,7 @@ for a breaking change, a colon and one space, and a description that does not st
 """
 rationale = "The type sorts the history and the changelog, and a release tool reads the `!`."
 fix = "Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore."
-exemption = "A range leaves out merges and the commits of bots; a message file is not checked during a merge."
+exemption = "A range leaves out merges and the commits of bots. A message file is not checked during a merge."
 references = ["Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-for-text.md applies it"]
 
 [[rule]]
@@ -68,7 +68,7 @@ id = "CO6"
 title = "A bullet has at most two lines"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "A bullet has at most two lines; a longer argument goes into a decision record."
+principle = "A bullet has at most two lines. A longer argument goes into a decision record."
 rationale = "A bullet of three lines states more than one point or explains what a record should hold."
 fix = "Split the bullet, or move the argument into a decision record and name it."
 exemption = "None."

@@ -17,8 +17,8 @@ One table per category (T, N, I, F, D, and for a diff A), with these columns:
 
 ## 3. Accepted cases
 
-Borderline cases that are no findings, each with the reason, including the exemption comments whose reason holds and
-the false positives of the scanner.
+Borderline cases that are not findings, each with the reason, including the exemption comments with a reason that holds
+and the false positives of the scanner.
 
 ## 4. Rule checks over the source
 

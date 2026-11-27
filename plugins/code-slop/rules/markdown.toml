@@ -33,16 +33,16 @@ title = "A file has at most the lines of its entry"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-A file has at most the number of lines of its entry. A file that an agent loads on every turn counts the rule files \
-that load with it.\
+A file has at most the number of lines of its entry. For a file that an agent loads on every turn, the count \
+includes the lines of the rule files that load with it.\
 """
 rationale = """
 The instructions of an agent compete with the task for the context, and the documentation of the agents recommends \
 a target size for them.\
 """
 fix = """
-Move text verbatim into a file that a path-scoped rule or a document holds, or delete text that a check already \
-enforces. Never shorten text only to meet the limit.\
+Move text verbatim into a path-scoped rule or a document, or delete text that a check already enforces. Never \
+shorten text only to meet the limit.\
 """
 exemption = "An entry without a limit, with a source that states why."
 references = ["campus-coffee-consumption, doc/adr/015-limits-for-markdown-files.md"]
