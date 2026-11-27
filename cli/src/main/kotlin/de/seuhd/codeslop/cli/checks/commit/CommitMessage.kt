@@ -25,7 +25,7 @@ class CommitMessage(
         val violations = mutableListOf<String>()
         if (!format.subject.containsMatchIn(subject)) {
             violations += "the subject '$subject' must have the form 'type(scope): description' with a type of " +
-                format.typeList
+                format.typeList + format.scopeList?.let { " and a scope of $it" }.orEmpty()
         }
         val length = subject.characters()
         val max = format.maxSubject
@@ -34,12 +34,22 @@ class CommitMessage(
         return violations
     }
 
-    private fun structure(lines: List<String>): List<String> =
-        if (lines.size < MIN_LINES || lines[1].isNotEmpty()) {
-            listOf("a blank line and at least one bullet must follow the subject")
-        } else {
-            body(lines.subList(BODY_START, endOfBody(lines)))
+    private fun structure(lines: List<String>): List<String> {
+        val end = endOfBody(lines)
+        return when {
+            lines.size < MIN_LINES || lines[1].isNotEmpty() -> {
+                listOf(NO_BODY)
+            }
+
+            format.trailersAfterSubject && end <= BODY_START -> {
+                listOf(NO_BULLET_BEFORE_TRAILERS)
+            }
+
+            else -> {
+                body(lines.subList(BODY_START, end))
+            }
         }
+    }
 
     private fun body(body: List<String>): List<String> {
         val violations = mutableListOf<String>()
@@ -65,22 +75,24 @@ class CommitMessage(
                 }
             }
             val length = line.characters()
-            if (length >
-                format.maxLine
-            ) {
-                violations += "line $number has $length characters, more than ${format.maxLine}"
-            }
+            val max = format.maxLine
+            if (length > max) violations += "line $number has $length characters, more than $max"
         }
         if (bullets == 0) violations += "the body has no bullet"
         if (bullets > format.maxBullets) violations += "the body has $bullets bullets, more than ${format.maxBullets}"
         return violations
     }
 
-    /** The trailers, such as `Co-Authored-By`, form the last paragraph after a blank line. */
+    /**
+     * The end of the body before the trailers, such as `Co-Authored-By`. By default, the trailers are the last
+     * paragraph from the fourth line on.
+     * With `trailers-after-subject`, the last paragraph after any blank line is the trailers, also the whole body.
+     */
     private fun endOfBody(lines: List<String>): Int {
+        val first = if (format.trailersAfterSubject) 1 else BODY_START
         var start = lines.size
-        while (start > BODY_START && lines[start - 1].isNotEmpty()) start--
-        val trailers = start > BODY_START && lines.subList(start, lines.size).all { TRAILER.containsMatchIn(it) }
+        while (start > first && lines[start - 1].isNotEmpty()) start--
+        val trailers = start > first && lines.subList(start, lines.size).all { format.trailer.containsMatchIn(it) }
         return if (trailers) start - 1 else lines.size
     }
 
@@ -95,17 +107,28 @@ class CommitMessage(
             } else {
                 raw.map { it.removeSuffix("\r") }
             }
-        return kept.map { it.trimEnd(*SPACE) }.dropLastWhile { it.isEmpty() }
+        val trimmed = kept.map { it.trimEnd(*SPACE) }
+        val collapsed =
+            if (format.collapseBlankLines) {
+                trimmed.filterIndexed { index, line ->
+                    line.isNotEmpty() ||
+                        trimmed.getOrNull(index - 1)?.isNotEmpty() == true
+                }
+            } else {
+                trimmed
+            }
+        return collapsed.dropLastWhile { it.isEmpty() }
     }
 
-    private fun String.characters(): Int = codePointCount(0, length)
+    private fun String.characters(): Int = if (format.utf16) length else codePointCount(0, length)
 
     private companion object {
         const val BODY_START = 2
         const val MIN_LINES = 3
+        const val NO_BODY = "a blank line and at least one bullet must follow the subject"
+        const val NO_BULLET_BEFORE_TRAILERS = "a bullet must follow the subject, before the trailers"
         val BULLET = Regex("^- [^ ]")
         val CONTINUATION = Regex("^ {2}[^ ]")
-        val TRAILER = Regex("^[A-Za-z][A-Za-z0-9-]*: .+", RegexOption.DOT_MATCHES_ALL)
         val SCISSORS = Regex("^# -+ >8 -+$")
 
         /** The characters of the class `[:space:]` of the C.UTF-8 locale that the shell scripts trimmed. */

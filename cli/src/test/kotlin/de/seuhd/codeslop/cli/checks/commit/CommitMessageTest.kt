@@ -6,6 +6,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
+// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+
 /** The cases of `scripts/test-check-commit-message.sh` of coffee-kitty and campus-coffee-consumption. */
 class CommitMessageTest {
     private val checker = CommitMessage(CommitFormat())
@@ -52,6 +54,31 @@ class CommitMessageTest {
             "the subject has 27 characters, more than 20",
             "the body has 2 bullets, more than 1"
         )
+    }
+
+    @Test
+    fun `the options of pi-mail require a listed scope, collapse blank lines, and take a body of trailers`() {
+        val format =
+            CommitFormat(
+                scopes = listOf("ext", "repo"),
+                scopeRequired = true,
+                collapseBlankLines = true,
+                trailer = Regex("^(?:BREAKING CHANGE|[A-Za-z][A-Za-z0-9-]*): \\S"),
+                trailersAfterSubject = true
+            )
+        val checker = CommitMessage(format)
+
+        assertThat(checker.check("fix(ext): keep it\n\n\n- a\n", fromFile = true)).isEmpty()
+        assertThat(
+            checker.check("fix: keep it\n\n- a\n", fromFile = true).single()
+        ).endsWith("and a scope of ext or repo")
+        assertThat(checker.check("fix(ext): keep it\n\nCo-Authored-By: A\n", fromFile = true))
+            .containsExactly("a bullet must follow the subject, before the trailers")
+    }
+
+    @Test
+    fun `two blank lines before the trailers leave a body without a bullet by default`() {
+        assertThat(checker.check("docs: fix\n\n\nCo-Authored-By: A\n", fromFile = false)).containsExactly(NO_BULLET)
     }
 
     companion object {

@@ -10,6 +10,12 @@ import de.seuhd.codeslop.cli.config.Config
  * @property checkMerges whether a message file is checked while Git records a merge
  * @property advice the line that follows the violations, or null for none
  * @property example the lines of an example message, which follow [advice] with an indentation of two spaces
+ * @property scopes the allowed scopes, or null for any scope of lowercase letters, digits, and hyphens
+ * @property collapseBlankLines whether a message drops its leading blank lines and collapses each run of blank lines
+ * @property utf16 whether a length counts UTF-16 code units instead of code points
+ * @property trailer the pattern of a trailer line
+ * @property trailersAfterSubject whether the last paragraph after any blank line, also the one after the subject, is
+ *   the trailers when each of its lines is one
  */
 data class CommitFormat(
     val types: List<String> = DEFAULT_TYPES,
@@ -20,17 +26,28 @@ data class CommitFormat(
     val skipAuthors: List<String> = listOf("*[bot]@users.noreply.github.com"),
     val checkMerges: Boolean = false,
     val advice: String? = null,
-    val example: List<String> = emptyList()
+    val example: List<String> = emptyList(),
+    val scopes: List<String>? = null,
+    val scopeRequired: Boolean = false,
+    val collapseBlankLines: Boolean = false,
+    val utf16: Boolean = false,
+    val trailer: Regex = Regex("^[A-Za-z][A-Za-z0-9-]*: .+", RegexOption.DOT_MATCHES_ALL),
+    val trailersAfterSubject: Boolean = false
 ) {
-    val subject = Regex("""^(${types.joinToString("|") { Regex.escape(it) }})(\([a-z0-9-]+\))?!?: [^ ]""")
+    private val scope = scopes?.joinToString("|", "(", ")") { Regex.escape(it) } ?: "[a-z0-9-]+"
+
+    val subject =
+        Regex(
+            """^(${types.joinToString(
+                "|"
+            ) { Regex.escape(it) }})(\($scope\))${if (scopeRequired) "" else "?"}!?: [^ ]"""
+        )
 
     /** The types for a message, such as `feat, fix, or docs`. */
-    val typeList: String =
-        when (types.size) {
-            1 -> types.single()
-            2 -> types.joinToString(" or ")
-            else -> types.dropLast(1).joinToString() + ", or " + types.last()
-        }
+    val typeList: String = list(types)
+
+    /** The allowed scopes for a message, or null when any scope is allowed. */
+    val scopeList: String? = scopes?.let(::list)
 
     /** Whether a range leaves out the commits of the author with [email]. */
     fun skips(email: String): Boolean = skipAuthors.any { glob(it).matches(email) }
@@ -50,9 +67,22 @@ data class CommitFormat(
                 skipAuthors = config.strings("skip-authors") ?: defaults.skipAuthors,
                 checkMerges = config.bool("check-merges") ?: defaults.checkMerges,
                 advice = config.string("advice"),
-                example = config.strings("example") ?: defaults.example
+                example = config.strings("example") ?: defaults.example,
+                scopes = config.strings("scopes"),
+                scopeRequired = config.bool("scope-required") ?: false,
+                collapseBlankLines = config.bool("collapse-blank-lines") ?: false,
+                utf16 = config.string("count") == "utf16",
+                trailer = config.string("trailer-pattern")?.let(::Regex) ?: defaults.trailer,
+                trailersAfterSubject = config.bool("trailers-after-subject") ?: false
             )
         }
+
+        private fun list(words: List<String>): String =
+            when (words.size) {
+                1 -> words.single()
+                2 -> words.joinToString(" or ")
+                else -> words.dropLast(1).joinToString() + ", or " + words.last()
+            }
 
         private fun glob(pattern: String): Regex = Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) })
     }
