@@ -1,0 +1,31 @@
+# Shell sampler
+
+`mutation-run.sh` mutates shell scripts with four operators, one line at a time, and runs the tests that load the
+changed file. No mutation tool for shell exists, so the sampler measures what one would add.
+
+| Operator | Change |
+| --- | --- |
+| `nz` | `[[ -n` and `[[ -z` swapped |
+| `guard` | `\|\| die` turned into `\|\| : die` |
+| `ret` | `return 1` turned into `return 0` |
+| `eq` | `-eq` and `-ne` swapped |
+
+## Run
+
+```sh
+mutation-run.sh <repository> <output directory> <workers> <test command> <files...>
+```
+
+The test command runs in a detached worktree of `HEAD` with the worktree as its argument and prints TAP, such as
+`bats --tap tests`. The script writes `results.tsv` with the file, the line, the operator, the status, the mutated
+line, and the failing tests separated by `|`. A sample of 151 mutants of a repository with 187 bats tests took about 20
+minutes with four workers.
+
+## Read
+
+```sh
+code-slop mutation --tool shell-sampler <output directory>/results.tsv
+```
+
+With `tests.tsv` next to `results.tsv` (the file and the name of every test, separated by a tab), the summary lists
+the tests that kill no mutant.
