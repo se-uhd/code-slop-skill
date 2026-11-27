@@ -6,7 +6,7 @@ base {
     archivesName.set("code-slop-models")
 }
 
-// ADR-003 the jar has no dependencies, so a repository declares PlantUML and the Alloy Analyzer itself
+// ADR-004 the jar has no dependencies, so a repository declares PlantUML and the Alloy Analyzer itself
 dependencies {
     compileOnly(libs.plantuml.mit)
     compileOnly(libs.alloy.core)
@@ -27,7 +27,7 @@ tasks.jar {
     }
 }
 
-// ADR-003 a repository tests a build before its release with build/release as its Ivy repository
+// ADR-004 a repository tests a build before its release with build/release as its Ivy repository
 tasks.register<Copy>("localRelease") {
     group = "distribution"
     description = "Copies the jar to build/release/<version>/, the path of the asset of a GitHub release."

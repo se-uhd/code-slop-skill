@@ -1,9 +1,10 @@
-# Models on the JVM
+# code-slop-models
 
-This profile states how a Gradle build on the JVM follows the rules of `rules/models.md` with TLA+, Alloy, and PlantUML.
-The library `code-slop-models` runs TLC and the Alloy Analyzer and draws the diagrams. The repository keeps its models,
-the views of its charts, a `main` function that passes the views to the library, and the tests that check the models
-against its code. `connecting-apps.md` shows how such a test finds the code that belongs to each part of a model.
+The library `code-slop-models` runs TLC and the Alloy Analyzer and draws statecharts and class diagrams with PlantUML,
+so that a Gradle build on the JVM follows the rules of `plugins/code-slop/rules/models.toml`. A repository that uses it
+keeps its models, the views of its charts, a `main` function that passes the views to the library, and the tests that
+check the models against its code. `docs/models/jvm.md` shows how such a test finds the code that belongs to each part
+of a model, and ADR 004 records how a repository gets the library.
 
 How the build follows the rules:
 

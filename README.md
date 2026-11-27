@@ -16,8 +16,11 @@ one command line runs the checks of commit messages, Markdown files, and comment
   - `check-commit`, `check-markdown`, and `check-comments` check commit messages, Markdown files, and comments;
   - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler;
   - `vendor` copies the skills and launchers into a repository that does not install the plugin.
-- `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams.
+- `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams
+  ([models/README.md](models/README.md)), with the rules for models in `plugins/code-slop/rules/models.toml`.
 - The review skills `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
+- The skills `/code-slop:statechart`, which models a flow in TLA+ and draws it as a statechart, and
+  `/code-slop:domain-model`, which models the stored classes in Alloy and draws them as a class diagram.
 
 ## Install the plugin
 

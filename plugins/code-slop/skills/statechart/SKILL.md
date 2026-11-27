@@ -8,8 +8,9 @@ description: "Model a flow of an app in TLA+, check its rules with TLC, and draw
 A statechart shows one flow of an app as states and steps, labeled in the words of the person who judges the behavior:
 the stakeholder of a requirement, a student, or a reviewer. TLC checks the rules of the flow in every state of a TLA+
 model, and the chart marks the states in which a rule breaks. The rules M1 to M10 of
-[`rules/models.md`](https://github.com/se-uhd/code-slop-skill/blob/main/rules/models.md) of code-slop state the
-principles. This skill applies them with TLA+, TLC, and PlantUML.
+[`rules/models.toml`](https://github.com/se-uhd/code-slop-skill/blob/main/plugins/code-slop/rules/models.toml) of
+code-slop state the principles, and a vendored copy of this skill has them in `catalog/rules/models.toml`.
+This skill applies them with TLA+, TLC, and PlantUML.
 
 ## Settings and files
 
@@ -36,8 +37,8 @@ gradle :models:statecharts              # checks each model and writes the chart
 gradle :models:checkStatecharts         # part of `gradle check`
 ```
 
-These are the commands of the JVM profile
-([`profiles/jvm/models/`](https://github.com/se-uhd/code-slop-skill/tree/main/profiles/jvm/models) of code-slop). A
+These are the commands of the JVM library
+([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop). A
 repository with optional models adds its option, such as `gradle -Pmodels :models:statecharts`, and the file `readme`
 names it. `checkStatecharts` fails when a rule breaks or when a chart differs from its model (M2, M4). Commit the
 `.puml` and the `.svg` together with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so
@@ -116,7 +117,7 @@ request with its operators, which the replay test of the model of one request ch
 another. Its test checks the model with and without each lock and checks each assumption of the model in the code, such
 as the transaction of each function and the function that reads a row with a lock (M10).
 
-[`connecting-apps.md`](https://github.com/se-uhd/code-slop-skill/blob/main/profiles/jvm/models/connecting-apps.md) of
+[`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of
 code-slop shows how a JVM app connects its functions to the actions and how the tests find them.
 
 ## Hand off

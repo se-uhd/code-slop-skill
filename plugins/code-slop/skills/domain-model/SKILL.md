@@ -8,8 +8,9 @@ description: "Model the stored classes of an app and the rules for their values 
 An Alloy model of the domain holds a sig for each stored class, a field for each property, and the rules for the values
 of each property. The Alloy Analyzer checks its assertions, a conformance test checks the model against the classes and
 against every place in the code that states a limit, and a class diagram shows the model. The rules M2, M4, M11, and M12
-of [`rules/models.md`](https://github.com/se-uhd/code-slop-skill/blob/main/rules/models.md) of code-slop state the
-principles. This skill applies them with Alloy and PlantUML.
+of [`rules/models.toml`](https://github.com/se-uhd/code-slop-skill/blob/main/plugins/code-slop/rules/models.toml) of
+code-slop state the principles, and a vendored copy of this skill has them in `catalog/rules/models.toml`.
+This skill applies them with Alloy and PlantUML.
 
 ## Settings and files
 
@@ -31,8 +32,8 @@ gradle :models:classDiagrams            # writes the class diagram of each Alloy
 gradle :models:check                    # runs the conformance test and fails when a diagram differs from its model
 ```
 
-These are the commands of the JVM profile
-([`profiles/jvm/models/`](https://github.com/se-uhd/code-slop-skill/tree/main/profiles/jvm/models) of code-slop). A
+These are the commands of the JVM library
+([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop). A
 repository with optional models adds its option, such as `gradle -Pmodels :models:classDiagrams`, and the file `readme`
 names it. Commit the diagram together with the model (M4).
 
@@ -92,7 +93,7 @@ The conformance test checks (M11, M12):
   annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the database;
 - that each check of the model finds no counterexample and each run finds an instance.
 
-[`connecting-apps.md`](https://github.com/se-uhd/code-slop-skill/blob/main/profiles/jvm/models/connecting-apps.md) of
+[`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of
 code-slop shows how a JVM app marks its stored classes and how the test reads the places of each bound.
 
 ## Hand off

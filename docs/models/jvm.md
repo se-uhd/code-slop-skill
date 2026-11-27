@@ -171,11 +171,13 @@ fun `each step of the model leads the money services to the state after the step
         val from = graph.states.getValue(step.from)
         val to = graph.states.getValue(step.to)
         dynamicTest("${step.action}: $from -> $to") {
-            for (request in MoneyMapping.requests(step.action, from, to)) {
-                val app = MoneyApp(from, scale)
-                assertThat(app.modelState()).isEqualTo(from)
-                replay(app, step.action, request)
-                assertThat(app.modelState()).isEqualTo(to)
+            for (scale in SCALES) {
+                for (request in MoneyMapping.requests(step.action, from, to)) {
+                    val app = MoneyApp(from, scale)
+                    assertThat(app.modelState()).isEqualTo(from)
+                    replay(app, step.action, request)
+                    assertThat(app.modelState()).isEqualTo(to)
+                }
             }
         }
     }
