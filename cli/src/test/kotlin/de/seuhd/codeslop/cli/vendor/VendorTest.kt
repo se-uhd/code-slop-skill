@@ -33,6 +33,8 @@ class VendorTest {
         write("profiles/go/testing/profile.toml", "title = \"testing\"\n")
         write("mutation/pit/README.md", "# PIT\n")
         write("mutation/gremlins/README.md", "# Gremlins\n")
+        write("mutation/stryker/README.md", "# Stryker\n")
+        write("mutation/shell-sampler/README.md", "# Shell sampler\n")
         repository.write("src/test/kotlin/ATest.kt", "class ATest\n")
         repository.commit()
     }
@@ -335,5 +337,92 @@ class VendorTest {
         assertThat(file(".claude/code-slop/catalog/profiles/go/testing/profile.toml")).exists()
         assertThat(file(".claude/code-slop/catalog/mutation/gremlins/README.md")).exists()
         assertThat(vendor().check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    @Test
+    fun `names the version that wrote the copies in the manifest`() {
+        vendor("2099-01").write()
+
+        val manifest = Files.readAllLines(repository.root.resolve(".claude/code-slop/vendor.tsv"))
+
+        assertThat(manifest.first()).startsWith("#").contains("2099-01")
+        assertThat(manifest.filterNot { it.startsWith("#") }).allMatch { Regex("[0-9a-f]{64}\t.+").matches(it) }
+    }
+
+    @Test
+    fun `fails the check when a copy is missing or no longer part of the version`() {
+        vendor().write()
+        Files.delete(repository.root.resolve(".claude/skills/review-tests/SKILL.md"))
+        Files.delete(plugin.resolve("skills/review-tests-diff/SKILL.md"))
+
+        val violations = vendor().check().violations.map { it.path }
+
+        assertThat(violations)
+            .containsExactlyInAnyOrder(
+                ".claude/skills/review-tests/SKILL.md",
+                ".claude/skills/review-tests-diff/SKILL.md"
+            )
+    }
+
+    @Test
+    fun `writes the launcher, the skills, and the manifest to the paths of the configuration`() {
+        val config =
+            Config(
+                mapOf(
+                    "vendor" to
+                        mapOf(
+                            "launcher" to "tools/hook.sh",
+                            "runner" to "tools/code-slop.sh",
+                            "skills-dir" to "agents/skills",
+                            "manifest" to "tools/vendor.tsv"
+                        )
+                )
+            )
+        val vendor = Vendor(repository.root, config, Resources(plugin), "1")
+
+        vendor.write()
+
+        assertThat(Files.isExecutable(repository.root.resolve("tools/hook.sh"))).isTrue()
+        assertThat(Files.isExecutable(repository.root.resolve("tools/code-slop.sh"))).isTrue()
+        assertThat(repository.root.resolve("agents/skills/review-tests/SKILL.md")).exists()
+        assertThat(repository.root.resolve("tools/vendor.tsv")).exists()
+        assertThat(repository.root.resolve(".claude/hooks")).doesNotExist()
+        assertThat(vendor.check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    @Test
+    fun `copies the profiles and mutation tools of the languages that the configuration names`() {
+        val config = Config(mapOf("vendor" to mapOf("languages" to listOf("go"), "launcher" to "", "runner" to "")))
+
+        val files = Vendor(repository.root, config, Resources(plugin), "1").files().keys
+
+        assertThat(files).contains(
+            ".claude/code-slop/catalog/profiles/go/testing/profile.toml",
+            ".claude/code-slop/catalog/mutation/gremlins/README.md"
+        )
+        assertThat(files).noneMatch { "kotlin" in it || "/pit/" in it || it.endsWith(".sh") }
+    }
+
+    @Test
+    fun `copies the profiles of every language to a repository without tests`() {
+        val empty = Repository(work.resolve("empty"))
+        empty.write("README.md", "# readme\n")
+        empty.commit()
+
+        val files = Vendor(empty.root, Config.EMPTY, Resources(plugin), "1").files().keys
+
+        assertThat(files).contains(
+            ".claude/code-slop/catalog/profiles/go/testing/profile.toml",
+            ".claude/code-slop/catalog/profiles/kotlin/junit5/profile.toml"
+        )
+        val tools =
+            files
+                .filter {
+                    it.endsWith(
+                        "/README.md"
+                    )
+                }.map { it.substringBeforeLast('/').substringAfterLast('/') }
+
+        assertThat(tools).containsExactlyInAnyOrder("pit", "stryker", "gremlins", "shell-sampler")
     }
 }

@@ -83,6 +83,13 @@ class MappingTest {
     }
 
     @Test
+    fun `nextActions reads a definition of Next that starts with a disjunction`() {
+        val module = "---- MODULE Counter ----\nNext ==\n    \\/ Up\n    \\/ Reset\n\n===="
+
+        assertThat(nextActions(module)).containsExactlyInAnyOrder("Up", "Reset")
+    }
+
+    @Test
     fun `nextActions fails for a module without Next`() {
         assertThatThrownBy { nextActions("---- MODULE Counter ----\nInit == x = 0\n====") }
             .isInstanceOf(IllegalArgumentException::class.java)

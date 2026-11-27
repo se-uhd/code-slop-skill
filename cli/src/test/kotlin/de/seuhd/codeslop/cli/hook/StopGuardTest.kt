@@ -17,8 +17,11 @@ class StopGuardTest {
     }
 
     @Test
-    fun `blocks the first attempt to end a turn with findings`() {
-        assertThat(guard.decide(listOf("a"), stopHookActive = false)).isInstanceOf(StopGuard.Decision.Block::class.java)
+    fun `blocks the first attempt to end a turn with findings and gives them to the agent`() {
+        val decision = guard.decide(listOf("a.kt:3: [I5]", "b.kt:7: [T3]"), stopHookActive = false)
+
+        assertThat(decision).isInstanceOf(StopGuard.Decision.Block::class.java)
+        assertThat((decision as StopGuard.Decision.Block).reason).contains("a.kt:3: [I5]", "b.kt:7: [T3]")
     }
 
     @Test

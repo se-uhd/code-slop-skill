@@ -58,7 +58,7 @@ sealed interface Syntax {
         }
 
         private companion object {
-            val LONG_COMMENT = Regex("""^--\[(=*)\[""")
+            private val LONG_COMMENT = Regex("""^--\[(=*)\[""")
         }
     }
 

@@ -55,7 +55,7 @@ class Junit5TestReturnsValue : Detector {
             (tokens.isWord(start, "runBlocking") && tokens.isSymbol(start + 1, "<") && tokens.isWord(start + 2, "Unit"))
 
     private companion object {
-        val TESTS = setOf("Test", "ParameterizedTest", "RepeatedTest")
+        private val TESTS = setOf("Test", "ParameterizedTest", "RepeatedTest")
         const val MESSAGE =
             "JUnit does not run a test function that returns a value. Write a block body, or end it with Unit."
     }
@@ -79,7 +79,7 @@ class Junit5DisabledWithoutReason : Detector {
             }.map { Hit(file.tokens.line(it.at), MESSAGE) }
 
     private companion object {
-        val WORD = Regex("[A-Za-z]{2,}")
+        private val WORD = Regex("[A-Za-z]{2,}")
         const val MIN_WORDS = 2
         const val MESSAGE =
             "A disabled test without a reason. Name the reason and the issue in @Disabled(\"...\"), or delete the test."
@@ -108,7 +108,7 @@ class Junit5CatchesAssertionError : Detector {
     }
 
     private companion object {
-        val CAUGHT = setOf("Throwable", "AssertionError", "Error", "org.opentest4j.AssertionFailedError")
+        private val CAUGHT = setOf("Throwable", "AssertionError", "Error", "org.opentest4j.AssertionFailedError")
         const val MESSAGE =
             "The catch also swallows the AssertionError of a failed assertion. Catch the exception that the code throws."
     }

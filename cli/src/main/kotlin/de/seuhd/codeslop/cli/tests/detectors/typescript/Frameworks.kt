@@ -242,7 +242,7 @@ class NodeTestTrivialAssertion :
     }
 
     private companion object {
-        val COMPARISONS = setOf("equal", "strictEqual", "deepEqual", "deepStrictEqual")
+        private val COMPARISONS = setOf("equal", "strictEqual", "deepEqual", "deepStrictEqual")
     }
 }
 

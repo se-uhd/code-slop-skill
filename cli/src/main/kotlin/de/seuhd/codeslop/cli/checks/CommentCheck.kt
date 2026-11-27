@@ -127,7 +127,7 @@ class CommentCheck : Check {
     private companion object {
         const val NO_LANGUAGES =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages."
-        val PYTHON = Regex("""\bpython""")
-        val SHELL = Regex("""\b(sh|bash|zsh)\b""")
+        private val PYTHON = Regex("""\bpython""")
+        private val SHELL = Regex("""\b(sh|bash|zsh)\b""")
     }
 }

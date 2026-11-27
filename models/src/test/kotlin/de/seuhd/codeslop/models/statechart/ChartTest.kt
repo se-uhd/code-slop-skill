@@ -113,4 +113,70 @@ class ChartTest {
         object : ChartView by view {
             override val panels = panels
         }
+
+    @Test
+    fun `buildChart keeps the labels of the steps inside one chart state apart from the arrows`() {
+        val chart = buildChart(coarse, graph, emptyList())
+
+        assertThat(chart.inside).containsExactlyEntriesOf(
+            mapOf(listOf("Positive") to setOf("a user presses Down", "a user presses Up"))
+        )
+        assertThat(chart.arrows).containsExactly(Arrow(listOf("Zero"), listOf("Positive"), listOf("a user presses Up")))
+    }
+
+    @Test
+    fun `buildChart marks a state that some of its model states break, and one that all of them break`() {
+        val small = BrokenRule("Small", setOf(state(2)), listOf(TraceStep(null, state(2))))
+        val tiny = BrokenRule("Tiny", setOf(state(1)), listOf(TraceStep(null, state(1))))
+
+        val some = buildChart(coarse, graph, listOf(small)).states
+        val all = buildChart(coarse, graph, listOf(tiny, small)).states
+
+        assertThat(some.map { Triple(it.path, it.mark, it.rules) }).containsExactly(
+            Triple(listOf("Zero"), Mark.NONE, emptySet()),
+            Triple(listOf("Positive"), Mark.MAY_BREAK, setOf("Small"))
+        )
+        assertThat(all.map { it.mark to it.rules.toList() }).containsExactly(
+            Mark.NONE to emptyList(),
+            Mark.BREAKS to listOf("Small", "Tiny")
+        )
+    }
+
+    @Test
+    fun `buildChart orders the states breadth-first from the start and the arrows by their ends`() {
+        val graph =
+            StateGraph(
+                states = listOf(0L, 1L, 2L, 3L, 5L, 4L).associate { "$it" to state(it) },
+                initial = setOf("0"),
+                steps =
+                    listOf(
+                        Step("3", "1", "Down"),
+                        Step("0", "2", "Up"),
+                        Step("0", "3", "Jump"),
+                        Step("2", "1", "Down"),
+                        Step("3", "2", "Down"),
+                        Step("0", "2", "Skip")
+                    )
+            )
+
+        val chart = buildChart(view, graph, emptyList())
+
+        assertThat(chart.states.map { it.path.last() })
+            .containsExactly("Zero", "count 2", "count 3", "count 1", "count 4", "count 5")
+        assertThat(chart.arrows.first().labels).containsExactly("a user presses Skip", "a user presses Up")
+        assertThat(chart.arrows).containsExactly(
+            Arrow(path(0), path(2), listOf("a user presses Skip", "a user presses Up")),
+            Arrow(path(0), path(3), listOf("a user presses Jump")),
+            Arrow(path(2), path(1), listOf("a user presses Down")),
+            Arrow(path(3), path(2), listOf("a user presses Down")),
+            Arrow(path(3), path(1), listOf("a user presses Down"))
+        )
+    }
+
+    private fun path(count: Long) = view.state(state(count))
+
+    private val coarse =
+        object : ChartView by view {
+            override fun state(state: ModelState) = listOf(if (state["count"].int == 0L) "Zero" else "Positive")
+        }
 }

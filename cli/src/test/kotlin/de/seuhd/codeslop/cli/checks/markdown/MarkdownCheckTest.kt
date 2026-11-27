@@ -10,6 +10,9 @@ import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -134,6 +137,30 @@ class MarkdownCheckTest {
             "CLAUDE.md: 6 lines with .claude/rules/always.md, more than 4 (test). " +
                 MarkdownLimits.DEFAULT_MAX_LINES_ADVICE
         )
+    }
+
+    @Test
+    fun `a changed file of the rule folder of the agents keeps the limits of its loader with another rule index`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: CLAUDE.md
+                    maxLines: 1
+                    includeUnscopedRules: true
+                    source: "test"
+                  - glob: ".claude/rules/*.md"
+                    source: "test"
+                """
+            )
+        repository.write("CLAUDE.md", "# Rules\n")
+        repository.write(".claude/rules/always.md", "# Always\n")
+        val toml = "[markdown.rule-index]\nfolder = \"agent-rules\"\ntargets = []\n"
+
+        val result = check(repository, toml, files = listOf(".claude/rules/always.md"))
+
+        assertThat(result.violations.map { it.path }).containsExactly("CLAUDE.md")
     }
 
     private val ruleLimits =
@@ -271,19 +298,205 @@ class MarkdownCheckTest {
         assertThat(named.failures).containsExactly("The limits file docs/limits.yml does not exist.")
     }
 
-    @Test
-    fun `a rule file without front matter is a failure of the check`() {
+    @ParameterizedTest
+    @MethodSource("brokenRules")
+    fun `a rule file without front matter, a description, or paths is a failure of the check`(
+        text: String,
+        failure: String
+    ) {
         val repository = ruleRepository()
-        repository.write(".claude/rules/plain.md", "# Plain\n")
+        repository.write(".claude/rules/plain.md", text)
 
         val result = check(repository, "[markdown.rule-index]\n")
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(result.failures).containsExactly(".claude/rules/plain.md has no front matter.")
+        assertThat(result.failures).containsExactly(".claude/rules/plain.md $failure")
     }
 
-    private companion object {
-        const val DESCRIPTION =
+    @Test
+    fun `with files, only their violations count, and a range of commits checks every file`() {
+        val repository = repository("lineLength: 20\nfiles:\n  - path: listed.md\n    source: \"test\"")
+        repository.write("listed.md", "a line that is too long\n")
+        repository.write("unlisted.md", "a\n")
+        val request = CheckRequest(repository.root, Config(Toml.parse("[markdown]\n")), CheckTarget.Commits("HEAD"))
+
+        val relative = check(repository, files = listOf("./listed.md"))
+        val absolute = check(repository, files = listOf(repository.root.resolve("unlisted.md").toString()))
+        val commits = MarkdownCheck().check(request)
+
+        assertThat(relative.violations.map { it.path }).containsExactly("listed.md")
+        assertThat(absolute.violations.map { it.path }).containsExactly("unlisted.md")
+        assertThat(commits.violations.map { it.path }).containsExactly("listed.md", "unlisted.md")
+    }
+
+    @Test
+    fun `a file in a folder keeps the violation of the folder, such as the numbers of its ADRs`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: doc/adr/template.md
+                    source: "test"
+                  - glob: "doc/adr/*.md"
+                    adr:
+                      template: doc/adr/template.md
+                      minOptions: 1
+                    source: "test"
+                """
+            )
+        repository.write("doc/adr/template.md", "# Title\n\n## Decision Metadata\n\n### Status\n\nAccepted\n")
+        repository.write("doc/adr/001-one.md", "# One\n")
+        repository.write("doc/adr/003-three.md", "# Three\n")
+
+        val result = check(repository, files = listOf("doc/adr/003-three.md"))
+
+        assertThat(result.violations.map { it.path }.distinct()).containsExactly("doc/adr/003-three.md", "doc/adr")
+    }
+
+    @Test
+    fun `a changed rule file keeps the stale lists and drops the violations of unrelated files`() {
+        val repository = ruleRepository()
+        repository.write("docs/unlisted.md", "a\n")
+
+        val result = check(repository, "[markdown.rule-index]\n", files = listOf(".claude/rules/tests.md"))
+
+        assertThat(result.violations.map { it.path }).containsExactly("CLAUDE.md", "AGENTS.md")
+    }
+
+    @Test
+    fun `the table rule-index names the folder, the targets, the tables, and the command`() {
+        val repository = repository(ruleLimits.replace(".claude/rules/", "agent-rules/"))
+        repository.write("README.md", "${RuleIndex.BEGIN}\nold\n${RuleIndex.END}\n")
+        repository.write("agent-rules/a.md", "---\ndescription: \"the rule a\"\npaths:\n  - \"src/**\"\n---\n")
+        repository.write("agent-rules/notes.txt", "no rule\n")
+        val toml =
+            "[markdown.rule-index]\nfolder = \"agent-rules\"\ntargets = [\"README.md\", \"MISSING.md\"]\n" +
+                "tables = []\ncommand = \"make rules\"\n"
+
+        val stale = check(repository, toml, files = listOf("agent-rules/a.md"))
+        check(repository, toml, fix = true)
+
+        assertThat(stale.violations.map { it.toString() }).containsExactly(
+            "README.md: the list of the rule files differs from the front matter of agent-rules/*.md. Run make " +
+                "rules instead of editing the list."
+        )
+        assertThat(Files.readString(repository.root.resolve("README.md")))
+            .isEqualTo("${RuleIndex.BEGIN}\n- `a.md`: the rule a\n${RuleIndex.END}\n")
+    }
+
+    @Test
+    fun `without the folder of the rule files, a list of no rules is current`() {
+        val repository = repository(ruleLimits)
+        repository.write("CLAUDE.md", "${RuleIndex.BEGIN}\n\n${RuleIndex.END}\n")
+
+        val result = check(repository, "[markdown.rule-index]\ntargets = [\"CLAUDE.md\"]\n")
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    @Test
+    fun `a limits entry without a source is a failure of the check`() {
+        val repository = repository("lineLength: 120\nfiles:\n  - path: README.md\n")
+
+        val result = check(repository)
+
+        assertThat(result.failures).containsExactly("An entry of config/markdown/limits.yml has no source.")
+    }
+
+    @Test
+    fun `the keys of coffee-kitty change the end of a bullet, the bullets of an ADR, and the message of a status`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: CHANGELOG.md
+                    changelog: true
+                    source: "test"
+                  - path: doc/adr/template.md
+                    source: "test"
+                  - glob: "doc/adr/*.md"
+                    adr:
+                      template: doc/adr/template.md
+                      minOptions: 1
+                    source: "test"
+                """
+            )
+        repository.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- one\n\n  two\n")
+        repository.write("doc/adr/template.md", ADR_TEMPLATE)
+        repository.write("doc/adr/001-one.md", ADR.replace("Accepted", "Approved"))
+        val toml =
+            "[markdown]\nchangelog-blank-line-ends-bullet = true\nadr-bullets = [\"* \"]\n" +
+                "adr-status-message = \"Pick a status of the template.\"\n"
+
+        val defaults = check(repository)
+        val compatible = check(repository, toml)
+
+        assertThat(defaults.violations.map { it.toString() }.single())
+            .startsWith("doc/adr/001-one.md: the status is one of Proposed/Accepted")
+        assertThat(compatible.violations.map { it.toString() }).containsExactly(
+            "CHANGELOG.md:9: a section holds only bullets ('- ') and their continuation lines (two spaces).",
+            "doc/adr/001-one.md: Pick a status of the template.",
+            "doc/adr/001-one.md: Involved lists a person.",
+            "doc/adr/001-one.md: the ADR considers 0 options, not at least 1 (test)."
+        )
+    }
+
+    @Test
+    fun `the tree of files leaves out build output by default, or the globs of tree-exclude`() {
+        val repository = repository("lineLength: 120\nfiles:\n  - path: listed.md\n    source: \"test\"")
+        repository.write("listed.md", "a\n")
+        repository.write("build/report.md", "a\n")
+        repository.write("generated/api.md", "a\n")
+
+        val defaults = check(repository, "[markdown]\nfiles = \"tree\"\n")
+        val excluded = check(repository, "[markdown]\nfiles = \"tree\"\ntree-exclude = [\"generated/**\"]\n")
+
+        assertThat(defaults.violations.map { it.path }).containsExactly("generated/api.md")
+        assertThat(excluded.violations.map { it.path }).containsExactly("build/report.md")
+    }
+
+    @Test
+    fun `outside a Git repository, the check reads the worktree without build output`() {
+        val root = Files.createDirectories(dir.resolve("plain"))
+        Files.writeString(root.resolve(".git"), "gitdir: ${dir.resolve("missing")}\n")
+        val files =
+            mapOf(
+                "config/markdown/limits.yml" to "lineLength: 9\nfiles:\n  - path: listed.md\n    source: t\n",
+                "listed.md" to "a\n",
+                "unlisted.md" to "a\n",
+                "build/out.md" to "a\n",
+                "a/node_modules/b.md" to "a\n"
+            )
+        files.forEach { (path, text) ->
+            val file = root.resolve(path)
+            Files.createDirectories(file.parent)
+            Files.writeString(file, text)
+        }
+        val request = CheckRequest(root, Config(Toml.parse("[markdown]\n")), CheckTarget.Files(emptyList()))
+
+        val result = MarkdownCheck().check(request)
+
+        assertThat(result.violations.map { it.path }).containsExactly("unlisted.md")
+    }
+
+    companion object {
+        @JvmStatic
+        fun brokenRules(): List<Arguments> =
+            listOf(
+                Arguments.of("# Plain\n", "has no front matter."),
+                Arguments.of("---\n---\n", "has no description."),
+                Arguments.of("---\ndescription: \"plain\"\n---\n", "has no paths.")
+            )
+
+        private const val ADR_TEMPLATE =
+            "# Title\n\n## Decision Metadata\n\n### Status\n\nProposed/Accepted\n\n### Date\n\n### Involved\n\n" +
+                "## Considered Options\n"
+        private const val ADR =
+            "# One\n\n## Decision Metadata\n\n### Status\n\nAccepted\n\n### Date\n\n2026-11-26\n\n### Involved\n\n" +
+                "- A Person\n\n## Considered Options\n\n- Option 1\n"
+        private const val DESCRIPTION =
             "the tests of every module, their names, their levels, and the fixtures that the tests of each level share."
     }
 }

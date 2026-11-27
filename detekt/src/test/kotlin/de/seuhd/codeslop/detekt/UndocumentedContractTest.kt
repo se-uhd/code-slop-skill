@@ -27,7 +27,33 @@ class UndocumentedContractTest {
         val code =
             "package app.ports.api\n\n/** The users. */\ninterface UserService {\n    /** Returns all. */\n" +
                 "    fun getAll(): List<String>\n}\n\nclass Helper {\n    fun help() = 1\n}"
+        val outside = "package app.domain\n\ninterface Clock {\n    fun now(): Long\n}"
 
         assertEquals(emptyList<String>(), rule.reportedNames(code))
+        assertEquals(emptyList<String>(), rule.reportedNames(outside))
+    }
+
+    @Test
+    fun `UndocumentedContract skips an override and a documented Properties class`() {
+        val code =
+            "package app.ports\n\n/** The users. */\ninterface UserService : Base {\n    override fun base()\n}\n\n" +
+                "/** A port without functions. */\ninterface Empty\n\n" +
+                "/** The limits. */\nclass LimitProperties(val max: Int)"
+
+        assertEquals(emptyList<String>(), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedContract finds a port only in a package named ports`() {
+        val code = "package app.myports.api\n\ninterface UserService {\n    fun getAll(): List<String>\n}"
+
+        assertEquals(emptyList<String>(), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedContract reports a nested Properties class without KDoc`() {
+        val code = "/** The configuration. */\nclass Settings {\n    class LimitProperties(val max: Int)\n}"
+
+        assertEquals(listOf("LimitProperties"), rule.reportedNames(code))
     }
 }

@@ -159,10 +159,10 @@ class CatalogCheck(
 
     private companion object {
         const val TESTS = "tests"
-        val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
+        private val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
 
         /** Tools that a general rule must not name either, although no profile or adapter describes them yet. */
-        val TOOLS_WITHOUT_PROFILE =
+        private val TOOLS_WITHOUT_PROFILE =
             listOf(
                 "Ruby",
                 "Rust",

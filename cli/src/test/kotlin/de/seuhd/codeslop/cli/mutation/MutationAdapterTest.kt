@@ -2,6 +2,8 @@ package de.seuhd.codeslop.cli.mutation
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -72,6 +74,17 @@ class MutationAdapterTest {
         val summary = summary("shell-sampler", "same-name/results.tsv")
 
         assertThat(summary.testsWithoutKill).containsExactly("tests/b.bats: works")
+    }
+
+    @ParameterizedTest
+    @CsvSource("pit, mutations.xml", "stryker, mutation.json", "gremlins, gremlins.json", "shell-sampler, results.tsv")
+    fun `names the tool in the report that it parses`(
+        tool: String,
+        report: String
+    ) {
+        val path = Path.of(MutationAdapterTest::class.java.getResource("/mutation/$tool/$report")!!.toURI())
+
+        assertThat(MutationAdapters.byTool(tool)!!.parse(path).tool).isEqualTo(tool)
     }
 
     @Test

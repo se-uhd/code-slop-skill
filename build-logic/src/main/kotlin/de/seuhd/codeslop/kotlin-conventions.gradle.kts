@@ -105,7 +105,7 @@ val coverageGate =
         val branches =
             providers
                 .gradleProperty("coverageBranches")
-                .orElse("0.65")
+                .orElse("0.80")
                 .get()
                 .toBigDecimal()
         violationRules {
@@ -117,6 +117,17 @@ val coverageGate =
                 limit {
                     counter = "BRANCH"
                     minimum = branches
+                }
+            }
+            // ADR-007 a test runs a line of every function, as in Coffee Kitty
+            rule {
+                element = "METHOD"
+                // ADR-007 the methods that Kotlin generates for default arguments, which a full call skips
+                excludes = listOf("*lambda*", "*\$default(*", "*DefaultConstructorMarker*")
+                limit {
+                    counter = "LINE"
+                    value = "COVEREDCOUNT"
+                    minimum = "1".toBigDecimal()
                 }
             }
         }

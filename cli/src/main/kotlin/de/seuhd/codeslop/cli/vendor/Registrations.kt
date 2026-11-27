@@ -78,7 +78,7 @@ internal class Registrations(
     ): Boolean = actual == null || (needed != null && actual.containsAll(needed))
 
     private companion object {
-        val FILES =
+        private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),
                 "codex" to (".codex/hooks.json" to "codex-hooks.json")

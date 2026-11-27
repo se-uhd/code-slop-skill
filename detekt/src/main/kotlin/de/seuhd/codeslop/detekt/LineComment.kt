@@ -95,10 +95,10 @@ class LineComment(
     private companion object {
         const val MAX_EXTERNAL_LINES = 3
         const val ADR_DIGITS = 3
-        val ADR = Regex("""ADR-(\d{3})\b""")
-        val POINTER = Regex("""ADR-\d{3} (.+)""")
-        val ADR_FILE = Regex("""\d{3}-.+\.md""")
-        val EXTERNAL = Regex("""External: https?://\S+ \S.*""")
+        private val ADR = Regex("""ADR-(\d{3})\b""")
+        private val POINTER = Regex("""ADR-\d{3} (.+)""")
+        private val ADR_FILE = Regex("""\d{3}-.+\.md""")
+        private val EXTERNAL = Regex("""External: https?://\S+ \S.*""")
         const val FORMAT =
             "Delete the comment. Encode a rule as a type, a test, or a check, and record a decision in an ADR with " +
                 "'// ADR-NNN <text>'. For a constraint of a library or platform, write '// External: <link> <reason>'."

@@ -1,8 +1,10 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
@@ -271,5 +273,119 @@ class ScannerTest {
     private companion object {
         const val LINES = 20_000
         const val LINEAR_SECONDS = 20L
+    }
+
+    @Test
+    fun `puts the findings of heuristic detectors into the candidates`() {
+        val result = scan("fun a() {\n    runCatching { golden.writeText(render()) }\n    val now = Instant.now()\n}\n")
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.candidates.map { it.rule to it.line }).containsExactly("N8" to 2, "T7" to 2, "F2" to 3)
+    }
+
+    @Test
+    fun `runs a detector only where its profile applies`() {
+        val disabled = "@Disabled\n@Test\nfun a() {\n}\n"
+
+        assertThat(scan(disabled).errors).isEmpty()
+        assertThat(scan("import org.junit.jupiter.api.Disabled\n$disabled").lines()).containsExactly("N5" to 2)
+    }
+
+    @Test
+    fun `turns a rule off`() {
+        val config = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to false)))))
+        val enabled = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to true)))))
+
+        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", config).errors).isEmpty()
+        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", enabled).lines()).containsExactly("I5" to 2)
+    }
+
+    @Test
+    fun `sorts the errors by file, line, and rule`() {
+        repository.write("src/test/kotlin/BTest.kt", "fun b() {\n    Thread.sleep(1)\n}\n")
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n    field.isAccessible = true; Thread.sleep(2)\n}\n")
+
+        val result =
+            Scanner(repository.root, Config.EMPTY).scan(listOf("src/test/kotlin/BTest.kt", path), Baseline(emptyMap()))
+
+        assertThat(result.errors.map { Triple(it.path, it.line, it.rule) }).containsExactly(
+            Triple(path, 2, "I5"),
+            Triple(path, 3, "I3"),
+            Triple(path, 3, "I5"),
+            Triple("src/test/kotlin/BTest.kt", 2, "I5")
+        )
+    }
+
+    @Test
+    fun `reports a stale baseline entry only in a full scan`() {
+        repository.write(path, "fun a() {\n}\n")
+        val baseline = Baseline(mapOf(Baseline.Key("I5", path) to 1, Baseline.Key("T3", path) to 0))
+        val scanner = Scanner(repository.root, Config.EMPTY)
+
+        assertThat(scanner.scan(listOf(path), baseline).baselineViolations).isEmpty()
+        assertThat(scanner.scan(null, baseline).baselineViolations).hasSize(1)
+    }
+
+    @Test
+    fun `counts the errors per rule and file without the baseline`() {
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n    Thread.sleep(2)\n}\n")
+        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t2\n")
+
+        assertThat(Scanner(repository.root, Config.EMPTY).counts()).containsExactly(entry(Baseline.Key("I5", path), 2))
+    }
+
+    @Test
+    fun `reads the baseline from the configured path`() {
+        val config = Config(mapOf("tests" to mapOf("baseline" to ".claude/code-slop/baseline.tsv")))
+        repository.write(".claude/code-slop/baseline.tsv", "I5\t$path\t1\n")
+
+        val result = scan("fun a() {\n    Thread.sleep(1)\n}\n", config)
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.tolerated.map { it.rule to it.line }).containsExactly("I5" to 2)
+    }
+
+    @Test
+    fun `fails on a test file that it cannot read`() {
+        val result = Scanner(repository.root, Config.EMPTY).scan(listOf(path))
+
+        assertThat(result.failures).hasSize(1)
+        assertThat(result.failures.single()).startsWith(path)
+    }
+
+    @Test
+    fun `reports prose in an assertion as a candidate`() {
+        val prose = "the cart holds three items and no more"
+        val result = scan("fun a() {\n    assertThat(text()).isEqualTo(\"$prose\")\n}\n")
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.candidates.map { it.rule to it.line }).containsExactly("I1b" to 2)
+    }
+
+    @Test
+    fun `gives the detectors the root, the configuration, and the test files of the scan`() {
+        val config = Config(mapOf("tests" to mapOf("include" to listOf("checks/*.kt"))))
+        val seen = mutableListOf<ScanContext>()
+        val recorder =
+            object : Detector {
+                override val rule = "I5"
+                override val profile = Detector.ANY
+
+                override fun detect(
+                    file: SourceFile,
+                    context: ScanContext
+                ): List<Hit> {
+                    seen += context
+                    return listOf(Hit(1, "seen"))
+                }
+            }
+        repository.write("checks/Rules.kt", "val a = 1\n")
+
+        val result = Scanner(repository.root, config, detectors = listOf(recorder)).scan(listOf("checks/Rules.kt"))
+
+        assertThat(result.errors.map { Triple(it.rule, it.line, it.message) }).containsExactly(Triple("I5", 1, "seen"))
+        assertThat(seen.single().root).isEqualTo(repository.root)
+        assertThat(seen.single().config).isSameAs(config)
+        assertThat(seen.single().testFiles.isTest("checks/Rules.kt")).isTrue()
     }
 }

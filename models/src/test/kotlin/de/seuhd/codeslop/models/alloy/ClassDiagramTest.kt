@@ -196,4 +196,72 @@ class ClassDiagramTest {
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("Unknown place LEGEND")
     }
+
+    @Test
+    fun `an attribute shows the multiplicity of its field, and a sequence is ordered`() {
+        val owner = "$model\nsig Holder { tags: set Text, names: some Text, history: seq Text }"
+
+        assertThat(lines(owner)).containsSubsequence(
+            "class Holder {",
+            "  tags : Text [*]",
+            "  names : Text [1..*]",
+            "  history : Text [*] {seq}",
+            "}"
+        )
+    }
+
+    @Test
+    fun `the facts decide whether an object has no, one, or several referrers at the tail of an arrow`() {
+        val boxes = "sig Box { owners: set Owner, parts: some Part }\nsig Part {}"
+        val everyOwner = "fact EveryOwnerHasABox { all o: Owner | some owners.o }"
+        val unshared = "fact PartsAreNotShared { all p: Part | lone parts.p }"
+        val parts = "$model\n$boxes\n$everyOwner\n$unshared"
+
+        assertThat(lines(parts)).contains(
+            "Box \"1..*\" --> \"*\" Owner : owners",
+            "Box \"0..1\" --> \"1..*\" Part : parts"
+        )
+    }
+
+    @Test
+    fun `the legend lists the facts of a model without assertions, and a model without both has no legend`() {
+        val fact = "$model\nfact NoSelf { no t: Thing | t.friend = t }"
+
+        assertThat(lines(fact)).containsSubsequence("legend right", "| NoSelf | fact | assumed |", "endlegend")
+        assertThat(lines(model)).doesNotContain("legend right", "endlegend")
+    }
+
+    @Test
+    fun `the title starts with a capital letter, and an empty header comment gives the default title`() {
+        assertThat(lines("/* toy model. */\n$model")).contains("title Toy model")
+        assertThat(lines("/* */\n$model")).contains("title Classes of Toy")
+    }
+
+    @Test
+    fun `the option value-sigs ignores empty entries`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Bank.als").writeText("sig Money {}\nsig Account { balance: one Money }")
+        val diagrams = dir.resolve("diagrams")
+
+        classDiagrams(arrayOf("write", "$models", "$diagrams", "--value-sigs=Money,,"))
+
+        val diagram = diagrams.resolve("Bank.puml").readText().lines()
+        assertThat(diagram).contains("  balance : Money").doesNotContain("class Money {")
+    }
+
+    @Test
+    fun `main writes the diagrams and returns when each is current`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+
+        main(arrayOf("write", "$models", "$diagrams"))
+        main(arrayOf("check", "$models", "$diagrams"))
+
+        assertThat(diagrams.resolve("Toy.puml").readText()).contains("class Owner {")
+    }
 }

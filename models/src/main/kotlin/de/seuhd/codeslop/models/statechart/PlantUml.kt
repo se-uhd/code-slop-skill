@@ -72,8 +72,8 @@ private fun downward(
     if (rank.getValue(arrow.to) < rank.getValue(arrow.from)) arrow.to to arrow.from else arrow.from to arrow.to
 
 private class StateIds(
-    val prefix: String,
-    val numbers: Iterator<Int>
+    private val prefix: String,
+    private val numbers: Iterator<Int>
 ) {
     /** Returns the id of the next parent state. */
     fun next() = "${prefix}p${numbers.next()}"

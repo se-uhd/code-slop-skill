@@ -49,7 +49,7 @@ class TestFiles(
 
     private companion object {
         /** The directories of the fixtures and helpers of tests in the languages that the adapters cover. */
-        val SUPPORT =
+        private val SUPPORT =
             setOf(
                 "test",
                 "tests",

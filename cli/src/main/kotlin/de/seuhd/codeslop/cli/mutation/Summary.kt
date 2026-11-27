@@ -37,14 +37,15 @@ data class Summary(
 
         fun of(report: MutationReport): Summary {
             val valid = report.mutants.filter { it.status != MutantStatus.INVALID }
-            val killed = valid.count { it.status == MutantStatus.KILLED || it.status == MutantStatus.TIMED_OUT }
-            val noCoverage = valid.count { it.status == MutantStatus.NO_COVERAGE }
+            val counts = valid.groupingBy { it.status }.eachCount()
+            val killed = counts.getOrDefault(MutantStatus.KILLED, 0) + counts.getOrDefault(MutantStatus.TIMED_OUT, 0)
+            val noCoverage = counts.getOrDefault(MutantStatus.NO_COVERAGE, 0)
             val covered = valid.size - noCoverage
             val killers = report.mutants.flatMap { it.killingTests }.toSet()
             return Summary(
                 total = valid.size,
                 killed = killed,
-                survived = valid.count { it.status == MutantStatus.SURVIVED },
+                survived = counts.getOrDefault(MutantStatus.SURVIVED, 0),
                 noCoverage = noCoverage,
                 score = if (valid.isEmpty()) 0.0 else killed.toDouble() / valid.size,
                 strength = if (covered == 0) 0.0 else killed.toDouble() / covered,

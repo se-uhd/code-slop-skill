@@ -48,6 +48,15 @@ class CommitMessageTest {
     }
 
     @Test
+    fun `without the scissors rule, the diff below the scissors line belongs to the message`() {
+        val message = "docs: fix a typo\n\n- a\n$SCISSORS\ndiff --git a/x b/x\n"
+        val old = CommitMessage(CommitFormat(cleanup = Cleanup(scissors = false)))
+
+        assertThat(checker.check(message, fromFile = true)).isEmpty()
+        assertThat(old.check(message, fromFile = true)).containsExactly(neither(4, "diff --git a/x b/x"))
+    }
+
+    @Test
     fun `a range keeps a line that starts with a hash, which a message file drops`() {
         val message = "docs: fix a typo\n\n- Correct the name.\n# not a comment in a commit\n"
 
@@ -97,6 +106,53 @@ class CommitMessageTest {
         assertThat(checker.check("docs: fix\n\n\nCo-Authored-By: A\n", fromFile = false)).containsExactly(NO_BULLET)
     }
 
+    @Test
+    fun `with trailers after the subject, two blank lines before the trailers still leave no bullet`() {
+        val checker = CommitMessage(CommitFormat(trailersAfterSubject = true))
+
+        assertThat(checker.check("docs: fix\n\n\nCo-Authored-By: A\n", fromFile = false))
+            .containsExactly("a bullet must follow the subject, before the trailers")
+    }
+
+    @Test
+    fun `a last paragraph with a line that is no trailer belongs to the body`() {
+        val message = "docs: fix\n\n- a\n\nCo-Authored-By: A\nnot a trailer\n"
+
+        assertThat(checker.check(message, fromFile = false)).containsExactly(
+            neither(4, ""),
+            neither(5, "Co-Authored-By: A"),
+            neither(6, "not a trailer")
+        )
+    }
+
+    @Test
+    fun `collapsing blank lines drops the leading ones, which otherwise leave an empty subject`() {
+        val message = "\n\nfix(ext): keep it\n\n\n- a\n"
+
+        assertThat(CommitMessage(CommitFormat(collapseBlankLines = true)).check(message, fromFile = false)).isEmpty()
+        assertThat(checker.check(message, fromFile = false)).contains(form(""))
+    }
+
+    @Test
+    fun `a scope outside the listed scopes breaks the form`() {
+        val checker = CommitMessage(CommitFormat(scopes = listOf("ext", "repo")))
+
+        assertThat(checker.check("fix(repo): keep it\n\n- a\n", fromFile = true)).isEmpty()
+        assertThat(checker.check("fix(other): keep it\n\n- a\n", fromFile = true)).containsExactly(
+            "the subject 'fix(other): keep it' must have the form 'type(scope): description' with a type of " +
+                "$TYPES and a scope of ext or repo"
+        )
+    }
+
+    @Test
+    fun `the count of UTF-16 code units makes a character outside the BMP count twice`() {
+        val message = "docs: ${"😀".repeat(34)}\n\n- a\n"
+
+        assertThat(checker.check(message, fromFile = true)).isEmpty()
+        assertThat(CommitMessage(CommitFormat(utf16 = true)).check(message, fromFile = true))
+            .containsExactly("the subject has 74 characters, more than 72")
+    }
+
     companion object {
         private const val VALID =
             "fix(data): name the SQL state of a refused value\n\n" +
@@ -127,6 +183,8 @@ class CommitMessageTest {
                 Arguments.of("trailing spaces", "docs: fix a typo  \n\n- Correct the name of the task. \n"),
                 Arguments.of("five bullets", "chore: tidy\n\n- a\n- b\n- c\n- d\n- e\n"),
                 Arguments.of("72 characters", "docs: $X66\n\n- a\n"),
+                Arguments.of("body line of 72 characters", "docs: fix\n\n- ${"x".repeat(70)}\n"),
+                Arguments.of("no final newline", "docs: fix a typo\n\n- Correct the name of the task."),
                 Arguments.of("umlauts count as one character", "docs: ${"ä".repeat(66)}\n\n- a\n"),
                 Arguments.of("release", "chore(release): 4.2.0\n\n- Release the changes under 4.2.0.\n")
             )

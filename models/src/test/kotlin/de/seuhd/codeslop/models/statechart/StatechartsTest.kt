@@ -4,6 +4,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.nio.file.Path
 import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
@@ -61,12 +63,21 @@ class StatechartsTest {
         @TempDir dir: Path
     ) {
         models(dir)
+        val printed = ByteArrayOutputStream()
+        val out = System.out
+        System.setOut(PrintStream(printed, true, Charsets.UTF_8))
 
-        val problems = run(dir, "write")
+        val problems =
+            try {
+                run(dir, "write")
+            } finally {
+                System.setOut(out)
+            }
 
         val chart = dir.resolve("charts/Counter.puml").readText()
         val report = dir.resolve("work/Counter/report.txt").readText()
         assertThat(problems).isEmpty()
+        assertThat(printed.toString(Charsets.UTF_8)).startsWith(report)
         assertThat(chart).contains(
             "title Counter",
             "s0 --> s1 : \u2193 a user presses Up",
@@ -136,5 +147,29 @@ class StatechartsTest {
         assertThatThrownBy { run(dir, "check") }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining(dir.resolve("work/Counter/graph/tlc.out").toString())
+    }
+
+    @Test
+    fun `a model without rules needs one run of TLC, and CHECK_DEADLOCK FALSE turns off the check for deadlocks`(
+        @TempDir dir: Path
+    ) {
+        models(dir).resolve("Counter.cfg").writeText("INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE\n")
+
+        run(dir, "write")
+
+        val report = dir.resolve("work/Counter/report.txt").readText()
+        assertThat(report).startsWith("Model Counter: 3 states and 2 steps, 1 runs").doesNotContain("NoDeadlock")
+    }
+
+    @Test
+    fun `runStatecharts writes the chart of each model and returns when the mode write reports no problem`(
+        @TempDir dir: Path
+    ) {
+        models(dir)
+        val paths = listOf("tla", "charts", "work").map { dir.resolve(it).toString() }
+
+        runStatecharts(arrayOf("write", *paths.toTypedArray()), mapOf("Counter" to view))
+
+        assertThat(dir.resolve("charts/Counter.puml")).exists()
     }
 }

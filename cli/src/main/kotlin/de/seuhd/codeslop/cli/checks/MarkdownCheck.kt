@@ -231,8 +231,8 @@ class MarkdownCheck : Check {
     private companion object {
         const val DEFAULT_LIMITS = "config/markdown/limits.yml"
         const val RULE_INDEX = "rule-index"
-        val OUTSIDE = listOf(".git/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
-        val TREE_EXCLUDE =
+        private val OUTSIDE = listOf(".git/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
+        private val TREE_EXCLUDE =
             listOf("**/build/**", "**/.gradle/**", ".git/**", ".claude/worktrees/**", "**/node_modules/**", ".idea/**")
     }
 }

@@ -70,6 +70,25 @@ class CommandsTest {
         assertThat(Commands.editedFiles(event(tool = "read", file = "a.md"))).isEmpty()
     }
 
+    @Test
+    fun `reads the file of a multiple edit and no file of an edit without path`() {
+        assertThat(Commands.editedFiles(event(tool = "multiedit", file = "a.md"))).containsExactly(work.resolve("a.md"))
+        assertThat(Commands.editedFiles(event(tool = "edit"))).isEmpty()
+    }
+
+    @Test
+    fun `takes a lone quote for a directory name and not for a quoted one`() {
+        assertThat(Commands.commitDirectories("git -C ' commit", work)).containsExactly(work)
+    }
+
+    @Test
+    fun `expands the home directory in the directory of a commit`() {
+        val home = Path.of(System.getProperty("user.home"))
+
+        assertThat(Commands.commitDirectories("cd ~ && git commit", work)).containsExactly(home.normalize())
+        assertThat(Commands.commitDirectories("git -C ~/. commit", work)).containsExactly(home.normalize())
+    }
+
     private fun event(
         tool: String,
         file: String? = null,

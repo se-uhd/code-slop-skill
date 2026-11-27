@@ -32,7 +32,8 @@ import java.nio.file.Path
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
-    exitProcess(Cli(Terminal(System.out, System.err, Path.of("").toAbsolutePath(), System.`in`)).run(args.toList()))
+    val code = Cli(Terminal(System.out, System.err, Path.of("").toAbsolutePath(), System.`in`)).run(args.toList())
+    exitProcess(code)
 }
 
 /** The streams and the working directory of the command line. */

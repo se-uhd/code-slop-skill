@@ -33,7 +33,7 @@ class SourceFile(
     private val lineStarts: IntArray =
         IntArray(lines.size).also { starts ->
             var offset = 0
-            lines.forEachIndexed { index, line ->
+            for ((index, line) in lines.withIndex()) {
                 starts[index] = offset
                 offset += line.length + 1
             }
@@ -67,7 +67,7 @@ class SourceFile(
     }
 
     private companion object {
-        val PAIRS = mapOf('(' to ')', '{' to '}', '[' to ']')
+        private val PAIRS = mapOf('(' to ')', '{' to '}', '[' to ']')
     }
 }
 

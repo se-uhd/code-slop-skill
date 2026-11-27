@@ -14,11 +14,12 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 - `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the coverage
   gate, CPD, `scanTests` (the test scanner over the own tests), `catalogCheck`, and `checkModels` (TLC). Run it before
   every commit. `gradle ktlintFormat` applies the fixes of ktlint.
-- CI also runs `gradle :cli:pitest` with the thresholds of `gradle.properties`, `scripts/check-toolchain-versions.sh`,
-  the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh` before a push when Docker is available.
+- CI also runs PIT over every class in parallel jobs with the thresholds of `gradle.properties` (ADR 011), the check of
+  the workflows, `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run
+  `scripts/run-qodana.sh` before a push when Docker is available.
 - `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
-- ADR 002 and ADR 007 give the reason of each threshold. Never lower a threshold to make a build pass; raise it with a
-  new measurement.
+- ADR 002, ADR 007, and ADR 011 give the reason of each threshold. Never lower a threshold to make a build pass; raise
+  it with a new measurement.
 
 ## Layers
 

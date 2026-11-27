@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.models.alloy
 
+import edu.mit.csail.sdg.alloy4.A4Reporter
+import edu.mit.csail.sdg.parser.CompUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -71,5 +73,58 @@ class AlloyModelTest {
         val solution = AlloyModel.read(file).execute("AlwaysOn")
 
         assertThat(solution.satisfiable()).isTrue()
+    }
+
+    @Test
+    fun `a model takes Text, Number, Bool, and Instant as value sigs unless it names others`() {
+        val model =
+            AlloyModel(
+                CompUtil.parseEverything_fromString(
+                    A4Reporter.NOP,
+                    "sig Number {}\nsig Account { balance: one Number }"
+                )
+            )
+
+        assertThat(model.valueSigs).containsExactlyInAnyOrder("Text", "Number", "Bool", "Instant")
+        assertThat(model.classSigs.map { it.name }).containsExactly("Account")
+    }
+
+    @Test
+    fun `bounds leaves out a function whose body is neither a number nor a string`() {
+        val functions =
+            """
+            sig Lamp {}
+            fun nothing: set Lamp { none }
+            fun lamps: set Lamp { Lamp }
+            fun total: Int { 1 + 2 }
+            fun same: univ -> univ { iden }
+            fun limit: Int { 3 }
+            """.trimIndent()
+
+        assertThat(AlloyModel.parse(functions).bounds).containsExactlyEntriesOf(mapOf("limit" to 3))
+    }
+
+    @Test
+    fun `an abstract sig without one sigs that extend it is no enum, and its other subsigs are classes`() {
+        val shapes = "abstract sig Shape {}\nsig Circle extends Shape {}\none sig Unit in Shape {}"
+
+        val model = AlloyModel.parse(shapes)
+
+        assertThat(model.enumSigs).isEmpty()
+        assertThat(model.children("Shape")).isEmpty()
+        assertThat(model.classSigs.map { it.name }).containsExactly("Circle")
+    }
+
+    @Test
+    fun `a field that is a relation or a transposed field has the multiplicity other`() {
+        val fields =
+            AlloyModel
+                .parse("sig Lamp { links: Lamp -> Lamp, back: ~links }")
+                .classSigs
+                .single()
+                .fields
+
+        assertThat(fields.map { it.multiplicity }).containsExactly("other", "other")
+        assertThat(fields.first().target).isEqualTo("Lamp")
     }
 }

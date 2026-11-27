@@ -126,9 +126,10 @@ fun tla2tools(): Path {
         ?: miseWhereTla2tools()
 }
 
-private fun miseWhereTla2tools(): Path {
+/** The jar in the directory that `mise where http:tla2tools` prints, with [mise] as the command of mise. */
+internal fun miseWhereTla2tools(mise: String = "mise"): Path {
     val help = "Run `mise install` in the repository, or set TLA2TOOLS to the path of tla2tools.jar."
-    val command = ProcessBuilder("mise", "where", "http:tla2tools").redirectError(ProcessBuilder.Redirect.INHERIT)
+    val command = ProcessBuilder(mise, "where", "http:tla2tools").redirectError(ProcessBuilder.Redirect.INHERIT)
     val failure = "Cannot run mise to find tla2tools.jar."
     val process = runCatching { command.start() }.getOrElse { error("$failure $help ($it)") }
     val directory =

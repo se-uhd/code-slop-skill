@@ -1,0 +1,110 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.support.Repository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+class ScanContextTest {
+    @TempDir
+    lateinit var work: Path
+
+    private fun context(files: List<String>? = null) =
+        ScanContext(work.toRealPath(), Config.EMPTY, TestFiles(Config.EMPTY), Profile.bundled, files)
+
+    private fun write(
+        path: String,
+        text: String
+    ) {
+        Files.createDirectories(work.resolve(path).parent)
+        Files.writeString(work.resolve(path), text)
+    }
+
+    private fun source(
+        path: String,
+        text: String
+    ) = SourceFile(path, Languages.of(path)!!, text)
+
+    @Test
+    fun `lists the tracked and new files of the repository but not the ignored ones`() {
+        val repository = Repository(work)
+        repository.write(".gitignore", "ignored/\n")
+        repository.write("tracked.kt", "val a = 1\n")
+        repository.commit()
+        repository.write("new.kt", "val b = 2\n")
+        repository.write("ignored/old.kt", "val c = 3\n")
+
+        assertThat(context().repositoryFiles).containsExactlyInAnyOrder(".gitignore", "tracked.kt", "new.kt")
+    }
+
+    @Test
+    fun `lists the files on disk outside a repository`() {
+        write("a.kt", "val a = 1\n")
+        val context = context()
+
+        assertThat(context.repositoryFiles).containsExactly("a.kt")
+        assertThat(context.fromDisk).isTrue()
+    }
+
+    @Test
+    fun `reads a file up to two million bytes`() {
+        write("limit.txt", "a".repeat(2_000_000))
+        write("large.txt", "a".repeat(2_000_001))
+        write("dir/a.txt", "a")
+
+        assertThat(context().read("limit.txt")).hasSize(2_000_000)
+        assertThat(context().read("large.txt")).isNull()
+        assertThat(context().read("dir")).isNull()
+        assertThat(context().read("missing.txt")).isNull()
+    }
+
+    @Test
+    fun `collects the production files of a language and the phrases of their literals`() {
+        write("src/main/kotlin/Cart.kt", "val text = \"The cart holds \$n items\"\nval word = \"total\"\n")
+        write("src/test/kotlin/CartTest.kt", "val text = \"the test file\"\n")
+        write("src/cart.ts", "const text = 'a typescript text'\n")
+        val files = listOf("src/main/kotlin/Cart.kt", "src/test/kotlin/CartTest.kt", "src/cart.ts", "src/Gone.kt")
+        val context = context(files)
+
+        assertThat(context.production("kotlin").map { it.path }).containsExactly("src/main/kotlin/Cart.kt")
+        assertThat(context.production("typescript").map { it.path }).containsExactly("src/cart.ts")
+        assertThat(context.production("cobol")).isEmpty()
+        assertThat(context.productionPhrases("kotlin")).containsExactlyInAnyOrder("The cart holds", "items", "total")
+    }
+
+    @Test
+    fun `applies a profile by a marker in the file, without markers, or by a build file`() {
+        val junit = source("src/test/kotlin/ATest.kt", "import org.junit.jupiter.api.Test\n")
+        val plain = source("src/test/kotlin/BTest.kt", "val a = 1\n")
+        val script = source("cart.test.ts", "test.only('a', () => {})\n")
+        write("web/package.json", "{ \"devDependencies\": { \"jest\": \"30.0.0\" } }\n")
+        write("other/package.json", "{ \"devDependencies\": { \"vitest\": \"3.0.0\" } }\n")
+
+        val declared = context(listOf("web/package.json"))
+        val undeclared = context(listOf("other/package.json", "missing/package.json"))
+
+        assertThat(undeclared.applies("kotlin/junit5", junit)).isTrue()
+        assertThat(undeclared.applies("kotlin/junit5", plain)).isFalse()
+        assertThat(undeclared.applies("kotlin/jvm", plain)).isTrue()
+        assertThat(undeclared.applies("kotlin/comments", plain)).isFalse()
+        assertThat(undeclared.applies("kotlin/junit5", script)).isFalse()
+        assertThat(undeclared.applies("kotlin/unknown", plain)).isFalse()
+        assertThat(undeclared.applies("typescript/jest", script)).isFalse()
+        assertThat(declared.applies("typescript/jest", script)).isTrue()
+    }
+
+    @Test
+    fun `reads the configuration of a rule`() {
+        val config = Config(mapOf("tests" to mapOf("rules" to mapOf("I1" to mapOf("min-words" to 4L)))))
+        val context = ScanContext(work, config, TestFiles(config), emptyList(), emptyList())
+
+        assertThat(context.ruleConfig("I1").int("min-words")).isEqualTo(4)
+        assertThat(context.ruleConfig("I5").int("min-words")).isNull()
+    }
+}

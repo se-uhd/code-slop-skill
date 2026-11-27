@@ -60,6 +60,16 @@ class CommitCheckTest {
     }
 
     @Test
+    fun `an empty list of authors to skip checks the commits of bots as well`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        val sha = repository.commit("49699333+dependabot[bot]@users.noreply.github.com", "Bump a library")
+
+        val result = check(repository, CheckTarget.Commits("HEAD"), "[commit]\nskip-authors = []\n")
+
+        assertThat(result.violations.map { it.path }.distinct()).containsExactly("commit ${sha.take(7)}")
+    }
+
+    @Test
     fun `a message file is labeled, and the advice and the example follow the violations`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         val file = Files.writeString(dir.resolve("message"), "docs: fix a typo.\n\n- a\n")

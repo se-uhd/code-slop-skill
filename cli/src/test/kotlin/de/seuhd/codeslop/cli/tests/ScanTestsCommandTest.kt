@@ -18,8 +18,8 @@ class ScanTestsCommandTest {
 
     private val repository by lazy { Repository(work.resolve("repo")) }
     private val path = "src/test/kotlin/ATest.kt"
-    private val err = ByteArrayOutputStream()
     private val out = ByteArrayOutputStream()
+    private val err = ByteArrayOutputStream()
 
     private fun run(vararg args: String): Int = run(Config.EMPTY, *args)
 
@@ -66,11 +66,16 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(2))
 
         val created = run("--create-baseline")
+        val createdOut = out.toString()
         val again = run("--create-baseline")
+        val againErr = err.toString()
         repository.write(path, sleeps(1))
+        out.reset()
         val lowered = run("--update-baseline")
+        val loweredOut = out.toString()
         val loweredBaseline = baseline()
         repository.write(path, sleeps(3))
+        err.reset()
         val raised = run("--update-baseline")
 
         assertThat(listOf(created, again, lowered, raised))
@@ -82,6 +87,12 @@ class ScanTestsCommandTest {
             )
         assertThat(loweredBaseline).containsExactly("I5\t$path\t1")
         assertThat(baseline()).containsExactly("I5\t$path\t1")
+        assertThat(
+            listOf(createdOut, againErr, loweredOut)
+        ).allSatisfy { assertThat(it).contains(Baseline.DEFAULT_PATH) }
+        val refusal = err.toString().lines().filter { it.isNotBlank() }
+        assertThat(refusal).hasSize(2)
+        assertThat(refusal.first()).contains(path)
     }
 
     @Test
@@ -124,6 +135,76 @@ class ScanTestsCommandTest {
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(Files.readString(repository.root.resolve("README.md"))).isEqualTo("# Readme\n")
+    }
+
+    @Test
+    fun `prints the errors, and the candidates only on request`() {
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n    val now = Instant.now()\n}\n")
+
+        val plain = run()
+        val printed = out.toString()
+        run("--candidates")
+
+        assertThat(plain).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).contains("$path:2:")
+        assertThat(printed).doesNotContain("[F2]")
+        assertThat(out.toString()).contains("$path:3: [F2]")
+    }
+
+    @Test
+    fun `names the baseline when it tolerates errors`() {
+        repository.write(path, sleeps(1))
+        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t1\n")
+
+        assertThat(run()).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString()).contains(Baseline.DEFAULT_PATH)
+    }
+
+    @Test
+    fun `fails on a test file that it cannot read`() {
+        assertThat(run("src/test/kotlin/Missing.kt")).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("src/test/kotlin/Missing.kt")
+    }
+
+    @Test
+    fun `takes an absolute path inside the root as a relative one`() {
+        repository.write(path, sleeps(1))
+
+        assertThat(run(repository.root.resolve(path).toString())).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).startsWith("$path:2:")
+    }
+
+    @Test
+    fun `drops the baseline entry of a file without errors and names a file whose count rose`() {
+        val other = "src/test/kotlin/BTest.kt"
+        repository.write(path, sleeps(1))
+        repository.write(other, sleeps(1))
+        run("--create-baseline")
+        repository.write(path, sleeps(0))
+
+        val lowered = run("--update-baseline")
+        val loweredBaseline = baseline()
+        repository.write(path, sleeps(1))
+        val raised = run("--update-baseline")
+
+        assertThat(lowered).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(loweredBaseline).containsExactly("I5\t$other\t1")
+        assertThat(raised).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).contains(path).doesNotContain(other)
+    }
+
+    @Test
+    fun `passes when the base revision allows as much`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        repository.commit()
+
+        out.reset()
+        val same = run("--check-baseline-against", "HEAD")
+
+        assertThat(same).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(Baseline.read(repository.root.resolve(Baseline.DEFAULT_PATH)).counts).hasSize(1)
+        assertThat(err.toString()).isEmpty()
     }
 
     @Test

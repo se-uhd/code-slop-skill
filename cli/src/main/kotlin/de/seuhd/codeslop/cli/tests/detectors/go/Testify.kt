@@ -137,6 +137,6 @@ class TestifyTrivialAssertion :
     }
 
     private companion object {
-        val COMPARISONS = setOf("Equal", "EqualValues", "Exactly", "Same")
+        private val COMPARISONS = setOf("Equal", "EqualValues", "Exactly", "Same")
     }
 }

@@ -223,7 +223,7 @@ private class CLexer(
     }
 
     private companion object {
-        val OPENING = mapOf('}' to '{', ')' to '(', ']' to '[')
+        private val OPENING = mapOf('}' to '{', ')' to '(', ']' to '[')
         const val POSTFIX = "!+-"
     }
 }

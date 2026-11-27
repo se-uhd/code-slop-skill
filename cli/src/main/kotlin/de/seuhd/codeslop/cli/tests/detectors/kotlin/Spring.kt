@@ -31,7 +31,7 @@ class SpringOutputCapture : Detector {
     }
 
     private companion object {
-        val CAPTURES = setOf("OutputCaptureExtension", "CapturedOutput", "OutputCaptureRule", "OutputCapture")
+        private val CAPTURES = setOf("OutputCaptureExtension", "CapturedOutput", "OutputCaptureRule", "OutputCapture")
         const val MESSAGE =
             "The test reads the console text, which breaks when another line contains the word it looks for. Use a " +
                 "ListAppender."

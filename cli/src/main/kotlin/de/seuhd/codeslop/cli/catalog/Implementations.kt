@@ -47,7 +47,7 @@ class Implementations(
         const val DETEKT = "detekt:"
         const val MODELS = "models:"
         const val TEST = "test:"
-        val DECLARATION =
+        private val DECLARATION =
             Regex("""^(?:[a-z]+ )*(?:fun(?: <[^>]+>)?|class|object) ([A-Za-z]\w*)""", RegexOption.MULTILINE)
     }
 }

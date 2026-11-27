@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
 
 class LineCommentTest {
     private val rule = LineComment(Config.empty)
@@ -64,6 +66,66 @@ class LineCommentTest {
         val code = "// ADR-010 code-slop: allow T2b the constant is the requirement\nval b = 2"
 
         assertEquals(emptyList<String>(), findings(code))
+    }
+
+    @Test
+    fun `LineComment reports an external constraint that a block comment continues`() {
+        val code = "// External: https://example.org/issue The library fails\n/* for an empty list. */\nval list = 1"
+
+        assertEquals(listOf(FORMAT), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment accepts a pointer whose text is one word or starts with a number`() {
+        val code = "// ADR-010 limits\nval a = 1\n\n// ADR-010 2 checks\nval b = 2"
+
+        assertEquals(emptyList<String>(), findings(code))
+    }
+
+    @Test
+    fun `LineComment reports a pointer whose text has no word`() {
+        assertEquals(listOf(FORMAT), findings("// ADR-010 -\nval a = 1").map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment reports an external constraint in a block comment`() {
+        val code = "/* External: https://example.org/issue The library fails for an empty list. */\nval list = 1"
+
+        assertEquals(listOf(FORMAT), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment counts only the Markdown files named after a number as ADRs`() {
+        val decisions = repository.resolve("doc/adr").createDirectories()
+        decisions.resolve("011-diagram.png").createFile()
+        decisions.resolve("012.md").createFile()
+
+        val code = "// ADR-011 the diagram\nval a = 1\n\n// ADR-012 the record\nval b = 2"
+
+        assertEquals(listOf(UNKNOWN, UNKNOWN), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment reads the folder of the ADRs from the configuration`() {
+        val configured = LineComment(RuleConfig(mapOf("adrDirectory" to "docs/decisions")))
+        repository
+            .resolve("docs/decisions")
+            .createDirectories()
+            .resolve("021-a-decision.md")
+            .createFile()
+
+        val code = "// ADR-021 the decision\nval a = 1\n\n// ADR-010 the limit\nval b = 2"
+
+        assertEquals(listOf(UNKNOWN), configured.lintSourceIn(repository, code, "010").map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment reports every pointer to an ADR when no folder of ADRs exists`() {
+        val configured = LineComment(RuleConfig(mapOf("adrDirectory" to "missing")))
+
+        val findings = configured.lintSourceIn(repository, "// ADR-010 the limit\nval a = 1", "010")
+
+        assertEquals(listOf(UNKNOWN), findings.map { it.take(PREFIX) })
     }
 
     private companion object {

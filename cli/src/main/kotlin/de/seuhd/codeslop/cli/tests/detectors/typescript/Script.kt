@@ -210,10 +210,10 @@ private class AwaitScan(
     }
 
     private companion object {
-        val CLOSING = setOf(")", "]", "}")
-        val OPENING = setOf("(", "[", "{")
-        val CONTINUING_WORDS =
+        private val CLOSING = setOf(")", "]", "}")
+        private val OPENING = setOf("(", "[", "{")
+        private val CONTINUING_WORDS =
             setOf("await", "return", "void", "typeof", "new", "in", "of", "instanceof", "yield", "async")
-        val ENDING_SYMBOLS = setOf(")", "]", "}", "++", "--", "!")
+        private val ENDING_SYMBOLS = setOf(")", "]", "}", "++", "--", "!")
     }
 }

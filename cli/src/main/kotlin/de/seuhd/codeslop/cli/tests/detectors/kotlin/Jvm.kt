@@ -46,8 +46,8 @@ class JvmSleep : Detector {
     }
 
     private companion object {
-        val UNITS = setOf("NANOSECONDS", "MICROSECONDS", "MILLISECONDS", "SECONDS", "MINUTES", "HOURS", "DAYS")
-        val DELAYS = setOf("delay", "kotlinx.coroutines.delay")
+        private val UNITS = setOf("NANOSECONDS", "MICROSECONDS", "MILLISECONDS", "SECONDS", "MINUTES", "HOURS", "DAYS")
+        private val DELAYS = setOf("delay", "kotlinx.coroutines.delay")
     }
 }
 
@@ -94,7 +94,7 @@ class JvmReflection : Detector {
             )
 
     private companion object {
-        val NAMES =
+        private val NAMES =
             setOf(
                 "ReflectionTestUtils",
                 "ReflectionUtils",
@@ -211,9 +211,9 @@ class JvmConstraintConstant : Detector {
 
     /** What a test file knows about the names it uses: its own declarations, its package, and its `with` scopes. */
     private class Scope(
-        val file: SourceFile,
-        val scopes: List<Pair<String, IntRange>>,
-        val pkg: String
+        private val file: SourceFile,
+        private val scopes: List<Pair<String, IntRange>>,
+        private val pkg: String
     ) {
         private val tokens = file.tokens
         private val local =
@@ -248,10 +248,10 @@ class JvmConstraintConstant : Detector {
     /** A name in a test with what qualifies it: a prefix, a `with` scope, or only the package of the test. */
     private data class Reference(
         val name: String,
-        val prefix: String,
-        val scope: String?,
-        val pkg: String,
-        val local: Boolean
+        private val prefix: String,
+        private val scope: String?,
+        private val pkg: String,
+        private val local: Boolean
     ) {
         fun matches(constant: Constants.Constant): Boolean {
             val owner = prefix.substringAfterLast('.')

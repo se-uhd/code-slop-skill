@@ -283,14 +283,14 @@ private class Variables(
     val second = "s2$suffix"
 
     private companion object {
-        val NAMES = listOf("t", "s", "s1", "s2")
+        private val NAMES = listOf("t", "s", "s1", "s2")
     }
 }
 
 private class Reference(
-    val source: String,
-    val field: String,
-    val target: String,
+    private val source: String,
+    private val field: String,
+    private val target: String,
     private val variables: Variables
 ) {
     private val label = "Referrers_${source}_$field"
