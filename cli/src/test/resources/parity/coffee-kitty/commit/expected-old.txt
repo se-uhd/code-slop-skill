@@ -1,0 +1,28 @@
+== 01-line-of-spaces-at-the-end.txt exit 0
+== 02-line-of-a-tab-at-the-end.txt exit 1
+commit message: line 4 is neither a bullet ('- ') nor its continuation (two spaces): '	'
+== 03-spaces-on-the-second-line.txt exit 1
+commit message: a blank line and at least one bullet must follow the subject
+== 04-trailing-spaces-over-the-limit.txt exit 1
+commit message: line 3 has 79 characters, more than 72
+== 05-scissors-and-diff.txt exit 1
+commit message: line 4 is neither a bullet ('- ') nor its continuation (two spaces): 'diff --git a/x b/x'
+== 06-trailers-then-spaces.txt exit 0
+== 07-only-spaces.txt exit 1
+commit message: the message is empty
+== 08-crlf-and-a-space.txt exit 0
+== 09-merge-subject.txt exit 1
+commit message: the subject 'Merge branch 'side'' must have the form 'type(scope): description' with a type of feat, fix, docs, refactor, test, build, ci, chore, perf, or revert
+commit message: a blank line and at least one bullet must follow the subject
+== 10-bullet-of-three-lines.txt exit 1
+commit message: bullet 1 has more than 2 lines
+== 11-comment-before-the-subject.txt exit 0
+== range exit 1
+commit: a blank line and at least one bullet must follow the subject
+commit: a blank line and at least one bullet must follow the subject
+commit: bullet 1 has more than 2 lines
+commit: line 3 has 79 characters, more than 72
+commit: line 4 is neither a bullet ('- ') nor its continuation (two spaces): '	'
+commit: line 4 is neither a bullet ('- ') nor its continuation (two spaces): 'diff --git a/x b/x'
+commit: the message is empty
+commit: the subject 'Merge branch 'side'' must have the form 'type(scope): description' with a type of feat, fix, docs, refactor, test, build, ci, chore, perf, or revert

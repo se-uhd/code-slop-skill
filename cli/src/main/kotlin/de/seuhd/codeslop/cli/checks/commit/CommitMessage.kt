@@ -113,7 +113,7 @@ class CommitMessage(
             } else {
                 trimmed
             }
-        return collapsed.dropLastWhile { it.isEmpty() }
+        return collapsed.dropLastWhile { line -> line.all { it == ' ' } }
     }
 
     private fun String.characters(): Int = if (format.utf16) length else codePointCount(0, length)

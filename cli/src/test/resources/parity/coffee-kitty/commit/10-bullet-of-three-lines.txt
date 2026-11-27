@@ -1,0 +1,5 @@
+feat(data): name the SQL state
+
+- PostgreSQL refuses NUL.
+  It names the SQL state 22021.
+  A third line.

@@ -47,3 +47,5 @@ files:
     source: "the documents of docs/ that the README and AGENTS.md point to"
   - path: models/README.md
     source: "the guide of the library code-slop-models, which docs/design.md points to"
+  - glob: "cli/src/test/resources/parity/**"
+    source: "the fixtures of the parity tests, which hold the Markdown of other repositories as their old checks read it"

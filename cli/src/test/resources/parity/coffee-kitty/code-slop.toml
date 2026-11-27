@@ -1,0 +1,34 @@
+# The configuration of code-slop that keeps the checks of coffee-kitty as they were before the switch (K1 of the plan):
+# the commit messages of scripts/check-commit-message.sh, the Markdown checks of build-logic, and the comment forms
+# of the detekt rule LineComment. CoffeeKittyParityTest compares it with the old checks on the same input.
+[commit]
+skip-authors = ["*dependabot*"]
+advice = "Write the message as doc/adr/013-limits-for-text.md describes, for example:"
+example = [
+  "fix(data): name the SQL state of a refused value",
+  "",
+  "- PostgreSQL refuses NUL with SQL state 22021.",
+  "- The message now names the SQL state.",
+]
+# The old script checks a message file also while Git records a merge.
+check-merges = true
+# The old script drops # lines from a stored message as well, knows no scissors line, and keeps trailing whitespace.
+comment-lines = "always"
+scissors = false
+trim-trailing-whitespace = false
+
+[markdown]
+limits = "config/markdown/limits.yml"
+max-lines-advice = "Remove text that a check already enforces or that describes the code, or move text to a file that a path-scoped rule loads."
+# The old check reads every Markdown file of the worktree, also an ignored one.
+files = "tree"
+changelog-blank-line-ends-bullet = true
+adr-bullets = ["* "]
+adr-status-message = "the status is one of Proposed/Rejected/Accepted/Deprecated/Superseded from doc/adr/template.md, and Superseded takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', amended by [ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it (ADR 017). Each link names an ADR."
+
+[markdown.rule-index]
+
+# The sheets allow only the comments '// ADR-NNN <text>' and '// External: <link> <reason>' in Kotlin, so an escape
+# hatch of code-slop stands inside one of them, as in '// ADR-024 code-slop: allow N5 <reason>'.
+[escape-hatch]
+after = ['ADR-\d{3} ', 'External: https?://\S+ ']
