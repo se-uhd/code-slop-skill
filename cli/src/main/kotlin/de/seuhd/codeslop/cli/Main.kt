@@ -19,7 +19,7 @@ fun main(args: Array<String>) {
 class Cli(
     private val out: PrintStream,
     private val err: PrintStream,
-    private val workingDir: Path = Path.of("").toAbsolutePath(),
+    private val workingDir: Path = Path.of("").toAbsolutePath()
 ) {
     fun run(args: List<String>): Int {
         val command = args.firstOrNull()
@@ -59,27 +59,35 @@ class Cli(
             Options of every check:
               --root <dir>     the root of the repository (default: the worktree of the working directory)
               --config <file>  the configuration (default: code-slop.toml in the root)
-            """.trimIndent(),
+            """.trimIndent()
         )
         return CheckResult.EXIT_FAILURE
     }
 
     private fun runCheck(
         name: String,
-        args: List<String>,
+        args: List<String>
     ): Int {
         val options = Options.parse(args, valued = setOf("--root", "--config", "--range", "--message-file"))
         val root = options.value("--root")?.let { workingDir.resolve(it).normalize() } ?: defaultRoot()
-        val config = options.value("--config")?.let { file ->
-            val path = root.resolve(file)
-            Config(Toml.parse(path.toFile().readText()), path)
-        } ?: Config.load(root)
+        val config =
+            options.value("--config")?.let { file ->
+                val path = root.resolve(file)
+                Config(Toml.parse(path.toFile().readText()), path)
+            } ?: Config.load(root)
         val target =
             when {
-                options.value("--range") != null -> CheckTarget.Commits(options.value("--range")!!)
-                options.value("--message-file") != null ->
+                options.value("--range") != null -> {
+                    CheckTarget.Commits(options.value("--range")!!)
+                }
+
+                options.value("--message-file") != null -> {
                     CheckTarget.MessageFile(workingDir.resolve(options.value("--message-file")!!))
-                else -> CheckTarget.Files(options.positional.map { Path.of(it) })
+                }
+
+                else -> {
+                    CheckTarget.Files(options.positional.map { Path.of(it) })
+                }
             }
         val result = Checks.byName(name)!!.check(CheckRequest(root, config, target))
         report(result)
@@ -101,14 +109,14 @@ class Cli(
 
 /** An error in the arguments of a subcommand. */
 class UsageException(
-    message: String,
+    message: String
 ) : IllegalArgumentException(message)
 
 /** The options and positional arguments of a subcommand. */
 class Options(
     private val values: Map<String, String>,
     private val flags: Set<String>,
-    val positional: List<String>,
+    val positional: List<String>
 ) {
     fun value(name: String): String? = values[name]
 
@@ -119,7 +127,7 @@ class Options(
         fun parse(
             args: List<String>,
             valued: Set<String> = emptySet(),
-            known: Set<String> = emptySet(),
+            known: Set<String> = emptySet()
         ): Options {
             val values = linkedMapOf<String, String>()
             val flags = linkedSetOf<String>()
@@ -129,16 +137,30 @@ class Options(
             while (i < args.size) {
                 val arg = args[i]
                 when {
-                    onlyPositional || !arg.startsWith("--") -> positional += arg
-                    arg == "--" -> onlyPositional = true
-                    arg.contains('=') && arg.substringBefore('=') in valued ->
+                    onlyPositional || !arg.startsWith("--") -> {
+                        positional += arg
+                    }
+
+                    arg == "--" -> {
+                        onlyPositional = true
+                    }
+
+                    arg.contains('=') && arg.substringBefore('=') in valued -> {
                         values[arg.substringBefore('=')] = arg.substringAfter('=')
+                    }
+
                     arg in valued -> {
                         values[arg] = args.getOrNull(i + 1) ?: throw UsageException("$arg needs a value")
                         i++
                     }
-                    known.isEmpty() || arg in known -> flags += arg
-                    else -> throw UsageException("unknown option $arg")
+
+                    known.isEmpty() || arg in known -> {
+                        flags += arg
+                    }
+
+                    else -> {
+                        throw UsageException("unknown option $arg")
+                    }
                 }
                 i++
             }

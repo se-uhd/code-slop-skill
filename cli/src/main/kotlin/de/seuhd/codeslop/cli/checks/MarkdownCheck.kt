@@ -4,7 +4,10 @@ import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 
-/** Checks the limits and the structure of each Markdown file. The branch `checkers` replaces this placeholder, which reports nothing. */
+/**
+ * Checks the limits and the structure of each Markdown file. The branch `checkers` replaces this placeholder, which
+ * reports nothing.
+ */
 class MarkdownCheck : Check {
     override val name = "check-markdown"
 

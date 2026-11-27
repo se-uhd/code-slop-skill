@@ -1,0 +1,10 @@
+# The rules that differ from the defaults of detekt (docs/adr/002-static-analysis.md).
+style:
+  active: true
+  UseIfInsteadOfWhen:
+    active: true
+  ForbiddenComment:
+    active: true
+    comments:
+      - value: 'TODO:|FIXME:|STOPSHIP:'
+        reason: 'Fix it in this change or open an issue.'

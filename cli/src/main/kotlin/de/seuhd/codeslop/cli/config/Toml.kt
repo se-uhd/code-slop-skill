@@ -1,225 +1,116 @@
 package de.seuhd.codeslop.cli.config
 
 /**
- * Reads the subset of TOML 1.0 that the configuration of a repository needs: tables, arrays of tables, dotted and quoted
- * keys, basic and literal strings on one or several lines, integers, floats, booleans, arrays, and inline tables. Dates
- * and times are not supported. A table is a [Map], an array is a [List], and an integer is a [Long].
+ * Reads the subset of TOML 1.0 that the configuration of a repository needs: tables, arrays of tables, dotted and
+ * quoted keys, basic and literal strings on one or several lines, integers, floats, booleans, arrays, and inline
+ * tables. Dates and times are not supported. A table is a [Map], an array is a [List], and an integer is a [Long].
  */
 object Toml {
-    fun parse(text: String): Map<String, Any?> = Parser(text).document()
+    fun parse(text: String): Map<String, Any?> = Parser(Cursor(text)).document()
 
     class TomlException(
-        message: String,
+        message: String
     ) : IllegalArgumentException(message)
 
-    private class Parser(
-        private val text: String,
+    private class Cursor(
+        val text: String
     ) {
-        private var pos = 0
-        private val root = linkedMapOf<String, Any?>()
+        var pos = 0
 
-        fun document(): Map<String, Any?> {
-            var current: MutableMap<String, Any?> = root
-            while (true) {
-                skipBlankLines()
-                if (pos >= text.length) return root
-                if (peek() == '[') {
-                    current = header()
-                } else {
-                    keyValue(current)
-                }
-                endOfLine()
-            }
+        val atEnd: Boolean get() = pos >= text.length
+
+        fun peek(): Char = if (pos < text.length) text[pos] else '\u0000'
+
+        fun startsWith(prefix: String): Boolean = text.startsWith(prefix, pos)
+
+        fun next(): Char {
+            if (atEnd) fail("unexpected end of the file")
+            return text[pos++]
         }
 
-        private fun header(): MutableMap<String, Any?> {
+        fun expect(c: Char) {
+            if (peek() != c) fail("expected '$c'")
             pos++
-            val array = peek() == '['
-            if (array) pos++
-            skipSpaces()
-            val path = key()
-            skipSpaces()
-            expect(']')
-            if (array) expect(']')
-            val parent = descend(root, path.dropLast(1))
-            return if (array) {
-                @Suppress("UNCHECKED_CAST")
-                val list = parent.getOrPut(path.last()) { mutableListOf<Any?>() } as? MutableList<Any?>
-                    ?: fail("${path.joinToString(".")} is not an array of tables")
-                linkedMapOf<String, Any?>().also { list.add(it) }
-            } else {
-                descend(parent, path.takeLast(1))
-            }
         }
 
-        private fun keyValue(table: MutableMap<String, Any?>) {
-            val path = key()
-            skipSpaces()
-            expect('=')
-            skipSpaces()
-            val target = descend(table, path.dropLast(1))
-            if (path.last() in target) fail("the key ${path.joinToString(".")} is defined twice")
-            target[path.last()] = value()
+        fun skipSpaces() {
+            while (peek() == ' ' || peek() == '\t') pos++
         }
 
-        @Suppress("UNCHECKED_CAST")
-        private fun descend(
-            table: MutableMap<String, Any?>,
-            path: List<String>,
-        ): MutableMap<String, Any?> {
-            var current = table
-            for (part in path) {
-                current =
-                    when (val next = current.getOrPut(part) { linkedMapOf<String, Any?>() }) {
-                        is MutableMap<*, *> -> next as MutableMap<String, Any?>
-                        is MutableList<*> -> (next.lastOrNull() as? MutableMap<String, Any?>) ?: fail("$part is not a table")
-                        else -> fail("$part is not a table")
-                    }
-            }
-            return current
-        }
-
-        private fun key(): List<String> {
-            val parts = mutableListOf<String>()
-            while (true) {
-                skipSpaces()
-                parts +=
-                    when (peek()) {
-                        '"' -> basicString()
-                        '\'' -> literalString()
-                        else -> bareKey()
-                    }
-                skipSpaces()
-                if (peek() != '.') return parts
-                pos++
-            }
-        }
-
-        private fun bareKey(): String {
-            val start = pos
-            while (pos < text.length && (text[pos].isLetterOrDigit() || text[pos] == '_' || text[pos] == '-')) pos++
-            if (start == pos) fail("a key is missing")
-            return text.substring(start, pos)
-        }
-
-        private fun value(): Any? =
-            when {
-                text.startsWith("\"\"\"", pos) -> multiLineString("\"\"\"", escapes = true)
-                text.startsWith("'''", pos) -> multiLineString("'''", escapes = false)
-                peek() == '"' -> basicString()
-                peek() == '\'' -> literalString()
-                peek() == '[' -> array()
-                peek() == '{' -> inlineTable()
-                text.startsWith("true", pos) -> true.also { pos += "true".length }
-                text.startsWith("false", pos) -> false.also { pos += "false".length }
-                else -> number()
-            }
-
-        private fun number(): Any {
-            val start = pos
-            while (pos < text.length && (text[pos].isLetterOrDigit() || text[pos] in "+-._")) pos++
-            val token = text.substring(start, pos).replace("_", "")
-            return token.toLongOrNull() ?: token.toDoubleOrNull() ?: fail("unsupported value '$token'")
-        }
-
-        private fun array(): List<Any?> {
-            expect('[')
-            val items = mutableListOf<Any?>()
-            while (true) {
-                skipWhitespaceAndComments()
-                if (peek() == ']') {
+        fun skipWhitespaceAndComments() {
+            while (!atEnd) {
+                if (peek() == '#') {
+                    while (!atEnd && peek() != '\n') pos++
+                } else if (peek().isWhitespace()) {
                     pos++
-                    return items
-                }
-                items += value()
-                skipWhitespaceAndComments()
-                when (peek()) {
-                    ',' -> pos++
-                    ']' -> {
-                        pos++
-                        return items
-                    }
-                    else -> fail("expected ',' or ']' in an array")
+                } else {
+                    return
                 }
             }
         }
 
-        private fun inlineTable(): Map<String, Any?> {
-            expect('{')
-            val table = linkedMapOf<String, Any?>()
+        fun endOfLine() {
             skipSpaces()
-            if (peek() == '}') {
-                pos++
-                return table
-            }
-            while (true) {
-                skipSpaces()
-                keyValue(table)
-                skipSpaces()
-                when (peek()) {
-                    ',' -> pos++
-                    '}' -> {
-                        pos++
-                        return table
-                    }
-                    else -> fail("expected ',' or '}' in an inline table")
-                }
-            }
+            if (peek() == '#') while (!atEnd && peek() != '\n') pos++
+            if (peek() == '\r') pos++
+            if (!atEnd && peek() != '\n') fail("unexpected '${peek()}' after a value")
         }
 
-        private fun basicString(): String {
-            expect('"')
+        fun fail(message: String): Nothing {
+            val line = text.substring(0, minOf(pos, text.length)).count { it == '\n' } + 1
+            throw TomlException("line $line: $message")
+        }
+    }
+
+    private object Strings {
+        private const val SHORT_ESCAPE_DIGITS = 4
+        private const val LONG_ESCAPE_DIGITS = 8
+        private const val HEX = 16
+
+        fun basic(cursor: Cursor): String {
+            cursor.expect('"')
             val out = StringBuilder()
             while (true) {
-                val c = next()
-                when (c) {
+                when (val c = cursor.next()) {
                     '"' -> return out.toString()
-                    '\\' -> out.append(escape())
-                    '\n' -> fail("a string ends at the end of the line")
+                    '\\' -> out.append(escape(cursor))
+                    '\n' -> cursor.fail("a string ends at the end of the line")
                     else -> out.append(c)
                 }
             }
         }
 
-        private fun literalString(): String {
-            expect('\'')
-            val end = text.indexOf('\'', pos)
-            if (end < 0 || text.indexOf('\n', pos).let { it in 0 until end }) fail("a string ends at the end of the line")
-            return text.substring(pos, end).also { pos = end + 1 }
+        fun literal(cursor: Cursor): String {
+            cursor.expect('\'')
+            val end = cursor.text.indexOf('\'', cursor.pos)
+            val newline = cursor.text.indexOf('\n', cursor.pos)
+            if (end < 0 || newline in 0 until end) cursor.fail("a string ends at the end of the line")
+            return cursor.text.substring(cursor.pos, end).also { cursor.pos = end + 1 }
         }
 
-        private fun multiLineString(
-            delimiter: String,
-            escapes: Boolean,
+        fun multiLine(
+            cursor: Cursor,
+            delimiter: String
         ): String {
-            pos += delimiter.length
-            if (peek() == '\n') {
-                pos++
-            } else if (text.startsWith("\r\n", pos)) {
-                pos += 2
-            }
+            cursor.pos += delimiter.length
+            if (cursor.startsWith("\r\n")) cursor.pos++
+            if (cursor.peek() == '\n') cursor.pos++
             val out = StringBuilder()
-            while (true) {
-                if (pos >= text.length) fail("a multi-line string is not closed")
-                if (text.startsWith(delimiter, pos)) {
-                    pos += delimiter.length
-                    return out.toString()
-                }
-                val c = next()
-                if (escapes && c == '\\') {
-                    if (peek() == '\n' || peek() == ' ' || peek() == '\r') {
-                        while (pos < text.length && text[pos].isWhitespace()) pos++
-                    } else {
-                        out.append(escape())
-                    }
-                } else {
-                    out.append(c)
+            while (!cursor.startsWith(delimiter)) {
+                if (cursor.atEnd) cursor.fail("a multi-line string is not closed")
+                val c = cursor.next()
+                when {
+                    delimiter == "'''" || c != '\\' -> out.append(c)
+                    cursor.peek().isWhitespace() -> while (cursor.peek().isWhitespace()) cursor.pos++
+                    else -> out.append(escape(cursor))
                 }
             }
+            cursor.pos += delimiter.length
+            return out.toString()
         }
 
-        private fun escape(): String =
-            when (val c = next()) {
+        private fun escape(cursor: Cursor): String =
+            when (val c = cursor.next()) {
                 'n' -> "\n"
                 't' -> "\t"
                 'r' -> "\r"
@@ -227,56 +118,160 @@ object Toml {
                 'f' -> "\u000c"
                 '"' -> "\""
                 '\\' -> "\\"
-                'u' -> codePoint(4)
-                'U' -> codePoint(8)
-                else -> fail("unknown escape \\$c")
+                'u' -> codePoint(cursor, SHORT_ESCAPE_DIGITS)
+                'U' -> codePoint(cursor, LONG_ESCAPE_DIGITS)
+                else -> cursor.fail("unknown escape \\$c")
             }
 
-        private fun codePoint(digits: Int): String {
-            val hex = text.substring(pos, minOf(pos + digits, text.length))
-            pos += digits
-            return String(Character.toChars(hex.toIntOrNull(16) ?: fail("bad escape \\u$hex")))
+        private fun codePoint(
+            cursor: Cursor,
+            digits: Int
+        ): String {
+            val hex = cursor.text.substring(cursor.pos, minOf(cursor.pos + digits, cursor.text.length))
+            cursor.pos += digits
+            return String(Character.toChars(hex.toIntOrNull(HEX) ?: cursor.fail("bad escape \\u$hex")))
         }
+    }
 
-        private fun skipSpaces() {
-            while (pos < text.length && (text[pos] == ' ' || text[pos] == '\t')) pos++
-        }
+    private class Parser(
+        private val cursor: Cursor
+    ) {
+        private val root = linkedMapOf<String, Any?>()
 
-        private fun skipComment() {
-            if (peek() == '#') while (pos < text.length && text[pos] != '\n') pos++
-        }
-
-        private fun skipWhitespaceAndComments() {
-            while (pos < text.length) {
-                skipComment()
-                if (pos < text.length && text[pos].isWhitespace()) pos++ else return
+        fun document(): Map<String, Any?> {
+            var current: MutableMap<String, Any?> = root
+            cursor.skipWhitespaceAndComments()
+            while (!cursor.atEnd) {
+                if (cursor.peek() == '[') {
+                    current = header()
+                } else {
+                    keyValue(current)
+                }
+                cursor.endOfLine()
+                cursor.skipWhitespaceAndComments()
             }
+            return root
         }
 
-        private fun skipBlankLines() = skipWhitespaceAndComments()
-
-        private fun endOfLine() {
-            skipSpaces()
-            skipComment()
-            if (pos < text.length && text[pos] == '\r') pos++
-            if (pos < text.length && text[pos] != '\n') fail("unexpected '${text[pos]}' after a value")
+        private fun header(): MutableMap<String, Any?> {
+            cursor.expect('[')
+            val array = cursor.peek() == '['
+            if (array) cursor.pos++
+            val path = key()
+            cursor.expect(']')
+            if (array) cursor.expect(']')
+            val parent = descend(root, path.dropLast(1))
+            if (!array) return descend(parent, path.takeLast(1))
+            val list = parent.getOrPut(path.last()) { mutableListOf<Any?>() }
+            if (list !is MutableList<*>) cursor.fail("${path.joinToString(".")} is not an array of tables")
+            @Suppress("UNCHECKED_CAST")
+            return linkedMapOf<String, Any?>().also { (list as MutableList<Any?>).add(it) }
         }
 
-        private fun peek(): Char = if (pos < text.length) text[pos] else '\u0000'
-
-        private fun next(): Char {
-            if (pos >= text.length) fail("unexpected end of the file")
-            return text[pos++]
+        private fun keyValue(table: MutableMap<String, Any?>) {
+            val path = key()
+            cursor.expect('=')
+            cursor.skipSpaces()
+            val target = descend(table, path.dropLast(1))
+            if (path.last() in target) cursor.fail("the key ${path.joinToString(".")} is defined twice")
+            target[path.last()] = value()
         }
 
-        private fun expect(c: Char) {
-            if (peek() != c) fail("expected '$c'")
-            pos++
+        @Suppress("UNCHECKED_CAST")
+        private fun descend(
+            table: MutableMap<String, Any?>,
+            path: List<String>
+        ): MutableMap<String, Any?> =
+            path.fold(table) { current, part ->
+                when (val next = current.getOrPut(part) { linkedMapOf<String, Any?>() }) {
+                    is MutableMap<*, *> -> {
+                        next as MutableMap<String, Any?>
+                    }
+
+                    is MutableList<*> -> {
+                        next.lastOrNull() as? MutableMap<String, Any?>
+                            ?: cursor.fail("$part is no table")
+                    }
+
+                    else -> {
+                        cursor.fail("$part is not a table")
+                    }
+                }
+            }
+
+        private fun key(): List<String> {
+            val parts = mutableListOf<String>()
+            do {
+                if (parts.isNotEmpty()) cursor.pos++
+                cursor.skipSpaces()
+                parts +=
+                    when (cursor.peek()) {
+                        '"' -> Strings.basic(cursor)
+                        '\'' -> Strings.literal(cursor)
+                        else -> bareKey()
+                    }
+                cursor.skipSpaces()
+            } while (cursor.peek() == '.')
+            return parts
         }
 
-        private fun fail(message: String): Nothing {
-            val line = text.substring(0, minOf(pos, text.length)).count { it == '\n' } + 1
-            throw TomlException("line $line: $message")
+        private fun bareKey(): String {
+            val start = cursor.pos
+            while (cursor.peek().isLetterOrDigit() || cursor.peek() in "_-") cursor.pos++
+            if (start == cursor.pos) cursor.fail("a key is missing")
+            return cursor.text.substring(start, cursor.pos)
+        }
+
+        private fun value(): Any? =
+            when {
+                cursor.startsWith("\"\"\"") -> Strings.multiLine(cursor, "\"\"\"")
+                cursor.startsWith("'''") -> Strings.multiLine(cursor, "'''")
+                cursor.peek() == '"' -> Strings.basic(cursor)
+                cursor.peek() == '\'' -> Strings.literal(cursor)
+                cursor.peek() == '[' -> items('[', ']', multiLine = true) { value() }
+                cursor.peek() == '{' -> inlineTable()
+                else -> scalar()
+            }
+
+        private fun scalar(): Any {
+            val start = cursor.pos
+            while (cursor.peek().isLetterOrDigit() || cursor.peek() in "+-._") cursor.pos++
+            val token = cursor.text.substring(start, cursor.pos)
+            return when (token) {
+                "true" -> true
+                "false" -> false
+                else -> token.replace("_", "").let { it.toLongOrNull() ?: it.toDoubleOrNull() }
+            } ?: cursor.fail("unsupported value '$token'")
+        }
+
+        private fun inlineTable(): Map<String, Any?> {
+            val table = linkedMapOf<String, Any?>()
+            items('{', '}', multiLine = false) { keyValue(table) }
+            return table
+        }
+
+        private fun items(
+            open: Char,
+            close: Char,
+            multiLine: Boolean,
+            item: () -> Any?
+        ): List<Any?> {
+            cursor.expect(open)
+            val values = mutableListOf<Any?>()
+            val skip = if (multiLine) cursor::skipWhitespaceAndComments else cursor::skipSpaces
+            skip()
+            while (cursor.peek() != close) {
+                values += item()
+                skip()
+                if (cursor.peek() == ',') {
+                    cursor.pos++
+                    skip()
+                } else if (cursor.peek() != close) {
+                    cursor.fail("expected ',' or '$close'")
+                }
+            }
+            cursor.pos++
+            return values
         }
     }
 }

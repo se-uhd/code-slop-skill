@@ -1,0 +1,79 @@
+package de.seuhd.codeslop
+
+import dev.detekt.gradle.Detekt
+import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jlleitschuh.gradle.ktlint.KtlintExtension
+
+// ADR-002 the Kotlin compiler, ktlint, detekt, and JaCoCo of every subproject
+plugins {
+    kotlin("jvm")
+    id("org.jlleitschuh.gradle.ktlint")
+    id("dev.detekt")
+    jacoco
+}
+
+val libs = the<VersionCatalogsExtension>().named("libs")
+val javaVersion = libs.findVersion("java").get().requiredVersion
+
+kotlin {
+    jvmToolchain(javaVersion.toInt())
+    compilerOptions {
+        jvmTarget.set(JvmTarget.fromTarget(javaVersion))
+        allWarningsAsErrors.set(true)
+    }
+}
+
+configure<KtlintExtension> {
+    version.set(libs.findVersion("ktlint-tool").get().requiredVersion)
+}
+
+// ADR-002 ktlint and detekt run on their own Kotlin compilers
+configurations.matching { it.name.startsWith("ktlint") }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion(libs.findVersion("ktlint-kotlin").get().requiredVersion)
+        }
+    }
+}
+configurations.matching { it.name.startsWith("detekt") }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion(libs.findVersion("detekt-kotlin").get().requiredVersion)
+        }
+    }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    parallel = true
+    config.from(rootProject.file("config/detekt/detekt.yml"))
+}
+
+// ADR-002 all rules on the tests as well
+tasks.named<Detekt>("detekt") {
+    setSource(files("src/main/kotlin", "src/test/kotlin"))
+}
+
+// ADR-002 the rules of type-resolution.yml with type resolution, in check as well
+val typeResolved = tasks.withType<Detekt>().matching { it.name in setOf("detektMain", "detektTest") }
+typeResolved.configureEach {
+    config.setFrom(rootProject.file("config/detekt/type-resolution.yml"))
+    buildUponDefaultConfig.set(false)
+}
+tasks.named("check") { dependsOn(typeResolved) }
+
+jacoco {
+    toolVersion = libs.findVersion("jacoco").get().requiredVersion
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+
+dependencies {
+    "testImplementation"(platform(libs.findLibrary("junit-bom").get()))
+    "testImplementation"(libs.findLibrary("junit-jupiter").get())
+    "testImplementation"(libs.findLibrary("assertj-core").get())
+    "testRuntimeOnly"(libs.findLibrary("junit-platform-launcher").get())
+}

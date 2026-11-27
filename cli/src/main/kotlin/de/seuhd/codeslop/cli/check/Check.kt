@@ -19,7 +19,7 @@ interface Check {
 data class CheckRequest(
     val root: Path,
     val config: Config,
-    val target: CheckTarget,
+    val target: CheckTarget
 )
 
 /** What a check inspects. */
@@ -29,17 +29,17 @@ sealed interface CheckTarget {
      * covers, which is what the build and CI check.
      */
     data class Files(
-        val paths: List<Path>,
+        val paths: List<Path>
     ) : CheckTarget
 
     /** The commits of a revision range, such as `HEAD^!` after a commit or `origin/main..HEAD` in CI. */
     data class Commits(
-        val range: String,
+        val range: String
     ) : CheckTarget
 
     /** The file that holds the message of a commit that Git is about to make, as the commit-msg hook receives it. */
     data class MessageFile(
-        val path: Path,
+        val path: Path
     ) : CheckTarget
 }
 
@@ -50,7 +50,7 @@ sealed interface CheckTarget {
 data class Violation(
     val path: String,
     val line: Int?,
-    val message: String,
+    val message: String
 ) {
     override fun toString(): String = if (line == null) "$path: $message" else "$path:$line: $message"
 }
@@ -62,7 +62,7 @@ data class Violation(
 data class CheckResult(
     val violations: List<Violation> = emptyList(),
     val failures: List<String> = emptyList(),
-    val notes: List<String> = emptyList(),
+    val notes: List<String> = emptyList()
 ) {
     /** The exit code of the existing hooks: 2 for violations, 1 for a check that failed, and 0 otherwise. */
     val exitCode: Int

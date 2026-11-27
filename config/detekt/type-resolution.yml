@@ -1,0 +1,17 @@
+# The rules that detekt applies with type resolution in detektMain and detektTest. Each matches an inspection of Qodana
+# and reports nothing without type resolution (docs/adr/002-static-analysis.md).
+style:
+  active: true
+  OptionalUnit:
+    active: true
+  UnnecessaryFullyQualifiedName:
+    active: true
+  UnnecessaryLet:
+    active: true
+  UnusedImport:
+    active: true
+  UseOrEmpty:
+    active: true
+  VarCouldBeVal:
+    active: true
+    ignoreLateinitVar: true

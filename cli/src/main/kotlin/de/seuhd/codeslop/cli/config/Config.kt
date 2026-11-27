@@ -11,7 +11,7 @@ import java.nio.file.Path
 class Config(
     val values: Map<String, Any?>,
     /** The file that the configuration comes from, or null for the defaults. */
-    val source: Path? = null,
+    val source: Path? = null
 ) {
     fun value(path: String): Any? =
         path.split('.').fold(values as Any?) { current, part ->
@@ -28,13 +28,15 @@ class Config(
 
     /** The table at [path] as a configuration of its own, or an empty one. */
     @Suppress("UNCHECKED_CAST")
-    fun table(path: String): Config = Config(value(path) as? Map<String, Any?> ?: emptyMap(), source)
+    fun table(path: String): Config = Config((value(path) as? Map<String, Any?>).orEmpty(), source)
 
     /** The entries of the array of tables at [path]. */
     @Suppress("UNCHECKED_CAST")
     fun tables(path: String): List<Config> =
-        (value(path) as? List<*>)?.filterIsInstance<Map<*, *>>()?.map { Config(it as Map<String, Any?>, source) }
-            ?: emptyList()
+        (value(path) as? List<*>)
+            ?.filterIsInstance<Map<*, *>>()
+            ?.map { Config(it as Map<String, Any?>, source) }
+            .orEmpty()
 
     companion object {
         /** The places of the configuration file, relative to the root of the repository, in the order of lookup. */

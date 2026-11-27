@@ -1,24 +1,7 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
-
 plugins {
-    alias(libs.plugins.kotlin.jvm) apply false
+    id("de.seuhd.codeslop.checks-conventions")
 }
 
-val javaVersion = libs.versions.java.get()
-
-subprojects {
-    apply(plugin = "org.jetbrains.kotlin.jvm")
-
-    extensions.configure<KotlinJvmProjectExtension> {
-        jvmToolchain(javaVersion.toInt())
-        compilerOptions {
-            jvmTarget.set(JvmTarget.fromTarget(javaVersion))
-            allWarningsAsErrors.set(true)
-        }
-    }
-
-    tasks.withType<Test>().configureEach {
-        useJUnitPlatform()
-    }
+tasks.named("check") {
+    dependsOn(gradle.includedBuild("build-logic").task(":ktlintCheck"))
 }
