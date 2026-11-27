@@ -71,7 +71,8 @@ class CatalogDocs(
                 appendLine()
             }
             val escape = rule.config.string("escape") ?: "code-slop: allow ${rule.id} <reason>"
-            appendLine("Escape hatch: `$escape`")
+            val directive = escape.startsWith("code-slop:")
+            appendLine(if (directive) "Escape hatch: `$escape`" else wrap("Escape hatch: $escape"))
             val cited =
                 rule.config.strings("references").orEmpty().map { id ->
                     references[id]?.let { "[${it.string("citation")}](${it.string("url")})" } ?: id

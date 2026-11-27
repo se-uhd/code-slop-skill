@@ -4,7 +4,7 @@
 
 ### Status
 
-Accepted, amends [ADR-001](001-one-jar-for-the-hooks-and-checks.md)
+Accepted
 
 ### Date
 

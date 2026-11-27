@@ -4,7 +4,7 @@
 
 ### Status
 
-Accepted
+Accepted, amended by [ADR-009](009-snakeyaml-in-the-cli-jar.md)
 
 ### Date
 

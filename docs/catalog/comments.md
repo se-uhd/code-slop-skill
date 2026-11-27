@@ -34,7 +34,8 @@ Fix: Delete a comment that restates the code. Turn a rule into a type, a test, o
 record and point to it with its number and the part that applies, or name the external constraint with a link and the
 reason that the code cannot change it.
 
-Escape hatch: `A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists the directive prefixes of its language.`
+Escape hatch: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A
+profile lists the directive prefixes of its language.
 
 References:
 
@@ -52,7 +53,7 @@ the code.
 
 Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -72,7 +73,7 @@ their doc comments.
 Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
 wraps, or shorten its text.
 
-Escape hatch: `A repository raises the limit for a kind of declaration in its configuration, with the measurement.`
+Escape hatch: A repository raises the limit for a kind of declaration in its configuration, with the measurement.
 
 References:
 
@@ -88,7 +89,7 @@ can break without a reader of the contract noticing.
 
 Fix: Delete the doc comment, and move a reason into a decision record with a pointer.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -107,7 +108,7 @@ names alone do not state preconditions, units, or the meaning of an empty result
 
 Fix: Write the contract: what the function promises, what it expects, and what it returns or throws.
 
-Escape hatch: `An override inherits the doc comment of the declaration that it overrides.`
+Escape hatch: An override inherits the doc comment of the declaration that it overrides.
 
 References:
 
@@ -123,7 +124,7 @@ leaves a tag behind that names nothing.
 
 Fix: Add the tag for the parameter, or delete the doc comment when the function is not a contract.
 
-Escape hatch: `A local function, an override, and a function without a doc comment are outside the rule.`
+Escape hatch: A local function, an override, and a function without a doc comment are outside the rule.
 
 References:
 
@@ -139,7 +140,7 @@ responses, which the documentation already shows.
 
 Fix: State one point, and leave the details to the schema, the responses, or the doc comment of the code.
 
-Escape hatch: `A repository sets other limits in its configuration.`
+Escape hatch: A repository sets other limits in its configuration.
 
 References:
 
@@ -157,7 +158,7 @@ the general layer of the writing rules of ai-slop.
 
 Fix: Delete the lead-in or the praise, and write the plain word.
 
-Escape hatch: `A quotation, an identifier, and a string that the code shows keep their words.`
+Escape hatch: A quotation, an identifier, and a string that the code shows keep their words.
 
 References:
 
@@ -172,7 +173,7 @@ Why: Typographic characters in source code come from a generator, not from a per
 
 Fix: Replace the character with its typed form, or restructure the sentence instead of a dash.
 
-Escape hatch: `A test of the characters themselves keeps them in a string, not in a comment.`
+Escape hatch: A test of the characters themselves keeps them in a string, not in a comment.
 
 References:
 
@@ -187,7 +188,7 @@ Why: A marker of unfinished work outlives the change that wrote it, because noth
 
 Fix: Do the work in this change, or open an issue and delete the marker.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -203,7 +204,7 @@ agent writes.
 
 Fix: Delete the comment. When the code is unclear, rename or extract a function instead.
 
-Escape hatch: `None. A review judges each case, because a lexer cannot tell narration from a reason.`
+Escape hatch: None. A review judges each case, because a lexer cannot tell narration from a reason.
 
 References:
 
@@ -218,7 +219,7 @@ Why: A position goes stale when the code moves, and a name can be searched.
 
 Fix: Name the symbol, the file, or the section.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 

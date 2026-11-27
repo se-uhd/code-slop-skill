@@ -24,7 +24,7 @@ Why: A new file without an entry escapes every limit, and an agent creates new f
 
 Fix: Add the text to a listed file, or add an entry with a source for the new kind of file.
 
-Escape hatch: `Files that the repository ignores are not checked.`
+Escape hatch: Files that the repository ignores are not checked.
 
 References:
 
@@ -39,7 +39,7 @@ Why: Short lines keep a diff readable and a review comment on one line.
 
 Fix: Wrap the line.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -56,7 +56,7 @@ a target size for them.
 Fix: Move text verbatim into a file that a path-scoped rule or a document holds, or delete text that a check already
 enforces. Never shorten text only to meet the limit.
 
-Escape hatch: `An entry without a limit, with a source that states why.`
+Escape hatch: An entry without a limit, with a source that states why.
 
 References:
 
@@ -70,7 +70,7 @@ Why: A long section hides its point, and a reader skips it.
 
 Fix: Split the section, or move its detail into a document that it names.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -86,7 +86,7 @@ Why: A fixed structure lets a reader and a release tool find a change.
 
 Fix: Move the entry into its section, split a long bullet, and order the versions.
 
-Escape hatch: `The releases up to a configured version keep their longer bullets, because a released entry is a record.`
+Escape hatch: The releases up to a configured version keep their longer bullets, because a released entry is a record.
 
 References:
 
@@ -102,7 +102,7 @@ Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a 
 
 Fix: Follow the template, and move details that do not fit into a document that the record links.
 
-Escape hatch: `A record that holds measurements keeps only the structure, without the limits of its sections.`
+Escape hatch: A record that holds measurements keeps only the structure, without the limits of its sections.
 
 References:
 
@@ -116,7 +116,7 @@ Why: A pointer names a record by its number, so a duplicate makes the pointer am
 
 Fix: Renumber the new record.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -131,7 +131,7 @@ Why: A hand-edited list drifts from the rules that an agent actually loads.
 
 Fix: Run the command that writes the lists, such as check-markdown --fix.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 

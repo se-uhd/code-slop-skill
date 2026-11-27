@@ -1,0 +1,49 @@
+# The limits of the Markdown files of code-slop-skill, the same as in Coffee Kitty and campus-coffee-consumption.
+# check-markdown (gradle check) fails for a Markdown file that no entry lists. The first entry that matches a file
+# applies, and the message of a violation names the source of the limit.
+lineLength: 120
+files:
+  - path: CLAUDE.md
+    maxLines: 200
+    source: "Claude Code memory docs: target under 200 lines per CLAUDE.md file"
+  - path: AGENTS.md
+    maxLines: 200
+    source: "Claude Code memory docs: target under 200 lines per CLAUDE.md file, which imports AGENTS.md"
+  - path: README.md
+    maxLines: 200
+    maxSectionLines: 60
+    source: "ADR 013 of Coffee Kitty: a README of at most 200 lines and 60 per section"
+  - path: CHANGELOG.md
+    changelog: true
+    maxBulletLines: 2
+    source: "Keep a Changelog 1.1.0 and ADR 013 of Coffee Kitty: bullets of at most 2 lines"
+  - path: GLOSSARY.md
+    maxLines: 200
+    source: "ADR 013 of Coffee Kitty: a glossary of at most 200 lines"
+  - path: docs/adr/template.md
+    maxLines: 100
+    source: "Michael Nygard, Documenting Architecture Decisions: one or two pages"
+  - glob: "docs/adr/[0-9][0-9][0-9]-*.md"
+    maxLines: 100
+    adr:
+      template: docs/adr/template.md
+      minOptions: 2
+      maxOptions: 5
+    source: "Michael Nygard, Documenting Architecture Decisions: one or two pages, and ADR 016 of Coffee Kitty"
+  - glob: "plugins/code-slop/skills/*/SKILL.md"
+    maxLines: 500
+    source: "Anthropic, skill authoring best practices: keep SKILL.md under 500 lines"
+  - glob: "plugins/code-slop/skills/*/references/*.md"
+    maxLines: 200
+    source: "a reference of a skill, which a consumer vendors and checks with these limits"
+  - glob: "plugins/code-slop/mutation/*/README.md"
+    maxLines: 200
+    source: "the guide of a mutation tool, which a consumer vendors and checks with these limits"
+  - glob: "docs/catalog/*.md"
+    source: "the catalog that gradle :cli:catalogDocs generates from the rules and the profiles"
+  - glob: "docs/*.md"
+    source: "the documents of docs/ that the README and AGENTS.md point to"
+  - glob: "docs/**/*.md"
+    source: "the documents of docs/ that the README and AGENTS.md point to"
+  - path: models/README.md
+    source: "the guide of the library code-slop-models, which docs/design.md points to"

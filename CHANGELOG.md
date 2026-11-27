@@ -8,31 +8,31 @@ in the README. Every release is also a Git tag.
 ### Added
 
 - The repository has a Gradle build with the subprojects `cli` (artifact `code-slop-cli`) and `models` (artifact
-  `code-slop-models`), a `mise.toml` that pins Java, Gradle, and TLC, the manifests of the Claude Code plugin and of
-  the pi package, and the MIT license.
+  `code-slop-models`), and a `mise.toml` that pins Java, Gradle, and TLC.
+- The manifests of the Claude Code plugin and of the pi package, and the MIT license.
 - The interface `Check` connects the checks of commit messages, Markdown files, and comments to the command line and
   to the hook dispatcher, with the exit codes 0 for clean, 2 for violations, and 1 for a check that failed.
 - `code-slop.toml` in the root of a repository configures the checks, and the command line reads its TOML without a
   dependency.
 - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the test catalog.
-  It accepts the escape hatch `code-slop: allow <ID> <reason>`, a baseline that may only fall, and hashes of the
-  production functions that a test-side copy follows.
+- `scan-tests` accepts the escape hatch `code-slop: allow <ID> <reason>`, a baseline that may only fall, and hashes of
+  the production functions that a test-side copy follows.
 - The test catalog has general rules in `plugins/code-slop/rules/tests.toml`, which name no language or tool, and
-  profiles for 16 frameworks with a bad and a good example per detector. `catalog --check` keeps the layers apart, and
-  `docs/catalog/tests.md` is generated from them.
-- `hook` dispatches the events of Claude Code, Codex, and pi after a tool call and at the end of a turn. The Stop hook
-  blocks the end of a turn while the changed tests have findings, at most three times in a row, and a TLA+ model that
-  `gradle check` runs with TLC shows that every turn ends.
+  profiles for 16 frameworks with a bad and a good example per detector.
+- `catalog --check` keeps the layers apart, and `docs/catalog/tests.md` is generated from the rules and profiles.
+- `hook` dispatches the events of Claude Code, Codex, and pi after a tool call and at the end of a turn.
+- The Stop hook blocks the end of a turn while the changed tests have findings, at most three times in a row, and a
+  TLA+ model that `gradle check` runs with TLC shows that every turn ends.
 - The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
-  hashes, names each file that it writes or deletes, and replaces a file that it did not write only with `--force`.
-  `vendor --check` fails when a copy was edited, deleted, renamed, or added, when the launcher is not executable, and
-  when the copy is outdated or comes from another version. `docs/consumers.md` shows the step in the CI of a consumer.
-- No path from `code-slop.toml` or a manifest leads out of the repository: the paths of `[vendor]` and of its
-  manifest, the baseline of `scan-tests`, the files of `check-markdown` and `check-comments`, and the configuration
-  file itself, which every command and the hook refuse as a link out of the repository. `vendor` writes through no
-  symbolic link, and `check-markdown --fix` writes no file that Git ignores.
+  hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.
+- `vendor --check` fails on a copy that was edited, deleted, renamed, or added, a launcher that is not executable,
+  and a copy of another version. `docs/consumers.md` shows the step in the CI of a consumer.
+- No path from `code-slop.toml` or a manifest leads out of the repository: the paths of `[vendor]`, the manifest,
+  the baseline, and the files of `check-markdown` and `check-comments`.
+- Every command and the hook refuse a configuration file that links out of the repository, `vendor` writes through
+  no symbolic link, and `check-markdown --fix` writes no file that Git ignores.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
   hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
@@ -41,16 +41,16 @@ in the README. Every release is also a Git tag.
   strongest findings in a scratch worktree, and write `code-slop-report.md`.
 - `docs/measurements.md` records the hits of the scanner in five repositories and the false positives that the tuning
   removed.
-- The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate
-  of 45 tokens. CI also runs PIT with measured thresholds, the toolchain check, the check of the commit messages,
-  and Qodana. The release workflow builds with a read-only token and publishes the three jars with their SHA-256
-  checksums and attestations of their build provenance from a separate job, once per version (immutable releases).
+- The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate of
+  45 tokens. CI also runs PIT, the toolchain check, the check of the commit messages, and Qodana.
+- The release workflow builds with a read-only token and publishes the three jars with their SHA-256 checksums and
+  provenance attestations from a separate job, once per version (immutable releases).
 - The library `code-slop-models` runs TLC and the Alloy Analyzer, draws statecharts and class diagrams with PlantUML,
   and reads the mapping between a model and the code. A Gradle build resolves it from a GitHub release (ADR 008).
-- The checks of `code-slop-models` fail on a counterexample to an Alloy assertion, on a sentence of a view for a rule
-  that the TLC configuration does not check, on a diagram without a model, and on a diagram that PlantUML cannot read.
-  The library reads the comments of a TLC configuration and every action of `Next`, tells overloaded functions apart,
-  and finds TLC without mise on the `PATH`. A test compiles the examples of `docs/models/jvm.md`.
+- The checks of `code-slop-models` fail on a counterexample to an Alloy assertion, a sentence of a view for an
+  unchecked rule, a diagram without a model, and a diagram that PlantUML cannot read.
+- The library reads the comments of a TLC configuration and every action of `Next`, tells overloaded functions
+  apart, and finds TLC without mise on the `PATH`. A test compiles the examples of `docs/models/jvm.md`.
 - The skills `/code-slop:statechart` and `/code-slop:domain-model`, the rules M1 to M12 for models of the code in
   `plugins/code-slop/rules/models.toml`, and the guide `docs/models/jvm.md` on connecting a JVM app to its models.
 - `check-commit` checks commit messages, `check-markdown` the Markdown limits, the changelog, the ADRs, and the lists
@@ -62,14 +62,14 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
-- `catalog --check` checks the coverage of each deterministic rule per profile, refuses an unknown detection class,
-  an unknown reference ID, and a stale file in `docs/catalog/`, and finds the names of languages and tools in every
-  field of a rule in their variants, such as `JUnit-style`. `docs/catalog/` renders the rules of catalogs without
-  groups.
+- `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection
+  class, an unknown reference ID, and a stale file in `docs/catalog/`.
+- `catalog --check` finds the names of languages and tools in every field of a rule in their variants, such as
+  `JUnit-style`, and `docs/catalog/` renders the rules of catalogs without groups.
 - New detectors: retries and focused tests in Bats, retries in Vitest, trivial assertions and untyped errors in
-  Playwright, call counts and unawaited rejections in `node:test`, `verify` without a call in Mockito, and assertions
-  without a check in WebTestClient. T11 also flags `[[ ]]` and `(( ))` in the middle of a Bats test, I5 flags a sleep
-  in a loop that counts, and N5 a JUnit reason of one word.
+  Playwright, and call counts and unawaited rejections in `node:test`.
+- New detectors: `verify` without a call in Mockito and assertions without a check in WebTestClient. T11 also flags
+  `[[ ]]` and `(( ))` in a Bats test, I5 a sleep in a loop that counts, and N5 a JUnit reason of one word.
 - The mutation summary says "unknown" for the tests that kill no mutant when the report cannot tell, and the shell
   sampler stops when a test fails without a mutant and keys the tests by file and name.
 - The profiles name only the native tools and settings that flag their bad examples, and the rules cite only sources

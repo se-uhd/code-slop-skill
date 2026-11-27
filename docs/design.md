@@ -147,10 +147,12 @@ names each language of the test files that has neither profiles nor mutation too
 
 Every path that a configuration or a manifest names goes through `RepositoryPaths` before code-slop reads, writes, or
 deletes the file: the paths of `[vendor]` and of the manifest, the baseline of `scan-tests`, the limits file and the
-rule index of `check-markdown`, and the ADR directory of `check-comments`. `RepositoryPaths` refuses an absolute path,
-an empty, `.`, or `..` segment, and a symbolic link that leads out of the root. `vendor` also refuses a symbolic link inside the root,
-because a write through it would change a file that `vendor` does not manage. `check-markdown --fix` writes no file
-that Git ignores, and it replaces a file through a temporary file and an atomic move, as `vendor` and the baseline do.
+rule index of `check-markdown`, the ADR directory of `check-comments`, and the configuration file itself, so that every
+command and the hook refuse a configuration that links out of the repository. `RepositoryPaths` refuses an absolute
+path, an empty, `.`, or `..` segment, and a symbolic link that leads out of the root. `vendor` also refuses a symbolic
+link inside the root, because a write through it would change a file that `vendor` does not manage. `check-markdown
+--fix` writes no file that Git ignores, and it replaces a file through a temporary file and an atomic move, as `vendor`
+and the baseline do.
 
 ## Thresholds after a merge
 

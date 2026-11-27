@@ -26,7 +26,7 @@ Why: The type sorts the history and the changelog, and a release tool reads the 
 
 Fix: Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore.
 
-Escape hatch: `A range leaves out merges and the commits of bots; a message file is not checked during a merge.`
+Escape hatch: A range leaves out merges and the commits of bots; a message file is not checked during a merge.
 
 References:
 
@@ -40,7 +40,7 @@ Why: 72 characters fit the one-line logs of the tools and leave room for the typ
 
 Fix: Shorten the description, and move the detail into a bullet.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -54,7 +54,7 @@ Why: A period spends a character of the subject and differs from the rest of the
 
 Fix: Delete the period.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -68,7 +68,7 @@ Why: The body states why the change was made, which the diff does not show.
 
 Fix: Add a blank line and a bullet with the reason.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -83,7 +83,7 @@ Why: Bullets keep each reason short and separate, and a check can count them.
 
 Fix: Turn a paragraph into bullets, and indent a wrapped line by two spaces.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -97,7 +97,7 @@ Why: A bullet of three lines states more than one point or explains what a recor
 
 Fix: Split the bullet, or move the argument into a decision record and name it.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -111,7 +111,7 @@ Why: A log in a terminal of 80 columns indents the body by four spaces.
 
 Fix: Wrap the line, and indent the continuation by two spaces.
 
-Escape hatch: `The trailers are not counted.`
+Escape hatch: The trailers are not counted.
 
 References:
 
@@ -125,7 +125,7 @@ Why: A change that needs more than five reasons is several changes.
 
 Fix: Split the commit, or merge bullets that state the same reason.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
@@ -140,7 +140,7 @@ Why: Tools read the trailers from the last paragraph only.
 
 Fix: Move the trailers to the end, after a blank line.
 
-Escape hatch: `None.`
+Escape hatch: None.
 
 References:
 
