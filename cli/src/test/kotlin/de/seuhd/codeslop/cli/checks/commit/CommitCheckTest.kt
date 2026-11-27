@@ -1,0 +1,106 @@
+package de.seuhd.codeslop.cli.checks.commit
+
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.CommitCheck
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+class CommitCheckTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    private val check = CommitCheck()
+
+    private fun check(
+        repository: GitRepository,
+        target: CheckTarget,
+        toml: String = "",
+    ): CheckResult = check.check(CheckRequest(repository.root, Config(Toml.parse(toml)), target))
+
+    @Test
+    fun `a range leaves out merges and bots, and reports each other commit with its short id`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("test@example.org", "docs: fix a typo\n\n- Correct the name of the task.")
+        repository.commit("49699333+dependabot[bot]@users.noreply.github.com", "Bump a library from 1.0 to 1.1")
+        repository.branch("side")
+        repository.commit("test@example.org", "test: add a case\n\n- Cover the empty message.")
+        repository.switchAndMerge("main", "side")
+        val clean = check(repository, CheckTarget.Commits("HEAD"))
+        val sha = repository.commit("test@example.org", "Add a feature")
+
+        val broken = check(repository, CheckTarget.Commits("HEAD"))
+
+        assertThat(clean.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(broken.violations.map { it.toString() }).containsExactly(
+            "commit ${sha.take(7)}: the subject 'Add a feature' must have the form 'type(scope): description' with a " +
+                "type of feat, fix, docs, refactor, test, build, ci, chore, perf, or revert",
+            "commit ${sha.take(7)}: a blank line and at least one bullet must follow the subject",
+        )
+        assertThat(broken.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
+    fun `the authors to skip come from the configuration`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("1+app[bot]@users.noreply.github.com", "Update the metadata")
+        repository.commit("49699333+dependabot[bot]@users.noreply.github.com", "Bump a library")
+
+        val result = check(repository, CheckTarget.Commits("HEAD"), "[commit]\nskip-authors = [\"*dependabot*\"]\n")
+
+        assertThat(result.violations.map { it.path }).hasSize(2).allMatch { it.startsWith("commit ") }
+    }
+
+    @Test
+    fun `a message file is labeled, and the advice and the example follow the violations`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        val file = Files.writeString(dir.resolve("message"), "docs: fix a typo.\n\n- a\n")
+        val toml =
+            "[commit]\nadvice = \"Write the message as ADR 13 describes, for example:\"\n" +
+                "example = [\"docs: fix a typo\", \"\", \"- Correct the name.\"]\n"
+
+        val result = check(repository, CheckTarget.MessageFile(file), toml)
+
+        assertThat(result.violations.map { it.toString() }).containsExactly("commit message: the subject ends with a period")
+        assertThat(result.notes).containsExactly(
+            "Write the message as ADR 13 describes, for example:",
+            "  docs: fix a typo",
+            "  ",
+            "  - Correct the name.",
+        )
+    }
+
+    @Test
+    fun `a message file is not checked while Git records a merge, unless the configuration asks for it`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("test@example.org", "docs: fix a typo\n\n- a")
+        Files.writeString(repository.root.resolve(".git/MERGE_HEAD"), repository.head() + "\n")
+        val file = Files.writeString(dir.resolve("message"), "Merge branch 'side'\n")
+
+        val merge = check(repository, CheckTarget.MessageFile(file))
+        val checked = check(repository, CheckTarget.MessageFile(file), "[commit]\ncheck-merges = true\n")
+
+        assertThat(merge.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(checked.violations).hasSize(2)
+    }
+
+    @Test
+    fun `a missing message file and a broken range are failures, not violations`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("test@example.org", "docs: fix a typo\n\n- a")
+
+        val missing = check(repository, CheckTarget.MessageFile(dir.resolve("missing")))
+        val range = check(repository, CheckTarget.Commits("no-such-branch..HEAD"))
+
+        assertThat(missing.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(missing.failures.single()).startsWith("Cannot read the message file ")
+        assertThat(range.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+    }
+}
