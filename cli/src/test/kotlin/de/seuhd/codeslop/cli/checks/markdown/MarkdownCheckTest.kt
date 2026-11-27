@@ -95,6 +95,14 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `without avoided words, an exemption comment of a Markdown file is not checked`() {
+        val repository = repository("lineLength: 120\nfiles:\n  - path: a.md\n    source: \"test\"\n")
+        repository.write("a.md", "<!-- code-slop: allow MD9 -->\na line\n")
+
+        assertThat(check(repository).violations).isEmpty()
+    }
+
+    @Test
     fun `an edit of the ADR template reports the ADRs that it breaks`() {
         val repository =
             repository(

@@ -24,6 +24,14 @@ class AvoidedWordsTest {
     }
 
     @Test
+    fun `a word that starts or ends a longer phrase of the vocabulary counts only outside the phrase`() {
+        val nested = AvoidedWords(mapOf("escape" to "a", "escape hatch" to "b", "hatch" to "c"))
+
+        assertThat(nested.find("an escape hatch").map { it.word }).containsExactly("escape hatch")
+        assertThat(nested.find("an escape, an escape hatch").map { it.word }).containsExactly("escape", "escape hatch")
+    }
+
+    @Test
     fun `a code span, a link target, and a URL are no prose, and a glyph matches without word boundaries`() {
         assertThat(found("`gate` [the record](docs/gate.md) https://example.org/gate")).isEmpty()
         assertThat(found("a→b")).containsExactly("→")
