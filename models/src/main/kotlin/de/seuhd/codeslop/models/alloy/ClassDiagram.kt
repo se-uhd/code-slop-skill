@@ -288,9 +288,9 @@ private class Variables(
 }
 
 private class Reference(
-    val source: String,
-    val field: String,
-    val target: String,
+    private val source: String,
+    private val field: String,
+    private val target: String,
     private val variables: Variables
 ) {
     private val label = "Referrers_${source}_$field"

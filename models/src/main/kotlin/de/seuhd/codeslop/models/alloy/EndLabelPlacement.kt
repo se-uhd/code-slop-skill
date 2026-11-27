@@ -151,7 +151,7 @@ object EndLabelPlacement {
         val y = match.groupValues[2]
         val xValue = x.toDouble()
         val yValue = y.toDouble()
-        val content = match.groupValues[4]
+        private val content = match.groupValues[4]
         val isMultiplicity = multiplicity.matches(content)
         val box: Box
 
@@ -185,8 +185,8 @@ object EndLabelPlacement {
     private data class Box(
         val left: Double,
         val top: Double,
-        val right: Double,
-        val bottom: Double
+        private val right: Double,
+        private val bottom: Double
     ) {
         fun shifted(
             dx: Double,
