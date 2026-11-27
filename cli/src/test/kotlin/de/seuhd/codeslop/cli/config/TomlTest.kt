@@ -133,7 +133,7 @@ class TomlTest {
         strings = [
             "a = \"x", "a = \"x\ny\"", "a = 'x", "a = 'x\ny'", "a = \"\"\"x", "a = \"\\q\"", "a = \"\\uZZZZ\"",
             "a = x", "a = 1979-05-27", "a = 1\n[a]", "a = [1]\n[a.b]", "[a]\n[[a]]", "a = { b = 1\n}", "[a\n",
-            "[[a]\n", "a 1\n", "a = 1 2\n"
+            "[[a]\n", "a 1\n", "a = 1 2\n", "a = 1 b = 2\n", "[a] b = 1\n"
         ]
     )
     fun `rejects text that is no TOML`(text: String) {
