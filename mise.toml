@@ -1,6 +1,9 @@
 [tools]
 java = 'temurin-25'
 gradle = '9.9'
+# TLC, the model checker of TLA+, for the model of the Stop hook (scripts/check-models.sh). mise checks the jar against
+# the checksum.
+"http:tla2tools" = { version = "1.7.4", url = "https://github.com/tlaplus/tlaplus/releases/download/v{{ version }}/tla2tools.jar", checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88" }
 
 [hooks]
 # Enables the Git hooks of .githooks/, such as the check of a commit message, in every clone.

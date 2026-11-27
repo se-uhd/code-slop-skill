@@ -182,4 +182,4 @@ The Stop guard blocks the end of a turn while the changed tests have errors, und
 
 The guard keeps the count and a hash of the errors per session in `<git-dir>/code-slop/stop-<session>`. Each block
 either changes the errors or counts toward the limit, so the agent continues at most `stop-blocks` times in a row.
-ADR 003 records the decision, and `models/stop-hook/StopHook.tla` checks the protocol with TLC.
+ADR 003 records the decision, and `cli/src/test/tla/StopHook.tla` checks the protocol with TLC.

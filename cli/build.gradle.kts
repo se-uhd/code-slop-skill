@@ -59,3 +59,15 @@ tasks.register<JavaExec>("catalogDocs") {
     mainClass.set("de.seuhd.codeslop.cli.MainKt")
     args("catalog", "--write-docs", "--root", rootProject.projectDir.absolutePath)
 }
+
+// ADR-003 TLC checks the model of the Stop hook in check
+val checkModels =
+    tasks.register<Exec>("checkModels") {
+        group = "verification"
+        description = "Checks the TLA+ model of the Stop hook with TLC."
+        val root = rootProject.projectDir
+        inputs.dir(layout.projectDirectory.dir("src/test/tla"))
+        outputs.upToDateWhen { false }
+        commandLine("sh", root.resolve("scripts/check-models.sh").absolutePath)
+    }
+tasks.named("check") { dependsOn(checkModels) }

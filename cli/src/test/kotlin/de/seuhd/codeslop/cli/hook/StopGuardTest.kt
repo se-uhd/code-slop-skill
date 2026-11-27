@@ -54,6 +54,18 @@ class StopGuardTest {
     }
 
     @Test
+    fun `uses the limit of the model that TLC checks`() {
+        val config =
+            Path
+                .of(System.getProperty("user.dir"))
+                .resolve("src/test/tla/StopHook.cfg")
+                .toFile()
+                .readText()
+
+        assertThat(config).contains("MaxBlocks = ${StopGuard.DEFAULT_MAX_BLOCKS}")
+    }
+
+    @Test
     fun `names the state file after the session without unsafe characters`() {
         assertThat(StopGuard.stateFile(work, "a/b c")).isEqualTo(work.resolve("code-slop/stop-a_b_c"))
         assertThat(StopGuard.stateFile(work, null)).isEqualTo(work.resolve("code-slop/stop-default"))

@@ -8,7 +8,7 @@ import java.security.MessageDigest
  * Decides whether the Stop hook blocks the end of a turn, and keeps it from blocking forever. It blocks while the
  * changed tests have findings, with three limits: a new turn starts a new count, a repeated block needs findings that
  * differ from the previous block, and at most [maxBlocks] blocks follow each other. `docs/adr/003-stop-hook.md` gives
- * the protocol, and `models/stop-hook/StopHook.tla` checks it.
+ * the protocol, and `cli/src/test/tla/StopHook.tla` checks it.
  */
 class StopGuard(
     private val stateFile: Path,

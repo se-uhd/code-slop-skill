@@ -1,0 +1,45 @@
+# How does a repository accept a justified finding of the test scanner?
+
+## Decision Metadata
+
+### Status
+
+Accepted
+
+### Date
+
+2026-11-27
+
+### Involved
+
+* Sebastian Baltes (decision)
+* Claude Code (analysis and implementation)
+
+## Context
+
+The measurement of `docs/measurements.md` found justified hits of deterministic rules, such as a call order that a
+decision record requires, and hundreds of hits of rule I1, whose cases need judgment. A repository that adopts the
+scanner cannot fix them all at once, and a scanner without an exception would be turned off.
+
+## Considered Options
+
+* Suppress findings with the annotations or comments of each language.
+* One comment `code-slop: allow <ID> <reason>` in every language, a configuration per rule, and a baseline.
+
+## Decision(s)
+
+The second option, because one form works in every language and in the reports of the review skills.
+
+* `code-slop: allow <ID> <reason>` covers its line, or the next statement and its block. `allow-file` covers the file.
+  The reason needs at least two words, and an unknown rule ID is an error.
+* `[tests.rules.<ID>]` of `code-slop.toml` turns a rule off for globs, for a decision of the repository such as models
+  that read the code by reflection.
+* The baseline `code-slop-baseline.tsv` holds the tolerated count per rule and file and may only fall. A scan fails on
+  more, a full scan fails on fewer, `--update-baseline` refuses to raise a count, and CI runs
+  `--check-baseline-against` the base of a pull request.
+* The tests of this repository pass `scan-tests` in `gradle check`.
+
+## Consequences
+
+* The comment check of each repository accepts the directive in any comment, also after an `ADR-NNN` pointer.
+* The review skills check whether the reason of each escape hatch and baseline entry holds (rule A2).
