@@ -252,12 +252,12 @@ the files on disk without the generated ones and says so, and a root that does n
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
-  allows more than at the revision, which CI runs against the base of a pull request. The guard reads the baseline of
-  the revision at the path that the configuration of the revision names, so moving the baseline changes nothing. A
-  revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI did not
-  fetch, fails with exit code 1.
+  allows more than at the revision, which CI runs against the base of a pull request. This baseline guard reads the
+  baseline of the revision at the path that the configuration of the revision names, so moving the baseline changes
+  nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
+  did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
 - A file that Git sees as renamed keeps the counts of its old path: the scan and `--update-baseline` follow the renames
-  since the commit that last changed the baseline, and the guard follows the renames since the revision.
+  since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
   The errors go to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
 - I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, and the
@@ -307,15 +307,22 @@ Bash before 4.1, which ignores such a failed check.
   and forgets them when the turn ends (ADR 010). It prints `{"decision": "block", "reason": ...}` to make the agent
   continue, or `{"systemMessage": ...}` to tell the user about findings that remain, and exits with 0 in both cases.
 - A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
-  files of the commit against its parent. A test file with fewer assertions or more skips, a build file with a lower
-  threshold, minimum, or coverage, and a baseline that allows more than at HEAD each give an A2 error, so the Stop
-  hook blocks on them. An edit of the baseline gets the same check right away, and the end of a turn checks the
-  baseline also when the shell edited it.
+  files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
+  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them.
+- The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
+  configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
+  new entry, another path, and a deleted baseline are A2 errors. After an edit tool changes the baseline or a
+  configuration file, or after a patch deletes or moves one, it compares with HEAD, and after a commit with HEAD^. At
+  the end of every turn, it compares with the baseline that the session record holds from `UserPromptSubmit`, or with
+  HEAD without a record, so that a raise through the shell or a commit in the turn blocks the end of the turn. The
+  message says that the baseline only falls, how to restore it, and the escape hatch in the form of
+  `[escape-hatch] after`.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
   in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration
-  of HEAD, so that a change takes effect with its commit, which a reviewer sees, and an agent cannot turn the Stop hook
-  off, or break it, in the turn that it blocks. The Stop hook names an uncommitted change of the file in its message.
+  that HEAD held at the start of the turn, so that a change takes effect in the turn after its commit, which a reviewer
+  sees, and an agent cannot turn the Stop hook off, or break it, in the turn that it blocks. The Stop hook names a
+  change of the file since then in its message.
 
 ### End of a turn without a loop
 
@@ -327,7 +334,8 @@ errors, under three limits:
 1. Without `stop_hook_active`, a turn starts a new count, and the guard blocks once.
 2. With `stop_hook_active`, the guard blocks again only when the errors differ from those of the previous block.
 3. At most `stop-blocks` blocks follow a prompt of the user, and none with 0 or less. Then the guard lets the turn end
-   and shows the remaining errors to the user.
+   and shows the remaining errors to the user. A raised baseline at the bound reaches the user this way, and
+   `--check-baseline-against` in CI still fails on it.
 
 The guard keeps the count and a hash of the errors per session in `<common-dir>/code-slop/stop-<session>`, also after
 it lets a turn end, so that a run that goes on without a prompt, such as after the block of another Stop hook or when

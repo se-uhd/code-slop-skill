@@ -22,9 +22,12 @@ class HatchExample(
     /** One line per comment marker of the files of [errors], each with the rule of its first error. */
     fun lines(errors: List<Finding>): List<String> =
         errors.groupBy { marker(it.path) }.map { (marker, findings) ->
-            "Where a case is justified, write `$marker ${prefix}code-slop: allow ${findings.first().rule} <reason>` " +
-                "on its line or on the line above."
+            "Where a case is justified, write `$marker ${directive(findings.first().rule)}` on its line or on the " +
+                "line above."
         }
+
+    /** The escape hatch of [rule] without the comment marker, such as `ADR-NNN code-slop: allow I5 <reason>`. */
+    fun directive(rule: String = "<ID>"): String = "${prefix}code-slop: allow $rule <reason>"
 
     private fun marker(path: String): String =
         (Languages.of(path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"

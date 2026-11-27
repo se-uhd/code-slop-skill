@@ -53,6 +53,7 @@ class LauncherTest {
             """{"tool_name":"Bash","tool_input":{"command":"ls -la"}}""",
             """{"tool_name":"Edit","tool_input":{"file_path":"/x/image.png"}}""",
             """{"tool_name":"Edit","transcript_path":"/x/t.jsonl","tool_input":{"file_path":"/x/notes.txt"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/Cargo.toml"}}""",
             """{"tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"git commit"}}"""
         ]
     )
@@ -82,7 +83,9 @@ class LauncherTest {
             """{"tool_name":"edit","tool_input":{"path":"test/mail.test.mjs"}}""",
             """{"tool_name":"edit","tool_input":{"path":"@README.MD"}}""",
             """{"tool_name":"write","tool_input":{"path":"scripts/run.bash"}}""",
-            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.cjs\n+x\n"}}"""
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.cjs\n+x\n"}}""",
+            """{"tool_name":"Write","tool_input":{"file_path":"/x/.claude/code-slop/code-slop.toml"}}""",
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Delete File: b.tsv\n"}}"""
         ]
     )
     fun `passes an edit of every file type that a check reads`(event: String) {

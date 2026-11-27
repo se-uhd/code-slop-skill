@@ -26,6 +26,7 @@ characteristics that set the concept apart, after ISO 704, so that it can replac
 | candidate | finding of a detector of a heuristic rule that only a review judges | `Severity.CANDIDATE`, `--candidates` | `docs/design.md`, Test scanner |
 | escape hatch | comment `code-slop: allow <ID> <reason>` that exempts the lines that it covers from one rule | `Allowances` | `docs/adr/005-escape-hatch-and-baseline.md` |
 | baseline | committed file of the number of errors per rule and file that a repository tolerates, which may only fall | `Baseline`, `code-slop-baseline.tsv` | `docs/adr/005-escape-hatch-and-baseline.md` |
+| baseline guard | comparison that fails when the baseline allows more than an earlier baseline after both follow the renames: in CI against the base of a pull request, and in the hooks against HEAD, HEAD^, or the start of the turn | `--check-baseline-against`, `Baseline.raisesOver`, `BaselineGuard` | `docs/adr/012-baseline-guard-in-the-hooks.md` |
 | follows hash | hash of a production function that a test-side copy records in a comment `code-slop: follows`, so that a change of the function fails the scan | `Follows`, `--update-follows` | rule T6c |
 
 ## Hooks

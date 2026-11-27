@@ -43,6 +43,22 @@ object Commands {
             else -> emptyList()
         }
 
+    /** The files that a patch of Codex deletes or moves to another path, as absolute paths. */
+    fun removedFiles(event: HookEvent): List<Path> {
+        if (event.tool != "apply_patch") return emptyList()
+        val files = linkedSetOf<Path>()
+        var current: Path? = null
+        for (match in patchFile.findAll(event.command.orEmpty())) {
+            val path = resolve(event.cwd, match.groupValues[2]) ?: continue
+            when (match.groupValues[1]) {
+                "Delete File" -> files.add(path)
+                "Move to" -> current?.let(files::add)
+                else -> current = path
+            }
+        }
+        return files.toList()
+    }
+
     private fun patchFiles(
         patch: String,
         cwd: Path

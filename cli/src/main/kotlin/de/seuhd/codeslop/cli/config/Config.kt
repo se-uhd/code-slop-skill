@@ -60,18 +60,28 @@ class Config(
         }
 
         /**
-         * Reads the configuration that HEAD of the worktree [root] holds, or returns [EMPTY] without one, without a
-         * commit, or when it is no valid TOML. The hook reads it, so that an uncommitted change cannot turn it off. A
-         * committed link is followed only to a file of the same commit, never out of the repository.
+         * Reads the configuration that the commit [revision] of the worktree [root] holds, HEAD by default, or returns
+         * [EMPTY] without one, without a commit, or when it is no valid TOML. The hook reads it, so that an uncommitted
+         * change cannot turn it off. A committed link is followed only to a file of the same commit, never out of the
+         * repository.
          */
-        fun committed(root: Path): Config {
-            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "HEAD:$it") != null }
-            val text = name?.let { committedPath(root, it) }?.let { Git.run(root, "show", "HEAD:$it") }
+        fun committed(
+            root: Path,
+            revision: String = "HEAD"
+        ): Config {
+            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "$revision:$it") != null }
+            val text = name?.let { committedPath(root, it, revision) }?.let { Git.run(root, "show", "$revision:$it") }
             return text?.let { runCatching { Config(Toml.parse(it), root.resolve(name)) }.getOrNull() } ?: EMPTY
         }
 
-        /** The configuration file of the worktree [root] that differs from HEAD, read without following a link. */
-        fun uncommitted(root: Path): String? =
+        /**
+         * The configuration file of the worktree [root] that differs from the commit [revision], HEAD by default, read
+         * without following a link.
+         */
+        fun uncommitted(
+            root: Path,
+            revision: String = "HEAD"
+        ): String? =
             FILE_NAMES.firstOrNull { name ->
                 val file = root.resolve(name)
                 val working =
@@ -80,16 +90,17 @@ class Config(
                         Files.isRegularFile(file) -> String(Files.readAllBytes(file)).trimEnd('\n')
                         else -> null
                     }
-                working != Git.run(root, "show", "HEAD:$name")
+                working != Git.run(root, "show", "$revision:$name")
             }
 
-        /** The path in HEAD of the file that [name] names: itself, or the target of a link inside of the tree. */
+        /** The path in [revision] of the file that [name] names: itself, or the target of a link inside of the tree. */
         private fun committedPath(
             root: Path,
-            name: String
+            name: String,
+            revision: String
         ): String? {
-            val link = Git.run(root, "ls-tree", "HEAD", "--", name)?.substringBefore(' ') == LINK
-            return if (link) Git.run(root, "show", "HEAD:$name")?.let { linked(name, it) } else name
+            val link = Git.run(root, "ls-tree", revision, "--", name)?.substringBefore(' ') == LINK
+            return if (link) Git.run(root, "show", "$revision:$name")?.let { linked(name, it) } else name
         }
 
         /** The path that the link [name] with the target [target] names, or null outside of the tree. */

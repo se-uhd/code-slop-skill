@@ -26,4 +26,24 @@ class BaselineTest {
 
         assertThat(baseline.renamed(emptyMap()).counts).isEqualTo(baseline.counts)
     }
+
+    @Test
+    fun `finds a higher count and a new entry, also of a renamed file, and no lower count`() {
+        val base = Baseline.parse("I5\told.kt\t2\nN5\ta.kt\t3\nT3\tb.kt\t1\n")
+        val current = Baseline.parse("I5\tnew.kt\t3\nN5\ta.kt\t1\nT3\tb.kt\t1\nI2\tb.kt\t1\n")
+
+        val raises = current.raisesOver(base, mapOf("old.kt" to "new.kt"))
+
+        assertThat(raises).containsExactly(
+            Baseline.Raise(Baseline.Key("I2", "b.kt"), 1, 0),
+            Baseline.Raise(Baseline.Key("I5", "new.kt"), 3, 2)
+        )
+    }
+
+    @Test
+    fun `finds no raise when the counts follow a rename`() {
+        val base = Baseline.parse("I5\told.kt\t2\n")
+
+        assertThat(Baseline.parse("I5\tnew.kt\t2\n").raisesOver(base, mapOf("old.kt" to "new.kt"))).isEmpty()
+    }
 }

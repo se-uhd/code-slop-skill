@@ -10,39 +10,23 @@ import java.nio.file.Path
 
 /**
  * A2 in diff mode: what a change since [base] weakens in [paths], relative to [root]. A test file with fewer assertions
- * or more skips, a build file with a lower threshold, and a baseline that allows more than at [base] each give a
- * violation. The Stop hook compares the files that a session touched with the HEAD at the start of the session.
+ * or more skips and a build file with a lower threshold each give a violation. [BaselineGuard] checks the baseline.
  */
 class Weakening(
     private val root: Path,
-    private val config: Config,
+    config: Config,
     private val base: String
 ) {
     private val testFiles = TestFiles(config)
-    private val baselinePath = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
 
     fun violations(paths: List<String>): List<Violation> =
         paths.distinct().sorted().flatMap { path ->
             when {
-                path == baselinePath -> baseline()
                 testFiles.isTest(path) -> test(path)
                 BUILD_FILE.containsMatchIn(path.substringAfterLast('/')) -> thresholds(path)
                 else -> emptyList()
             }
         }
-
-    /** The baseline: a count above the one at [base], or an entry that [base] does not have. */
-    fun baseline(): List<Violation> {
-        val file = runCatching { RepositoryPaths.resolve(root, baselinePath, "[tests] baseline") }.getOrNull()
-        val current = file?.takeIf { Files.isRegularFile(it) }?.let(Baseline::read) ?: return emptyList()
-        val old = old(baselinePath)?.let(Baseline::parse) ?: Baseline(emptyMap())
-        return current.counts.filter { (key, count) -> count > old.allowed(key) }.map { (key, count) ->
-            val message =
-                "[$RULE] The change lets the baseline allow $count of ${key.rule} in ${key.path}, " +
-                    "$base ${old.allowed(key)}. Fix the tests instead of raising the baseline."
-            Violation(baselinePath, null, message)
-        }
-    }
 
     private fun test(path: String): List<Violation> {
         val language = testFiles.languageOf(path)

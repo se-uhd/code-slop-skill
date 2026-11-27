@@ -120,17 +120,9 @@ class ScanTestsCommand(
         val path = Renames.baselinePathAt(root, commit)
         val text = Git.run(root, "show", "$commit:$path")
         if (text == null) out.println("$revision has no $path, so its baseline allows no error.")
-        val renames = Renames.since(root, commit)
-        val old = Baseline.parse(text.orEmpty()).renamed(renames)
-        val raised =
-            Baseline.read(baselineFile).renamed(renames).counts.filter { (key, count) ->
-                count >
-                    old.allowed(key)
-            }
-        raised.forEach { (key, count) ->
-            err.println(
-                "${scanner.baselinePath}: allows $count of ${key.rule} in ${key.path}, $revision ${old.allowed(key)}."
-            )
+        val raised = Baseline.read(baselineFile).raisesOver(Baseline.parse(text.orEmpty()), Renames.since(root, commit))
+        raised.forEach { (key, count, allowed) ->
+            err.println("${scanner.baselinePath}: allows $count of ${key.rule} in ${key.path}, $revision $allowed.")
         }
         return if (raised.isEmpty()) CheckResult.EXIT_CLEAN else CheckResult.EXIT_VIOLATIONS
     }
