@@ -48,6 +48,21 @@ Good:
 require.Equal(t, []Order{order}, store.Orders())
 ```
 
+### T3
+
+Bad:
+
+```go
+assert.Equal(t, total, total)
+require.True(t, true)
+```
+
+Good:
+
+```go
+assert.Equal(t, 300, cart.Total())
+```
+
 ## go/testing: The testing package of Go
 
 The profile applies to every test file of go.
@@ -319,7 +334,7 @@ assertThat(order.id).isEqualTo(OrderId(7))
 
 ## kotlin/junit5: JUnit 5 and 6 (Jupiter)
 
-The profile applies to a test file that matches `org\.junit\.`.
+The profile applies to a test file that matches `org\.junit\.`, `kotlin\.test\.`.
 
 ### N1
 
@@ -1432,6 +1447,26 @@ Good:
 
 ```typescript
 expect(() => parseOrder('')).toThrow(OrderError)
+```
+
+### I5
+
+Bad:
+
+```typescript
+test('saves the order', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.waitForTimeout(500)
+})
+```
+
+Good:
+
+```typescript
+test('saves the order', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
 ```
 
 ## typescript/vitest: Vitest

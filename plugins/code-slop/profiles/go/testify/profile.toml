@@ -28,3 +28,13 @@ store.AssertNumberOfCalls(t, "Save", 2)
 good = '''
 require.Equal(t, []Order{order}, store.Orders())
 '''
+
+[[rule]]
+id = "T3"
+bad = '''
+assert.Equal(t, total, total)
+require.True(t, true)
+'''
+good = '''
+assert.Equal(t, 300, cart.Total())
+'''

@@ -1,5 +1,5 @@
 title = "JUnit 5 and 6 (Jupiter)"
-markers = ['org\.junit\.']
+markers = ['org\.junit\.', 'kotlin\.test\.']
 names = ["JUnit", "Jupiter"]
 header = "import org.junit.jupiter.api.Test"
 
