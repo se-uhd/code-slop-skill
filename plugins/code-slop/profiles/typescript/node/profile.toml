@@ -5,10 +5,13 @@ names = ["Node.js", "Node"]
 id = "I5"
 bad = '''
 await new Promise((resolve) => setTimeout(resolve, 500))
+for (let i = 0; i < 3; i++) {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+}
 '''
 good = '''
 await events.once(server, 'listening')
-for (let tries = 0; !ready(); tries++) {
+for (let tries = 0; !ready() && tries < 100; tries++) {
   await new Promise((resolve) => setTimeout(resolve, 10))
 }
 await new Promise((resolve) => setTimeout(resolve, 0))

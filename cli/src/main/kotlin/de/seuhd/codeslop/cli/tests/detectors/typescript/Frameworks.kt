@@ -219,7 +219,7 @@ class NodeSleep :
         NODE,
         """\bsetTimeout\s*\((?![^(),]*\)|[^()]*,\s*0\s*\))""",
         "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers.",
-        inLoops = false
+        inPollingLoops = false
     )
 
 class NodeClock :

@@ -47,7 +47,7 @@ files instead.
 | N3 | An asynchronous assertion that nobody awaits | deterministic | typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | N4 | An assertion without a check | deterministic | kotlin/assertj, kotlin/mockito, kotlin/spring-boot-test, typescript/jest, typescript/playwright, typescript/vitest |
 | N5 | A test that skips itself without a reason | deterministic | go/testing, kotlin/junit5, kotlin/testcontainers, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
-| N6 | A focused test that turns off the others | deterministic | typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
+| N6 | A focused test that turns off the others | deterministic | shell/bats, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | N7 | An assertion in a callback that never runs | judgment |  |
 | N8 | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm |
 | N9 | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
@@ -58,7 +58,7 @@ files instead.
 | F3 | Randomness without a seed | judgment |  |
 | F4 | Order dependence between tests | judgment |  |
 | F5 | An external resource | judgment |  |
-| F6 | A retry that hides a flaky test | deterministic | kotlin/junit5, typescript/jest, typescript/playwright, typescript/vitest |
+| F6 | A retry that hides a flaky test | deterministic | kotlin/junit5, shell/bats, typescript/jest, typescript/playwright, typescript/vitest |
 | F7 | Parallel tests that share state | judgment |  |
 | D1 | Logic in a test that computes the expected value | judgment |  |
 | D2 | An eager test | judgment |  |
@@ -326,12 +326,12 @@ Escape hatch: `code-slop: allow T10 <reason>`
 
 ### T11: A check whose status the runner ignores
 
-A check is part of a command list whose status the runner ignores, such as a check before a logical and that is not the
-last command of the test.
+A check is part of a command list whose status the runner ignores, such as a check before a logical and, or a check that
+the shell does not let fail the test unless it is the last command.
 
 Why: The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.
 
-Fix: Put the check on a line of its own.
+Fix: Put the check on a line of its own, in a form whose failure ends the test.
 
 Escape hatch: `code-slop: allow T11 <reason>`
 
@@ -378,7 +378,7 @@ Escape hatch: `code-slop: allow N1 <reason>`
 
 The name, the signature, or the location of the test does not match the pattern of the runner.
 
-Why: The test never runs, and nothing reports it.
+Why: The test never runs. Some runners report it, and others pass without it.
 
 Fix: Rename or move the test so that the runner finds it.
 
@@ -461,7 +461,6 @@ Escape hatch: `code-slop: allow N6 <reason>`
 
 - Not in `go`: go test has no mark that runs one test alone in the source.
 - Not in `kotlin`: JUnit has no mark that runs one test alone.
-- Not in `shell`: A focused test is a filter of the command line, which the scanner does not read.
 - Not in `swift/xctest`: XCTest has no mark that runs one test alone in the source.
 
 ### N7: An assertion in a callback that never runs
@@ -867,7 +866,6 @@ Escape hatch: `code-slop: allow F6 <reason>`
 - Not in `kotlin/mockk`: MockK runs no tests, so it retries none.
 - Not in `kotlin/spring-boot-test`: Spring Boot Test retries no tests.
 - Not in `kotlin/testcontainers`: Testcontainers retries the start of a container, never a failed test.
-- Not in `shell`: Bats has no retry of a failed test.
 - Not in `swift/xctest`: Retries are a setting of the test plan, which the scanner does not read.
 - Not in `typescript/node-test`: The runner reruns failed tests only with the option --test-rerun-failures of the
   command line, which the scanner does not read.

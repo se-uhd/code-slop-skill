@@ -6,6 +6,11 @@ citation = "Package testing, Go standard library documentation."
 url = "https://pkg.go.dev/testing"
 quote = "func TestXxx(*testing.T) where Xxx does not start with a lowercase letter."
 
+[[native]]
+tool = "go vet"
+rules = ["tests, which go test runs as well and which fails the package on a test with a wrong signature or name"]
+covers = ["N2"]
+
 [[rule]]
 id = "N2"
 references = ["go-testing"]

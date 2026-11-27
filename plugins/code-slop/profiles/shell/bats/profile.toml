@@ -12,6 +12,18 @@ citation = "Bats-core documentation, Writing tests, When not to use run."
 url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
 quote = "because ! command args ... will only fail the test if it is the last command and thereby determines the test function's exit code."
 
+[[reference]]
+id = "bats-writing-tests-retries"
+citation = "Bats-core documentation, Writing tests, Special variables."
+url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+quote = "$BATS_TEST_RETRIES is the maximum number of additional attempts that will be made on a failed test before it is finally considered failed."
+
+[[reference]]
+id = "bats-writing-tests-focus"
+citation = "Bats-core documentation, Writing tests, Focusing on tests with bats:focus tag."
+url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+quote = "If a test with the tag bats:focus is encountered in a test suite, all other tests will be filtered out and only those tagged with this tag will be executed."
+
 [[rule]]
 id = "T11"
 references = ["bats-gotchas", "bats-writing-tests"]
@@ -19,6 +31,7 @@ bad = '''
 @test "deploy refuses an unsigned tag" {
     run deploy v1.0.0
     [ "$status" -eq 1 ] && grep -q refused <<<"$output"
+    [[ $output != *"E: "* ]]
     echo done
 }
 '''
@@ -26,7 +39,7 @@ good = '''
 @test "deploy refuses an unsigned tag" {
     run deploy v1.0.0
     [ "$status" -eq 1 ]
-    [[ $output != *"E: "* && $output != *"W: "* ]]
+    [[ $output != *"E: "* && $output != *"W: "* ]] || false
     grep -q refused <<<"$output"
 }
 '''
@@ -100,6 +113,42 @@ curl() {
 '''
 
 [[rule]]
+id = "F6"
+references = ["bats-writing-tests-retries"]
+bad = '''
+BATS_TEST_RETRIES=2
+
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+good = '''
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+
+[[rule]]
+id = "N6"
+references = ["bats-writing-tests-focus"]
+bad = '''
+# bats test_tags=bats:focus
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+good = '''
+# bats test_tags=database
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+
+[[rule]]
 id = "I1"
 bad = '''
 @test "order refuses an empty order" {
@@ -167,10 +216,6 @@ id = "N4"
 reason = "Bats has no assertion builders."
 
 [[not-applicable]]
-id = "N6"
-reason = "A focused test is a filter of the command line, which the scanner does not read."
-
-[[not-applicable]]
 id = "N8"
 reason = "A check that || true swallows is a case of T11, which the review judges beyond the && form."
 
@@ -178,6 +223,3 @@ reason = "A check that || true swallows is a case of T11, which the review judge
 id = "N9"
 reason = "A test checks the status of run, and the review judges a check that accepts any nonzero status."
 
-[[not-applicable]]
-id = "F6"
-reason = "Bats has no retry of a failed test."

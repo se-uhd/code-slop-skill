@@ -195,9 +195,9 @@ references = []
 id = "T11"
 title = "A check whose status the runner ignores"
 detection = "deterministic"
-principle = '''A check is part of a command list whose status the runner ignores, such as a check before a logical and that is not the last command of the test.'''
+principle = '''A check is part of a command list whose status the runner ignores, such as a check before a logical and, or a check that the shell does not let fail the test unless it is the last command.'''
 rationale = '''The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.'''
-fix = '''Put the check on a line of its own.'''
+fix = '''Put the check on a line of its own, in a form whose failure ends the test.'''
 references = []
 
 [[rule]]
@@ -388,7 +388,7 @@ id = "N2"
 title = "The runner does not discover the test"
 detection = "deterministic"
 principle = '''The name, the signature, or the location of the test does not match the pattern of the runner.'''
-rationale = '''The test never runs, and nothing reports it.'''
+rationale = '''The test never runs. Some runners report it, and others pass without it.'''
 fix = '''Rename or move the test so that the runner finds it.'''
 references = []
 

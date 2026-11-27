@@ -127,7 +127,7 @@ class GoSleep : Detector {
         if (GoFunctions.tagged(file, context, rule)) return emptyList()
         return Regex("""\btime\.Sleep\(""")
             .findAll(file.code)
-            .filter { !Blocks.inLoop(file, it.range.first) }
+            .filter { !Blocks.inPollingLoop(file, it.range.first) }
             .map { Hit(file.lineOf(it.range.first), MESSAGE) }
             .toList()
     }

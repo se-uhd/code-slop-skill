@@ -3,19 +3,20 @@ names = ["Java", "JVM"]
 
 [[native]]
 tool = "detekt"
-rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest", "ForbiddenImport of kotlin.reflect.full.* and org.springframework.test.util.ReflectionTestUtils"]
-covers = ["I5", "F2", "I3"]
+rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest"]
+covers = ["I5", "F2"]
 
 [[rule]]
 id = "I5"
 bad = '''
 Thread.sleep(500)
+repeat(3) {
+    Thread.sleep(1000)
+}
 '''
 good = '''
 clock.advance(Duration.ofMillis(500))
-while (!server.isReady()) {
-    Thread.sleep(10)
-}
+assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue()
 '''
 
 [[rule]]

@@ -38,7 +38,9 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringOutputCapture
 de.seuhd.codeslop.cli.tests.detectors.kotlin.TestcontainersDisabledWithoutDocker
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsCheckBeforeAnd
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsClock
+de.seuhd.codeslop.cli.tests.detectors.shell.BatsFocusedTest
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsPositionalArguments
+de.seuhd.codeslop.cli.tests.detectors.shell.BatsRetry
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsSkipWithoutReason
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsSleep
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsUnreadRun

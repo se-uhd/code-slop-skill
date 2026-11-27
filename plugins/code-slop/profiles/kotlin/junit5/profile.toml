@@ -37,6 +37,11 @@ bad = '''
 @Test
 fun `rejects a negative price`() {
 }
+
+@Disabled("x")
+@Test
+fun `rejects a missing price`() {
+}
 '''
 good = '''
 @Disabled("Waits for issue 42: the price service has no negative check yet")
