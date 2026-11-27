@@ -262,11 +262,7 @@ class NodeTestAsyncWithoutAwait :
     override fun accept(
         file: SourceFile,
         match: MatchResult
-    ): Boolean {
-        val before = file.code.substring(0, match.range.first)
-        val statement = before.substring(before.lastIndexOfAny(charArrayOf(';', '{', '}', '\n')) + 1)
-        return !Regex("""\b(?:await|return)\b|=>\s*$""").containsMatchIn(statement)
-    }
+    ): Boolean = !Script.awaited(file.tokens, file.tokens.indexAt(match.range.first))
 }
 
 class NodeClock :

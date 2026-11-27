@@ -121,3 +121,5 @@ in the README. Every release is also a Git tag.
   `rule: (Int) -> Int = { it }` no longer stands for the body.
 - T2b of Kotlin ends a declaration without a body also at a line that starts with a modifier, `companion`, `init`,
   or `typealias`, so that a constant of a companion object after a nested data class keeps its class.
+- N3 of `node:test` finds the `await` of `assert.rejects` over several lines, such as in `await Promise.all([...])`,
+  and only in the statement of the assertion, as the other N3 detectors of TypeScript do.
