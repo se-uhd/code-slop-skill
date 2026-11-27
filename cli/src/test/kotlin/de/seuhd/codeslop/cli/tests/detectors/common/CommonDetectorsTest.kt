@@ -70,9 +70,13 @@ class CommonDetectorsTest {
     }
 
     @Test
-    fun `finds prose in an assertion from a number of words`() {
-        assertThat(lines(ProseInAssertion(), asserted)).containsExactly(1)
-        assertThat(lines(ProseInAssertion(), asserted, config = minWords("I1b", 2))).containsExactly(1, 4, 5, 6)
+    fun `finds prose in an assertion from a number of words that the production code does not spell out`() {
+        val text =
+            "assertThat(note).isEqualTo(\"The order ships on the next working day\")\n" +
+                "assertThat(message(3)).isEqualTo(\"The cart holds 3 items and no more.\")\n"
+
+        assertThat(lines(ProseInAssertion(), text)).containsExactly(1)
+        assertThat(lines(ProseInAssertion(), asserted, config = minWords("I1b", 2))).containsExactly(4, 5)
     }
 
     @Test

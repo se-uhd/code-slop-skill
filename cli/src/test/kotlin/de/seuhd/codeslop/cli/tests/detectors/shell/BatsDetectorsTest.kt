@@ -39,7 +39,7 @@ class BatsDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6, 8, 9, 10)
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6, 7, 8, 9, 10)
     }
 
     @Test

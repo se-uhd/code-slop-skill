@@ -91,7 +91,7 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
-    fun `finds a fixed wait only outside a loop`() {
+    fun `finds a fixed wait, also in a loop that counts`() {
         val text =
             """
             setTimeout(done, 100)
@@ -102,6 +102,6 @@ class TypeScriptDetectorsTest {
             setTimeout(done)
             """.trimIndent()
 
-        assertThat(lines(NodeSleep(), text)).containsExactly(1)
+        assertThat(lines(NodeSleep(), text)).containsExactly(1, 3)
     }
 }
