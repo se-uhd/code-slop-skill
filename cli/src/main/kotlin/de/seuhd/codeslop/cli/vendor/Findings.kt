@@ -2,14 +2,12 @@ package de.seuhd.codeslop.cli.vendor
 
 import de.seuhd.codeslop.cli.check.Violation
 
-/** The findings of `vendor --check` about the manifest, the copies that it lists, and this version of code-slop. */
 internal class Findings(
     private val layout: Layout,
     private val copies: Copies,
     private val manifest: Manifest,
     private val version: String
 ) {
-    /** A missing manifest, or one that another version of code-slop wrote. */
     fun version(): List<Violation> =
         when {
             !manifest.exists -> {
@@ -28,7 +26,6 @@ internal class Findings(
             }
         }
 
-    /** Each copy that was deleted, renamed to one of [added], or edited, and each script without the executable bit. */
     fun copies(
         added: Map<String, String?>,
         clear: (String) -> Boolean
@@ -58,7 +55,6 @@ internal class Findings(
             }
         }
 
-    /** The copies that differ from the files of this version, and those that this version no longer writes. */
     fun outdated(expected: Map<String, String>): List<Violation> =
         expected.filter { (path, text) -> manifest.hashes[path] != Copies.sha256(text) }.keys.map {
             Violation(it, null, "differs from code-slop $version. ${Vendor.RUN}")
@@ -67,10 +63,6 @@ internal class Findings(
                 Violation(it, null, "is no longer part of code-slop $version. ${Vendor.RUN}")
             }
 
-    /**
-     * The languages of the test files that have profiles or a mutation tool in the plugin but not in the manifest, when
-     * the configuration does not name the languages and the manifest does.
-     */
     fun languages(contents: Contents): List<Violation> {
         val recorded = manifest.languages
         val selects = Layout.PROFILES in layout.parts || Layout.MUTATION in layout.parts

@@ -17,8 +17,10 @@ import java.nio.file.Path
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
  * scanner; an edited file to the Markdown check, which first writes what it generates, to the test scanner, or to the
- * comment check; and the end of a turn to the test scanner over the test files that the session touched (ADR 010). It
- * acts only in the worktrees of the repository of [project], or in any repository when [project] is null.
+ * comment check; and the end of a turn to the test scanner over the test files that the session touched (ADR 010). A
+ * prompt of the user records the baseline of the worktree of the turn (ADR 012) and the HEAD of each worktree, so that
+ * a command that names `git commit` counts as a commit only when HEAD moved. The dispatcher acts only in the worktrees
+ * of the repository of [project], or in any repository when [project] is null.
  */
 class Dispatcher(
     project: Path?,
@@ -34,11 +36,6 @@ class Dispatcher(
             else -> postToolUse(event)
         }
 
-    /**
-     * The start of a turn: records the baseline of the worktree, which the Stop hook compares with (ADR 012), and the
-     * HEAD of each worktree, so that a later commit check sees whether HEAD moved. It also deletes the records of
-     * sessions that ended long ago.
-     */
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
@@ -79,11 +76,6 @@ class Dispatcher(
         return HookOutput.of(result, event.name)
     }
 
-    /**
-     * Whether HEAD of the worktree [root] moved since the session saw it last, which a command that names `git commit`
-     * needs before its commit is checked. Without a record, such as after a client that sends no `UserPromptSubmit`,
-     * HEAD counts as moved.
-     */
     private fun headMoved(
         root: Path,
         sessionId: String?
@@ -97,11 +89,11 @@ class Dispatcher(
         return seen != head
     }
 
-    /** The checks of the commit at HEAD, by the configuration of the start of the turn (ADR 012). */
     private fun commit(
         root: Path,
         sessionId: String?
     ): CheckResult {
+        // ADR-012 the configuration that HEAD held at the start of the turn
         val config = Config.committed(root, worktrees.session(root, sessionId).read().start(root))
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
@@ -120,10 +112,6 @@ class Dispatcher(
             baseline(root, config, "HEAD^", files + Git.commitFiles(root, "HEAD", "D"))
     }
 
-    /**
-     * The checks of the [files] that an edit tool changed, and the baseline guard when [named] names the baseline or a
-     * configuration file.
-     */
     private fun edits(
         root: Path,
         config: Config,
@@ -146,10 +134,6 @@ class Dispatcher(
             } + baseline(root, config, "HEAD", named)
     }
 
-    /**
-     * A2 of the baseline after a tool call that changed [paths]: the baseline of the working tree against the one of
-     * [revision], when [paths] name either baseline or a configuration file (ADR 012).
-     */
     private fun baseline(
         root: Path,
         config: Config,
@@ -182,7 +166,6 @@ class Dispatcher(
         if (violations.isEmpty()) this else copy(notes = notes + advice)
 
     private companion object {
-        /** The shell tools: `Bash` of Claude Code and Codex, and `bash` and `powershell` of pi. */
         private val SHELLS = setOf("bash", "powershell")
     }
 }

@@ -77,7 +77,6 @@ private class TlaValueParser(
 ) {
     private var pos = 0
 
-    /** Reads a value and fails when text other than whitespace follows it. */
     fun parseComplete(): TlaValue {
         val value = value()
         skipSpace()

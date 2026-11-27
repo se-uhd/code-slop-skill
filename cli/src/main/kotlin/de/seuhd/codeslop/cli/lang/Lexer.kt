@@ -26,13 +26,11 @@ private abstract class BaseLexer(
 ) {
     private val out = StringBuilder(text)
 
-    /** The text with the comments and strings blanked so far. */
     val code: CharSequence get() = out
     private val comments = mutableListOf<Span>()
     private val strings = mutableListOf<Span>()
     var pos = 0
 
-    /** The depth of the interpolations around [pos], in which a string is part of the literal around it. */
     var nesting = 0
 
     private fun blank(range: IntRange) {
@@ -56,17 +54,14 @@ private abstract class BaseLexer(
         blank(start until end)
     }
 
-    /** The last character before [pos] that is neither blank nor in a comment, or null at the start. */
     fun previousCode(before: Int = pos): Char? = previousOffset(before).let { if (it >= 0) out[it] else null }
 
-    /** The offset of the last character before [before] that is not blank, or -1. */
     fun previousOffset(before: Int): Int {
         var i = before - 1
         while (i >= 0 && out[i].isWhitespace()) i--
         return i
     }
 
-    /** The word that ends right before [pos], ignoring blanks, such as `return`. */
     fun previousWord(): String {
         var end = pos
         while (end > 0 && out[end - 1].isWhitespace()) end--
@@ -108,10 +103,6 @@ private class CLexer(
         return result()
     }
 
-    /**
-     * Lexes code from [pos] up to the bracket [stop] that closes an interpolation, or to the end of the text without
-     * one. [pos] then stands on [stop].
-     */
     private fun code(stop: Char?) {
         val open = OPENING[stop]
         var depth = 0
@@ -138,7 +129,6 @@ private class CLexer(
         }
     }
 
-    /** A line comment, or with long brackets a block comment such as `--[==[ ]==]`. */
     private fun commentAt() {
         val marker = syntax.lineComments.first { text.startsWith(it, pos) }
         val level = if (syntax.longBrackets) longBracket(text, pos + marker.length) else null
@@ -177,7 +167,6 @@ private class CLexer(
         pos = minOf(end + if (text.startsWith(form.close, end)) form.close.length else 0, text.length)
     }
 
-    /** Lexes the code of an interpolation such as `${ }`, with its strings and comments, up to its closing bracket. */
     private fun interpolate(interpolation: Pair<String, String>) {
         pos += interpolation.first.length
         nesting++
@@ -186,7 +175,6 @@ private class CLexer(
         pos = minOf(pos + 1, text.length)
     }
 
-    /** Whether a `/` at [pos] opens a regular expression: after an operator, a bracket, or a keyword. */
     private fun regexStarts(): Boolean {
         val previous = previousCode()
         return when {
@@ -228,7 +216,6 @@ private class CLexer(
     }
 }
 
-/** The level of the long bracket `[`, `=` repeated level times, `[` that opens at [at] in [text], or null. */
 private fun longBracket(
     text: String,
     at: Int
@@ -238,14 +225,12 @@ private fun longBracket(
     return if (text.getOrNull(at) == '[' && text.getOrNull(i) == '[') i - at - 1 else null
 }
 
-/** The offset of the long bracket of [level] that closes from [from] on in [text], or the end of the text. */
 private fun closeLongBracket(
     text: String,
     from: Int,
     level: Int
 ): Int = text.indexOf("]" + "=".repeat(level) + "]", from).let { if (it < 0) text.length else it }
 
-/** The offset of the `/` that ends the regular expression whose body starts at [start], or of the line end. */
 private fun regexEnd(
     text: String,
     start: Int
@@ -268,10 +253,6 @@ private fun closesRegex(
     inClass: Boolean
 ): Boolean = c == '\n' || (c == '/' && !inClass)
 
-/**
- * Whether the operator that ends at [last] in [code] is the postfix `!` of a non-null assertion or a postfix `++` or
- * `--`, after which a `/` divides.
- */
 private fun postfix(
     code: CharSequence,
     last: Int
@@ -313,7 +294,6 @@ private class ShellLexer(
         return result()
     }
 
-    /** Whether a `#` at [pos] starts a word, and with it a comment. */
     private fun commentStarts(): Boolean = pos == 0 || text[pos - 1].isWhitespace() || text[pos - 1] == ';'
 
     private fun lineComment() {
@@ -322,7 +302,6 @@ private class ShellLexer(
         pos = end
     }
 
-    /** A quoted string, or `$'...'` with backslash escapes such as `\'`. */
     private fun quote(c: Char) {
         when {
             c == '"' -> {
@@ -344,7 +323,6 @@ private class ShellLexer(
         }
     }
 
-    /** `((...))` and `$((...))`, in which `<<` shifts and `#` is no comment, up to the matching brackets. */
     private fun arithmetic() {
         var depth = 0
         while (pos < text.length) {
@@ -357,7 +335,6 @@ private class ShellLexer(
         }
     }
 
-    /** A here-string `<<<`, which has no body, or a heredoc `<<WORD`, whose body follows the line. */
     private fun redirection(pending: ArrayDeque<String>) {
         val match = heredoc.matchAt(text, pos)
         when {

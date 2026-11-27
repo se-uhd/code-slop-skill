@@ -7,14 +7,12 @@ import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
-/** The files that a version of code-slop writes into a repository under a [Layout], by their path below the root. */
 internal class Contents(
     private val root: Path,
     private val plugin: Resources,
     private val layout: Layout,
     private val testFiles: TestFiles
 ) {
-    /** The files with the profiles and the mutation tools of [languages]. */
     fun files(languages: List<String>): Map<String, String> {
         val files = sortedMapOf<String, String>()
         layout.launcher?.let { files[it] = plugin.read("hooks/code-slop-hook.sh") }
@@ -29,17 +27,14 @@ internal class Contents(
         return files
     }
 
-    /** The languages of the configuration, or of the test files that Git tracks, or all when there are none. */
     fun languages(): List<String> = layout.languages ?: testLanguages()?.ifEmpty { null } ?: Languages.all.map { it.id }
 
-    /** The languages of the test files that Git tracks, or null outside a Git repository. */
     fun testLanguages(): List<String>? =
         Git
             .paths(root, "ls-files", "-z")
             ?.mapNotNull { testFiles.languageOf(it)?.id }
             ?.distinct()
 
-    /** The languages that have profiles in the plugin or a mutation tool. */
     fun relevant(): Set<String> =
         plugin
             .list(Layout.PROFILES)

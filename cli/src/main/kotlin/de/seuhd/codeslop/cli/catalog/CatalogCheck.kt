@@ -68,7 +68,6 @@ class CatalogCheck(
             }
         }
 
-    /** Each deterministic rule outside the test catalog names what checks it, and each name exists. */
     private fun checkedBy(): List<Violation> =
         catalog.rules
             .filter { rule ->
@@ -96,7 +95,6 @@ class CatalogCheck(
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
         }
 
-    /** Each detector has a bad and a good example in its profile, and a detector of `*` in at least one profile. */
     private fun examples(): List<Violation> =
         detectors
             .flatMap { detector ->
@@ -137,7 +135,6 @@ class CatalogCheck(
             (documented - tools.toSet()).map { Violation("mutation/$it/", null, "has no adapter") }
     }
 
-    /** The names of the languages, frameworks, and tools of the adapters and the profiles, and of other tools. */
     private fun names(): List<String> =
         languages.flatMap { it.names + it.id } +
             profiles
@@ -163,7 +160,6 @@ class CatalogCheck(
         const val TESTS = "tests"
         private val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
 
-        /** Tools that a general rule must not name either, although no profile or adapter describes them yet. */
         private val TOOLS_WITHOUT_PROFILE =
             listOf(
                 "Ruby",

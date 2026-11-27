@@ -75,7 +75,6 @@ private class StateIds(
     private val prefix: String,
     private val numbers: Iterator<Int>
 ) {
-    /** Returns the id of the next parent state. */
     fun next() = "${prefix}p${numbers.next()}"
 }
 

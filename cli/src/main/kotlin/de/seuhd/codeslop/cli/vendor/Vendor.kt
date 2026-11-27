@@ -43,7 +43,11 @@ class Vendor(
         return if (refusals.isEmpty()) replace(manifest, files) else CheckResult(violations = refusals)
     }
 
-    /** Compares the copies and their directories with the manifest, and the manifest with this version. */
+    /**
+     * Compares the copies and their directories with the manifest, and the manifest with this version. It also names
+     * each event of the launcher that `.claude/settings.json` or `.codex/hooks.json` does not register, because
+     * `vendor` does not rewrite these files.
+     */
     fun check(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
         val manifest = Manifest.read(root, layout.manifest, layout::manages)

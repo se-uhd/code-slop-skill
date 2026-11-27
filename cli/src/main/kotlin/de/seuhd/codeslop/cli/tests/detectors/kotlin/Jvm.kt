@@ -71,7 +71,6 @@ class JvmReflection : Detector {
             }.distinct()
     }
 
-    /** Whether the token at [index] names an API of reflection, also through an import of `kotlin.reflect.full`. */
     private fun named(
         file: SourceFile,
         index: Int
@@ -82,7 +81,6 @@ class JvmReflection : Detector {
         return resolved.split('.').any { it in NAMES } || resolved.startsWith("kotlin.reflect.full.") || reflectFull
     }
 
-    /** Whether the token at [index] starts `setAccessible(true)` or `isAccessible = true`. */
     private fun opened(
         tokens: Tokens,
         index: Int
@@ -209,7 +207,6 @@ class JvmConstraintConstant : Detector {
             }.distinct()
     }
 
-    /** The context of the names that a test file uses: its own declarations, its package, and its `with` scopes. */
     private class Scope(
         private val file: SourceFile,
         private val scopes: List<Pair<String, IntRange>>,
@@ -227,7 +224,6 @@ class JvmConstraintConstant : Detector {
                 }.map { tokens[it].text }
                 .toSet()
 
-        /** The reference that the words from [start] to [end] make, such as `Rating.MAX` resolved by the imports. */
         fun reference(
             start: Int,
             end: Int
@@ -245,7 +241,6 @@ class JvmConstraintConstant : Detector {
         }
     }
 
-    /** A name in a test with what qualifies it: a prefix, a `with` scope, or only the package of the test. */
     private data class Reference(
         val name: String,
         private val prefix: String,
@@ -264,7 +259,6 @@ class JvmConstraintConstant : Detector {
         }
     }
 
-    /** The index of the last word of the qualified name that starts at [start], such as `MAX` in `Rating.MAX`. */
     private fun qualifiedEnd(
         tokens: Tokens,
         start: Int
@@ -274,7 +268,6 @@ class JvmConstraintConstant : Detector {
         return end
     }
 
-    /** The lambdas of `with(Owner) { ... }` and `Owner.run { ... }`, each with its owner. */
     private fun scopes(file: SourceFile): List<Pair<String, IntRange>> =
         file.calls.mapNotNull { call ->
             val lambda = call.link.lambda ?: return@mapNotNull null
@@ -303,7 +296,6 @@ class JvmConstraintConstant : Detector {
             "expected value as a literal."
 }
 
-/** The constraint constants of the production code, each with its package and its innermost class or object. */
 internal object Constants {
     data class Constant(
         val pkg: String,
@@ -352,7 +344,6 @@ internal object Constants {
         return found
     }
 
-    /** The name of the class or object declared at [index] and the index of the brace that closes its body. */
     private fun declaration(
         tokens: Tokens,
         index: Int
@@ -374,7 +365,6 @@ internal object Constants {
         return if (name != null && body != null) name to tokens.partner(body) else null
     }
 
-    /** Whether the declaration has no body: it ends at `}` or `=`, or another declaration starts on the next line. */
     private fun ends(
         tokens: Tokens,
         index: Int

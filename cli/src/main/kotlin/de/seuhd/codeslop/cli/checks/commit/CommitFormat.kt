@@ -16,13 +16,11 @@ import kotlin.io.path.name
  * @property advice the line that follows the violations, or null for none
  * @property example the lines of an example message, which follow [advice] with an indentation of two spaces
  * @property scopes the allowed scopes, or null for any scope of lowercase letters, digits, and hyphens
- * @property scopeDirectories patterns such as `internal/*` or `*/plugin.json`, each of which adds the name of every
- *   directory at its `*` to [scopes] when the rest of the pattern exists below it, so that a new directory is a scope
+ * @property scopeDirectories patterns such as `internal/*` or `*/plugin.json` that add scopes, see [withScopesOf]
  * @property collapseBlankLines whether a message drops its leading blank lines and collapses each run of blank lines
  * @property utf16 whether a length counts UTF-16 code units instead of code points
  * @property trailer the pattern of a trailer line
- * @property trailersAfterSubject whether the last paragraph after any blank line, also the one after the subject, is
- *   the trailers when each of its lines is one
+ * @property trailersAfterSubject whether the last paragraph can be the trailers even when it is the whole body
  */
 data class CommitFormat(
     val types: List<String> = DEFAULT_TYPES,
@@ -58,7 +56,10 @@ data class CommitFormat(
     /** The allowed scopes for a message, or null when any scope is allowed. */
     val scopeList: String? = scopes?.let(::list)
 
-    /** The format with the scopes of [scopeDirectories] in the worktree at [root] added to [scopes]. */
+    /**
+     * The format with the scopes of [scopeDirectories] in the worktree at [root] added to [scopes]. A pattern adds the
+     * name of each directory at its `*` that holds the rest of the pattern, so that a new directory is a scope.
+     */
     fun withScopesOf(root: Path): CommitFormat =
         if (scopeDirectories.isEmpty()) {
             this
@@ -106,7 +107,6 @@ data class CommitFormat(
 
         private fun glob(pattern: String): Regex = Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) })
 
-        /** The names of the directories at the `*` of [pattern] in [root] that hold the rest of the pattern. */
         private fun directories(
             root: Path,
             pattern: String

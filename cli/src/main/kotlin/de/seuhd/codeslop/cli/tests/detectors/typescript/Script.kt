@@ -6,10 +6,6 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 
-/**
- * The tests and assertions of a TypeScript file as chains: `it.only.each(...)(...)`, `expect.soft(x).not.toBe(y)`.
- * A chain of a test starts at a name that the imports bind to `it`, `test`, or `describe`, under any alias.
- */
 internal object Script {
     private val ROOTS = setOf("it", "test", "describe", "suite", "context", "specify", "bench")
     private val MODIFIERS = setOf("not", "resolves", "rejects")
@@ -30,10 +26,8 @@ internal object Script {
             "frozen"
         )
 
-    /** The chains of [file], each once, in the order of the code. */
     fun chains(file: SourceFile): List<Chain> = file.calls.distinctBy { it.chain.start }.map { it.chain }
 
-    /** The name that the first link of [chain] stands for, without its module, such as `test` for `base`. */
     fun root(
         file: SourceFile,
         chain: Chain
@@ -45,14 +39,12 @@ internal object Script {
                 it.links.any { link -> link.called }
         }
 
-    /** An assertion `expect(...)`, `expect.soft(...)`, or `expect.poll(...)`, with the link that takes the value. */
     data class Assertion(
         val chain: Chain,
         val entry: Int
     ) {
         val rest: List<Chain.Link> get() = chain.links.drop(entry + 1)
 
-        /** The links that check something: called, or a property of Chai, and neither a modifier nor `then`. */
         val matchers: List<Chain.Link>
             get() =
                 rest.filter { link ->
@@ -65,7 +57,6 @@ internal object Script {
             chain.links[entry].name == "poll" ||
                 rest.any { it.name == "resolves" || it.name == "rejects" }
 
-        /** The name of the last matcher before `then`, `catch`, or `finally`. */
         val matcher: String? get() = rest.takeWhile { it.name !in PROMISE }.lastOrNull { it.called }?.name
     }
 
@@ -80,13 +71,11 @@ internal object Script {
             Assertion(chain, entry)
         }
 
-    /** Whether the test awaits or returns the expression at [start], so that its failure reaches the test. */
     fun awaited(
         tokens: Tokens,
         start: Int
     ): Boolean = AwaitScan(tokens, start).run()
 
-    /** Whether [range] is a constant that is true, such as `true` or `1`. */
     fun constantlyTrue(
         tokens: Tokens,
         range: IntRange
@@ -94,7 +83,6 @@ internal object Script {
         Expressions.literal(tokens, range) && tokens[range.last].text !in setOf("false", "0", "null", "undefined", "")
 }
 
-/** A walk back from an expression to the start of its statement, to find an `await`, `return`, or `=>` before it. */
 private class AwaitScan(
     private val tokens: Tokens,
     start: Int
@@ -129,7 +117,6 @@ private class AwaitScan(
             else -> null
         }
 
-    /** Moves to [target], and ends the walk at a block or at a bracket without its partner. */
     private fun jump(target: Int): Boolean? {
         index = target
         return if (target < 0 || tokens.isSymbol(target, "{")) false else null
@@ -145,7 +132,6 @@ private class AwaitScan(
             else -> before.isWord(*CONTINUING_WORDS.toTypedArray())
         }
 
-    /** The index of the innermost bracket that is open at [index], or -1. */
     private fun enclosing(
         tokens: Tokens,
         index: Int
@@ -176,7 +162,6 @@ private class AwaitScan(
         return open
     }
 
-    /** Whether the function that holds the token at [index] is a callback of `forEach`, which drops its promise. */
     private fun inForEach(
         tokens: Tokens,
         index: Int
@@ -195,7 +180,6 @@ private class AwaitScan(
         return call > 0 && tokens.isSymbol(call, "(") && tokens.isWord(call - 1, "forEach")
     }
 
-    /** The last token of the parameters of the function whose body holds the token at [index], or null. */
     private fun functionHead(
         tokens: Tokens,
         index: Int

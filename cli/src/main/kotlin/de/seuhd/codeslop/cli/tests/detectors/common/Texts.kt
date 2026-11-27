@@ -6,7 +6,11 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
-/** I1: an asserted text that the production code spells out as well, so a change of the wording fails the test. */
+/**
+ * I1: an asserted text that the production code spells out as well, so a change of the wording fails the test. An
+ * asserted text is a string literal that an assertion compares, but not the name of a test, the message of an
+ * assertion, or a text that the test expects to be absent.
+ */
 class TextSpelledTwice : Detector {
     override val rule = "I1"
     override val profile = Detector.ANY
@@ -31,7 +35,10 @@ class TextSpelledTwice : Detector {
     }
 }
 
-/** I1b: prose in an assertion that no production string contains, which may be incidental text. */
+/**
+ * I1b: prose in an assertion that no production string contains, which may be incidental text. A production string
+ * counts when it has at least as many words as the `min-words` of I1.
+ */
 class ProseInAssertion : Detector {
     override val rule = "I1b"
     override val profile = Detector.ANY

@@ -48,7 +48,6 @@ class TestFiles(
     fun isGenerated(path: String): Boolean = languages.any { isGenerated(it, path) }
 
     private companion object {
-        /** The directories of the fixtures and helpers of tests in the languages that the adapters cover. */
         private val SUPPORT =
             setOf(
                 "test",

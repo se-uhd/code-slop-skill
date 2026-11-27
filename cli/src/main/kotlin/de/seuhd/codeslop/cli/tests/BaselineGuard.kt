@@ -62,8 +62,9 @@ class BaselineGuard(
     }
 
     /**
-     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`, with the advice
-     * on how to go on as notes. Without [base], as in a repository without a commit, nothing came before.
+     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`, with notes that
+     * say how to restore the baseline and how to fix each error or allow it in the comment form of the repository.
+     * Without [base], as in a repository without a commit, nothing came before.
      */
     fun check(
         base: State?,
@@ -91,7 +92,6 @@ class BaselineGuard(
         return CheckResult(violations = violations, notes = notes)
     }
 
-    /** How to go on: restore the baseline, then fix each error or allow it in the comment form of the repository. */
     private fun advice(
         before: State,
         current: State,
@@ -102,9 +102,9 @@ class BaselineGuard(
         val path = if (current.path == before.path) "" else ", and set [tests] baseline back to ${before.path}"
         val errors = raises.map { ScanFinding(it.key.path, 0, it.key.rule, Severity.ERROR, "") }
         return listOf(
-            "The baseline only falls: scan-tests --update-baseline lowers a count and never raises it, and CI fails " +
-                "on a baseline that allows more than the base of the change. Restore ${before.path} as it was at " +
-                "$label$command$path, then fix each new error of the tests."
+            "The baseline only falls: The command scan-tests --update-baseline lowers a count and never raises it, " +
+                "and CI fails on a baseline that allows more than the base of the change. Restore ${before.path} " +
+                "as it was at $label$command$path, then fix each new error of the tests."
         ) + ExemptionExample(config).lines(errors)
     }
 

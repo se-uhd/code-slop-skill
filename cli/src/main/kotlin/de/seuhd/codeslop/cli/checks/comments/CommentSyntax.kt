@@ -8,11 +8,9 @@ import de.seuhd.codeslop.cli.config.Config
  *
  * @property docLead the first line of a declaration, so that the comment group right above it is its doc comment
  * @property docHeader whether the comment group at the start of a file, after a shebang, is a doc comment
- * @property functionKeyword the keyword of a function, such as `func`, whose body [FunctionBodies] finds by its
- *   brackets, so that no comment inside it is a doc comment
+ * @property functionKeyword the keyword of a function, such as `func`, so that no comment in its body is a doc comment
  * @property typeBraces the keywords of a type with braces, such as `struct`, that a signature can hold before the body
- * @property trailingDoc whether a comment after code outside a function body documents that code, unless the code
- *   matches [trailingDocExcept]
+ * @property trailingDoc whether a comment after code documents the code, unless the code matches [trailingDocExcept]
  */
 data class CommentSyntax(
     val docMarkers: List<String>,

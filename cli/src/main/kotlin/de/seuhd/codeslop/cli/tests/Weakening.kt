@@ -56,7 +56,6 @@ class Weakening(
         }
     }
 
-    /** The numbers of the lines that name a threshold, a minimum, or a coverage, by their name and occurrence. */
     private fun numbers(text: String): Map<String, Double> =
         text
             .lines()

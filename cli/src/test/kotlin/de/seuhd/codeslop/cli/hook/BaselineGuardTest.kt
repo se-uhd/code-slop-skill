@@ -33,11 +33,9 @@ class BaselineGuardTest {
     private val baseline = "code-slop-baseline.tsv"
     private val moved = "ci/baseline.tsv"
 
-    /** A baseline with [entries], each `rule path count` with spaces for the tabs. */
     private fun entries(vararg entries: String): String =
         "# baseline\n" + entries.joinToString("") { it.replace(' ', '\t') + "\n" }
 
-    /** A commit with a test and a baseline that allows one I5 in it, then the start of a turn of [client]. */
     private fun start(
         client: String,
         config: String? = null

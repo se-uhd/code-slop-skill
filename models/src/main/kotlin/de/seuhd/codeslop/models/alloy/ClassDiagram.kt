@@ -64,12 +64,11 @@ fun main(args: Array<String>) {
 }
 
 /**
- * Writes or checks the class diagram of each Alloy model in a directory. The mode `write` writes the diagram as
- * PlantUML source and as SVG. The mode `check` reports each assertion with a counterexample, each diagram that differs
- * from its model, and each diagram without a model.
+ * Writes or checks the class diagram of each Alloy model in a directory as PlantUML source and SVG. The mode `check`
+ * reports each assertion with a counterexample, each diagram that differs from its model, and each diagram without a
+ * model. The options are `--write-task=<task>`, `--model-name-in=title|caption`, and `--value-sigs=<sig>,<sig>`.
  *
- * @param args the mode (`write` or `check`), the directory of the Alloy models, the directory of the diagrams, and
- *   optionally `--write-task=<task>`, `--model-name-in=title|caption`, and `--value-sigs=<sig>,<sig>`
+ * @param args the mode (`write` or `check`), the directories of the models and of the diagrams, and the options
  * @return the problems, or an empty list in the mode `write`
  */
 fun classDiagrams(args: Array<String>): List<String> {
@@ -123,11 +122,9 @@ private class ClassDiagram(
 )
 
 /**
- * Returns the PlantUML source of the class diagram of the Alloy model [name]. Each class sig becomes a class, each
- * abstract sig with one sigs an enum, each other abstract sig an abstract class with an arrow from each sig that
- * extends it, a field that refers to a value sig or an enum an attribute, and a field that refers to a class sig an
- * arrow. Two runs of the Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists
- * the facts and whether each assertion holds. The title is the start of the header comment of the model.
+ * Returns the PlantUML class diagram of the model [name]. A class sig becomes a class, an abstract sig with one sigs an
+ * enum, another abstract sig an abstract class with an arrow from each sig that extends it, a field to a value sig or
+ * an enum an attribute, and a field to a class sig an arrow. A legend lists the facts and whether each assertion holds.
  *
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model
@@ -267,7 +264,6 @@ private fun uml(keyword: String): String =
         else -> "*"
     }
 
-/** The names of the variables of the run commands, which no sig or field of [model] has, so that none hides one. */
 private class Variables(
     model: AlloyModel
 ) {
@@ -295,10 +291,6 @@ private class Reference(
 ) {
     private val label = "Referrers_${source}_$field"
 
-    /**
-     * Returns two run commands for the model. The first finds an object of [target] that no object of [source] refers
-     * to, and the second an object that two objects of [source] refer to.
-     */
     fun commands(): String {
         val t = variables.target
         val (s, s1, s2) = listOf(variables.source, variables.first, variables.second)
@@ -308,11 +300,6 @@ private class Reference(
             "run ${label}_several { $several } for $REFERRER_SCOPE\n"
     }
 
-    /**
-     * Returns the arrow of the reference in PlantUML.
-     *
-     * @param model the model with the commands of [commands], which give the multiplicity at the source end
-     */
     fun arrow(model: AlloyModel): String {
         val field =
             model

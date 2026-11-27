@@ -195,7 +195,6 @@ class MarkdownCheck : Check {
         return stale to unmatched
     }
 
-    /** Every file that Git tracks or would track, for the paths of the rules. */
     private fun allFiles(root: Path): List<String> =
         Git
             .run(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
@@ -226,10 +225,6 @@ class MarkdownCheck : Check {
         path: Path
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
-    /**
-     * The Markdown files that Git tracks or would track, so that ignored files such as reports stay out, or with [tree]
-     * every Markdown file of the worktree outside the globs [treeExclude], as the old check of coffee-kitty read them.
-     */
     private fun markdownFiles(
         root: Path,
         tree: Boolean,

@@ -68,7 +68,6 @@ abstract class SkippedTest(
             }.map { Finding(it.tokens.line(it.start), "A skipped test. Fix it, or delete it.") }
     }
 
-    /** Whether the skip has the form `skip(condition, "reason")` with a reason that is not blank. */
     private fun reasoned(
         tokens: Tokens,
         chain: Chain,
@@ -81,7 +80,6 @@ abstract class SkippedTest(
             tokens[reason.first].text.isNotBlank()
     }
 
-    /** Whether `skipIf` always skips or `runIf` never runs. */
     private fun constant(
         tokens: Tokens,
         chain: Chain,

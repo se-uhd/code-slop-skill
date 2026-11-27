@@ -7,8 +7,7 @@ package de.seuhd.codeslop.cli.checks.comments
  * @property lines the text of each line without the comment markers and without the one space after a line marker
  * @property trailing whether code comes before the comment on its first line
  * @property directives whether each of [lines] comes from a directive of a tool
- * @property exemptions whether each of [lines] holds an exemption comment or a follows marker of code-slop and nothing
- *   else, which the rules leave out without exempting the rest of the group
+ * @property exemptions whether each of [lines] holds only an exemption comment or a follows marker of code-slop
  */
 data class CommentGroup(
     val line: Int,

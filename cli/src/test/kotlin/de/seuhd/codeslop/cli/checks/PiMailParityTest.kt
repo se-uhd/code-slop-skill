@@ -23,7 +23,6 @@ class PiMailParityTest {
     private var runs = 0
     private val expected = Fixture.text(FIXTURE, "expected-old.txt").lines().filter { it.isNotEmpty() }
 
-    /** The violations with the [toml] and the limits file without the [limits] keys. */
     private fun check(
         vararg limits: String,
         toml: String = Fixture.text(FIXTURE, "code-slop.toml")

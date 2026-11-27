@@ -33,7 +33,6 @@ class Scanner(
     private val exemptionComment = ExemptionComment.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
-    /** `report`: the errors of a heuristic rule, such as I1, are only reported. `baseline`: they count. */
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
     /** The path of the baseline, relative to the root. */
@@ -54,7 +53,8 @@ class Scanner(
 
     /**
      * Scans [paths], relative to the root, or every test file of the repository when [paths] is null, against [given],
-     * or against the file of the baseline when [given] is null.
+     * or against the file of the baseline when [given] is null. A root that is no directory or a baseline path out of
+     * the root is then a failure, and the scan uses an empty baseline.
      */
     fun scan(
         paths: List<String>?,
@@ -110,7 +110,6 @@ class Scanner(
     private fun reportsOnly(rule: String): Boolean =
         heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC
 
-    /** The baseline of the repository, or an empty one with a failure when the root or the path of the file is bad. */
     private fun readBaseline(failures: MutableList<String>): Baseline =
         try {
             if (Files.isDirectory(root)) {
@@ -156,7 +155,10 @@ class Scanner(
         /** The rule ID of a finding about an exemption comment itself. */
         const val ALLOW = "ALLOW"
 
-        /** The values of `[tests] heuristics`. */
+        /**
+         * The values of `[tests] heuristics`. The errors of a heuristic rule, such as I1, count with `baseline` and
+         * are only reported with `report`.
+         */
         const val BASELINE = "baseline"
         const val REPORT = "report"
 

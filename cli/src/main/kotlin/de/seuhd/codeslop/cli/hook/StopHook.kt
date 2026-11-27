@@ -61,10 +61,6 @@ class StopHook(
         return HookOutput(CheckResult.EXIT_CLEAN, json?.let(Json::write).orEmpty())
     }
 
-    /**
-     * A note on a change of the configuration since the commit [start] of the turn, which the hook ignores until the
-     * next turn after its commit, or an empty string.
-     */
     private fun uncommitted(
         root: Path,
         start: String
@@ -75,16 +71,12 @@ class StopHook(
                 "\n$it differs from the configuration that the hook reads, which HEAD held at the start of the turn."
             }.orEmpty()
 
-    /**
-     * A2: what the touched files of [record] weaken against HEAD, by the worktree of each, and a baseline of these
-     * worktrees and of the worktree [root] that allows more than at the start of the turn, or than at HEAD when the
-     * record has no baseline of the worktree, also after an edit through the shell or a commit (ADR 012).
-     */
     private fun weakened(
         record: Session.Record,
         root: Path
     ): CheckResult {
         val files = record.touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
+        // ADR-012 the worktree of the turn also without touched files, since a raise through the shell counts as well
         val groups = worktrees.group(files).toMutableMap().apply { putIfAbsent(root, emptyList()) }
         return groups.entries.fold(CheckResult()) { sum, (worktree, paths) ->
             val config = Config.committed(worktree, record.start(worktree))
@@ -97,7 +89,6 @@ class StopHook(
         }
     }
 
-    /** The scan of the test files among the touched files of [record], by the configuration of the worktree of each. */
     private fun scan(record: Session.Record): CheckResult {
         val files = record.touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
         return worktrees.group(files).entries.fold(CheckResult()) { sum, (root, paths) ->

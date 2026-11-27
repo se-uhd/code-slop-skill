@@ -13,24 +13,19 @@ import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "go/testing"
 
-/** The functions of a Go file: the top-level functions with their parameters and bodies, and the build tags. */
 internal object GoFunctions {
     data class Function(
         val name: String,
-        /** The index of `func`. */
         val start: Int,
         val parameters: List<IntRange>,
-        /** The index range of the body from `{` to `}`. */
         val body: IntRange
     )
 
     private val LOGS = setOf("Log", "Logf", "Print", "Printf", "Println", "println", "print")
 
-    /** The words of `testing.T` and the spaces of the rendered `* testing . T`. */
     private const val TYPE_WORDS = 2
     private const val TYPE_SPACES = 3
 
-    /** Whether the file has a build tag that exempts it from [rule], such as a probe or an end-to-end test. */
     fun tagged(
         file: SourceFile,
         context: ScanContext,
@@ -41,7 +36,6 @@ internal object GoFunctions {
         return tags.any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(buildLine) }
     }
 
-    /** The top-level functions, without methods. */
     fun functions(file: SourceFile): List<Function> {
         val tokens = file.tokens
         return tokens.indices
@@ -62,7 +56,6 @@ internal object GoFunctions {
 
     fun tests(file: SourceFile): List<Function> = functions(file).filter { it.name.startsWith("Test") }
 
-    /** Whether [parameter] is a `*testing.T` under any import name of `testing`, with or without a name. */
     fun testingT(
         file: SourceFile,
         parameter: IntRange
@@ -76,7 +69,6 @@ internal object GoFunctions {
             file.imports.resolve(words[words.size - TYPE_WORDS]) == "testing"
     }
 
-    /** The name of the `*testing.T` parameter of [function], or null. */
     fun parameterName(
         file: SourceFile,
         function: Function
@@ -89,7 +81,6 @@ internal object GoFunctions {
                 file.tokens[it.first].text
             }
 
-    /** Whether the statements of [body], the inside of braces, are all calls that log or print. */
     fun logsOnly(
         file: SourceFile,
         body: IntRange
@@ -109,7 +100,6 @@ internal object GoFunctions {
         return logs && !other
     }
 
-    /** Whether [call] logs or prints. */
     fun logs(call: Call): Boolean = call.simpleName in LOGS && call.chain.links.size <= 2
 }
 
@@ -197,7 +187,6 @@ class GoLogInsteadOfFailure : Detector {
             }
     }
 
-    /** The insides of the branches of the `if` at [start], with null for a branch whose body is not found. */
     private fun branches(
         file: SourceFile,
         start: Int

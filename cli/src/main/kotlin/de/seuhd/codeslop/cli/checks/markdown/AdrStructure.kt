@@ -111,7 +111,6 @@ class AdrStructure(
         heading: String
     ): String? = body(prose, heading).firstOrNull { it.isNotBlank() }
 
-    /** The first paragraph below [heading], with its lines joined by a space, so that a status can wrap. */
     private fun firstParagraph(
         prose: List<String>,
         heading: String

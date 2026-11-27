@@ -9,7 +9,6 @@ private const val MESSAGE =
     "Call counts and call order break on a refactoring that keeps the behavior. Assert the outcome, or allow it " +
         "when the interaction is the requirement."
 
-/** Whether [range] is a count of calls that a plain verification already expresses: 0 as never, or 1 as once. */
 internal fun plainCount(
     tokens: Tokens,
     range: IntRange?

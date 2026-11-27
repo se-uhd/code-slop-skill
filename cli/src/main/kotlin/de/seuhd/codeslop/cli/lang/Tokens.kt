@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.cli.lang
 
-/** A token of the code of a source file. The [text] of a string literal is its content without the quotes. */
+/**
+ * A token of the code of a source file. The [text] of a string literal is its content without the quotes, and a name in
+ * backticks that is no string literal, such as a Kotlin test name, is a word without the backticks.
+ */
 data class Token(
     val kind: Kind,
     val start: Int,
@@ -163,7 +166,6 @@ private class Tokenizer(
 
     private fun quoteAt(index: Int): Boolean = index < code.length && code[index] in QUOTES
 
-    /** Adds a string literal that opens at [pos], with its quotes, and returns whether one opens there. */
     private fun string(): Boolean {
         var quotes = 1
         var span: Span? = null
@@ -180,7 +182,6 @@ private class Tokenizer(
         return span != null
     }
 
-    /** A name in backticks, such as a Kotlin test name, which the lexer does not count as a string literal. */
     private fun quotedName() {
         val close = code.indexOf('`', pos + 1).takeIf { it >= 0 && code.indexOf('\n', pos) !in pos..it }
         if (close == null) {

@@ -12,9 +12,7 @@ import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "kotlin/assertj"
 
-/** The calls of AssertJ that start with `assertThat`, also under an alias of their import or after `softly.`. */
 internal object Assertj {
-    /** The methods that configure an assertion or move to another value, but check nothing. */
     private val CONFIGURATION =
         setOf(
             "as",
@@ -57,13 +55,8 @@ internal object Assertj {
     fun entries(file: SourceFile): List<Call> =
         file.calls.filter { it.name.substringAfterLast('.').startsWith("assertThat") && it.link.called }
 
-    /** The first link after [entry] that checks something, or null. */
     fun check(entry: Call): Chain.Link? = checks(entry).firstOrNull()
 
-    /**
-     * The links after [entry] that are checks: a call, or a check that Kotlin reads as a property, such as
-     * `isNotNull`, and no method that configures the assertion.
-     */
     fun checks(entry: Call): List<Chain.Link> =
         entry.rest.filter { (it.called || PROPERTY.matches(it.name)) && it.name !in CONFIGURATION }
 

@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The pi extension, run by Node through `src/test/resources/pi/harness.mjs` against a fake launcher that records the
- * events that it gets.
+ * events that it gets. Node comes from the PATH, or from the install directory of mise for a build that an IDE starts.
  */
 class PiExtensionTest {
     @TempDir
@@ -21,7 +21,6 @@ class PiExtensionTest {
     private val repository: Path = Path.of(System.getProperty("user.dir")).parent
     private val extension: Path = repository.resolve("plugins/code-slop/hooks/pi-extension.ts")
 
-    /** What the handlers returned, one map per step, and the events that the launcher got. */
     private data class Run(
         val results: List<Map<*, *>>,
         val events: List<Map<*, *>>
@@ -136,7 +135,6 @@ class PiExtensionTest {
         assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
     }
 
-    /** The git of the PATH of the build. */
     private object Git {
         val executable: String by lazy {
             System
@@ -153,7 +151,6 @@ class PiExtensionTest {
         const val TIMEOUT = 60L
         const val SLOW = 6L
 
-        /** Node from the PATH, or from the install directory of mise, where the build of an IDE finds it. */
         val node: String by lazy {
             val onPath =
                 System

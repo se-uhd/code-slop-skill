@@ -71,7 +71,6 @@ class ScanContext(
     private val production = mutableMapOf<String, List<SourceFile>>()
     private val phrases = mutableMapOf<String, Set<String>>()
 
-    /** The profiles that the build files of the repository declare. */
     private val declaredProfiles: Set<String> by lazy {
         profiles
             .filter { profile ->

@@ -75,7 +75,6 @@ class ChangelogStructure(
             settings.lastReleaseBeforeCap == null ||
                 versions.lastOrNull()?.let { newer(it, settings.lastReleaseBeforeCap) } ?: false
 
-        /** Whether the current version is a release up to the record date, which keeps its order and its bullets. */
         private fun record() =
             settings.recordDate != null && versions.lastOrNull() != UNRELEASED && date <= settings.recordDate
 
@@ -123,7 +122,6 @@ class ChangelogStructure(
             bulletStart = -1
         }
 
-        /** A line of a version before its first section: text, but no heading of another level. */
         private fun readText(
             index: Int,
             line: String
@@ -161,7 +159,6 @@ class ChangelogStructure(
             }
         }
 
-        /** Ends the open bullet and checks its sentences in a version after `sentencesAfter`. */
         private fun endBullet() {
             val max = settings.maxBulletSentences
             val counted = settings.sentencesAfter?.let { after -> versions.lastOrNull()?.let { newer(it, after) } }
@@ -200,7 +197,7 @@ class ChangelogStructure(
 }
 
 /**
- * The sentences of a changelog bullet, as pi-mail counted them (ADR-022): code spans, link targets, and quotations do
+ * The sentences of a changelog bullet, as pi-mail counted them (ADR-022): Code spans, link targets, and quotations do
  * not end a sentence, and neither does the period of an abbreviation such as `e.g.`.
  */
 object Sentences {

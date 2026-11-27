@@ -180,7 +180,6 @@ class Junit5TrivialAssertion :
     }
 }
 
-/** The tokens inside the braces of a lambda at [open]. */
 internal fun inside(
     tokens: Tokens,
     open: Int

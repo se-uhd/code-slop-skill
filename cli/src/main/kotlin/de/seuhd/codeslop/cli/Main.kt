@@ -68,7 +68,10 @@ class Terminal(
     }
 }
 
-/** The command line of code-slop. Each subcommand returns the exit code of [CheckResult]. */
+/**
+ * The command line of code-slop. Each subcommand returns the exit code of [CheckResult]. When `hook` cannot handle an
+ * event, it prints one line and returns 1, which no agent reads as a block.
+ */
 class Cli(
     private val terminal: Terminal
 ) {
@@ -97,10 +100,6 @@ class Cli(
         }
     }
 
-    /**
-     * Dispatches the event on stdin. A failure prints one line and exits with 1, which no client reads as a block,
-     * so that an event that the dispatcher cannot handle never stops the agent.
-     */
     private fun hook(args: List<String>): Int {
         val options = Options.parse(args, valued = setOf("--root"))
         val project = options.value("--root")?.let { terminal.workingDir.resolve(it).normalize() }
@@ -148,7 +147,6 @@ class Cli(
     }
 }
 
-/** The subcommands besides `hook`. */
 private object Commands {
     fun check(
         terminal: Terminal,
@@ -240,10 +238,6 @@ private object Commands {
         return CheckResult.EXIT_CLEAN
     }
 
-    /**
-     * The report at [path], or a usage error when it cannot be read or has no mutants, such as a report of another
-     * tool.
-     */
     private fun parse(
         adapter: MutationAdapter,
         path: Path

@@ -32,7 +32,6 @@ class ExemptionExample(
     private fun marker(path: String): String =
         (Languages.of(path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"
 
-    /** A text that [pattern] matches, such as `ADR-NNN ` for `ADR-\d{3} `. */
     private fun example(pattern: String): String =
         pattern
             .replace(Regex("""\\d\{(\d+)}""")) { "N".repeat(it.groupValues[1].toInt()) }

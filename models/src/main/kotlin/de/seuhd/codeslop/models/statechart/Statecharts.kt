@@ -52,8 +52,7 @@ fun runStatecharts(
  * PlantUML source and as SVG. The mode `check` reports each broken rule, each sentence of a view for a rule that the
  * configuration does not check, each chart that differs from its model, and each chart without a view.
  *
- * @param args the mode (`write` or `check`), the directories of the models, the charts, and the files of TLC, and
- *   optionally `--write-task=<task>`, the Gradle task that the message about a chart that differs names
+ * @param args the mode, the directories of the models, the charts, and the files of TLC, and optionally `--write-task`
  * @param views the view of each model with a chart, by the name of the model
  * @param tlc creates the runner of TLC after the arguments are checked
  * @return the problems, or an empty list when each rule holds and each chart is current
@@ -126,7 +125,6 @@ fun tla2tools(): Path {
         ?: miseWhereTla2tools()
 }
 
-/** The jar in the directory that `mise where http:tla2tools` prints, with [mise] as the command of mise. */
 internal fun miseWhereTla2tools(mise: String = "mise"): Path {
     val help = "Run `mise install` in the repository, or set TLA2TOOLS to the path of tla2tools.jar."
     val command = ProcessBuilder(mise, "where", "http:tla2tools").redirectError(ProcessBuilder.Redirect.INHERIT)

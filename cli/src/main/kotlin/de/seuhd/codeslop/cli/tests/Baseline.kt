@@ -5,7 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The committed count of the errors of each rule in each file that a repository tolerates. A count may only fall: a
+ * The committed count of the errors of each rule in each file that a repository tolerates. A count may only fall: A
  * new error fails the scan, and an old one is tolerated until someone removes it.
  */
 class Baseline(
