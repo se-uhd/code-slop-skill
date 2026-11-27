@@ -6,7 +6,7 @@ package de.seuhd.codeslop.cli.util
  * file in any directory.
  */
 class Glob(
-    val pattern: String
+    private val pattern: String
 ) {
     private val regex: Regex = Regex(toRegex(if ('/' in pattern) pattern else "**/$pattern"))
 

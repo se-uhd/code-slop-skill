@@ -83,8 +83,9 @@ object Toml {
         fun literal(cursor: Cursor): String {
             cursor.expect('\'')
             val end = cursor.text.indexOf('\'', cursor.pos)
-            val newline = cursor.text.indexOf('\n', cursor.pos)
-            if (end < 0 || newline in 0 until end) cursor.fail("a string ends at the end of the line")
+            if (end == -1 || '\n' in cursor.text.substring(cursor.pos, end)) {
+                cursor.fail("a string ends at the end of the line")
+            }
             return cursor.text.substring(cursor.pos, end).also { cursor.pos = end + 1 }
         }
 

@@ -39,7 +39,8 @@ object Json {
 
             is Map<*, *> -> {
                 out.append('{')
-                value.entries.forEachIndexed { index, (key, item) ->
+                for ((index, entry) in value.entries.withIndex()) {
+                    val (key, item) = entry
                     if (index > 0) out.append(',')
                     appendString(out, key.toString())
                     out.append(':')
@@ -50,7 +51,7 @@ object Json {
 
             is Iterable<*> -> {
                 out.append('[')
-                value.forEachIndexed { index, item ->
+                for ((index, item) in value.withIndex()) {
                     if (index > 0) out.append(',')
                     append(out, item)
                 }
@@ -185,7 +186,7 @@ object Json {
         companion object {
             const val HEX_DIGITS = 4
             const val HEX = 16
-            val ESCAPES = mapOf('b' to '\b', 'f' to '\u000c', 'n' to '\n', 'r' to '\r', 't' to '\t')
+            private val ESCAPES = mapOf('b' to '\b', 'f' to '\u000c', 'n' to '\n', 'r' to '\r', 't' to '\t')
         }
     }
 }
