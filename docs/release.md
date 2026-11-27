@@ -1,8 +1,12 @@
 # Release
 
 A release publishes the jars `code-slop-cli`, `code-slop-detekt`, and `code-slop-models` as the assets of a GitHub
-release, each with a file of its SHA-256 checksum. A consumer pins the version once in `mise.toml` and the checksums in
-`mise.toml` and `gradle/verification-metadata.xml` (design.md, "Version pin").
+release, each with a file of its SHA-256 checksum and an attestation of its build provenance. A consumer pins the
+version once in `mise.toml` and the checksums in `mise.toml` and `gradle/verification-metadata.xml` (design.md, "Version
+pin").
+
+The repository uses immutable releases: a published release, its tag, and its assets never change. Never delete or
+re-publish a release. A release with a wrong asset gets a successor with the next suffix, such as `2026-11_rev2`.
 
 ## Steps
 
@@ -28,12 +32,14 @@ release, each with a file of its SHA-256 checksum. A consumer pins the version o
    ```
 
    The workflow `.github/workflows/release.yml` checks that the tag equals the version in `gradle.properties`, runs
-   `gradle build` with strict dependency verification, and creates the release with the three jars, their `.sha256`
-   files, and the section of the version from `CHANGELOG.md` as the notes.
-7. Compare the `.sha256` files of the release with the checksums of step 5. The archives are reproducible (fixed order
-   and timestamps of the entries), so a build of the release commit with the versions of `mise.toml` gives the same
-   bytes. A difference means that the build depends on the machine. Delete the release and the tag, and find the cause
-   before the next attempt.
+   `gradle build` with strict dependency verification, attests the build provenance of the three jars, and creates the
+   release with the jars, their `.sha256` files, and the section of the version from `CHANGELOG.md` as the notes. It
+   fails when the version already has a release.
+7. Compare the `.sha256` files of the release with the checksums of step 5, and check the provenance of each jar with
+   `gh attestation verify <jar> --repo se-uhd/code-slop-skill`. The archives are reproducible (fixed order and
+   timestamps of the entries), so a build of the release commit with the versions of `mise.toml` gives the same bytes.
+   A difference means that the build depends on the machine. Keep the release, find the cause, and publish the fix as
+   the next revision of the version (step 2).
 
 ## Update of a consumer
 

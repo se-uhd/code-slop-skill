@@ -30,8 +30,9 @@ in the README. Every release is also a Git tag.
   `vendor --check` fails when a copy was edited, deleted, renamed, or added, when the launcher is not executable, and
   when the copy is outdated or comes from another version. `docs/consumers.md` shows the step in the CI of a consumer.
 - No path from `code-slop.toml` or a manifest leads out of the repository: the paths of `[vendor]` and of its
-  manifest, the baseline of `scan-tests`, and the files of `check-markdown` and `check-comments`. `vendor` writes
-  through no symbolic link, and `check-markdown --fix` writes no file that Git ignores.
+  manifest, the baseline of `scan-tests`, the files of `check-markdown` and `check-comments`, and the configuration
+  file itself, which every command and the hook refuse as a link out of the repository. `vendor` writes through no
+  symbolic link, and `check-markdown --fix` writes no file that Git ignores.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
@@ -41,7 +42,7 @@ in the README. Every release is also a Git tag.
 - The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate
   of 45 tokens. CI also runs PIT with measured thresholds, the toolchain check, the check of the commit messages,
   and Qodana. The release workflow builds with a read-only token and publishes the three jars with their SHA-256
-  checksums from a separate job, once per version.
+  checksums and attestations of their build provenance from a separate job, once per version (immutable releases).
 - The library `code-slop-models` runs TLC and the Alloy Analyzer, draws statecharts and class diagrams with PlantUML,
   and reads the mapping between a model and the code. A Gradle build resolves it from a GitHub release (ADR 008).
 - The checks of `code-slop-models` fail on a counterexample to an Alloy assertion, on a sentence of a view for a rule

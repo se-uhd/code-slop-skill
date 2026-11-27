@@ -3,8 +3,9 @@
 #
 # The job `build` runs the whole build, with third-party Gradle plugins, test libraries, and TLC, and gets only a
 # read-only token. The job `publish` runs no code of the repository or of its dependencies: it checks the checksums of
-# the jars that `build` passed on and is the only job with `contents: write`. A version is published once: when a
-# release of the tag exists, `publish` fails instead of replacing an asset, also on a re-run.
+# the jars that `build` passed on, attests their build provenance, and is the only job with `contents: write`. A version
+# is published once: when a release of the tag exists, `publish` fails instead of replacing an asset, also on a re-run.
+# The repository uses immutable releases (docs/release.md).
 name: release
 
 on:
@@ -63,6 +64,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release and upload its assets
+      id-token: write # sign the attestations of the build provenance
+      attestations: write # store the attestations
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -80,6 +83,13 @@ jobs:
           done
           [ "$(ls | wc -l)" -eq 6 ] || { echo "::error::unexpected files: $(ls)"; exit 1; }
           sha256sum --check --strict ./*.sha256
+
+      # A consumer checks with `gh attestation verify <jar> --repo se-uhd/code-slop-skill` that this workflow built the
+      # jar from the tagged commit.
+      - name: Attest the build provenance of the jars
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/assets/*.jar
 
       - name: Refuse a version that already has a release
         env:
