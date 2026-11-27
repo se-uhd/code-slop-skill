@@ -63,6 +63,28 @@ class CommonDetectorsTest {
     }
 
     @Test
+    fun `takes the values of named arguments of an assertion and skips its named message`() {
+        val text =
+            """
+            assertEquals(expected = "The cart holds 3 items and no more.", actual = message(3))
+            assertEquals(message = "The cart holds a number of items", expected = 3, actual = count())
+            """.trimIndent()
+
+        assertThat(lines(TextSpelledTwice(), text)).containsExactly(1)
+    }
+
+    @Test
+    fun `finds a text that a test compares with == or !=, also a formatted one`() {
+        val text =
+            """
+            if ("The cart holds %d items and no more.".format(3) != message(3)) fail()
+            if (message(3) == "The cart holds 3 items and no more.") done()
+            """.trimIndent()
+
+        assertThat(lines(TextSpelledTwice(), text)).containsExactly(1, 2)
+    }
+
+    @Test
     fun `quotes the text that the production code spells out as well`() {
         val hits = Detection(root).hits(TextSpelledTwice(), path, asserted, production)
 
