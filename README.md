@@ -95,8 +95,9 @@ checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the 
 ## Versioning
 
 The project uses CalVer with a revision counter per month: `YYYY-MM` for the first release of a month, then
-`YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on. Each release is a Git tag, and its assets are both jars with their SHA-256
-checksums.
+`YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on. Each release is a Git tag, and its assets are the jars `code-slop-cli`,
+`code-slop-detekt`, and `code-slop-models` with their SHA-256 checksums. [docs/release.md](docs/release.md) lists the
+steps of a release and of the update of a repository that uses code-slop.
 
 ## License
 
