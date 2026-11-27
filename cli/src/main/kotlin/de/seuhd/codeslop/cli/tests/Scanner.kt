@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -52,9 +53,11 @@ class Scanner(
     ): ScanResult {
         val findings = mutableListOf<Finding>()
         val failures = mutableListOf<String>()
+        val exists = Files.isDirectory(root)
+        if (!exists) failures += "$root: no such directory"
         val baseline =
             given ?: try {
-                Baseline.read(baselineFile())
+                if (exists) Baseline.read(baselineFile()) else Baseline(emptyMap())
             } catch (e: UnsafePathException) {
                 failures += e.message.orEmpty()
                 Baseline(emptyMap())
@@ -95,7 +98,7 @@ class Scanner(
             stale,
             failures,
             reported.sortedWith(order),
-            HatchExample(config).lines(failing)
+            HatchExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { paths == null && context.fromDisk })
         )
     }
 
@@ -137,5 +140,8 @@ class Scanner(
         /** The values of `[tests] heuristics`. */
         const val RATCHET = "ratchet"
         const val REPORT = "report"
+
+        private const val DISK_NOTE =
+            "The root is no Git work tree, or Git is missing, so the scan read the files on disk."
     }
 }

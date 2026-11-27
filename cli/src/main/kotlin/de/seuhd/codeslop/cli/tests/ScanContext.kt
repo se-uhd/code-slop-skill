@@ -7,8 +7,12 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
+import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * What the detectors of one scan share: the root of the repository, the configuration of each rule, the profiles that
@@ -22,12 +26,46 @@ class ScanContext(
     files: List<String>? = null,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
-    /** The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them. */
+    /** Whether the root is no Git work tree, or Git is missing, so that [repositoryFiles] come from the disk. */
+    var fromDisk = false
+        private set
+
+    /**
+     * The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them.
+     * Outside a Git work tree, or without Git, the files on disk without the generated ones.
+     */
     val repositoryFiles: List<String> by lazy {
         files ?: Git
             .paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
             ?.distinct()
-            .orEmpty()
+            ?: diskFiles().also { fromDisk = true }
+    }
+
+    private fun diskFiles(): List<String> {
+        val found = mutableListOf<String>()
+        if (!Files.isDirectory(root)) return found
+        Files.walkFileTree(
+            root,
+            object : SimpleFileVisitor<Path>() {
+                override fun preVisitDirectory(
+                    dir: Path,
+                    attributes: BasicFileAttributes
+                ): FileVisitResult {
+                    val relative = root.relativize(dir).invariantSeparatorsPathString
+                    val skipped = dir.fileName?.toString() == ".git" || testFiles.isGenerated("$relative/x")
+                    return if (skipped && dir != root) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+                }
+
+                override fun visitFile(
+                    file: Path,
+                    attributes: BasicFileAttributes
+                ): FileVisitResult {
+                    if (attributes.isRegularFile) found += root.relativize(file).invariantSeparatorsPathString
+                    return FileVisitResult.CONTINUE
+                }
+            }
+        )
+        return found.sorted()
     }
 
     private val production = mutableMapOf<String, List<SourceFile>>()

@@ -39,4 +39,7 @@ class TestFiles(
         language: LanguageAdapter,
         path: String
     ): Boolean = generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
+
+    /** Whether one of the languages declares [path] as generated, whatever the language of the path. */
+    fun isGenerated(path: String): Boolean = languages.any { isGenerated(it, path) }
 }

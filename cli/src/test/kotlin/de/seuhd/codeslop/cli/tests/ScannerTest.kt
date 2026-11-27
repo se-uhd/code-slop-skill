@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 class ScannerTest {
@@ -170,6 +171,22 @@ class ScannerTest {
         val scanned = Scanner(repository.root, Config.EMPTY).testFiles(paths)
 
         assertThat(scanned).containsExactly(paths[0], paths[1])
+    }
+
+    @Test
+    fun `scans the files on disk outside a Git work tree and fails for a missing root`(
+        @TempDir plain: Path
+    ) {
+        Files.createDirectories(plain.resolve("src/test/kotlin"))
+        Files.writeString(plain.resolve(path), "fun a() {\n    Thread.sleep(1)\n}\n")
+        Files.createDirectories(plain.resolve("build/tmp"))
+        Files.writeString(plain.resolve("build/tmp/OldTest.kt"), "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        val onDisk = Scanner(plain, Config.EMPTY).scan(null)
+        val missing = Scanner(plain.resolve("missing"), Config.EMPTY).scan(null)
+
+        assertThat(onDisk.lines()).containsExactly("I5" to 2)
+        assertThat(missing.failures).hasSize(1)
     }
 
     @Test
