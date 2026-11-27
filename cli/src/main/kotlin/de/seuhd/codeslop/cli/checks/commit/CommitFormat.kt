@@ -1,6 +1,11 @@
 package de.seuhd.codeslop.cli.checks.commit
 
 import de.seuhd.codeslop.cli.config.Config
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.exists
+import kotlin.io.path.isDirectory
+import kotlin.io.path.name
 
 /**
  * The format of a commit message, read from the table `[commit]` of `code-slop.toml`: a Conventional Commits subject,
@@ -11,6 +16,8 @@ import de.seuhd.codeslop.cli.config.Config
  * @property advice the line that follows the violations, or null for none
  * @property example the lines of an example message, which follow [advice] with an indentation of two spaces
  * @property scopes the allowed scopes, or null for any scope of lowercase letters, digits, and hyphens
+ * @property scopeDirectories patterns such as `internal/*` or `*/plugin.json`, each of which adds the name of every
+ *   directory at its `*` to [scopes] when the rest of the pattern exists below it, so that a new folder is a scope
  * @property collapseBlankLines whether a message drops its leading blank lines and collapses each run of blank lines
  * @property utf16 whether a length counts UTF-16 code units instead of code points
  * @property trailer the pattern of a trailer line
@@ -28,6 +35,7 @@ data class CommitFormat(
     val advice: String? = null,
     val example: List<String> = emptyList(),
     val scopes: List<String>? = null,
+    val scopeDirectories: List<String> = emptyList(),
     val scopeRequired: Boolean = false,
     val collapseBlankLines: Boolean = false,
     val utf16: Boolean = false,
@@ -50,6 +58,14 @@ data class CommitFormat(
     /** The allowed scopes for a message, or null when any scope is allowed. */
     val scopeList: String? = scopes?.let(::list)
 
+    /** The format with the scopes of [scopeDirectories] in the worktree at [root] added to [scopes]. */
+    fun withScopesOf(root: Path): CommitFormat =
+        if (scopeDirectories.isEmpty()) {
+            this
+        } else {
+            copy(scopes = (scopes.orEmpty() + scopeDirectories.flatMap { directories(root, it) }).distinct().sorted())
+        }
+
     /** Whether a range leaves out the commits of the author with [email]. */
     fun skips(email: String): Boolean = skipAuthors.any { glob(it).matches(email) }
 
@@ -70,6 +86,7 @@ data class CommitFormat(
                 advice = config.string("advice"),
                 example = config.strings("example") ?: defaults.example,
                 scopes = config.strings("scopes"),
+                scopeDirectories = config.strings("scope-directories").orEmpty(),
                 scopeRequired = config.bool("scope-required") ?: false,
                 collapseBlankLines = config.bool("collapse-blank-lines") ?: false,
                 utf16 = config.string("count") == "utf16",
@@ -87,6 +104,25 @@ data class CommitFormat(
             }
 
         private fun glob(pattern: String): Regex = Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) })
+
+        /** The names of the directories at the `*` of [pattern] in [root] that hold the rest of the pattern. */
+        private fun directories(
+            root: Path,
+            pattern: String
+        ): List<String> {
+            val parts = pattern.trim('/').split('/')
+            val star = parts.indexOf("*")
+            require(star >= 0) { "The scope directory pattern $pattern has no segment *." }
+            val parent = root.resolve(parts.take(star).joinToString("/"))
+            val rest = parts.drop(star + 1).joinToString("/")
+            if (!parent.isDirectory()) return emptyList()
+            return Files.list(parent).use { children ->
+                children
+                    .filter { it.isDirectory() && (rest.isEmpty() || it.resolve(rest).exists()) }
+                    .map { it.name }
+                    .toList()
+            }
+        }
     }
 }
 

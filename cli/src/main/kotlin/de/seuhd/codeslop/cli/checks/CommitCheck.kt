@@ -19,7 +19,7 @@ class CommitCheck : Check {
     override val name = "check-commit"
 
     override fun check(request: CheckRequest): CheckResult {
-        val format = CommitFormat.from(request.config.table("commit"))
+        val format = CommitFormat.from(request.config.table("commit")).withScopesOf(request.root)
         val result =
             when (val target = request.target) {
                 is CheckTarget.MessageFile -> {

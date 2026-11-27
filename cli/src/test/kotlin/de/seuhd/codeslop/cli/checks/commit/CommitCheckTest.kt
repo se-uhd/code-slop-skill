@@ -95,6 +95,24 @@ class CommitCheckTest {
     }
 
     @Test
+    fun `the scopes of the directories of the worktree join the scopes of the configuration`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("trip/plugin.json", "{}")
+        repository.write("internal/mdsafe/a.go", "package mdsafe")
+        repository.write("docs/README.md", "# Docs")
+        val toml = "[commit]\nscopes = [\"deps\"]\nscope-directories = [\"*/plugin.json\", \"internal/*\"]\n"
+        val subjects = listOf("trip", "mdsafe", "deps", "docs")
+
+        val failing =
+            subjects.filter { scope ->
+                val file = Files.writeString(dir.resolve("message"), "feat($scope): add a case\n\n- Cover it.\n")
+                check(repository, CheckTarget.MessageFile(file), toml).exitCode != CheckResult.EXIT_CLEAN
+            }
+
+        assertThat(failing).containsExactly("docs")
+    }
+
+    @Test
     fun `a missing message file and a broken range are failures, not violations`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.commit("test@example.org", "docs: fix a typo\n\n- a")

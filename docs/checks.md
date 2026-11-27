@@ -11,6 +11,7 @@ and without the table it uses the defaults below. The general rules are in `plug
 | --- | --- | --- |
 | `types` | `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, `revert` | the allowed types |
 | `scopes` | any `[a-z0-9-]+` | the allowed scopes |
+| `scope-directories` | none | patterns such as `internal/*` or `*/plugin.json`: each directory at `*` is a scope too |
 | `scope-required` | `false` | whether a subject needs a scope |
 | `max-subject`, `max-line` | 72, 72 | the characters of the subject and of a line of the body |
 | `max-bullets`, `max-bullet-lines` | 5, 2 | the bullets of the body and the lines of a bullet |

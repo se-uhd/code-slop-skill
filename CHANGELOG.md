@@ -66,6 +66,7 @@ in the README. Every release is also a Git tag.
   of the rule files, and `check-comments` the comments of the languages that `code-slop.toml` names.
 - The escape hatch exempts only the rules that it names, and `[escape-hatch] after` keeps it inside a comment of an
   allowed form, such as `// ADR-024 code-slop: allow N5 <reason>`.
+- `[commit] scope-directories` adds the folders of a repository to the scopes, such as the plugins of a monorepo.
 - The subproject `detekt` (artifact `code-slop-detekt`) holds the detekt rules of the comment rules for Kotlin.
 - The catalogs `rules/comments.toml`, `rules/commits.toml`, and `rules/markdown.toml`, the comment profiles of eight
   languages, and the skill `/code-slop:review-comments`.
