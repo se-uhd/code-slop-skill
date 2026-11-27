@@ -94,9 +94,11 @@ class Vendor(
                     }
                 )
         val profiles = plugin.list("profiles").filterKeys { path -> languages.any { path.startsWith("$it/") } }
-        return plugin.list("rules").mapKeys { "rules/${it.key}" } +
-            profiles.mapKeys { "profiles/${it.key}" } +
-            plugin.list("mutation").mapKeys { "mutation/${it.key}" }
+        val parts = vendor.strings("catalog") ?: listOf("rules", "profiles", "mutation")
+        return listOf("rules" to plugin.list("rules"), "profiles" to profiles, "mutation" to plugin.list("mutation"))
+            .filter { (part, _) -> part in parts }
+            .flatMap { (part, files) -> files.map { (path, text) -> "$part/$path" to text } }
+            .toMap()
     }
 
     private fun readManifest(): Map<String, String> {

@@ -99,6 +99,16 @@ class VendorTest {
     }
 
     @Test
+    fun `copies only the parts of the catalogs that the configuration names`() {
+        val config = Config(mapOf("vendor" to mapOf("catalog" to listOf("rules"))))
+
+        val files = Vendor(repository.root, config, Resources(plugin), "1").files().keys
+
+        assertThat(files).contains(".claude/code-slop/catalog/rules/tests.toml")
+        assertThat(files).noneMatch { it.startsWith(".claude/code-slop/catalog/profiles/") }
+    }
+
+    @Test
     fun `copies the skills, the rules, and the launcher of the bundled plugin`() {
         val files = Vendor(repository.root, Config.EMPTY, Resources.bundled(), "1").files()
 
