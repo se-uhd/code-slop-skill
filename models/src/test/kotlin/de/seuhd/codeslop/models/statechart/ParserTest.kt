@@ -132,4 +132,22 @@ class ParserTest {
     fun `TlcConfig turns the check for deadlocks off with CHECK_DEADLOCK FALSE`() {
         assertThat(TlcConfig.parse("SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n").checksDeadlock).isFalse()
     }
+
+    @Test
+    fun `TlcConfig leaves out block comments, also nested ones, and line comments`() {
+        val text = "(* CHECK_DEADLOCK FALSE (* old *) *)\nINIT Init\nNEXT Next\nINVARIANTS TypeOK (* Small *) \\* Big\n"
+
+        val config = TlcConfig.parse(text)
+
+        assertThat(config.checksDeadlock).isTrue()
+        assertThat(config.invariants).containsExactly("TypeOK")
+        assertThat(config.withInvariants(emptyList())).isEqualTo("INIT Init NEXT Next\n")
+    }
+
+    @Test
+    fun `TlcConfig keeps comment marks inside a string`() {
+        val config = TlcConfig.parse("CONSTANT Name = \"(* a *)\"\nINIT Init\n")
+
+        assertThat(config.withInvariants(emptyList())).isEqualTo("CONSTANT Name = \"(* a *)\" INIT Init\n")
+    }
 }
