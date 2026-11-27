@@ -10,40 +10,33 @@ plugins {
 
 val libs = the<VersionCatalogsExtension>().named("libs")
 val timeoutMillis = 2000
+val slowerByFactor = "1.25"
 
 configure<PitestPluginExtension> {
     pitestVersion.set(libs.findVersion("pitest-tool").get().requiredVersion)
     junit5PluginVersion.set(libs.findVersion("pitest-junit5").get().requiredVersion)
-    // ADR-007 the detectors, the escape hatches, the baseline, the mutation adapters, and the Stop guard. The lexers
-    // and parsers loop forever under many mutants, which makes a run take an hour.
+    // ADR-007 every class of the subproject, and -PpitTargets=<glob>,<glob> limits a run to some classes
     targetClasses.set(
-        listOf(
-            "de.seuhd.codeslop.cli.tests.detectors.*",
-            "de.seuhd.codeslop.cli.tests.Allowances*",
-            "de.seuhd.codeslop.cli.tests.Baseline*",
-            "de.seuhd.codeslop.cli.tests.Phrases*",
-            "de.seuhd.codeslop.cli.mutation.*",
-            "de.seuhd.codeslop.cli.hook.StopGuard*"
-        )
+        providers
+            .gradleProperty("pitTargets")
+            .map { it.split(',') }
+            .orElse(listOf("de.seuhd.codeslop.*"))
     )
     targetTests.set(listOf("de.seuhd.codeslop.*"))
-    excludedTestClasses.set(
-        listOf(
-            "de.seuhd.codeslop.cli.hook.DispatcherTest",
-            "de.seuhd.codeslop.cli.hook.LauncherTest",
-            "de.seuhd.codeslop.cli.CliTest",
-            "de.seuhd.codeslop.cli.vendor.VendorTest",
-            "de.seuhd.codeslop.cli.tests.ScanTestsCommandTest",
-            "de.seuhd.codeslop.cli.catalog.RegistryTest",
-            "de.seuhd.codeslop.cli.catalog.VersionTest"
-        )
-    )
+    // ADR-007 the test of the launcher starts a JVM for each case, which a mutant of the code cannot change
+    excludedTestClasses.set(listOf("de.seuhd.codeslop.cli.hook.LauncherTest"))
+    // ADR-007 a mutant that makes a lexer or a parser loop forever counts as killed once its test runs 2 seconds longer
     timeoutConstInMillis.set(timeoutMillis)
+    timeoutFactor.set(slowerByFactor.toBigDecimal())
     outputFormats.set(listOf("HTML", "XML"))
     timestampedReports.set(false)
-    fullMutationMatrix.set(true)
     avoidCallsTo.set(setOf("kotlin.jvm.internal"))
-    threads.set(Runtime.getRuntime().availableProcessors())
+    threads.set(
+        providers
+            .gradleProperty("pitThreads")
+            .map { it.toInt() }
+            .orElse(Runtime.getRuntime().availableProcessors())
+    )
     mutationThreshold.set(providers.gradleProperty("mutationThreshold").map { it.toInt() }.orElse(0))
     testStrengthThreshold.set(providers.gradleProperty("testStrengthThreshold").map { it.toInt() }.orElse(0))
 }
