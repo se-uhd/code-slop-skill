@@ -28,4 +28,11 @@ class ProseInAssertionTest {
 
         assertThat(Detection(root).lines(ProseInAssertion(), "src/test/kotlin/CartTest.kt", text)).isEmpty()
     }
+
+    @Test
+    fun `takes a text that a comparison holds left of an operand in parentheses`() {
+        val text = "fun total() {\n    if (\"the price of the cart in euro\" == (label)) fail()\n}\n"
+
+        assertThat(Detection(root).lines(ProseInAssertion(), "src/test/kotlin/CartTest.kt", text)).containsExactly(2)
+    }
 }
