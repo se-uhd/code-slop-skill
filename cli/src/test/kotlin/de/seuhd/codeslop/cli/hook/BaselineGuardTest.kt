@@ -19,8 +19,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The guard of the baseline in the hooks (ADR 012): the ways in which a turn can raise, move, or delete the baseline,
- * by an edit tool, by the shell, or by a commit, and the changes that it may make.
+ * The guard of the baseline in the hooks (ADR 012): the ways in which a turn can raise the baseline or move it to
+ * another path, by an edit tool, by the shell, or by a commit, and the changes that it may make, such as a deletion.
  */
 class BaselineGuardTest {
     @TempDir
@@ -180,19 +180,31 @@ class BaselineGuardTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `blocks the end of a turn that deleted the baseline through the shell`(client: String) {
+    fun `lets a turn end that deleted the baseline through the shell, which makes the scan stricter`(client: String) {
         start(client)
         shell("git rm -q $baseline")
 
         val output = stop(client)
 
+        assertThat(output["decision"]).isNull()
+        assertThat(output.values.joinToString()).doesNotContain("[A2]")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `blocks the end of a turn that deleted the baseline and named another path through the shell`(client: String) {
+        start(client)
+        shell("mkdir -p ci && git mv $baseline $moved && printf '[tests]\\nbaseline = \"$moved\"\\n' > code-slop.toml")
+
+        val output = stop(client)
+
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("$baseline: [A2]")
+        assertThat(output["reason"] as String).contains("$baseline: [A2]", moved)
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = ["post-tool-use-apply-patch-delete|", "post-tool-use-apply-patch-move|b.tsv"])
-    fun `fails a patch of Codex that deletes or moves the baseline`(
+    fun `passes a patch of Codex that deletes the baseline or moves it away from the path of the configuration`(
         event: String,
         target: String?
     ) {
@@ -206,8 +218,8 @@ class BaselineGuardTest {
         val output =
             dispatcher.handle(Events.parse("codex", event, repository.root, baseline, target = target.orEmpty()))
 
-        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("$baseline: [A2]")
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(output.stderr).doesNotContain("[A2]")
     }
 
     @ParameterizedTest

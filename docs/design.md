@@ -311,12 +311,12 @@ Bash before 4.1, which ignores such a failed check.
   lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
-  new entry, another path, and a deleted baseline are A2 errors. After an edit tool changes the baseline or a
-  configuration file, or after a patch deletes or moves one, it compares with HEAD, and after a commit with HEAD^. At
-  the end of every turn, it compares with the baseline that the session record holds from `UserPromptSubmit`, or with
-  HEAD without a record, so that a raise through the shell or a commit in the turn blocks the end of the turn. The
-  message says that the baseline only falls, how to restore it, and the escape hatch in the form of
-  `[escape-hatch] after`.
+  new entry, and another path are A2 errors. A deleted baseline passes, because the scan then reports every error. After
+  an edit tool changes the baseline or a configuration file, or after a patch deletes or moves one, it compares with
+  HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the session record
+  holds from `UserPromptSubmit`, or with HEAD without a record, so that a raise through the shell or a commit in the
+  turn blocks the end of the turn. The message says that the baseline only falls, how to restore it, and the escape
+  hatch in the form of `[escape-hatch] after`.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
   in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration

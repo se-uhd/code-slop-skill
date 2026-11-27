@@ -20,9 +20,9 @@ Accepted
 The baseline of the test scanner may only fall (ADR 005), and CI runs `scan-tests --check-baseline-against` against
 the base of a pull request. The hooks compared the baseline with HEAD after an edit and at the end of a turn. A turn
 got past that comparison when it committed the raise without a commit check that saw it, such as through an alias or
-in the first of two commits of one command, when it moved the baseline to another path in `code-slop.toml`, when it
-deleted the baseline, and when it committed a configuration that turns the hook off together with the raise. The
-comparison also ignored renames, so it blocked a renamed test whose entry moved with it, which CI accepts.
+in the first of two commits of one command, when it moved the baseline to another path in `code-slop.toml`, and when
+it committed a configuration that turns the hook off together with the raise. The comparison also ignored renames, so
+it blocked a renamed test whose entry moved with it, which CI accepts.
 
 ## Considered Options
 
@@ -39,9 +39,11 @@ between two turns never blocks the agent.
   renames since the commit of the earlier one. The earlier baseline is at the path that its configuration names, and
   the baseline of the working tree at the path that the configuration of the working tree names, which CI reads after
   a commit.
-* A higher count, a new entry, another path of the baseline, and a deleted baseline are A2 violations, each with the
-  path and the rule of the entry. A lower count and a removed entry pass. The hook cannot tell a move or a deletion by
-  the user from a step around the baseline guard, so it blocks both, and the user decides.
+* A higher count, a new entry, and another path of the baseline are A2 violations, each with the path and the rule of
+  the entry. A lower count, a removed entry, and a deleted baseline pass: without a baseline, the scan reports every
+  error, so a deletion only makes it stricter. A move of the file without a new path in the configuration is such a
+  deletion. The hook cannot tell a new path by the user from a step around the baseline guard, so it blocks it, and
+  the user decides.
 * After an edit tool changes the baseline or a configuration file, or a patch of Codex deletes or moves one, the hook
   compares with HEAD and exits with 2. After a commit, it compares with HEAD^. The launcher passes these events.
 * At the end of a turn, the Stop hook compares with the baseline that the session record holds from the start of the

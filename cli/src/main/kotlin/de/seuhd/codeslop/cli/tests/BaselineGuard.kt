@@ -9,8 +9,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A2 for the baseline of the worktree [root] in the hooks (ADR 012): a count above an earlier [State], a new entry, a
- * moved baseline, or a deleted one, by the comparison of `scan-tests --check-baseline-against`. [config] is the
+ * A2 for the baseline of the worktree [root] in the hooks (ADR 012): a count above an earlier [State], a new entry, or
+ * a baseline at another path, by the comparison of `scan-tests --check-baseline-against`. [config] is the
  * configuration that the hook reads, and the baseline of the working tree is at the path of its own configuration.
  */
 class BaselineGuard(
@@ -70,23 +70,18 @@ class BaselineGuard(
         val before = base ?: State(null, current.path, null)
         val renames = before.commit?.let { Renames.since(root, it) }.orEmpty()
         val raises = Baseline.parse(current.text.orEmpty()).raisesOver(Baseline.parse(before.text.orEmpty()), renames)
+        // ADR-012 a deleted baseline allows nothing, which only makes the scan stricter, so it passes
         val violations =
             listOfNotNull(
                 Violation(before.path, null, "[$RULE] The change moves the baseline to ${current.path}.")
-                    .takeIf { current.path != before.path },
-                Violation(
-                    before.path,
-                    null,
-                    "[$RULE] The change deletes the baseline, which allows " +
-                        "${Baseline.parse(before.text.orEmpty()).counts.values.sum()} errors at $label."
-                ).takeIf { before.text != null && current.text == null }
+                    .takeIf { current.path != before.path }
             ) +
-                raises.map { (key, count, allowed) ->
+                raises.map { raise ->
                     Violation(
                         current.path,
                         null,
-                        "[$RULE] The baseline allows $count of ${key.rule} in ${key.path}, " +
-                            "${count - allowed} more than at $label."
+                        "[$RULE] The baseline allows ${raise.count} of ${raise.key.rule} in ${raise.key.path}, " +
+                            "${raise.count - raise.allowed} more than at $label."
                     )
                 }
         val notes = if (violations.isEmpty()) emptyList() else advice(before, current, label, raises)
