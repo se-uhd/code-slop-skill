@@ -99,19 +99,17 @@ internal object GoFunctions {
         body: IntRange
     ): Boolean {
         val tokens = file.tokens
-        var index = body.first
-        var logs = false
-        var other = false
-        while (!other && index <= body.last) {
-            val chain = if (tokens.isSymbol(index, ";")) null else Chain.at(tokens, index)
-            val last = chain?.links?.last()
-            val logged = last != null && last.name in LOGS && last.called && chain.links.size <= 2
-            other = !tokens.isSymbol(index, ";") && !logged
-            logs = logs || logged
-            index = (chain?.end ?: index) + 1
-        }
-        return logs && !other
+        val statements =
+            generateSequence(body.first) { index -> (Chain.at(tokens, index)?.end ?: index) + 1 }
+                .takeWhile { it <= body.last }
+                .filterNot { tokens.isSymbol(it, ";") }
+                .map { Chain.at(tokens, it) }
+                .toList()
+        return statements.isNotEmpty() && statements.all { it != null && logs(it) }
     }
+
+    private fun logs(chain: Chain): Boolean =
+        chain.links.last().let { it.name in LOGS && it.called } && chain.links.size <= 2
 
     /** Whether [call] logs or prints. */
     fun logs(call: Call): Boolean = call.simpleName in LOGS && call.chain.links.size <= 2
@@ -200,10 +198,7 @@ class GoLogInsteadOfFailure : Detector {
         while (index != null) {
             val body = tokens.forward(index + 1).firstOrNull { opensBody(tokens, it) }?.let { tokens.pair(it) }
             bodies += body?.let { tokens.inside(it.first) }
-            index =
-                body?.last?.takeIf { tokens.isWord(it + 1, "else") }?.let { close ->
-                    if (tokens.isWord(close + 2, "if")) close + 2 else close + 1
-                }
+            index = body?.last?.plus(1)?.takeIf { tokens.isWord(it, "else") }
         }
         return bodies
     }

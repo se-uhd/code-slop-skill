@@ -42,7 +42,7 @@ class Junit5TestReturnsValue : Detector {
         val close = parameters.last
         val end =
             if (tokens.isSymbol(close + 1, ":")) {
-                tokens.firstAfter(close + 1) { tokens.isSymbol(it, "=") || tokens.isSymbol(it, "{") } ?: tokens.size
+                tokens.firstAfter(close) { tokens.isSymbol(it, "=") || tokens.isSymbol(it, "{") } ?: tokens.size
             } else {
                 close + 1
             }
@@ -81,7 +81,7 @@ class Junit5DisabledWithoutReason : Detector {
             .annotations(file)
             .filter { it.of(setOf("Disabled", "Ignore"), "org.junit.") }
             .filter { annotation ->
-                WORD.findAll(Kotlin.reason(file.tokens, annotation.arguments).orEmpty()).count() <
+                WORD.findAll(annotation.arguments?.let { Kotlin.reason(file.tokens, it) }.orEmpty()).count() <
                     MIN_WORDS
             }.map { Hit(file.tokens.line(it.at), MESSAGE) }
 

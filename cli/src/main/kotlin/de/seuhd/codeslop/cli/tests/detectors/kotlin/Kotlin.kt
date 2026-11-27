@@ -89,9 +89,8 @@ internal object Kotlin {
     /** The string literal of the argument at [open], positional or named `value`, or null when it has none. */
     fun reason(
         tokens: Tokens,
-        open: Int?
+        open: Int
     ): String? {
-        if (open == null) return null
         val arguments = tokens.arguments(open)
         val value =
             arguments
