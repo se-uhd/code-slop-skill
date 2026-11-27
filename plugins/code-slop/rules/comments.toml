@@ -1,0 +1,204 @@
+# The general catalog of comment rules. A comment that the code, a test, a type, or a check could state instead goes
+# stale without a failing build, and agents write such comments in quantity. The rules keep the comments that carry
+# what the code cannot: the contract of an interface, the reason of a decision, and a constraint from outside.
+# The profiles in profiles/<language>/comments/ say how each rule shows in a language and which tool checks it.
+# Apply every rule as a diagnostic: read the code around a comment before a finding, and keep a comment that states
+# what the code cannot.
+
+[[rule]]
+id = "CM1"
+title = "A comment outside a doc comment points to a decision, a document, or an external constraint"
+detection = "deterministic"
+principle = """
+A comment that is not a doc comment is a pointer: it names a decision record and the part of it that applies, a \
+section of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its \
+content moves into a name, a type, a test, a check, or a decision record.\
+"""
+rationale = """
+A comment that explains what the code does repeats the code and goes stale when the code changes, because no build \
+fails on it. A rule in a comment does not stop the next change from breaking it, while a type, a test, or a check \
+does. A pointer stays short, and a check can verify that its target exists.\
+"""
+fix = """
+Delete a comment that restates the code. Turn a rule into a type, a test, or a check. Move a reason into a decision \
+record and point to it with its number and the part that applies, or name the external constraint with a link and \
+the reason that the code cannot change it.\
+"""
+escape = """
+A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists \
+the directive prefixes of its language.\
+"""
+references = [
+  "coffee-kitty, doc/adr/013-limits-for-text.md and doc/adr/023-static-analysis-in-the-build.md",
+  "mattermost-plugins, doc/adr/001-comments-in-the-go-code.md",
+  "pi-mail, ADR-024",
+]
+
+[[rule]]
+id = "CM2"
+title = "A pointer has at most three lines"
+detection = "deterministic"
+principle = """
+A pointer to a decision or an external constraint is at most three lines long. A longer explanation belongs in the \
+record that the pointer names.\
+"""
+rationale = """
+Three lines hold a link and a reason. More lines turn the pointer back into an explanation, which CM1 moves out of \
+the code.\
+"""
+fix = "Move the explanation into the decision record or the document, and keep the pointer and its reason."
+escape = "None."
+references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
+
+[[rule]]
+id = "CM3"
+title = "A doc comment is short"
+detection = "deterministic"
+principle = """
+A doc comment states the contract of a declaration in a few lines: at most six lines of description on a type and \
+three on a member in the default limits, and one line for each tag. A repository sets its own limits from the \
+distribution of its doc comments.\
+"""
+rationale = """
+A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that \
+belongs in a decision record. The limits of the consumer repositories came from the median and the 90th percentile \
+of their doc comments.\
+"""
+fix = """
+Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that \
+wraps, or shorten its text.\
+"""
+escape = "A repository raises the limit for a kind of declaration in its configuration, with the measurement."
+references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
+
+[[rule]]
+id = "CM4"
+title = "A private declaration has no doc comment"
+detection = "deterministic"
+principle = "Only a contract has a doc comment, and a private declaration is not a contract."
+rationale = """
+A doc comment on a private declaration documents an implementation detail, which the next change of the same file \
+can break without a reader of the contract noticing.\
+"""
+fix = "Delete the doc comment, and move a reason into a decision record with a pointer."
+escape = "None."
+references = ["coffee-kitty, doc/adr/023-static-analysis-in-the-build.md"]
+
+[[rule]]
+id = "CM5"
+title = "A contract has a doc comment"
+detection = "deterministic"
+principle = """
+The declarations that other modules implement or configure have a doc comment: the interfaces of the ports of a \
+hexagonal architecture, their functions, and the classes that bind configuration properties.\
+"""
+rationale = """
+An implementer of a port or an operator who sets a property reads the contract without the code behind it. The \
+names alone do not state preconditions, units, or the meaning of an empty result.\
+"""
+fix = "Write the contract: what the function promises, what it expects, and what it returns or throws."
+escape = "An override inherits the doc comment of the declaration that it overrides."
+references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
+
+[[rule]]
+id = "CM6"
+title = "A documented public function documents each parameter"
+detection = "deterministic"
+principle = """
+When a public function has a doc comment, the comment names each parameter with its tag. A tag for a property does \
+not count.\
+"""
+rationale = """
+A doc comment that names some parameters suggests that the others need no explanation, and a renamed parameter \
+leaves a tag behind that names nothing.\
+"""
+fix = "Add the tag for the parameter, or delete the doc comment when the function is not a contract."
+escape = "A local function, an override, and a function without a doc comment are outside the rule."
+references = ["coffee-kitty, detekt-rules UndocumentedFunctionParameter"]
+
+[[rule]]
+id = "CM7"
+title = "The texts of the generated API documentation are short"
+detection = "deterministic"
+principle = """
+A summary of an operation or a schema is one sentence of at most 60 characters, a description at most 120, and the \
+description of an operation or of the whole API at most 360.\
+"""
+rationale = """
+The generated documentation shows these texts in lists and tooltips. A long text there repeats the schema or the \
+responses, which the documentation already shows.\
+"""
+fix = "State one point, and leave the details to the schema, the responses, or the doc comment of the code."
+escape = "A repository sets other limits in its configuration."
+references = ["coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-texts.md"]
+
+[[rule]]
+id = "CM8"
+title = "A comment has no filler phrase and no inflated word"
+detection = "deterministic"
+principle = """
+A comment states its point without a lead-in such as "note that" or "it is worth noting", without praise such as \
+"powerful" or "seamless", and with the plain word instead of an inflated one, such as use instead of utilize.\
+"""
+rationale = """
+These phrases add words and no information, and they mark text that an agent wrote without review. The list follows \
+the general layer of the writing rules of ai-slop.\
+"""
+fix = "Delete the lead-in or the praise, and write the plain word."
+escape = "A quotation, an identifier, and a string that the code shows keep their words."
+references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md"]
+
+[[rule]]
+id = "CM9"
+title = "A comment uses the typed form of dashes, arrows, and quotes"
+detection = "deterministic"
+principle = """
+A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, \
+because these are the characters that a keyboard types.\
+"""
+rationale = "Typographic characters in source code come from a generator, not from a person who typed the comment."
+fix = "Replace the character with its typed form, or restructure the sentence instead of a dash."
+escape = "A test of the characters themselves keeps them in a string, not in a comment."
+references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md (G.em-dash-glyphs)"]
+
+[[rule]]
+id = "CM10"
+title = "A comment marks no unfinished work"
+detection = "deterministic"
+principle = """
+A comment does not mark work for later, such as a to-do marker, a workaround, or a temporary fix. The work happens in \
+the change or goes into an issue.\
+"""
+rationale = "A marker of unfinished work outlives the change that wrote it, because nothing fails until someone reads it."
+fix = "Do the work in this change, or open an issue and delete the marker."
+escape = "None."
+references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
+
+[[rule]]
+id = "CM11"
+title = "A comment does not narrate the code"
+detection = "judgment"
+principle = """
+A comment does not restate the next statement, the steps of a function, or the parts of a test, such as a label \
+for each phase of a test with nothing more.\
+"""
+rationale = """
+Narration doubles the text that a reader scans and goes stale with the code. It is the most common comment that an \
+agent writes.\
+"""
+fix = "Delete the comment. When the code is unclear, rename or extract a function instead."
+escape = "None. A review judges each case, because a lexer cannot tell narration from a reason."
+references = ["code-slop, rules/tests.toml (A3)"]
+
+[[rule]]
+id = "CM12"
+title = "A comment names its target instead of a position"
+detection = "deterministic"
+principle = """
+A comment refers to a symbol, a file, or a section by name, not by a position such as "above", "below", or "as \
+mentioned earlier".\
+"""
+rationale = "A position goes stale when the code moves, and a name can be searched."
+fix = "Name the symbol, the file, or the section."
+escape = "None."
+references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]

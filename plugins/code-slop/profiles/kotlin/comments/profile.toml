@@ -1,0 +1,72 @@
+# How the comment rules show in Kotlin. The detekt rules of code-slop-detekt check them in the build (ADR 003), so
+# check-comments leaves Kotlin out unless a repository adds it to [comments] languages.
+title = "Comments in Kotlin"
+kind = "comments"
+doc-markers = ["/**"]
+directives = ['^//\s*(noinspection|language=|ktlint-disable|ktlint-enable)']
+
+[[rule]]
+id = "CM1"
+tool = "detekt: code-slop-comments LineComment"
+bad = "// Sets the limit of the checks.\nval limit = 70"
+good = "// ADR-010 the limit of the checks\nval limit = 70"
+
+[[rule]]
+id = "CM2"
+tool = "detekt: code-slop-comments LineComment"
+bad = "// External: https://example.org/issue The library fails\n// for an empty list, which the caller\n// cannot rule out, so the code\n// checks it first."
+good = "// External: https://example.org/issue The library fails\n// for an empty list, which the caller cannot rule out."
+
+[[rule]]
+id = "CM3"
+tool = "detekt: code-slop-comments KDocLength"
+bad = "/**\n * Adds.\n *\n * @param x the value,\n *   which is positive\n */\nfun f(x: Int) = x"
+good = "/**\n * Adds.\n *\n * @param x the positive value\n */\nfun f(x: Int) = x"
+
+[[rule]]
+id = "CM4"
+tool = "detekt: code-slop-comments PrivateKDoc"
+bad = "/** Negates. */\nprivate fun negate(x: Int) = -x"
+good = "private fun negate(x: Int) = -x"
+
+[[rule]]
+id = "CM5"
+tool = "detekt: code-slop-comments UndocumentedContract"
+bad = "package app.ports\n\ninterface UserPort {\n    fun find(id: Long): User?\n}"
+good = "package app.ports\n\n/** Finds the users. */\ninterface UserPort {\n    /** Returns the user with [id], or null. */\n    fun find(id: Long): User?\n}"
+
+[[rule]]
+id = "CM6"
+tool = "detekt: code-slop-comments UndocumentedFunctionParameter"
+bad = "/**\n * Adds.\n *\n * @param a the first number\n */\nfun add(a: Int, b: Int) = a + b"
+good = "/**\n * Adds.\n *\n * @param a the first number\n * @param b the second number\n */\nfun add(a: Int, b: Int) = a + b"
+
+[[rule]]
+id = "CM7"
+tool = "detekt: code-slop-comments OpenApiTextLength"
+bad = "@Operation(summary = \"Reads the count. It returns the number of coffees of the user.\")"
+good = "@Operation(summary = \"Reads the coffee count of a user\")"
+
+[[rule]]
+id = "CM8"
+tool = "detekt: ForbiddenComment with the list of coffee-kitty's config/detekt/detekt.yml"
+bad = "// Note that this leverages the cache."
+good = "// ADR-012 the cache holds the prices"
+
+[[rule]]
+id = "CM9"
+tool = "detekt: ForbiddenComment"
+bad = "// ADR-012 the cache — not the database — holds the prices"
+good = "// ADR-012 the cache, not the database, holds the prices"
+
+[[rule]]
+id = "CM10"
+tool = "detekt: ForbiddenComment"
+bad = "// TODO: remove the retry"
+good = "val retries = 0"
+
+[[rule]]
+id = "CM12"
+tool = "detekt: ForbiddenComment"
+bad = "// ADR-012 see above for the limit"
+good = "// ADR-012 the limit of MAX_PRICE"

@@ -1,0 +1,12 @@
+# How the comment rules show in Python. A docstring is a string, not a comment, so the lexer leaves it out, and the
+# rules on doc comments do not apply to it.
+title = "Comments in Python"
+kind = "comments"
+doc-markers = []
+directives = ['^#\s?(noqa|type:|pragma|-\*- coding)', '^#!']
+
+[[rule]]
+id = "CM1"
+tool = "check-comments"
+bad = "# Read the file.\ntext = open(path).read()"
+good = "# ADR-002 the export is UTF-8\ntext = open(path).read()"

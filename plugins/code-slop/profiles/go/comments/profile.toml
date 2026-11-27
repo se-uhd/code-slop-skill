@@ -1,0 +1,38 @@
+# How the comment rules show in Go. A doc comment is the comment group directly before a declaration outside a
+# function body, as go/ast attaches it; check-comments finds it by these patterns.
+title = "Comments in Go"
+kind = "comments"
+doc-markers = []
+doc-lead = '^\s*(func|type|var|const|import)\b|^\s+[A-Za-z_][A-Za-z0-9_]*(\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*(\s+[^:\s]|\s*=[^=]|\s*$)'
+package-lead = '^package\b'
+bodies = '\bfunc\b[^{\n]*\{'
+# A comment after a field or a spec outside a function body documents it, except after an import path.
+trailing-doc = true
+trailing-doc-except = '^\s*(import\s+)?([A-Za-z_.][A-Za-z0-9_]*\s+)?"'
+directives = ['^//(go:|lint:|nolint|line |export |extern |\+build)']
+
+[[rule]]
+id = "CM1"
+tool = "check-comments"
+bad = "func f() {\n\t// Retry once.\n\tg()\n}"
+good = "func f() {\n\t// ADR-007 one retry for a lost connection\n\tg()\n}"
+
+[[rule]]
+id = "CM3"
+tool = "check-comments"
+bad = "// F does a.\n// It also does b.\n// And c.\n// And d.\n// And e.\nfunc F() {}"
+good = "// F does a, b, and c.\nfunc F() {}"
+
+[[rule]]
+id = "CM10"
+tool = "golangci-lint: godox"
+bad = "// TODO: remove the retry"
+good = "retries := 0"
+
+[[not-applicable]]
+id = "CM4"
+reason = "An unexported declaration is the private declaration of Go, and its doc comment is the convention of gofmt and godoc."
+
+[[not-applicable]]
+id = "CM7"
+reason = "No framework of the consumer repositories generates API documentation from Go annotations."

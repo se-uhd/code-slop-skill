@@ -26,7 +26,9 @@ sealed interface Syntax {
         val lineComments: List<String>,
         val blockComment: Pair<String, String>?,
         val nestedBlockComments: Boolean,
-        val strings: List<StringForm>
+        val strings: List<StringForm>,
+        /** Whether a `/` where an expression starts opens a regular expression literal, as in JavaScript. */
+        val regexLiterals: Boolean = false
     ) : Syntax
 
     data object Shell : Syntax

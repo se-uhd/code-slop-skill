@@ -50,6 +50,22 @@ private abstract class BaseLexer(
         blank(start until end)
     }
 
+    /** The last character before [pos] that is neither blank nor in a comment, or null at the start. */
+    fun previousCode(): Char? {
+        var i = pos - 1
+        while (i >= 0 && out[i].isWhitespace()) i--
+        return if (i >= 0) out[i] else null
+    }
+
+    /** The word that ends right before [pos], ignoring blanks, such as `return`. */
+    fun previousWord(): String {
+        var end = pos
+        while (end > 0 && out[end - 1].isWhitespace()) end--
+        var start = end
+        while (start > 0 && out[start - 1].isLetter()) start--
+        return out.substring(start, end)
+    }
+
     fun lineEnd(from: Int): Int = text.indexOf('\n', from).let { if (it < 0) text.length else it }
 
     fun closingQuote(
@@ -83,14 +99,42 @@ private class CLexer(
             val form = syntax.strings.firstOrNull { text.startsWith(it.open, pos) }
             val block = syntax.blockComment
             when {
-                syntax.lineComments.any { text.startsWith(it, pos) } -> lineComment()
                 block != null && text.startsWith(block.first, pos) -> blockComment(block)
+                syntax.lineComments.any { text.startsWith(it, pos) } -> lineComment()
+                syntax.regexLiterals && text[pos] == '/' && regexStarts() -> regexLiteral()
                 form != null -> quoted(form)
                 else -> pos++
             }
         }
         return result()
     }
+
+    /** Whether a `/` at [pos] opens a regular expression: after an operator, a bracket, or a keyword. */
+    private fun regexStarts(): Boolean {
+        val previous = previousCode()
+        return previous == null || previous in REGEX_AFTER || previousWord() in REGEX_KEYWORDS
+    }
+
+    private fun regexLiteral() {
+        val start = pos + 1
+        var i = start
+        var inClass = false
+        while (i < text.length && !closesRegex(text[i], inClass)) {
+            when (text[i]) {
+                '\\' -> i++
+                '[' -> inClass = true
+                ']' -> inClass = false
+            }
+            i++
+        }
+        string(start, minOf(i, text.length))
+        pos = minOf(i + 1, text.length)
+    }
+
+    private fun closesRegex(
+        c: Char,
+        inClass: Boolean
+    ): Boolean = c == '\n' || (c == '/' && !inClass)
 
     private fun lineComment() {
         val end = lineEnd(pos)
@@ -117,6 +161,10 @@ private class CLexer(
         comment(start, pos)
     }
 }
+
+private const val REGEX_AFTER = "(,=:[!&|?{};+-*%<>~^"
+private val REGEX_KEYWORDS =
+    setOf("return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await")
 
 private class ShellLexer(
     text: String

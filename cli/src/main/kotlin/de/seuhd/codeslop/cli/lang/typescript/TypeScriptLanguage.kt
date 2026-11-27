@@ -14,6 +14,7 @@ class TypeScriptLanguage : LanguageAdapter {
             lineComments = listOf("//"),
             blockComment = "/*" to "*/",
             nestedBlockComments = false,
-            strings = listOf(StringForm("`", multiLine = true), StringForm("\""), StringForm("'"))
+            strings = listOf(StringForm("`", multiLine = true), StringForm("\""), StringForm("'")),
+            regexLiterals = true
         )
 }

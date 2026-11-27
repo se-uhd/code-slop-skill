@@ -1,0 +1,14 @@
+# How the comment rules show in shell scripts. A doc comment is the comment block after the shebang or directly above
+# a function.
+title = "Comments in shell scripts"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-lead = '^\s*(function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
+directives = ['^#\s?shellcheck ', '^#!']
+
+[[rule]]
+id = "CM1"
+tool = "check-comments"
+bad = "# Loop over the files.\nfor f in *; do :; done"
+good = "# ADR-003 every file, also the hidden ones\nfor f in *; do :; done"

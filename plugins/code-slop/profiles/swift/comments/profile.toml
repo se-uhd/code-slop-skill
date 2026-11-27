@@ -1,0 +1,17 @@
+# How the comment rules show in Swift. A doc comment starts with /** or ///.
+title = "Comments in Swift"
+kind = "comments"
+doc-markers = ["/**", "///"]
+directives = ['^//\s?(swiftlint:|MARK: )']
+
+[[rule]]
+id = "CM1"
+tool = "check-comments"
+bad = "// Wait for the window.\nwait()"
+good = "// External: https://example.org/issue The window opens late.\nwait()"
+
+[[rule]]
+id = "CM10"
+tool = "SwiftLint: todo"
+bad = "// TODO: remove the wait"
+good = "wait()"

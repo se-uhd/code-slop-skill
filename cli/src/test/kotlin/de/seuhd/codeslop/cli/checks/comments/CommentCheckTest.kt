@@ -1,0 +1,134 @@
+package de.seuhd.codeslop.cli.checks.comments
+
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.CommentCheck
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+class CommentCheckTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    private fun check(
+        files: Map<String, String>,
+        toml: String
+    ): List<String> {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("docs/adr/001-a-decision.md", "# A decision\n\n## Context\n")
+        repository.write("doc/adr/001-a-decision.md", "# A decision\n")
+        files.forEach { (path, text) -> repository.write(path, text) }
+        val result =
+            CommentCheck().check(
+                CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
+            )
+        return result.violations.map {
+            "${it.path}:${it.line} ${it.message.substringAfterLast(
+                '('
+            ).removeSuffix(").")}"
+        }
+    }
+
+    @Test
+    fun `a one-line pointer to an existing target passes, and any other comment fails`() {
+        val code =
+            """
+            // ADR-001 the closing line stays
+            // docs/adr/001-a-decision.md#context
+            const a = 1;
+
+            // External: https://example.org/x The client cuts the line.
+            const b = /^\/\//.test(s); // A plain comment.
+            // ADR-099 a missing record
+            // docs/adr/001-a-decision.md#missing
+            // A comment
+            // of two lines.
+            """.trimIndent()
+
+        val violations = check(mapOf("src/a.ts" to code), PI_MAIL)
+
+        assertThat(violations).containsExactly("src/a.ts:1 CM2", "src/a.ts:6 CM1", "src/a.ts:7 CM1")
+    }
+
+    @Test
+    fun `a directive exempts its group, and a long doc comment fails`() {
+        val code =
+            """
+            // eslint-disable-next-line no-console
+            // because the user reads the output
+            console.log(x);
+
+            /**
+             * One.
+             * Two.
+             * Three.
+             * Four.
+             * Five.
+             * Six.
+             */
+            export function f() {}
+            """.trimIndent()
+
+        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 CM3")
+    }
+
+    @Test
+    fun `in Go, a lead comment documents a declaration, and a comment in a function body is a pointer`() {
+        val code =
+            """
+            // Package p does one thing.
+            package p
+
+            // F does a.
+            // It also does b.
+            // And c.
+            // And d.
+            // And e.
+            func F() {
+            	// Retry once.
+            	g() // ADR-001 one retry
+            }
+
+            type T struct {
+            	Name string // the name of the user
+            }
+            """.trimIndent()
+
+        assertThat(check(mapOf("p/p.go" to code), MATTERMOST)).containsExactly("p/p.go:4 CM3", "p/p.go:10 CM1")
+    }
+
+    @Test
+    fun `the header of a shell script is its doc comment, and a language outside the configuration is left out`() {
+        val script = "#!/usr/bin/env bash\n# Checks the files.\n# Second line.\nset -e\n# A plain comment.\ntrue\n"
+        val violations =
+            check(
+                mapOf("bin/check" to script, "src/c.py" to "# A plain comment.\nx = 1\n"),
+                "[comments]\nlanguages = [\"shell\"]\n"
+            )
+
+        assertThat(violations).containsExactly("bin/check:5 CM1")
+    }
+
+    @Test
+    fun `the anchors of the headings follow the slugs of GitHub`() {
+        val slugs =
+            CommentRules.slugs(
+                "# Mail: paste\n## Mail: paste\n```\n# not a heading\n```\n## `code` and *emph*\n"
+            )
+
+        assertThat(slugs).containsExactlyInAnyOrder("mail-paste", "mail-paste-1", "code-and-emph")
+    }
+
+    private companion object {
+        const val PI_MAIL =
+            "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
+                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\ndirective-exempts-group = true\n"
+        const val MATTERMOST =
+            "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\ncount-blank-doc-lines = true\n"
+    }
+}

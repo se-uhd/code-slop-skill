@@ -3,6 +3,8 @@ package de.seuhd.codeslop.cli.checks.markdown
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
+// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+
 /** The cases of `TextChecksTest` of coffee-kitty and campus-coffee-consumption for the changelog and the ADRs. */
 class StructureTest {
     private fun changelog(

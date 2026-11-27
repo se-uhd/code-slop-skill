@@ -19,7 +19,7 @@ import kotlin.io.path.name
  * Reports each comment that is not a KDoc, unless it is `// ADR-NNN <text>` with the number of an ADR of the folder
  * `adrDirectory`, which points to a decision, or `// External: <link> <reason>` of at most three lines, for a
  * constraint of a library or platform that the code cannot change. Comments on consecutive lines count as one comment
- * (rules CM1 and CM2).
+ * (rules CM1 and CM2). A group that holds the escape hatch `code-slop: allow` of the test scanner passes.
  */
 class LineComment(
     config: Config
@@ -44,6 +44,7 @@ class LineComment(
             val numbers = pointedAdrs(group)
             val message =
                 when {
+                    group.any { SCANNER_DIRECTIVE.containsMatchIn(it.text) } -> null
                     numbers != null -> numbers.firstOrNull { it !in adrs }?.let { unknown(it, adrDirectory) }
                     external(group) -> null
                     else -> FORMAT
@@ -98,6 +99,7 @@ class LineComment(
         val POINTER = Regex("""ADR-\d{3} (.+)""")
         val ADR_FILE = Regex("""\d{3}-.+\.md""")
         val EXTERNAL = Regex("""External: https?://\S+ \S.*""")
+        val SCANNER_DIRECTIVE = Regex("""code-slop: (allow|allow-file|follows)\b""")
         const val FORMAT =
             "Delete the comment. Encode a rule as a type, a test, or a check, and record a decision in an ADR with " +
                 "'// ADR-NNN <text>'. For a constraint of a library or platform, write '// External: <link> <reason>'."

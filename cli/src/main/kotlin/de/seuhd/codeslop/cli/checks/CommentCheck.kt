@@ -1,12 +1,102 @@
 package de.seuhd.codeslop.cli.checks
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
+import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
+import de.seuhd.codeslop.cli.checks.comments.CommentRules
+import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.Glob
+import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readText
 
-/** Checks the comments of each code file. The branch `checkers` replaces this placeholder, which reports nothing. */
+/**
+ * Checks the comments of each code file in a language of `[comments] languages` against the rules CM1 to CM3, with the
+ * comment conventions of the profile `profiles/<language>/comments`. Without files, it checks every file that Git
+ * tracks or would track.
+ */
 class CommentCheck : Check {
     override val name = "check-comments"
 
-    override fun check(request: CheckRequest): CheckResult = CheckResult()
+    override fun check(request: CheckRequest): CheckResult {
+        val policy = CommentPolicy.from(request.config.table("comments"))
+        val rules = CommentRules(request.root, policy)
+        val excluded = policy.exclude.map(::Glob)
+        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty()
+        val paths =
+            if (requested.isEmpty()) {
+                Git
+                    .run(request.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+                    ?.split('\u0000')
+                    ?.filter { it.isNotEmpty() && excluded.none { glob -> glob.matches(it) } }
+                    .orEmpty()
+            } else {
+                requested.map { relative(request.root, it) }
+            }
+        val violations =
+            paths.sorted().flatMap { path ->
+                val file = request.root.resolve(path)
+                val language = if (file.isRegularFile()) language(path, file, policy) else null
+                if (language == null) emptyList() else check(SourceFile(path, language, file.readText()), rules)
+            }
+        return CheckResult(violations)
+    }
+
+    private fun check(
+        file: SourceFile,
+        rules: CommentRules
+    ): List<Violation> =
+        CommentExtractor(syntax(file.language.id)).groups(file).mapNotNull { group ->
+            rules.check(group)?.let { Violation(file.path, group.line, it) }
+        }
+
+    private fun language(
+        path: String,
+        file: Path,
+        policy: CommentPolicy
+    ): LanguageAdapter? {
+        val byExtension = Languages.of(path)
+        val language =
+            when {
+                byExtension != null -> byExtension
+                path.substringAfterLast('/').contains('.') -> null
+                else -> shebang(file.toFile().useLines { it.firstOrNull() }.orEmpty())
+            }
+        return language?.takeIf { it.id in policy.languages }
+    }
+
+    private fun shebang(line: String): LanguageAdapter? =
+        when {
+            !line.startsWith("#!") -> null
+            PYTHON.containsMatchIn(line) -> Languages.byId("python")
+            SHELL.containsMatchIn(line) -> Languages.byId("shell")
+            else -> null
+        }
+
+    private fun syntax(language: String): CommentSyntax =
+        Profile.bundled
+            .firstOrNull { it.id == "$language/comments" }
+            ?.config
+            ?.let(CommentSyntax::from)
+            ?: CommentSyntax.NONE
+
+    private fun relative(
+        root: Path,
+        path: Path
+    ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
+
+    private companion object {
+        val PYTHON = Regex("""\bpython""")
+        val SHELL = Regex("""\b(sh|bash|zsh)\b""")
+    }
 }

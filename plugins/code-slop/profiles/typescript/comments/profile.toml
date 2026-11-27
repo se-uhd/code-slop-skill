@@ -1,0 +1,23 @@
+# How the comment rules show in TypeScript and JavaScript. A doc comment starts with /** and is not /**/.
+title = "Comments in TypeScript and JavaScript"
+kind = "comments"
+doc-markers = ["/**"]
+directives = ['^/[/*]+\s?(@ts-|<reference |eslint-|prettier-|#region|#endregion)', '^///\s?<reference ']
+
+[[rule]]
+id = "CM1"
+tool = "check-comments"
+bad = "// Keep the closing line.\nlines.push(closing);"
+good = "// ADR-009 the closing line stays\nlines.push(closing);"
+
+[[rule]]
+id = "CM3"
+tool = "check-comments"
+bad = "/**\n * Sends.\n * It sends.\n * It sends again.\n * It retries.\n * It logs.\n * It returns.\n */"
+good = "/** Sends the mail and returns its id. */"
+
+[[rule]]
+id = "CM10"
+tool = "ESLint: no-warning-comments"
+bad = "// TODO: remove the retry"
+good = "const retries = 0;"

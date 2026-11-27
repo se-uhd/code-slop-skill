@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
+// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
 class MarkdownCheckTest {
     @TempDir
     private lateinit var dir: Path

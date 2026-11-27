@@ -49,6 +49,15 @@ class LineCommentTest {
         assertEquals(2, findings(code).size)
     }
 
+    @Test
+    fun `LineComment accepts the escape hatch of the test scanner, also after a pointer`() {
+        val code =
+            "// code-slop: allow I1 the message is the contract\nval a = 1\n\n" +
+                "// ADR-010 the limit\n// code-slop: allow T2b the constant is the requirement\nval b = 2"
+
+        assertEquals(emptyList<String>(), findings(code))
+    }
+
     private companion object {
         const val PREFIX = 12
         val FORMAT = "Delete the comment.".take(PREFIX)

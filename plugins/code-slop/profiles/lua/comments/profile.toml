@@ -1,0 +1,11 @@
+# How the comment rules show in Lua. A doc comment starts with ---.
+title = "Comments in Lua"
+kind = "comments"
+doc-markers = ["---"]
+directives = ['^--\s?luacheck:']
+
+[[rule]]
+id = "CM1"
+tool = "check-comments"
+bad = "-- Bind the key.\nhs.hotkey.bind(mods, key, fn)"
+good = "-- ADR-004 the key of the mail window\nhs.hotkey.bind(mods, key, fn)"
