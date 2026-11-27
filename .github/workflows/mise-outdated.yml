@@ -77,14 +77,15 @@ jobs:
             --description "Outdated mise-managed tools" --force
 
           table="$(printf '%s' "$actionable" | jq -r '.[] | "\(.name)\t\(.requested)\t\(.latest)\t\(.bump)"')"
+          # shellcheck disable=SC2016 # the backticks are Markdown of the issue, not a command
           body="$(printf 'A pin of `mise.toml` no longer covers the latest release of a tool:
 
-```
-tool	pinned	latest	bump-to
-%s
-```
+          ```
+          tool	pinned	latest	bump-to
+          %s
+          ```
 
-Bump the pin by hand, http:tla2tools together with its checksum, and run `mise install`. The workflow updates this issue weekly and closes it when no pin needs a change.' "$table")"
+          Bump the pin by hand, http:tla2tools together with its checksum, and run `mise install`. The workflow updates this issue weekly and closes it when no pin needs a change.' "$table")"
 
           if [ -n "$existing" ]; then
             gh issue edit "$existing" --body "$body"
