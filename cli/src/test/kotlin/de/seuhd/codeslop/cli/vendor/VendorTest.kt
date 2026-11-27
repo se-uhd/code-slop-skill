@@ -84,7 +84,7 @@ class VendorTest {
 
         vendor("2").write()
 
-        assertThat(repository.root.resolve(".claude/skills/review-tests-diff/SKILL.md")).doesNotExist()
+        assertThat(repository.root.resolve(".claude/skills/review-tests-diff")).doesNotExist()
         assertThat(vendor("2").check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 

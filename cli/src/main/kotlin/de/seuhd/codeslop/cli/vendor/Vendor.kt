@@ -49,7 +49,7 @@ class Vendor(
         val edited = check().violations.filter { it.message == EDITED }
         if (edited.isNotEmpty()) return CheckResult(violations = edited)
         val files = files()
-        (readManifest().keys - files.keys).forEach { Files.deleteIfExists(root.resolve(it)) }
+        (readManifest().keys - files.keys).forEach { delete(root.resolve(it)) }
         files.forEach { (path, text) ->
             val file = root.resolve(path)
             Files.createDirectories(file.parent)
@@ -84,6 +84,17 @@ class Vendor(
         }
         return CheckResult(violations = violations.distinctBy { it.path })
     }
+
+    private fun delete(file: Path) {
+        Files.deleteIfExists(file)
+        var dir = file.parent
+        while (dir != root && dir.startsWith(root) && isEmpty(dir)) {
+            Files.delete(dir)
+            dir = dir.parent
+        }
+    }
+
+    private fun isEmpty(dir: Path): Boolean = Files.isDirectory(dir) && Files.list(dir).use { !it.findAny().isPresent }
 
     private fun catalogFiles(): Map<String, String> {
         val languages =
