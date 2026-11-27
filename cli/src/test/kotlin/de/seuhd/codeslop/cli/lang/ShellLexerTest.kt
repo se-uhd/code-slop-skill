@@ -72,7 +72,9 @@ class ShellLexerTest {
                 Arguments.of("echo a #b", listOf("#b")),
                 Arguments.of("echo a# b", emptyList<String>()),
                 Arguments.of("echo a#b \${#x}", emptyList<String>()),
-                Arguments.of("echo \\# a", emptyList<String>())
+                Arguments.of("echo \\# a", emptyList<String>()),
+                Arguments.of("sort < in.txt # b", listOf("# b")),
+                Arguments.of("x=\$((1 + 2", emptyList<String>())
             )
 
         @JvmStatic
@@ -82,7 +84,8 @@ class ShellLexerTest {
                 Arguments.of("echo \"a\\\"b\nc\" d", listOf("a\\\"b\nc")),
                 Arguments.of("echo \\'a", emptyList<String>()),
                 Arguments.of("echo \\\"a \"b\"", listOf("b")),
-                Arguments.of("echo 'a", listOf("a"))
+                Arguments.of("echo 'a", listOf("a")),
+                Arguments.of("echo \"a", listOf("a"))
             )
 
         @JvmStatic
