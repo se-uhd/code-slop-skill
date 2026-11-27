@@ -153,6 +153,18 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `a missing limits file is a failure only when the configuration names it`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("README.md", "# Readme\n")
+
+        val unnamed = check(repository)
+        val named = check(repository, "[markdown]\nlimits = \"docs/limits.yml\"\n")
+
+        assertThat(unnamed.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(named.failures).containsExactly("The limits file docs/limits.yml does not exist.")
+    }
+
+    @Test
     fun `a rule file without front matter is a failure of the check`() {
         val repository = ruleRepository()
         repository.write(".claude/rules/plain.md", "# Plain\n")

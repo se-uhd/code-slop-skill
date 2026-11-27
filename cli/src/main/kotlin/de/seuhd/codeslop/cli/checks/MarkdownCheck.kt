@@ -19,7 +19,8 @@ import kotlin.io.path.readText
 
 /**
  * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
- * `[markdown]`, and checks that the lists of the rule files match their front matter. With `--fix`, it writes these
+ * `[markdown]`, and checks that the lists of the rule files match their front matter. Without a limits file, a
+ * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these
  * lists first. With files, it reports the violations of these files and of the files whose limits depend on them.
  */
 class MarkdownCheck : Check {
@@ -39,8 +40,9 @@ class MarkdownCheck : Check {
         val limitsPath = config.string("limits") ?: DEFAULT_LIMITS
         val limitsFile = request.root.resolve(limitsPath)
         if (!limitsFile.isRegularFile()) {
+            val configured = config.string("limits") != null
             return CheckResult(
-                failures = listOf("The limits file $limitsPath does not exist.")
+                failures = listOfNotNull("The limits file $limitsPath does not exist.".takeIf { configured })
             )
         }
         val limits =
