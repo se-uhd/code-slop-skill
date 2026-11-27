@@ -29,6 +29,36 @@ class TokensTest {
     }
 
     @Test
+    fun `reads a dot after a number as a range or a member unless a digit follows`() {
+        val tokens = texts("kotlin", "for (i in 1..10) 1.toString()")
+
+        assertThat(tokens).containsExactly("for", "(", "i", "in", "1", "..", "10", ")", "1", ".", "toString", "(", ")")
+    }
+
+    @Test
+    fun `keeps a slash as a symbol before a string and at the end of the text`() {
+        val kotlin = texts("kotlin", "val half = total / \"2\".toInt()")
+
+        assertThat(kotlin).containsExactly("val", "half", "=", "total", "/", "2", ".", "toInt", "(", ")")
+        assertThat(texts("shell", "cd /")).containsExactly("cd", "/")
+    }
+
+    @Test
+    fun `reads a string with four opening quotes, an unclosed string, and two adjacent strings`() {
+        val swift = texts("swift", "f(#\"\"\"\na\n\"\"\"#)")
+
+        assertThat(swift).containsExactly("f", "(", "\na\n", ")")
+        assertThat(texts("kotlin", "f(\"ab")).containsExactly("f", "(", "ab")
+        assertThat(texts("python", "x = \"a\"\"b\"")).containsExactly("x", "=", "a", "b")
+    }
+
+    @Test
+    fun `reads a backtick without its close on the same line as a symbol`() {
+        assertThat(texts("kotlin", "val `a = 1\n")).containsExactly("val", "`")
+        assertThat(texts("swift", "let `a\nb` = 1")).containsExactly("let", "`", "a", "b", "`", "=", "1")
+    }
+
+    @Test
     fun `pairs the brackets and splits the arguments at the commas outside nested brackets`() {
         val tokens = file("kotlin", "f(a, g(b, c), [d, e])").tokens
 
