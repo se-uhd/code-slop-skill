@@ -231,6 +231,33 @@ class ScannerTest {
     }
 
     @Test
+    fun `accepts a test function with an expression body that declares Unit`() {
+        val text =
+            "import org.junit.jupiter.api.Test\n\nclass ATest {\n    @Test\n    fun a(): Unit = check(1 < 2)\n\n" +
+                "    @Test\n    fun b(): Int = 1\n}\n"
+
+        assertThat(scanFile(path, text)).containsExactly("N1" to 8)
+    }
+
+    @Test
+    fun `ends a function of a bats test whose brace opens on the next line`() {
+        val text =
+            "@test \"a\" {\n    helper()\n    {\n        echo x\n    }\n    run deploy\n" +
+                "    [ \"\$status\" -eq 0 ] && [ \"\$output\" = x ]\n    true\n}\n"
+
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("T11" to 7)
+    }
+
+    @Test
+    fun `accepts an assertion that a test returns in parentheses on the next line`() {
+        val text =
+            "import { test, expect } from \"@playwright/test\";\n\ntest(\"a\", ({ page }) => {\n    return (\n" +
+                "        expect(page.getByText(\"x\")).toBeVisible()\n    );\n});\n"
+
+        assertThat(scanFile("e2e/a.spec.ts", text)).isEmpty()
+    }
+
+    @Test
     @Timeout(LINEAR_SECONDS)
     fun `finds the loops of a long file in one pass`() {
         repository.write("tests/long.bats", "@test \"x\" {\n" + "  sleep 1\n".repeat(LINES) + "}\n")

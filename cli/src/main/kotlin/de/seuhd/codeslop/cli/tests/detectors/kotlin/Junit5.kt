@@ -41,9 +41,10 @@ class Junit5TestReturnsValue : Detector {
             last = close + 1
             while (last + 1 < tokens.size && !tokens.isSymbol(last + 1, "=") && !tokens.isSymbol(last + 1, "{")) last++
         }
-        val type = if (last > close + 1) tokens.render((close + 2)..last).replace(" ", "") else "Unit"
+        val declared = last > close + 1
+        val type = if (declared) tokens.render((close + 2)..last).replace(" ", "") else "Unit"
         val expression = tokens.isSymbol(last + 1, "=") && !unitBody(tokens, last + 2)
-        return close >= 0 && (Expressions.simpleType(type) != "Unit" || expression)
+        return close >= 0 && if (declared) Expressions.simpleType(type) != "Unit" else expression
     }
 
     private fun unitBody(

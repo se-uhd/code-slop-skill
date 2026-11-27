@@ -79,15 +79,31 @@ internal object BatsTests {
         val lines = mutableListOf<Int>()
         private var skipDepth = 0
 
+        /** Whether a function was declared without its brace, which opens on the next line. */
+        private var awaitsBrace = false
+
         fun add(
             number: Int,
             line: String
         ) {
             val trimmed = line.trim()
             when {
-                skipDepth > 0 -> skipDepth += braces(line)
-                function.matches(line) -> skipDepth = maxOf(braces(line), 1)
-                trimmed.isNotEmpty() && trimmed != "{" -> lines += number
+                awaitsBrace -> {
+                    skipDepth += braces(line).also { awaitsBrace = false }
+                }
+
+                skipDepth > 0 -> {
+                    skipDepth += braces(line)
+                }
+
+                function.matches(line) -> {
+                    skipDepth = braces(line)
+                    awaitsBrace = skipDepth == 0
+                }
+
+                trimmed.isNotEmpty() && trimmed != "{" -> {
+                    lines += number
+                }
             }
         }
     }
