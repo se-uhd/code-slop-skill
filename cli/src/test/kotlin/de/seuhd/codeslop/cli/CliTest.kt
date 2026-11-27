@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli
 
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.hook.Events
+import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -12,6 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.readText
 
 class CliTest {
     @TempDir
@@ -20,18 +23,26 @@ class CliTest {
     private val out = ByteArrayOutputStream()
     private val err = ByteArrayOutputStream()
 
+    private val sleepyTest = "src/test/kotlin/SleepyTest.kt"
+    private val sleepy =
+        "import org.junit.jupiter.api.Test\n\nclass SleepyTest {\n    @Test\n    fun x() {\n" +
+            "        Thread.sleep(10)\n    }\n}\n"
+
     private fun run(
         vararg args: String,
-        input: String = ""
+        input: String = "",
+        dir: Path = work
     ): Int {
-        val terminal = Terminal(PrintStream(out), PrintStream(err), work, ByteArrayInputStream(input.toByteArray()))
+        val terminal = Terminal(PrintStream(out), PrintStream(err), dir, ByteArrayInputStream(input.toByteArray()))
         return Cli(terminal).run(args.toList())
     }
 
-    @Test
-    fun `prints the version`() {
-        assertThat(run("--version")).isEqualTo(CheckResult.EXIT_CLEAN)
+    @ParameterizedTest
+    @ValueSource(strings = ["--version", "version"])
+    fun `prints the version`(command: String) {
+        assertThat(run(command)).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(out.toString()).startsWith("code-slop ")
+        assertThat(out.toString().removePrefix("code-slop ")).isNotBlank()
     }
 
     @Test
@@ -41,11 +52,20 @@ class CliTest {
     }
 
     @Test
+    fun `fails with the usage without a command`() {
+        assertThat(run()).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).startsWith("Usage:")
+    }
+
+    @Test
     fun `fails on an unknown option and a missing value`() {
         Repository(work)
 
         assertThat(run("scan-tests", "--nonsense")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(run("mutation", "--tool")).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(
+            err.toString().lines().filter { it.isNotBlank() }
+        ).hasSize(2).allMatch { it.startsWith("code-slop ") }
     }
 
     @Test
@@ -68,6 +88,7 @@ class CliTest {
         repository.write("code-slop.toml", "[tests\n")
 
         assertThat(run("scan-tests", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).startsWith("code-slop scan-tests:")
     }
 
     @Test
@@ -78,8 +99,69 @@ class CliTest {
     }
 
     @Test
+    fun `checks a message file and prints the violations on stderr`() {
+        val repository = Repository(work)
+        Files.writeString(work.resolve("message"), "Add a feature\n")
+
+        val code = run("check-commit", "--root", repository.root.toString(), "--message-file", "message")
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).contains("commit message:")
+        assertThat(out.toString()).isEmpty()
+    }
+
+    @Test
+    fun `checks the commits of a range`() {
+        val repository = Repository(work)
+        repository.write("README.md", "x\n")
+        repository.commit("Add a feature")
+
+        assertThat(run("check-commit", "--range", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).startsWith("commit ")
+    }
+
+    @Test
+    fun `prints a check that cannot run on stderr with exit code 1`() {
+        val repository = Repository(work)
+
+        val code = run("check-commit", "--root", repository.root.toString(), "--message-file", "missing")
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).isNotBlank()
+        assertThat(out.toString()).isEmpty()
+    }
+
+    @Test
     fun `ignores a hook event that is no JSON`() {
         assertThat(run("hook", input = "no json")).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString() + err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `prints the findings of a hook event on stderr`() {
+        val repository = Repository(work.resolve("repo"))
+        repository.write(sleepyTest, sleepy)
+        val event = Events.text("claude", "post-tool-use-edit", repository.root, file = sleepyTest)
+
+        val code = run("hook", "--root", "repo", input = event)
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).contains("$sleepyTest:6: [I5]")
+        assertThat(out.toString()).isEmpty()
+    }
+
+    @Test
+    fun `prints the decision of the Stop hook on stdout`() {
+        val repository = Repository(work)
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+
+        val code = run("hook", input = Events.text("pi", "stop", repository.root))
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat((Json.parse(out.toString()) as Map<*, *>)["decision"]).isEqualTo("block")
+        assertThat(err.toString()).isEmpty()
     }
 
     @ParameterizedTest
@@ -117,5 +199,99 @@ class CliTest {
 
         assertThat(run("scan-tests", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).contains("a_test.go:3: [N2]")
+    }
+
+    @Test
+    fun `takes the worktree of the working directory as the root`() {
+        val repository = Repository(work)
+        repository.write("a_test.go", "package a\n\nfunc Testa(t *testing.T) {\n}\n")
+        val sub = Files.createDirectories(work.resolve("sub"))
+
+        assertThat(run("scan-tests", dir = sub)).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).contains("a_test.go:3: [N2]")
+    }
+
+    @Test
+    fun `reads the configuration that the option names`() {
+        val repository = Repository(work)
+        repository.write("a_test.go", "package a\n\nfunc Testa(t *testing.T) {\n}\n")
+        repository.write("config/slop.toml", "[tests.rules.N2]\nenabled = false\n")
+
+        val code = run("scan-tests", "--root", repository.root.toString(), "--config", "config/slop.toml")
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    @Test
+    fun `vendors the plugin with the version of the command line and checks the copies`() {
+        val repository = Repository(work)
+        val root = repository.root.toString()
+        run("--version")
+        val version = out.toString().trim().removePrefix("code-slop ")
+        out.reset()
+
+        val before = run("vendor", "--check", "--root", root)
+        val write = run("vendor", "--root", root)
+        val after = run("vendor", "--check", "--root", root)
+
+        assertThat(listOf(before, write, after))
+            .containsExactly(CheckResult.EXIT_VIOLATIONS, CheckResult.EXIT_CLEAN, CheckResult.EXIT_CLEAN)
+        assertThat(
+            repository.root
+                .resolve(".claude/code-slop/vendor.tsv")
+                .readText()
+                .lines()
+                .first()
+        ).contains(" $version ")
+        assertThat(out.toString()).isNotBlank()
+    }
+
+    @Test
+    fun `summarizes the report of a mutation tool`() {
+        val report = Path.of(CliTest::class.java.getResource("/mutation/pit/mutations.xml")!!.toURI())
+
+        assertThat(run("mutation", "--tool", "pit", report.toString())).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString()).contains("a/b/Price.kt:14", "a.b.PriceTest.[method:prints()]")
+    }
+
+    @Test
+    fun `fails on an unknown mutation tool and without exactly one report`() {
+        val codes =
+            listOf(
+                run("mutation", "--tool", "nonsense", "report.xml"),
+                run("mutation", "report.xml"),
+                run("mutation", "--tool", "pit"),
+                run("mutation", "--tool", "pit", "a.xml", "b.xml")
+            )
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(out.toString()).isEmpty()
+        assertThat(err.toString().lines().first()).contains("pit", "stryker", "gremlins", "shell-sampler")
+    }
+
+    @Test
+    fun `passes the catalog check of this checkout`() {
+        val checkout = Path.of(System.getProperty("user.dir")).parent.toString()
+
+        assertThat(run("catalog", "--check", "--root", checkout)).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `writes the documents of the catalog and reports a layer that names an unknown rule`() {
+        Files.createDirectories(work.resolve("plugins/code-slop/rules"))
+        Files.writeString(
+            work.resolve("plugins/code-slop/rules/tests.toml"),
+            "[[rule]]\nid = \"T1\"\ntitle = \"One\"\n"
+        )
+
+        val write = run("catalog", "--write-docs", "--root", work.toString())
+        val check = run("catalog", "--check", "--root", work.toString())
+
+        assertThat(write).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(work.resolve("docs/catalog/tests.md")).content().contains("T1")
+        assertThat(work.resolve("docs/catalog/profiles.md")).isRegularFile()
+        assertThat(check).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).doesNotContain("docs/catalog/")
     }
 }
