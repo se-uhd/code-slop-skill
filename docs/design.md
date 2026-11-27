@@ -112,8 +112,8 @@ jars are reproducible, so a build of the commit of a release has the checksum of
 
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
-`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles), `launcher`, and
-`pi-extension`, where an empty path leaves the file out.
+`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation tools),
+`launcher`, and `pi-extension`, where an empty path leaves the file out.
 
 ## Thresholds after a merge
 

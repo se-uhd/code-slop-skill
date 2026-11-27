@@ -27,6 +27,8 @@ class VendorTest {
         write("rules/tests.toml", "[[rule]]\nid = \"T1\"\n")
         write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit\"\n")
         write("profiles/go/testing/profile.toml", "title = \"testing\"\n")
+        write("mutation/pit/README.md", "# PIT\n")
+        write("mutation/gremlins/README.md", "# Gremlins\n")
         repository.write("src/test/kotlin/ATest.kt", "class ATest\n")
         repository.commit()
     }
@@ -42,7 +44,7 @@ class VendorTest {
     private fun vendor(version: String = "1") = Vendor(repository.root, Config.EMPTY, Resources(plugin), version)
 
     @Test
-    fun `copies the launchers, the skills, and the profiles of the languages of the repository`() {
+    fun `copies the launchers, the skills, and the profiles and mutation tools of the languages of the repository`() {
         vendor().write()
 
         assertThat(Files.isExecutable(repository.root.resolve(".claude/hooks/code-slop-hook.sh"))).isTrue()
@@ -50,6 +52,8 @@ class VendorTest {
         assertThat(repository.root.resolve(".claude/code-slop/catalog/rules/tests.toml")).exists()
         assertThat(repository.root.resolve(".claude/code-slop/catalog/profiles/kotlin/junit5/profile.toml")).exists()
         assertThat(repository.root.resolve(".claude/code-slop/catalog/profiles/go")).doesNotExist()
+        assertThat(repository.root.resolve(".claude/code-slop/catalog/mutation/pit/README.md")).exists()
+        assertThat(repository.root.resolve(".claude/code-slop/catalog/mutation/gremlins")).doesNotExist()
         assertThat(repository.root.resolve(".claude/skills/review-tests/catalog")).doesNotExist()
         assertThat(repository.root.resolve(".claude/code-slop/vendor.tsv")).exists()
         assertThat(vendor().check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)

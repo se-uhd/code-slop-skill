@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.mutation.MutationAdapters
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
@@ -105,8 +106,14 @@ class Vendor(
                     }
                 )
         val profiles = plugin.list("profiles").filterKeys { path -> languages.any { path.startsWith("$it/") } }
+        val tools =
+            MutationAdapters.all
+                .filter { adapter ->
+                    adapter.languages.any(languages::contains)
+                }.map { it.tool }
+        val mutation = plugin.list("mutation").filterKeys { path -> tools.any { path.startsWith("$it/") } }
         val parts = vendor.strings("catalog") ?: listOf("rules", "profiles", "mutation")
-        return listOf("rules" to plugin.list("rules"), "profiles" to profiles, "mutation" to plugin.list("mutation"))
+        return listOf("rules" to plugin.list("rules"), "profiles" to profiles, "mutation" to mutation)
             .filter { (part, _) -> part in parts }
             .flatMap { (part, files) -> files.map { (path, text) -> "$part/$path" to text } }
             .toMap()

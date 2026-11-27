@@ -14,6 +14,7 @@ import java.nio.file.Path
  */
 class ShellSamplerAdapter : MutationAdapter {
     override val tool = "shell-sampler"
+    override val languages = setOf("shell")
 
     override fun parse(report: Path): MutationReport {
         val mutants =

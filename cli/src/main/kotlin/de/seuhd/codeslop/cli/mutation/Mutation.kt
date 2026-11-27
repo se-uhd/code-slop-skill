@@ -46,6 +46,9 @@ interface MutationAdapter {
     /** The name of the tool and of its directory under `mutation/`, such as `pit`. */
     val tool: String
 
+    /** The ids of the languages whose tests the tool mutates, for which `vendor` copies its directory. */
+    val languages: Set<String>
+
     fun parse(report: Path): MutationReport
 }
 

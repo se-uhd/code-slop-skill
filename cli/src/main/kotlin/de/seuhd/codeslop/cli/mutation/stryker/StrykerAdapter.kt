@@ -14,6 +14,7 @@ import java.nio.file.Path
  */
 class StrykerAdapter : MutationAdapter {
     override val tool = "stryker"
+    override val languages = setOf("typescript")
 
     override fun parse(report: Path): MutationReport {
         val root = (Json.parse(Files.readString(report)) as? Map<*, *>).orEmpty()

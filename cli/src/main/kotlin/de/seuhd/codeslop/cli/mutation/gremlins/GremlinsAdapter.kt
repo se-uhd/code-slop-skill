@@ -14,6 +14,7 @@ import java.nio.file.Path
  */
 class GremlinsAdapter : MutationAdapter {
     override val tool = "gremlins"
+    override val languages = setOf("go")
 
     override fun parse(report: Path): MutationReport {
         val text =
