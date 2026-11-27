@@ -1,5 +1,6 @@
 title = "XCTest"
 markers = ['import\s+XCTest']
+header = "import XCTest"
 
 [[rule]]
 id = "N5"
@@ -27,6 +28,19 @@ XCTAssertEqual(total, total)
 '''
 good = '''
 XCTAssertEqual(cart.total, 300)
+'''
+
+[[rule]]
+id = "I1"
+bad = '''
+XCTAssertEqual(error.message, "An order needs at least one item")
+'''
+good = '''
+XCTAssertEqual(error, .emptyOrder)
+'''
+production-path = "Sources/Order.swift"
+production = '''
+throw OrderError(message: "An order needs at least one item")
 '''
 
 [[not-applicable]]

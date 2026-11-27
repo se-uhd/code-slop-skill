@@ -10,6 +10,7 @@ class GoLanguage : LanguageAdapter {
     override val names = listOf("Go", "golang", "go test", "go vet")
     override val extensions = setOf("go")
     override val testPatterns = listOf(Regex("_test\\.go$"))
+    override val exampleTestPath = "example_test.go"
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("//"),

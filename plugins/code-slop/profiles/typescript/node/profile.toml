@@ -43,6 +43,19 @@ assert.equal(render(order), readFileSync(golden, 'utf8'))
 writeFileSync(join(tmp, 'order.txt'), render(order))
 '''
 
+[[rule]]
+id = "I1"
+bad = '''
+assert.equal(error.message, 'An order needs at least one item')
+'''
+good = '''
+assert.equal(error.code, 'EMPTY_ORDER')
+'''
+production-path = "src/order.ts"
+production = '''
+throw new OrderError('EMPTY_ORDER', 'An order needs at least one item')
+'''
+
 [[not-applicable]]
 id = "T1b"
 reason = "A module receives its settings as options, so a test that sets one passes it in plain sight, and the review judges it."

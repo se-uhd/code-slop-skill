@@ -1,5 +1,6 @@
 title = "testify"
 markers = ['github\.com/stretchr/testify']
+header = "import \"github.com/stretchr/testify/require\""
 
 [[reference]]
 id = "testifylint"

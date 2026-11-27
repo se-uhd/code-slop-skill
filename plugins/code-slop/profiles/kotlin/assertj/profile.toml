@@ -1,5 +1,6 @@
 title = "AssertJ"
 markers = ['org\.assertj\.']
+header = "import org.assertj.core.api.Assertions.assertThat"
 
 [[rule]]
 id = "N4"

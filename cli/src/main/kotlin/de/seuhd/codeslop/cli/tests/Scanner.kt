@@ -4,6 +4,8 @@ import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
@@ -20,10 +22,11 @@ class Scanner(
     private val config: Config,
     private val catalog: Catalog = Catalog.bundled,
     profiles: List<Profile> = Profile.bundled,
-    private val detectors: List<Detector> = Detectors.all
+    private val detectors: List<Detector> = Detectors.all,
+    languages: List<LanguageAdapter> = Languages.all
 ) {
-    private val testFiles = TestFiles(config)
-    private val context = ScanContext(root, config, testFiles, profiles)
+    private val testFiles = TestFiles(config, languages)
+    private val context = ScanContext(root, config, testFiles, profiles, languages = languages)
 
     /** `report`: the errors of a heuristic rule, such as I1, are only reported. `ratchet`: they count. */
     private val heuristics: String = config.string("tests.heuristics") ?: RATCHET

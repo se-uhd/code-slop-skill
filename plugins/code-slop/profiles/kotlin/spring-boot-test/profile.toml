@@ -1,6 +1,7 @@
 title = "Spring Boot Test"
 markers = ['org\.springframework\.']
 names = ["Spring", "Spring Boot"]
+header = "import org.springframework.boot.test.system.OutputCaptureExtension"
 
 [[native]]
 tool = "detekt"

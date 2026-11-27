@@ -10,6 +10,7 @@ class KotlinLanguage : LanguageAdapter {
     override val names = listOf("Kotlin")
     override val extensions = setOf("kt", "kts")
     override val testPatterns = listOf(Regex("(^|/)src/[^/]*[tT]est[^/]*/"), Regex("(Test|Tests|Spec|IT)\\.kt$"))
+    override val exampleTestPath = "src/test/kotlin/ExampleTest.kt"
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("//"),

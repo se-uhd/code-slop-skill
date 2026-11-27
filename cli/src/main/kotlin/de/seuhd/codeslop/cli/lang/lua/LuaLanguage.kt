@@ -10,6 +10,7 @@ class LuaLanguage : LanguageAdapter {
     override val names = listOf("Lua")
     override val extensions = setOf("lua")
     override val testPatterns = listOf(Regex("_(spec|test)\\.lua$"))
+    override val exampleTestPath = "example_spec.lua"
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("--"),

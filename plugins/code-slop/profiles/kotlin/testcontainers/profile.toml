@@ -1,5 +1,6 @@
 title = "Testcontainers"
 markers = ['org\.testcontainers\.']
+header = "import org.testcontainers.junit.jupiter.Testcontainers"
 
 [[rule]]
 id = "N5"

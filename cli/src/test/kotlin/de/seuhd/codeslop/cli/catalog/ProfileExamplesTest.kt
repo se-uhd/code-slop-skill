@@ -1,78 +1,60 @@
 package de.seuhd.codeslop.cli.catalog
 
-import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
-import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Detectors
-import de.seuhd.codeslop.cli.tests.ScanContext
-import de.seuhd.codeslop.cli.tests.TestFiles
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
-import java.nio.file.Files
 import java.nio.file.Path
 
-/** Each detector finds its rule in the bad example of its profile and nothing in the good example. */
+/**
+ * Each detector finds its rule in the bad example of each entry of its rule and nothing in the good example, when the
+ * scanner selects the profiles of a test file as it does in a repository.
+ */
 class ProfileExamplesTest {
     @TempDir
     lateinit var work: Path
 
-    private val profiles = Profile.load(Resources.repository(Path.of(System.getProperty("user.dir")).parent))
-
     @ParameterizedTest(name = "{0}")
-    @MethodSource("detectors")
-    fun `the detector finds the bad example and passes the good one`(detector: Detector) {
-        val entry =
-            profiles
-                .first { it.id == detector.profile }
-                .config
-                .tables("rule")
-                .first { it.string("id") == detector.rule }
+    @MethodSource("examples")
+    fun `the detector finds the bad example and passes the good one`(example: Example) {
+        val scan = ExampleScan(PROFILES, Languages.all, CATALOG)
 
-        val bad = hits(detector, entry, "bad")
-        val good = hits(detector, entry, "good")
+        val bad = scan.lines(work.resolve("bad"), example, "bad")
+        val good = scan.lines(work.resolve("good"), example, "good")
 
-        assertThat(bad).describedAs("hits in the bad example").isPositive()
-        assertThat(good).describedAs("hits in the good example").isZero()
+        assertThat(bad).describedAs("findings in the bad example").isNotEmpty()
+        assertThat(good).describedAs("findings in the good example").isEmpty()
     }
 
-    private fun hits(
-        detector: Detector,
-        entry: Config,
-        example: String
-    ): Int {
-        val root = work.resolve("${detector.javaClass.simpleName}-$example")
-        val language = Languages.byId(detector.profile.substringBefore('/'))!!
-        val path = PATHS.getValue(language.id)
-        val files =
-            listOfNotNull(
-                path to entry.string(example)!!,
-                entry.string("production-path")?.let {
-                    it to
-                        entry.string("production")!!
-                }
-            )
-        files.forEach { (file, text) ->
-            Files.createDirectories(root.resolve(file).parent)
-            Files.writeString(root.resolve(file), text)
+    @Test
+    fun `the header of each profile with markers matches its markers`() {
+        val marked = PROFILES.filter { it.kind == Profile.TESTS && it.markers.isNotEmpty() }
+
+        assertThat(marked).isNotEmpty().allSatisfy { profile ->
+            val header = profile.config.string("header").orEmpty()
+            assertThat(profile.markers).describedAs(profile.id).anyMatch { it.containsMatchIn(header) }
         }
-        val context = ScanContext(root, Config.EMPTY, TestFiles(Config.EMPTY), profiles, files.map { it.first })
-        return detector.detect(SourceFile(path, language, entry.string(example)!!), context).size
+    }
+
+    @Test
+    fun `the example path of each language with a profile of tests is a test file of the language`() {
+        val languages = PROFILES.filter { it.kind == Profile.TESTS }.map { it.language }.toSet()
+
+        assertThat(Languages.all.filter { it.id in languages }).hasSameSizeAs(languages).allSatisfy { language ->
+            val path = language.exampleTestPath.orEmpty()
+            assertThat(language.testPatterns).describedAs(language.id).anyMatch { it.containsMatchIn(path) }
+        }
     }
 
     companion object {
-        @JvmStatic
-        fun detectors(): List<Detector> = Detectors.all.filter { it.profile != Detector.ANY }
+        private val RESOURCES = Resources.repository(Path.of(System.getProperty("user.dir")).parent)
+        private val PROFILES = Profile.load(RESOURCES)
+        private val CATALOG = Catalog.load(RESOURCES)
 
-        private val PATHS =
-            mapOf(
-                "kotlin" to "src/test/kotlin/ExampleTest.kt",
-                "go" to "example_test.go",
-                "typescript" to "example.test.ts",
-                "swift" to "Tests/ExampleTests.swift",
-                "shell" to "example.bats"
-            )
+        @JvmStatic
+        fun examples(): List<Example> = Example.of(Detectors.all, PROFILES)
     }
 }

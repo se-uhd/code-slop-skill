@@ -10,6 +10,7 @@ class TypeScriptLanguage : LanguageAdapter {
     override val names = listOf("TypeScript", "JavaScript", "TS", "JS", "ECMAScript")
     override val extensions = setOf("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs")
     override val testPatterns = listOf(Regex("\\.(test|spec)\\.[cm]?[jt]sx?$"), Regex("(^|/)__tests__/"))
+    override val exampleTestPath = "example.test.ts"
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("//"),

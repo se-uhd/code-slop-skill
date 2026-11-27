@@ -1,6 +1,7 @@
 title = "The test runner and assert module of Node.js"
 markers = ['node:test', 'node:assert']
 names = ["node:test", "node:assert"]
+header = "import test from 'node:test'"
 
 [[rule]]
 id = "N6"

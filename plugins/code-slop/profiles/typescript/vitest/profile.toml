@@ -1,5 +1,6 @@
 title = "Vitest"
 markers = ["from\\s+[\"']vitest[\"']", "\\bvi\\."]
+header = "import { expect, test, vi } from 'vitest'"
 
 [[build]]
 file = "package.json"

@@ -9,5 +9,6 @@ class ShellLanguage : LanguageAdapter {
     override val names = listOf("Bash", "Zsh", "POSIX shell")
     override val extensions = setOf("sh", "bash", "bats")
     override val testPatterns = listOf(Regex("\\.bats$"), Regex("(^|/)test_[^/]*\\.sh$"), Regex("_test\\.sh$"))
+    override val exampleTestPath = "example.bats"
     override val syntax = Syntax.Shell
 }

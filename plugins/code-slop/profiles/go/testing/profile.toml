@@ -138,6 +138,27 @@ func (l *fakeLogger) Info(msg string, args ...any) {
 }
 '''
 
+[[rule]]
+id = "I1"
+bad = '''
+func TestOrder(t *testing.T) {
+	if err.Error() != "an order needs at least one item" {
+		t.Fatal(err)
+	}
+}
+'''
+good = '''
+func TestOrder(t *testing.T) {
+	if !errors.Is(err, ErrEmptyOrder) {
+		t.Fatal(err)
+	}
+}
+'''
+production-path = "order.go"
+production = '''
+var ErrEmptyOrder = errors.New("an order needs at least one item")
+'''
+
 [[not-applicable]]
 id = "T2b"
 reason = "A test of a package sees its constants without a qualifier, so a reference cannot be told from a local value, and the review judges it."

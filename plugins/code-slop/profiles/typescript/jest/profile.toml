@@ -1,5 +1,6 @@
 title = "Jest"
 markers = ['@jest/globals', '\bjest\.']
+header = "import { expect, jest, test } from '@jest/globals'"
 
 [[build]]
 file = "package.json"

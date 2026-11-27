@@ -1,5 +1,6 @@
 title = "MockK"
 markers = ['io\.mockk\.']
+header = "import io.mockk.verify"
 
 [[rule]]
 id = "I2"

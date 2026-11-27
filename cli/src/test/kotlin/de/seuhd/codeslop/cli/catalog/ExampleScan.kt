@@ -1,0 +1,65 @@
+package de.seuhd.codeslop.cli.catalog
+
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.tests.Baseline
+import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.tests.Scanner
+import java.nio.file.Path
+
+/** One example of a profile entry for one detector, such as the bad example of N4 in `kotlin/assertj`. */
+data class Example(
+    val detector: Detector,
+    val profile: Profile,
+    val entry: Config
+) {
+    override fun toString(): String = "${detector.javaClass.simpleName} in ${profile.id}"
+
+    companion object {
+        /** The entries of each detector: those of its profile, or for `*` those of every profile with its rule. */
+        fun of(
+            detectors: List<Detector>,
+            profiles: List<Profile>
+        ): List<Example> =
+            detectors.flatMap { detector ->
+                profiles
+                    .filter { detector.profile == Detector.ANY || it.id == detector.profile }
+                    .flatMap { profile ->
+                        profile.config
+                            .tables("rule")
+                            .filter { it.string("id") == detector.rule }
+                            .map { Example(detector, profile, it) }
+                    }
+            }
+    }
+}
+
+/**
+ * Runs the examples of a profile through [Scanner] in a new repository, as a test file at the example path of its
+ * language adapter, after the header of the profile, so that the selection of the profiles decides as it does in use.
+ */
+class ExampleScan(
+    private val profiles: List<Profile>,
+    private val languages: List<LanguageAdapter>,
+    private val catalog: Catalog
+) {
+    /** The lines of the findings of the rule of [example] in its bad or good [kind], from its detector alone. */
+    fun lines(
+        dir: Path,
+        example: Example,
+        kind: String
+    ): List<Int> {
+        val language =
+            languages.firstOrNull { it.id == example.profile.language }
+                ?: error("${example.profile.language} has no language adapter")
+        val path = language.exampleTestPath ?: error("the adapter of ${language.id} names no example test path")
+        val repository = Repository(dir)
+        val header = example.profile.config.string("header")
+        repository.write(path, listOfNotNull(header, example.entry.string(kind)).joinToString("\n"))
+        example.entry.string("production-path")?.let { repository.write(it, example.entry.string("production")!!) }
+        val scanner = Scanner(repository.root, Config.EMPTY, catalog, profiles, listOf(example.detector), languages)
+        val result = scanner.scan(listOf(path), Baseline(emptyMap()))
+        return (result.errors + result.candidates).filter { it.rule == example.detector.rule }.map { it.line }
+    }
+}

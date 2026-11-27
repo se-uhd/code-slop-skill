@@ -99,6 +99,25 @@ curl() {
 }
 '''
 
+[[rule]]
+id = "I1"
+bad = '''
+@test "order refuses an empty order" {
+    run order
+    [ "$output" = "an order needs at least one item" ]
+}
+'''
+good = '''
+@test "order refuses an empty order" {
+    run order
+    [ "$status" -eq 3 ]
+}
+'''
+production-path = "lib/order.sh"
+production = '''
+die 3 "an order needs at least one item"
+'''
+
 [[not-applicable]]
 id = "T1b"
 reason = "A script reads its settings from the environment, which a test sets in plain sight, and the review judges it."

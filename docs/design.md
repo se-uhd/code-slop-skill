@@ -13,8 +13,8 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the file extensions, the patterns of test files, and the syntax of comments and string literals. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. |
@@ -43,13 +43,26 @@ fails when a class is missing from its file.
 
 `code-slop catalog --check`, which `gradle check` runs as `catalogCheck`, enforces the separation:
 
-- every detector, profile entry, and adapter names a rule ID of `rules/`, and every detector names a profile;
-- every deterministic rule has, in each language with a detector, a detector of that language or of every language, or
-  an entry in `[[not-applicable]]` of a profile of the language with a reason;
-- every detector has an entry with a bad and a good example in its profile, and `ProfileExamplesTest` checks that the
+- every detector, profile entry, and adapter names a rule ID of `rules/`, every detector names a profile, and every
+  reference in the form of an ID names an entry of `rules/references.toml` or of its profile;
+- every rule has the detection class `deterministic`, `heuristic`, or `judgment`, and a judgment rule has no detector;
+- every deterministic rule of the test catalog has, in each profile of the tests, a detector or an entry in
+  `[[not-applicable]]` with a reason. A detector of `*`, and a detector or an entry of a profile without markers,
+  which applies to every test file of its language, count for each profile of the language. A profile without markers
+  also counts as covered when each other profile of its language covers the rule with a detector or an entry of its
+  own;
+- every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
+  and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
+  adapter, after the `header` of the profile, so that the selection of the profiles decides as in a repository. The
   bad example gives a finding of the detector and the good example none;
-- no general rule names a language, a framework, or a tool of the profiles and adapters;
-- `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files.
+- no field of a general rule and no title of a group names a language, a framework, or a tool. The names are the IDs
+  and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
+  a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
+  with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its spelling;
+- `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
+
+`ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
+that they pass the check and the test of the examples without a change to other code.
 
 ### Where the parts of the other branches go
 

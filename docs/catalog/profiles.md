@@ -234,6 +234,28 @@ func (l *fakeLogger) Info(msg string, args ...any) {
 }
 ```
 
+### I1
+
+Bad:
+
+```go
+func TestOrder(t *testing.T) {
+	if err.Error() != "an order needs at least one item" {
+		t.Fatal(err)
+	}
+}
+```
+
+Good:
+
+```go
+func TestOrder(t *testing.T) {
+	if !errors.Is(err, ErrEmptyOrder) {
+		t.Fatal(err)
+	}
+}
+```
+
 ## kotlin/assertj: AssertJ
 
 The profile applies to a test file that matches `org\.assertj\.`.
@@ -825,6 +847,26 @@ curl() {
 }
 ```
 
+### I1
+
+Bad:
+
+```shell
+@test "order refuses an empty order" {
+    run order
+    [ "$output" = "an order needs at least one item" ]
+}
+```
+
+Good:
+
+```shell
+@test "order refuses an empty order" {
+    run order
+    [ "$status" -eq 3 ]
+}
+```
+
 ## swift/xctest: XCTest
 
 The profile applies to a test file that matches `import\s+XCTest`.
@@ -870,6 +912,20 @@ Good:
 
 ```swift
 XCTAssertEqual(cart.total, 300)
+```
+
+### I1
+
+Bad:
+
+```swift
+XCTAssertEqual(error.message, "An order needs at least one item")
+```
+
+Good:
+
+```swift
+XCTAssertEqual(error, .emptyOrder)
 ```
 
 ## typescript/jest: Jest
@@ -1095,6 +1151,20 @@ Good:
 ```typescript
 assert.equal(render(order), readFileSync(golden, 'utf8'))
 writeFileSync(join(tmp, 'order.txt'), render(order))
+```
+
+### I1
+
+Bad:
+
+```typescript
+assert.equal(error.message, 'An order needs at least one item')
+```
+
+Good:
+
+```typescript
+assert.equal(error.code, 'EMPTY_ORDER')
 ```
 
 ## typescript/node-test: The test runner and assert module of Node.js

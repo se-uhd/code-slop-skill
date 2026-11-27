@@ -1,5 +1,6 @@
 title = "Mockito and mockito-kotlin"
 markers = ['org\.mockito\.']
+header = "import org.mockito.kotlin.verify"
 
 [[native]]
 tool = "detekt"
