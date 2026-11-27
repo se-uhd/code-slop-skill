@@ -160,6 +160,7 @@ class MarkdownCheck : Check {
             }
         return violation.path in requested ||
             requested.any { it.startsWith(violation.path + "/") } ||
+            limits.templateOf(violation.path) in requested ||
             (rule && (limits.includesUnscopedRules(violation.path) || violation.path in ruleIndex?.targets.orEmpty()))
     }
 

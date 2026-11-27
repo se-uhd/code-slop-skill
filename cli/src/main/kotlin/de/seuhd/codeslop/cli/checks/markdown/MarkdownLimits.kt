@@ -33,6 +33,9 @@ class MarkdownLimits(
     /** Whether an entry with `includeUnscopedRules` lists [path]. */
     fun includesUnscopedRules(path: String): Boolean = entryFor(path)?.includeUnscopedRules == true
 
+    /** The ADR template of the entry that lists [path], or null when the entry checks no ADR. */
+    fun templateOf(path: String): String? = entryFor(path)?.adr?.template
+
     private fun entryFor(path: String): MarkdownEntry? = entries.firstOrNull { it.matches(path) }
 
     private fun checkAdr(

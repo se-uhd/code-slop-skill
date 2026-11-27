@@ -63,6 +63,33 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `an edit of the ADR template reports the ADRs that it breaks`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: doc/adr/template.md
+                    source: "test"
+                  - glob: "doc/adr/[0-9][0-9][0-9]-*.md"
+                    adr:
+                      template: doc/adr/template.md
+                      minOptions: 0
+                    source: "test"
+                """
+            )
+        repository.write(
+            "doc/adr/template.md",
+            "# Title\n\n## Decision Metadata\n\n### Status\n\nProposed/Accepted\n\n## Context\n\n## Risks\n"
+        )
+        repository.write("doc/adr/001-a-decision.md", "# A decision\n\n## Context\n\nThe context.\n")
+
+        val result = check(repository, files = listOf("doc/adr/template.md"))
+
+        assertThat(result.violations.map { it.path }).contains("doc/adr/001-a-decision.md")
+    }
+
+    @Test
     fun `the tree of files also reads an ignored file, as the old check of coffee-kitty did`() {
         val repository =
             repository(
