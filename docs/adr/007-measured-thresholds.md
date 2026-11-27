@@ -21,7 +21,8 @@ ADR 002 takes over the gates of the other repositories and leaves their numbers 
 measurements ran on 2026-11-27 on one machine (16 cores, Apple M4 Max, JDK 25.0.5, Gradle 9.9.2), on `main` before the
 merge of the branches `checkers` and `models`:
 
-* JaCoCo over the tests of `cli`: 90.9% of the lines and 67.3% of the branches.
+* JaCoCo over the tests of `cli`: 90.9% of the lines and 67.3% of the branches. After the merge of `models`, its
+  tests cover 96.1% of its lines and 80.7% of its branches, and the largest duplicate stays at 44 tokens.
 * PIT over the detectors, the escape hatches, the baseline, the mutation adapters, and the Stop guard of `cli`, with the
   tests that start no process besides Git, `avoidCallsTo` of `kotlin.jvm.internal`, and the full mutation matrix: 566
   mutants, 378 killed (67%), 85 without a test, a test strength of 79%, and 67 seconds. Over all classes of `cli`, a
