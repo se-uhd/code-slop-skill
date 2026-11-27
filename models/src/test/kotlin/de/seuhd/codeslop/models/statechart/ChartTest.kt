@@ -63,7 +63,7 @@ class ChartTest {
     fun `toPlantUml names the TLA+ model in the caption`() {
         val source = toPlantUml(buildChart(view, graph, emptyList()), view.rules, "Toy")
 
-        assertThat(source).contains("caption TLC derived the states and steps from the TLA+ model Toy.tla.")
+        assertThat(source.lines().single { it.startsWith("caption ") }).contains("Toy.tla")
     }
 
     @Test

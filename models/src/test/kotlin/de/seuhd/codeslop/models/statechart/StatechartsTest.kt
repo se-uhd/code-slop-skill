@@ -100,13 +100,13 @@ class StatechartsTest {
     }
 
     @Test
-    fun `check fails with the output of TLC when TLC stops without checking the model`(
+    fun `check fails and names the log of TLC when TLC stops without checking the model`(
         @TempDir dir: Path
     ) {
         models(dir).resolve("Counter.tla").writeText(spec.replace("Up == count < 2", "Up == count <"))
 
         assertThatThrownBy { run(dir, "check") }
             .isInstanceOf(IllegalStateException::class.java)
-            .hasMessageContaining("TLC stopped with exit code")
+            .hasMessageContaining(dir.resolve("work/Counter/graph/tlc.out").toString())
     }
 }

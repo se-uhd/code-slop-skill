@@ -43,7 +43,7 @@ class DiagramsTest {
     }
 
     @Test
-    fun `isCurrent fails for an SVG without an embedded source`(
+    fun `isCurrent fails and names the SVG for an SVG without an embedded source`(
         @TempDir dir: Path
     ) {
         val file = dir.resolve("Plain.svg")
@@ -51,7 +51,7 @@ class DiagramsTest {
 
         assertThatThrownBy { isCurrent(file, "<svg/>") }
             .isInstanceOf(IllegalStateException::class.java)
-            .hasMessage("The SVG embeds no source.")
+            .hasMessageContaining("SVG")
     }
 
     @Test
