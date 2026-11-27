@@ -13,7 +13,7 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the file extensions, the patterns of test files, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
@@ -21,7 +21,8 @@ places:
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory,
-because a client installs only that directory, and a skill reads them relative to its own directory. Below, `rules/`,
+not at the root of the repository, because a client installs only that directory, and a skill reads them relative to
+its own directory. The user accepted this place on 2026-11-27. Below, `rules/`,
 `profiles/`, and `mutation/` mean these directories of `plugins/code-slop/`. The jar holds the plugin directory under
 `code-slop/`, so that the scanner and `vendor` need no checkout of this repository.
 
@@ -217,8 +218,10 @@ The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for t
 
 - A shell command with `git commit`, also after `cd <dir>` or with `git -C <dir>`, runs `check-commit` on `HEAD^!` and
   `scan-tests` on the test files of that commit.
-- An edited Markdown file goes to `check-markdown`, an edited test file to `scan-tests`, and an edited file of a
-  language with an adapter to `check-comments`. A file that Git ignores is skipped.
+- An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
+  it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
+  `scan-tests`, and an edited file of a language with an adapter to `check-comments`. A file that Git ignores is
+  skipped.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.

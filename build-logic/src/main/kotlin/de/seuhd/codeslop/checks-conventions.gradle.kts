@@ -65,7 +65,9 @@ val cpd =
         classpath = cpdClasspath
         mainClass.set("net.sourceforge.pmd.cli.PmdCli")
         val sources =
-            listOf("cli", "models").map { repository.dir("$it/src/main/kotlin").asFile }.filter { it.isDirectory }
+            listOf("cli", "models", "detekt")
+                .map { repository.dir("$it/src/main/kotlin").asFile }
+                .filter { it.isDirectory }
         args(
             listOf("cpd", "--language", "kotlin", "--minimum-tokens", cpdTokens.get()) +
                 sources.flatMap { listOf("--dir", it.path) }

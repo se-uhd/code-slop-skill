@@ -27,7 +27,7 @@ class Repository(
         return file
     }
 
-    fun commit(message: String = "test: add files") {
+    fun commit(message: String = "test: add the files of the test\n\n- Add the files that the test needs") {
         git("add", "-A")
         git("commit", "-q", "--no-verify", "-m", message)
     }

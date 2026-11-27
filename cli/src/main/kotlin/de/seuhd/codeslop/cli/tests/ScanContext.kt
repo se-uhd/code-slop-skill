@@ -56,7 +56,9 @@ class ScanContext(
         id: String,
         file: SourceFile
     ): Boolean {
-        val profile = profiles.firstOrNull { it.id == id && it.language == file.language.id } ?: return false
+        val profile =
+            profiles.firstOrNull { it.id == id && it.kind == Profile.TESTS && it.language == file.language.id }
+                ?: return false
         val marked = profile.markers.any { it.containsMatchIn(file.text) }
         val unmarked = profile.markers.isEmpty() && profile.buildMarkers.isEmpty()
         return marked || unmarked || profile.id in declaredProfiles

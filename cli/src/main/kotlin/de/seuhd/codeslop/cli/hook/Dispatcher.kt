@@ -16,9 +16,9 @@ import java.nio.file.Path
 
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
- * scanner, an edited file to the Markdown check, the test scanner, or the comment check, and the end of a turn to the
- * test scanner over the changed test files. It acts only in the worktrees of the repository of [project], or in any
- * repository when [project] is null.
+ * scanner, an edited file to the Markdown check, which first writes what it generates, the test scanner, or the comment
+ * check, and the end of a turn to the test scanner over the changed test files. It acts only in the worktrees of the
+ * repository of [project], or in any repository when [project] is null.
  */
 class Dispatcher(
     private val project: Path?,
@@ -78,8 +78,8 @@ class Dispatcher(
             Triple("tests", tests, tested),
             Triple("comments", Checks.comments, code)
         ).filter { (key, _, paths) -> paths.isNotEmpty() && enabled(config, key) }
-            .fold(CheckResult()) { sum, (_, check, paths) ->
-                sum + run(check, root, config, CheckTarget.Files(paths.map { Path.of(it) }))
+            .fold(CheckResult()) { sum, (key, check, paths) ->
+                sum + run(check, root, config, CheckTarget.Files(paths.map { Path.of(it) }), fix = key == "markdown")
             }
     }
 
@@ -130,9 +130,10 @@ class Dispatcher(
         check: Check,
         root: Path,
         config: Config,
-        target: CheckTarget
+        target: CheckTarget,
+        fix: Boolean = false
     ): CheckResult =
-        runCatching { check.check(CheckRequest(root, config, target)) }
+        runCatching { check.check(CheckRequest(root, config, target, fix)) }
             .getOrElse { CheckResult(failures = listOf("${check.name} failed: $it")) }
 
     /** The root of the worktree that holds [dir], if it belongs to the repository of the project. */

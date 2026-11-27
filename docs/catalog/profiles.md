@@ -1315,3 +1315,475 @@ Good:
 ```typescript
 expect(order.id).toBe(7)
 ```
+
+## Profiles of the other catalogs
+
+### applescript/comments: Comments in AppleScript
+
+The profile states how the rules of comments appear in applescript.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```applescript
+-- Activate Mail.
+tell application "Mail" to activate
+```
+
+Good:
+
+```applescript
+-- ADR-006 Mail must be in front for the paste
+tell application "Mail" to activate
+```
+
+### go/comments: Comments in Go
+
+The profile states how the rules of comments appear in go.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```go
+func f() {
+	// Retry once.
+	g()
+}
+```
+
+Good:
+
+```go
+func f() {
+	// ADR-007 one retry for a lost connection
+	g()
+}
+```
+
+#### CM3
+
+Checked by `check-comments`.
+
+Bad:
+
+```go
+// F does a.
+// It also does b.
+// And c.
+// And d.
+// And e.
+func F() {}
+```
+
+Good:
+
+```go
+// F does a, b, and c.
+func F() {}
+```
+
+#### CM10
+
+Checked by `golangci-lint: godox`.
+
+Bad:
+
+```go
+// TODO: remove the retry
+```
+
+Good:
+
+```go
+retries := 0
+```
+
+### kotlin/comments: Comments in Kotlin
+
+The profile states how the rules of comments appear in kotlin.
+
+#### CM1
+
+Checked by `detekt: code-slop-comments LineComment`.
+
+Bad:
+
+```kotlin
+// Sets the limit of the checks.
+val limit = 70
+```
+
+Good:
+
+```kotlin
+// ADR-010 the limit of the checks
+val limit = 70
+```
+
+#### CM2
+
+Checked by `detekt: code-slop-comments LineComment`.
+
+Bad:
+
+```kotlin
+// External: https://example.org/issue The library fails
+// for an empty list, which the caller
+// cannot rule out, so the code
+// checks it first.
+```
+
+Good:
+
+```kotlin
+// External: https://example.org/issue The library fails
+// for an empty list, which the caller cannot rule out.
+```
+
+#### CM3
+
+Checked by `detekt: code-slop-comments KDocLength`.
+
+Bad:
+
+```kotlin
+/**
+ * Adds.
+ *
+ * @param x the value,
+ *   which is positive
+ */
+fun f(x: Int) = x
+```
+
+Good:
+
+```kotlin
+/**
+ * Adds.
+ *
+ * @param x the positive value
+ */
+fun f(x: Int) = x
+```
+
+#### CM4
+
+Checked by `detekt: code-slop-comments PrivateKDoc`.
+
+Bad:
+
+```kotlin
+/** Negates. */
+private fun negate(x: Int) = -x
+```
+
+Good:
+
+```kotlin
+private fun negate(x: Int) = -x
+```
+
+#### CM5
+
+Checked by `detekt: code-slop-comments UndocumentedContract`.
+
+Bad:
+
+```kotlin
+package app.ports
+
+interface UserPort {
+    fun find(id: Long): User?
+}
+```
+
+Good:
+
+```kotlin
+package app.ports
+
+/** Finds the users. */
+interface UserPort {
+    /** Returns the user with [id], or null. */
+    fun find(id: Long): User?
+}
+```
+
+#### CM6
+
+Checked by `detekt: code-slop-comments UndocumentedFunctionParameter`.
+
+Bad:
+
+```kotlin
+/**
+ * Adds.
+ *
+ * @param a the first number
+ */
+fun add(a: Int, b: Int) = a + b
+```
+
+Good:
+
+```kotlin
+/**
+ * Adds.
+ *
+ * @param a the first number
+ * @param b the second number
+ */
+fun add(a: Int, b: Int) = a + b
+```
+
+#### CM7
+
+Checked by `detekt: code-slop-comments OpenApiTextLength`.
+
+Bad:
+
+```kotlin
+@Operation(summary = "Reads the count. It returns the number of coffees of the user.")
+```
+
+Good:
+
+```kotlin
+@Operation(summary = "Reads the coffee count of a user")
+```
+
+#### CM8
+
+Checked by `detekt: ForbiddenComment with the list of coffee-kitty's config/detekt/detekt.yml`.
+
+Bad:
+
+```kotlin
+// Note that this leverages the cache.
+```
+
+Good:
+
+```kotlin
+// ADR-012 the cache holds the prices
+```
+
+#### CM9
+
+Checked by `detekt: ForbiddenComment`.
+
+Bad:
+
+```kotlin
+// ADR-012 the cache — not the database — holds the prices
+```
+
+Good:
+
+```kotlin
+// ADR-012 the cache, not the database, holds the prices
+```
+
+#### CM10
+
+Checked by `detekt: ForbiddenComment`.
+
+Bad:
+
+```kotlin
+// TODO: remove the retry
+```
+
+Good:
+
+```kotlin
+val retries = 0
+```
+
+#### CM12
+
+Checked by `detekt: ForbiddenComment`.
+
+Bad:
+
+```kotlin
+// ADR-012 see above for the limit
+```
+
+Good:
+
+```kotlin
+// ADR-012 the limit of MAX_PRICE
+```
+
+### lua/comments: Comments in Lua
+
+The profile states how the rules of comments appear in lua.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```lua
+-- Bind the key.
+hs.hotkey.bind(mods, key, fn)
+```
+
+Good:
+
+```lua
+-- ADR-004 the key of the mail window
+hs.hotkey.bind(mods, key, fn)
+```
+
+### python/comments: Comments in Python
+
+The profile states how the rules of comments appear in python.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```python
+# Read the file.
+text = open(path).read()
+```
+
+Good:
+
+```python
+# ADR-002 the export is UTF-8
+text = open(path).read()
+```
+
+### shell/comments: Comments in shell scripts
+
+The profile states how the rules of comments appear in shell.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```shell
+# Loop over the files.
+for f in *; do :; done
+```
+
+Good:
+
+```shell
+# ADR-003 every file, also the hidden ones
+for f in *; do :; done
+```
+
+### swift/comments: Comments in Swift
+
+The profile states how the rules of comments appear in swift.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```swift
+// Wait for the window.
+wait()
+```
+
+Good:
+
+```swift
+// External: https://example.org/issue The window opens late.
+wait()
+```
+
+#### CM10
+
+Checked by `SwiftLint: todo`.
+
+Bad:
+
+```swift
+// TODO: remove the wait
+```
+
+Good:
+
+```swift
+wait()
+```
+
+### typescript/comments: Comments in TypeScript and JavaScript
+
+The profile states how the rules of comments appear in typescript.
+
+#### CM1
+
+Checked by `check-comments`.
+
+Bad:
+
+```typescript
+// Keep the closing line.
+lines.push(closing);
+```
+
+Good:
+
+```typescript
+// ADR-009 the closing line stays
+lines.push(closing);
+```
+
+#### CM3
+
+Checked by `check-comments`.
+
+Bad:
+
+```typescript
+/**
+ * Sends.
+ * It sends.
+ * It sends again.
+ * It retries.
+ * It logs.
+ * It returns.
+ */
+```
+
+Good:
+
+```typescript
+/** Sends the mail and returns its id. */
+```
+
+#### CM10
+
+Checked by `ESLint: no-warning-comments`.
+
+Bad:
+
+```typescript
+// TODO: remove the retry
+```
+
+Good:
+
+```typescript
+const retries = 0;
+```

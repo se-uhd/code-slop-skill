@@ -12,6 +12,8 @@ import de.seuhd.codeslop.cli.config.Toml
 data class Profile(
     val id: String,
     val language: String,
+    /** `tests` for a profile of the test catalog, which the scanner applies, or `comments` for the comment check. */
+    val kind: String,
     val markers: List<Regex>,
     val buildMarkers: List<BuildMarker>,
     /** The IDs of the rules that the profile shows with examples. */
@@ -33,6 +35,7 @@ data class Profile(
                 Profile(
                     id = id,
                     language = id.substringBefore('/'),
+                    kind = config.string("kind") ?: TESTS,
                     markers = config.strings("markers").orEmpty().map(::Regex),
                     buildMarkers =
                         config.tables("build").map {
@@ -45,5 +48,8 @@ data class Profile(
             }
 
         val bundled: List<Profile> by lazy { load(Resources.bundled()) }
+
+        /** The kind of the profiles of the test catalog. */
+        const val TESTS = "tests"
     }
 }
