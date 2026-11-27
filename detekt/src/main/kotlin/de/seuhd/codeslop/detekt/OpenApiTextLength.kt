@@ -17,6 +17,9 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 
+private val LONG_DESCRIPTIONS = setOf("Operation", "Info")
+private val SENTENCE_BREAK = Regex("""[.!?]\s+[A-Z]""")
+
 /**
  * Reports a text of a Swagger annotation, such as `@Operation` or `@field:Schema`, that is too long: a `summary` or a
  * `title` with more than `maxSummaryLength` characters, a `summary` with more than one sentence, a `description` of
@@ -130,8 +133,6 @@ class OpenApiTextLength(
         const val MAX_DESCRIPTION_LENGTH = 120
         const val MAX_LONG_DESCRIPTION_LENGTH = 360
         const val SWAGGER_PACKAGE = "io.swagger.v3.oas.annotations."
-        val LONG_DESCRIPTIONS = setOf("Operation", "Info")
-        val SENTENCE_BREAK = Regex("""[.!?]\s+[A-Z]""")
         const val ADVICE =
             "State one point, and leave the details to the schema, the responses, or the KDoc of the code."
     }
