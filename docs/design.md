@@ -243,8 +243,7 @@ tree, such as a Go package, holds sources and is scanned. Outside a Git work tre
 the files on disk without the generated ones and says so, and a root that does not exist is a failure.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
-  statement and the block that the statement opens. The scanner parses it with the same `EscapeHatch` as the comment
-  check, so it starts the comment, or follows a form of `[escape-hatch] after`, such as `// ADR-NNN code-slop: allow`. `code-slop: allow-file <ID> <reason>` covers the file. The reason
+  statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
   needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The escape hatch starts the text of
   its comment line, or follows a pattern of `[escape-hatch] after`, such as `ADR-NNN `, in a repository whose comment
   rules allow only some forms of comment. `EscapeHatch` parses it for the scanner and for `check-comments`.
