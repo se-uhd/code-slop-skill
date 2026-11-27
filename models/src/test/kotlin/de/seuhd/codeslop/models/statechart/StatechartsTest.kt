@@ -84,8 +84,8 @@ class StatechartsTest {
             "| count 2 | NoDeadlock\\nThe count stays below 2. |"
         )
         assertThat(dir.resolve("charts/Counter.svg").readText()).startsWith("<svg")
+        assertThat(report.lines().first()).contains("Counter", "3 states", "2 steps", "2 runs")
         assertThat(report).contains(
-            "Model Counter: 3 states and 2 steps, 2 runs of TLC.",
             "  breaks Small: The count stays below 2.",
             "  breaks NoDeadlock: (the view has no sentence for this rule)",
             "  3. a user presses Up -> count 2"
@@ -104,11 +104,10 @@ class StatechartsTest {
 
         val problems = run(dir, "check", "--write-task=:doc:charts")
 
-        assertThat(problems).containsExactly(
-            "$chart differs from the model Counter. Run `gradle :doc:charts` and commit it.",
-            "The model Counter breaks the rule Small. See $report.",
-            "The model Counter breaks the rule NoDeadlock. See $report."
-        )
+        assertThat(problems).hasSize(3)
+        assertThat(problems[0]).startsWith("$chart ").contains("Counter", ":doc:charts")
+        assertThat(problems[1]).contains("Counter", "Small", "$report")
+        assertThat(problems[2]).contains("Counter", "NoDeadlock", "$report")
     }
 
     @Test

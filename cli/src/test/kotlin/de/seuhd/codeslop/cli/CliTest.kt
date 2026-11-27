@@ -183,7 +183,7 @@ class CliTest {
     fun `reads the configuration that the option names`() {
         val repository = Repository(work)
         repository.write("a_test.go", "package a\n\nfunc Testa(t *testing.T) {\n}\n")
-        repository.write("config/slop.toml", "[tests.rules.N2]\nenabled = false\n")
+        repository.write("config/slop.toml", "[tests.rules.N2]\nenabled = false\nreason = \"an old test\"\n")
 
         val code = run("scan-tests", "--root", repository.root.toString(), "--config", "config/slop.toml")
 

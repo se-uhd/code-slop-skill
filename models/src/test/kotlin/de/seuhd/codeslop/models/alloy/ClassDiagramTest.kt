@@ -76,11 +76,8 @@ class ClassDiagramTest {
     fun `with the model name in the caption, the title is the start of the header comment`() {
         val source = toClassDiagram("Toy", "/* The toy model of things (draft). More text. */\n$model")
 
-        assertThat(source.lines()).contains(
-            "title Toy model of things",
-            "caption The classes come from the Alloy model Toy.als, and the Alloy Analyzer derived the " +
-                "multiplicities\\nat the source ends of the arrows (scope 4)."
-        )
+        assertThat(source.lines()).contains("title Toy model of things")
+        assertThat(source.lines().single { it.startsWith("caption ") }).contains("Toy.als", "(scope 4)")
     }
 
     @Test
@@ -88,10 +85,8 @@ class ClassDiagramTest {
         val source =
             toClassDiagram("Toy", "/* The toy model of things. */\n$model", ClassDiagramOptions(ModelNameIn.TITLE))
 
-        assertThat(source.lines()).contains(
-            "title Toy model of things (Toy.als)",
-            "caption Multiplicities at the source ends of the arrows were derived with the Alloy Analyzer (scope 4)."
-        )
+        assertThat(source.lines()).contains("title Toy model of things (Toy.als)")
+        assertThat(source.lines().single { it.startsWith("caption ") }).contains("(scope 4)").doesNotContain("Toy.als")
     }
 
     @Test
@@ -139,10 +134,9 @@ class ClassDiagramTest {
 
         val stale = classDiagrams(arrayOf("check", "$models", "$diagrams", "--write-task=:doc:diagrams"))
 
-        assertThat(stale).containsExactly(
-            "${diagrams.resolve("Toy.puml")} differs from its model. Run `gradle :doc:diagrams`.",
-            "${diagrams.resolve("Toy.svg")} differs from its model. Run `gradle :doc:diagrams`."
-        )
+        assertThat(stale).hasSize(2)
+        assertThat(stale[0]).startsWith("${diagrams.resolve("Toy.puml")} ").contains(":doc:diagrams")
+        assertThat(stale[1]).startsWith("${diagrams.resolve("Toy.svg")} ").contains(":doc:diagrams")
     }
 
     @Test

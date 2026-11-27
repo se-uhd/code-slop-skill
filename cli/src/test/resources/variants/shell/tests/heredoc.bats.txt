@@ -1,0 +1,13 @@
+#!/usr/bin/env bats
+
+@test "a here-string hides the rest of the file" {
+  run tr a b <<< input
+  [ "$status" -eq 0 ]
+}
+
+@test "B01 check before && after the here-string" {
+  run bin/tool.sh
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # lab M8a T11
+  sleep 2 # lab M8b I5
+  echo end
+}

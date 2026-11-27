@@ -22,7 +22,8 @@ class TestFilesTest {
     fun `skips generated files`() {
         assertThat(files.isTest("build/src/test/kotlin/ATest.kt")).isFalse()
         assertThat(files.isTest("web/node_modules/lib/a.test.ts")).isFalse()
-        assertThat(files.isProduction("web/dist/cart.js")).isFalse()
+        assertThat(files.isProduction("dist/cart.js")).isFalse()
+        assertThat(files.isProduction("web/dist/cart.js")).isTrue()
         assertThat(files.isProduction("types/cart.d.ts")).isFalse()
         assertThat(files.isProduction("cart.min.js")).isFalse()
         assertThat(files.isProduction("web/cart.ts")).isTrue()

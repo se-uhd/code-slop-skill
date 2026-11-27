@@ -1,6 +1,6 @@
 # Builds, tests, and checks every change: the compiler, ktlint, detekt, the tests, the coverage gate, CPD, the test
-# scanner over the own tests, the catalog check, and TLC (gradle build), the pins of the toolchain, the commit
-# messages, and the baseline of the test scanner. The jobs of pitest run the mutation tests in parallel.
+# scanner over the own tests, the catalog check, and TLC (gradle build), the pins of the toolchain, the workflows, the
+# commit messages, and the baseline of the test scanner. The jobs of pitest run the mutation tests in parallel.
 name: build
 
 on:
@@ -26,6 +26,12 @@ jobs:
       - name: Check the pins of the toolchain
         run: scripts/check-toolchain-versions.sh
 
+      # actionlint checks the syntax and the shell of the workflows, and zizmor their security, without the network.
+      - name: Check the workflows
+        run: |
+          actionlint
+          zizmor --offline .github/workflows/
+
       - name: Build, test, and check
         run: gradle build --dependency-verification strict
 
@@ -40,7 +46,9 @@ jobs:
 
       - name: Check that the baseline of the test scanner only falls
         if: github.event_name == 'pull_request'
-        run: java -jar cli/build/libs/code-slop-cli-*.jar scan-tests --check-baseline-against "origin/${{ github.base_ref }}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: java -jar cli/build/libs/code-slop-cli-*.jar scan-tests --check-baseline-against "origin/$BASE_REF"
 
       - name: Keep the reports of a failed build
         if: failure()

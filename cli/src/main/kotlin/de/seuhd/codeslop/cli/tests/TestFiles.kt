@@ -6,8 +6,9 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * Decides which files of a repository are tests, by the patterns of the language adapters. The table `[tests]` of the
- * configuration adds globs with `include` and removes files with `exclude`.
+ * Decides which files of a repository are tests, by the patterns of the language adapters, and skips the files that an
+ * adapter declares as generated. The table `[tests]` of the configuration adds globs with `include` and removes files
+ * with `exclude`.
  */
 class TestFiles(
     config: Config,
@@ -20,26 +21,50 @@ class TestFiles(
     fun languageOf(path: String): LanguageAdapter? {
         val language = Languages.of(path, languages) ?: return null
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(path) }
+        return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(language, path) }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
 
-    /** Whether [path] is a production file of a language that the scanner reads, which is a source but no test. */
+    /**
+     * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
+     * support of the tests, such as a fixture or a helper in a directory `test`, `e2e`, or `testdata`.
+     */
     fun isProduction(path: String): Boolean {
         val language = Languages.of(path, languages) ?: return false
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        return !test && !isGenerated(path)
+        val support = path.split('/').dropLast(1).any { it in SUPPORT }
+        return !test && !support && !isGenerated(language, path)
     }
 
-    private fun isGenerated(path: String): Boolean = GENERATED.any { it.containsMatchIn(path) }
+    private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
+
+    private fun isGenerated(
+        language: LanguageAdapter,
+        path: String
+    ): Boolean = generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
+
+    /** Whether one of the languages declares [path] as generated, whatever the language of the path. */
+    fun isGenerated(path: String): Boolean = languages.any { isGenerated(it, path) }
 
     private companion object {
-        private val GENERATED =
-            listOf(
-                Regex("(^|/)(build|node_modules|dist|vendor|\\.gradle)/"),
-                Regex("\\.d\\.ts$"),
-                Regex("\\.min\\.js$")
+        /** The directories of the fixtures and helpers of tests in the languages that the adapters cover. */
+        val SUPPORT =
+            setOf(
+                "test",
+                "tests",
+                "__tests__",
+                "__mocks__",
+                "__fixtures__",
+                "e2e",
+                "testdata",
+                "fixtures",
+                "testutil",
+                "testutils",
+                "testhelpers",
+                "mocks",
+                "spec",
+                "specs"
             )
     }
 }

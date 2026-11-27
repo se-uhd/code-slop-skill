@@ -1,14 +1,16 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.check.EscapeHatch
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The escape hatches of a test file: a comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or the
- * next statement and the block that the statement opens, and `code-slop: allow-file <ID> <reason>` covers the file.
+ * The escape hatches of a test file, as [EscapeHatch] parses them for every check: a comment `code-slop: allow
+ * <ID>[,<ID>...] <reason>` covers its own line, or the next statement and the block that the statement opens, and
+ * `code-slop: allow-file <ID> <reason>` covers the file.
  */
 class Allowances(
     private val file: SourceFile,
-    knownRules: Set<String>
+    hatch: EscapeHatch
 ) {
     private data class Allowance(
         val rules: Set<String>,
@@ -17,40 +19,16 @@ class Allowances(
 
     private val allowances = mutableListOf<Allowance>()
 
-    /** The escape hatches without a reason or with an unknown rule ID. */
+    /** The escape hatches in a wrong place, without a reason, or with an unknown rule ID. */
     val invalid = mutableListOf<Hit>()
 
     init {
         for (span in file.comments) {
-            val comment = file.text.substring(span.range)
-            val match = DIRECTIVE.find(comment) ?: continue
-            val line = file.lineOf(span.start + match.range.first)
-            val rules =
-                match.groupValues[2]
-                    .split(',')
-                    .map { it.trim() }
-                    .toSet()
-            val reason =
-                match.groupValues[3]
-                    .substringBefore('\n')
-                    .removeSuffix("*/")
-                    .trim()
-            val unknown = rules - knownRules
-            when {
-                unknown.isNotEmpty() -> {
-                    invalid += Hit(line, "The escape hatch names an unknown rule: $unknown.")
-                }
-
-                Regex("[A-Za-z]{2,}").findAll(reason).count() < MIN_REASON_WORDS -> {
-                    invalid += Hit(line, "The escape hatch needs a reason: code-slop: allow <ID> <reason>.")
-                }
-
-                match.groupValues[1].isNotEmpty() -> {
-                    allowances += Allowance(rules, 1..file.lines.size)
-                }
-
-                else -> {
-                    allowances += Allowance(rules, covered(line))
+            for ((index, found) in hatch.find(file.text.substring(span.range))) {
+                val line = file.lineOf(span.start) + index
+                if (found is EscapeHatch.Invalid) invalid += Hit(line, found.message)
+                if (found is EscapeHatch.Allow) {
+                    allowances += Allowance(found.rules, if (found.file) 1..file.lines.size else covered(line))
                 }
             }
         }
@@ -91,10 +69,4 @@ class Allowances(
     }
 
     private fun balance(code: String): Int = code.count { it == '(' } - code.count { it == ')' }
-
-    private companion object {
-        private val DIRECTIVE =
-            Regex("""code-slop:\s*allow(-file)?\s+([A-Za-z]+\d+[a-z]?(?:\s*,\s*[A-Za-z]+\d+[a-z]?)*)(.*)""")
-        const val MIN_REASON_WORDS = 2
-    }
 }

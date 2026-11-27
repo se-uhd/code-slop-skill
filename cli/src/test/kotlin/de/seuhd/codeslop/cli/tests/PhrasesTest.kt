@@ -5,16 +5,19 @@ import org.junit.jupiter.api.Test
 
 class PhrasesTest {
     @Test
-    fun `splits a literal at its placeholders and escapes`() {
-        val literal = "Hi \${user.name}, you have %d new {0} notes\\n in  %-5.2f days {} or \$count\nlater"
+    fun `finds a part only between word boundaries`() {
+        val text = "the user 7 does not exist."
 
-        assertThat(Phrases.fragments(literal))
-            .containsExactly("Hi", ", you have", "new", "notes", "in", "days", "or", "later")
+        val found =
+            listOf("does not exist.", "user 7", "the user", "he user", "does not exis", "not exist.", "missing").map {
+                Phrases.contains(text, it)
+            }
+
+        assertThat(found).containsExactly(true, true, true, false, false, true, false)
     }
 
     @Test
-    fun `collapses whitespace and counts the words with a letter`() {
-        assertThat(Phrases.normalize("  a \t b\n c  ")).isEqualTo("a b c")
-        assertThat(Phrases.words("3 items, and 42 % more")).isEqualTo(3)
+    fun `finds a later occurrence when the first one is inside a word`() {
+        assertThat(Phrases.contains("bread and read more", "read")).isTrue()
     }
 }

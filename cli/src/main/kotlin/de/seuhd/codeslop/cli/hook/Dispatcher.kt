@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.tests.Baseline
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
@@ -88,7 +89,12 @@ class Dispatcher(
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()
-        val tests = if (config.hookEnabled("tests")) tests.runSafely(root, config, target) else CheckResult()
+        val tests =
+            if (config.hookEnabled("tests")) {
+                tests.runSafely(root, config, target) + weakened(root, config, "HEAD^", Git.commitFiles(root, "HEAD"))
+            } else {
+                CheckResult()
+            }
         return CheckResult(notes = notes) +
             message.withAdvice("Rewrite the message with git commit --amend before the commit leaves this clone.") +
             tests.withAdvice("Fix the tests and amend the commit, or allow a justified case: $ALLOW.")
@@ -112,7 +118,23 @@ class Dispatcher(
             .fold(CheckResult()) { sum, (key, check, paths) ->
                 val target = CheckTarget.Files(paths.map { Path.of(it) })
                 sum + check.runSafely(root, config, target, fix = key == "markdown")
-            }
+            } + baseline(root, config, relative)
+    }
+
+    /** A2 after an edit of the baseline: a count above the one at HEAD, or a new entry. */
+    private fun baseline(
+        root: Path,
+        config: Config,
+        edited: List<String>
+    ): CheckResult {
+        val path = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
+        return if (path in edited &&
+            config.hookEnabled("tests")
+        ) {
+            weakened(root, config, "HEAD", listOf(path))
+        } else {
+            CheckResult()
+        }
     }
 
     private fun gitHooksNote(

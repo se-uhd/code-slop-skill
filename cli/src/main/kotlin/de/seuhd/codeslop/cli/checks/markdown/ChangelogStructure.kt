@@ -45,6 +45,7 @@ class ChangelogStructure(
         private var bulletStart = -1
         private var bulletLines = 0
         private var bulletText = ""
+        private var bulletFirstLine = ""
 
         fun fail(
             index: Int,
@@ -144,6 +145,7 @@ class ChangelogStructure(
                     bulletStart = index
                     bulletLines = 1
                     bulletText = line.removePrefix("- ")
+                    bulletFirstLine = bulletText
                 }
 
                 line.startsWith("  ") && !line.startsWith("   ") && bulletStart >= 0 -> {
@@ -166,7 +168,7 @@ class ChangelogStructure(
             val counted = settings.sentencesAfter?.let { after -> versions.lastOrNull()?.let { newer(it, after) } }
             val checked = counted != false && !record()
             if (bulletStart >= 0 && max != null && checked) {
-                val count = Sentences.count(bulletText)
+                val count = Sentences.count(if (settings.sentencesInFirstLine) bulletFirstLine else bulletText)
                 if (count > max) fail(bulletStart, "the bullet has $count sentences, more than $max ($source).")
             }
             bulletStart = -1

@@ -17,7 +17,7 @@ class BatsDetectorsTest {
     ) = Detection(root).lines(detector, "deploy.bats", text)
 
     @Test
-    fun `finds a check before && that does not end the test`() {
+    fun `finds a check before && that another check follows, and not a check that guards a command`() {
         val text =
             """
             setup() {
@@ -39,7 +39,7 @@ class BatsDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6, 7, 8, 9, 10)
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(6)
     }
 
     @Test
@@ -49,13 +49,13 @@ class BatsDetectorsTest {
             @test "stubs curl" {
                 curl() {
                     echo ${'$'}{1} > out
-                    [ -f stub ] && echo stub
+                    [ -f stub ] && grep -q stub out
                 }
                 function wget {
                     run stub
                 }
                 run curl
-                [ -f out ] && echo out
+                [ -f out ] && grep -q curl out
                 assert_success
             }
             """.trimIndent()
@@ -65,7 +65,7 @@ class BatsDetectorsTest {
     }
 
     @Test
-    fun `finds a run whose status and output the test never reads`() {
+    fun `finds a run whose status and output the test never reads or only prints`() {
         val text =
             """
             @test "backup writes a dump" {
@@ -90,7 +90,7 @@ class BatsDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(BatsUnreadRun(), text)).containsExactly(2, 9)
+        assertThat(lines(BatsUnreadRun(), text)).containsExactly(2, 9, 18)
     }
 
     @Test

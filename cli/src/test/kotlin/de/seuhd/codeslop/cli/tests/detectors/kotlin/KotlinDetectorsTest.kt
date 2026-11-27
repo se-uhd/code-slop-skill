@@ -140,11 +140,11 @@ class KotlinDetectorsTest {
     }
 
     @Test
-    fun `names a top-level constant after its file`() {
+    fun `finds a top-level constant through its import, not through the name of its file`() {
         val production = mapOf("src/main/kotlin/Prices.kt" to "package shop\n\nconst val MIN_PRICE = 1\n")
         val text = "import shop.MIN_PRICE\n\nval cheap = MIN_PRICE - 1\nval named = Prices.MIN_PRICE\n"
 
-        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3, 4)
+        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3)
     }
 
     @Test
@@ -171,10 +171,10 @@ class KotlinDetectorsTest {
     }
 
     @Test
-    fun `reports call counts also in a loop`() {
+    fun `skips a call count in a loop, which counts the calls of one item`() {
         val text = "fun checks() {\n    for (item in items) {\n        verify(store, times(1)).save(item)\n    }\n}\n"
 
-        assertThat(lines(MockitoInteractions(), text)).containsExactly(3)
+        assertThat(lines(MockitoInteractions(), text)).isEmpty()
     }
 
     @Test

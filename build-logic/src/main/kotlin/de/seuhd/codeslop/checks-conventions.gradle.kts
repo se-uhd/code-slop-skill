@@ -3,6 +3,7 @@ package de.seuhd.codeslop
 import dev.detekt.gradle.Detekt
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
+import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
 
 plugins {
     base
@@ -15,6 +16,11 @@ val repository = layout.projectDirectory
 
 configure<KtlintExtension> {
     version.set(libs.findVersion("ktlint-tool").get().requiredVersion)
+}
+
+// ADR-002 the result of ktlint names each file by its absolute path, so its cache key holds the checkout as well
+tasks.withType<BaseKtLintCheckTask>().configureEach {
+    inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
 }
 
 // ADR-002 ktlint and detekt run on their own Kotlin compilers

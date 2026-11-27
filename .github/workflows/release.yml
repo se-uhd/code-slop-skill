@@ -25,7 +25,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # A release installs the tools afresh, so that a cache that another workflow wrote cannot change the jars.
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          cache: false
 
       - name: Check that the tag names the version of the build
         run: |
@@ -81,7 +84,8 @@ jobs:
               [ -f "$file" ] || { echo "::error::$file is missing"; exit 1; }
             done
           done
-          [ "$(ls | wc -l)" -eq 6 ] || { echo "::error::unexpected files: $(ls)"; exit 1; }
+          count=$(find . -mindepth 1 -maxdepth 1 | wc -l)
+          [ "$count" -eq 6 ] || { echo "::error::unexpected files: $(find . -mindepth 1 -maxdepth 1)"; exit 1; }
           sha256sum --check --strict ./*.sha256
 
       # A consumer checks with `gh attestation verify <jar> --repo se-uhd/code-slop-skill` that this workflow built the

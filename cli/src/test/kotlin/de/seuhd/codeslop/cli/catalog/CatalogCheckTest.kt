@@ -84,9 +84,10 @@ class CatalogCheckTest {
         write("profiles/typescript/jest/profile.toml", "markers = ['jest']\n" + entry("F6"))
         write("profiles/typescript/vitest/profile.toml", "markers = ['vitest']\n")
 
-        assertThat(violations(Fake("F6", "typescript/jest"))).containsExactly(
-            "profiles/typescript/vitest/profile.toml: has no detector of F6 and does not declare it not applicable"
-        )
+        val violations = violations(Fake("F6", "typescript/jest"))
+
+        assertThat(violations).hasSize(1)
+        assertThat(violations.single()).startsWith("profiles/typescript/vitest/profile.toml: ").contains("F6")
     }
 
     @Test
@@ -137,10 +138,13 @@ class CatalogCheckTest {
         write("rules/references.toml", "[[reference]]\nid = \"testsmells\"\ncitation = \"c\"\nurl = \"u\"\n")
         write("profiles/kotlin/jvm/profile.toml", "[[native]]\ntool = \"t\"\nreferences = [\"junit-guide-typo\"]\n")
 
-        assertThat(violations()).containsExactlyInAnyOrder(
-            "rules/tests.toml: N1: names the unknown reference testsmels",
-            "profiles/kotlin/jvm/profile.toml: names the unknown reference junit-guide-typo"
-        )
+        val violations = violations()
+
+        assertThat(violations).hasSize(2)
+        assertThat(violations).anySatisfy { assertThat(it).startsWith("rules/tests.toml: N1: ").contains("testsmels") }
+        assertThat(violations).anySatisfy {
+            assertThat(it).startsWith("profiles/kotlin/jvm/profile.toml: ").contains("junit-guide-typo")
+        }
     }
 
     @Test
@@ -150,9 +154,9 @@ class CatalogCheckTest {
         val documents = documents()
 
         assertThat(documents["docs/catalog/models.md"]).contains("### M1: A rule", "Model the flow.")
-        assertThat(violations(documents = documents + ("docs/catalog/comments.md" to "old")))
-            .containsExactly(
-                "docs/catalog/comments.md: is no catalog of rules/. Delete it, or run code-slop catalog --write-docs."
-            )
+        val stale = violations(documents = documents + ("docs/catalog/comments.md" to "old"))
+
+        assertThat(stale).hasSize(1)
+        assertThat(stale.single()).startsWith("docs/catalog/comments.md: ").contains("--write-docs")
     }
 }

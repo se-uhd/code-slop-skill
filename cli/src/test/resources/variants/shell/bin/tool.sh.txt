@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "the deployment finished without any error"

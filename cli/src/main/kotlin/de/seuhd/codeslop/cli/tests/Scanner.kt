@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.check.EscapeHatch
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -10,6 +11,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -28,6 +30,7 @@ class Scanner(
     files: List<String>? = null
 ) {
     private val testFiles = TestFiles(config, languages)
+    private val hatch = EscapeHatch.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
     /** `report`: the errors of a heuristic rule, such as I1, are only reported. `ratchet`: they count. */
@@ -42,6 +45,13 @@ class Scanner(
     /** The test files among [paths], or all test files of the repository when [paths] is null. */
     fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
 
+    /** The baseline at [file], with each file renamed since the baseline changed under its new path. */
+    fun baseline(file: Path = baselineFile()): Baseline {
+        val baseline = Baseline.read(file)
+        val vanished = baseline.counts.keys.any { !Files.exists(root.resolve(it.path)) }
+        return if (vanished) baseline.renamed(Renames.ofBaseline(root, baselinePath)) else baseline
+    }
+
     /**
      * Scans [paths], relative to the root, or every test file of the repository when [paths] is null, against [given],
      * or against the file of the baseline when [given] is null.
@@ -52,13 +62,7 @@ class Scanner(
     ): ScanResult {
         val findings = mutableListOf<Finding>()
         val failures = mutableListOf<String>()
-        val baseline =
-            given ?: try {
-                Baseline.read(baselineFile())
-            } catch (e: UnsafePathException) {
-                failures += e.message.orEmpty()
-                Baseline(emptyMap())
-            }
+        val baseline = given ?: readBaseline(failures)
         for (path in testFiles(paths)) {
             val text = context.read(path)
             if (text == null) {
@@ -87,25 +91,45 @@ class Scanner(
                 emptyList()
             }
         val order = compareBy<Finding>({ it.path }, { it.line }, { it.rule })
+        val failing = over.flatMap { it.value }.sortedWith(order)
+        val decisions = Decisions(root, config)
+        val full = paths == null
         return ScanResult(
-            over.flatMap { it.value }.sortedWith(order),
+            failing,
             within.flatMap { it.value }.sortedWith(order),
             candidates,
             stale,
             failures,
-            reported.sortedWith(order)
+            reported.sortedWith(order),
+            HatchExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
+                decisions.notes.takeIf { full }.orEmpty(),
+            decisions.violations
         )
     }
 
     private fun reportsOnly(rule: String): Boolean =
         heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC
 
+    /** The baseline of the repository, or an empty one with a failure when the root or the path of the file is bad. */
+    private fun readBaseline(failures: MutableList<String>): Baseline =
+        try {
+            if (Files.isDirectory(root)) {
+                baseline()
+            } else {
+                failures += "$root: no such directory"
+                Baseline(emptyMap())
+            }
+        } catch (e: UnsafePathException) {
+            failures += e.message.orEmpty()
+            Baseline(emptyMap())
+        }
+
     /** The current count of errors per rule and file, before the baseline, for [paths] or the whole repository. */
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
     private fun scanFile(file: SourceFile): List<Finding> {
-        val allowances = Allowances(file, catalog.rules.map { it.id }.toSet())
+        val allowances = Allowances(file, hatch)
         val invalid = allowances.invalid.map { Finding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
         val hits =
             detectors
@@ -135,5 +159,8 @@ class Scanner(
         /** The values of `[tests] heuristics`. */
         const val RATCHET = "ratchet"
         const val REPORT = "report"
+
+        private const val DISK_NOTE =
+            "The root is no Git work tree, or Git is missing, so the scan read the files on disk."
     }
 }

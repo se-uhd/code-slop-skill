@@ -44,10 +44,12 @@ class ScanContextTest {
     }
 
     @Test
-    fun `lists no files outside a repository`() {
+    fun `lists the files on disk outside a repository`() {
         write("a.kt", "val a = 1\n")
+        val context = context()
 
-        assertThat(context().repositoryFiles).isEmpty()
+        assertThat(context.repositoryFiles).containsExactly("a.kt")
+        assertThat(context.fromDisk).isTrue()
     }
 
     @Test

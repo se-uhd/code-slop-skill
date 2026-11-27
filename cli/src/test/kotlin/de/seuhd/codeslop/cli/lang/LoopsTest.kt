@@ -8,7 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
-class BlocksTest {
+class LoopsTest {
     @ParameterizedTest(name = "{1}")
     @MethodSource("loops")
     fun `finds whether the call to here lies in the body of a loop that waits for a condition`(
@@ -18,14 +18,16 @@ class BlocksTest {
     ) {
         val file = SourceFile("a", language, text)
 
-        assertThat(Blocks.inPollingLoop(file, text.indexOf("here"))).isEqualTo(polling)
+        assertThat(file.loops.polling(text.indexOf("here"))).isEqualTo(polling)
     }
 
     @Test
-    fun `puts the brace that opens the body of a loop outside the body`() {
-        val text = "while (a) {\n}"
+    fun `counts the header and the opening brace as part of the loop, and the code after it as outside`() {
+        val text = "while (a) {\n}\nafter()"
+        val file = SourceFile("a", KotlinLanguage(), text)
 
-        assertThat(Blocks.inPollingLoop(SourceFile("a", KotlinLanguage(), text), text.indexOf('{'))).isFalse()
+        assertThat(file.loops.polling(text.indexOf('{'))).isTrue()
+        assertThat(file.loops.polling(text.indexOf("after"))).isFalse()
     }
 
     companion object {

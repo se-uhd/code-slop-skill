@@ -46,6 +46,22 @@ Good:
 
 ```go
 require.Equal(t, []Order{order}, store.Orders())
+store.AssertNumberOfCalls(t, "Delete", 0)
+```
+
+### T3
+
+Bad:
+
+```go
+assert.Equal(t, total, total)
+require.True(t, true)
+```
+
+Good:
+
+```go
+assert.Equal(t, 300, cart.Total())
 ```
 
 ## go/testing: The testing package of Go
@@ -319,7 +335,7 @@ assertThat(order.id).isEqualTo(OrderId(7))
 
 ## kotlin/junit5: JUnit 5 and 6 (Jupiter)
 
-The profile applies to a test file that matches `org\.junit\.`.
+The profile applies to a test file that matches `org\.junit\.`, `kotlin\.test\.`.
 
 ### N1
 
@@ -617,13 +633,16 @@ Bad:
 
 ```kotlin
 verify(repository, times(2)).save(any())
-verifyNoMoreInteractions(repository)
+inOrder(lock, repository)
 ```
 
 Good:
 
 ```kotlin
 assertThat(repository.findAll()).containsExactly(order)
+verify(repository, never()).delete(any())
+verify(repository, times(0)).delete(any())
+verifyNoInteractions(mailer)
 ```
 
 ### N4
@@ -650,13 +669,18 @@ Bad:
 
 ```kotlin
 verify(exactly = 2) { repository.save(any()) }
-confirmVerified(repository)
+verifyOrder {
+    lock.acquire()
+    repository.save(any())
+}
 ```
 
 Good:
 
 ```kotlin
 assertThat(repository.findAll()).containsExactly(order)
+verify(exactly = 0) { repository.delete(any()) }
+confirmVerified(mailer)
 ```
 
 ## kotlin/spring-boot-test: Spring Boot Test
@@ -1088,6 +1112,7 @@ Good:
 
 ```typescript
 expect(store.orders()).toEqual([order])
+expect(remove).toHaveBeenCalledTimes(0)
 ```
 
 ### T3
@@ -1434,6 +1459,26 @@ Good:
 expect(() => parseOrder('')).toThrow(OrderError)
 ```
 
+### I5
+
+Bad:
+
+```typescript
+test('saves the order', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.waitForTimeout(500)
+})
+```
+
+Good:
+
+```typescript
+test('saves the order', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+```
+
 ## typescript/vitest: Vitest
 
 The profile applies to a test file that matches `from\s+["']vitest["']`, `\bvi\.`, and to all when `package.json`
@@ -1547,6 +1592,7 @@ Good:
 
 ```typescript
 expect(store.orders()).toEqual([order])
+expect(remove).toHaveBeenCalledTimes(0)
 ```
 
 ### T3

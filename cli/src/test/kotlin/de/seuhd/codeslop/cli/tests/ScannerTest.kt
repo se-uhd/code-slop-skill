@@ -6,7 +6,9 @@ import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 class ScannerTest {
@@ -63,6 +65,21 @@ class ScannerTest {
     }
 
     @Test
+    fun `parses the escape hatch as the comment check does, after the prefix that the repository sets`() {
+        val text =
+            "fun a() {\n    Thread.sleep(1) // ADR-024 code-slop: allow I5 the fake clock has no hook\n" +
+                "    Thread.sleep(2) // code-slop: allow I5 the fake clock has no hook\n" +
+                "    Thread.sleep(3) // Waits. code-slop: allow I5 the fake clock has no hook\n}\n"
+        val after = Config(mapOf("escape-hatch" to mapOf("after" to listOf("ADR-\\d{3} "))))
+
+        val prefixed = scan(text, after).lines()
+        val plain = scan(text).lines()
+
+        assertThat(prefixed).containsExactly(Scanner.ALLOW to 3, "I5" to 3, Scanner.ALLOW to 4, "I5" to 4)
+        assertThat(plain).containsExactly(Scanner.ALLOW to 2, "I5" to 2, Scanner.ALLOW to 4, "I5" to 4)
+    }
+
+    @Test
     fun `covers the whole file with allow-file`() {
         val text =
             "// code-slop: allow-file I5 the file tests timeouts of a real server\nfun a() {\n    Thread.sleep(1)\n}\n"
@@ -95,9 +112,35 @@ class ScannerTest {
     }
 
     @Test
+    fun `needs a reason to turn a rule off or to exclude files from it, and names the reason`() {
+        val rules =
+            mapOf(
+                "I5" to mapOf("enabled" to false),
+                "N5" to mapOf("exclude" to listOf("legacy/**")),
+                "T3" to mapOf("enabled" to false, "reason" to "ADR-012 the models check nothing"),
+                "N1" to mapOf("min-words" to 2L)
+            )
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        val result = Scanner(repository.root, Config(mapOf("tests" to mapOf("rules" to rules)))).scan(null)
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.configViolations).hasSize(2).allMatch { "I5" in it || "N5" in it }
+        assertThat(result.notes).anyMatch { "T3" in it && "ADR-012 the models check nothing" in it }
+    }
+
+    @Test
     fun `turns a rule off for some files`() {
         val config =
-            Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("exclude" to listOf("src/test/**"))))))
+            Config(
+                mapOf(
+                    "tests" to
+                        mapOf(
+                            "rules" to
+                                mapOf("I5" to mapOf("exclude" to listOf("src/test/**"), "reason" to "real timers"))
+                        )
+                )
+            )
 
         assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", config).errors).isEmpty()
     }
@@ -148,12 +191,88 @@ class ScannerTest {
     }
 
     @Test
-    fun `reports a conditional of bats in the middle of a test, a retry, and a focused test`() {
+    fun `reports a retry and a focused test of bats, and a conditional in the middle only for an old Bash`() {
         val text =
             "BATS_TEST_RETRIES=2\n\n# bats test_tags=bats:focus\n@test \"works\" {\n    run deploy\n" +
                 "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    [ \"\$status\" -eq 0 ]\n}\n"
 
-        assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3, "T11" to 6)
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3)
+    }
+
+    @Test
+    fun `skips only the generated directories that the language declares at the root`() {
+        val sleep = "fun a() {\n    Thread.sleep(1)\n}\n"
+        val paths =
+            listOf(
+                "src/test/kotlin/demo/vendor/VendorTest.kt",
+                "src/test/kotlin/demo/build/BuildTest.kt",
+                "build/generated/src/test/kotlin/GeneratedTest.kt",
+                "web/node_modules/lib/a.test.ts"
+            )
+        paths.forEach { repository.write(it, sleep) }
+
+        val scanned = Scanner(repository.root, Config.EMPTY).testFiles(paths)
+
+        assertThat(scanned).containsExactly(paths[0], paths[1])
+    }
+
+    @Test
+    fun `scans the files on disk outside a Git work tree and fails for a missing root`(
+        @TempDir plain: Path
+    ) {
+        Files.createDirectories(plain.resolve("src/test/kotlin"))
+        Files.writeString(plain.resolve(path), "fun a() {\n    Thread.sleep(1)\n}\n")
+        Files.createDirectories(plain.resolve("build/tmp"))
+        Files.writeString(plain.resolve("build/tmp/OldTest.kt"), "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        val onDisk = Scanner(plain, Config.EMPTY).scan(null)
+        val missing = Scanner(plain.resolve("missing"), Config.EMPTY).scan(null)
+
+        assertThat(onDisk.lines()).containsExactly("I5" to 2)
+        assertThat(missing.failures).hasSize(1)
+    }
+
+    @Test
+    fun `accepts a test function with an expression body that declares Unit`() {
+        val text =
+            "import org.junit.jupiter.api.Test\n\nclass ATest {\n    @Test\n    fun a(): Unit = check(1 < 2)\n\n" +
+                "    @Test\n    fun b(): Int = 1\n}\n"
+
+        assertThat(scanFile(path, text)).containsExactly("N1" to 8)
+    }
+
+    @Test
+    fun `ends a function of a bats test whose brace opens on the next line`() {
+        val text =
+            "@test \"a\" {\n    helper()\n    {\n        echo x\n    }\n    run deploy\n" +
+                "    [ \"\$status\" -eq 0 ] && [ \"\$output\" = x ]\n    true\n}\n"
+
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("T11" to 7)
+    }
+
+    @Test
+    fun `accepts an assertion that a test returns in parentheses on the next line`() {
+        val text =
+            "import { test, expect } from \"@playwright/test\";\n\ntest(\"a\", ({ page }) => {\n    return (\n" +
+                "        expect(page.getByText(\"x\")).toBeVisible()\n    );\n});\n"
+
+        assertThat(scanFile("e2e/a.spec.ts", text)).isEmpty()
+    }
+
+    @Test
+    @Timeout(LINEAR_SECONDS)
+    fun `finds the loops of a long file in one pass`() {
+        repository.write("tests/long.bats", "@test \"x\" {\n" + "  sleep 1\n".repeat(LINES) + "}\n")
+        repository.write(path, "fun a() {\n" + "    Thread.sleep(1)\n".repeat(LINES) + "}\n")
+
+        val result = Scanner(repository.root, Config.EMPTY).scan(listOf("tests/long.bats", path))
+
+        assertThat(result.errors).hasSize(2 * LINES)
+    }
+
+    private companion object {
+        const val LINES = 20_000
+        const val LINEAR_SECONDS = 20L
     }
 
     @Test

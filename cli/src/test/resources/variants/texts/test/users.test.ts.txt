@@ -1,0 +1,31 @@
+import { it, expect } from "vitest";
+import { event } from "./fixtures";
+import { greeting } from "../e2e/helpers";
+import { notFound, banner } from "../src/users";
+
+it("should show a hint when the page does not exist.", () => {
+  expect(notFound("7")).toContain("7");
+});
+
+it("answers with a message", () => {
+  expect(notFound("7"), "the page really does not exist.").toMatch(/7/);
+});
+
+it("keeps the title and the greeting", () => {
+  expect(event.title).toBe("Workshop on reproducible builds");
+  expect(greeting).toBe("Welcome back to the shop");
+});
+
+it("names the user", () => {
+  expect(notFound("7")).toBe("User with ID 7 does not exist."); // lab M7a I1
+});
+
+it("shows the banner", () => {
+  expect(banner).toEqual(
+    "Your order is on its way", // lab M7b I1
+  );
+});
+
+it("shows no other banner", () => {
+  expect(notFound("7")).not.toContain("Your order is on its way");
+});

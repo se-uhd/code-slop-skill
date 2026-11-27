@@ -44,6 +44,11 @@ in the README. Every release is also a Git tag.
 - The hook launcher runs the jar through the runner, so the hooks find Java and the jar without mise as well.
 - `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
   `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.
+- `sentencesInFirstLine` of a changelog counts the sentences of the first line of a bullet, as mattermost-plugins did.
+- A2 runs in diff mode in the hooks: the Stop hook and the commit check block a removed assertion, a new skip, a lower
+  threshold of a build file, and a raised count or a new entry of the baseline, and so does an edit of the baseline.
+- `[tests.bats] bash` names the Bash of the Bats tests, and T11 flags a `[[ ]]` in the middle of a test only before
+  Bash 4.1.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
   hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
@@ -94,3 +99,13 @@ in the README. Every release is also a Git tag.
   sampler stops when a test fails without a mutant and keys the tests by file and name.
 - The profiles name only the native tools and settings that flag their bad examples, and the rules cite only sources
   that support them.
+- The detectors of `scan-tests` match tokens, import aliases, call chains, and loops instead of regular expressions,
+  and catch 78 of the 81 variants of the adversarial review, which `VariantsTest` checks one by one.
+- A check that a call did not happen is no I2 hit, and I1 compares only the values of assertions with the production
+  code, without test names, messages, fixtures, and helpers.
+- `--check-baseline-against` fails when the revision does not resolve, reads the baseline of the revision at the path
+  that its configuration names, and keeps the count of a renamed file, as the scan and `--update-baseline` do.
+- A rule that `code-slop.toml` turns off or narrows needs a `reason`, and a scan with errors shows the escape hatch in
+  the comment form of the repository.
+- Outside a Git work tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
+  language adapter declares relative to the root.

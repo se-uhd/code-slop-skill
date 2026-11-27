@@ -1,0 +1,101 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.config.Config
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.SoftAssertions
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readLines
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+
+/**
+ * The syntactic variants of `src/test/resources/variants/`: each line with a comment `lab <ID> <rules>` gives an error
+ * of each rule, `lab <ID> miss <rule>: <reason>` documents a variant that the scanner does not reach, and a fixture
+ * gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
+ */
+class VariantsTest {
+    @TempDir
+    lateinit var work: Path
+
+    /** A comment of a fixture: the variant, the file and line, and the rules that the line gives. */
+    data class Marker(
+        val path: String,
+        val line: Int,
+        val id: String,
+        val rules: Set<String>,
+        val miss: Boolean
+    ) {
+        override fun toString(): String =
+            "$id ${if (miss) "misses" else "gives"} ${rules.joinToString()} in $path:$line"
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fixtures")
+    fun `each variant gives the errors of its rules, and no other line gives one`(fixture: String) {
+        val errors = errors(fixture)
+        val markers = markers(fixture)
+        val soft = SoftAssertions()
+
+        for (marker in markers) {
+            val rules = errors.filter { it.path == marker.path && it.line == marker.line }.map { it.rule }
+            if (marker.miss) {
+                soft.assertThat(rules).describedAs(marker.toString()).doesNotContainAnyElementsOf(marker.rules)
+            } else {
+                soft.assertThat(rules).describedAs(marker.toString()).containsAll(marker.rules)
+            }
+        }
+        val expected =
+            markers.filter { !it.miss }.flatMap { marker -> marker.rules.map { "${marker.path}:${marker.line} $it" } }
+
+        soft.assertAll()
+        assertThat(errors.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrderElementsOf(expected)
+    }
+
+    private fun errors(fixture: String): List<Finding> {
+        val root = work.resolve(fixture)
+        val files = files(fixture)
+        for ((path, file) in files) {
+            root.resolve(path).also { it.parent.createDirectories() }.writeText(file.readText())
+        }
+        val paths = files.map { it.first }
+        return Scanner(root, Config.EMPTY, files = paths).scan(paths).let { it.errors + it.tolerated }
+    }
+
+    private companion object {
+        val ROOT: Path = Path.of(System.getProperty("user.dir"), "src/test/resources/variants")
+        val MARKER = Regex("""lab (\S+) (miss )?([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)""")
+
+        @JvmStatic
+        fun fixtures(): List<String> =
+            Files.list(ROOT).use { dirs ->
+                dirs.map { it.fileName.toString() }.sorted().toList()
+            }
+
+        fun markers(fixture: String): List<Marker> =
+            files(fixture).flatMap { (path, file) ->
+                file.readLines().withIndex().mapNotNull { (index, line) ->
+                    MARKER.find(line)?.let {
+                        val (id, miss, rules) = it.destructured
+                        Marker(path, index + 1, id, rules.split(',').toSet(), miss.isNotEmpty())
+                    }
+                }
+            }
+
+        fun files(fixture: String): List<Pair<String, Path>> {
+            val dir = ROOT.resolve(fixture)
+            return Files.walk(dir).use { paths ->
+                paths
+                    .filter { it.isRegularFile() }
+                    .map { dir.relativize(it).invariantSeparatorsPathString.removeSuffix(".txt") to it }
+                    .toList()
+            }
+        }
+    }
+}

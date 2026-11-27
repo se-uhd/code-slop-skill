@@ -11,10 +11,13 @@ covers = ["I2"]
 id = "I2"
 bad = '''
 verify(repository, times(2)).save(any())
-verifyNoMoreInteractions(repository)
+inOrder(lock, repository)
 '''
 good = '''
 assertThat(repository.findAll()).containsExactly(order)
+verify(repository, never()).delete(any())
+verify(repository, times(0)).delete(any())
+verifyNoInteractions(mailer)
 '''
 
 [[rule]]

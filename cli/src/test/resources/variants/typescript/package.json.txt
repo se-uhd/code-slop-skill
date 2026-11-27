@@ -1,0 +1,1 @@
+{ "name": "lab", "devDependencies": { "vitest": "^2.0.0", "@playwright/test": "^1.48.0" } }

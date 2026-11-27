@@ -21,6 +21,12 @@ interface LanguageAdapter {
     /** A path of a test file that [testPatterns] match, where the test of the profiles puts each example. */
     val exampleTestPath: String? get() = null
     val syntax: Syntax
+
+    /**
+     * The globs of the generated files relative to the root of a repository, such as the files under `build` in the
+     * root, which the scanner skips. A directory of the same name deeper in the tree holds sources, such as a package.
+     */
+    val generated: List<String> get() = emptyList()
 }
 
 /**

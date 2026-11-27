@@ -237,6 +237,12 @@ times, because the jar has no dependency besides the Kotlin standard library. Ea
 error as `path:line: [ID] message`. A detector runs on a test file when the file has the language of its profile and
 the profile applies to the file. The exit codes are those of the checks.
 
+The scanner skips the files that Git ignores and the generated files that a language adapter declares as globs
+relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**` for Swift, and
+`node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript. A directory named `build` or `vendor` deeper in the
+tree, such as a Go package, holds sources and is scanned. Outside a Git work tree, or without Git, the scanner walks
+the files on disk without the generated ones and says so, and a root that does not exist is a failure.
+
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
   needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The escape hatch starts the text of
@@ -246,17 +252,29 @@ the profile applies to the file. The exit codes are those of the checks.
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
-  allows more than at the revision, which CI runs against the base of a pull request.
+  allows more than at the revision, which CI runs against the base of a pull request. The guard reads the baseline of
+  the revision at the path that the configuration of the revision names, so moving the baseline changes nothing. A
+  revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI did not
+  fetch, fails with exit code 1.
+- A file that Git sees as renamed keeps the counts of its old path: the scan and `--update-baseline` follow the renames
+  since the commit that last changed the baseline, and the guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
   The errors go to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+- I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, and the
+  assertion functions and a string next to `==`, with the strings of the production code at word boundaries. The name
+  of a test, the message of an assertion, and a check that a text is absent count as no compared text. The fixtures
+  and helpers in a directory such as `test`, `e2e`, or `testdata` count as no production code.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
-The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and
-`[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1.
-`heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
-fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
-`"ratchet"` counts them as errors.
+The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and `[tests.rules.<ID>]`
+sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1. A rule that the configuration turns
+off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in the same table. A scan
+fails without it, and a full scan prints each such decision with its reason. `heuristics = "report"` prints the findings
+of the heuristic rules with a baseline, I1 and I2, as notes that neither fail a scan nor count against the baseline, and
+the Stop hook blocks only on the other findings. The default `"ratchet"` counts them as errors. `[tests.bats] bash`
+names the Bash that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when it is a
+Bash before 4.1, which ignores such a failed check.
 
 ## Hook dispatcher
 
@@ -288,6 +306,11 @@ fail a scan nor count against the baseline, and the Stop hook blocks only on the
   `<common-dir>/code-slop/session-<id>.json`. At the end of a turn, it scans the touched test files, committed or not,
   and forgets them when the turn ends (ADR 010). It prints `{"decision": "block", "reason": ...}` to make the agent
   continue, or `{"systemMessage": ...}` to tell the user about findings that remain, and exits with 0 in both cases.
+- A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
+  files of the commit against its parent. A test file with fewer assertions or more skips, a build file with a lower
+  threshold, minimum, or coverage, and a baseline that allows more than at HEAD each give an A2 error, so the Stop
+  hook blocks on them. An edit of the baseline gets the same check right away, and the end of a turn checks the
+  baseline also when the shell edited it.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
   in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration

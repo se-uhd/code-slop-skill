@@ -6,10 +6,15 @@ header = "import io.mockk.verify"
 id = "I2"
 bad = '''
 verify(exactly = 2) { repository.save(any()) }
-confirmVerified(repository)
+verifyOrder {
+    lock.acquire()
+    repository.save(any())
+}
 '''
 good = '''
 assertThat(repository.findAll()).containsExactly(order)
+verify(exactly = 0) { repository.delete(any()) }
+confirmVerified(mailer)
 '''
 
 [[not-applicable]]

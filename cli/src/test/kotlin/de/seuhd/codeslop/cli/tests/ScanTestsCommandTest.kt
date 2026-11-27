@@ -147,7 +147,7 @@ class ScanTestsCommandTest {
 
         assertThat(plain).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).contains("$path:2:")
-        assertThat(printed).isEmpty()
+        assertThat(printed).doesNotContain("[F2]")
         assertThat(out.toString()).contains("$path:3: [F2]")
     }
 
@@ -194,19 +194,87 @@ class ScanTestsCommandTest {
     }
 
     @Test
-    fun `passes when the base revision has no baseline or allows as much`() {
+    fun `passes when the base revision allows as much`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        repository.commit()
+
+        out.reset()
+        val same = run("--check-baseline-against", "HEAD")
+
+        assertThat(same).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(Baseline.read(repository.root.resolve(Baseline.DEFAULT_PATH)).counts).hasSize(1)
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `shows the escape hatch in the comment form of the repository`() {
+        repository.write(path, sleeps(1))
+        repository.write("tests/a.bats", "@test \"a\" {\n  sleep 1\n}\n")
+        val after = Config(mapOf("escape-hatch" to mapOf("after" to listOf("ADR-\\d{3} "))))
+
+        run()
+        val plain = out.toString()
+        out.reset()
+        run(after)
+
+        assertThat(plain).contains("# code-slop: allow I5 <reason>", "// code-slop: allow I5 <reason>")
+        assertThat(out.toString()).contains("// ADR-NNN code-slop: allow I5 <reason>")
+    }
+
+    @Test
+    fun `fails when the revision of the baseline guard is missing`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        repository.commit()
+
+        assertThat(run("--check-baseline-against", "origin/main")).isEqualTo(CheckResult.EXIT_FAILURE)
+    }
+
+    @Test
+    fun `compares a moved baseline with the baseline of the revision at its old path`() {
+        repository.write(path, sleeps(2))
+        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t1\n")
+        repository.commit()
+        repository.write("config/tolerated.tsv", "I5\t$path\t2\n")
+        val moved = Config(mapOf("tests" to mapOf("baseline" to "config/tolerated.tsv")))
+
+        assertThat(run(moved, "--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
+    fun `counts a baseline that the revision does not have as a raise`() {
         repository.write(path, sleeps(1))
         repository.commit()
         run("--create-baseline")
 
-        out.reset()
-        val missing = run("--check-baseline-against", "HEAD")
-        val missingOut = out.toString()
-        repository.commit()
-        val same = run("--check-baseline-against", "HEAD")
+        assertThat(run("--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
 
-        assertThat(listOf(missing, same)).containsOnly(CheckResult.EXIT_CLEAN)
-        assertThat(missingOut).contains(Baseline.DEFAULT_PATH)
-        assertThat(err.toString()).isEmpty()
+    @Test
+    fun `carries the count of a renamed test file over`() {
+        val renamed = "src/test/kotlin/RenamedTest.kt"
+        repository.write(path, sleeps(2))
+        run("--create-baseline")
+        repository.commit()
+        repository.git("mv", path, renamed)
+
+        val scan = run()
+        val update = run("--update-baseline")
+        val check = run("--check-baseline-against", "HEAD")
+
+        assertThat(listOf(scan, update, check)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(baseline()).containsExactly("I5\t$renamed\t2")
+    }
+
+    @Test
+    fun `carries the count over after a commit that renamed the file without the baseline`() {
+        repository.write(path, sleeps(2))
+        run("--create-baseline")
+        repository.commit()
+        repository.git("mv", path, "src/test/kotlin/RenamedTest.kt")
+        repository.commit()
+
+        assertThat(run()).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 }

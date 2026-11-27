@@ -1,0 +1,126 @@
+package de.seuhd.codeslop.cli.lang
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class TokensTest {
+    private fun file(
+        language: String,
+        text: String
+    ) = SourceFile("x", Languages.byId(language)!!, text)
+
+    private fun texts(
+        language: String,
+        text: String
+    ) = file(language, text).tokens.let { tokens -> tokens.indices.map { tokens[it].text } }
+
+    @Test
+    fun `leaves out comments and whitespace and keeps a string literal as one token with its content`() {
+        val tokens = texts("kotlin", "val x = \"a b\" /* c */ + `d e`\n// f\n'g' + 1.5e3")
+
+        assertThat(tokens).containsExactly("val", "x", "=", "a b", "+", "d e", "g", "+", "1.5e3")
+    }
+
+    @Test
+    fun `reads raw strings, empty strings, and operators of several characters`() {
+        val tokens = texts("kotlin", "a?.b ?: \"\" == \"\"\"q\"\"\" !! c::d")
+
+        assertThat(tokens).containsExactly("a", "?.", "b", "?:", "", "==", "q", "!!", "c", "::", "d")
+    }
+
+    @Test
+    fun `pairs the brackets and splits the arguments at the commas outside nested brackets`() {
+        val tokens = file("kotlin", "f(a, g(b, c), [d, e])").tokens
+
+        val arguments = tokens.arguments(1).map { tokens.render(it) }
+
+        assertThat(tokens.partner(1)).isEqualTo(tokens.size - 1)
+        assertThat(arguments).containsExactly("a", "g ( b , c )", "[ d , e ]")
+    }
+
+    @Test
+    fun `resolves the aliases of Kotlin imports and drops the companion`() {
+        val imports =
+            file(
+                "kotlin",
+                "import a.b.C as D\nimport x.y.Rating.Companion.MAX as LIMIT\nimport p.q.*\nimport e.F\n"
+            ).imports
+
+        assertThat(listOf("D.f", "LIMIT", "F", "G"))
+            .map<String> { imports.resolve(it) }
+            .containsExactly("a.b.C.f", "x.y.Rating.MAX", "e.F", "G")
+    }
+
+    @Test
+    fun `resolves the names of Go imports, with an alias or by the last segment of the path`() {
+        val imports = file("go", "import (\n\ttt \"testing\"\n\t\"github.com/x/require\"\n\t_ \"embed\"\n)\n").imports
+
+        assertThat(listOf("tt.T", "require.True", "embed"))
+            .map<String> { imports.resolve(it) }
+            .containsExactly("testing.T", "github.com/x/require.True", "embed")
+    }
+
+    @Test
+    fun `resolves the named, default, and namespace imports of TypeScript`() {
+        val text =
+            "import { setTimeout as wait, type Page } from \"node:timers/promises\";\n" +
+                "import * as fs from \"fs\";\nimport base, { test } from \"@playwright/test\";\n"
+        val imports = file("typescript", text).imports
+
+        assertThat(listOf("wait", "Page", "fs.readFile", "base", "test"))
+            .map<String> { imports.resolve(it) }
+            .containsExactly(
+                "timers/promises.setTimeout",
+                "timers/promises.Page",
+                "fs.readFile",
+                "@playwright/test.default",
+                "@playwright/test.test"
+            )
+    }
+
+    @Test
+    fun `follows a chain across line breaks before a dot and over calls, type arguments, and lambdas`() {
+        val file =
+            file("kotlin", "assertThrows<X> { f() }\nassertThat(x)\n    .describedAs(\"y\")\n    .isEqualTo(z)\n(w)")
+
+        val chains =
+            file.calls
+                .map { it.chain }
+                .distinctBy { it.start }
+                .map { it.name }
+
+        assertThat(chains).containsExactly("assertThrows", "f", "assertThat.describedAs.isEqualTo")
+    }
+
+    @Test
+    fun `tells a polling loop from a loop over a collection`() {
+        val file =
+            file(
+                "go",
+                "for !ok() {\n\twait()\n}\nfor _, c := range []struct{ n string }{{\"a\"}} {\n\tstep()\n}\n" +
+                    "for _, c := range cs {\n\tif c {\n\t\tbreak\n\t}\n\tretry()\n}\n"
+            )
+
+        val polling = listOf("wait", "step", "retry").map { name -> file.loops.polling(file.text.indexOf(name)) }
+
+        assertThat(polling).containsExactly(true, false, true)
+    }
+
+    @Test
+    fun `finds the loops of shell, where only while, until, and a for with break poll`() {
+        val file = file("shell", "for i in 1; do\n  a\ndone\nwhile x; do b; done\nfor j in 1 2; do c; break; done\nd\n")
+
+        val polling = listOf(" a", " b", " c", "\nd").map { name -> file.loops.polling(file.text.indexOf(name) + 1) }
+
+        assertThat(polling).containsExactly(false, true, true, false)
+    }
+
+    @Test
+    fun `splits a shell line into commands outside quotes and conditions`() {
+        val file = file("shell", "[[ a && b ]] && echo \"x && y\" | grep -q x; ! X=1 run cmd >&2 # c && d\n")
+
+        val commands = ShellCommands(file).commands(1).map { it.name to it.operator }
+
+        assertThat(commands).containsExactly("[[" to "&&", "echo" to "|", "grep" to ";", "run" to null)
+    }
+}

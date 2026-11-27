@@ -1,5 +1,8 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
+import de.seuhd.codeslop.cli.lang.Call
+import de.seuhd.codeslop.cli.lang.Chain
+import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
@@ -9,49 +12,150 @@ import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "kotlin/assertj"
 
+/** The calls of AssertJ: `assertThat` and its siblings, also under an alias of their import or after `softly.`. */
+internal object Assertj {
+    /** The methods that configure an assertion or move to another value, but check nothing. */
+    private val CONFIGURATION =
+        setOf(
+            "as",
+            "describedAs",
+            "withFailMessage",
+            "overridingErrorMessage",
+            "withRepresentation",
+            "withThreadDumpOnError",
+            "usingComparator",
+            "usingDefaultComparator",
+            "usingRecursiveComparison",
+            "usingElementComparator",
+            "usingRecursiveFieldByFieldElementComparator",
+            "usingFieldByFieldElementComparator",
+            "usingComparatorForType",
+            "usingComparatorForFields",
+            "usingOverriddenEquals",
+            "ignoringFields",
+            "ignoringFieldsMatchingRegexes",
+            "ignoringFieldsOfTypes",
+            "ignoringCollectionOrder",
+            "ignoringActualNullFields",
+            "ignoringExpectedNullFields",
+            "ignoringAllOverriddenEquals",
+            "withStrictTypeChecking",
+            "withComparatorForFields",
+            "withEqualsForFields",
+            "extracting",
+            "flatExtracting",
+            "asList",
+            "asString",
+            "filteredOn",
+            "map",
+            "flatMap",
+            "inHexadecimal",
+            "inBinary",
+            "inUnicode"
+        )
+
+    fun entries(file: SourceFile): List<Call> =
+        file.calls.filter { it.name.substringAfterLast('.').startsWith("assertThat") && it.link.called }
+
+    /** The first link after [entry] that checks something, or null. */
+    fun check(entry: Call): Chain.Link? = checks(entry).firstOrNull()
+
+    /**
+     * The links after [entry] that are checks: a call, or a check that Kotlin reads as a property, such as
+     * `isNotNull`, and no method that configures the assertion.
+     */
+    fun checks(entry: Call): List<Chain.Link> =
+        entry.rest.filter { (it.called || PROPERTY.matches(it.name)) && it.name !in CONFIGURATION }
+
+    private val PROPERTY = Regex("^(?:is|has|does)[A-Z]\\w*")
+}
+
 /** N4: an assertion builder without a terminal call checks nothing. */
 class AssertjAssertionWithoutCheck : Detector {
     override val rule = "N4"
     override val profile = PROFILE
 
-    private val builder = Regex("""\bassertThat(?:ThrownBy|Code)?\s*[({]""")
-
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<Hit> =
-        builder
-            .findAll(file.code)
-            .filter { match ->
-                val close = file.closing(match.range.last)
-                val next =
-                    file.code
-                        .substring(close + 1)
-                        .trimStart()
-                        .firstOrNull()
-                close >= 0 && next != '.' && next != '?'
-            }.map { Hit(file.lineOf(it.range.first), "The assertion has no check, such as isEqualTo, so it passes.") }
-            .toList()
+        Assertj
+            .entries(file)
+            .filter { Assertj.check(it) == null && !(it.position == 0 && Kotlin.returned(file.tokens, it.chain.start)) }
+            .map { Hit(it.line, "The assertion has no check, such as isEqualTo, so it passes.") }
 }
 
 /** T3: an assertion that compares a value with itself or checks a literal. */
-class AssertjTrivialAssertion :
-    PatternDetector(
-        "T3",
-        PROFILE,
-        """\bassertThat\s*\(\s*(?:true\s*\)\s*\.isTrue|false\s*\)\s*\.isFalse)\s*\(|""" +
-            """\bassertThat\s*\(\s*([\w.]+)\s*\)\s*\.(?:isEqualTo|isSameAs)\s*\(\s*\1\s*\)""",
-        "The assertion cannot fail. Compare the result of the code under test with an independent value."
-    )
+class AssertjTrivialAssertion : Detector {
+    override val rule = "T3"
+    override val profile = PROFILE
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> {
+        val tokens = file.tokens
+        return Assertj
+            .entries(file)
+            .filter { it.name.substringAfterLast('.') == "assertThat" }
+            .filter { entry ->
+                val actual = entry.arguments.singleOrNull() ?: return@filter false
+                val check = Assertj.check(entry) ?: return@filter false
+                val expected =
+                    check.calls
+                        .firstOrNull()
+                        ?.let { tokens.arguments(it) }
+                        .orEmpty()
+                val compared = check.name in setOf("isEqualTo", "isSameAs") && expected.size == 1
+                (compared && Expressions.pair(tokens, actual, expected.single())) ||
+                    (Expressions.literal(tokens, actual) && expected.all { Expressions.literal(tokens, it) })
+            }.map {
+                Hit(
+                    it.line,
+                    "The assertion cannot fail. Compare the result of the code under test with an independent value."
+                )
+            }
+    }
+}
 
 /** N9: an expected exception so broad that the test passes for the wrong failure. */
-class AssertjBroadException :
-    PatternDetector(
-        "N9",
-        PROFILE,
-        """\.(?:isInstanceOf|isExactlyInstanceOf)\s*\(\s*(?:Exception|RuntimeException|Throwable|Error)::class""",
-        "The expected exception is so broad that the test passes for the wrong failure. Expect the exact type."
-    )
+class AssertjBroadException : Detector {
+    override val rule = "N9"
+    override val profile = PROFILE
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> {
+        val tokens = file.tokens
+        return Assertj
+            .entries(file)
+            .filter { entry ->
+                val types =
+                    Assertj
+                        .checks(
+                            entry
+                        ).filter { it.name in setOf("isInstanceOf", "isExactlyInstanceOf") }
+                        .mapNotNull {
+                            it.calls.firstOrNull()?.let { open -> tokens.arguments(open).firstOrNull() }
+                        } +
+                        listOfNotNull(
+                            entry.arguments.firstOrNull().takeIf {
+                                entry.simpleName ==
+                                    "assertThatExceptionOfType"
+                            }
+                        )
+                types.any { argument ->
+                    Expressions.classLiteral(tokens, argument)?.let { Expressions.broad(tokens, it) } == true
+                }
+            }.map { Hit(it.line, MESSAGE) }
+    }
+
+    private companion object {
+        const val MESSAGE =
+            "The expected exception is so broad that the test passes for the wrong failure. Expect the exact type."
+    }
+}
 
 /** N11: a weak assertion where the test knows the exact value. */
 class AssertjWeakAssertion :

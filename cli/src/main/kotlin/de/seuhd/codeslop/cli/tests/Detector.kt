@@ -1,6 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
-import de.seuhd.codeslop.cli.lang.Blocks
+import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.SourceFile
 import java.util.ServiceLoader
 
@@ -37,9 +37,8 @@ interface Detector {
 }
 
 /**
- * A detector that reports each match of [pattern] in the code of a file, outside comments and string literals, and
- * outside import statements unless [inImports] is set, and outside loops that wait for a condition unless
- * [inPollingLoops] is set.
+ * A detector that reports each match of [pattern] in the code of a file, outside comments and string literals and
+ * outside import statements unless [inImports] is set.
  */
 abstract class PatternDetector(
     override val rule: String,
@@ -47,8 +46,7 @@ abstract class PatternDetector(
     pattern: String,
     private val message: String,
     override val severity: Severity = Severity.ERROR,
-    private val inImports: Boolean = false,
-    private val inPollingLoops: Boolean = true
+    private val inImports: Boolean = false
 ) : Detector {
     private val regex = Regex(pattern, RegexOption.MULTILINE)
 
@@ -59,7 +57,6 @@ abstract class PatternDetector(
         regex
             .findAll(file.code)
             .filter { inImports || !file.codeLines[file.lineOf(it.range.first) - 1].trimStart().startsWith("import ") }
-            .filter { inPollingLoops || !Blocks.inPollingLoop(file, it.range.first) }
             .filter { accept(file, it) }
             .map { Hit(file.lineOf(it.range.first), message) }
             .distinct()
@@ -70,6 +67,27 @@ abstract class PatternDetector(
         file: SourceFile,
         match: MatchResult
     ): Boolean = true
+}
+
+/** A detector that reports each call of a file that [matches] accepts, at the line of the called name. */
+abstract class CallDetector(
+    override val rule: String,
+    override val profile: String,
+    private val message: String
+) : Detector {
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> =
+        file.calls
+            .filter { matches(file, it) }
+            .map { Hit(it.line, message) }
+            .distinct()
+
+    protected abstract fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean
 }
 
 /** The registry of the detectors. */

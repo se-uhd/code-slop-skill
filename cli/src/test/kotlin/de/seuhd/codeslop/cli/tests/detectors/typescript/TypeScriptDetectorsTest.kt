@@ -53,7 +53,7 @@ class TypeScriptDetectorsTest {
             })
             """.trimIndent()
 
-        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(2, 4, 13, 14)
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(2, 4, 8, 13, 14)
     }
 
     @Test
