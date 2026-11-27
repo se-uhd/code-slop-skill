@@ -4,6 +4,9 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.firstAfter
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
@@ -49,13 +52,11 @@ internal object GoFunctions {
                 tokens.isWord(it, "func") && tokens.getOrNull(it + 1)?.kind == Token.Kind.WORD &&
                     tokens.isSymbol(it + 2, "(")
             }.mapNotNull { start ->
-                val close = tokens.partner(start + 2)
+                val close = tokens.pair(start + 2)?.last ?: return@mapNotNull null
                 val open =
-                    (close + 1 until tokens.size).firstOrNull {
-                        tokens.isSymbol(it, "{") ||
-                            tokens.isWord(it, "func")
-                    }
-                if (close < 0 || open == null || !tokens.isSymbol(open, "{")) return@mapNotNull null
+                    tokens
+                        .firstAfter(close) { tokens.isSymbol(it, "{") || tokens.isWord(it, "func") }
+                        ?.takeIf { tokens.isSymbol(it, "{") } ?: return@mapNotNull null
                 Function(tokens[start + 1].text, start, tokens.arguments(start + 2), open..tokens.partner(open))
             }
     }
@@ -181,8 +182,7 @@ class GoLogInsteadOfFailure : Detector {
         return tokens.indices
             .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") }
             .filter { start ->
-                val bodies = branches(file, start)
-                bodies.isNotEmpty() && bodies.all { it != null && GoFunctions.logsOnly(file, it) }
+                branches(file, start).all { it != null && GoFunctions.logsOnly(file, it) }
             }.map { Hit(tokens.line(it), "The if only logs, so the test passes in the case it checks. Fail.") }
     }
 
@@ -193,16 +193,13 @@ class GoLogInsteadOfFailure : Detector {
     ): List<IntRange?> {
         val tokens = file.tokens
         val bodies = mutableListOf<IntRange?>()
-        var index = start
-        while (index >= 0) {
-            val open = (index + 1 until tokens.size).firstOrNull { tokens.isSymbol(it, "{") }
-            val close = open?.let { tokens.partner(it) } ?: -1
-            bodies += if (open != null && close > open) (open + 1) until close else null
+        var index: Int? = start
+        while (index != null) {
+            val body = tokens.firstAfter(index) { tokens.isSymbol(it, "{") }?.let { tokens.pair(it) }
+            bodies += body?.let { tokens.inside(it.first) }
             index =
-                when {
-                    close < 0 || !tokens.isWord(close + 1, "else") -> -1
-                    tokens.isWord(close + 2, "if") -> close + 2
-                    else -> close + 1
+                body?.last?.takeIf { tokens.isWord(it + 1, "else") }?.let { close ->
+                    if (tokens.isWord(close + 2, "if")) close + 2 else close + 1
                 }
         }
         return bodies

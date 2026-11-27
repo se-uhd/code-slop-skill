@@ -7,6 +7,10 @@ import de.seuhd.codeslop.cli.lang.Span
 import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.backward
+import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.group
+import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
 
@@ -66,7 +70,7 @@ internal object AssertedTexts {
         val compared =
             tokens.indices
                 .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
-                .flatMap { listOf(operand(tokens, it, -1), operand(tokens, it, 1)) }
+                .flatMap { listOf(left(tokens, it), right(tokens, it)) }
                 .filter { !it.isEmpty() }
         return (file.calls.flatMap { values(file, it) } + compared).map {
             tokens[it.first].start until
@@ -74,31 +78,30 @@ internal object AssertedTexts {
         }
     }
 
-    /** The operand of the comparison at [operator] in [direction], up to `&&`, `{`, a comma, or an open bracket. */
-    private fun operand(
+    /** The operand left of the comparison at [operator], back to `&&`, `{`, a comma, or an open bracket. */
+    private fun left(
         tokens: Tokens,
-        operator: Int,
-        direction: Int
+        operator: Int
     ): IntRange {
-        var index = operator + direction
-        var last = operator
-        while (index in 0 until tokens.size && !stops(tokens[index], direction)) {
-            last = index
-            val partner = tokens.partner(index)
-            if (partner >= 0 && (partner - index) * direction > 0) last = partner
-            index = last + direction
-        }
-        return if (direction > 0) (operator + 1)..last else last until operator
+        val first = tokens.backward(operator - 1).takeWhile { !stops(tokens[it], OPENING) }.lastOrNull()
+        return (first?.let { tokens.group(it).first } ?: operator) until operator
+    }
+
+    /** The operand right of the comparison at [operator], up to `&&`, `{`, a comma, or a closing bracket. */
+    private fun right(
+        tokens: Tokens,
+        operator: Int
+    ): IntRange {
+        val last = tokens.forward(operator + 1).takeWhile { !stops(tokens[it], CLOSING) }.lastOrNull()
+        return (operator + 1)..(last?.let { tokens.group(it).last } ?: operator)
     }
 
     private fun stops(
         token: Token,
-        direction: Int
-    ): Boolean {
-        val open = if (direction > 0) token.text in CLOSING else token.text in OPENING
-        return token.text in STOPS || (token.kind == Token.Kind.SYMBOL && open) ||
+        brackets: Set<String>
+    ): Boolean =
+        token.text in STOPS || (token.kind == Token.Kind.SYMBOL && token.text in brackets) ||
             token.isWord("if", "return", "case", "else")
-    }
 
     /** The token ranges of the values that [call] compares, if it is an assertion. */
     private fun values(
@@ -166,7 +169,7 @@ internal object AssertedTexts {
             }
         val skip = if (file.language.id == "go") 1 else 0
         val count = if (SINGLE.containsMatchIn(call.simpleName)) 1 else 2
-        val lambda = call.link.lambda?.let { (it + 1) until tokens.partner(it) }
+        val lambda = call.link.lambda?.let { tokens.inside(it) }
         return arguments.drop(skip).take(count) + listOfNotNull(lambda)
     }
 
