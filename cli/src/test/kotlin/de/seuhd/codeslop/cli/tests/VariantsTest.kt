@@ -58,7 +58,7 @@ class VariantsTest {
         assertThat(errors.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrderElementsOf(expected)
     }
 
-    private fun errors(fixture: String): List<Finding> {
+    private fun errors(fixture: String): List<ScanFinding> {
         val root = work.resolve(fixture)
         val files = files(fixture)
         for ((path, file) in files) {

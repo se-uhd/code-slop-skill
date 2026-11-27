@@ -26,13 +26,13 @@ class ScanContext(
     files: List<String>? = null,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
-    /** Whether the root is no Git work tree, or Git is missing, so that [repositoryFiles] come from the disk. */
+    /** Whether the root is outside a Git working tree or Git is missing, so that [repositoryFiles] come from disk. */
     var fromDisk = false
         private set
 
     /**
      * The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them.
-     * Outside a Git work tree, or without Git, the files on disk without the generated ones.
+     * Outside a Git working tree, or without Git, the files on disk without the generated ones.
      */
     val repositoryFiles: List<String> by lazy {
         files ?: Git

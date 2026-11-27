@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -20,7 +20,7 @@ class JvmSleep : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         val blocking =
             file.calls
@@ -32,7 +32,7 @@ class JvmSleep : Detector {
                     (call.name in DELAYS && blocking.any { call.link.index in it })
             }.filter { !file.loops.polling(tokens[it.link.index].start) }
             .map {
-                Hit(
+                Finding(
                     it.line,
                     "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock."
                 )
@@ -59,12 +59,12 @@ class JvmReflection : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { index -> named(file, index) || opened(tokens, index) }
             .map {
-                Hit(
+                Finding(
                     tokens.line(it),
                     "The test reads internals through reflection. Test through the public interface."
                 )
@@ -118,7 +118,7 @@ class JvmSourceText : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return file.calls
             .filter { reads(it.name) }
@@ -131,7 +131,7 @@ class JvmSourceText : Detector {
                         source.containsMatchIn(
                             path
                         )
-                    }?.let { Hit(tokens.line(it.first), MESSAGE) }
+                    }?.let { Finding(tokens.line(it.first), MESSAGE) }
             }.distinct()
     }
 
@@ -192,7 +192,7 @@ class JvmConstraintConstant : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val prefixes = context.ruleConfig(rule).strings("prefixes") ?: listOf("MAX_", "MIN_")
         val constants = Constants.of(context, prefixes)
         if (constants.isEmpty()) return emptyList()
@@ -203,7 +203,7 @@ class JvmConstraintConstant : Detector {
             .mapNotNull { start ->
                 (start..qualifiedEnd(tokens, start) step 2).firstNotNullOfOrNull { end ->
                     scope.reference(start, end).takeIf { reference -> constants.any { reference.matches(it) } }?.let {
-                        Hit(tokens.line(end), message(it.name))
+                        Finding(tokens.line(end), message(it.name))
                     }
                 }
             }.distinct()

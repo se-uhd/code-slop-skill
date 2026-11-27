@@ -34,7 +34,7 @@ class ClassDiagramTest {
     }
 
     @Test
-    fun `the tail of an arrow has the number of objects that the facts let refer to one object`() {
+    fun `the source end of an arrow has the number of objects that the facts let refer to one object`() {
         val oneThingPerOwner = "$model\nfact OneThingPerOwner { all o: Owner | one owner.o }"
 
         assertThat(lines(model)).contains("Thing \"*\" --> \"1\" Owner : owner")
@@ -211,7 +211,7 @@ class ClassDiagramTest {
     }
 
     @Test
-    fun `the facts decide whether an object has no, one, or several referrers at the tail of an arrow`() {
+    fun `the facts decide whether an object has no, one, or several referrers at the source end of an arrow`() {
         val boxes = "sig Box { owners: set Owner, parts: some Part }\nsig Part {}"
         val everyOwner = "fact EveryOwnerHasABox { all o: Owner | some owners.o }"
         val unshared = "fact PartsAreNotShared { all p: Part | lone parts.p }"

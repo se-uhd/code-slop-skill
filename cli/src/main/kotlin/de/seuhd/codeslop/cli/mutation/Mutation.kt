@@ -33,13 +33,13 @@ data class Mutant(
 
 /**
  * The mutants of one run of a tool, and all tests of the run, also those that killed no mutant. A report that does not
- * name the killing tests of each killed mutant or does not list every test says why in [unknownKillers].
+ * name the killing tests of each killed mutant or does not list every test says why in [unknownKillingTests].
  */
 data class MutationReport(
     val tool: String,
     val mutants: List<Mutant>,
     val tests: List<String>,
-    val unknownKillers: String? = null
+    val unknownKillingTests: String? = null
 )
 
 /**

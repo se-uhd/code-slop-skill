@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import java.security.MessageDigest
 
@@ -18,7 +18,7 @@ class FollowedFunctionChanged : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Follows.references(file).mapNotNull { reference ->
             val current = Follows.hash(context, reference.path, reference.symbol)
             val message =
@@ -40,7 +40,7 @@ class FollowedFunctionChanged : Detector {
                         null
                     }
                 }
-            message?.let { Hit(reference.line, it) }
+            message?.let { Finding(reference.line, it) }
         }
 }
 

@@ -20,7 +20,7 @@ class ExemptionExample(
             .orEmpty()
 
     /** One line per comment marker of the files of [errors], each with the rule of its first error. */
-    fun lines(errors: List<Finding>): List<String> =
+    fun lines(errors: List<ScanFinding>): List<String> =
         errors.groupBy { marker(it.path) }.map { (marker, findings) ->
             "Where a case is justified, write `$marker ${directive(findings.first().rule)}` on its line or on the " +
                 "line above."

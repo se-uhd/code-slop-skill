@@ -60,7 +60,7 @@ class Scanner(
         paths: List<String>?,
         given: Baseline? = null
     ): ScanResult {
-        val findings = mutableListOf<Finding>()
+        val findings = mutableListOf<ScanFinding>()
         val failures = mutableListOf<String>()
         val baseline = given ?: readBaseline(failures)
         for (path in testFiles(paths)) {
@@ -90,7 +90,7 @@ class Scanner(
             } else {
                 emptyList()
             }
-        val order = compareBy<Finding>({ it.path }, { it.line }, { it.rule })
+        val order = compareBy<ScanFinding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
         val decisions = Decisions(root, config)
         val full = paths == null
@@ -128,19 +128,19 @@ class Scanner(
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
-    private fun scanFile(file: SourceFile): List<Finding> {
+    private fun scanFile(file: SourceFile): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment)
-        val invalid = allowances.invalid.map { Finding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
-        val hits =
+        val invalid = allowances.invalid.map { ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
+        val findings =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
                 .flatMap { detector ->
                     detector.detect(file, context).map {
-                        Finding(file.path, it.line, detector.rule, detector.severity, it.message)
+                        ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message)
                     }
                 }.filter { !allowances.covers(it.rule, it.line) }
-        return (invalid + hits).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+        return (invalid + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(
@@ -161,6 +161,6 @@ class Scanner(
         const val REPORT = "report"
 
         private const val DISK_NOTE =
-            "The root is no Git work tree, or Git is missing, so the scan read the files on disk."
+            "The root is outside a Git working tree, or Git is missing, so the scan read the files on disk."
     }
 }

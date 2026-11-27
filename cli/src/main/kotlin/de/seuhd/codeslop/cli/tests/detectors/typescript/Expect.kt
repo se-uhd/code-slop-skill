@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -21,7 +21,7 @@ abstract class FocusedTest(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tests = Script.tests(file).toSet()
         return Script
             .chains(file)
@@ -29,7 +29,7 @@ abstract class FocusedTest(
                 val focused = Script.root(file, chain) in setOf("fit", "fdescribe") && chain.links.first().called
                 focused || (chain in tests && chain.links.drop(1).any { it.name == "only" })
             }.map {
-                Hit(
+                Finding(
                     it.tokens.line(it.start),
                     "A focused test turns off every other test of the file. Remove .only."
                 )
@@ -49,7 +49,7 @@ abstract class SkippedTest(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         val all = Script.tests(file).toSet()
         return Script
@@ -65,7 +65,7 @@ abstract class SkippedTest(
                     conditional != null -> constant(tokens, chain, conditional)
                     else -> false
                 }
-            }.map { Hit(it.tokens.line(it.start), "A skipped test. Fix it, or delete it.") }
+            }.map { Finding(it.tokens.line(it.start), "A skipped test. Fix it, or delete it.") }
     }
 
     /** Whether the skip has the form `skip(condition, "reason")` with a reason that is not blank. */
@@ -102,7 +102,7 @@ abstract class ThrowWithoutType(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return Script
             .assertions(file)
@@ -118,7 +118,7 @@ abstract class ThrowWithoutType(
                 arguments.isEmpty() || single?.isWord("Error") == true ||
                     (single?.kind == Token.Kind.STRING && single.text.isEmpty())
             }.map {
-                Hit(
+                Finding(
                     tokens.line(it.index),
                     "The test passes for any error. Pass the expected error class or message."
                 )
@@ -135,12 +135,12 @@ abstract class ExpectWithoutMatcher(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Script
             .assertions(file)
             .filter { it.matchers.isEmpty() }
             .map {
-                Hit(
+                Finding(
                     it.chain.tokens.line(it.chain.start),
                     "expect without a matcher checks nothing. Add a matcher."
                 )
@@ -161,12 +161,12 @@ abstract class AsyncWithoutAwait(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Script
             .assertions(file)
             .filter { it.asynchronous || it.matcher in matchers }
             .filter { !Script.awaited(it.chain.tokens, it.chain.start) }
-            .map { Hit(it.chain.tokens.line(it.chain.start), MESSAGE) }
+            .map { Finding(it.chain.tokens.line(it.chain.start), MESSAGE) }
 
     private companion object {
         const val MESSAGE =
@@ -197,7 +197,7 @@ abstract class CallCounts(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Script
             .assertions(file)
             .flatMap { assertion ->
@@ -209,7 +209,7 @@ abstract class CallCounts(
                 val count = link.calls.firstOrNull()?.let { file.tokens.arguments(it).singleOrNull() }
                 link.name == "toHaveBeenNthCalledWith" || !plainCount(file.tokens, count)
             }.map {
-                Hit(
+                Finding(
                     file.tokens.line(it.index),
                     "Call counts break on a refactoring that keeps the behavior. Assert the outcome."
                 )
@@ -225,11 +225,11 @@ abstract class TrivialExpect(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Script
             .assertions(file)
             .filter { !it.negated && trivial(file.tokens, it) }
-            .map { Hit(it.chain.tokens.line(it.chain.start), MESSAGE) }
+            .map { Finding(it.chain.tokens.line(it.chain.start), MESSAGE) }
 
     private fun trivial(
         tokens: Tokens,

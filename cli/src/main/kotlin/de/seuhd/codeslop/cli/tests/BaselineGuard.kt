@@ -100,7 +100,7 @@ class BaselineGuard(
     ): List<String> {
         val command = before.commit?.let { ", such as with git checkout ${it.take(SHORT)} -- ${before.path}" }.orEmpty()
         val path = if (current.path == before.path) "" else ", and set [tests] baseline back to ${before.path}"
-        val errors = raises.map { Finding(it.key.path, 0, it.key.rule, Severity.ERROR, "") }
+        val errors = raises.map { ScanFinding(it.key.path, 0, it.key.rule, Severity.ERROR, "") }
         return listOf(
             "The baseline only falls: scan-tests --update-baseline lowers a count and never raises it, and CI fails " +
                 "on a baseline that allows more than the base of the change. Restore ${before.path} as it was at " +

@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -78,11 +78,11 @@ class AssertjAssertionWithoutCheck : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Assertj
             .entries(file)
             .filter { Assertj.check(it) == null && !(it.position == 0 && Kotlin.returned(file.tokens, it.chain.start)) }
-            .map { Hit(it.line, "The assertion has no check, such as isEqualTo, so it passes.") }
+            .map { Finding(it.line, "The assertion has no check, such as isEqualTo, so it passes.") }
 }
 
 /** T3: an assertion that compares a value with itself or checks a literal. */
@@ -93,7 +93,7 @@ class AssertjTrivialAssertion : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return Assertj
             .entries(file)
@@ -110,7 +110,7 @@ class AssertjTrivialAssertion : Detector {
                 (compared && Expressions.pair(tokens, actual, expected.single())) ||
                     (Expressions.literal(tokens, actual) && expected.all { Expressions.literal(tokens, it) })
             }.map {
-                Hit(
+                Finding(
                     it.line,
                     "The assertion cannot fail. Compare the result of the code under test with an independent value."
                 )
@@ -126,7 +126,7 @@ class AssertjBroadException : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return Assertj
             .entries(file)
@@ -148,7 +148,7 @@ class AssertjBroadException : Detector {
                 types.any { argument ->
                     Expressions.classLiteral(tokens, argument)?.let { Expressions.broad(tokens, it) } == true
                 }
-            }.map { Hit(it.line, MESSAGE) }
+            }.map { Finding(it.line, MESSAGE) }
     }
 
     private companion object {

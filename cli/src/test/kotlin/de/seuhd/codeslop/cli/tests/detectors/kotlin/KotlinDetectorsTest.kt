@@ -132,11 +132,11 @@ class KotlinDetectorsTest {
             )
         val text = "val range = Bounds.MIN_ITEMS..Bounds.MAX_ITEMS\n"
 
-        val hits = Detection(root).hits(JvmConstraintConstant(), path, text, production)
+        val findings = Detection(root).findings(JvmConstraintConstant(), path, text, production)
 
-        assertThat(hits.map { it.line }).containsExactly(1, 1)
-        assertThat(hits[0].message).contains("MIN_ITEMS")
-        assertThat(hits[1].message).contains("MAX_ITEMS")
+        assertThat(findings.map { it.line }).containsExactly(1, 1)
+        assertThat(findings[0].message).contains("MIN_ITEMS")
+        assertThat(findings[1].message).contains("MAX_ITEMS")
     }
 
     @Test

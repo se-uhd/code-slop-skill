@@ -54,7 +54,7 @@ class StopGuard(
             else -> {
                 write(State(count + 1, fingerprint))
                 Decision.Block(
-                    "code-slop found problems in the tests that you edited or in the baseline (${findings.size}). " +
+                    "code-slop: the tests that you edited or the baseline have findings (${findings.size}). " +
                         "Fix each one, or justify it with a comment `$exemption` on the line or above it:\n" +
                         findings.joinToString("\n")
                 )

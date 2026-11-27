@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -23,7 +23,7 @@ class CatalogCheckTest {
         override fun detect(
             file: SourceFile,
             context: ScanContext
-        ): List<Hit> = emptyList()
+        ): List<Finding> = emptyList()
     }
 
     private fun write(

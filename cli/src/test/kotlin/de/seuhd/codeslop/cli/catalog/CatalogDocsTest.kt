@@ -2,7 +2,7 @@ package de.seuhd.codeslop.cli.catalog
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -21,7 +21,7 @@ class CatalogDocsTest {
         override fun detect(
             file: SourceFile,
             context: ScanContext
-        ): List<Hit> = emptyList()
+        ): List<Finding> = emptyList()
     }
 
     private fun write(

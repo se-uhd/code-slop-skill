@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -121,7 +121,7 @@ class GoTestSignature : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         val functions = GoFunctions.functions(file)
         return functions
@@ -145,7 +145,7 @@ class GoTestSignature : Detector {
                     ) && signature && unused -> "go test does not run $name, because it does not start with Test."
 
                     else -> null
-                }?.let { Hit(tokens.line(function.start), it) }
+                }?.let { Finding(tokens.line(function.start), it) }
             }
     }
 }
@@ -174,9 +174,15 @@ class GoLogInsteadOfFailure : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else logOnlyIfs(file) + logOnlyTests(file)
+    ): List<Finding> =
+        if (GoFunctions.tagged(file, context, rule)) {
+            emptyList()
+        } else {
+            logOnlyIfs(file) +
+                logOnlyTests(file)
+        }
 
-    private fun logOnlyIfs(file: SourceFile): List<Hit> {
+    private fun logOnlyIfs(file: SourceFile): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") }
@@ -184,7 +190,7 @@ class GoLogInsteadOfFailure : Detector {
                 val bodies = branches(file, start)
                 bodies.isNotEmpty() && bodies.all { it != null && GoFunctions.logsOnly(file, it) }
             }.map {
-                Hit(
+                Finding(
                     tokens.line(it),
                     "The if only logs, so the test passes in the case that it checks. Fail the test instead of logging."
                 )
@@ -213,7 +219,7 @@ class GoLogInsteadOfFailure : Detector {
         return bodies
     }
 
-    private fun logOnlyTests(file: SourceFile): List<Hit> {
+    private fun logOnlyTests(file: SourceFile): List<Finding> {
         val tokens = file.tokens
         return GoFunctions.tests(file).mapNotNull { function ->
             val name = GoFunctions.parameterName(file, function) ?: "t"
@@ -240,7 +246,7 @@ class GoLogInsteadOfFailure : Detector {
             if (logs &&
                 !fails
             ) {
-                Hit(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
+                Finding(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
             } else {
                 null
             }
@@ -264,7 +270,7 @@ class GoSleep :
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else super.detect(file, context)
+    ): List<Finding> = if (GoFunctions.tagged(file, context, rule)) emptyList() else super.detect(file, context)
 
     override fun matches(
         file: SourceFile,

@@ -2,7 +2,7 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
@@ -14,11 +14,11 @@ class TextSpelledTwice : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val minWords = context.ruleConfig(rule).int("min-words") ?: AssertedTexts.I1_MIN_WORDS
         return AssertedTexts
             .of(file, context, minWords, spelled = true)
-            .map { (span, text) -> Hit(file.lineOf(span.start), message(text)) }
+            .map { (span, text) -> Finding(file.lineOf(span.start), message(text)) }
             .distinct()
     }
 
@@ -40,11 +40,11 @@ class ProseInAssertion : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val minWords = context.ruleConfig(rule).int("min-words") ?: DEFAULT_MIN_WORDS
         return AssertedTexts
             .of(file, context, minWords, spelled = false)
-            .map { (span, _) -> Hit(file.lineOf(span.start), "The test compares prose. Is the text a contract?") }
+            .map { (span, _) -> Finding(file.lineOf(span.start), "The test compares prose. Is the text a contract?") }
             .distinct()
     }
 

@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.tests
 
-/** A hit of a detector in a test file. */
-data class Finding(
+/** A finding of a detector in a test file, with its path and its rule. */
+data class ScanFinding(
     val path: String,
     val line: Int,
     val rule: String,
@@ -19,12 +19,12 @@ data class Finding(
  * exemption comment.
  */
 data class ScanResult(
-    val errors: List<Finding>,
-    val tolerated: List<Finding>,
-    val candidates: List<Finding>,
+    val errors: List<ScanFinding>,
+    val tolerated: List<ScanFinding>,
+    val candidates: List<ScanFinding>,
     val baselineViolations: List<String>,
     val failures: List<String>,
-    val reported: List<Finding> = emptyList(),
+    val reported: List<ScanFinding> = emptyList(),
     val notes: List<String> = emptyList(),
     val configViolations: List<String> = emptyList()
 )

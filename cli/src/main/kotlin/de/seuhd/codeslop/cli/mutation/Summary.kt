@@ -11,17 +11,17 @@ data class Summary(
     val noCoverage: Int,
     val score: Double,
     val strength: Double,
-    /** The tests that kill no mutant, or null when the report cannot tell, for the reason in [unknownKillers]. */
+    /** The tests that kill no mutant, or null when the report cannot tell, for the reason in [unknownKillingTests]. */
     val testsWithoutKill: List<String>?,
     val survivors: List<Mutant>,
-    val unknownKillers: String? = null
+    val unknownKillingTests: String? = null
 ) {
     fun format(): String =
         buildString {
             appendLine("Mutants: $total, killed $killed, survived $survived, without coverage $noCoverage")
             appendLine("Mutation score: ${percent(score)}, test strength: ${percent(strength)}")
             if (testsWithoutKill == null) {
-                appendLine("Tests that kill no mutant: unknown, because $unknownKillers")
+                appendLine("Tests that kill no mutant: unknown, because $unknownKillingTests")
             } else {
                 appendLine("Tests that kill no mutant (${testsWithoutKill.size}):")
                 testsWithoutKill.forEach { appendLine("  $it") }
@@ -41,7 +41,7 @@ data class Summary(
             val killed = counts.getOrDefault(MutantStatus.KILLED, 0) + counts.getOrDefault(MutantStatus.TIMED_OUT, 0)
             val noCoverage = counts.getOrDefault(MutantStatus.NO_COVERAGE, 0)
             val covered = valid.size - noCoverage
-            val killers = report.mutants.flatMap { it.killingTests }.toSet()
+            val killingTests = report.mutants.flatMap { it.killingTests }.toSet()
             return Summary(
                 total = valid.size,
                 killed = killed,
@@ -51,15 +51,15 @@ data class Summary(
                 strength = if (covered == 0) 0.0 else killed.toDouble() / covered,
                 testsWithoutKill =
                     report.tests
-                        .filter { it !in killers }
+                        .filter { it !in killingTests }
                         .distinct()
                         .sorted()
-                        .takeIf { report.unknownKillers == null },
+                        .takeIf { report.unknownKillingTests == null },
                 survivors =
                     valid.filter { it.status == MutantStatus.SURVIVED }.sortedWith(
                         compareBy({ it.file }, { it.line })
                     ),
-                unknownKillers = report.unknownKillers
+                unknownKillingTests = report.unknownKillingTests
             )
         }
     }

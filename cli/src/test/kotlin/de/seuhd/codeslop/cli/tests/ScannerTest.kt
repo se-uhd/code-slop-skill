@@ -217,7 +217,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `scans the files on disk outside a Git work tree and fails for a missing root`(
+    fun `scans the files on disk outside a Git working tree and fails for a missing root`(
         @TempDir plain: Path
     ) {
         Files.createDirectories(plain.resolve("src/test/kotlin"))
@@ -374,9 +374,9 @@ class ScannerTest {
                 override fun detect(
                     file: SourceFile,
                     context: ScanContext
-                ): List<Hit> {
+                ): List<Finding> {
                     seen += context
-                    return listOf(Hit(1, "seen"))
+                    return listOf(Finding(1, "seen"))
                 }
             }
         repository.write("checks/Rules.kt", "val a = 1\n")

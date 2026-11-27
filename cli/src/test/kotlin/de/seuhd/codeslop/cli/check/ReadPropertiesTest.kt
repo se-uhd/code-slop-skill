@@ -55,10 +55,10 @@ class ReadPropertiesTest {
     }
 
     @Test
-    fun `a summary gives the reason why the killers of a report are unknown`() {
-        val summary = Summary.of(MutationReport("pit", emptyList(), emptyList(), "the report lists no killers"))
+    fun `a summary gives the reason why the killing tests of a report are unknown`() {
+        val summary = Summary.of(MutationReport("pit", emptyList(), emptyList(), "the report lists no killing tests"))
 
-        assertThat(summary.unknownKillers).isEqualTo("the report lists no killers")
+        assertThat(summary.unknownKillingTests).isEqualTo("the report lists no killing tests")
     }
 
     @Test

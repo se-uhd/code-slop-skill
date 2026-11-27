@@ -64,9 +64,9 @@ class CommonDetectorsTest {
 
     @Test
     fun `quotes the text that the production code spells out as well`() {
-        val hits = Detection(root).hits(TextSpelledTwice(), path, asserted, production)
+        val findings = Detection(root).findings(TextSpelledTwice(), path, asserted, production)
 
-        assertThat(hits.first().message).contains("The cart holds 3 items and no more.")
+        assertThat(findings.first().message).contains("The cart holds 3 items and no more.")
     }
 
     @Test

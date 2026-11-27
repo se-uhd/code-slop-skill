@@ -20,13 +20,13 @@ class Allowances(
     private val allowances = mutableListOf<Allowance>()
 
     /** The exemption comments in a wrong place, without a reason, or with an unknown rule ID. */
-    val invalid = mutableListOf<Hit>()
+    val invalid = mutableListOf<Finding>()
 
     init {
         for (span in file.comments) {
             for ((index, found) in exemptionComment.find(file.text.substring(span.range))) {
                 val line = file.lineOf(span.start) + index
-                if (found is ExemptionComment.Invalid) invalid += Hit(line, found.message)
+                if (found is ExemptionComment.Invalid) invalid += Finding(line, found.message)
                 if (found is ExemptionComment.Allow) {
                     allowances += Allowance(found.rules, if (found.file) 1..file.lines.size else covered(line))
                 }

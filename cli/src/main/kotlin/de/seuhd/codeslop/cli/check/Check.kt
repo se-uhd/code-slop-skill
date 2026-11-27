@@ -77,7 +77,7 @@ data class CheckResult(
     val failures: List<String> = emptyList(),
     val notes: List<String> = emptyList()
 ) {
-    /** The exit code of the existing hooks: 2 for violations, 1 for a check that failed, and 0 otherwise. */
+    /** The exit code of a hook of Claude Code: 2 for violations, which block, 1 for a failed check, and 0 otherwise. */
     val exitCode: Int
         get() =
             when {

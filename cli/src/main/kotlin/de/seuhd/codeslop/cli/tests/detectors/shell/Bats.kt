@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.tests.detectors.shell
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -155,7 +155,7 @@ class BatsCheckBeforeAnd : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val commands = ShellCommands(file)
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
         val oldBash = context.config.string("tests.bats.bash")?.let(::beforeFourOne) == true
@@ -164,8 +164,8 @@ class BatsCheckBeforeAnd : Detector {
                 body.lines.dropLast(1).mapNotNull { line ->
                     val pipelines = BatsTests.pipelines(commands.commands(line))
                     when {
-                        ignored(pipelines) -> Hit(line, AND)
-                        oldBash && conditional(pipelines) -> Hit(line, OLD_BASH)
+                        ignored(pipelines) -> Finding(line, AND)
+                        oldBash && conditional(pipelines) -> Finding(line, OLD_BASH)
                         else -> null
                     }
                 }
@@ -215,7 +215,7 @@ class BatsUnreadRun : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val commands = ShellCommands(file)
         val functions = BatsTests.functions(file)
         val readers =
@@ -226,7 +226,7 @@ class BatsUnreadRun : Detector {
                 .filter { (_, line) -> runs(commands.commands(line)) }
                 .mapNotNull { (position, line) ->
                     val rest = test.lines.drop(position + 1).takeWhile { !runs(commands.commands(it)) }
-                    if (rest.none { reads(commands.commands(it), readers) }) Hit(line, MESSAGE) else null
+                    if (rest.none { reads(commands.commands(it), readers) }) Finding(line, MESSAGE) else null
                 }
         }
     }
@@ -259,11 +259,11 @@ abstract class CommandDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val commands = ShellCommands(file)
         return commands.lines.indices
             .filter { index -> commands.commands(index + 1).any { matches(file, it) } }
-            .map { Hit(it + 1, message) }
+            .map { Finding(it + 1, message) }
     }
 
     protected abstract fun matches(
@@ -311,9 +311,9 @@ class BatsFocusedTest : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         file.lines.withIndex().filter { tag.containsMatchIn(it.value) }.map {
-            Hit(it.index + 1, "The tag bats:focus turns off every other test. Remove it.")
+            Finding(it.index + 1, "The tag bats:focus turns off every other test. Remove it.")
         }
 }
 
