@@ -47,11 +47,11 @@ class VendorTest {
 
         assertThat(Files.isExecutable(repository.root.resolve(".claude/hooks/code-slop-hook.sh"))).isTrue()
         assertThat(repository.root.resolve(".pi/extensions/code-slop.ts")).exists()
-        assertThat(repository.root.resolve(".claude/skills/review-tests/catalog/rules/tests.toml")).exists()
-        assertThat(
-            repository.root.resolve(".claude/skills/review-tests/catalog/profiles/kotlin/junit5/profile.toml")
-        ).exists()
-        assertThat(repository.root.resolve(".claude/skills/review-tests/catalog/profiles/go")).doesNotExist()
+        assertThat(repository.root.resolve(".claude/code-slop/catalog/rules/tests.toml")).exists()
+        assertThat(repository.root.resolve(".claude/code-slop/catalog/profiles/kotlin/junit5/profile.toml")).exists()
+        assertThat(repository.root.resolve(".claude/code-slop/catalog/profiles/go")).doesNotExist()
+        assertThat(repository.root.resolve(".claude/skills/review-tests/catalog")).doesNotExist()
+        assertThat(repository.root.resolve(".claude/code-slop/vendor.tsv")).exists()
         assertThat(vendor().check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 
@@ -96,5 +96,18 @@ class VendorTest {
 
         assertThat(repository.root.resolve(".pi/extensions/code-slop.ts")).doesNotExist()
         assertThat(repository.root.resolve(".claude/skills/review-tests-diff")).doesNotExist()
+    }
+
+    @Test
+    fun `copies the skills, the rules, and the launcher of the bundled plugin`() {
+        val files = Vendor(repository.root, Config.EMPTY, Resources.bundled(), "1").files()
+
+        assertThat(files.keys).contains(
+            ".claude/hooks/code-slop-hook.sh",
+            ".claude/skills/review-tests/SKILL.md",
+            ".claude/code-slop/catalog/rules/tests.toml",
+            ".claude/code-slop/catalog/profiles/kotlin/junit5/profile.toml"
+        )
+        assertThat(files.getValue(".claude/hooks/code-slop-hook.sh")).startsWith("#!/bin/sh")
     }
 }

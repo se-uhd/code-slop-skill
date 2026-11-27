@@ -16,8 +16,9 @@ code only in a scratch worktree, to confirm a finding, and removes the worktree 
 ## Client and paths
 
 The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of this `SKILL.md`. The catalog is in the
-first of these directories that exists: `<skill-dir>/catalog/` (a copy that `code-slop vendor` wrote) or
-`<skill-dir>/../../` (the plugin). Below, `rules/`, `profiles/`, and `mutation/` mean the directories there.
+first of these directories that contains `rules/tests.toml`: `<skill-dir>/../../code-slop/catalog/` (the shared copy
+that `code-slop vendor` wrote) or `<skill-dir>/../../` (the plugin). Below, `rules/`, `profiles/`, and `mutation/` mean
+the directories there.
 
 - `rules/tests.toml` holds the general rules, one `[[rule]]` per ID, with the detection class.
 - `profiles/<language>/<framework>/profile.toml` shows how a rule appears in a framework, with a bad and a good

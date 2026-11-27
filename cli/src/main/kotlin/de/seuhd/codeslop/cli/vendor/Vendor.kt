@@ -13,9 +13,9 @@ import java.nio.file.attribute.PosixFilePermission
 import java.security.MessageDigest
 
 /**
- * Copies the skills, the catalogs they read, the hook launcher, and the pi extension of the plugin into a repository
- * that does not install the plugin, and records the SHA-256 of each copy in a manifest. [check] fails when a copy was
- * edited or differs from what this version of code-slop writes.
+ * Copies the skills, one shared copy of the catalogs they read, the hook launcher, and the pi extension of the plugin
+ * into a repository that does not install the plugin, and records the SHA-256 of each copy in a manifest. [check] fails
+ * when a copy was edited or differs from what this version of code-slop writes.
  */
 class Vendor(
     private val root: Path,
@@ -24,7 +24,7 @@ class Vendor(
     private val version: String
 ) {
     private val vendor = config.table("vendor")
-    private val manifestPath = vendor.string("manifest") ?: "code-slop-vendor.tsv"
+    private val manifestPath = vendor.string("manifest") ?: "$DATA_DIR/vendor.tsv"
     private val testFiles = TestFiles(config)
 
     /** The files that this version writes, by their path relative to the root. */
@@ -37,11 +37,10 @@ class Vendor(
             files[it] = plugin.read("hooks/pi-extension.ts")
         }
         val skillsDir = vendor.string("skills-dir") ?: ".claude/skills"
-        val catalog = catalogFiles()
         for (skill in vendor.strings("skills") ?: DEFAULT_SKILLS) {
             plugin.list("skills/$skill").forEach { (path, text) -> files["$skillsDir/$skill/$path"] = text }
-            catalog.forEach { (path, text) -> files["$skillsDir/$skill/catalog/$path"] = text }
         }
+        catalogFiles().forEach { (path, text) -> files["$DATA_DIR/catalog/$path"] = text }
         return files
     }
 
@@ -122,12 +121,17 @@ class Vendor(
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { HEX.format(it) }
 
-    private companion object {
-        val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
-        const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
-        const val RUN = "Run code-slop vendor."
-        const val HEX = "%02x"
-        val EXECUTABLE =
+    companion object {
+        /**
+         * The directory of the shared copy of the catalogs, the manifest, and the configuration of a repository. A
+         * vendored skill reads the catalogs from `<skill-dir>/../../code-slop/catalog/`.
+         */
+        const val DATA_DIR = ".claude/code-slop"
+        private val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
+        private const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
+        private const val RUN = "Run code-slop vendor."
+        private const val HEX = "%02x"
+        private val EXECUTABLE =
             setOf(
                 PosixFilePermission.OWNER_READ,
                 PosixFilePermission.OWNER_WRITE,

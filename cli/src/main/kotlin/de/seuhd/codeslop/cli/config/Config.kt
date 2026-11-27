@@ -40,7 +40,8 @@ class Config(
 
     companion object {
         /** The places of the configuration file, relative to the root of the repository, in the order of lookup. */
-        val FILE_NAMES = listOf("code-slop.toml", ".code-slop.toml", "config/code-slop.toml")
+        val FILE_NAMES =
+            listOf("code-slop.toml", ".code-slop.toml", "config/code-slop.toml", ".claude/code-slop/code-slop.toml")
 
         val EMPTY = Config(emptyMap())
 
