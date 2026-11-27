@@ -44,7 +44,8 @@ the repository commits.
   `de.seuhd.codeslop`, so that Gradle looks up no other dependency there.
 * `gradle/verification-metadata.xml` of the repository holds the SHA-256 checksum of the jar. A repository without
   dependency verification trusts every other artifact in that file and checks only this one.
-* The version catalog of the repository pins the version in the entry `code-slop`.
+* The tool `http:code-slop-cli` in `mise.toml` pins the version once, and `settings.gradle.kts` reads it from there
+  for both jars (`docs/design.md`, "Version of code-slop in a repository").
 * A repository with optional models declares the repository only when it includes the subproject, so that a build
   without the models resolves nothing from the release.
 * The differences between the two copies that change an output became options of the commands, such as

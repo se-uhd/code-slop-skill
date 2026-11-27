@@ -115,6 +115,25 @@ the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file land
 `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation tools),
 `launcher`, and `pi-extension`, where an empty path leaves the file out.
 
+`vendor` writes and deletes only the paths that it manages: the launcher and the pi extension, the directory of each
+skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the previous manifest only when the file
+still has the hash of the manifest, refuses a manifest line outside these paths, and replaces a file that it did not
+write only with `--force`. `vendor --check` also lists the vendored directories, so it fails on an added file as well
+as on an edited, deleted, or renamed one, on a launcher without the executable bit, and on a manifest of another
+version. The manifest records the languages that `vendor` chose, and the check compares the profiles and the mutation
+tools of these languages, so that its result does not depend on Git. Without `languages` in the configuration, it also
+names each language of the test files that has neither profiles nor mutation tools in the copy.
+[consumers.md](consumers.md) shows the step in the CI of a consumer.
+
+## Paths from a configuration or a manifest
+
+Every path that a configuration or a manifest names goes through `RepositoryPaths` before code-slop reads, writes, or
+deletes the file: the paths of `[vendor]` and of the manifest, the baseline of `scan-tests`, the limits file and the
+rule index of `check-markdown`, and the ADR directory of `check-comments`. `RepositoryPaths` refuses an absolute path,
+an empty, `.`, or `..` segment, and a symbolic link that leads out of the root. `vendor` also refuses a symbolic link inside the root,
+because a write through it would change a file that `vendor` does not manage. `check-markdown --fix` writes no file
+that Git ignores, and it replaces a file through a temporary file and an atomic move, as `vendor` and the baseline do.
+
 ## Thresholds after a merge
 
 The coverage gate, the thresholds of PIT, and the limit of CPD are measured on the code of `main` (ADR 007). A merge of

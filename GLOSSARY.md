@@ -37,4 +37,4 @@ characteristics that set the concept apart, after ISO 704, so that it can replac
 | Stop guard | part of the hook dispatcher that decides whether the end of a turn is blocked, at most a fixed number of times in a row | `StopGuard` | `docs/adr/003-stop-hook-without-a-loop.md` |
 | check | implementation of one subcommand that reports the violations of a target, such as a commit or files | `Check`, `CheckRequest`, `CheckResult` | `docs/design.md`, Interface of the checks |
 | violation | breach of a rule that a check reports as `path:line: message` | `Violation` | `docs/design.md`, Interface of the checks |
-| vendored copy | copy of the skills, catalogs, and launchers that `vendor` writes into a repository without the plugin, with the hash of each file in a manifest | `Vendor`, `code-slop-vendor.tsv` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |
+| vendored copy | copy of the skills, catalogs, and launchers that `vendor` writes into a repository without the plugin, with the hash of each file in a manifest | `Vendor`, `vendor.tsv` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |
