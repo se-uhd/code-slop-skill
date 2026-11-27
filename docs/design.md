@@ -4,6 +4,61 @@ These notes record the design decisions of code-slop and the interfaces between 
 constraints K1 to K5 of the plan apply. In short, every repository that uses code-slop gets it through tools that it
 already has (mise and Gradle on Java 25), and each checker and the hook dispatcher have exactly one implementation.
 
+## Layers
+
+The repository separates the general rules from their implementations for languages, frameworks, and tools, so that a
+new language, framework, mutation tool, or pattern changes neither the general rules nor the core. The layers and their
+places:
+
+| Layer | Place | Content |
+| --- | --- | --- |
+| General rules | `rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
+| Profiles | `profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the file extensions, the patterns of test files, and the syntax of comments and string literals. |
+| Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
+| Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
+| Mutation adapters | `mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests. |
+| Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
+
+`cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The jar holds `rules/` and `profiles/` under
+`code-slop/`, so that the scanner and `vendor` need no checkout of this repository.
+
+### Registries
+
+The language adapters, the detectors, and the mutation adapters are services of `java.util.ServiceLoader`. Each has a
+public class with a constructor without parameters, listed in a file of
+`cli/src/main/resources/META-INF/services/` named after its interface:
+
+- `de.seuhd.codeslop.cli.lang.LanguageAdapter`;
+- `de.seuhd.codeslop.cli.tests.Detector`;
+- `de.seuhd.codeslop.cli.mutation.MutationAdapter`.
+
+Adding one of them adds a class and a line in that file and changes no other code. The consistency check (below)
+fails when a class is missing from its file.
+
+### Consistency check
+
+`code-slop catalog --check`, which `gradle check` runs as `catalogCheck`, enforces the separation:
+
+- every detector, profile entry, and adapter names a rule ID of `rules/`, and every detector names a profile;
+- every deterministic rule has, in each profile of a language, a detector or an entry in `[[not-applicable]]` with a
+  reason;
+- the bad example of a profile entry gives a finding of its detector, and the good example gives none;
+- no general rule names a language, a framework, or a tool of the profiles and adapters;
+- `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files.
+
+### Where the parts of the other branches go
+
+- The branch `checkers` puts the general rules of its checks into `rules/commits.toml`, `rules/markdown.toml`, and
+  `rules/comments.toml`, in the format of `rules/tests.toml`, and its implementations into `cli/.../checks/`. The
+  comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, and a convention of a
+  language, such as the tags of KDoc, goes into `profiles/<language>/comments/profile.toml`. A language that the
+  comment check needs and that has no adapter yet gets one in `cli/.../lang/<language>/`.
+- The branch `models` puts the general guidance on TLA+, Alloy, statecharts, and class diagrams into
+  `rules/models.toml` and `docs/models/`, and the JVM library into the subproject `models`. Its guide on connecting a
+  JVM application to the models through the annotations or marker interfaces of the application is
+  `docs/models/jvm.md`, which the README links.
+
 ## Interface of the checks
 
 The checks of commit messages (`check-commit`), Markdown files (`check-markdown`), and comments (`check-comments`)
@@ -62,3 +117,67 @@ The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, 
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
 `[commit]`, `[markdown]`, `[comments]`, or `[tests]`, with `config.table("markdown")` or a dotted key such as
 `config.int("markdown.line-length")`.
+
+## Test scanner
+
+`code-slop scan-tests [<file>...]` scans the given test files, or every test file of the repository, and prints each
+error as `path:line: [ID] message`. A detector runs on a test file when the file has the language of its profile and
+the profile applies to the file. The exit codes are those of the checks.
+
+- A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
+  statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
+  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The comment check of each repository
+  accepts this directive in any comment, also after an `ADR-NNN` pointer.
+- The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path) holds the count of errors per rule and
+  file that the repository tolerates. A scan fails when a file has more, and a full scan fails when a file has fewer,
+  so that the baseline only falls. `--create-baseline` writes it once, `--update-baseline` lowers it and refuses to
+  raise it, and `--check-baseline-against <rev>` fails when the baseline allows more than at the revision, which CI
+  runs against the base of a pull request.
+- `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
+- `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
+  The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
+
+The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and
+`[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1.
+
+## Hook dispatcher
+
+`code-slop hook [--root <dir>]` reads one event on stdin and acts only in the worktrees of the repository at `--root`.
+
+| Field | Claude Code | Codex | pi (through its extension) |
+| --- | --- | --- | --- |
+| `hook_event_name` | `PostToolUse`, `Stop` | `PostToolUse`, `Stop` | `PostToolUse`, `Stop` |
+| `tool_name` | `Bash`, `Edit`, `Write`, `MultiEdit` | `Bash`, `apply_patch` | `bash`, `edit`, `write` |
+| `tool_input.command` | the shell command | the command, or the patch of `apply_patch` | the shell command |
+| `tool_input.file_path` / `path` | `file_path` | (in the patch) | `path`, which may start with `@` |
+| `stop_hook_active` | true after a block of a Stop hook | the same | set by the extension |
+| `session_id` | the session | the session | set by the extension |
+
+- A shell command with `git commit`, also after `cd <dir>` or with `git -C <dir>`, runs `check-commit` on `HEAD^!` and
+  `scan-tests` on the test files of that commit.
+- An edited Markdown file goes to `check-markdown`, an edited test file to `scan-tests`, and an edited file of a
+  language with an adapter to `check-comments`. A file that Git ignores is skipped.
+- After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
+  notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
+  Codex replaces the tool result with it, and the pi extension appends it to the tool result.
+- At the end of a turn, the dispatcher scans the test files that differ from HEAD or that Git does not track. It
+  prints `{"decision": "block", "reason": ...}` to make the agent continue, or `{"systemMessage": ...}` to tell the
+  user about findings that remain, and exits with 0 in both cases.
+- `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
+  sets `stop-blocks` (default 3), and names the directory of the Git hooks in `git-hooks-path` (default
+  `.githooks`, and an empty string turns the note off).
+
+### End of a turn without a loop
+
+Claude Code and Codex set `stop_hook_active` when the agent continues because a Stop hook blocked the previous attempt
+to end the turn. The pi extension sets the same field after its own block and clears it when the user sends input.
+The Stop guard blocks the end of a turn while the changed tests have errors, under three limits:
+
+1. Without `stop_hook_active`, a turn starts a new count, and the guard blocks once.
+2. With `stop_hook_active`, the guard blocks again only when the errors differ from those of the previous block.
+3. At most `stop-blocks` blocks follow each other. Then the guard lets the turn end and shows the remaining errors to
+   the user.
+
+The guard keeps the count and a hash of the errors per session in `<git-dir>/code-slop/stop-<session>`. Each block
+either changes the errors or counts toward the limit, so the agent continues at most `stop-blocks` times in a row.
+ADR 003 records the decision, and `models/stop-hook/StopHook.tla` checks the protocol with TLC.
