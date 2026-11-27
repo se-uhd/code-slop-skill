@@ -7,11 +7,11 @@
 # stale. docs/design.md of code-slop describes the events.
 event=$(cat)
 
-# The events that a check needs: the start and the end of a turn, a shell command that names git and commit, and an
-# edit of a file with an extension of a language adapter of code-slop or of Markdown. grep reads the fields of the event
-# in linear time, and skips the content of a file in tool_response, whose quotes JSON escapes. LauncherTest checks the
-# list of extensions against the language adapters.
-extensions='md|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript'
+# The events that a check needs: the start and the end of a turn, a shell command that names git and commit, and an edit
+# of a file with an extension of a language adapter of code-slop, of Markdown, or of the baseline (tsv). grep reads the
+# fields of the event in linear time, and skips the content of a file in tool_response, whose quotes JSON escapes.
+# LauncherTest checks the list of extensions against the language adapters.
+extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript'
 printf '%s' "$event" | grep -E -i -q \
     -e '"hook_event_name" *: *"(Stop|SubagentStop|UserPromptSubmit)"' \
     -e '"command" *: *"([^"\\]|\\.)*git([^"\\]|\\.)*commit' \

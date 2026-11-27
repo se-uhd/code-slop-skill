@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
@@ -66,3 +67,13 @@ internal fun Check.runSafely(
 /** Whether `[hook] <key>` of [this] configuration is not false; the comment check needs `[comments] languages` too. */
 internal fun Config.hookEnabled(key: String): Boolean =
     bool("hook.$key") != false && (key != "comments" || strings("comments.languages") != null)
+
+/** A2: what the change of [paths] since [base] weakens in the worktree [root] (`Weakening`). */
+internal fun weakened(
+    root: Path,
+    config: Config,
+    base: String,
+    paths: List<String>
+): CheckResult =
+    runCatching { CheckResult(violations = Weakening(root, config, base).violations(paths)) }
+        .getOrElse { CheckResult(failures = listOf("${Weakening.RULE} failed: $it")) }

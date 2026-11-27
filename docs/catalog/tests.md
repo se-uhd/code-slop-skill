@@ -67,7 +67,7 @@ files instead.
 | D5 | A test of the language or the framework | judgment |  |
 | D6 | A test that executes code without checking its result | judgment |  |
 | A1 | An expected value that changes together with the code that it checks | judgment |  |
-| A2 | A change that weakens a test | judgment |  |
+| A2 | A change that weakens a test | deterministic | `diff` |
 | A3 | Comments that narrate the steps of a test | judgment |  |
 | P1 | An endpoint without its access rule | judgment |  |
 | P2 | Documented statuses that no test exercises | judgment |  |
@@ -980,9 +980,6 @@ baseline entry.
 Why: The test checks less after the change, and the diff hides it among other edits.
 
 Fix: Restore the check, or justify the change in the review.
-
-Detection: judgment. The scanner checks the files of one revision, not the change between two, so the review of the diff
-judges what a change removes or weakens. Only a baseline that allows more fails the build.
 
 Escape hatch: `code-slop: allow A2 <reason>`
 

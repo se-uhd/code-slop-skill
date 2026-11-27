@@ -305,6 +305,11 @@ Bash before 4.1, which ignores such a failed check.
   `<common-dir>/code-slop/session-<id>.json`. At the end of a turn, it scans the touched test files, committed or not,
   and forgets them when the turn ends (ADR 010). It prints `{"decision": "block", "reason": ...}` to make the agent
   continue, or `{"systemMessage": ...}` to tell the user about findings that remain, and exits with 0 in both cases.
+- A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
+  files of the commit against its parent. A test file with fewer assertions or more skips, a build file with a lower
+  threshold, minimum, or coverage, and a baseline that allows more than at HEAD each give an A2 error, so the Stop
+  hook blocks on them. An edit of the baseline gets the same check right away, and the end of a turn checks the
+  baseline also when the shell edited it.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
   in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration

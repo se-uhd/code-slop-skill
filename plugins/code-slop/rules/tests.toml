@@ -618,8 +618,8 @@ references = []
 [[rule]]
 id = "A2"
 title = "A change that weakens a test"
-detection = "judgment"
-detection-reason = '''The scanner checks the files of one revision, not the change between two, so the review of the diff judges what a change removes or weakens. Only a baseline that allows more fails the build.'''
+detection = "deterministic"
+checked-by = ["diff"]
 principle = '''A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an escape hatch or a baseline entry.'''
 rationale = '''The test checks less after the change, and the diff hides it among other edits.'''
 fix = '''Restore the check, or justify the change in the review.'''

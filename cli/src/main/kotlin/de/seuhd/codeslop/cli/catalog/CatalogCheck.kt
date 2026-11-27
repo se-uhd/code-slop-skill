@@ -68,17 +68,21 @@ class CatalogCheck(
 
     /** Each deterministic rule outside the test catalog names what checks it, and each name exists. */
     private fun checkedBy(): List<Violation> =
-        catalog.rules.filter { it.catalog != TESTS && it.detection == Detection.DETERMINISTIC }.flatMap { rule ->
-            val path = "rules/${rule.catalog}.toml"
-            val entries = rule.config.strings("checked-by").orEmpty()
-            if (entries.isEmpty()) {
-                listOf(Violation(path, null, "${rule.id}: a deterministic rule names what checks it in checked-by"))
-            } else {
-                entries.filterNot(implementations::exists).map {
-                    Violation(path, null, "${rule.id}: checked-by names $it, which does not exist")
+        catalog.rules
+            .filter { rule ->
+                rule.detection == Detection.DETERMINISTIC &&
+                    (rule.catalog != TESTS || rule.config.strings("checked-by") != null)
+            }.flatMap { rule ->
+                val path = "rules/${rule.catalog}.toml"
+                val entries = rule.config.strings("checked-by").orEmpty()
+                if (entries.isEmpty()) {
+                    listOf(Violation(path, null, "${rule.id}: a deterministic rule names what checks it in checked-by"))
+                } else {
+                    entries.filterNot(implementations::exists).map {
+                        Violation(path, null, "${rule.id}: checked-by names $it, which does not exist")
+                    }
                 }
             }
-        }
 
     private fun profileEntries(): List<Violation> =
         profiles.flatMap { profile ->

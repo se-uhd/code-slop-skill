@@ -44,6 +44,8 @@ in the README. Every release is also a Git tag.
 - The hook launcher runs the jar through the runner, so the hooks find Java and the jar without mise as well.
 - `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
   `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.
+- A2 runs in diff mode in the hooks: the Stop hook and the commit check block a removed assertion, a new skip, a lower
+  threshold of a build file, and a raised count or a new entry of the baseline, and so does an edit of the baseline.
 - `[tests.bats] bash` names the Bash of the Bats tests, and T11 flags a `[[ ]]` in the middle of a test only before
   Bash 4.1.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
