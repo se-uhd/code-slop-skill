@@ -39,14 +39,29 @@ if [ -d "$jar" ]; then
 fi
 [ -f "$jar" ] || note "the jar of code-slop is missing, so the checks did not run. Run mise install."
 
-if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
-    java=$JAVA_HOME/bin/java
-elif command -v java >/dev/null 2>&1; then
-    java=java
-elif command -v mise >/dev/null 2>&1; then
-    java=$(cd "$root" && mise which java 2>/dev/null) || note "Java is missing. Run mise install."
-else
-    note "Java is missing, so the checks did not run."
+# Java: the one that mise pins for the repository, so that an older Java in JAVA_HOME or on the PATH of an IDE does not
+# win, then JAVA_HOME, then the PATH. The jar needs Java 25, and an older Java gets a note instead of an error.
+java=
+if command -v mise >/dev/null 2>&1; then
+    java=$(cd "$root" && mise which java 2>/dev/null) || java=
+fi
+if [ -z "$java" ]; then
+    if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+        java=$JAVA_HOME/bin/java
+    elif command -v java >/dev/null 2>&1; then
+        java=java
+    else
+        note "Java is missing, so the checks did not run. Run mise install."
+    fi
 fi
 
-printf '%s' "$event" | "$java" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto -jar "$jar" hook --root "$root"
+errors=$(mktemp) || note "it cannot create a temporary file, so the checks did not run."
+printf '%s' "$event" | "$java" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto -jar "$jar" hook --root "$root" 2>"$errors"
+code=$?
+if [ "$code" -ne 0 ] && grep -q UnsupportedClassVersionError "$errors"; then
+    rm -f "$errors"
+    note "$java is older than Java 25, so the checks did not run. Run mise install."
+fi
+cat "$errors" >&2
+rm -f "$errors"
+exit "$code"

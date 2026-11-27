@@ -24,13 +24,20 @@ class LauncherTest {
             ).parent
             .resolve("plugins/code-slop/hooks/code-slop-hook.sh")
 
-    private fun run(event: String): Pair<Int, String> {
+    /** Runs the launcher on [event] with the variables [environment], where a null value removes the variable. */
+    private fun run(
+        event: String,
+        environment: Map<String, String?> = emptyMap()
+    ): Pair<Int, String> {
         val repository = Repository(work.resolve("repo"))
         val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
         Files.createDirectories(copy.parent)
         Files.copy(launcher, copy)
         val process = ProcessBuilder("sh", copy.toString()).redirectErrorStream(true)
         process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
+        environment.forEach { (name, value) ->
+            if (value == null) process.environment().remove(name) else process.environment()[name] = value
+        }
         val started = process.start()
         started.outputStream.use { it.write(event.toByteArray()) }
         val output = started.inputStream.bufferedReader().readText()
@@ -101,8 +108,53 @@ class LauncherTest {
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(TIMEOUT / 3))
     }
 
+    /** A script [name] in the directory `fake-bin` that prints [output] to stderr and exits with [code]. */
+    private fun fake(
+        name: String,
+        output: String,
+        code: Int
+    ): Path {
+        val script = work.resolve("fake-bin/$name")
+        Files.createDirectories(script.parent)
+        Files.writeString(script, "#!/bin/sh\nprintf '%s\\n' '$output' >&2\nexit $code\n")
+        script.toFile().setExecutable(true)
+        return script
+    }
+
+    /** The variables of a run with the scripts of `fake-bin` and the system tools only, and an existing jar. */
+    private fun fakeEnvironment(javaHome: Path?): Map<String, String?> =
+        mapOf(
+            "PATH" to "${work.resolve("fake-bin")}:/usr/bin:/bin",
+            "JAVA_HOME" to javaHome?.toString(),
+            "CODE_SLOP_JAR" to Files.writeString(work.resolve("code-slop-cli-x.jar"), "jar").toString()
+        )
+
+    @Test
+    fun `turns a Java that is too old for the jar into a note`() {
+        fake("java", "java.lang.UnsupportedClassVersionError: class file version 69.0", 1)
+
+        val (code, output) = run(STOP, fakeEnvironment(javaHome = null))
+
+        assertThat(code).isEqualTo(0)
+        assertThat(output).startsWith("code-slop:").contains("Java 25")
+    }
+
+    @Test
+    fun `runs the Java of mise before the one of JAVA_HOME`() {
+        val good = fake("java-25", "the Java of mise", 0)
+        Files.writeString(work.resolve("fake-bin/mise"), "#!/bin/sh\n[ \"$1 $2\" = \"which java\" ] && echo $good\n")
+        work.resolve("fake-bin/mise").toFile().setExecutable(true)
+        val old = fake("old/bin/java", "java.lang.UnsupportedClassVersionError: class file version 69.0", 1)
+
+        val (code, output) = run(STOP, fakeEnvironment(javaHome = old.parent.parent))
+
+        assertThat(code).isEqualTo(0)
+        assertThat(output).contains("the Java of mise")
+    }
+
     private companion object {
         const val TIMEOUT = 30L
         const val LARGE = 40_000
+        const val STOP = """{"hook_event_name":"Stop","stop_hook_active":false}"""
     }
 }
