@@ -28,6 +28,7 @@ cores, Apple M4 Max), with other builds running.
 | I6 | 5 | 8 | | | | 0 | all 13 in `models/`, whose rule checks read the models and the source on purpose |
 | N9 | | 1 | | 3 | | 0 | 0 |
 | F6 | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
+| T11 | | | | | 46 | 0 | 0; a `[[ ]]` in the middle of a test, which Bash before 4.1 ignores |
 | I2 (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
 | I1 (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
 
@@ -41,7 +42,7 @@ five words, against 406 and 470 here with at least three words on both sides. In
 `if !strings.Contains(got, "...")`, which the first version took for a check of absence. In pi-mail, 7 of the hits
 come from the lexer of `fix-checkers`, which splits a template string of the production code at its interpolations.
 
-The other deterministic rules (N1 to N6, N8, T3, T3c, T11, and I1c) gave no hit in the five repositories.
+The other deterministic rules (N1 to N6, N8, T3, T3c, and I1c) gave no hit in the five repositories.
 
 ## Candidates
 
@@ -49,7 +50,7 @@ Candidates need judgment, so the scan prints them only with `--candidates`, for 
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra |
 | --- | --- | --- | --- | --- | --- |
-| I1b | 12 | 162 | 384 | 519 | 75 |
+| I1b | 8 | 30 | 91 | 198 | 58 |
 | F2 | | 17 | 178 | 9 | 11 |
 | N11 | 14 | 47 | | | |
 | N8 | 1 | 14 | | | |
@@ -99,6 +100,8 @@ The same review changed the measurement in these ways:
 - I1 reads the values of assertions and the operands of `==` and `!=`, also over line breaks, and no longer the name of
   a test or the message of an assertion. A fixture or a helper under `test`, `e2e`, or `testdata` is no production code.
 - I2 is heuristic, and checks that a call did not happen are no hits, as the student review of coffee-kitty asked.
+- N4 of Mockito took `totpService.verify(...)` in a stub for a verification without its call, 8 false positives in
+  campus. It now reads the chain of calls and needs a `verify` of Mockito.
 - The scan of campus takes half the time, because a scan finds the loops of a file once.
 
 ## Configuration of the consumers
