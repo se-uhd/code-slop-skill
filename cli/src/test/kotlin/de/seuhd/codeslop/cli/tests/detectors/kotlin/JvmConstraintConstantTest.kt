@@ -39,4 +39,19 @@ class JvmConstraintConstantTest {
 
         assertThat(lines).containsExactly(3, 4)
     }
+
+    @Test
+    fun `keeps the body of a class whose header holds a modifier, such as an internal constructor`() {
+        val production =
+            mapOf(
+                "src/main/kotlin/Cart.kt" to
+                    "package shop\n\nclass Cart internal constructor(val items: List<Int>) {\n" +
+                    "    companion object {\n        const val MAX_ITEMS = 5\n    }\n}\n"
+            )
+        val text = "package shop\n\nval many = Cart.MAX_ITEMS + 1\n"
+
+        val lines = Detection(root).lines(JvmConstraintConstant(), "src/test/kotlin/CartTest.kt", text, production)
+
+        assertThat(lines).containsExactly(3)
+    }
 }

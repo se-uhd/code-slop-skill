@@ -18,7 +18,7 @@ class GoLogInsteadOfFailureTest {
                 if !reflect.DeepEqual(got, []int{1, 2}) {
                     t.Logf("got %v", got)
                 }
-                if want := []int{1}; len(got) != len(want) {
+                if want := []int{len(got)}; len(want) != 1 {
                     t.Log("length")
                 } else if got[0] != (Item{ID: 1}).ID {
                     t.Log("first")
@@ -30,5 +30,22 @@ class GoLogInsteadOfFailureTest {
             """.trimIndent()
 
         assertThat(Detection(root).lines(GoLogInsteadOfFailure(), "cart_test.go", text)).containsExactly(2, 5)
+    }
+
+    @Test
+    fun `reads the statements of a body that a semicolon separates`() {
+        val text =
+            """
+            func TestTotal(t *testing.T) {
+                if got != 300 {
+                    t.Log("total"); t.Log(got);
+                }
+                if got != 400 {
+                    t.Log("total"); t.Fail()
+                }
+            }
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(GoLogInsteadOfFailure(), "cart_test.go", text)).containsExactly(2)
     }
 }
