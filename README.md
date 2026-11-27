@@ -54,9 +54,10 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 
 Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills, the launcher
 `.claude/hooks/code-slop-hook.sh`, and the pi extension into the repository, with one shared copy of the catalogs and
-the manifest of hashes in `.claude/code-slop/`, and `vendor --check` in CI fails when a copy was edited. The launcher starts the JVM only for an event that a check needs. Wire it in `.claude/settings.json`
-and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build
-resolves the same jar from the release, as [docs/design.md](docs/design.md) describes.
+the manifest of hashes in `.claude/code-slop/`, and `vendor --check` in CI fails when a copy was edited. The launcher
+starts the JVM only for an event that a check needs. Wire it in `.claude/settings.json` and `.codex/hooks.json` as
+`plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build resolves the same jar from
+the release, as [docs/design.md](docs/design.md) describes.
 
 `code-slop.toml` in the root, or `.claude/code-slop/code-slop.toml`, configures the checks. For the test scanner:
 
