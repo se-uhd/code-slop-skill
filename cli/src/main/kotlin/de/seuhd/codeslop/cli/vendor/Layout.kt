@@ -17,6 +17,7 @@ internal class Layout(
     val manifest: String = vendor.string("manifest") ?: "${Vendor.DATA_DIR}/vendor.tsv"
     val launcher: String? = vendor.string("launcher").orDefault(DEFAULT_LAUNCHER)
     val runner: String? = vendor.string("runner").orDefault(DEFAULT_RUNNER)
+    val registrations: List<String> = vendor.strings("registrations") ?: listOf("claude", "codex")
 
     /**
      * The `.gitattributes` that keep the LF line endings of the launcher and the runner, by their path, with the names
@@ -49,7 +50,12 @@ internal class Layout(
         } +
             configured.orEmpty().filterNot { it in bundled }.map {
                 "[vendor] skills names \"$it\", which code-slop $version does not have."
-            }
+            } +
+            listOfNotNull(
+                "[vendor] runner = \"\" leaves out the runner, which the launcher needs.".takeIf {
+                    launcher != null && runner == null
+                }
+            )
 
     /** The directories that hold only files that `vendor` writes: each skill of the configuration and the catalogs. */
     val directories: List<String> = skills.map { "$skillsDir/$it" } + CATALOG

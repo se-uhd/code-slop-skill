@@ -39,7 +39,9 @@ in the README. Every release is also a Git tag.
 - `vendor` writes through no symbolic link, and `check-markdown --fix` writes no file that Git ignores.
 - The runner `.claude/hooks/code-slop.sh`, which `vendor` copies, runs a check from a script or a Git hook with the
   pinned Java and jar, also without mise on the `PATH`, and skips with a note when they are missing or stale.
-- `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins.
+- `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins, and
+  when the hook registrations of Claude Code or Codex miss an event of the launcher, with the snippet to add.
+- The hook launcher runs the jar through the runner, so the hooks find Java and the jar without mise as well.
 - `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
   `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the

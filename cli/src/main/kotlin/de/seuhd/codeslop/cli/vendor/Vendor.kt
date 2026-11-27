@@ -18,7 +18,7 @@ import java.nio.file.Path
 class Vendor(
     root: Path,
     config: Config,
-    plugin: Resources = Resources.bundled(),
+    private val plugin: Resources = Resources.bundled(),
     private val version: String,
     private val force: Boolean = false,
     private val jarPin: JarPin = JarPin(root)
@@ -56,7 +56,9 @@ class Vendor(
             manifest.problems + links + findings.version() + findings.copies(added, clear) +
                 findings.outdated(expected) + added.keys.map { Violation(it, null, ADDED) } +
                 findings.languages(contents) + jarPin.violations(version)
-        return CheckResult(violations = violations.distinctBy { it.path to it.line })
+        val registrations =
+            layout.launcher?.let { Registrations(root, plugin, it, layout.registrations).violations() }.orEmpty()
+        return CheckResult(violations = violations.distinctBy { it.path to it.line } + registrations)
     }
 
     private fun replace(

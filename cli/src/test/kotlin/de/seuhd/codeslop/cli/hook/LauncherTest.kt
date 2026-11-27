@@ -34,6 +34,7 @@ class LauncherTest {
         val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
         Files.createDirectories(copy.parent)
         Files.copy(launcher, copy)
+        Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
         val process = ProcessBuilder("sh", copy.toString()).redirectErrorStream(true)
         process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
         environment.forEach { (name, value) ->

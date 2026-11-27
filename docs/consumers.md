@@ -31,7 +31,11 @@ The step fails in these cases:
 - the manifest comes from another version of code-slop than the one that `mise.toml` pins, because `vendor` writes its
   version into the first line of the manifest;
 - the URL of `http:code-slop-cli` in `mise.toml` names another version than its `version` key, because the jar then
-  has another name or prints another version.
+  has another name or prints another version;
+- the jar that runs is not the version or the checksum that `mise.toml` pins;
+- `.claude/settings.json` or `.codex/hooks.json` lacks a registration of the launcher for an event that it needs, or
+  registers it for an event that it does not handle. The message holds the snippet to add, and `[vendor]
+  registrations` names the agents whose files the repository keeps, `["claude", "codex"]` by default.
 
 Gradle reads the version from the same line of `mise.toml`, so the step also ties the library `code-slop-models` to the
 vendored copy.
