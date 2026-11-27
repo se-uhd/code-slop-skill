@@ -11,8 +11,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the scan of its previous push. Each push to main keeps its scan.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   code-quality:
+    name: Qodana
     runs-on: ubuntu-latest
     permissions:
       contents: read

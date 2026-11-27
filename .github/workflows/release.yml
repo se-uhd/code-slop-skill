@@ -15,8 +15,14 @@ on:
 permissions:
   contents: read
 
+# Two pushes of the same tag never publish at the same time, and a running release is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
+    name: Build the jars
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,6 +69,7 @@ jobs:
           retention-days: 1
 
   publish:
+    name: Publish the release
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -8,13 +8,20 @@ on:
     - cron: "0 6 * * 1" # Mondays, 06:00 UTC
   workflow_dispatch: {} # allow manual runs
 
-permissions:
-  contents: read
-  issues: write
+permissions: {}
+
+# A manual run waits for the weekly one, so that two runs never edit the same issue.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   outdated:
+    name: Report outdated pins
     runs-on: ubuntu-latest
+    permissions:
+      contents: read # read mise.toml
+      issues: write # open, update, and close the issue of the outdated pins
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

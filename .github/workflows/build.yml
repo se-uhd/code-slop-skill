@@ -11,8 +11,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the build of its previous push. Each push to main keeps its build.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
+    name: Build and check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,11 +32,13 @@ jobs:
       - name: Check the pins of the toolchain
         run: scripts/check-toolchain-versions.sh
 
-      # actionlint checks the syntax and the shell of the workflows, and zizmor their security, without the network.
+      # actionlint checks the syntax and the shell of the workflows, and zizmor their security, without the network. The
+      # persona pedantic shows every finding, also those that the default persona hides, so each one is fixed or
+      # ignored in place with a reason.
       - name: Check the workflows
         run: |
           actionlint
-          zizmor --offline .github/workflows/
+          zizmor --offline --persona pedantic .github/workflows/
 
       - name: Build, test, and check
         run: gradle build --dependency-verification strict
