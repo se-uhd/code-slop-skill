@@ -4,9 +4,6 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.CallDetector
-import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
-import de.seuhd.codeslop.cli.tests.ScanContext
 
 private const val MESSAGE =
     "Call counts and call order break on a refactoring that keeps the behavior. Assert the outcome, or allow it " +
@@ -53,23 +50,16 @@ class MockkInteractions : CallDetector("I2", "kotlin/mockk", MESSAGE) {
     }
 }
 
-/** N4: `verify(mock)` of Mockito without the call that it verifies checks nothing. */
-class MockitoVerifyWithoutCall : Detector {
-    override val rule = "N4"
-    override val profile = "kotlin/mockito"
-
-    private val verify = Regex("""(?<!\w)verify\s*\(""")
-    private val call = Regex("""^\s*[.{]""")
-
-    override fun detect(
+/**
+ * N4: `verify(mock)` of Mockito without the call that it verifies checks nothing. A method named `verify` of another
+ * object, such as `service.verify(code)`, is no verification of Mockito.
+ */
+class MockitoVerifyWithoutCall :
+    CallDetector("N4", "kotlin/mockito", "verify without its call checks nothing. Add the call.") {
+    override fun matches(
         file: SourceFile,
-        context: ScanContext
-    ): List<Hit> =
-        verify
-            .findAll(file.code)
-            .filter { match ->
-                val close = file.closing(match.range.last)
-                close >= 0 && !call.containsMatchIn(file.code.substring(close + 1))
-            }.map { Hit(file.lineOf(it.range.first), "verify without its call checks nothing. Add the call.") }
-            .toList()
+        call: Call
+    ): Boolean =
+        call.position == 0 && call.simpleName == "verify" && call.link.lambda == null && call.rest.isEmpty() &&
+            (call.name == "verify" || call.name.startsWith("org.mockito."))
 }

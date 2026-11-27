@@ -8,6 +8,7 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
+import org.mockito.kotlin.whenever
 
 class MockitoTest {
     private val store = mock(Store::class.java)
@@ -21,6 +22,12 @@ class MockitoTest {
         verify(store, times(1)).load(1)
         verifyNoMoreInteractions(store)
         verifyNoInteractions(mailer)
+    }
+
+    @Test
+    fun `stubs a method named verify, and forgets the call of a verification`() {
+        whenever(mailer.verify("token")).thenReturn(true)
+        verify(store) // lab - N4
     }
 
     @Test
