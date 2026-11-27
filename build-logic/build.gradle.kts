@@ -23,6 +23,11 @@ ktlint {
     }
 }
 
+// ADR-002 the result of ktlint names each file by its absolute path, so its cache key holds the checkout as well
+tasks.withType<org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask>().configureEach {
+    inputs.property("checkout", layout.projectDirectory.asFile.absolutePath)
+}
+
 configurations.matching { it.name.startsWith("ktlint") }.configureEach {
     val ktlintKotlin =
         libs.versions.ktlint.kotlin
