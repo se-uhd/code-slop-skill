@@ -123,3 +123,5 @@ in the README. Every release is also a Git tag.
   or `typealias`, so that a constant of a companion object after a nested data class keeps its class.
 - N3 of `node:test` finds the `await` of `assert.rejects` over several lines, such as in `await Promise.all([...])`,
   and only in the statement of the assertion, as the other N3 detectors of TypeScript do.
+- T1b of Go knows a variable of a `var (...)` block also after a call on an earlier line of the block, which hid the
+  block before.

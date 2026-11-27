@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosing
 import de.seuhd.codeslop.cli.lang.firstAfter
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
@@ -309,9 +310,9 @@ class GoTimingField :
         file: SourceFile,
         offset: Int
     ): Boolean {
-        val open = file.code.lastIndexOf('(', offset)
-        val head = if (open < 0) "" else file.codeLines[file.lineOf(open) - 1].trim()
-        return (head.startsWith("var") || head.startsWith("const")) && file.closing(open) > offset
+        val tokens = file.tokens
+        val open = tokens.enclosing(tokens.indexAt(offset))
+        return open != null && tokens.isSymbol(open, "(") && tokens.isWord(open - 1, "var", "const")
     }
 }
 
