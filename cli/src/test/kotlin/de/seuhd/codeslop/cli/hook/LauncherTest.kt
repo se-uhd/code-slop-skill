@@ -1,12 +1,15 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 /** The POSIX launcher of the plugin, which filters the events before it starts the JVM. */
@@ -39,7 +42,9 @@ class LauncherTest {
     @ValueSource(
         strings = [
             """{"tool_name":"Bash","tool_input":{"command":"ls -la"}}""",
-            """{"tool_name":"Edit","tool_input":{"file_path":"/x/image.png"}}"""
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/image.png"}}""",
+            """{"tool_name":"Edit","transcript_path":"/x/t.jsonl","tool_input":{"file_path":"/x/notes.txt"}}""",
+            """{"tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"git commit"}}"""
         ]
     )
     fun `skips an event that no check needs without a word`(event: String) {
@@ -62,7 +67,42 @@ class LauncherTest {
         assertThat(output).startsWith("code-slop:")
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"tool_name":"edit","tool_input":{"path":"test/mail.test.mjs"}}""",
+            """{"tool_name":"edit","tool_input":{"path":"@README.MD"}}""",
+            """{"tool_name":"write","tool_input":{"path":"scripts/run.bash"}}""",
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.cjs\n+x\n"}}"""
+        ]
+    )
+    fun `passes an edit of every file type that a check reads`(event: String) {
+        assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `lists the extensions of every language adapter`() {
+        val listed = Regex("""extensions='([^']*)'""").find(launcher.toFile().readText())?.groupValues?.get(1)
+
+        assertThat(listed?.split('|')).containsExactlyInAnyOrderElementsOf(
+            Languages.all.flatMap { it.extensions } + "md"
+        )
+    }
+
+    @Test
+    fun `skips a large event in linear time`() {
+        val text = "See https://github.com/se-uhd/code-slop-skill for the details.\\n".repeat(LARGE)
+        val event = """{"tool_name":"Edit","tool_input":{"file_path":"a.txt"},"tool_response":{"file":"$text"}}"""
+        val started = System.nanoTime()
+
+        val result = run(event)
+
+        assertThat(result).isEqualTo(0 to "")
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(TIMEOUT / 3))
+    }
+
     private companion object {
         const val TIMEOUT = 30L
+        const val LARGE = 40_000
     }
 }

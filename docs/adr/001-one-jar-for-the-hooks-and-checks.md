@@ -38,7 +38,7 @@ Java 25, and Python or Node would be a new runtime for them.
   the PlantUML rendering.
 * Each release attaches both jars with their SHA-256 checksums. A Gradle build resolves them from the release, and mise
   pins the CLI jar with its checksum for the hooks.
-* A POSIX `sh` launcher filters the event of a hook by substring before it starts the JVM.
+* A POSIX `sh` launcher filters the event of a hook with `grep` on its fields before it starts the JVM.
 * `vendor` copies the skills and the launchers into a repository that does not install the plugin, and a manifest of
   hashes lets CI check that nobody edited the copy.
 
