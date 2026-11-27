@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.detekt
 
+import dev.detekt.api.Config
 import dev.detekt.api.Finding
 import dev.detekt.api.Rule
 import dev.detekt.test.utils.compileContentForTest
@@ -46,4 +47,22 @@ internal fun Rule.lintSourceIn(
     val source = repository.resolve("src").createDirectories().resolve("Test.kt")
     source.writeText(code)
     return visitFile(compileForTest(source), LanguageVersionSettingsImpl.DEFAULT).map { it.message }
+}
+
+/**
+ * The configuration of one rule with the [values] of its options, such as `adrDirectory` of [LineComment].
+ *
+ * @param values the options by their name
+ */
+internal class RuleConfig(
+    private val values: Map<String, Any>
+) : Config {
+    override val parent: Config? = null
+
+    override fun subConfig(key: String): Config = RuleConfig(emptyMap())
+
+    override fun subConfigKeys(): Set<String> = emptySet()
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any> valueOrNull(key: String): T? = values[key] as T?
 }

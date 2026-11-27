@@ -89,4 +89,36 @@ class UndocumentedFunctionParameterTest {
         assertEquals(emptyList<String>(), rule.reportedNames(withDescription))
         assertEquals(emptyList<String>(), rule.reportedNames(oneLine))
     }
+
+    @Test
+    fun `UndocumentedFunctionParameter reads a parameter name in brackets or backticks and not of another tag`() {
+        val code =
+            """
+            /**
+             * Adds.
+             *
+             * @param [a] the first number
+             * @param `b` the second number
+             * @throws c when it overflows
+             */
+            fun add(a: Int, b: Int, c: Int) = a + b + c
+            """.trimIndent()
+        assertEquals(listOf("c"), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedFunctionParameter reports no parameter of an internal or protected function`() {
+        val code =
+            """
+            /** A base. */
+            open class Base {
+                /** Adds. */
+                internal fun add(a: Int) = a
+
+                /** Subtracts. */
+                protected fun subtract(a: Int) = -a
+            }
+            """.trimIndent()
+        assertEquals(emptyList<String?>(), rule.reportedNames(code))
+    }
 }

@@ -30,4 +30,21 @@ class KDocLengthTest {
 
         assertEquals(listOf("f"), rule.reportedNames(code))
     }
+
+    @Test
+    fun `KDocLength accepts a KDoc of only tags`() {
+        val code =
+            "/**\n * @param a the first\n * @param b the second\n * @param c the third\n * @return the sum\n */\n" +
+                "fun f(a: Int, b: Int, c: Int) = a + b + c"
+
+        assertEquals(emptyList<String>(), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `KDocLength reads its limits from the configuration`() {
+        val strict = KDocLength(RuleConfig(mapOf("maxTypeLines" to 1, "maxMemberLines" to 1)))
+        val code = kdoc(2) + " */\nclass Holder {\n" + kdoc(2) + " */\n    fun f() = 1\n}"
+
+        assertEquals(listOf("f", "Holder"), strict.reportedNames(code))
+    }
 }
