@@ -42,13 +42,30 @@ differences over 683 messages and 120 commits.
 | `changelog-blank-line-ends-bullet` | `false` | whether a blank line ends a bullet of the changelog |
 | `adr-bullets` | `- `, `* ` | the markers of a bullet of Involved and Considered Options |
 | `adr-status-message` | the generic message | the message of an invalid status of an ADR |
+| `preface-is-section` | `false` | whether the lines before the first heading count as a section, reported at line 1 |
+| `line-length-skips-single-words` | `false` | whether a long line without two words, such as a link, passes |
 
 The limits file has `lineLength` and a list `files` of entries with `path` or `glob`, `maxLines`, `maxSectionLines`,
-`includeUnscopedRules`, `changelog`, `adr`, and `source`, the first matching entry applying to a file. `changelog` is
-`true` with `maxBulletLines`, or a map with `maxBulletLines` and `lastReleaseBeforeCap`. `adr` has `template`,
-`minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files that Git tracks or
-would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and `adr-status-message` restore the
-old check of coffee-kitty, which gave the same 26 violations on a mutated tree.
+`includeUnscopedRules`, `changelog`, `adr`, and `source`, the first matching entry applying to a file. An entry with
+`lineLength: false` keeps its long lines, such as a prompt or a test input that a program reads as it is, and
+`maxLinesTogether` limits the lines of all files that the entry names together, such as `{AGENTS,CLAUDE}.md`.
+`changelog` is `true` with `maxBulletLines`, or a map with these keys:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `maxBulletLines` | none | the lines of a bullet |
+| `lastReleaseBeforeCap` | none | the last release that may have longer bullets and a paragraph before its sections |
+| `sections` | the six of Keep a Changelog | the names of the sections, in their order |
+| `sectionOrder` | `fixed` | `any` allows the sections of a version in any order, each once |
+| `recordDate` | none | releases up to this date are a record, so the order of sections and sentences go unchecked |
+| `versionText` | `false` | whether a version may hold text before its first section |
+| `maxBulletSentences` | none | the sentences of a bullet, as pi-mail counted them |
+| `sentencesAfter` | none | the release after which `maxBulletSentences` applies |
+
+`adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
+that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
+`adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares them with its output.
+`PiMailParityTest` does the same for the keys of pi-mail.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
 `AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact` or `aligned`), `blank-lines`, and `command`

@@ -23,9 +23,14 @@ class MarkdownLines(
         }
     }
 
-    /** Returns the index of each heading with the number of lines up to the next heading. */
-    fun sections(): List<Pair<Int, Int>> {
-        val headings = prose().filter { (_, line) -> line.startsWith("#") }.map { it.first }
+    /**
+     * Returns the index of each heading with the number of lines up to the next heading, and with [preface] first the
+     * lines before the first heading as a section with the index -1.
+     */
+    fun sections(preface: Boolean = false): List<Pair<Int, Int>> {
+        val headings =
+            (if (preface) listOf(-1) else emptyList()) +
+                prose().filter { (_, line) -> line.startsWith("#") }.map { it.first }
         val ends = headings.drop(1) + lines.size
         return headings.zip(ends) { heading, end -> heading to end - heading - 1 }
     }

@@ -2,6 +2,9 @@ package de.seuhd.codeslop.cli.checks.markdown
 
 import de.seuhd.codeslop.cli.check.Violation
 import org.yaml.snakeyaml.Yaml
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.TimeZone
 
 /**
  * The limits of a limits file such as `config/markdown/limits.yml`: the line length of the prose and an entry for each
@@ -14,7 +17,8 @@ class MarkdownLimits(
     val lineLength: Int,
     private val entries: List<MarkdownEntry>,
     private val name: String,
-    private val maxLinesAdvice: String
+    private val maxLinesAdvice: String,
+    private val compatibility: Compatibility = Compatibility()
 ) {
     /** @param files the lines of each Markdown file by its path relative to the root of the repository */
     fun check(files: Map<String, List<String>>): List<Violation> {
@@ -24,11 +28,28 @@ class MarkdownLimits(
             if (entry == null) {
                 listOf(Violation(path, null, "no entry of $name lists this file. Add the text to a listed file."))
             } else {
-                checkLineLength(path, lines) + checkEntry(path, lines, entry, files) +
-                    checkAdr(path, lines, entry, files, adrs)
+                (if (entry.lineLength) checkLineLength(path, lines) else emptyList()) +
+                    checkEntry(path, lines, entry, files) + checkAdr(path, lines, entry, files, adrs)
             }
-        } + AdrStructure.checkNumbering(adrs)
+        } + checkTogether(files) + AdrStructure.checkNumbering(adrs)
     }
+
+    /** The lines of the files of each entry with `maxLinesTogether`, which names the files as `A and B`. */
+    private fun checkTogether(files: Map<String, List<String>>): List<Violation> =
+        entries.mapNotNull { entry ->
+            val max = entry.maxLinesTogether ?: return@mapNotNull null
+            val named = files.keys.filter { entry.matches(it) }.sorted()
+            val total = named.sumOf { files.getValue(it).size }
+            if (total > max) {
+                Violation(
+                    named.joinToString(" and "),
+                    null,
+                    "$total lines, more than $max (${entry.source}). $maxLinesAdvice"
+                )
+            } else {
+                null
+            }
+        }
 
     /** Whether an entry with `includeUnscopedRules` lists [path]. */
     fun includesUnscopedRules(path: String): Boolean = entryFor(path)?.includeUnscopedRules == true
@@ -54,9 +75,15 @@ class MarkdownLimits(
         path: String,
         lines: List<String>
     ): List<Violation> =
-        MarkdownLines(lines).prose().filter { (_, line) -> line.length > lineLength }.map { (index, line) ->
-            Violation(path, index + 1, "the line has ${line.length} characters, more than $lineLength. Wrap it.")
-        }
+        MarkdownLines(lines)
+            .prose()
+            .filter { (_, line) -> line.length > lineLength && (!compatibility.skipSingleWords || words(line)) }
+            .map { (index, line) ->
+                Violation(path, index + 1, "the line has ${line.length} characters, more than $lineLength. Wrap it.")
+            }
+
+    /** Whether [line] has two words, so that a break between them can shorten it. */
+    private fun words(line: String): Boolean = TWO_WORDS.containsMatchIn(line.trim())
 
     private fun checkEntry(
         path: String,
@@ -78,9 +105,14 @@ class MarkdownLimits(
                 Violation(path, null, "$total lines$counted, more than $max (${entry.source}). $maxLinesAdvice")
         }
         entry.maxSectionLines?.let { max ->
-            MarkdownLines(lines).sections().filter { it.second > max }.forEach { (heading, size) ->
+            val sections = MarkdownLines(lines).sections(compatibility.prefaceSection)
+            sections.filter { it.second > max }.forEach { (heading, size) ->
                 violations +=
-                    Violation(path, heading + 1, "the section has $size lines, more than $max (${entry.source}).")
+                    Violation(
+                        path,
+                        maxOf(heading + 1, 1),
+                        "the section has $size lines, more than $max (${entry.source})."
+                    )
             }
         }
         entry.changelog?.let { violations += ChangelogStructure(it, entry.source).check(path, lines) }
@@ -90,6 +122,8 @@ class MarkdownLimits(
     companion object {
         /** The folder of the rule files, whose files without `paths` load with an entry of `includeUnscopedRules`. */
         const val RULES = ".claude/rules/"
+
+        private val TWO_WORDS = Regex("""\S\s+\S""")
 
         const val DEFAULT_MAX_LINES_ADVICE =
             "Move text verbatim to a file that a path-scoped rule or a document in doc/ holds, and never shorten " +
@@ -128,10 +162,12 @@ class MarkdownLimits(
                                     statusMessage = compatibility.adrStatusMessage
                                 )
                             },
-                        source = it["source"] as String? ?: error("An entry of $name has no source.")
+                        source = it["source"] as String? ?: error("An entry of $name has no source."),
+                        maxLinesTogether = it["maxLinesTogether"] as Int?,
+                        lineLength = it["lineLength"] != false
                     )
                 }
-            return MarkdownLimits(root["lineLength"] as Int, entries, name, maxLinesAdvice)
+            return MarkdownLimits(root["lineLength"] as Int, entries, name, maxLinesAdvice, compatibility)
         }
 
         private fun changelog(
@@ -145,14 +181,30 @@ class MarkdownLimits(
 
                 is Map<*, *> -> {
                     ChangelogSettings(
-                        value["maxBulletLines"] as Int,
-                        value["lastReleaseBeforeCap"] as String?
+                        maxBulletLines = value["maxBulletLines"] as Int? ?: 0,
+                        lastReleaseBeforeCap = text(value["lastReleaseBeforeCap"]),
+                        sections =
+                            (value["sections"] as List<*>?)?.map { it.toString() }
+                                ?: ChangelogSettings.KEEP_A_CHANGELOG,
+                        anyOrder = value["sectionOrder"] == "any",
+                        recordDate = text(value["recordDate"]),
+                        versionText = value["versionText"] == true,
+                        maxBulletSentences = value["maxBulletSentences"] as Int?,
+                        sentencesAfter = text(value["sentencesAfter"])
                     )
                 }
 
                 else -> {
                     null
                 }
+            }
+
+        /** A version or a date of the limits file, which YAML reads as a date when it has no quotes. */
+        private fun text(value: Any?): String? =
+            when (value) {
+                null -> null
+                is Date -> SimpleDateFormat("yyyy-MM-dd").apply { timeZone = TimeZone.getTimeZone("UTC") }.format(value)
+                else -> value.toString()
             }
 
         @Suppress("UNCHECKED_CAST")
@@ -168,10 +220,13 @@ class MarkdownLimits(
 
 /**
  * The settings of `[markdown]` that keep the behavior of a repository whose old check differed from the defaults: a
- * blank line that ends a bullet of the changelog, the bullet markers of an ADR, and the message of an invalid status.
+ * blank line that ends a bullet of the changelog, the bullet markers of an ADR, the message of an invalid status, the
+ * lines before the first heading as a section, and long lines of a single word, such as a link, that no wrap shortens.
  */
 data class Compatibility(
     val blankLineEndsBullet: Boolean = false,
     val adrBullets: List<String>? = null,
-    val adrStatusMessage: String? = null
+    val adrStatusMessage: String? = null,
+    val prefaceSection: Boolean = false,
+    val skipSingleWords: Boolean = false
 )

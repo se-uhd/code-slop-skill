@@ -57,7 +57,9 @@ class MarkdownCheck : Check {
                 Compatibility(
                     blankLineEndsBullet = config.bool("changelog-blank-line-ends-bullet") ?: false,
                     adrBullets = config.strings("adr-bullets"),
-                    adrStatusMessage = config.string("adr-status-message")
+                    adrStatusMessage = config.string("adr-status-message"),
+                    prefaceSection = config.bool("preface-is-section") ?: false,
+                    skipSingleWords = config.bool("line-length-skips-single-words") ?: false
                 )
             )
         val ruleIndex = RuleIndexSettings.from(config)
@@ -159,6 +161,7 @@ class MarkdownCheck : Check {
                     it.startsWith(MarkdownLimits.RULES)
             }
         return violation.path in requested ||
+            violation.path.split(" and ").any { it in requested } ||
             requested.any { it.startsWith(violation.path + "/") } ||
             limits.templateOf(violation.path) in requested ||
             (rule && (limits.includesUnscopedRules(violation.path) || violation.path in ruleIndex?.targets.orEmpty()))

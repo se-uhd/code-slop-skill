@@ -1,0 +1,11 @@
+{
+  "lineLength": { "max": 40, "source": "the parity test" },
+  "limits": [
+    { "paths": ["AGENTS.md"], "maxLines": 5, "source": "agents" },
+    { "paths": ["AGENTS.md", "CLAUDE.md"], "maxLines": 8, "source": "together" },
+    { "paths": ["README.md"], "maxLines": 50, "maxSectionLines": 3, "source": "readme" },
+    { "paths": ["CHANGELOG.md"], "changelog": ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"], "source": "changelog" },
+    { "paths": ["CHANGELOG.md"], "maxBulletSentences": 2, "afterRelease": "0.1.0", "source": "sentences" },
+    { "paths": ["pi-extension/*.md"], "lineLength": false, "source": "prompts" }
+  ]
+}

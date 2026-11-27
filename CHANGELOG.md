@@ -67,6 +67,8 @@ in the README. Every release is also a Git tag.
 - The escape hatch exempts only the rules that it names, and `[escape-hatch] after` keeps it inside a comment of an
   allowed form, such as `// ADR-024 code-slop: allow N5 <reason>`.
 - `[commit] scope-directories` adds the folders of a repository to the scopes, such as the plugins of a monorepo.
+- The Markdown limits of pi-mail and mattermost-plugins: long lines that an entry keeps, the lines of several files
+  together, the sentences of a changelog bullet, sections in any order, and the record of older releases.
 - The subproject `detekt` (artifact `code-slop-detekt`) holds the detekt rules of the comment rules for Kotlin.
 - The catalogs `rules/comments.toml`, `rules/commits.toml`, and `rules/markdown.toml`, the comment profiles of eight
   languages, and the skill `/code-slop:review-comments`.
