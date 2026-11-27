@@ -8,6 +8,9 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 
 - `mise install` installs Java, Gradle, and TLC and enables the Git hooks of `.githooks/`. As an agent, run
   `git config core.hooksPath .githooks` before your first commit when `git config core.hooksPath` prints nothing else.
+- Never run `gradle --stop`, and never end a process that you did not start. The agents on a machine share the daemons
+  of `~/.gradle`, and `--stop` ends the builds of all of them. Give a long run, such as PIT, a daemon registry of its
+  own with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.
 - `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the coverage
   gate, CPD, `scanTests` (the test scanner over the own tests), `catalogCheck`, and `checkModels` (TLC). Run it before
   every commit. `gradle ktlintFormat` applies the fixes of ktlint.
