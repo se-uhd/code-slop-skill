@@ -17,8 +17,8 @@ import kotlin.io.path.writeText
 
 /**
  * The syntactic variants of `src/test/resources/variants/`: each line with a comment `variant <ID> <rules>` gives an
- * error of each rule, `variant <ID> miss <rule>: <reason>` documents a variant that the scanner does not reach, and a
- * fixture gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
+ * error of each rule, `variant <ID> miss <rule>: <reason>` documents a variant that the scanner misses, and a fixture
+ * gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
  */
 class VariantsTest {
     @TempDir

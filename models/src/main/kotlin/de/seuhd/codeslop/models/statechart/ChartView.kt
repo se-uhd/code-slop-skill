@@ -8,7 +8,7 @@ interface ChartView {
     /** The title at the top of the chart. */
     val title: String
 
-    /** The sentence of the reader for each rule of the model, by the name of its INVARIANT. */
+    /** The sentence that states each rule of the model in the words of the reader, by the name of its INVARIANT. */
     val rules: Map<String, String>
 
     /**

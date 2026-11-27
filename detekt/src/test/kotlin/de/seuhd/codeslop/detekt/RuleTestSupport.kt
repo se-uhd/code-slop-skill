@@ -30,8 +30,8 @@ internal fun Rule.reportedNames(code: String): List<String?> =
     lintSource(code).map { (it.entity.ktElement as KtNamedDeclaration).name }
 
 /**
- * Writes the Kotlin snippet [code] into `src/Test.kt` of [repository], whose `doc/adr/` holds an ADR for each of [adrs],
- * and returns the messages of the findings that this rule reports for the file.
+ * Writes the Kotlin snippet [code] into `src/Test.kt` of [repository] and an empty ADR for each of [adrs] into its
+ * `doc/adr/`, and returns the messages of the findings that this rule reports for the file.
  *
  * @param repository the directory that stands for the repository
  * @param code the Kotlin source to check

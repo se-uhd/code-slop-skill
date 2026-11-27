@@ -19,8 +19,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The guard of the baseline in the hooks (ADR 012): the ways in which a turn can raise the baseline or move it to
- * another path, by an edit tool, by the shell, or by a commit, and the changes that it may make, such as a deletion.
+ * The baseline guard in the hooks (ADR 012): the ways in which a turn can raise the baseline or move it to another
+ * path, by an edit tool, by the shell, or by a commit, and the changes that it may make, such as a deletion.
  */
 class BaselineGuardTest {
     @TempDir

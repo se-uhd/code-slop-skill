@@ -52,9 +52,9 @@ class TlcConfig(
             setOf("CONSTRAINT", "CONSTRAINTS", "ACTION_CONSTRAINT", "ACTION_CONSTRAINTS", "PROPERTY", "PROPERTIES")
 
         /**
-         * Parses a TLC configuration file without its comments. The command does not support a CONSTRAINT, with which
-         * TLC leaves out the steps from the states at the bound, so that these states would count as deadlocks, or a
-         * PROPERTY, which needs the check of a temporal formula.
+         * Parses a TLC configuration file without its comments. The command does not support a PROPERTY, which needs
+         * the check of a temporal formula, or a CONSTRAINT, with which TLC leaves out the steps from the states at the
+         * bound, so these states would count as deadlocks.
          *
          * @param text the content of the file
          * @return the INVARIANTs and the other tokens of the file

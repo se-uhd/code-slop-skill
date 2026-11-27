@@ -56,7 +56,7 @@ fun runStatecharts(
  *   optionally `--write-task=<task>`, the Gradle task that the message about a chart that differs names
  * @param views the view of each model with a chart, by the name of the model
  * @param tlc creates the runner of TLC after the arguments are checked
- * @return the problems, which is empty when each rule holds and each chart is current
+ * @return the problems, or an empty list when each rule holds and each chart is current
  */
 fun statecharts(
     args: Array<String>,

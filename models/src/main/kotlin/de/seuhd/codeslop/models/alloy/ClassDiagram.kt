@@ -70,7 +70,7 @@ fun main(args: Array<String>) {
  *
  * @param args the mode (`write` or `check`), the directory of the Alloy models, the directory of the diagrams, and
  *   optionally `--write-task=<task>`, `--model-name-in=title|caption`, and `--value-sigs=<sig>,<sig>`
- * @return the problems, which is empty in the mode `write`
+ * @return the problems, or an empty list in the mode `write`
  */
 fun classDiagrams(args: Array<String>): List<String> {
     val arguments = Arguments.parse(args, POSITIONAL, setOf(WRITE_TASK, MODEL_NAME_IN, VALUE_SIGS), USAGE)
@@ -106,8 +106,8 @@ fun classDiagrams(args: Array<String>): List<String> {
     val broken =
         results.flatMap { (name, result) ->
             result.brokenAssertions.map {
-                "The Alloy model $name.als breaks the assertion $it: the Alloy Analyzer found a counterexample. " +
-                    "Run its check in the Alloy Analyzer to see it."
+                "The Alloy model $name.als breaks the assertion $it: The Alloy Analyzer found a counterexample. " +
+                    "Run the check of the assertion in the Alloy Analyzer to see the counterexample."
             }
         }
     val unknown =
@@ -125,9 +125,9 @@ private class ClassDiagram(
 /**
  * Returns the PlantUML source of the class diagram of the Alloy model [name]. Each class sig becomes a class, each
  * abstract sig with one sigs an enum, each other abstract sig an abstract class with an arrow from each sig that
- * extends it, a field of a value sig or an enum an attribute, and a field of a class sig an arrow. Two runs of the
- * Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists the facts and whether
- * each assertion holds. The title is the start of the header comment of the model.
+ * extends it, a field that refers to a value sig or an enum an attribute, and a field that refers to a class sig an
+ * arrow. Two runs of the Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists
+ * the facts and whether each assertion holds. The title is the start of the header comment of the model.
  *
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model
@@ -311,7 +311,7 @@ private class Reference(
     /**
      * Returns the arrow of the reference in PlantUML.
      *
-     * @param model the model with the commands of [commands], which give the multiplicity at the tail
+     * @param model the model with the commands of [commands], which give the multiplicity at the source end
      */
     fun arrow(model: AlloyModel): String {
         val field =
