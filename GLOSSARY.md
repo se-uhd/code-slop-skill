@@ -24,6 +24,7 @@ refuse them (`docs/checks.md`).
 | Term | Definition | Code | Source |
 |---|---|---|---|
 | test scanner | subcommand of the command line that runs the detectors over test files and reports errors and candidates | `scan-tests`, `Scanner`, `TestScanCheck` | `docs/design.md`, Test scanner |
+| finding | place in a test file where a detector reports that its rule applies, with a message for the agent. Note: A finding of a scan also carries the path, the rule, and the severity. | `Finding`, `ScanFinding` | `docs/design.md`, Test scanner |
 | error | finding of a detector of a deterministic rule, or of a heuristic rule with a baseline, that fails the scan unless an exemption or the baseline covers it | `Severity.ERROR` | `docs/design.md`, Test scanner |
 | candidate | finding of a detector of a heuristic rule that only a review judges | `Severity.CANDIDATE`, `--candidates` | `docs/design.md`, Test scanner |
 | exemption | exception to one or more rules for the lines that a comment `code-slop: allow <ID> <reason>` covers. Note: A rule that `code-slop.toml` turns off for globs, and the count of errors that the baseline tolerates, are not exemptions. | `Allowances` | `docs/adr/005-exemptions-and-baseline.md` |
@@ -43,3 +44,10 @@ refuse them (`docs/checks.md`).
 | check | implementation of one subcommand that reports the violations of a target, such as a commit or files | `Check`, `CheckRequest`, `CheckResult` | `docs/design.md`, Interface of the checks |
 | violation | breach of a rule that a check reports as `path:line: message` | `Violation` | `docs/design.md`, Interface of the checks |
 | vendored copy | copy of the skills, catalogs, and launchers that `vendor` writes into a repository without the plugin, with the hash of each file in a manifest | `Vendor`, `vendor.tsv` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |
+
+## Git
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| working tree | checked-out files of a Git repository, which Git compares with the index and with HEAD | | `git help glossary`, "working tree" |
+| worktree | checkout of a Git repository with a working tree, an index, and a HEAD of its own: the main worktree, or a linked worktree that `git worktree add` creates. Note: The worktrees of a repository share its commits and its common Git directory. | `Worktrees`, `git worktree` | `git help worktree` |

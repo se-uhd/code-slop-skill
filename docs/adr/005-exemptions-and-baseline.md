@@ -17,8 +17,8 @@ Accepted, amended by [ADR-012](012-baseline-guard-in-the-hooks.md)
 
 ## Context
 
-The measurement of `docs/measurements.md` found justified hits of deterministic rules, such as a call order that a
-decision record requires, and hundreds of hits of rule I1, whose cases need judgment. A repository that adopts the
+The measurement of `docs/measurements.md` found justified findings of deterministic rules, such as a call order that a
+decision record requires, and hundreds of findings of rule I1, whose cases need judgment. A repository that adopts the
 scanner cannot fix them all at once, and a scanner without an exception would be turned off.
 
 ## Considered Options

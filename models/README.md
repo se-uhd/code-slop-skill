@@ -18,7 +18,7 @@ How the build follows the rules:
 - M11 and M12: The conformance test reads the model with `AlloyModel` and compares its sigs, fields, and `bounds` with
   the code.
 
-## What the library holds
+## Contents
 
 - `de.seuhd.codeslop.models.statechart`:
   - `runStatecharts(args, views)` checks each model of `views` with TLC, writes its report, and writes or checks its

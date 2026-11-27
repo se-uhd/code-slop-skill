@@ -9,7 +9,7 @@
     {
       "name": "code-slop",
       "source": "./plugins/code-slop",
-      "description": "Review tests for tautologies, coupling to implementation details, and flakiness. A deterministic scanner checks Kotlin, Go, TypeScript, Swift, and shell tests, and the hooks give its findings back to the agent after each edit and before the end of a turn.",
+      "description": "Review tests, comments, and models, and check commit messages, Markdown files, and comments. A deterministic scanner finds tests that cannot fail and tests coupled to implementation details in Kotlin, Go, TypeScript, Swift, and shell, the skills review-tests, review-tests-diff, review-comments, statechart, and domain-model review what a scanner cannot decide, and the hooks give the findings back to the agent after each edit and before the end of a turn.",
       "version": "2026-11",
       "homepage": "https://github.com/se-uhd/code-slop-skill",
       "license": "MIT"

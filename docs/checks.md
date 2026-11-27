@@ -37,7 +37,7 @@ differences over 683 messages and 120 commits.
 | --- | --- | --- |
 | `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, there is nothing to check |
 | `max-lines-advice` | move text verbatim | the advice after the message of a file with too many lines |
-| `files` | `git` | `tree` reads every Markdown file of the worktree, also an ignored one, outside `tree-exclude` |
+| `files` | `git` | `tree` reads every Markdown file of the working tree, also an ignored one, outside `tree-exclude` |
 | `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |
 | `changelog-blank-line-ends-bullet` | `false` | whether a blank line ends a bullet of the changelog |
 | `adr-bullets` | `- `, `* ` | the markers of a bullet of Involved and Considered Options |

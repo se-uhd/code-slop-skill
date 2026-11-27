@@ -1,8 +1,8 @@
 # Design notes
 
-These notes record the design decisions of code-slop and the interfaces between its parts. The decisions and
-constraints K1 to K5 of the plan apply. In short, every repository that uses code-slop gets it through tools that it
-already has (mise and Gradle on Java 25), and each check and the hook dispatcher have exactly one implementation.
+These notes record the design decisions of code-slop and the interfaces between its parts. The requirements of the
+consumers in ADR 013 apply: every repository that uses code-slop gets it through tools that it already has (mise and
+Gradle on Java 25), and each check and the hook dispatcher have exactly one implementation.
 
 ## Layers
 
@@ -68,17 +68,19 @@ fails when a class is missing from its file.
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
 that they pass the check and the test of the examples without a change to other code.
 
-### Where the parts of the other branches go
+### Places of the parts of other branches
 
-- The branch `checkers` puts the general rules of its checks into `rules/commits.toml`, `rules/markdown.toml`, and
-  `rules/comments.toml`, in the format of `rules/tests.toml`, and its implementations into `cli/.../checks/`. The
+The branches `checkers` and `models` are merged.
+
+- The general rules of the checks of `checkers` are in `rules/commits.toml`, `rules/markdown.toml`, and
+  `rules/comments.toml`, in the format of `rules/tests.toml`, and their implementations in `cli/.../checks/`. The
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, and a convention of a
-  language, such as the tags of KDoc, goes into `profiles/<language>/comments/profile.toml`. A language that the
-  comment check needs and that has no adapter yet gets one in `cli/.../lang/<language>/`.
-- The branch `models` puts the general guidance on TLA+, Alloy, statecharts, and class diagrams into
-  `rules/models.toml` and `docs/models/`, and the JVM library into the subproject `models`. Its guide on connecting a
-  JVM application to the models through the annotations or marker interfaces of the application is
-  `docs/models/jvm.md`, which the README links.
+  language, such as the tags of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment
+  check needs has an adapter in `cli/.../lang/<language>/`.
+- The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
+  `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
+  models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
+  links.
 
 ## Version of code-slop in a repository
 
@@ -200,13 +202,12 @@ data class CheckRequest(val root: Path, val config: Config, val target: CheckTar
 - `failures` are reasons why the check could not run, such as a file that it could not read;
 - `notes` do not block and reach the agent as additional context, such as the advice to enable the Git hooks.
 
-The exit code is that of the existing hooks: 0 when the target is clean, 2 when it has violations, and 1 when the check
-failed. The command line prints the violations and failures on stderr and the notes on stdout.
+The exit codes are those of a hook of Claude Code, which the hooks of the four repositories of ADR 001 used before: 0
+when the target is clean, 2 when it has violations, which blocks the agent, and 1 when the check failed. The command
+line prints the violations and failures on stderr and the notes on stdout.
 
-`Checks` in `cli/.../checks/Checks.kt` registers the three checks. The branch `checkers` owns the files
-`CommitCheck.kt`, `MarkdownCheck.kt`, and `CommentCheck.kt` in that package, which start as placeholders that report
-nothing, and adds its own files next to them. The branch `main` does not edit these files, so that the merge of
-`checkers` is free of conflicts.
+`Checks` in `cli/.../checks/Checks.kt` registers the three checks, whose implementations `CommitCheck.kt`,
+`MarkdownCheck.kt`, and `CommentCheck.kt` are in that package, next to the files that they use.
 
 ### Command line of the checks
 
@@ -257,7 +258,7 @@ the profile applies to the file. The exit codes are those of the checks.
 The scanner skips the files that Git ignores and the generated files that a language adapter declares as globs
 relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**` for Swift, and
 `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript. A directory named `build` or `vendor` deeper in the
-tree, such as a Go package, holds sources and is scanned. Outside a Git work tree, or without Git, the scanner walks
+tree, such as a Go package, holds sources and is scanned. Outside a Git working tree, or without Git, the scanner walks
 the files on disk without the generated ones and says so, and a root that does not exist is a failure.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next

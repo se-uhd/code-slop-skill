@@ -10,7 +10,8 @@ re-publish a release. A release with a wrong asset gets a successor with the nex
 
 ## Steps
 
-1. On an up-to-date `main` with a clean worktree, run `gradle build` and `gradle pitest`. Both commands have to pass.
+1. On an up-to-date `main` with a clean working tree, run `gradle build` and `gradle pitest`. Both commands have to
+   pass.
 2. Choose the version: `YYYY-MM` for the first release of a month, then `YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on.
 3. Set the version in `gradle.properties`, `plugins/code-slop/.claude-plugin/plugin.json`,
    `.claude-plugin/marketplace.json`, and the `metadata.version` of each `SKILL.md`. Rename `## [Unreleased]` in

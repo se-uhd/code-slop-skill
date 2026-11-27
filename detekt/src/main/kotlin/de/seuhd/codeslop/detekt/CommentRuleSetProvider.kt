@@ -30,7 +30,8 @@ class CommentRuleSetProvider : RuleSetProvider {
 /**
  * Provides the same rules under the name `campus-coffee-comments`, which the `detekt.yml` of coffee-kitty and
  * campus-coffee-consumption names, so that their configuration and the findings that students see stay as they were.
- * Each rule is active only where a configuration activates it, so a repository uses one of the two names.
+ * Each rule is active only where a configuration activates it, so a repository names one of the two rule sets in its
+ * configuration, and no rule runs twice.
  */
 class CampusCoffeeCommentRuleSetProvider : RuleSetProvider {
     override val ruleSetId = RuleSetId("campus-coffee-comments")

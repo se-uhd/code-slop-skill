@@ -4,7 +4,7 @@ Agent Skills, hooks, and checks that catch tests that cannot fail when the behav
 the implementation changes, tests that never run, and flaky tests. The plugin works in Claude Code, Codex, and pi, and
 one command line runs the checks of commit messages, Markdown files, and comments for the repositories that use it.
 
-## What it contains
+## Contents
 
 - The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as T3 "The test cannot fail", and
   profiles that show each rule in a framework with a bad and a good example.
@@ -71,8 +71,8 @@ exclude = ["models/**"]
 ```
 
 A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the
-existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the hits in five
-repositories.
+existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in
+five repositories.
 
 ## Connect a JVM application to its models
 

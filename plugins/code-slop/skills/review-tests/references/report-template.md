@@ -26,7 +26,7 @@ One line per deliberate check of the source, such as an architecture test.
 
 ## 5. Deterministic checks
 
-| Check | Tool | What it flags | What it cannot see | Hits now | False positives | Exemption |
+| Check | Tool | What it flags | Limits of the scanner | Findings now | False positives | Exemption |
 | --- | --- | --- | --- | --- | --- | --- |
 
 Say which numbers you measured and which you estimated, and which patterns need judgment.

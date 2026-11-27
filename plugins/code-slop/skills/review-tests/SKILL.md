@@ -67,7 +67,7 @@ apply the deterministic rules by reading the code, with the examples of the prof
 
 6. **Deterministic checks.** For each pattern that you found, and for the patterns that the repository could easily
    acquire, propose a check: a detector of `scan-tests`, or the native tool that the profile names, such as a detekt,
-   ESLint, or golangci-lint rule. State what it flags, what it cannot see, the hits and false positives on the current
+   ESLint, or golangci-lint rule. State what it flags, its limits, the findings and false positives on the current
    code (measured or estimated, and say which), and the exemption that it accepts. Say plainly when a pattern needs
    judgment.
 

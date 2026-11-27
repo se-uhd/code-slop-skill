@@ -55,8 +55,8 @@ in the README. Every release is also a Git tag.
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
   strongest findings in a scratch worktree, and write their reports to `build/code-slop/`, which Git ignores.
-- `docs/measurements.md` records the hits of the scanner in five repositories and the false positives that the tuning of
-  the detectors removed.
+- `docs/measurements.md` records the findings of the scanner in five repositories and the false positives that the
+  tuning of the detectors removed.
 - The build fails on a warning of the compiler, a finding of ktlint or detekt, coverage below a minimum, or a duplicate
   of 45 tokens. CI also runs PIT, the toolchain check, the check of the commit messages, and Qodana.
 - The release workflow builds with a read-only token and publishes the three jars with their SHA-256 checksums and
@@ -109,14 +109,14 @@ in the README. Every release is also a Git tag.
 - The profiles name only the native tools and settings that flag their bad examples, and the rules cite only sources
   that support them.
 - The detectors of `scan-tests` match tokens, import aliases, call chains, and loops instead of regular expressions,
-  and catch 78 of the 81 variants of the adversarial review, which `VariantsTest` checks one by one.
-- A check that a call did not happen is not an I2 hit, and I1 compares only the values of assertions with the production
-  code, without test names, messages, fixtures, and helpers.
+  and catch 79 of the 81 variants of the adversarial review, which `VariantsTest` checks one by one.
+- A check that a call did not happen is not an I2 finding, and I1 compares only the values of assertions with the
+  production code, without test names, messages, fixtures, and helpers.
 - `--check-baseline-against` fails when the revision does not resolve, reads the baseline of the revision at the path
   that its configuration names, and keeps the count of a renamed file, as the scan and `--update-baseline` do.
 - A rule that `code-slop.toml` turns off or narrows needs a `reason`, and a scan with errors shows an exemption comment
   in the comment form of the repository.
-- Outside a Git work tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
+- Outside a Git working tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
   language adapter declares relative to the root.
 - The hooks compare the baseline as `--check-baseline-against` does, and at the end of a turn with its start, so that a
   raised count or a new path blocks the turn also after a commit, and a deleted baseline does not (ADR 012).

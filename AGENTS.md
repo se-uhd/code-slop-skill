@@ -7,7 +7,8 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 ## Build
 
 - `mise install` installs Java, Gradle, and TLC and enables the Git hooks of `.githooks/`. As an agent, run
-  `git config core.hooksPath .githooks` before your first commit when `git config core.hooksPath` prints nothing else.
+  `git config core.hooksPath .githooks` before your first commit unless `git config core.hooksPath` already prints
+  `.githooks`.
 - Never run `gradle --stop`, and never end a process that you did not start. The agents on a machine share the daemons
   of `~/.gradle`, and `--stop` ends the builds of all of them. Give a long run, such as PIT, a daemon registry of its
   own with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.

@@ -46,7 +46,7 @@ In Coffee Kitty, run the step only in `se-uhd/coffee-kitty`, as the build step a
         if: github.repository == 'se-uhd/coffee-kitty'
 ```
 
-The fork of a student then builds as before, also after the student edits a vendored skill (K1 of the architecture).
+The fork of a student then builds as before, also after the student edits a vendored skill (ADR 013).
 
 ## Run a check from a script or a Git hook
 
@@ -100,7 +100,7 @@ directory, such as `build/release` of `gradle localRelease` or the downloaded as
 `vendor` names each file that it writes or deletes, refuses to replace a copy that someone edited, and replaces a file
 that it did not write only with `--force`.
 
-## Test a switch before the release
+## Test a consumer branch before the release
 
 Merge a branch that pins a version of code-slop only after the release with the pinned checksums exists. Until then,
 `mise install` fails with `404 Not Found` and exit 1, although mise installs the other tools and runs the `postinstall`

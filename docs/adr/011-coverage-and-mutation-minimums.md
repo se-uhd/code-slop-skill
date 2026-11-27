@@ -61,10 +61,13 @@ A run of PIT over all of `cli` takes about an hour on this machine, and a runner
 
 The third option. The coverage check of `gradle check` requires 90% of the lines, 80% of the branches, and a covered
 line in every function of each subproject. PIT fails below a mutation score of 90% or a test strength of 90%
-(`gradle.properties`). CI runs PIT in five jobs: one for `detekt` and `models`, and four for the packages of `cli` in
-the table above. Each job applies the thresholds to its own classes, which is at least as strict as one run with them
-over all of `cli`. The last job takes every class that the other jobs leave out (`-PpitExcluded`), so a new package runs
-there without a change of the workflow, and a package missing from a list runs twice instead of not at all.
+(`gradle.properties`). CI runs PIT in six jobs, as `.github/workflows/pitest.yml` lists them: one for `detekt` and
+`models`, and five for the packages of `cli`, which are `checks`, `tests`, `lang`, the group of `catalog`, `hook`,
+`mutation`, and `config`, and the other packages. The table above measured `tests` and `lang` together, and the workflow
+runs them in jobs of their own. Each job applies the thresholds to its own classes, which is at least as strict as one
+run with them over all of `cli`. The last job takes every class that the other jobs leave out (`-PpitExcluded`), so a
+new package runs there without a change of the workflow, and a package missing from a list runs twice instead of not at
+all.
 
 Leaving classes out would hide the code with the most mutants that survive or time out, such as the lexers.
 
