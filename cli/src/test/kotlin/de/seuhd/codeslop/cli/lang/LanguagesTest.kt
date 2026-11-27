@@ -1,5 +1,10 @@
 package de.seuhd.codeslop.cli.lang
 
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
+import de.seuhd.codeslop.cli.lang.lua.LuaLanguage
+import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
+import de.seuhd.codeslop.cli.tests.TestFiles
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -78,5 +83,40 @@ class LanguagesTest {
         val language = requireNotNull(Languages.of(path))
 
         assertThat(language.testPatterns.any { it.containsMatchIn(path) }).isEqualTo(test)
+    }
+
+    @ParameterizedTest(name = "{0} is generated")
+    @CsvSource(
+        "vendor/github.com/a/b/b_test.go, b/b_test.go",
+        ".build/checkouts/a/Tests/ATests.swift, Tests/ATests.swift"
+    )
+    fun `skips a test file under a directory that its language declares as generated`(
+        generated: String,
+        source: String
+    ) {
+        val files = TestFiles(Config.EMPTY)
+
+        assertThat(files.isTest(generated)).isFalse()
+        assertThat(files.isTest(source)).isTrue()
+    }
+
+    @Test
+    fun `reads long brackets as a string only in Lua, so that a nested array elsewhere stays code`() {
+        val lua = SourceFile("a.lua", LuaLanguage(), "local s = [[a]]")
+        val typescript = SourceFile("a.ts", TypeScriptLanguage(), "const grid = [[1, 2], [3, 4]]")
+
+        assertThat(lua.strings).hasSize(1)
+        assertThat(typescript.strings).isEmpty()
+    }
+
+    @Test
+    fun `gives the delimiters of a block comment, with the level of a long bracket in Lua`() {
+        val lua = LuaLanguage().syntax
+        val kotlin = KotlinLanguage().syntax
+
+        assertThat(lua.blockDelimiters("--[==[ a ]==]")).isEqualTo("--[==[" to "]==]")
+        assertThat(lua.blockDelimiters("-- a")).isNull()
+        assertThat(kotlin.blockDelimiters("/* a */")).isEqualTo("/*" to "*/")
+        assertThat(kotlin.blockDelimiters("// a")).isNull()
     }
 }
