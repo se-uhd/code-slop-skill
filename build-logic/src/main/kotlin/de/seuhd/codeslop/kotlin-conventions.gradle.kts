@@ -116,3 +116,9 @@ val coverageGate =
         }
     }
 tasks.named("check") { dependsOn(coverageGate) }
+
+// ADR-001 reproducible jars, so that a build of a commit has the checksum of its release
+tasks.withType<AbstractArchiveTask>().configureEach {
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
