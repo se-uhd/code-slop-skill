@@ -120,7 +120,7 @@ private class LoopFinder(
     }
 
     private companion object {
-        val SHELL_SEPARATORS = setOf(";", "&&", "||", "|", "&", "then", "do", "else", "{", "(")
+        private val SHELL_SEPARATORS = setOf(";", "&&", "||", "|", "&", "then", "do", "else", "{", "(")
     }
 }
 
@@ -210,6 +210,6 @@ private class LoopBodies(
     }
 
     private companion object {
-        val OPENING = setOf("(", "[", "{")
+        private val OPENING = setOf("(", "[", "{")
     }
 }

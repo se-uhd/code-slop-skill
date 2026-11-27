@@ -243,7 +243,8 @@ class GoLogInsteadOfFailure : Detector {
     }
 
     private companion object {
-        val FAILURES = setOf("Error", "Errorf", "Fatal", "Fatalf", "Fail", "FailNow", "Skip", "Skipf", "SkipNow")
+        private val FAILURES =
+            setOf("Error", "Errorf", "Fatal", "Fatalf", "Fail", "FailNow", "Skip", "Skipf", "SkipNow")
         const val TESTIFY = "github.com/stretchr/testify/"
     }
 }

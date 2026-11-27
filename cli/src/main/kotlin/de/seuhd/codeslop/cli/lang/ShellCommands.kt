@@ -135,8 +135,8 @@ private class Splitter(
     }
 
     private companion object {
-        val OPERATORS = listOf("&&", "||", ";", "|", "&")
-        val OPENERS = listOf("[[", "((", "$(")
-        val CLOSERS = listOf("]]", "))")
+        private val OPERATORS = listOf("&&", "||", ";", "|", "&")
+        private val OPENERS = listOf("[[", "((", "$(")
+        private val CLOSERS = listOf("]]", "))")
     }
 }

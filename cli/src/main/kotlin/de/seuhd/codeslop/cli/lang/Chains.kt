@@ -139,12 +139,6 @@ class Chain(
     }
 }
 
-/** The chains of a file that start at a word in [names], such as every call of `assertThat`. */
-fun Tokens.chains(names: Set<String>): List<Chain> =
-    indices
-        .filter { this[it].kind == Token.Kind.WORD && this[it].text in names && Chain.starts(this, it) }
-        .mapNotNull { Chain.at(this, it) }
-
 /**
  * A call in a source file: a link of a chain with its calls, and the qualified name of the chain up to that link, with
  * the first segment resolved by the imports, such as `java.lang.Thread.sleep` for `sleep(100)` after its import.

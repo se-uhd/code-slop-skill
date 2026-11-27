@@ -202,7 +202,7 @@ private class Tokenizer(
     private companion object {
         const val QUOTES = "\"'`#/"
         const val MAX_QUOTES = 4
-        val OPERATORS =
+        private val OPERATORS =
             listOf(
                 "===",
                 "!==",

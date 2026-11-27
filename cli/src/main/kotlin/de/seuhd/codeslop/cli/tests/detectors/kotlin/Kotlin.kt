@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 
 /** An annotation of a Kotlin file with its name as the imports resolve it, such as `org.junit.jupiter.api.Test`. */
 internal data class Annotation(
-    val name: String,
+    private val name: String,
     val at: Int,
     /** The index of the opening parenthesis of the arguments, or null. */
     val arguments: Int?,

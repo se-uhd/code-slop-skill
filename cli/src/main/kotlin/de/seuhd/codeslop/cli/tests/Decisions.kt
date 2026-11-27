@@ -38,7 +38,7 @@ class Decisions(
     }
 
     private companion object {
-        val WORD = Regex("[A-Za-z]{2,}")
+        private val WORD = Regex("[A-Za-z]{2,}")
         const val MIN_WORDS = 2
     }
 }
