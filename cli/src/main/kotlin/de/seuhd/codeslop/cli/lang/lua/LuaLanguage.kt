@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /** Lua: `--` line comments, `--[[ ]]` block comments, and tests in `*_spec.lua` or `*_test.lua` files. */
 class LuaLanguage : LanguageAdapter {
     override val id = "lua"
+    override val names = listOf("Lua")
     override val extensions = setOf("lua")
     override val testPatterns = listOf(Regex("_(spec|test)\\.lua$"))
     override val syntax =

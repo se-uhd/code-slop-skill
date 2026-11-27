@@ -31,7 +31,9 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatching
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSleep
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSourceText
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoInteractions
+de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoVerifyWithoutCall
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockkInteractions
+de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringAssertionWithoutCheck
 de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringOutputCapture
 de.seuhd.codeslop.cli.tests.detectors.kotlin.TestcontainersDisabledWithoutDocker
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsCheckBeforeAnd
@@ -58,6 +60,8 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.NodeFileWrite
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodePositionalArguments
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeSleep
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestAnyError
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestAsyncWithoutAwait
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestCallCounts
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestFocusedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestSkippedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestTrivialAssertion
@@ -66,10 +70,13 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightExpectWithoutMatcher
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightFocusedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightRetry
 de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightSkippedTest
+de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightThrowWithoutType
+de.seuhd.codeslop.cli.tests.detectors.typescript.PlaywrightTrivialExpect
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestAsyncWithoutAwait
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestCallCounts
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestExpectWithoutMatcher
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestFocusedTest
+de.seuhd.codeslop.cli.tests.detectors.typescript.VitestRetry
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestSkippedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestSnapshot
 de.seuhd.codeslop.cli.tests.detectors.typescript.VitestThrowWithoutType

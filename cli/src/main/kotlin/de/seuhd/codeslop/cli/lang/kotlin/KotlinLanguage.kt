@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /** Kotlin: tests under a source set whose name contains `test`, or in a file named like a test class. */
 class KotlinLanguage : LanguageAdapter {
     override val id = "kotlin"
+    override val names = listOf("Kotlin")
     override val extensions = setOf("kt", "kts")
     override val testPatterns = listOf(Regex("(^|/)src/[^/]*[tT]est[^/]*/"), Regex("(Test|Tests|Spec|IT)\\.kt$"))
     override val syntax =

@@ -1,5 +1,6 @@
 title = "JUnit 5 and 6 (Jupiter)"
 markers = ['org\.junit\.']
+names = ["JUnit", "Jupiter"]
 
 [[reference]]
 id = "junit-user-guide"
@@ -93,3 +94,15 @@ assertEquals(total, total)
 good = '''
 assertEquals(300, cart.total())
 '''
+
+[[not-applicable]]
+id = "I2"
+reason = "JUnit has no test doubles, so it counts no calls."
+
+[[not-applicable]]
+id = "I4b"
+reason = "JUnit gives a test no access to the console output."
+
+[[not-applicable]]
+id = "N4"
+reason = "A JUnit assertion checks when it is called, so it has no builder that needs a final call."

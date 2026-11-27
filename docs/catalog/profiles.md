@@ -529,6 +529,54 @@ Good:
 val text = "a".repeat(501)
 ```
 
+### I1
+
+Bad:
+
+```kotlin
+assertThat(error.message).isEqualTo("An order needs at least one item")
+```
+
+Good:
+
+```kotlin
+assertThat(error.code).isEqualTo(ErrorCode.EMPTY_ORDER)
+```
+
+### I1b
+
+Bad:
+
+```kotlin
+assertThat(page.text()).isEqualTo("Thank you for your order, we will ship it soon")
+```
+
+Good:
+
+```kotlin
+assertThat(page.orderId()).isEqualTo(OrderId(7))
+```
+
+### T6c
+
+Bad:
+
+```kotlin
+// code-slop: follows src/main/kotlin/Price.kt#total sha256:000000000000
+private fun total(prices: List<Int>): Int {
+    return prices.sum()
+}
+```
+
+Good:
+
+```kotlin
+// code-slop: follows src/main/kotlin/Price.kt#total sha256:20a592a7b0b5
+private fun total(prices: List<Int>): Int {
+    return prices.sum()
+}
+```
+
 ## kotlin/mockito: Mockito and mockito-kotlin
 
 The profile applies to a test file that matches `org\.mockito\.`.
@@ -551,6 +599,20 @@ Good:
 
 ```kotlin
 assertThat(repository.findAll()).containsExactly(order)
+```
+
+### N4
+
+Bad:
+
+```kotlin
+verify(repository)
+```
+
+Good:
+
+```kotlin
+verify(repository).save(order)
 ```
 
 ## kotlin/mockk: MockK
@@ -605,6 +667,22 @@ class HandlerTest {
         assertThat(appender.list.map { it.level }).doesNotContain(Level.ERROR)
     }
 }
+```
+
+### N4
+
+Bad:
+
+```kotlin
+client.get().uri("/orders/7").exchange().expectStatus()
+client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total")
+```
+
+Good:
+
+```kotlin
+client.get().uri("/orders/7").exchange().expectStatus().isOk()
+client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total").isEqualTo(300)
 ```
 
 ## kotlin/testcontainers: Testcontainers
@@ -1082,6 +1160,38 @@ Good:
 assert.equal(total([1, 2]), 3)
 ```
 
+### I2
+
+Bad:
+
+```typescript
+assert.strictEqual(save.mock.callCount(), 2)
+```
+
+Good:
+
+```typescript
+assert.deepStrictEqual(store.orders(), [order])
+```
+
+### N3
+
+Bad:
+
+```typescript
+test('rejects an empty order', () => {
+  assert.rejects(service.order([]), OrderError)
+})
+```
+
+Good:
+
+```typescript
+test('rejects an empty order', async () => {
+  await assert.rejects(service.order([]), OrderError)
+})
+```
+
 ## typescript/playwright: Playwright Test
 
 The profile applies to a test file that matches `@playwright/test`.
@@ -1170,6 +1280,38 @@ Good:
 
 ```typescript
 test.describe.configure({ mode: 'serial' })
+```
+
+### T3
+
+Bad:
+
+```typescript
+test('shows the order', async ({ page }) => {
+  expect(true).toBe(true)
+})
+```
+
+Good:
+
+```typescript
+test('shows the order', async ({ page }) => {
+  await expect(page.getByRole('heading')).toHaveText('Order 7')
+})
+```
+
+### N9
+
+Bad:
+
+```typescript
+expect(() => parseOrder('')).toThrow()
+```
+
+Good:
+
+```typescript
+expect(() => parseOrder('')).toThrow(OrderError)
 ```
 
 ## typescript/vitest: Vitest
@@ -1314,6 +1456,24 @@ Good:
 
 ```typescript
 expect(order.id).toBe(7)
+```
+
+### F6
+
+Bad:
+
+```typescript
+test('adds the prices', { retry: 3 }, () => {
+  expect(total([100, 200])).toBe(300)
+})
+```
+
+Good:
+
+```typescript
+test('adds the prices', () => {
+  expect(total([100, 200])).toBe(300)
+})
 ```
 
 ## Profiles of the other catalogs

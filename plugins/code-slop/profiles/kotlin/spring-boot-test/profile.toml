@@ -1,6 +1,6 @@
 title = "Spring Boot Test"
 markers = ['org\.springframework\.']
-
+names = ["Spring", "Spring Boot"]
 
 [[native]]
 tool = "detekt"
@@ -28,3 +28,38 @@ class HandlerTest {
     }
 }
 '''
+
+[[rule]]
+id = "N4"
+bad = '''
+client.get().uri("/orders/7").exchange().expectStatus()
+client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total")
+'''
+good = '''
+client.get().uri("/orders/7").exchange().expectStatus().isOk()
+client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total").isEqualTo(300)
+'''
+
+[[not-applicable]]
+id = "T3"
+reason = "A request of MockMvc without an expectation checks nothing, but the test can assert the returned result later, which only a review can follow."
+
+[[not-applicable]]
+id = "I2"
+reason = "The doubles of a Spring test are Mockito or MockK doubles, which their profiles check, and the expected count of a MockRestServiceServer is the exchange with a server, which the review judges."
+
+[[not-applicable]]
+id = "N1"
+reason = "Spring runs its tests through the JUnit runner, whose profile checks the form of a test."
+
+[[not-applicable]]
+id = "N5"
+reason = "A condition of Spring, such as @DisabledIf, skips a test under an expression that only a review can relate to the pipeline."
+
+[[not-applicable]]
+id = "N9"
+reason = "Spring Boot Test does not expect failures. The assertions of the runner and of AssertJ do."
+
+[[not-applicable]]
+id = "F6"
+reason = "Spring Boot Test retries no tests."

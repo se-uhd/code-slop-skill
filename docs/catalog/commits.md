@@ -14,3 +14,134 @@ files instead.
 | CO7 | A line of the body has at most 72 characters | deterministic |  |
 | CO8 | The body has one to five bullets | deterministic |  |
 | CO9 | The trailers form the last paragraph | deterministic |  |
+
+## Rules
+
+### CO1: The subject is type(scope): description
+
+The subject starts with a type from the list of the repository, an optional scope in parentheses, an optional `!` for a
+breaking change, a colon and one space, and a description that does not start with a space.
+
+Why: The type sorts the history and the changelog, and a release tool reads the `!`.
+
+Fix: Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore.
+
+Escape hatch: `A range leaves out merges and the commits of bots; a message file is not checked during a merge.`
+
+References:
+
+- Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-for-text.md applies it
+
+### CO2: The subject has at most 72 characters
+
+The subject has at most 72 characters, counted as code points.
+
+Why: 72 characters fit the one-line logs of the tools and leave room for the type and the scope.
+
+Fix: Shorten the description, and move the detail into a bullet.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md: 72 covers 78 of the 82 subjects of 2026-11-26
+
+### CO3: The subject does not end with a period
+
+The subject is a title, not a sentence, and ends without a period.
+
+Why: A period spends a character of the subject and differs from the rest of the history.
+
+Fix: Delete the period.
+
+Escape hatch: `None.`
+
+References:
+
+- Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-for-text.md applies it
+
+### CO4: A blank line and a body of bullets follow the subject
+
+The second line is blank, and a body of at least one bullet follows it.
+
+Why: The body states why the change was made, which the diff does not show.
+
+Fix: Add a blank line and a bullet with the reason.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### CO5: The body holds only bullets and their continuation lines
+
+Each line of the body starts a bullet with `- ` or continues the bullet above it with two spaces. A blank line separates
+only the trailers.
+
+Why: Bullets keep each reason short and separate, and a check can count them.
+
+Fix: Turn a paragraph into bullets, and indent a wrapped line by two spaces.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### CO6: A bullet has at most two lines
+
+A bullet has at most two lines; a longer argument goes into a decision record.
+
+Why: A bullet of three lines states more than one point or explains what a record should hold.
+
+Fix: Split the bullet, or move the argument into a decision record and name it.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### CO7: A line of the body has at most 72 characters
+
+Each line of the body has at most 72 characters, counted as code points.
+
+Why: A log in a terminal of 80 columns indents the body by four spaces.
+
+Fix: Wrap the line, and indent the continuation by two spaces.
+
+Escape hatch: `The trailers are not counted.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### CO8: The body has one to five bullets
+
+The body has at least one bullet and at most five.
+
+Why: A change that needs more than five reasons is several changes.
+
+Fix: Split the commit, or merge bullets that state the same reason.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### CO9: The trailers form the last paragraph
+
+Trailers such as `Co-Authored-By:` form the last paragraph, after a blank line, and every line of that paragraph is a
+trailer.
+
+Why: Tools read the trailers from the last paragraph only.
+
+Fix: Move the trailers to the end, after a blank line.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, scripts/check-commit-message.sh

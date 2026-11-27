@@ -10,6 +10,9 @@ import java.util.ServiceLoader
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
     val id: String
+
+    /** The names of the language and its commands, such as `Go` and `go test`, which no general rule may use. */
+    val names: List<String> get() = listOf(id)
     val extensions: Set<String>
 
     /** The patterns of the paths of test files, relative to the root of a repository. */

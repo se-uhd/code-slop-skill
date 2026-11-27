@@ -15,8 +15,8 @@ enum class Detection {
     JUDGMENT;
 
     companion object {
-        fun parse(value: String?): Detection =
-            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: JUDGMENT
+        /** The class that [value] names in any case, or null for a missing or unknown value. */
+        fun parse(value: String?): Detection? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
     }
 }
 
@@ -25,7 +25,8 @@ data class CatalogRule(
     val catalog: String,
     val id: String,
     val title: String,
-    val detection: Detection,
+    /** The detection class, or null when the field is missing or names no class, which the catalog check reports. */
+    val detection: Detection?,
     /** Whether the scanner fails on more cases than the baseline allows, although the rule is heuristic. */
     val ratchet: Boolean,
     val config: Config

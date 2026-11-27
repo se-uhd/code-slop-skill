@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.catalog
 
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -33,37 +33,40 @@ class CatalogCheckTest {
         Files.writeString(plugin.resolve(path), text)
     }
 
-    private fun violations(vararg detectors: Detector): List<String> {
+    private fun documents(vararg detectors: Detector): Map<String, String> {
         val resources = Resources(plugin)
-        val check = CatalogCheck(resources, detectors.toList(), emptyList(), listOf(KotlinLanguage()))
-        val documents =
-            CatalogDocs(
-                Catalog.load(resources),
-                Profile.load(resources),
-                detectors.toList(),
-                resources
-            ).render()
+        return CatalogDocs(Catalog.load(resources), Profile.load(resources), detectors.toList(), resources).render()
+    }
+
+    private fun violations(
+        vararg detectors: Detector,
+        documents: Map<String, String> = documents(*detectors)
+    ): List<String> {
+        val check = CatalogCheck(Resources(plugin), detectors.toList(), emptyList(), Languages.all)
         return check.check(documents).violations.map { it.toString() }
     }
 
-    private val rules =
-        "[[rule]]\nid = \"N1\"\ntitle = \"Skipped\"\ndetection = \"deterministic\"\n" +
-            "[[rule]]\nid = \"N2\"\ntitle = \"Not found\"\ndetection = \"deterministic\"\n"
+    private fun rule(
+        id: String,
+        detection: String = "deterministic",
+        extra: String = ""
+    ) = "[[rule]]\nid = \"$id\"\ntitle = \"A rule\"\ndetection = \"$detection\"\n$extra"
+
+    private fun entry(id: String) = "[[rule]]\nid = \"$id\"\nbad = 'a'\ngood = 'b'\n"
+
+    private fun notApplicable(id: String) = "[[not-applicable]]\nid = \"$id\"\nreason = \"r\"\n"
 
     @Test
     fun `accepts layers that refer to each other`() {
-        write("rules/tests.toml", rules)
-        write(
-            "profiles/kotlin/junit5/profile.toml",
-            "[[rule]]\nid = \"N1\"\nbad = 'a'\ngood = 'b'\n[[not-applicable]]\nid = \"N2\"\nreason = \"r\"\n"
-        )
+        write("rules/tests.toml", rule("N1") + rule("N2"))
+        write("profiles/kotlin/junit5/profile.toml", entry("N1") + notApplicable("N2"))
 
         assertThat(violations(Fake("N1", "kotlin/junit5"))).isEmpty()
     }
 
     @Test
     fun `reports unknown rules and profiles, missing examples, and missing coverage`() {
-        write("rules/tests.toml", rules)
+        write("rules/tests.toml", rule("N1") + rule("N2"))
         write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"X9\"\n")
 
         val violations = violations(Fake("N1", "kotlin/junit5"), Fake("N7", "kotlin/other"))
@@ -76,12 +79,80 @@ class CatalogCheckTest {
     }
 
     @Test
-    fun `reports a general rule that names a language or a tool`() {
+    fun `reports a profile without a detector although another profile of its language has one`() {
+        write("rules/tests.toml", rule("F6"))
+        write("profiles/typescript/jest/profile.toml", "markers = ['jest']\n" + entry("F6"))
+        write("profiles/typescript/vitest/profile.toml", "markers = ['vitest']\n")
+
+        assertThat(violations(Fake("F6", "typescript/jest"))).containsExactly(
+            "profiles/typescript/vitest/profile.toml: has no detector of F6 and does not declare it not applicable"
+        )
+    }
+
+    @Test
+    fun `lets a profile for every file of a language cover the others with its detectors and its reasons`() {
+        write("rules/tests.toml", rule("I5") + rule("N3") + rule("N5"))
+        write("profiles/kotlin/jvm/profile.toml", entry("I5") + notApplicable("N3"))
+        write("profiles/kotlin/junit5/profile.toml", "markers = ['org.junit']\n" + entry("N5"))
+
+        assertThat(violations(Fake("I5", "kotlin/jvm"), Fake("N5", "kotlin/junit5"))).isEmpty()
+    }
+
+    @Test
+    fun `refuses a detection class that it does not know and a judgment rule with a detector`() {
+        write("rules/tests.toml", rule("N1", "determinstic") + "[[rule]]\nid = \"N2\"\n" + rule("T1", "judgment"))
+        write("profiles/kotlin/jvm/profile.toml", entry("T1"))
+
+        val violations = violations(Fake("T1", "kotlin/jvm"))
+
+        assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: N1:") && "'determinstic'" in it }
+        assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: N2:") && "detection" in it }
+        assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: T1:") && "detector" in it }
+    }
+
+    @Test
+    fun `reports a general rule that names a language or a tool in any field`() {
         write(
             "rules/tests.toml",
-            "[[rule]]\nid = \"N1\"\ntitle = \"A test in Kotlin that ESLint flags\"\ndetection = \"judgment\"\n"
+            "[[group]]\nid = \"N\"\ntitle = \"Tests of Kotest\"\n" +
+                rule("N1", "judgment", "principle = \"A Kotlin-style test\"\nescape = \"code-slop: allow N1 in Go\"\n")
         )
+        write("profiles/kotlin/junit5/profile.toml", "names = [\"Jupiter\"]\nmarkers = ['org.junit']\n")
+        write("rules/comments.toml", rule("CM1", "judgment", "fix = \"Run Jupiter.\"\n"))
 
-        assertThat(violations()).anyMatch { "names kotlin" in it }.anyMatch { "names ESLint" in it }
+        assertThat(violations()).containsExactlyInAnyOrder(
+            "rules/tests.toml: the group N names Kotest",
+            "rules/tests.toml: N1: the principle names Kotlin",
+            "rules/tests.toml: N1: the escape names Go",
+            "rules/comments.toml: CM1: the fix names Jupiter"
+        )
+    }
+
+    @Test
+    fun `reports a reference ID that nothing defines and accepts a citation in words`() {
+        write(
+            "rules/tests.toml",
+            rule("N1", "judgment", "references = [\"testsmels\", \"a repository, its decision record 1\"]\n")
+        )
+        write("rules/references.toml", "[[reference]]\nid = \"testsmells\"\ncitation = \"c\"\nurl = \"u\"\n")
+        write("profiles/kotlin/jvm/profile.toml", "[[native]]\ntool = \"t\"\nreferences = [\"junit-guide-typo\"]\n")
+
+        assertThat(violations()).containsExactlyInAnyOrder(
+            "rules/tests.toml: N1: names the unknown reference testsmels",
+            "profiles/kotlin/jvm/profile.toml: names the unknown reference junit-guide-typo"
+        )
+    }
+
+    @Test
+    fun `renders the rules of a catalog without groups and reports a document that it does not render`() {
+        write("rules/models.toml", rule("M1", "judgment", "principle = \"Model the flow.\"\n"))
+
+        val documents = documents()
+
+        assertThat(documents["docs/catalog/models.md"]).contains("### M1: A rule", "Model the flow.")
+        assertThat(violations(documents = documents + ("docs/catalog/comments.md" to "old")))
+            .containsExactly(
+                "docs/catalog/comments.md: is no catalog of rules/. Delete it, or run code-slop catalog --write-docs."
+            )
     }
 }

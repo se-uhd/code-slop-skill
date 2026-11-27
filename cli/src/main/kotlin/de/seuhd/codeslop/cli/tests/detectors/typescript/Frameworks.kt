@@ -61,6 +61,15 @@ class VitestTrivialExpect : TrivialExpect(VITEST)
 
 class VitestWeakExpect : WeakExpect(VITEST)
 
+/** F6: the option `retry` of a test, a suite, or the configuration runs a failed test again. */
+class VitestRetry :
+    PatternDetector(
+        "F6",
+        VITEST,
+        """\bretry\s*:\s*[1-9]""",
+        "A retry hides a flaky test. Fix the cause of the flakiness."
+    )
+
 class JestFocusedTest : FocusedTest(JEST)
 
 class JestSkippedTest : SkippedTest(JEST)
@@ -89,6 +98,10 @@ class PlaywrightSkippedTest : SkippedTest(PLAYWRIGHT)
 class PlaywrightExpectWithoutMatcher : ExpectWithoutMatcher(PLAYWRIGHT)
 
 class PlaywrightAsyncWithoutAwait : AsyncWithoutAwait(PLAYWRIGHT, PLAYWRIGHT_MATCHERS)
+
+class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
+
+class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
 class PlaywrightRetry :
     PatternDetector(
@@ -160,6 +173,34 @@ class NodeTestAnyError : Detector {
         const val MESSAGE =
             "The assertion passes for any error, because it has no matcher or only a message. Pass the error " +
                 "class, a regular expression, or a validation function."
+    }
+}
+
+/** I2: the call count of a mock function of node:test. */
+class NodeTestCallCounts :
+    PatternDetector(
+        "I2",
+        NODE_TEST,
+        """\.mock\.callCount\s*\(\s*\)|\.mock\.calls\.length\b""",
+        "Call counts break on a refactoring that keeps the behavior. Assert the outcome.",
+        Severity.CANDIDATE
+    )
+
+/** N3: `assert.rejects` or `assert.doesNotReject` returns a promise, which fails the test only when it is awaited. */
+class NodeTestAsyncWithoutAwait :
+    PatternDetector(
+        "N3",
+        NODE_TEST,
+        """\bassert\.(?:rejects|doesNotReject)\s*\(""",
+        "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
+    ) {
+    override fun accept(
+        file: SourceFile,
+        match: MatchResult
+    ): Boolean {
+        val before = file.code.substring(0, match.range.first)
+        val statement = before.substring(before.lastIndexOfAny(charArrayOf(';', '{', '}', '\n')) + 1)
+        return !Regex("""\b(?:await|return)\b|=>\s*$""").containsMatchIn(statement)
     }
 }
 

@@ -38,12 +38,19 @@ class CatalogDocs(
             appendLine("| ID | Rule | Detection | Detectors |")
             appendLine("| --- | --- | --- | --- |")
             rules.forEach { appendLine("| ${it.id} | ${it.title} | ${detection(it)} | ${detectorProfiles(it.id)} |") }
-            for (group in source.tables("group")) {
+            val groups = source.tables("group")
+            for (group in groups) {
                 val members = rules.filter { it.id.startsWith(group.string("id").orEmpty()) }
                 if (members.isEmpty()) continue
                 appendLine()
                 appendLine("## ${group.string("id")}: ${group.string("title")}")
                 members.forEach { append(rule(it)) }
+            }
+            val ungrouped = rules.filter { rule -> groups.none { rule.id.startsWith(it.string("id").orEmpty()) } }
+            if (ungrouped.isNotEmpty()) {
+                appendLine()
+                appendLine(if (groups.isEmpty()) "## Rules" else "## Other rules")
+                ungrouped.forEach { append(rule(it)) }
             }
         }
     }
@@ -62,15 +69,14 @@ class CatalogDocs(
             val escape = rule.config.string("escape") ?: "code-slop: allow ${rule.id} <reason>"
             appendLine("Escape hatch: `$escape`")
             val cited =
-                rule.config
-                    .strings("references")
-                    .orEmpty()
-                    .mapNotNull { references[it] }
+                rule.config.strings("references").orEmpty().map { id ->
+                    references[id]?.let { "[${it.string("citation")}](${it.string("url")})" } ?: id
+                }
             if (cited.isNotEmpty()) {
                 appendLine()
                 appendLine("References:")
                 appendLine()
-                cited.forEach { appendLine(wrap("- [${it.string("citation")}](${it.string("url")})", indent = "  ")) }
+                cited.forEach { appendLine(wrap("- $it", indent = "  ")) }
             }
             val notApplicable =
                 profiles.filter { rule.id in it.notApplicable }.map { profile ->
@@ -80,7 +86,7 @@ class CatalogDocs(
                                 "not-applicable"
                             ).first { it.string("id") == rule.id }
                             .string("reason")
-                    "- Not in `${profile.language}`: $reason"
+                    "- Not in `${if (profile.everyFile) profile.language else profile.id}`: $reason"
                 }
             if (notApplicable.isNotEmpty()) {
                 appendLine()
@@ -89,7 +95,7 @@ class CatalogDocs(
         }
 
     private fun detection(rule: CatalogRule): String =
-        rule.detection.name.lowercase() + if (rule.ratchet) ", baseline" else ""
+        (rule.detection?.name?.lowercase() ?: "unknown") + if (rule.ratchet) ", baseline" else ""
 
     private fun detectorProfiles(id: String): String =
         detectors

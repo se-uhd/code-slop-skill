@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /** Go: tests in files that end with `_test.go`. */
 class GoLanguage : LanguageAdapter {
     override val id = "go"
+    override val names = listOf("Go", "golang", "go test", "go vet")
     override val extensions = setOf("go")
     override val testPatterns = listOf(Regex("_test\\.go$"))
     override val syntax =

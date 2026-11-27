@@ -60,8 +60,7 @@ class ScanContext(
             profiles.firstOrNull { it.id == id && it.kind == Profile.TESTS && it.language == file.language.id }
                 ?: return false
         val marked = profile.markers.any { it.containsMatchIn(file.text) }
-        val unmarked = profile.markers.isEmpty() && profile.buildMarkers.isEmpty()
-        return marked || unmarked || profile.id in declaredProfiles
+        return marked || profile.everyFile || profile.id in declaredProfiles
     }
 
     /** The text of [path] relative to the root, or null when it cannot be read. */

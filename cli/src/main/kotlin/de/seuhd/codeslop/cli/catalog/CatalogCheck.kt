@@ -7,9 +7,10 @@ import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.tests.Detector
 
 /**
- * Checks that the layers stay apart: every detector, profile entry, and adapter names a rule of a catalog, every
- * deterministic rule is detected or declared not applicable in each language, no general rule names a language, a
- * framework, or a tool, and the generated documents are current. `docs/design.md` describes the check.
+ * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists,
+ * every rule has a known detection class, every deterministic rule is detected or declared not applicable in each
+ * profile, no general rule names a language, a framework, or a tool, and the generated documents are current.
+ * `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -20,12 +21,15 @@ class CatalogCheck(
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
     private val ids = catalog.rules.map { it.id }.toSet()
+    private val texts = CatalogTexts(resources, catalog, profiles)
 
+    /** Checks the layers, and compares [documents], the files of `docs/catalog/` by path, with the rendered ones. */
     fun check(documents: Map<String, String>): CheckResult =
         CheckResult(
             violations =
-                references() + profileEntries() + coverage() + examples() + mutation() + vocabulary() +
-                    documents(documents)
+                references() + detection() + profileEntries() + texts.citations() +
+                    Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
+                    texts.vocabulary(Vocabulary(names())) + documents(documents)
         )
 
     private fun references(): List<Violation> =
@@ -42,6 +46,25 @@ class CatalogCheck(
                 Violation("rules/", null, "defines the rule $it more than once")
             }
 
+    private fun detection(): List<Violation> =
+        catalog.rules.mapNotNull { rule ->
+            val path = "rules/${rule.catalog}.toml"
+            when {
+                rule.detection == null -> {
+                    val value = rule.config.string("detection").orEmpty()
+                    Violation(path, null, "${rule.id}: the detection class '$value' is none of $CLASSES")
+                }
+
+                rule.detection == Detection.JUDGMENT && detectors.any { it.rule == rule.id } -> {
+                    Violation(path, null, "${rule.id}: a judgment rule has a detector")
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
     private fun profileEntries(): List<Violation> =
         profiles.flatMap { profile ->
             val path = "profiles/${profile.id}/profile.toml"
@@ -52,48 +75,38 @@ class CatalogCheck(
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
         }
 
-    private fun coverage(): List<Violation> {
-        val deterministic = catalog.rules.filter { it.catalog == "tests" && it.detection == Detection.DETERMINISTIC }
-        val detected = detectors.map { it.profile.substringBefore('/') }.filter { it != Detector.ANY }.toSet()
-        return detected.sorted().flatMap { language ->
-            val ofLanguage = profiles.filter { it.language == language }
-            deterministic
-                .filter { rule ->
-                    detectors.none {
-                        it.rule == rule.id &&
-                            (it.profile == Detector.ANY || it.profile.startsWith("$language/"))
-                    } &&
-                        ofLanguage.none { rule.id in it.notApplicable }
-                }.map {
-                    Violation(
-                        "profiles/$language/",
-                        null,
-                        "has no detector of ${it.id} and does not declare it not applicable"
-                    )
-                }
-        }
-    }
-
+    /** Each detector has a bad and a good example in its profile, and a detector of `*` in at least one profile. */
     private fun examples(): List<Violation> =
         detectors
-            .filter { it.profile != Detector.ANY }
-            .mapNotNull { detector ->
-                val profile = profiles.firstOrNull { it.id == detector.profile } ?: return@mapNotNull null
-                val entry = profile.config.tables("rule").firstOrNull { it.string("id") == detector.rule }
-                val complete = entry?.string("bad") != null && entry.string("good") != null
-                Violation(
-                    "profiles/${profile.id}/profile.toml",
-                    null,
-                    "has no bad and good example of ${detector.rule}"
-                ).takeIf { !complete }
-            }.distinct()
+            .flatMap { detector ->
+                if (detector.profile == Detector.ANY) {
+                    listOf(
+                        Violation("profiles/", null, "has no bad and good example of ${detector.rule}").takeIf {
+                            profiles.none { complete(it, detector.rule) }
+                        }
+                    )
+                } else {
+                    profiles.filter { it.id == detector.profile && !complete(it, detector.rule) }.map {
+                        val path = "profiles/${it.id}/profile.toml"
+                        Violation(path, null, "has no bad and good example of ${detector.rule}")
+                    }
+                }
+            }.filterNotNull()
+            .distinct()
+
+    private fun complete(
+        profile: Profile,
+        rule: String
+    ): Boolean =
+        profile.config.tables("rule").any {
+            it.string("id") == rule && it.string("bad") != null && it.string("good") != null
+        }
 
     private fun mutation(): List<Violation> {
         val documented =
             resources
-                .list(
-                    "mutation"
-                ).keys
+                .list("mutation")
+                .keys
                 .filter { it.endsWith("/README.md") }
                 .map { it.substringBefore('/') }
         val tools = mutationAdapters.map { it.tool }
@@ -103,64 +116,61 @@ class CatalogCheck(
             (documented - tools.toSet()).map { Violation("mutation/$it/", null, "has no adapter") }
     }
 
-    private fun vocabulary(): List<Violation> {
-        val names = vocabulary
-        return catalog.rules.flatMap { rule ->
-            listOf("title", "principle", "rationale", "fix").flatMap { field ->
-                val text = rule.config.string(field).orEmpty()
-                names
-                    .filter { Regex("""(?i)(?<![\w-])${Regex.escape(it)}(?![\w-])""").containsMatchIn(text) }
-                    .map { Violation("rules/${rule.catalog}.toml", null, "${rule.id}: the $field names $it") }
+    /** The names of the languages, frameworks, and tools of the adapters and the profiles, and of other tools. */
+    private fun names(): List<String> =
+        languages.flatMap { it.names + it.id } +
+            profiles
+                .flatMap { profile ->
+                    profile.names + profile.framework.takeIf { it != profile.kind } +
+                        profile.config.tables("native").mapNotNull { it.string("tool") }
+                }.filterNotNull() +
+            mutationAdapters.flatMap { it.names + it.tool } + TOOLS_WITHOUT_PROFILE
+
+    private fun documents(documents: Map<String, String>): List<Violation> {
+        val rendered = CatalogDocs(catalog, profiles, detectors, resources).render()
+        return rendered.mapNotNull { (path, text) ->
+            Violation(path, null, "is out of date. Run code-slop catalog --write-docs.").takeIf {
+                documents[path] != text
             }
-        }
+        } +
+            (documents.keys - rendered.keys).sorted().map {
+                Violation(it, null, "is no catalog of rules/. Delete it, or run code-slop catalog --write-docs.")
+            }
     }
 
-    private fun documents(documents: Map<String, String>): List<Violation> =
-        CatalogDocs(catalog, profiles, detectors, resources).render().mapNotNull { (path, text) ->
-            Violation(path, null, "is out of date. Run code-slop catalog --write-docs.").takeIf {
-                documents[path] !=
-                    text
-            }
-        }
-
-    /** The names of the languages, frameworks, and tools that a general rule must not use. */
-    private val vocabulary: Set<String>
-        get() {
-            val generic = setOf("go", "shell", "testing", "node", "jvm", "comments")
-            val fromLayers =
-                languages.map { it.id } +
-                    profiles.map {
-                        it.id.substringAfter(
-                            '/'
-                        )
-                    } + mutationAdapters.map { it.tool } +
-                    profiles.flatMap { profile -> profile.config.tables("native").mapNotNull { it.string("tool") } }
-            return (fromLayers.filter { it !in generic } + FIXED).toSet()
-        }
-
     private companion object {
-        val FIXED =
+        val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
+
+        /** Tools that a general rule must not name either, although no profile or adapter describes them yet. */
+        val TOOLS_WITHOUT_PROFILE =
             listOf(
-                "Java",
-                "JavaScript",
-                "Golang",
-                "Python",
-                "JUnit",
-                "Spring",
-                "Node.js",
-                "PIT",
-                "pitest",
+                "Ruby",
+                "Rust",
+                "C#",
+                "C++",
                 "Gradle",
                 "Maven",
                 "npm",
-                "detekt",
+                "pnpm",
+                "Yarn",
+                "pytest",
+                "Hamcrest",
+                "Kotest",
+                "Cypress",
+                "JaCoCo",
+                "Docker",
+                "GitHub",
+                "GitHub Actions",
+                "GitLab",
                 "ESLint",
                 "ktlint",
                 "golangci-lint",
                 "ArchUnit",
                 "Konsist",
                 "semgrep",
-                "ast-grep"
+                "ast-grep",
+                "Qodana",
+                "SonarQube"
             )
     }
 }

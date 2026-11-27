@@ -1,5 +1,6 @@
 title = "Playwright Test"
 markers = ['@playwright/test']
+names = ["Playwright"]
 
 [[reference]]
 id = "eslint-playwright-await"
@@ -90,3 +91,29 @@ test.describe.configure({ retries: 2 })
 good = '''
 test.describe.configure({ mode: 'serial' })
 '''
+
+[[rule]]
+id = "T3"
+bad = '''
+test('shows the order', async ({ page }) => {
+  expect(true).toBe(true)
+})
+'''
+good = '''
+test('shows the order', async ({ page }) => {
+  await expect(page.getByRole('heading')).toHaveText('Order 7')
+})
+'''
+
+[[rule]]
+id = "N9"
+bad = '''
+expect(() => parseOrder('')).toThrow()
+'''
+good = '''
+expect(() => parseOrder('')).toThrow(OrderError)
+'''
+
+[[not-applicable]]
+id = "I2"
+reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is code of the test, which the review judges."

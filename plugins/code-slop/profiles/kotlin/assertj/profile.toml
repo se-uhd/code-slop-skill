@@ -39,3 +39,23 @@ assertThat(order.id).isNotNull()
 good = '''
 assertThat(order.id).isEqualTo(OrderId(7))
 '''
+
+[[not-applicable]]
+id = "I2"
+reason = "AssertJ has no test doubles, so it counts no calls."
+
+[[not-applicable]]
+id = "I4b"
+reason = "AssertJ does not capture the console."
+
+[[not-applicable]]
+id = "N1"
+reason = "AssertJ runs no tests, so the form of a test is a matter of the runner."
+
+[[not-applicable]]
+id = "N5"
+reason = "An assumption of AssertJ skips a test under a condition, and only a review can tell whether the condition always holds in the pipeline."
+
+[[not-applicable]]
+id = "F6"
+reason = "AssertJ runs no tests, so it retries none."

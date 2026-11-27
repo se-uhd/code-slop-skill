@@ -17,3 +17,209 @@ files instead.
 | CM10 | A comment marks no unfinished work | deterministic |  |
 | CM11 | A comment does not narrate the code | judgment |  |
 | CM12 | A comment names its target instead of a position | deterministic |  |
+
+## Rules
+
+### CM1: A comment outside a doc comment points to a decision, a document, or an external constraint
+
+A comment that is not a doc comment is a pointer: it names a decision record and the part of it that applies, a section
+of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its content moves
+into a name, a type, a test, a check, or a decision record.
+
+Why: A comment that explains what the code does repeats the code and goes stale when the code changes, because no build
+fails on it. A rule in a comment does not stop the next change from breaking it, while a type, a test, or a check does.
+A pointer stays short, and a check can verify that its target exists.
+
+Fix: Delete a comment that restates the code. Turn a rule into a type, a test, or a check. Move a reason into a decision
+record and point to it with its number and the part that applies, or name the external constraint with a link and the
+reason that the code cannot change it.
+
+Escape hatch: `A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists the directive prefixes of its language.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md and doc/adr/023-static-analysis-in-the-build.md
+- mattermost-plugins, doc/adr/001-comments-in-the-go-code.md
+- pi-mail, ADR-024
+
+### CM2: A pointer has at most three lines
+
+A pointer to a decision or an external constraint is at most three lines long. A longer explanation belongs in the
+record that the pointer names.
+
+Why: Three lines hold a link and a reason. More lines turn the pointer back into an explanation, which CM1 moves out of
+the code.
+
+Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+- pi-mail, ADR-024
+
+### CM3: A doc comment is short
+
+A doc comment states the contract of a declaration in a few lines: at most six lines of description on a type and three
+on a member in the default limits, and one line for each tag. A repository sets its own limits from the distribution of
+its doc comments.
+
+Why: A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that
+belongs in a decision record. The limits of the consumer repositories came from the median and the 90th percentile of
+their doc comments.
+
+Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
+wraps, or shorten its text.
+
+Escape hatch: `A repository raises the limit for a kind of declaration in its configuration, with the measurement.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+- pi-mail, ADR-024
+
+### CM4: A private declaration has no doc comment
+
+Only a contract has a doc comment, and a private declaration is not a contract.
+
+Why: A doc comment on a private declaration documents an implementation detail, which the next change of the same file
+can break without a reader of the contract noticing.
+
+Fix: Delete the doc comment, and move a reason into a decision record with a pointer.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, doc/adr/023-static-analysis-in-the-build.md
+
+- Not in `go`: An unexported declaration is the private declaration of Go, and its doc comment is the convention of
+  gofmt and godoc.
+
+### CM5: A contract has a doc comment
+
+The declarations that other modules implement or configure have a doc comment: the interfaces of the ports of a
+hexagonal architecture, their functions, and the classes that bind configuration properties.
+
+Why: An implementer of a port or an operator who sets a property reads the contract without the code behind it. The
+names alone do not state preconditions, units, or the meaning of an empty result.
+
+Fix: Write the contract: what the function promises, what it expects, and what it returns or throws.
+
+Escape hatch: `An override inherits the doc comment of the declaration that it overrides.`
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### CM6: A documented public function documents each parameter
+
+When a public function has a doc comment, the comment names each parameter with its tag. A tag for a property does not
+count.
+
+Why: A doc comment that names some parameters suggests that the others need no explanation, and a renamed parameter
+leaves a tag behind that names nothing.
+
+Fix: Add the tag for the parameter, or delete the doc comment when the function is not a contract.
+
+Escape hatch: `A local function, an override, and a function without a doc comment are outside the rule.`
+
+References:
+
+- coffee-kitty, detekt-rules UndocumentedFunctionParameter
+
+### CM7: The texts of the generated API documentation are short
+
+A summary of an operation or a schema is one sentence of at most 60 characters, a description at most 120, and the
+description of an operation or of the whole API at most 360.
+
+Why: The generated documentation shows these texts in lists and tooltips. A long text there repeats the schema or the
+responses, which the documentation already shows.
+
+Fix: State one point, and leave the details to the schema, the responses, or the doc comment of the code.
+
+Escape hatch: `A repository sets other limits in its configuration.`
+
+References:
+
+- coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-texts.md
+
+- Not in `go`: No framework of the consumer repositories generates API documentation from Go annotations.
+
+### CM8: A comment has no filler phrase and no inflated word
+
+A comment states its point without a lead-in such as "note that" or "it is worth noting", without praise such as
+"powerful" or "seamless", and with the plain word instead of an inflated one, such as use instead of utilize.
+
+Why: These phrases add words and no information, and they mark text that an agent wrote without review. The list follows
+the general layer of the writing rules of ai-slop.
+
+Fix: Delete the lead-in or the praise, and write the plain word.
+
+Escape hatch: `A quotation, an identifier, and a string that the code shows keep their words.`
+
+References:
+
+- ai-slop-skill, plugins/ai-slop/shared/rules-general.md
+
+### CM9: A comment uses the typed form of dashes, arrows, and quotes
+
+A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, because
+these are the characters that a keyboard types.
+
+Why: Typographic characters in source code come from a generator, not from a person who typed the comment.
+
+Fix: Replace the character with its typed form, or restructure the sentence instead of a dash.
+
+Escape hatch: `A test of the characters themselves keeps them in a string, not in a comment.`
+
+References:
+
+- ai-slop-skill, plugins/ai-slop/shared/rules-general.md (G.em-dash-glyphs)
+
+### CM10: A comment marks no unfinished work
+
+A comment does not mark work for later, such as a to-do marker, a workaround, or a temporary fix. The work happens in
+the change or goes into an issue.
+
+Why: A marker of unfinished work outlives the change that wrote it, because nothing fails until someone reads it.
+
+Fix: Do the work in this change, or open an issue and delete the marker.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)
+
+### CM11: A comment does not narrate the code
+
+A comment does not restate the next statement, the steps of a function, or the parts of a test, such as a label for each
+phase of a test with nothing more.
+
+Why: Narration doubles the text that a reader scans and goes stale with the code. It is the most common comment that an
+agent writes.
+
+Fix: Delete the comment. When the code is unclear, rename or extract a function instead.
+
+Escape hatch: `None. A review judges each case, because a lexer cannot tell narration from a reason.`
+
+References:
+
+- code-slop, rules/tests.toml (A3)
+
+### CM12: A comment names its target instead of a position
+
+A comment refers to a symbol, a file, or a section by name, not by a position such as "above", "below", or "as mentioned
+earlier".
+
+Why: A position goes stale when the code moves, and a name can be searched.
+
+Fix: Name the symbol, the file, or the section.
+
+Escape hatch: `None.`
+
+References:
+
+- coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)

@@ -1,4 +1,5 @@
 title = "The Node.js runtime"
+names = ["Node.js", "Node"]
 
 [[rule]]
 id = "I5"

@@ -57,7 +57,7 @@ class ProfileDocs(
     private fun applies(profile: Profile): String =
         if (profile.kind != Profile.TESTS) {
             "The profile states how the rules of ${profile.kind} appear in ${profile.language}."
-        } else if (profile.markers.isEmpty() && profile.buildMarkers.isEmpty()) {
+        } else if (profile.everyFile) {
             "The profile applies to every test file of ${profile.language}."
         } else {
             val markers =

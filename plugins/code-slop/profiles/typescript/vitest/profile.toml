@@ -98,3 +98,16 @@ expect(order.id).toBeDefined()
 good = '''
 expect(order.id).toBe(7)
 '''
+
+[[rule]]
+id = "F6"
+bad = '''
+test('adds the prices', { retry: 3 }, () => {
+  expect(total([100, 200])).toBe(300)
+})
+'''
+good = '''
+test('adds the prices', () => {
+  expect(total([100, 200])).toBe(300)
+})
+'''
