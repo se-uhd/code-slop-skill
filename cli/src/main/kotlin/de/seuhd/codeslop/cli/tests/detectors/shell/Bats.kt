@@ -145,7 +145,8 @@ internal object BatsTests {
 
 /**
  * T11: bats ignores the status of a check in an `&&` list unless it is the last command of the test, and Bash before
- * 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false` follows it.
+ * 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false` follows it. The
+ * second case applies only when `[tests.bats] bash` names a Bash before 4.1 that runs the tests.
  */
 class BatsCheckBeforeAnd : Detector {
     override val rule = "T11"
@@ -157,13 +158,14 @@ class BatsCheckBeforeAnd : Detector {
     ): List<Hit> {
         val commands = ShellCommands(file)
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
+        val oldBash = context.config.string("tests.bats.bash")?.let(::beforeFourOne) == true
         return bodies
             .flatMap { body ->
                 body.lines.dropLast(1).mapNotNull { line ->
                     val pipelines = BatsTests.pipelines(commands.commands(line))
                     when {
                         ignored(pipelines) -> Hit(line, AND)
-                        oldBash(pipelines) -> Hit(line, OLD_BASH)
+                        oldBash && conditional(pipelines) -> Hit(line, OLD_BASH)
                         else -> null
                     }
                 }
@@ -177,8 +179,14 @@ class BatsCheckBeforeAnd : Detector {
             left.last().operator == "&&" && check && (BatsTests.readsRun(left) || BatsTests.check(right.first()))
         }
 
+    /** Whether [version], such as `3.2` or `5.2.21`, is a Bash before 4.1. */
+    private fun beforeFourOne(version: String): Boolean {
+        val (major, minor) = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
+        return major < FOUR || (major == FOUR && minor < 1)
+    }
+
     /** Whether the line starts with `[[ ]]` or `(( ))` and no `||` follows it. */
-    private fun oldBash(pipelines: List<List<ShellCommands.Command>>): Boolean {
+    private fun conditional(pipelines: List<List<ShellCommands.Command>>): Boolean {
         val first =
             pipelines
                 .firstOrNull()
@@ -195,6 +203,7 @@ class BatsCheckBeforeAnd : Detector {
                 "Split it into its own line."
         const val OLD_BASH =
             "Bash before 4.1 ignores a failed [[ ]] or (( )) unless it ends the test. Append || false, or use [ ]."
+        const val FOUR = 4
     }
 }
 

@@ -266,13 +266,14 @@ the files on disk without the generated ones and says so, and a root that does n
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
-The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and
-`[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1. A rule that
-the configuration turns off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in
-the same table. A scan fails without it, and a full scan prints each such decision with its reason.
-`heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
-fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
-`"ratchet"` counts them as errors.
+The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and `[tests.rules.<ID>]`
+sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1. A rule that the configuration turns
+off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in the same table. A scan
+fails without it, and a full scan prints each such decision with its reason. `heuristics = "report"` prints the findings
+of the heuristic rules with a baseline, I1 and I2, as notes that neither fail a scan nor count against the baseline, and
+the Stop hook blocks only on the other findings. The default `"ratchet"` counts them as errors. `[tests.bats] bash`
+names the Bash that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when it is a
+Bash before 4.1, which ignores such a failed check.
 
 ## Hook dispatcher
 

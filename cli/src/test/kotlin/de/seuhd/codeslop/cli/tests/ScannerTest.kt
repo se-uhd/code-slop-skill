@@ -189,12 +189,12 @@ class ScannerTest {
     }
 
     @Test
-    fun `reports a conditional of bats in the middle of a test, a retry, and a focused test`() {
+    fun `reports a retry and a focused test of bats, and a conditional in the middle only for an old Bash`() {
         val text =
             "BATS_TEST_RETRIES=2\n\n# bats test_tags=bats:focus\n@test \"works\" {\n    run deploy\n" +
                 "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    [ \"\$status\" -eq 0 ]\n}\n"
 
-        assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3, "T11" to 6)
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3)
     }
 
     @Test
