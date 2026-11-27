@@ -8,9 +8,11 @@ release, each with a file of its SHA-256 checksum. A consumer pins the version o
 
 1. On an up-to-date `main` with a clean worktree, run `gradle build` and `gradle pitest`. Both have to pass.
 2. Choose the version: `YYYY-MM` for the first release of a month, then `YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on.
-3. Set `version=<version>` in `gradle.properties`, and rename `## [Unreleased]` in `CHANGELOG.md` to
-   `## [<version>] - <date>` above a new empty `## [Unreleased]`.
-4. Commit both files as `chore: release <version>`. This commit is the release commit.
+3. Set the version in `gradle.properties`, `plugins/code-slop/.claude-plugin/plugin.json`,
+   `.claude-plugin/marketplace.json`, and the `metadata.version` of each `SKILL.md`. Rename `## [Unreleased]` in
+   `CHANGELOG.md` to `## [<version>] - <date>` above a new empty `## [Unreleased]`.
+4. Commit these files as `chore(release): <version>`. This commit is the release commit. Ask the maintainer before
+   this commit, the tag, and the push (AGENTS.md).
 5. Build the jars of the release commit locally and keep their checksums:
 
    ```shell

@@ -48,5 +48,5 @@ The general rules stay apart from their implementations (ADR 004):
 Releases use CalVer: `YYYY-MM`, then `YYYY-MM_rev1`, and so on. The version is in `gradle.properties`,
 `plugins/code-slop/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the `metadata.version` of each
 `SKILL.md`. A release commit has the subject `chore(release): <version>` and moves `[Unreleased]` of the changelog under
-the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes both jars with their
-checksums. Ask the maintainer before a release commit, a tag, or a push.
+the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes the three jars with
+their checksums, as `docs/release.md` describes. Ask the maintainer before a release commit, a tag, or a push.
