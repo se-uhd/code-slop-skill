@@ -67,35 +67,52 @@ fails when a class is missing from its file.
 A repository pins one version in one place: the tool `http:code-slop-cli` of its `mise.toml`, with the URL of the jar
 of the release and its checksum, as `README.md` shows. Everything else reads the version from there:
 
-- The launcher of the hooks runs the jar of `mise where http:code-slop-cli`.
-- A Gradle build reads the version from `mise.toml` in `settings.gradle.kts` and resolves the jar from an Ivy
-  repository whose pattern is the download URL of the release. Gradle reads the file, not mise, so the build works in
-  an IDE that starts Gradle without mise on the `PATH`. Dependency verification checks the checksum, which
-  `gradle --write-verification-metadata sha256` copies into `gradle/verification-metadata.xml`.
+- The launcher of the hooks runs the jar of `mise where http:code-slop-cli`, and `vendor --check` fails when the
+  vendored files come from another version.
+- A Gradle build reads the version from `mise.toml` in `settings.gradle.kts`, declares the library `code-slop-models`
+  in a version catalog of its own, and resolves both jars from an Ivy repository whose pattern is the download URL of
+  the release. Gradle reads the file, not mise, so the build works in an IDE that starts Gradle without mise on the
+  `PATH`. Dependency verification checks the checksum of the library in `gradle/verification-metadata.xml`.
 
 ```kotlin
-val codeSlop =
-    file("mise.toml").readLines().firstNotNullOf {
+val codeSlopVersion =
+    file("mise.toml").readLines().firstNotNullOfOrNull {
         Regex("""^"http:code-slop-cli" = \{ version = "([^"]+)"""").find(it)?.groupValues?.get(1)
-    }
+    } ?: error("mise.toml pins no version of http:code-slop-cli")
 
 dependencyResolutionManagement {
     repositories {
-        ivy {
-            url = uri("https://github.com/se-uhd/code-slop-skill/releases/download")
-            patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
-            metadataSources { artifact() }
-            content { includeGroup("se-uhd") }
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    url = uri("https://github.com/se-uhd/code-slop-skill/releases/download")
+                    patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("de.seuhd.codeslop") }
+        }
+    }
+    versionCatalogs {
+        create("codeSlop") {
+            library("models", "de.seuhd.codeslop", "code-slop-models").version(codeSlopVersion)
+            library("cli", "de.seuhd.codeslop", "code-slop-cli").version(codeSlopVersion)
         }
     }
 }
 ```
 
-A task of the build then runs `se-uhd:code-slop-cli:$codeSlop` with `JavaExec` under its old name, such as
-`markdownLimits`. A consumer with a local Ivy repository of the same layout resolved the jar this way on 2026-11-27, and
-mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for. The redirect of the download
-URL of GitHub is untested until the first release. The checksum stands in two files, because mise and Gradle each verify
-their own download, but a new version changes both in one commit, and a mismatch fails the first build.
+A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
+subproject depends on `codeSlop.models`. A consumer with a local Ivy repository of the same layout resolved the jar
+this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for.
+`gradle :models:localRelease` writes such a repository to `models/build/release`, which a consumer passes as
+`-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
+jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
+
+`vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
+the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
+`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles), `launcher`, and
+`pi-extension`, where an empty path leaves the file out.
 
 ## Thresholds after a merge
 
