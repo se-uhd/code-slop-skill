@@ -63,6 +63,21 @@ class ScannerTest {
     }
 
     @Test
+    fun `parses the escape hatch as the comment check does, after the prefix that the repository sets`() {
+        val text =
+            "fun a() {\n    Thread.sleep(1) // ADR-024 code-slop: allow I5 the fake clock has no hook\n" +
+                "    Thread.sleep(2) // code-slop: allow I5 the fake clock has no hook\n" +
+                "    Thread.sleep(3) // Waits. code-slop: allow I5 the fake clock has no hook\n}\n"
+        val after = Config(mapOf("escape-hatch" to mapOf("after" to listOf("ADR-\\d{3} "))))
+
+        val prefixed = scan(text, after).lines()
+        val plain = scan(text).lines()
+
+        assertThat(prefixed).containsExactly(Scanner.ALLOW to 3, "I5" to 3, Scanner.ALLOW to 4, "I5" to 4)
+        assertThat(plain).containsExactly(Scanner.ALLOW to 2, "I5" to 2, Scanner.ALLOW to 4, "I5" to 4)
+    }
+
+    @Test
     fun `covers the whole file with allow-file`() {
         val text =
             "// code-slop: allow-file I5 the file tests timeouts of a real server\nfun a() {\n    Thread.sleep(1)\n}\n"

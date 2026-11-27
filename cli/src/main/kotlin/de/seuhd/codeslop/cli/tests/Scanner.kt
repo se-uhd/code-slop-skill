@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.check.EscapeHatch
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
@@ -29,6 +30,7 @@ class Scanner(
     files: List<String>? = null
 ) {
     private val testFiles = TestFiles(config, languages)
+    private val hatch = EscapeHatch.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
     /** `report`: the errors of a heuristic rule, such as I1, are only reported. `ratchet`: they count. */
@@ -121,7 +123,7 @@ class Scanner(
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
     private fun scanFile(file: SourceFile): List<Finding> {
-        val allowances = Allowances(file, catalog.rules.map { it.id }.toSet())
+        val allowances = Allowances(file, hatch)
         val invalid = allowances.invalid.map { Finding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
         val hits =
             detectors
