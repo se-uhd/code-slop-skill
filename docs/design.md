@@ -209,7 +209,7 @@ The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for t
 
 | Field | Claude Code | Codex | pi (through its extension) |
 | --- | --- | --- | --- |
-| `hook_event_name` | `PostToolUse`, `Stop` | `PostToolUse`, `Stop` | `PostToolUse`, `Stop` |
+| `hook_event_name` | `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `Stop` | `UserPromptSubmit`, `PostToolUse`, `Stop` | `UserPromptSubmit`, `PostToolUse`, `Stop` |
 | `tool_name` | `Bash`, `Edit`, `Write`, `MultiEdit` | `Bash`, `apply_patch` | `bash`, `edit`, `write` |
 | `tool_input.command` | the shell command | the command, or the patch of `apply_patch` | the shell command |
 | `tool_input.file_path` / `path` | `file_path` | (in the patch) | `path`, which may start with `@` |
@@ -217,7 +217,11 @@ The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for t
 | `session_id` | the session | the session | set by the extension |
 
 - A shell command with `git commit`, also after `cd <dir>` or with `git -C <dir>`, runs `check-commit` on `HEAD^!` and
-  `scan-tests` on the test files of that commit.
+  `scan-tests` on the test files of that commit when HEAD of that worktree moved since the session saw it last. The
+  hook notes HEAD of each worktree at the start of a turn and after each such check, so that a command that only names
+  `git commit`, or a commit that failed, never makes the agent amend a commit of the user. Without a note, as with a
+  client that sends no `UserPromptSubmit`, HEAD counts as moved. Claude Code sends a shell command that exits with an
+  error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
   it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
   `scan-tests`, and an edited file of a language with an adapter to `check-comments`. A file that Git ignores is

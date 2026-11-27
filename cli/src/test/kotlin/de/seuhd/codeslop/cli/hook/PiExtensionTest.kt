@@ -71,6 +71,14 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `tells the launcher when the user starts a turn`() {
+        val events = run("""{"on":"input","event":{"text":"Fix it","source":"interactive"}}""").events
+
+        assertThat(events.single()["hook_event_name"]).isEqualTo("UserPromptSubmit")
+        assertThat(events.single()["session_id"]).isEqualTo("pi-1")
+    }
+
+    @Test
     fun `is the extension that this repository loads`() {
         assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
     }

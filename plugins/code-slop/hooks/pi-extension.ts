@@ -1,7 +1,7 @@
 /**
- * Runs the hook of code-slop in pi: after each bash, edit, and write call, and before pi ends a run. It passes an event
- * of the form of Claude Code to the launcher code-slop-hook.sh, as .claude/settings.json and .codex/hooks.json do for
- * Claude Code and Codex.
+ * Runs the hook of code-slop in pi: on input, after each bash, edit, and write call, and before pi ends a run. It
+ * passes an event of the form of Claude Code to the launcher code-slop-hook.sh, as .claude/settings.json and
+ * .codex/hooks.json do for Claude Code and Codex.
  *
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error, and
  *   notes (additionalContext on stdout) are appended without the mark.
@@ -63,8 +63,10 @@ function json(text: string): Record<string, unknown> | undefined {
 export default function (pi: ExtensionAPI) {
 	let stopHookActive = false;
 
-	pi.on("input", async () => {
+	pi.on("input", async (_event, ctx) => {
 		stopHookActive = false;
+		const hookEvent = { hook_event_name: "UserPromptSubmit", session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd };
+		await runHook(hookEvent, ctx.cwd, ctx.signal);
 		return { action: "continue" as const };
 	});
 

@@ -9,16 +9,18 @@ import java.nio.file.StandardOpenOption
 
 /**
  * What the hook keeps about one session in the state directory of a repository: the files that the edit tools of the
- * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files. A lock on one file of
- * the state directory orders the hooks of parallel tool calls.
+ * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files, and the HEAD of each
+ * worktree that the session saw last. A lock on one file of the state directory orders the hooks of parallel calls.
  */
 class Session(
     private val dir: Path,
     sessionId: String?
 ) {
-    /** The absolute paths of the touched files, in the order of their first edit. */
     data class Record(
-        val touched: List<String> = emptyList()
+        /** The absolute paths of the touched files, in the order of their first edit. */
+        val touched: List<String> = emptyList(),
+        /** The commit at HEAD of each worktree by its root, at the start of the turn or after a commit check. */
+        val heads: Map<String, String> = emptyMap()
     )
 
     private val file = dir.resolve("session-${name(sessionId)}.json")
@@ -34,7 +36,7 @@ class Session(
                 Files.deleteIfExists(file)
             } else {
                 val temporary = Files.createTempFile(dir, "session", ".tmp")
-                Files.writeString(temporary, Json.write(mapOf("touched" to record.touched)))
+                Files.writeString(temporary, Json.write(mapOf("touched" to record.touched, "heads" to record.heads)))
                 Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             }
             record
@@ -42,7 +44,11 @@ class Session(
 
     private fun load(): Record {
         val values = (runCatching { Json.parse(Files.readString(file)) }.getOrNull() as? Map<*, *>).orEmpty()
-        return Record((values["touched"] as? List<*>).orEmpty().filterIsInstance<String>())
+        val heads = (values["heads"] as? Map<*, *>).orEmpty().entries
+        return Record(
+            (values["touched"] as? List<*>).orEmpty().filterIsInstance<String>(),
+            heads.mapNotNull { (root, head) -> (head as? String)?.let { root.toString() to it } }.toMap()
+        )
     }
 
     private fun <T> locked(action: () -> T): T {

@@ -1,14 +1,15 @@
 #!/bin/sh
-# Hook of Claude Code, Codex, and pi after a tool call and at the end of a turn. It passes the event on stdin to
-# `code-slop hook`, which checks a new commit, an edited file, or the edited tests, and exits with its code: 2 with the
-# violations for the agent, 1 when a check failed, and 0 otherwise. It skips the events that no check needs without
-# starting the JVM, and exits 0 with a note when it finds no Java or no jar of code-slop.
+# Hook of Claude Code, Codex, and pi at the start of a turn, after a tool call, and at the end of a turn. It passes the
+# event on stdin to `code-slop hook`, which notes HEAD at the start of a turn and checks a new commit, an edited file,
+# or the edited tests, and exits with its code: 2 with the violations for the agent, 1 when a check failed, and 0
+# otherwise. It skips the events that no check needs without starting the JVM, and exits 0 with a note when it finds no
+# Java or no jar of code-slop.
 #
 # The jar is the file or the directory in CODE_SLOP_JAR, or the jar that mise installs for the tool
 # http:code-slop-cli of the repository. docs/design.md of code-slop describes the events.
 event=$(cat)
 case $event in
-    *'"Stop"'* | *'"SubagentStop"'* | *git*commit*) ;;
+    *'"Stop"'* | *'"SubagentStop"'* | *'"UserPromptSubmit"'* | *git*commit*) ;;
     *'"file_path"'* | *'"path"'* | *apply_patch*)
         case $event in
             *.md* | *.kt* | *.go* | *.ts* | *.js* | *.swift* | *.sh* | *.bats* | *.java* | *.py* | *.lua*) ;;

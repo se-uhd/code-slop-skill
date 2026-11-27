@@ -52,6 +52,25 @@ object Git {
     /** The files that Git tracks in the worktree [root], relative to the root. */
     fun trackedFiles(root: Path): List<String> = paths(root, "ls-files", "-z").orEmpty()
 
+    /** The commit at HEAD of each worktree of the repository of [dir], by the real path of the root of the worktree. */
+    fun worktreeHeads(dir: Path): Map<String, String> {
+        val heads = mutableMapOf<String, String>()
+        var worktree: String? = null
+        for (line in paths(dir, "worktree", "list", "--porcelain", "-z").orEmpty()) {
+            when {
+                line.startsWith("worktree ") -> {
+                    worktree =
+                        runCatching { Path.of(line.removePrefix("worktree ")).toRealPath().toString() }.getOrNull()
+                }
+
+                line.startsWith("HEAD ") && worktree != null -> {
+                    heads[worktree] = line.removePrefix("HEAD ")
+                }
+            }
+        }
+        return heads
+    }
+
     /** The files that the commit [revision] adds or changes, relative to the root of the worktree [root]. */
     fun commitFiles(
         root: Path,

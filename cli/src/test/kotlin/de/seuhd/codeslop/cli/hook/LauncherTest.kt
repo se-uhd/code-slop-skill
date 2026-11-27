@@ -51,7 +51,8 @@ class LauncherTest {
         strings = [
             """{"tool_name":"Bash","tool_input":{"command":"git commit -m x"}}""",
             """{"tool_name":"Edit","tool_input":{"file_path":"/x/ATest.kt"}}""",
-            """{"hook_event_name":"Stop","stop_hook_active":false}"""
+            """{"hook_event_name":"Stop","stop_hook_active":false}""",
+            """{"hook_event_name":"UserPromptSubmit","prompt":"Fix the parser"}"""
         ]
     )
     fun `names the missing jar and exits with 0 for an event that a check needs`(event: String) {

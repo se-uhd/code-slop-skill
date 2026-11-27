@@ -25,7 +25,20 @@ class Dispatcher(
     private val worktrees = Worktrees(project)
     private val stopHook = StopHook(worktrees, tests)
 
-    fun handle(event: HookEvent): HookOutput = if (event.isStop) stopHook.handle(event) else postToolUse(event)
+    fun handle(event: HookEvent): HookOutput =
+        when {
+            event.isStop -> stopHook.handle(event)
+            event.name == "UserPromptSubmit" -> prompt(event)
+            else -> postToolUse(event)
+        }
+
+    /** The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved. */
+    private fun prompt(event: HookEvent): HookOutput {
+        (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
+            worktrees.session(root, event.sessionId).update { it.copy(heads = Git.worktreeHeads(root)) }
+        }
+        return HookOutput(CheckResult.EXIT_CLEAN)
+    }
 
     private fun postToolUse(event: HookEvent): HookOutput {
         val result =
@@ -34,6 +47,8 @@ class Dispatcher(
                     ?.let { Commands.commitDirectories(it, event.cwd) }
                     .orEmpty()
                     .mapNotNull(worktrees::of)
+                    .distinct()
+                    .filter { root -> headMoved(root, event.sessionId) }
                     .fold(CheckResult()) { sum, root -> sum + commit(root) }
             } else {
                 worktrees.group(Commands.editedFiles(event)).entries.fold(CheckResult()) { sum, (root, files) ->
@@ -43,11 +58,28 @@ class Dispatcher(
                     sum + edits(root, files)
                 }
             }
-        return HookOutput.of(result)
+        return HookOutput.of(result, event.name)
+    }
+
+    /**
+     * Whether HEAD of the worktree [root] moved since the session saw it last, which a command that names `git commit`
+     * needs before its commit is checked. Without a record, such as after a client that sends no `UserPromptSubmit`,
+     * HEAD counts as moved.
+     */
+    private fun headMoved(
+        root: Path,
+        sessionId: String?
+    ): Boolean {
+        val head = Git.run(root, "rev-parse", "-q", "--verify", "HEAD") ?: return false
+        var seen: String? = null
+        worktrees.session(root, sessionId).update { record ->
+            seen = record.heads[root.toString()]
+            record.copy(heads = record.heads + (root.toString() to head))
+        }
+        return seen != head
     }
 
     private fun commit(root: Path): CheckResult {
-        if (Git.run(root, "rev-parse", "-q", "--verify", "HEAD") == null) return CheckResult()
         val config = Config.load(root)
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")

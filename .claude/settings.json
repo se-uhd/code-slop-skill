@@ -1,8 +1,29 @@
 {
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",

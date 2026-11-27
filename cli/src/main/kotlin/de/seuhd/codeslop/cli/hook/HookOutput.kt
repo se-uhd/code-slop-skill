@@ -12,9 +12,12 @@ data class HookOutput(
     companion object {
         /**
          * The output after a tool call: the violations on stderr with exit code 2, the failures with 1, and the notes
-         * as `additionalContext` on stdout with 0.
+         * as `additionalContext` of the event [eventName] on stdout with 0.
          */
-        fun of(result: CheckResult): HookOutput =
+        fun of(
+            result: CheckResult,
+            eventName: String = "PostToolUse"
+        ): HookOutput =
             when (result.exitCode) {
                 CheckResult.EXIT_VIOLATIONS -> {
                     HookOutput(
@@ -41,7 +44,7 @@ data class HookOutput(
                                     mapOf(
                                         "hookSpecificOutput" to
                                             mapOf(
-                                                "hookEventName" to "PostToolUse",
+                                                "hookEventName" to eventName,
                                                 "additionalContext" to result.notes.joinToString("\n")
                                             )
                                     )

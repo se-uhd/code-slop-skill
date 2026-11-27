@@ -77,6 +77,73 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `ignores a command that names git commit when HEAD did not move in the turn`(client: String) {
+        repository.write(sleepyTest, sleepy)
+        repository.commit("test: add the test of the user\n\n- Add it")
+        dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
+        val commands = listOf("grep -rn \"git commit\" docs", "git log --grep=\"git commit\"", "git commit -m x")
+
+        val outputs =
+            commands.map {
+                dispatcher.handle(Events.parse(client, "post-tool-use-bash", repository.root, command = it))
+            }
+
+        assertThat(outputs).containsOnly(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks a commit of the turn once`(client: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
+        repository.write(sleepyTest, sleepy)
+        repository.commit()
+
+        val first =
+            dispatcher.handle(
+                Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit")
+            )
+        val again =
+            dispatcher.handle(
+                Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit")
+            )
+
+        assertThat(first.stderr).contains("$sleepyTest:6: [I5]")
+        assertThat(again).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `answers a failed shell command with the name of its event`() {
+        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
+        repository.commit()
+        val event =
+            Events.parse(
+                "claude",
+                "post-tool-use-failure-bash",
+                repository.root,
+                command = "git commit && git push"
+            )
+
+        val output = dispatcher.handle(event)
+        val specific = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
+
+        assertThat(specific["hookEventName"]).isEqualTo("PostToolUseFailure")
+        assertThat(specific["additionalContext"].toString()).contains("core.hooksPath")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `prints nothing at the start of a turn`(client: String) {
+        repository.write(sleepyTest, sleepy)
+
+        assertThat(
+            dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
+        ).isEqualTo(HookOutput(0))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `blocks the end of a turn once and then lets it end when nothing changed`(client: String) {
         repository.write("README.md", "x\n")
         repository.commit()

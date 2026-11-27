@@ -1,6 +1,17 @@
 {
-  "description": "The hook of code-slop checks a new commit, an edited file, and the edited tests at the end of a turn.",
+  "description": "The hook of code-slop notes HEAD at the start of a turn and checks a new commit, an edited file, and the edited tests at the end of a turn.",
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CODE_SLOP_JAR=\"$(git rev-parse --show-toplevel)/cli/build/libs\" sh \"$(git rev-parse --show-toplevel)/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash|apply_patch",
