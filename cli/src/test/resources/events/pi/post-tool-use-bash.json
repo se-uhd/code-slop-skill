@@ -1,1 +1,1 @@
-{"hook_event_name":"PostToolUse","tool_name":"bash","tool_input":{"command":"{{COMMAND}}","timeout":120},"cwd":"{{CWD}}"}
+{"hook_event_name":"PostToolUse","session_id":"s-pi","tool_name":"bash","tool_input":{"command":"{{COMMAND}}","timeout":120},"cwd":"{{CWD}}"}

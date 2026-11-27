@@ -225,9 +225,10 @@ The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for t
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.
-- At the end of a turn, the dispatcher scans the test files that differ from HEAD or that Git does not track. It
-  prints `{"decision": "block", "reason": ...}` to make the agent continue, or `{"systemMessage": ...}` to tell the
-  user about findings that remain, and exits with 0 in both cases.
+- After an edit, the dispatcher records the edited file as touched by the session in
+  `<common-dir>/code-slop/session-<id>.json`. At the end of a turn, it scans the touched test files, committed or not,
+  and forgets them when the turn ends (ADR 010). It prints `{"decision": "block", "reason": ...}` to make the agent
+  continue, or `{"systemMessage": ...}` to tell the user about findings that remain, and exits with 0 in both cases.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3), and names the directory of the Git hooks in `git-hooks-path` (default
   `.githooks`, and an empty string turns the note off).
@@ -236,13 +237,13 @@ The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for t
 
 Claude Code and Codex set `stop_hook_active` when the agent continues because a Stop hook blocked the previous attempt
 to end the turn. The pi extension sets the same field after its own block and clears it when the user sends input.
-The Stop guard blocks the end of a turn while the changed tests have errors, under three limits:
+The Stop guard blocks the end of a turn while the touched tests have errors, under three limits:
 
 1. Without `stop_hook_active`, a turn starts a new count, and the guard blocks once.
 2. With `stop_hook_active`, the guard blocks again only when the errors differ from those of the previous block.
 3. At most `stop-blocks` blocks follow each other. Then the guard lets the turn end and shows the remaining errors to
    the user.
 
-The guard keeps the count and a hash of the errors per session in `<git-dir>/code-slop/stop-<session>`. Each block
+The guard keeps the count and a hash of the errors per session in `<common-dir>/code-slop/stop-<session>`. Each block
 either changes the errors or counts toward the limit, so the agent continues at most `stop-blocks` times in a row.
 ADR 003 records the decision, and `cli/src/test/tla/StopHook.tla` checks the protocol with TLC.

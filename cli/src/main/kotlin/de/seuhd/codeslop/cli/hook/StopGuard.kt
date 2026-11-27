@@ -6,8 +6,8 @@ import java.security.MessageDigest
 
 /**
  * Decides whether the Stop hook blocks the end of a turn, and keeps it from blocking forever. It blocks while the
- * changed tests have findings, with three limits: a new turn starts a new count, a repeated block needs findings that
- * differ from the previous block, and at most [maxBlocks] blocks follow each other. `docs/adr/003-stop-hook.md` gives
+ * tests that the session edited have findings, with three limits: a new turn starts a new count, a repeated block
+ * needs findings that differ from the previous block, and at most [maxBlocks] blocks follow each other. ADR 003 gives
  * the protocol, and `cli/src/test/tla/StopHook.tla` checks it.
  */
 class StopGuard(
@@ -40,14 +40,14 @@ class StopGuard(
         return if (repeated) {
             Files.deleteIfExists(stateFile)
             Decision.Allow(
-                "code-slop: the turn ended with findings in the changed tests (${findings.size}):\n" +
+                "code-slop: the turn ended with findings in the tests that it edited (${findings.size}):\n" +
                     findings.joinToString("\n")
             )
         } else {
             write(State((state?.blocks ?: 0) + 1, fingerprint))
             Decision.Block(
-                "code-slop found problems in the changed tests (${findings.size}). Fix each one, or justify it " +
-                    "with a comment `code-slop: allow <ID> <reason>` on the line or above it:\n" +
+                "code-slop found problems in the tests that you edited (${findings.size}). Fix each one, or " +
+                    "justify it with a comment `code-slop: allow <ID> <reason>` on the line or above it:\n" +
                     findings.joinToString("\n")
             )
         }
@@ -82,15 +82,10 @@ class StopGuard(
     companion object {
         const val DEFAULT_MAX_BLOCKS = 3
 
-        /** The state file of the session [sessionId] in the Git directory [gitDir] of a worktree. */
+        /** The state file of the session [sessionId] in the common Git directory [commonDir] of a repository. */
         fun stateFile(
-            gitDir: Path,
+            commonDir: Path,
             sessionId: String?
-        ): Path {
-            val session = sessionId?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(MAX_SESSION_LENGTH) ?: "default"
-            return gitDir.resolve("code-slop/stop-$session")
-        }
-
-        private const val MAX_SESSION_LENGTH = 80
+        ): Path = Session.stateDir(commonDir).resolve("stop-${Session.name(sessionId)}")
     }
 }

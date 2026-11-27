@@ -1,0 +1,106 @@
+package de.seuhd.codeslop.cli.hook
+
+import de.seuhd.codeslop.cli.json.Json
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+
+/**
+ * The pi extension, run by Node through `src/test/resources/pi/harness.mjs` against a fake launcher that records the
+ * events that it gets.
+ */
+class PiExtensionTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val repository: Path = Path.of(System.getProperty("user.dir")).parent
+    private val extension: Path = repository.resolve("plugins/code-slop/hooks/pi-extension.ts")
+
+    /** What the handlers returned, one map per step, and the events that the launcher got. */
+    private data class Run(
+        val results: List<Map<*, *>>,
+        val events: List<Map<*, *>>
+    )
+
+    private fun run(
+        vararg steps: String,
+        stop: String? = null,
+        environment: Map<String, String> = emptyMap()
+    ): Run {
+        val copy = Files.copy(extension, work.resolve("code-slop.ts"))
+        val harness = copy(work, "harness.mjs")
+        val launcher = copy(work, "fake-launcher.sh")
+        val log = work.resolve("events.log")
+        val stepsFile = Files.writeString(work.resolve("steps.json"), steps.joinToString(",", "[", "]"))
+        val process = ProcessBuilder(node, harness.toString(), copy.toString(), work.toString(), stepsFile.toString())
+        process.environment().putAll(
+            mapOf("CODE_SLOP_HOOK" to launcher.toString(), "FAKE_LOG" to log.toString()) + environment
+        )
+        stop?.let { process.environment()["FAKE_STOP"] = Files.writeString(work.resolve("stop.json"), it).toString() }
+        val started = process.redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val output = started.inputStream.bufferedReader().readText()
+        check(started.waitFor(TIMEOUT, TimeUnit.SECONDS) && started.exitValue() == 0) { "harness failed: $output" }
+        val events = if (Files.exists(log)) Files.readAllLines(log) else emptyList()
+        return Run(output.lines().filter { it.isNotBlank() }.map(::parse), events.map(::parse))
+    }
+
+    private fun parse(line: String): Map<*, *> = Json.parse(line) as Map<*, *>
+
+    private fun copy(
+        dir: Path,
+        name: String
+    ): Path {
+        val target = dir.resolve(name)
+        PiExtensionTest::class.java.getResourceAsStream("/pi/$name")!!.use { Files.copy(it, target) }
+        return target
+    }
+
+    private fun toolResult(tool: String = "edit") =
+        """{"on":"tool_result","event":{"toolName":"$tool","input":{"path":"a.kt"},"content":[],"isError":false}}"""
+
+    @Test
+    fun `passes the session to the launcher with each tool call`() {
+        val events = run(toolResult()).events
+
+        assertThat(events.single()["session_id"]).isEqualTo("pi-1")
+        assertThat(events.single()["tool_name"]).isEqualTo("edit")
+    }
+
+    @Test
+    fun `is the extension that this repository loads`() {
+        assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
+    }
+
+    private companion object {
+        const val TIMEOUT = 60L
+
+        /** Node from the PATH, or from the install directory of mise, where the build of an IDE finds it. */
+        val node: String by lazy {
+            val onPath =
+                System
+                    .getenv("PATH")
+                    .orEmpty()
+                    .split(File.pathSeparator)
+                    .map { Path.of(it, "node") }
+            val version =
+                Regex("""^node = '([^']+)'""", RegexOption.MULTILINE)
+                    .find(
+                        Path
+                            .of(System.getProperty("user.dir"))
+                            .parent
+                            .resolve("mise.toml")
+                            .toFile()
+                            .readText()
+                    )?.groupValues
+                    ?.get(1)
+            val data = System.getenv("MISE_DATA_DIR") ?: "${System.getProperty("user.home")}/.local/share/mise"
+            val installed = listOfNotNull(version?.let { Path.of(data, "installs", "node", it, "bin", "node") })
+            (onPath + installed).firstOrNull { Files.isExecutable(it) }?.toString()
+                ?: error("Node is missing. Run mise install.")
+        }
+    }
+}

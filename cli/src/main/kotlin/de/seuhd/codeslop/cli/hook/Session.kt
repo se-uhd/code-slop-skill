@@ -1,0 +1,65 @@
+package de.seuhd.codeslop.cli.hook
+
+import de.seuhd.codeslop.cli.json.Json
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+
+/**
+ * What the hook keeps about one session in the state directory of a repository: the files that the edit tools of the
+ * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files. A lock on one file of
+ * the state directory orders the hooks of parallel tool calls.
+ */
+class Session(
+    private val dir: Path,
+    sessionId: String?
+) {
+    /** The absolute paths of the touched files, in the order of their first edit. */
+    data class Record(
+        val touched: List<String> = emptyList()
+    )
+
+    private val file = dir.resolve("session-${name(sessionId)}.json")
+    private val lock = dir.resolve("lock")
+
+    fun read(): Record = locked { load() }
+
+    /** Changes the record with [change] under the lock and returns the new record. */
+    fun update(change: (Record) -> Record): Record =
+        locked {
+            val record = change(load())
+            if (record == Record()) {
+                Files.deleteIfExists(file)
+            } else {
+                val temporary = Files.createTempFile(dir, "session", ".tmp")
+                Files.writeString(temporary, Json.write(mapOf("touched" to record.touched)))
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            }
+            record
+        }
+
+    private fun load(): Record {
+        val values = (runCatching { Json.parse(Files.readString(file)) }.getOrNull() as? Map<*, *>).orEmpty()
+        return Record((values["touched"] as? List<*>).orEmpty().filterIsInstance<String>())
+    }
+
+    private fun <T> locked(action: () -> T): T {
+        Files.createDirectories(dir)
+        return FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+            channel.lock().use { action() }
+        }
+    }
+
+    companion object {
+        /** The directory of the records and of the state of the Stop guard, shared by the worktrees of a repository. */
+        fun stateDir(commonDir: Path): Path = commonDir.resolve("code-slop")
+
+        /** The session ID [sessionId] reduced to characters that are safe in a file name, or `default`. */
+        fun name(sessionId: String?): String =
+            sessionId?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(MAX_SESSION_LENGTH) ?: "default"
+
+        private const val MAX_SESSION_LENGTH = 80
+    }
+}

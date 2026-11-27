@@ -1,6 +1,6 @@
 #!/bin/sh
 # Hook of Claude Code, Codex, and pi after a tool call and at the end of a turn. It passes the event on stdin to
-# `code-slop hook`, which checks a new commit, an edited file, or the changed tests, and exits with its code: 2 with the
+# `code-slop hook`, which checks a new commit, an edited file, or the edited tests, and exits with its code: 2 with the
 # violations for the agent, 1 when a check failed, and 0 otherwise. It skips the events that no check needs without
 # starting the JVM, and exits 0 with a note when it finds no Java or no jar of code-slop.
 #

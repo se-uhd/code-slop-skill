@@ -1,12 +1,10 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.check.Check
-import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.tests.TestScanCheck
@@ -17,16 +15,17 @@ import java.nio.file.Path
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
  * scanner, an edited file to the Markdown check, which first writes what it generates, the test scanner, or the comment
- * check, and the end of a turn to the test scanner over the changed test files. It acts only in the worktrees of the
- * repository of [project], or in any repository when [project] is null.
+ * check, and the end of a turn to the test scanner over the test files that the session touched (ADR 010). It acts
+ * only in the worktrees of the repository of [project], or in any repository when [project] is null.
  */
 class Dispatcher(
-    private val project: Path?,
+    project: Path?,
     private val tests: Check = TestScanCheck()
 ) {
-    private val projectCommonDir = project?.let(Git::commonDir)
+    private val worktrees = Worktrees(project)
+    private val stopHook = StopHook(worktrees, tests)
 
-    fun handle(event: HookEvent): HookOutput = if (event.isStop) stop(event) else postToolUse(event)
+    fun handle(event: HookEvent): HookOutput = if (event.isStop) stopHook.handle(event) else postToolUse(event)
 
     private fun postToolUse(event: HookEvent): HookOutput {
         val result =
@@ -34,15 +33,15 @@ class Dispatcher(
                 event.command
                     ?.let { Commands.commitDirectories(it, event.cwd) }
                     .orEmpty()
-                    .mapNotNull(::worktree)
+                    .mapNotNull(worktrees::of)
                     .fold(CheckResult()) { sum, root -> sum + commit(root) }
             } else {
-                Commands
-                    .editedFiles(event)
-                    .groupBy { file -> worktree(file.parent) }
-                    .filterKeys { it != null }
-                    .entries
-                    .fold(CheckResult()) { sum, (root, files) -> sum + edits(root!!, files) }
+                worktrees.group(Commands.editedFiles(event)).entries.fold(CheckResult()) { sum, (root, files) ->
+                    worktrees.session(root, event.sessionId).update { record ->
+                        record.copy(touched = (record.touched + files.map { it.toString() }).distinct())
+                    }
+                    sum + edits(root, files)
+                }
             }
         return HookOutput.of(result)
     }
@@ -52,8 +51,8 @@ class Dispatcher(
         val config = Config.load(root)
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
-        val message = if (enabled(config, "commit")) run(Checks.commit, root, config, target) else CheckResult()
-        val tests = if (enabled(config, "tests")) run(tests, root, config, target) else CheckResult()
+        val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()
+        val tests = if (config.hookEnabled("tests")) tests.runSafely(root, config, target) else CheckResult()
         return CheckResult(notes = notes) +
             message.withAdvice("Rewrite the message with git commit --amend before the commit leaves this clone.") +
             tests.withAdvice("Fix the tests and amend the commit, or allow a justified case: $ALLOW.")
@@ -65,11 +64,7 @@ class Dispatcher(
     ): CheckResult {
         val config = Config.load(root)
         val testFiles = TestFiles(config)
-        val relative =
-            files
-                .filter { Files.isRegularFile(it) }
-                .map { root.relativize(it.toRealPath()).toString() }
-                .filter { !Git.ignored(root, it) }
+        val relative = worktrees.relative(root, files)
         val markdown = relative.filter { it.lowercase().endsWith(".md") }
         val tested = relative.filter(testFiles::isTest)
         val code = relative.filter { Languages.of(it) != null }
@@ -77,75 +72,12 @@ class Dispatcher(
             Triple("markdown", Checks.markdown, markdown),
             Triple("tests", tests, tested),
             Triple("comments", Checks.comments, code)
-        ).filter { (key, _, paths) -> paths.isNotEmpty() && enabled(config, key) }
+        ).filter { (key, _, paths) -> paths.isNotEmpty() && config.hookEnabled(key) }
             .fold(CheckResult()) { sum, (key, check, paths) ->
-                sum + run(check, root, config, CheckTarget.Files(paths.map { Path.of(it) }), fix = key == "markdown")
+                val target = CheckTarget.Files(paths.map { Path.of(it) })
+                sum + check.runSafely(root, config, target, fix = key == "markdown")
             }
     }
-
-    private fun stop(event: HookEvent): HookOutput {
-        val root = worktree(event.cwd)
-        val config = root?.let { Config.load(it) }
-        return if (root == null || config == null || !enabled(config, "stop")) {
-            HookOutput(CheckResult.EXIT_CLEAN)
-        } else {
-            stop(event, root, config)
-        }
-    }
-
-    private fun stop(
-        event: HookEvent,
-        root: Path,
-        config: Config
-    ): HookOutput {
-        val testFiles = TestFiles(config)
-        val changed = Git.changedFiles(root).filter(testFiles::isTest).map { Path.of(it) }
-        val result = if (changed.isEmpty()) CheckResult() else run(tests, root, config, CheckTarget.Files(changed))
-        val gitDir = Git.run(root, "rev-parse", "--absolute-git-dir")?.let(Path::of) ?: root.resolve(".git")
-        val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
-        val guard = StopGuard(StopGuard.stateFile(gitDir, event.sessionId), maxBlocks)
-        val decision = guard.decide(result.violations.map { it.toString() }, event.stopHookActive)
-        val json =
-            when {
-                decision is StopGuard.Decision.Block -> {
-                    mapOf("decision" to "block", "reason" to decision.reason)
-                }
-
-                decision is StopGuard.Decision.Allow && decision.message != null -> {
-                    mapOf("systemMessage" to decision.message)
-                }
-
-                result.failures.isNotEmpty() -> {
-                    mapOf("systemMessage" to result.failures.joinToString("\n"))
-                }
-
-                else -> {
-                    null
-                }
-            }
-        return HookOutput(CheckResult.EXIT_CLEAN, json?.let(Json::write).orEmpty())
-    }
-
-    private fun run(
-        check: Check,
-        root: Path,
-        config: Config,
-        target: CheckTarget,
-        fix: Boolean = false
-    ): CheckResult =
-        runCatching { check.check(CheckRequest(root, config, target, fix)) }
-            .getOrElse { CheckResult(failures = listOf("${check.name} failed: $it")) }
-
-    /** The root of the worktree that holds [dir], if it belongs to the repository of the project. */
-    private fun worktree(dir: Path): Path? {
-        val root = Git.toplevel(dir) ?: return null
-        return root.takeIf { projectCommonDir == null || Git.commonDir(root) == projectCommonDir }
-    }
-
-    private fun enabled(
-        config: Config,
-        key: String
-    ): Boolean = config.bool("hook.$key") != false
 
     private fun gitHooksNote(
         root: Path,

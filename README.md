@@ -11,8 +11,8 @@ one command line runs the checks of commit messages, Markdown files, and comment
   [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
 - `code-slop-cli`, a self-contained jar that needs only a JDK:
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
-  - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the changed tests
-    have findings, at most three times in a row;
+  - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
+    agent edited have findings, at most three times in a row;
   - `check-commit`, `check-markdown`, and `check-comments` check commit messages, Markdown files, and comments;
   - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler;
   - `vendor` copies the skills and launchers into a repository that does not install the plugin.

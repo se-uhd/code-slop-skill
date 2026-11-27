@@ -22,14 +22,4 @@ class GitTest {
 
         assertThat(Git.trackedFiles(repository.root)).containsExactlyInAnyOrderElementsOf(quoted)
     }
-
-    @Test
-    fun `lists the changed and the new files with the names that Git quotes`() {
-        repository.write(quoted[0], "x\n")
-        repository.commit()
-        repository.write(quoted[0], "y\n")
-        quoted.drop(1).forEach { repository.write(it, "x\n") }
-
-        assertThat(Git.changedFiles(repository.root)).containsExactlyInAnyOrderElementsOf(quoted)
-    }
 }

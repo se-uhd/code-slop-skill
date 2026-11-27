@@ -34,6 +34,7 @@ characteristics that set the concept apart, after ISO 704, so that it can replac
 |---|---|---|---|
 | hook dispatcher | subcommand of the command line that reads one event of an agent and runs the checks that the event needs | `hook`, `Dispatcher`, `HookEvent` | `docs/design.md`, Hook dispatcher |
 | launcher | POSIX shell script that filters the event of a hook and starts the command line only for an event that a check needs | `plugins/code-slop/hooks/code-slop-hook.sh` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |
+| touched file | file that an edit tool of a session changed since the Stop hook last let a turn of the session end, and that the Stop hook scans | `Session.Record.touched` | `docs/adr/010-files-that-a-turn-touched.md` |
 | Stop guard | part of the hook dispatcher that decides whether the end of a turn is blocked, at most a fixed number of times in a row | `StopGuard` | `docs/adr/003-stop-hook-without-a-loop.md` |
 | check | implementation of one subcommand that reports the violations of a target, such as a commit or files | `Check`, `CheckRequest`, `CheckResult` | `docs/design.md`, Interface of the checks |
 | violation | breach of a rule that a check reports as `path:line: message` | `Violation` | `docs/design.md`, Interface of the checks |

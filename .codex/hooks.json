@@ -1,5 +1,5 @@
 {
-  "description": "The hook of code-slop checks a new commit, an edited file, and the changed tests at the end of a turn.",
+  "description": "The hook of code-slop checks a new commit, an edited file, and the edited tests at the end of a turn.",
   "hooks": {
     "PostToolUse": [
       {
@@ -21,7 +21,7 @@
             "type": "command",
             "command": "CODE_SLOP_JAR=\"$(git rev-parse --show-toplevel)/cli/build/libs\" sh \"$(git rev-parse --show-toplevel)/plugins/code-slop/hooks/code-slop-hook.sh\"",
             "timeout": 120,
-            "statusMessage": "Checking the changed tests"
+            "statusMessage": "Checking the edited tests"
           }
         ]
       }

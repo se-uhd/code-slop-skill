@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
 import java.nio.file.Path
 
 class DispatcherTest {
@@ -80,23 +81,99 @@ class DispatcherTest {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit(client, repository.root, sleepyTest))
 
         val first = dispatcher.handle(Events.parse(client, "stop", repository.root, active = false))
         val second = dispatcher.handle(Events.parse(client, "stop", repository.root, active = true))
 
-        assertThat(Json.parse(first.stdout)).isInstanceOf(Map::class.java).extracting("decision").isEqualTo("block")
+        assertThat(decision(first)).isEqualTo("block")
         assertThat((Json.parse(second.stdout) as Map<*, *>).keys).containsExactly("systemMessage")
         assertThat(listOf(first.exitCode, second.exitCode)).containsOnly(CheckResult.EXIT_CLEAN)
     }
 
     @Test
-    fun `lets a turn end without output when the changed tests are clean`() {
+    fun `lets a turn end without output when the touched tests are clean`() {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write("src/test/kotlin/CleanTest.kt", clean)
+        dispatcher.handle(Events.edit("claude", repository.root, "src/test/kotlin/CleanTest.kt"))
 
         assertThat(dispatcher.handle(Events.parse("claude", "stop", repository.root))).isEqualTo(HookOutput(0))
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `lets a turn end that touched no test, whatever the working tree holds`(client: String) {
+        repository.write("src/test/kotlin/OldTest.kt", sleepy)
+        repository.commit()
+        repository.write("src/test/kotlin/OldTest.kt", sleepy + "// half-written by the user\n")
+        repository.write(sleepyTest, sleepy)
+
+        assertThat(dispatcher.handle(Events.parse(client, "stop", repository.root))).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `lets a turn end that another session touched the tests of`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest).copy(sessionId = "other"))
+
+        assertThat(dispatcher.handle(Events.parse("claude", "stop", repository.root))).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `forgets the touched tests when the turn ends`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+        dispatcher.handle(Events.parse("claude", "stop", repository.root, active = false))
+        dispatcher.handle(Events.parse("claude", "stop", repository.root, active = true))
+
+        assertThat(dispatcher.handle(Events.parse("claude", "stop", repository.root))).isEqualTo(HookOutput(0))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["outside", "nested"])
+    fun `blocks the end of a turn when the agent ended it outside the project`(where: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+        val cwd =
+            if (where == "nested") {
+                Repository(repository.root.resolve("vendor-lib")).root
+            } else {
+                Files.createDirectories(work.resolve("outside"))
+            }
+
+        assertThat(decision(dispatcher.handle(Events.parse("claude", "stop", cwd)))).isEqualTo("block")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `blocks the end of a turn after the agent committed the test that it touched`(client: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit(client, repository.root, sleepyTest))
+        repository.commit()
+
+        assertThat(decision(dispatcher.handle(Events.parse(client, "stop", repository.root)))).isEqualTo("block")
+    }
+
+    @Test
+    fun `blocks the end of a turn on a staged test in a repository without commits`() {
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+        repository.git("add", "-A")
+
+        assertThat(decision(dispatcher.handle(Events.parse("claude", "stop", repository.root)))).isEqualTo("block")
+    }
+
+    private fun decision(output: HookOutput): Any? =
+        (runCatching { Json.parse(output.stdout) }.getOrNull() as? Map<*, *>)?.get("decision")
 
     @Test
     fun `ignores an edit in another repository`() {

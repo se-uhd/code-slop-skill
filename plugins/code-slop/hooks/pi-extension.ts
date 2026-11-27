@@ -70,7 +70,13 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("tool_result", async (event, ctx) => {
 		if (!TOOLS.has(event.toolName)) return undefined;
-		const hookEvent = { hook_event_name: "PostToolUse", tool_name: event.toolName, tool_input: event.input, cwd: ctx.cwd };
+		const hookEvent = {
+			hook_event_name: "PostToolUse",
+			session_id: ctx.sessionManager.getSessionId(),
+			tool_name: event.toolName,
+			tool_input: event.input,
+			cwd: ctx.cwd,
+		};
 		const result = await runHook(hookEvent, ctx.cwd, ctx.signal);
 		const context = json(result.stdout)?.hookSpecificOutput as { additionalContext?: string } | undefined;
 		const text =
