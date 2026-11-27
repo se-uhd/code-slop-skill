@@ -16,6 +16,7 @@ class KotlinLanguage : LanguageAdapter {
             nestedBlockComments = true,
             strings =
                 listOf(
+                    StringForm("`", escapes = false, literal = false),
                     StringForm("\"\"\"", escapes = false, multiLine = true),
                     StringForm("\""),
                     StringForm("'")

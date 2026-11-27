@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.go
 
+import de.seuhd.codeslop.cli.lang.Blocks
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
@@ -20,6 +21,17 @@ internal object GoFunctions {
         val body: IntRange
     )
 
+    /** Whether the file has a build tag that exempts it from [rule], such as a probe or an end-to-end test. */
+    fun tagged(
+        file: SourceFile,
+        context: ScanContext,
+        rule: String
+    ): Boolean {
+        val tags = context.ruleConfig(rule).strings("go-build-tags") ?: listOf("e2e", "integration", "probe", "smoke")
+        val buildLine = file.lines.firstOrNull { it.startsWith("//go:build") }.orEmpty()
+        return tags.any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(buildLine) }
+    }
+
     fun tests(file: SourceFile): List<Function> =
         test
             .findAll(file.code)
@@ -27,21 +39,6 @@ internal object GoFunctions {
                 val open = it.range.last
                 Function(it.groupValues[1], it.groupValues[2], it.range.first, open..maxOf(open, file.closing(open)))
             }.toList()
-
-    /** Whether the offset lies in the body of a `for` loop. */
-    fun inLoop(
-        file: SourceFile,
-        offset: Int
-    ): Boolean {
-        val stack = ArrayDeque<Int>()
-        for (i in 0 until offset) {
-            when (file.code[i]) {
-                '{' -> stack.addLast(i)
-                '}' -> stack.removeLastOrNull()
-            }
-        }
-        return stack.any { file.codeLines[file.lineOf(it) - 1].trimStart().startsWith("for") }
-    }
 }
 
 /** N2: go test does not run a function whose name or signature does not match. */
@@ -71,7 +68,7 @@ class GoTestSignature : Detector {
 class GoSkipWithoutReason :
     PatternDetector("N5", PROFILE, """\bt\.Skip(?:Now)?\(\s*\)""", "A skip without a reason. Pass the reason.")
 
-/** T3c: an `if` whose body only logs, and a test that logs and never fails. */
+/** T3c: an `if` whose body only logs, and a test that logs and never fails. Probes under a build tag are exempt. */
 class GoLogInsteadOfFailure : Detector {
     override val rule = "T3c"
     override val profile = PROFILE
@@ -83,7 +80,7 @@ class GoLogInsteadOfFailure : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> = logOnlyIfs(file) + logOnlyTests(file)
+    ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else logOnlyIfs(file) + logOnlyTests(file)
 
     private fun logOnlyIfs(file: SourceFile): List<Hit> =
         Regex("""\bif\b[^{\n]*\{""")
@@ -127,12 +124,10 @@ class GoSleep : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Hit> {
-        val tags = context.ruleConfig(rule).strings("go-build-tags") ?: listOf("e2e", "integration", "probe", "smoke")
-        val buildLine = file.lines.firstOrNull { it.startsWith("//go:build") }.orEmpty()
-        if (tags.any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(buildLine) }) return emptyList()
+        if (GoFunctions.tagged(file, context, rule)) return emptyList()
         return Regex("""\btime\.Sleep\(""")
             .findAll(file.code)
-            .filter { !GoFunctions.inLoop(file, it.range.first) }
+            .filter { !Blocks.inLoop(file, it.range.first) }
             .map { Hit(file.lineOf(it.range.first), MESSAGE) }
             .toList()
     }
@@ -142,15 +137,40 @@ class GoSleep : Detector {
     }
 }
 
-/** T1b: the test sets a timing value of the code under test. */
+/** T1b: the test sets a timing value of the code under test, but not a variable of its own. */
 class GoTimingField :
     PatternDetector(
         "T1b",
         PROFILE,
-        """^\s*[\w.]*(?:Timeout|Wait)\w*\s*=[^=]""",
+        """^[ \t]*(?:[\w.]*\.http\.Timeout|(?:\w+\.)*[a-z]\w*(?:Timeout|Wait)\w*)[ \t]*=[^=]""",
         "The test sets a timing value of the code under test, so deleting it from the production code goes " +
             "unnoticed. Test the default, or inject a clock."
-    )
+    ) {
+    override fun accept(
+        file: SourceFile,
+        match: MatchResult
+    ): Boolean {
+        val name = match.value.substringBefore('=').trim()
+        val declared =
+            '.' !in name &&
+                (
+                    Regex(
+                        """\b(?:var|const)\s+${Regex.escape(name)}\b|\b${Regex.escape(name)}\s*:="""
+                    ).containsMatchIn(file.code) ||
+                        inDeclarationBlock(file, match.range.first)
+                )
+        return !declared
+    }
+
+    private fun inDeclarationBlock(
+        file: SourceFile,
+        offset: Int
+    ): Boolean {
+        val open = file.code.lastIndexOf('(', offset)
+        val head = if (open < 0) "" else file.codeLines[file.lineOf(open) - 1].trim()
+        return (head.startsWith("var") || head.startsWith("const")) && file.closing(open) > offset
+    }
+}
 
 /** I1c: a sentinel error compared by its text. */
 class GoSentinelText :

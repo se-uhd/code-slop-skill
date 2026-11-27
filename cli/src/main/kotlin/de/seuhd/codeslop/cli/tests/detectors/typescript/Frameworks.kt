@@ -176,8 +176,9 @@ class NodeSleep :
     PatternDetector(
         "I5",
         NODE,
-        """\bsetTimeout\s*\(""",
-        "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers."
+        """\bsetTimeout\s*\((?![^(),]*\)|[^()]*,\s*0\s*\))""",
+        "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers.",
+        inLoops = false
     )
 
 class NodeClock :
@@ -202,7 +203,7 @@ class NodeFileWrite :
     PatternDetector(
         "T7",
         NODE,
-        """\bwriteFileSync\s*\(|\bwriteFile\s*\(""",
+        """\bwrite(?:FileSync|File)\s*\([^\n]*(?i:golden|snapshot|expected|fixture)""",
         "The test writes a file. Check that it never rewrites its own golden file.",
         Severity.CANDIDATE
     )

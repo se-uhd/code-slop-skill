@@ -26,6 +26,7 @@ good = '''
 @test "deploy refuses an unsigned tag" {
     run deploy v1.0.0
     [ "$status" -eq 1 ]
+    [[ $output != *"E: "* && $output != *"W: "* ]]
     grep -q refused <<<"$output"
 }
 '''

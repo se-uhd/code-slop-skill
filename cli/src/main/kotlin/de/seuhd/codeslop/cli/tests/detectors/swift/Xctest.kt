@@ -12,7 +12,8 @@ class XctestSleep :
         "I5",
         PROFILE,
         """(?<![\w.])(?:sleep|usleep)\s*\(|\bThread\.sleep\b|\bTask\.sleep\b""",
-        "A fixed sleep makes the test slow and flaky. Wait for an expectation instead."
+        "A fixed sleep makes the test slow and flaky. Wait for an expectation instead.",
+        inLoops = false
     )
 
 class XctestTrivialAssertion :

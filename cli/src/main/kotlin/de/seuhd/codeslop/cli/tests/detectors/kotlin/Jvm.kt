@@ -15,7 +15,8 @@ class JvmSleep :
         "I5",
         PROFILE,
         """\b(?:Thread\.sleep|(?:TimeUnit\.)?(?:NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS|MINUTES)\.sleep)\s*\(""",
-        "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock."
+        "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock.",
+        inLoops = false
     )
 
 /** I3: reflection into the internals of the code under test. */
@@ -78,7 +79,8 @@ class JvmFileWrite :
     PatternDetector(
         "T7",
         PROFILE,
-        """\b(?:writeText|Files\.write(?:String)?)\s*\(""",
+        """(?i)\b(?:golden|snapshot|expected|fixture)\w*\b.*\b(?:writeText|Files\.write(?:String)?)\s*\(|""" +
+            """\b(?:writeText|Files\.write(?:String)?)\s*\(.*\b(?:golden|snapshot|expected|fixture)""",
         "The test writes a file. Check that it never rewrites its own golden file.",
         Severity.CANDIDATE
     )

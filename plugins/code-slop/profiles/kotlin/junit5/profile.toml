@@ -16,9 +16,16 @@ fun `adds the price`() = assertThat(cart.total()).isEqualTo(300)
 '''
 good = '''
 @Test
-fun `adds the price`() {
+fun `adds the user's price`() {
     assertThat(cart.total()).isEqualTo(300)
 }
+
+@Test
+fun `runs a coroutine`() = runTest {
+    assertThat(cart.total()).isEqualTo(300)
+}
+
+private fun total(): Int = 300
 '''
 
 [[rule]]

@@ -68,11 +68,12 @@ class BatsCheckBeforeAnd : Detector {
                 .dropLast(1)
                 .filter { line ->
                     val code = file.codeLines[line - 1]
-                    check.containsMatchIn(code) && "&&" in code
+                    check.containsMatchIn(code) && "&&" in code.replace(CONDITIONAL, "")
                 }.map { Hit(it, MESSAGE) }
         }
 
     private companion object {
+        val CONDITIONAL = Regex("""\[\[.*?]]""")
         const val MESSAGE =
             "bats ignores the status of a check before && unless it ends the test, so this check never fails. " +
                 "Split it into its own line."
@@ -115,7 +116,8 @@ class BatsSleep :
         "I5",
         PROFILE,
         """^\s*sleep\s+[\d.]""",
-        "A fixed sleep makes the test slow and flaky. Wait for the condition in a loop with a deadline."
+        "A fixed sleep makes the test slow and flaky. Wait for the condition in a loop with a deadline.",
+        inLoops = false
     )
 
 class BatsClock :

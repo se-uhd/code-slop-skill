@@ -82,7 +82,12 @@ func TestPoll(t *testing.T) {
 good = '''
 func TestPoll(t *testing.T) {
 	p := newPoller(withClock(fakeClock))
+	cfg.SearchTimeout = time.Minute
 }
+
+var (
+	replyWait = 90 * time.Second
+)
 '''
 
 [[rule]]

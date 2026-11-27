@@ -37,7 +37,9 @@ data class StringForm(
     val open: String,
     val close: String = open,
     val escapes: Boolean = true,
-    val multiLine: Boolean = false
+    val multiLine: Boolean = false,
+    /** Whether the form is a string literal. A quoted identifier, such as a name in backticks, is none. */
+    val literal: Boolean = true
 )
 
 /** The registry of the language adapters. */

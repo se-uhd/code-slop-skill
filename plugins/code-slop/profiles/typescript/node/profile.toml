@@ -7,6 +7,11 @@ await new Promise((resolve) => setTimeout(resolve, 500))
 '''
 good = '''
 await events.once(server, 'listening')
+for (let tries = 0; !ready(); tries++) {
+  await new Promise((resolve) => setTimeout(resolve, 10))
+}
+await new Promise((resolve) => setTimeout(resolve, 0))
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve))
 '''
 
 [[rule]]
@@ -34,6 +39,7 @@ writeFileSync(golden, render(order))
 '''
 good = '''
 assert.equal(render(order), readFileSync(golden, 'utf8'))
+writeFileSync(join(tmp, 'order.txt'), render(order))
 '''
 
 [[not-applicable]]

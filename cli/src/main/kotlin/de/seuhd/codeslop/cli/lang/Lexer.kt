@@ -35,9 +35,10 @@ private abstract class BaseLexer(
 
     fun string(
         start: Int,
-        end: Int
+        end: Int,
+        literal: Boolean = true
     ) {
-        strings += Span(start, end)
+        if (literal) strings += Span(start, end)
         blank(start until end)
     }
 
@@ -66,7 +67,7 @@ private abstract class BaseLexer(
     fun quoted(form: StringForm) {
         val contentStart = pos + form.open.length
         val end = closingQuote(contentStart, form)
-        string(contentStart, end)
+        string(contentStart, end, form.literal)
         pos = minOf(end + form.close.length, text.length)
     }
 

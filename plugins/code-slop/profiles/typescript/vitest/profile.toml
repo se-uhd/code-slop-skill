@@ -37,6 +37,7 @@ expect(() => order(-1)).toThrow()
 '''
 good = '''
 expect(() => order(-1)).toThrow(InvalidQuantityError)
+expect(() => order(1)).not.toThrow()
 '''
 
 [[rule]]

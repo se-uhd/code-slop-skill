@@ -33,7 +33,7 @@ abstract class ThrowWithoutType(
 ) : PatternDetector(
         "N9",
         profile,
-        """\.(?:toThrow|toThrowError)\(\s*\)""",
+        """(?<!\.not)\.(?:toThrow|toThrowError)\(\s*\)""",
         "The test passes for any error. Pass the expected error class or message."
     )
 
