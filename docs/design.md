@@ -282,12 +282,16 @@ tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bat
 
 | Field | Claude Code | Codex | pi (through its extension) |
 | --- | --- | --- | --- |
-| `hook_event_name` | `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `Stop` | `UserPromptSubmit`, `PostToolUse`, `Stop` | `UserPromptSubmit`, `PostToolUse`, `Stop` |
-| `tool_name` | `Bash`, `Edit`, `Write`, `MultiEdit` | `Bash`, `apply_patch` | `bash`, `edit`, `write` |
+| `hook_event_name` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `SubagentStop`, `Stop` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SubagentStop`, `Stop` | `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` |
+| `tool_name` | `Bash`, `Edit`, `Write`, `MultiEdit`, `Agent`, `SendMessage`, `SubagentHandback` | `Bash`, `apply_patch`, `collaborationspawn_agent` | `bash`, `edit`, `write`, `Agent`, `steer_subagent` |
 | `tool_input.command` | the shell command | the command, or the patch of `apply_patch` | the shell command |
 | `tool_input.file_path` / `path` | `file_path` | (in the patch) | `path`, which may start with `@` |
+| `tool_use_id` | the tool call | the tool call | `toolCallId` of pi |
+| `agent_id` | the subagent that sends the event | the subagent | (none) |
+| `last_assistant_message` | of `Stop` | of `Stop` and `SubagentStop` | set by the extension from `message_end` |
 | `stop_hook_active` | true after a block of a Stop hook | the same | set by the extension |
 | `session_id` | the session | the session | set by the extension |
+| client | (neither `turn_id` nor `client`) | `turn_id` | `client` is `pi` |
 
 - A shell command with `git commit`, also after `cd <dir>` or with `git -C <dir>`, runs `check-commit` on `HEAD^!` and
   `scan-tests` on the test files of that commit when HEAD of that worktree moved since the session saw it last. The
@@ -318,8 +322,9 @@ tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bat
   turn blocks the end of the turn. The message says that the baseline only falls, how to restore it, and the escape
   hatch in the form of `[escape-hatch] after`.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
-  sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
-  in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration
+  turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3, and 0 reports
+  the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default `.githooks`,
+  and an empty string turns the note off). The hook reads the configuration
   that HEAD held at the start of the turn, so that a change takes effect in the turn after its commit, which a reviewer
   sees, and an agent cannot turn the Stop hook off, or break it, in the turn that it blocks. The Stop hook names a
   change of the file since then in its message.
@@ -342,3 +347,139 @@ it lets a turn end, so that a run that goes on without a prompt, such as after t
 another extension of pi continues it, continues the count. Each block either changes the errors or counts toward the
 limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
 `cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3.
+
+## Hooks of the texts
+
+The hooks check the texts that an agent writes with the deterministic writing rules, through the same checks as the
+build and with the same rules and exemptions. A heuristic finding never blocks and reaches the agent at most as a note,
+and the rules that need judgment stay in the review skills. The hooks refuse a text where it becomes visible to others
+and cannot be withdrawn, give feedback where the agent can still fix the text, and never block a reply to the user. A
+rule blocks a kind of text in a hook only when it had no false positive on texts of that kind in
+[measurements.md](measurements.md).
+
+Each part is off until the `code-slop.toml` of a repository switches it on. Nothing goes into the global settings of a
+user, and the hooks of the plugin do nothing in a project that does not switch a part on:
+
+| Part | Switch in `code-slop.toml` | Clients |
+| --- | --- | --- |
+| Feedback after an edit of a comment, a Markdown file, or a message | `[writing] kinds`, `[comments] languages` | all three |
+| A block at the end of a turn while an edited file has findings | `[hook] stop-texts = true` | all three |
+| The writing rules of commit text in `check-commit` | `commit` in `[writing] kinds` | all three, commit-msg |
+| A post, refused before the tool call | `[hook] posts = true`, MCP tools in `[[hook.post-tools]]` | all three |
+| A brief of a subagent, refused once before the tool call | `[session] briefs = true` | Claude Code, pi |
+| The report of a subagent, which it rewrites | `[session] reports = true` | Claude Code, Codex |
+| A note about the last reply at the next prompt | `[session] replies = true` | all three |
+
+Coffee Kitty switches on only the feedback after an edit and keeps its commit check, so no new part blocks a student
+(K1). [consumers.md](consumers.md#switch-on-the-hooks-of-the-texts) shows the configuration of each part.
+
+### Edits and commits
+
+- After an edit, the dispatcher runs `check-markdown`, `check-comments`, and the check of the messages on the edited
+  file, as before, and the writing rules of the kinds in `[writing] kinds` come with them.
+- At the end of a turn with `[hook] stop-texts`, the Stop hook also runs `check-markdown`, without `fix`, and
+  `check-comments` on the touched files of ADR 010, by the configuration of the start of the turn. Their violations
+  join the findings of the tests, and the Stop guard decides on all of them with one count and the one limit
+  `stop-blocks` (ADR 003). The protocol of `StopHook.tla`, which chooses the findings freely, stays the same.
+- `check-commit` applies the writing rules of commit text in the commit-msg hook of Git and after `git commit`. A commit
+  message has no place for an exemption comment, so a rule with a false positive on commit text is heuristic there.
+
+### Posts
+
+Before a tool call, the dispatcher of a repository with `[hook] posts` finds the texts that the call posts (`Posts`).
+It parses a shell command and never runs it:
+
+- `gh pr create|edit|comment|review` and `gh issue create|edit|comment`, with the title of `--title` or `-t` and the
+  body of `--body` or `-b`, or of the file of `--body-file` or `-F`, which the hook reads;
+- `git push` with `-o merge_request.title=...` or `-o merge_request.description=...`, also as `--push-option`;
+- `glab mr|issue create|update|note`, with `--title`, `--description`, and `--message`.
+
+`ShellLine` removes the quotes, keeps the escapes of double quotes and of ANSI-C quotes, and gives a command its
+standard input from a heredoc, a here-string, a redirection from a file, or a pipe. A command substitution of `cat`,
+`echo`, or `printf '%s'` gives what these commands print, so that `--body "$(cat <<'EOF' ... EOF)"` and
+`--body-file - <<'EOF'` give the body. Every other expansion stands as the word `X`. A command after `cd <dir>` reads
+its body file relative to that directory. An MCP tool posts the text of the input fields that `[[hook.post-tools]]`
+names, with `name`, a regular expression that matches the whole tool name in any case, and `fields` (default
+`["text"]`). Its registration needs a matcher for the tool as well.
+
+`TextGuard` decides on the texts of one call:
+
+- Without blocking findings, the call runs, with the other findings and the failures as `additionalContext`.
+- With blocking findings, the hook refuses the call with `permissionDecision: "deny"` and a `permissionDecisionReason`
+  that lists the findings and the exemption comment, and records the hash of the texts in the session record.
+- The identical texts again, or any texts after `stop-blocks` refusals since the last prompt: Claude Code gets
+  `"ask"` and shows the user its permission prompt. In `claude -p`, nobody can answer the prompt, so Claude Code
+  denies the call and gives the reason to the model. The pi extension asks with `ctx.ui.confirm`, and without a UI
+  lets the call run with the reason as a note. Codex 0.172 treats `"ask"` as a failed hook and runs the call without a
+  word, so Codex gets `additionalContext` with the findings instead.
+- The hooks of one call get the same decision by `tool_use_id`, because Claude Code runs one handler for each `if` that
+  matches the command.
+- An HTML comment `<!-- code-slop: allow <ID> <reason> -->` in a Markdown body exempts its line, or, on a line of its
+  own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
+  `ExemptionComment`).
+- A hook that times out lets the call run, which is the default of the three clients, and no registration sets
+  `onFailure`. The pi extension gives up after `CODE_SLOP_HOOK_TIMEOUT_MS` (120 s).
+
+`cli/src/test/tla/TextGuard.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3: the hook refuses at
+most `stop-blocks` times between two prompts of the user, never refuses a text that it refused before, and every
+attempt to send a text ends with the call running or the user deciding, whatever texts the agent sends.
+
+Claude Code registers `PreToolUse` with the matcher `Bash` and one handler for each of `"if": "Bash(gh pr *)"`,
+`Bash(gh issue *)`, `Bash(glab *)`, and `Bash(git push *)`, so that the hook starts only for these commands. Codex
+has no `if`, so its launcher runs for each shell command and exits without the JVM unless the command names `gh`,
+`glab`, or `git push`. `vendor --check` needs these registrations only with `[hook] posts = true`.
+
+### Briefs, reports, and replies
+
+`code-slop hook --session` runs the parts of `[session]` (`SessionHook`) and nothing else, so that it never repeats a
+check of the hooks of the repository. The plugin registers it for Claude Code in `plugins/code-slop/hooks/hooks.json`
+with `${CLAUDE_PLUGIN_ROOT}`. The launcher with `--session` takes the repository from `CLAUDE_PROJECT_DIR` or the
+working directory, and exits 0 without output and without the JVM unless a configuration file of the repository sets
+`briefs`, `reports`, or `replies` to true. The runner then finds the jar that `mise.toml` of that repository pins,
+through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed), so its template
+`codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when `[session]` switches a
+part on. The vendored pi extension runs the launcher with `--session` for these events.
+
+What the clients carry, from the events of `cli/src/test/resources/events/`, recorded on 2026-11-27:
+
+| Text | Claude Code 2.1.332 | Codex 0.172 | pi 1.6.1 with pi-subagents |
+| --- | --- | --- | --- |
+| Brief | `prompt` of `Agent`, `message` of `SendMessage` | encrypted in `message` of `collaborationspawn_agent` | `prompt` of `Agent`, `message` of `steer_subagent` |
+| Report | `message` of `SubagentHandback` | `last_assistant_message` of `SubagentStop` | not passed to the extension |
+| Reply | `last_assistant_message` of `Stop` | `last_assistant_message` of `Stop` | the last assistant message of `message_end` |
+
+- A brief, and the report of `SubagentHandback`, go through the `TextGuard` of the posts, but the identical text passes
+  the second time with a note instead of a question, because the user did not write it.
+- The report of `SubagentStop` goes to a Stop guard of its own for each subagent, with the state
+  `stop-<session>-<agent>`, the limit `stop-blocks`, and `stop_hook_active` of the event. Its block
+  `{"decision": "block", "reason": ...}` makes the subagent rewrite the report. The `SubagentStop` of Claude Code
+  carries no `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
+- At `Stop`, the hook records the deterministic findings in the reply in the session record and prints nothing, so a
+  reply never blocks. At the next `UserPromptSubmit`, it adds them once as `additionalContext`, written as facts, as
+  the documentation of Claude Code advises for additional context: "code-slop: The previous reply has 3 findings of the
+  writing rules of this repository:", followed by one line for each finding with its count. pi gets the same text as
+  a message of `before_agent_start`.
+
+The session record keeps for these parts the hashes of the refused texts (`refused`), the refusals of each kind since
+the last prompt (`refusals`), the decision of each call (`decisions`), and the findings in the last reply (`reply`).
+
+### Rules of each kind of text
+
+`TextRules` in `cli/.../hook/TextRules.kt` is the interface between the hooks and the writing rules: `check(root,
+config, kind, texts)` returns the blocking findings, the notes, and the failures for the texts of a `SessionText`
+kind. The writing rules implement it as a service of `java.util.ServiceLoader` in
+`META-INF/services/de.seuhd.codeslop.cli.hook.TextRules`, so that the hooks do not depend on their package, and
+`code-slop check-text --kind <kind> [<file>...]` runs the same implementation on the command line. Without a service,
+`TextRules.bundled` finds nothing, which is the state until the branch `writing-rules` is merged.
+
+| Kind of text | Kinds of the writing catalog | Avoided words | First person |
+| --- | --- | --- | --- |
+| comment, message | `comment`, `message`: the STE subset and the tropes of comments | yes | refused (W5) |
+| commit | `commit`: the commit format and the tropes of commits | yes | refused (W5) |
+| post: pull request, merge request, issue, comment, chat | `doc` and `pr`: the general subset and the tropes of pull requests | yes | allowed |
+| brief, report, reply | `doc`: the general subset | yes | allowed |
+
+`plugins/code-slop/hooks/texts.toml` lists for each kind the rules that refuse a text, from the measurement of
+[measurements.md](measurements.md#writing-rules-in-the-hooks). Every other deterministic finding is a note: the avoided
+words (W4) and the sentence case of headings (W11) in every kind, and the announcement of a pull request (W6) in a post,
+because the measurement found false positives of them. The findings in a reply are notes in any case.

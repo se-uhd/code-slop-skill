@@ -12,7 +12,8 @@ one command line runs the checks of commit messages, Markdown files, and comment
 - `code-slop-cli`, a self-contained jar that needs only a JDK:
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
   - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
-    agent edited have findings, at most three times after a prompt;
+    agent edited have findings, at most three times after a prompt. A repository can switch on the checks of the texts
+    that an agent posts, hands to a subagent, or replies ([docs/consumers.md](docs/consumers.md));
   - `check-commit`, `check-markdown`, and `check-comments` check commit messages, Markdown files, and comments;
   - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler;
   - `vendor` copies the skills and launchers into a repository that does not install the plugin.
@@ -90,7 +91,7 @@ gradle build
 ```
 
 `gradle build` compiles with warnings as errors, runs ktlint, detekt, the tests, the coverage gate, CPD, the test
-scanner over the own tests, the check of the catalog, and TLC on the model of the Stop hook. CI also runs PIT, the
+scanner over the own tests, the check of the catalog, and TLC on the models of the hooks. CI also runs PIT, the
 checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the conventions, and
 [docs/design.md](docs/design.md) the design.
 
