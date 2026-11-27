@@ -5,7 +5,7 @@ kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '^\s*(function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
-directives = ['^#\s?shellcheck ', '^#!']
+directives = ['^#\s?shellcheck ']
 
 [[rule]]
 id = "CM1"

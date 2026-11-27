@@ -5,7 +5,7 @@ kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '^\s*on\s+[A-Za-z_]'
-directives = ['^#!']
+directives = []
 
 [[rule]]
 id = "CM1"

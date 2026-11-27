@@ -70,6 +70,7 @@ the task `ruleIndexCheck` of Coffee Kitty.
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 
-The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`. Kotlin
-has the detekt rules of `code-slop-detekt` instead (ADR 006): a consumer loads the jar with `detektPlugins` and
-configures the rule set `code-slop-comments` in its `detekt.yml`. A comment that holds `code-slop: allow` passes both.
+The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
+the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A
+shebang is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): a
+consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`. A comment that holds `code-slop: allow` passes both.

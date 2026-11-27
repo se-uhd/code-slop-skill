@@ -140,6 +140,14 @@ class CommentCheckTest {
     }
 
     @Test
+    fun `a shebang is a directive only on the first line`() {
+        val script = "#!/usr/bin/env bash\nwork() {\n  #! A narrative comment.\n  true\n}\n"
+
+        assertThat(check(mapOf("bin/a.sh" to script), "[comments]\nlanguages = [\"shell\"]\n"))
+            .containsExactly("bin/a.sh:3 CM1")
+    }
+
+    @Test
     fun `the anchors of the headings follow the slugs of GitHub`() {
         val slugs =
             CommentRules.slugs(

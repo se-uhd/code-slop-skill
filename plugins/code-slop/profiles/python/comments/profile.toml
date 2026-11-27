@@ -3,7 +3,7 @@
 title = "Comments in Python"
 kind = "comments"
 doc-markers = []
-directives = ['^#\s?(noqa|type:|pragma|-\*- coding)', '^#!']
+directives = ['^#\s?(noqa|type:|pragma|-\*- coding)']
 
 [[rule]]
 id = "CM1"

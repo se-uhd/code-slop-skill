@@ -15,8 +15,9 @@ class CommentExtractor(
                 val line = file.lineOf(span.start)
                 val column = span.start - file.startOf(line)
                 val lines = text(raw, file)
+                val shebang = span.start == 0 && raw.startsWith("#!")
                 val directive =
-                    SCANNER_DIRECTIVE.containsMatchIn(raw) || syntax.directives.any { it.containsMatchIn(raw) }
+                    shebang || SCANNER_DIRECTIVE.containsMatchIn(raw) || syntax.directives.any { it.containsMatchIn(raw) }
                 CommentGroup(
                     line = line,
                     endLine = file.lineOf(maxOf(span.start, span.end - 1)),
@@ -115,7 +116,7 @@ class CommentExtractor(
                     CommentGroup.Kind.DOC
                 }
 
-                syntax.docHeader && file.lines.take(group.line - 1).all { it.isBlank() || it.startsWith("#!") } -> {
+                syntax.docHeader && header(file, group.line) -> {
                     CommentGroup.Kind.DOC
                 }
 
@@ -125,6 +126,15 @@ class CommentExtractor(
             }
         return group.copy(kind = kind)
     }
+
+    /** Whether only blank lines and a shebang on the first line come before [line]. */
+    private fun header(
+        file: SourceFile,
+        line: Int
+    ): Boolean =
+        file.lines.take(line - 1).withIndex().all { (index, text) ->
+            text.isBlank() || (index == 0 && text.startsWith("#!"))
+        }
 
     /** Whether a comment after [code] documents it, such as a comment after a field. */
     private fun documents(code: String): Boolean =
