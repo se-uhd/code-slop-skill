@@ -1,0 +1,45 @@
+# The references of the general rules. Each entry names the page that was fetched and read, the date, and a quote that
+# supports the rules that cite it. A source that could not be read stays out.
+
+[[reference]]
+id = "testsmells"
+citation = "Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of Technology."
+url = "https://testsmells.org/pages/testsmells.html"
+fetched = "2026-11-27"
+quotes = [
+  "Assertion Roulette: Occurs when a test method has multiple non-documented assertions.",
+  "Sensitive Equality: Occurs when the toString method is used within a test method.",
+  "Sleepy Test: Explicitly causing a thread to sleep can lead to unexpected results as the processing time for a task can differ on different devices.",
+]
+
+[[reference]]
+id = "fowler-mocks"
+citation = "Martin Fowler. Mocks Aren't Stubs. martinfowler.com, 2 January 2007."
+url = "https://martinfowler.com/articles/mocksArentStubs.html"
+fetched = "2026-11-27"
+quotes = [
+  "Mocks use behavior verification, where we instead check to see if the order made the correct calls on the warehouse.",
+  "Mockist tests are thus more coupled to the implementation of a method.",
+]
+
+[[reference]]
+id = "swe-google-unit-testing"
+citation = "Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom Manshreck."
+url = "https://abseil.io/resources/swe-book/html/ch12.html"
+fetched = "2026-11-27"
+quotes = [
+  "write tests that invoke the system being tested in the same way its users would",
+  "With state testing, you observe the system itself to see what it looks like after invoking with it.",
+  "Don't Put Logic in Tests",
+  "in test code, stick to straight-line code over clever logic",
+]
+
+[[reference]]
+id = "swe-google-test-doubles"
+citation = "Andrew Trenk and Dillon Bly. Test Doubles. Chapter 13 of Software Engineering at Google, edited by Tom Manshreck."
+url = "https://abseil.io/resources/swe-book/html/ch13.html"
+fetched = "2026-11-27"
+quotes = [
+  "In many cases, test doubles are not suitable and engineers should prefer to use real implementations instead.",
+  "A fake is preferred over other test double techniques because it behaves similarly to the real implementation",
+]

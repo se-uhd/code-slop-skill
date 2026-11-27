@@ -4,3 +4,107 @@ markers = ['@jest/globals', '\bjest\.']
 [[build]]
 file = "package.json"
 contains = '"jest"'
+
+[[rule]]
+id = "N6"
+bad = '''
+it.only('adds the prices', () => {
+  expect(total([1, 2])).toBe(3)
+})
+'''
+good = '''
+it('adds the prices', () => {
+  expect(total([1, 2])).toBe(3)
+})
+'''
+
+[[rule]]
+id = "N5"
+bad = '''
+it.skip('adds the prices', () => {})
+xit('rounds the total', () => {})
+'''
+good = '''
+it('adds the prices', () => {
+  expect(total([1, 2])).toBe(3)
+})
+'''
+
+[[rule]]
+id = "N9"
+bad = '''
+expect(() => order(-1)).toThrow()
+'''
+good = '''
+expect(() => order(-1)).toThrow(InvalidQuantityError)
+'''
+
+[[rule]]
+id = "N4"
+bad = '''
+expect(total([1, 2]))
+'''
+good = '''
+expect(total([1, 2])).toBe(3)
+'''
+
+[[rule]]
+id = "N3"
+bad = '''
+it('loads the order', () => {
+  expect(load(7)).resolves.toEqual(order)
+})
+'''
+good = '''
+it('loads the order', async () => {
+  await expect(load(7)).resolves.toEqual(order)
+})
+'''
+
+[[rule]]
+id = "I9"
+bad = '''
+expect(render(page)).toMatchSnapshot()
+'''
+good = '''
+expect(render(page).title).toBe('Orders')
+'''
+
+[[rule]]
+id = "I2"
+bad = '''
+expect(save).toHaveBeenCalledTimes(2)
+'''
+good = '''
+expect(store.orders()).toEqual([order])
+'''
+
+[[rule]]
+id = "T3"
+bad = '''
+expect(true).toBe(true)
+expect(total).toEqual(total)
+'''
+good = '''
+expect(total([1, 2])).toBe(3)
+'''
+
+[[rule]]
+id = "N11"
+bad = '''
+expect(order.id).toBeDefined()
+'''
+good = '''
+expect(order.id).toBe(7)
+'''
+
+[[rule]]
+id = "F6"
+bad = '''
+jest.retryTimes(3)
+'''
+good = '''
+it('sends the mail', async () => {
+  await expect(send(mail)).resolves.toBe(true)
+})
+'''

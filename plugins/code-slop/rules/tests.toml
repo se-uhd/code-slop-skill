@@ -1,332 +1,635 @@
-# The general catalog of test smells. docs/catalog/tests.md is generated from this file and the profiles.
+# The general catalog of test smells: tests that cannot fail when the behavior breaks, tests that fail when only the
+# implementation changes, tests that never run, and flaky tests. A rule names no language, framework, or tool. The
+# profiles under profiles/ show each rule in a framework, and docs/catalog/tests.md is generated from both.
+#
+# detection: "deterministic" (the scanner decides), "heuristic" (the scanner reports candidates for a review, or counts
+# them against the baseline when ratchet is true), or "judgment" (only a review finds the cases).
+# Every rule accepts the escape hatch "code-slop: allow <ID> <reason>" in a comment; escape names a stricter one.
+
+[[group]]
+id = "T"
+title = "Tests that cannot fail"
+
+[[group]]
+id = "N"
+title = "Tests that never run or pass vacuously"
+
+[[group]]
+id = "I"
+title = "Tests coupled to implementation details"
+
+[[group]]
+id = "F"
+title = "Flaky tests"
+
+[[group]]
+id = "D"
+title = "Design of tests"
+
+[[group]]
+id = "A"
+title = "Changes that weaken tests"
+
+[[group]]
+id = "G"
+title = "Gaps"
+
+[[group]]
+id = "P"
+title = "Patterns behind custom annotations"
 
 [[rule]]
 id = "T1"
 title = "The assertion checks only what the test set up"
 detection = "judgment"
+principle = '''An assertion checks a value that the test itself stubbed or constructed, and the code under test is not on the path from that value to the assertion.'''
+rationale = '''Deleting the production code that the test names leaves the test green, because the value never passed through it.'''
+fix = '''Trace the asserted value back to its source. Assert a value that only the code under test can produce, or delete the test.'''
+references = ["swe-google-test-doubles"]
 
 [[rule]]
 id = "T1b"
 title = "The test sets a configuration value of the unit under test"
 detection = "deterministic"
+principle = '''The test assigns a timeout, a wait, or another setting of the unit under test, so the test never exercises the value that production uses.'''
+rationale = '''Deleting the setting from the production code goes unnoticed. A review of a repository found two such tests among three hits, and no false positive.'''
+fix = '''Test the default of the production code, or inject a clock or a configuration through the public interface and assert the behavior that depends on it.'''
+references = ["swe-google-unit-testing"]
 
 [[rule]]
 id = "T2"
 title = "The expected value comes from the code under test"
 detection = "judgment"
+principle = '''The test computes its expected value with the code under test, or with a copy of its logic.'''
+rationale = '''A bug in the logic appears on both sides of the comparison, so the test passes.'''
+fix = '''Write the expected value as a literal that a person derived from the requirement.'''
+references = ["swe-google-unit-testing"]
 
 [[rule]]
 id = "T2b"
 title = "The test takes a boundary value from the constant of the production check"
 detection = "deterministic"
+principle = '''The test builds its boundary values from the same constant that the production check uses, such as the maximum length plus one.'''
+rationale = '''A wrong constant moves the check and the test together. A review changed three such constants, and every test still passed. Mutation testing cannot see the case when the constant is inlined or an argument of an annotation.'''
+fix = '''Write the boundary as a literal in the test. Accept the reference only where the test checks that the constant is the single source, such as a test that a published definition shows it.'''
+references = ["swe-google-unit-testing"]
 
 [[rule]]
 id = "T3"
 title = "The test cannot fail"
 detection = "deterministic"
+principle = '''The test has no assertion, an assertion that the types already guarantee, an assertion of a literal or of a value against itself, or an assertion in a loop over a collection that can be empty.'''
+rationale = '''Such a test passes whatever the code does, and it counts toward the coverage as if it checked something.'''
+fix = '''Assert the result of the code under test against an independent value. Before a loop with assertions, assert that the collection is not empty.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "T3b"
 title = "The test ignores the status of the request that loads its input"
 detection = "judgment"
+principle = '''A test loads its input with a request and does not check its status. An error yields an empty document, and every assertion over it holds.'''
+rationale = '''A review found two tests of an API definition that passed for a missing definition.'''
+fix = '''Assert the status of every request whose response the test reads, in the helper that loads it.'''
+references = []
 
 [[rule]]
 id = "T3c"
 title = "The test logs instead of failing"
 detection = "deterministic"
+principle = '''A test, or a branch of a test, only writes a log line where it should fail.'''
+rationale = '''A review deleted the code that such a test names, and the package still passed.'''
+fix = '''Turn the log line into a failure, or delete the test when it is a probe that documents behavior.'''
+references = []
 
 [[rule]]
 id = "T3d"
 title = "An assertion guarded by a condition on the result"
 detection = "heuristic"
+principle = '''An assertion sits inside a condition on a value of the code under test, so it runs only in the good case.'''
+rationale = '''In the bad case the condition is false, and the test passes without checking anything.'''
+fix = '''Assert the condition itself first, then assert the value.'''
+references = []
 
 [[rule]]
 id = "T4"
 title = "A change detector"
 detection = "judgment"
+principle = '''The test asserts that a constant equals the same literal, without any behavior that uses the constant.'''
+rationale = '''The test fails on every intended change and on no bug.'''
+fix = '''Test the behavior that depends on the constant, or delete the test.'''
+references = []
 
 [[rule]]
 id = "T5"
 title = "The test verifies an interaction that the test itself performed"
 detection = "judgment"
+principle = '''The test checks that a double was called, where the test made the call or only the double was called.'''
+rationale = '''The verification holds whatever the code under test does.'''
+fix = '''Verify an interaction that only the code under test performs, or assert the outcome.'''
+references = ["fowler-mocks"]
 
 [[rule]]
 id = "T6"
 title = "The test replaces the behavior that it claims to test"
 detection = "judgment"
+principle = '''The test mocks or spies on the unit under test and stubs the behavior that its name claims to test.'''
+rationale = '''The test checks the stub, not the unit.'''
+fix = '''Test the real unit, and replace only its collaborators.'''
+references = ["swe-google-test-doubles"]
 
 [[rule]]
 id = "T6b"
 title = "The harness drives a copy of the production sequence"
 detection = "judgment"
+principle = '''The harness copies a loop or a sequence of the production code and drives the copy.'''
+rationale = '''Deleting a step from the production code passes, because the test runs its own copy.'''
+fix = '''Drive the production code through its public interface. Mutation testing confirms the gap.'''
+references = []
 
 [[rule]]
 id = "T6c"
 title = "The tests exercise a copy of a production function"
 detection = "deterministic"
+principle = '''The tests run a copy of a production function written in the language of the tests, because the production function is hard to run in a test.'''
+rationale = '''A change to the real function passes. A review found such a copy of a helper of another language.'''
+fix = '''Name the production function in a comment "code-slop: follows <path>#<function>" with the hash of its source. The scan then fails when the function changes, until someone reviews the copy and records the new hash.'''
+references = []
 
 [[rule]]
 id = "T7"
 title = "The test rewrites its own expected output"
 detection = "heuristic"
+principle = '''The test writes its golden file or snapshot when the output differs, instead of failing.'''
+rationale = '''Every change of the output passes.'''
+fix = '''Write the expected output only through an explicit command that a person runs, and fail the test on a difference.'''
+references = []
 
 [[rule]]
 id = "T8"
 title = "A race keeps the guard under test from running"
 detection = "judgment"
+principle = '''The test changes the state before the code reaches the guard that the test claims to check.'''
+rationale = '''Deleting the guard passed 30 of 30 runs in a review.'''
+fix = '''Wait for an observable event, such as the first request, before the test changes the state.'''
+references = []
 
 [[rule]]
 id = "T9"
 title = "A test double discards the data that a rule needs"
 detection = "heuristic"
+principle = '''A double drops the arguments that a rule is about, such as the fields of a log call.'''
+rationale = '''A rule such as "never log the raw reply" cannot be tested through such a double.'''
+fix = '''Use a double that records every argument, and assert on the recorded data.'''
+references = []
 
 [[rule]]
 id = "T10"
 title = "A fixture cannot produce the failing case"
 detection = "judgment"
+principle = '''A fixture or a scripted client cannot produce the case that the check guards against, such as a client that never sends a request twice.'''
+rationale = '''The check for exactly-once delivery cannot fail when nothing is ever sent twice.'''
+fix = '''Extend the fixture so that it produces the failing case, and assert that the check catches it.'''
+references = []
 
 [[rule]]
 id = "T11"
 title = "A check whose status the runner ignores"
 detection = "deterministic"
+principle = '''A check is part of a command list whose status the runner ignores, such as a check before a logical and that is not the last command of the test.'''
+rationale = '''The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.'''
+fix = '''Put the check on a line of its own.'''
+references = []
 
 [[rule]]
 id = "T12"
 title = "An assertion inside a double whose error the production code catches"
 detection = "heuristic"
+principle = '''A double asserts its arguments, and the production code catches the failure of the assertion.'''
+rationale = '''The failed assertion never reaches the runner.'''
+fix = '''Record the arguments in the double and assert them after the call, in the test.'''
+references = []
 
 [[rule]]
 id = "G1"
 title = "A derivation that stored data depends on has no golden test"
 detection = "judgment"
+principle = '''A derivation that persisted data depends on, such as a stable identifier or a hash, has no test with a fixed expected value.'''
+rationale = '''Changing the derivation passes every test while the stored data breaks.'''
+fix = '''Add a test that pins the derived value for a fixed input.'''
+references = []
 
 [[rule]]
 id = "I1"
 title = "The test spells out a text that the production code spells out as well"
 detection = "heuristic"
 ratchet = true
+principle = '''An assertion compares a text of several words that the production code also spells out, such as an error message.'''
+rationale = '''The two copies drift apart. A wording change fails the test, and a contract text has no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
+fix = '''Take the text from the constant or catalog that production uses, or assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose and names the document in the escape hatch.'''
+escape = '''code-slop: allow I1 <the document that defines the text>'''
+references = ["swe-google-unit-testing"]
 
 [[rule]]
 id = "I1b"
 title = "The test compares incidental prose"
 detection = "heuristic"
+principle = '''An assertion compares a sentence that no document defines.'''
+rationale = '''A rewording breaks the test while the behavior stays the same.'''
+fix = '''Assert the part that the behavior defines, such as a value or an identifier, and leave the wording to a review.'''
+references = []
 
 [[rule]]
 id = "I1c"
 title = "The test compares an error by its text instead of its identity"
 detection = "deterministic"
+principle = '''The test compares a sentinel error by its message while callers compare its identity.'''
+rationale = '''Wrapping the error so that its identity is lost keeps the message, and the test passes.'''
+fix = '''Compare the identity of the error.'''
+references = []
 
 [[rule]]
 id = "I2"
 title = "The test checks calls, call counts, or call order where the outcome is observable"
 detection = "deterministic"
+principle = '''The test verifies the number or the order of calls on a double while the outcome is observable.'''
+rationale = '''A refactoring that keeps the behavior, such as a batched call, fails the test.'''
+fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and say so in the escape hatch.'''
+references = ["fowler-mocks", "swe-google-test-doubles"]
 
 [[rule]]
 id = "I3"
 title = "The test reaches into internals"
 detection = "deterministic"
+principle = '''The test reads or writes internals through reflection, widened visibility, or hooks that exist only for tests.'''
+rationale = '''A refactoring of the internals fails the test while the behavior stays the same.'''
+fix = '''Test through the public interface.'''
+references = ["swe-google-unit-testing"]
 
 [[rule]]
 id = "I4"
 title = "The test checks the structure of an output that is no contract"
 detection = "judgment"
+principle = '''The test checks the order of fields, the text of a query, the format of a log line, style classes, or the number of queries, where no contract defines them.'''
+rationale = '''A change of the format fails the test while the behavior stays the same.'''
+fix = '''Parse the output and assert its content, and select elements by their role or label.'''
+references = []
 
 [[rule]]
 id = "I4b"
 title = "The test decides on a log level by searching the console text"
 detection = "deterministic"
+principle = '''The test reads the console output and searches it for a level or a message.'''
+rationale = '''The test breaks when another line contains the word, or when the log pattern changes.'''
+fix = '''Capture the log events in memory and assert their level and fields.'''
+references = []
 
 [[rule]]
 id = "I4c"
 title = "The test checks an internal identifier of a generated artifact"
 detection = "judgment"
+principle = '''An assertion names an identifier of a generated artifact that never shows in the rendered output.'''
+rationale = '''Renaming the identifier keeps the output and fails the test.'''
+fix = '''Assert what the rendered output shows.'''
+references = []
 
 [[rule]]
 id = "I5"
 title = "The test waits a fixed time"
 detection = "deterministic"
+principle = '''The test sleeps for a fixed time instead of waiting for an event or controlling the clock.'''
+rationale = '''The test is slow when the time is long and flaky when it is short.'''
+fix = '''Wait for the event with a deadline, or inject a clock that the test advances.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "I6"
 title = "The test searches the source text where it could test the behavior"
 detection = "deterministic"
+principle = '''The test reads the production source text and searches it for a string.'''
+rationale = '''A refactoring that keeps the behavior fails the test. Deliberate rule checks over the source, such as architecture tests, are no case of this rule.'''
+fix = '''Test the behavior, or turn the search into a declared rule check with its own decision record.'''
+references = ["swe-google-unit-testing"]
 
 [[rule]]
 id = "I7"
 title = "Sensitive equality"
 detection = "judgment"
+principle = '''The test compares the string form of an object.'''
+rationale = '''A change of the string form fails the test while the values stay the same.'''
+fix = '''Compare the values.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "I8"
 title = "An assertion on log output that is no requirement"
 detection = "judgment"
+principle = '''The test asserts a log line that no requirement asks for.'''
+rationale = '''A change of the logging fails the test while the behavior stays the same. An audit log is a requirement and no case of this rule.'''
+fix = '''Assert the behavior, and leave the log to a review.'''
+references = []
 
 [[rule]]
 id = "I9"
 title = "A large snapshot that nobody reads"
 detection = "heuristic"
+principle = '''The test compares a large snapshot, such as a whole page.'''
+rationale = '''Reviewers accept every change of the snapshot, so it checks nothing and fails on every change.'''
+fix = '''Assert the parts that the behavior defines.'''
+references = []
 
 [[rule]]
 id = "I10"
 title = "A double where a real value or a fake fits"
 detection = "judgment"
+principle = '''The test mocks a value type, or a type that the project does not own, where a real value, a fake, or a container would test the real contract.'''
+rationale = '''The double encodes an assumption about the contract that nobody checks.'''
+fix = '''Use the real value, a fake that the project maintains, or the real dependency in a container.'''
+references = ["swe-google-test-doubles"]
 
 [[rule]]
 id = "I11"
 title = "Production code that exists only for tests"
 detection = "judgment"
+principle = '''The production code has a flag, a hook, or a member that only the tests use.'''
+rationale = '''The tests check a path that production never takes.'''
+fix = '''Inject the dependency through the public interface instead.'''
+references = []
 
 [[rule]]
 id = "I12"
 title = "A double that reads arguments by position"
 detection = "heuristic"
+principle = '''A fake reads the arguments of a command by their position.'''
+rationale = '''Reordering the flags fails many tests while the behavior stays the same.'''
+fix = '''Parse the arguments by name in a shared fake.'''
+references = []
 
 [[rule]]
 id = "I13"
 title = "Nothing changed, proven only by the absence of a log line"
-detection = "judgment"
+detection = "heuristic"
+principle = '''The test proves that nothing changed by the absence of a word in the log.'''
+rationale = '''A rewording of the log passes the test while the state changes.'''
+fix = '''Assert the state.'''
+references = []
 
 [[rule]]
 id = "N1"
 title = "The runner skips a test because of its form"
 detection = "deterministic"
+principle = '''The runner does not run a test whose form it rejects, such as a test function that returns a value, and it does not fail the build.'''
+rationale = '''The test looks complete and never runs.'''
+fix = '''Give the test the form that the runner requires.'''
+references = []
 
 [[rule]]
 id = "N2"
 title = "The runner does not discover the test"
 detection = "deterministic"
+principle = '''The name, the signature, or the location of the test does not match the pattern of the runner.'''
+rationale = '''The test never runs, and nothing reports it.'''
+fix = '''Rename or move the test so that the runner finds it.'''
+references = []
 
 [[rule]]
 id = "N3"
 title = "An asynchronous assertion that nobody awaits"
 detection = "deterministic"
+principle = '''An asynchronous assertion returns a promise or a future that the test neither awaits nor returns.'''
+rationale = '''The test ends before the assertion fails.'''
+fix = '''Await the assertion.'''
+references = []
 
 [[rule]]
 id = "N4"
 title = "An assertion without a check"
 detection = "deterministic"
+principle = '''The test builds an assertion and never calls the check that ends it.'''
+rationale = '''The builder alone checks nothing.'''
+fix = '''Add the check, such as an equality.'''
+references = []
 
 [[rule]]
 id = "N5"
 title = "A test that skips itself without a reason"
 detection = "deterministic"
+principle = '''The test is disabled or skips itself without a reason, or under a condition that always holds in the pipeline, such as a missing container runtime.'''
+rationale = '''The test turns into a silent gap.'''
+fix = '''Fix the test or delete it. A justified skip names its reason and an issue.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "N6"
 title = "A focused test that turns off the others"
 detection = "deterministic"
+principle = '''A test is marked to run alone.'''
+rationale = '''Every other test of the file or the run stops running.'''
+fix = '''Remove the mark before the commit, and let the pipeline refuse it.'''
+references = []
 
 [[rule]]
 id = "N7"
 title = "An assertion in a callback that never runs"
 detection = "judgment"
+principle = '''An assertion sits in a callback that may never run, such as the answer of a double, a loop over an empty list, or a listener that never fires.'''
+rationale = '''The test passes when the callback does not run.'''
+fix = '''Record the value in the callback and assert it after the call, or assert that the callback ran.'''
+references = []
 
 [[rule]]
 id = "N8"
 title = "A swallowed failure"
 detection = "deterministic"
+principle = '''The test catches every error around the code under test, which also catches the failure of an assertion.'''
+rationale = '''A failed assertion inside the block passes.'''
+fix = '''Catch only the error that the code throws, or use the assertion for an expected error.'''
+references = []
 
 [[rule]]
 id = "N9"
 title = "An expected failure that is too broad"
 detection = "deterministic"
+principle = '''The test expects any error, or the most general error type.'''
+rationale = '''The test passes for the wrong failure, such as a missing dependency.'''
+fix = '''Expect the exact error type, and assert its message or code where it is a contract.'''
+references = []
 
 [[rule]]
 id = "N10"
 title = "An expected failure around several statements"
 detection = "judgment"
+principle = '''The block that expects a failure holds several statements, and an earlier one can throw the expected error.'''
+rationale = '''The test passes although the statement that it names never failed.'''
+fix = '''Move the setup out of the block, so that only the statement under test is in it.'''
+references = []
 
 [[rule]]
 id = "N11"
 title = "A weak assertion where the exact value is known"
 detection = "heuristic"
+principle = '''The test asserts only that a value is present, not empty, or in a range, where it knows the exact value.'''
+rationale = '''A wrong value passes.'''
+fix = '''Assert the exact value.'''
+references = []
 
 [[rule]]
 id = "F1"
 title = "A fixed wait"
 detection = "judgment"
+principle = '''The test waits a fixed time for an absence or a settle, which rule I5 does not decide.'''
+rationale = '''A slower machine fails the test, and a faster one wastes the time.'''
+fix = '''Wait for an observable event, or prove the absence with a later event.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "F2"
 title = "The wall clock, the time zone, or the locale without control"
 detection = "heuristic"
+principle = '''An assertion depends on the current time, the time zone, or the locale of the machine.'''
+rationale = '''The test fails at midnight, in another time zone, or on another machine.'''
+fix = '''Inject a fixed clock, time zone, and locale.'''
+references = []
 
 [[rule]]
 id = "F3"
 title = "Randomness without a seed"
 detection = "judgment"
+principle = '''An assertion depends on random data without a fixed seed.'''
+rationale = '''The test fails on some runs and cannot be reproduced.'''
+fix = '''Fix the seed, and print it on a failure.'''
+references = []
 
 [[rule]]
 id = "F4"
 title = "Order dependence between tests"
 detection = "judgment"
+principle = '''Tests share mutable state, depend on an order, or read data that an earlier test left behind.'''
+rationale = '''A test fails when it runs alone or in another order.'''
+fix = '''Give each test its own state, and reset shared resources before each test.'''
+references = []
 
 [[rule]]
 id = "F5"
 title = "An external resource"
 detection = "judgment"
+principle = '''The test depends on the network, on files outside the repository, on the home directory, or on the environment.'''
+rationale = '''The test fails on another machine or without a network.'''
+fix = '''Bring the resource into the repository or a container that the test starts.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "F6"
 title = "A retry that hides a flaky test"
 detection = "deterministic"
+principle = '''The runner retries failed tests without a record of the flaky ones.'''
+rationale = '''A flaky test stays flaky and green.'''
+fix = '''Remove the retry, and fix the cause of the flakiness.'''
+references = []
 
 [[rule]]
 id = "F7"
 title = "Parallel tests that share state"
 detection = "judgment"
+principle = '''Tests run in parallel and share mutable state.'''
+rationale = '''The tests fail at random.'''
+fix = '''Give each test its own state, or run the tests that share it one after another.'''
+references = []
 
 [[rule]]
 id = "D1"
 title = "Logic in a test that computes the expected value"
 detection = "judgment"
+principle = '''The test uses conditions or loops to compute its expected value.'''
+rationale = '''The logic of the test can have the same bug as the code. This rule is related to T2.'''
+fix = '''Write straight-line tests with literal expected values.'''
+references = ["swe-google-unit-testing", "testsmells"]
 
 [[rule]]
 id = "D2"
 title = "An eager test"
 detection = "judgment"
+principle = '''One test checks many behaviors, or has many assertions without a message.'''
+rationale = '''A failure does not tell which behavior broke.'''
+fix = '''Split the test into one test per behavior.'''
+references = ["testsmells"]
 
 [[rule]]
 id = "D3"
 title = "A name that does not match the assertion"
 detection = "judgment"
+principle = '''The name of the test says one thing and the assertion checks another, such as a name that says "rejects" over a test that asserts success.'''
+rationale = '''The reader trusts the name and misses the gap.'''
+fix = '''Rename the test, or assert what the name says.'''
+references = []
 
 [[rule]]
 id = "D4"
 title = "Duplicated tests"
 detection = "judgment"
+principle = '''Several tests have the same body.'''
+rationale = '''A change has to be made in each copy, and a copy that is missed tests the old behavior.'''
+fix = '''Merge the tests into one parameterized test.'''
+references = []
 
 [[rule]]
 id = "D5"
 title = "A test of the language or the framework"
 detection = "judgment"
+principle = '''The test checks behavior that the language or the framework guarantees, such as the equality of a record type or the values of an enumeration.'''
+rationale = '''The test costs time and finds no bug of the project.'''
+fix = '''Delete the test, or test the behavior of the project that uses the feature.'''
+references = []
 
 [[rule]]
 id = "D6"
 title = "A test that executes code without checking its result"
 detection = "judgment"
+principle = '''The test runs code to raise the coverage and checks nothing about its result.'''
+rationale = '''Mutation testing shows such a test as one that kills no mutant.'''
+fix = '''Assert the result, or delete the test.'''
+references = []
 
 [[rule]]
 id = "A1"
 title = "An expected value that changes together with the code that it checks"
 detection = "judgment"
+principle = '''A change edits an expected value of a test and the production code that computes it, without a requirement that explains the new value.'''
+rationale = '''The author may have copied the output of the code into the test.'''
+fix = '''Name the requirement that defines the new value, or restore the old one.'''
+references = []
 
 [[rule]]
 id = "A2"
 title = "A change that weakens a test"
 detection = "judgment"
+principle = '''A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an escape hatch or a baseline entry.'''
+rationale = '''The test checks less after the change, and the diff hides it among other edits.'''
+fix = '''Restore the check, or justify the change in the review.'''
+references = []
 
 [[rule]]
 id = "A3"
 title = "Comments that narrate the steps of a test"
 detection = "judgment"
+principle = '''Comments repeat what the next line of a test does. The comment catalog defines the rule.'''
+rationale = '''The comments add text and no information.'''
+fix = '''Delete the comments, and name the steps by helper functions where the test is long.'''
+references = []
 
 [[rule]]
 id = "P1"
 title = "An endpoint without its access rule"
 detection = "judgment"
+principle = '''An endpoint requires a user unless an annotation marks it as open, and an architecture test checks that an open endpoint does not read the current user.'''
+rationale = '''Without the check, a new endpoint is open by mistake, or an open endpoint reads a user that is missing.'''
+fix = '''Add the annotation and the architecture test.'''
+references = []
 
 [[rule]]
 id = "P2"
 title = "Documented statuses that no test exercises"
 detection = "judgment"
+principle = '''The statuses that the API definition documents for an endpoint differ from the statuses that the tests exercise.'''
+rationale = '''A documented status that no test exercises can be wrong, and an exercised status that is not documented surprises a client.'''
+fix = '''Keep each documented status in one place, such as a response annotation, and test each one.'''
+references = []

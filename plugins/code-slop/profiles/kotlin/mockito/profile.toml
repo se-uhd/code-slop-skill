@@ -1,2 +1,12 @@
 title = "Mockito and mockito-kotlin"
 markers = ['org\.mockito\.']
+
+[[rule]]
+id = "I2"
+bad = '''
+verify(repository, times(2)).save(any())
+verifyNoMoreInteractions(repository)
+'''
+good = '''
+assertThat(repository.findAll()).containsExactly(order)
+'''

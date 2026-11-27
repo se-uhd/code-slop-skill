@@ -21,3 +21,12 @@ class TestifySentinelText :
         """\b(?:require|assert)\.EqualError\(\s*t\s*,\s*\w+\s*,\s*[\w.]+\.Error\(\)""",
         "The test compares a sentinel error by its text. Use require.ErrorIs."
     )
+
+/** I2: call counts of a testify mock. */
+class TestifyCallCounts :
+    PatternDetector(
+        "I2",
+        "go/testify",
+        """\.AssertNumberOfCalls\(""",
+        "Call counts break on a refactoring that keeps the behavior. Assert the outcome."
+    )

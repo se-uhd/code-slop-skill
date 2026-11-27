@@ -1,2 +1,88 @@
 title = "JUnit 5 and 6 (Jupiter)"
 markers = ['org\.junit\.']
+
+[[reference]]
+id = "junit-user-guide"
+citation = "JUnit 5 User Guide, version 5.11.4, section 2.3 Test Classes and Methods."
+url = "https://docs.junit.org/5.11.4/user-guide/index.html#writing-tests-classes-and-methods"
+quote = "must not return a value (except @TestFactory methods which are required to return a value)"
+
+[[rule]]
+id = "N1"
+references = ["junit-user-guide"]
+bad = '''
+@Test
+fun `adds the price`() = assertThat(cart.total()).isEqualTo(300)
+'''
+good = '''
+@Test
+fun `adds the price`() {
+    assertThat(cart.total()).isEqualTo(300)
+}
+'''
+
+[[rule]]
+id = "N5"
+bad = '''
+@Disabled
+@Test
+fun `rejects a negative price`() {
+}
+'''
+good = '''
+@Disabled("Waits for issue 42: the price service has no negative check yet")
+@Test
+fun `rejects a negative price`() {
+}
+'''
+
+[[rule]]
+id = "N8"
+bad = '''
+@Test
+fun `stores the order`() {
+    try {
+        assertEquals(1, store.count())
+    } catch (e: Throwable) {
+        log(e)
+    }
+}
+'''
+good = '''
+@Test
+fun `stores the order`() {
+    assertEquals(1, store.count())
+}
+'''
+
+[[rule]]
+id = "N9"
+bad = '''
+assertThrows<Exception> { service.order(-1) }
+'''
+good = '''
+assertThrows<InvalidQuantityException> { service.order(-1) }
+'''
+
+[[rule]]
+id = "F6"
+bad = '''
+@RetryingTest(3)
+fun `sends the mail`() {
+}
+'''
+good = '''
+@Test
+fun `sends the mail`() {
+}
+'''
+
+[[rule]]
+id = "T3"
+bad = '''
+assertTrue(true)
+assertEquals(total, total)
+'''
+good = '''
+assertEquals(300, cart.total())
+'''

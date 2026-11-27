@@ -1,1 +1,81 @@
 title = "The Node.js runtime"
+
+[[rule]]
+id = "I5"
+bad = '''
+await new Promise((resolve) => setTimeout(resolve, 500))
+'''
+good = '''
+await events.once(server, 'listening')
+'''
+
+[[rule]]
+id = "F2"
+bad = '''
+const order = { createdAt: Date.now() }
+'''
+good = '''
+const order = { createdAt: Date.parse('2026-11-27T10:00:00Z') }
+'''
+
+[[rule]]
+id = "I12"
+bad = '''
+const output = args[3]
+'''
+good = '''
+const output = parseArgs(args).output
+'''
+
+[[rule]]
+id = "T7"
+bad = '''
+writeFileSync(golden, render(order))
+'''
+good = '''
+assert.equal(render(order), readFileSync(golden, 'utf8'))
+'''
+
+[[not-applicable]]
+id = "T1b"
+reason = "A module receives its settings as options, so a test that sets one passes it in plain sight, and the review judges it."
+
+[[not-applicable]]
+id = "T2b"
+reason = "Constants are imported under any name, so a reference cannot be told from a local value, and the review judges it."
+
+[[not-applicable]]
+id = "T3c"
+reason = "A test fails by an exception or a rejected promise, so a test that only logs has no assertion, which T3 covers in a review."
+
+[[not-applicable]]
+id = "T11"
+reason = "JavaScript has no command lists whose status the runner ignores."
+
+[[not-applicable]]
+id = "I1c"
+reason = "Errors are compared by their class, and N9 covers a matcher that accepts any error."
+
+[[not-applicable]]
+id = "I3"
+reason = "Private members are private only for the compiler, so a test that reaches one does so through a cast, which the review judges."
+
+[[not-applicable]]
+id = "I4b"
+reason = "A test that reads the console output replaces the console, which the review judges."
+
+[[not-applicable]]
+id = "I6"
+reason = "Reading the source text in a test is rare, and the review judges it."
+
+[[not-applicable]]
+id = "N1"
+reason = "The runners run a test function whatever it returns."
+
+[[not-applicable]]
+id = "N2"
+reason = "The configuration of the runner decides which files are tests, which the scanner does not read."
+
+[[not-applicable]]
+id = "N8"
+reason = "An empty catch around an assertion is rare, and the review judges it."

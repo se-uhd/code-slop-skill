@@ -1,2 +1,41 @@
 title = "The test runner and assert module of Node.js"
 markers = ['node:test', 'node:assert']
+
+[[rule]]
+id = "N6"
+bad = '''
+test('adds the prices', { only: true }, () => {})
+'''
+good = '''
+test('adds the prices', () => {})
+'''
+
+[[rule]]
+id = "N5"
+bad = '''
+test.skip('adds the prices', () => {})
+'''
+good = '''
+test('adds the prices', () => {})
+'''
+
+[[rule]]
+id = "N9"
+bad = '''
+assert.throws(() => order(-1))
+await assert.rejects(load(-1), 'loading fails')
+'''
+good = '''
+assert.throws(() => order(-1), InvalidQuantityError)
+await assert.rejects(load(-1), /not found/)
+'''
+
+[[rule]]
+id = "T3"
+bad = '''
+assert.ok(true)
+assert.equal(total, total)
+'''
+good = '''
+assert.equal(total([1, 2]), 3)
+'''

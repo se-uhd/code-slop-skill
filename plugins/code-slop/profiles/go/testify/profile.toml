@@ -1,2 +1,41 @@
 title = "testify"
 markers = ['github\.com/stretchr/testify']
+
+[[reference]]
+id = "testifylint"
+citation = "testifylint, a linter of the use of testify, README."
+url = "https://github.com/Antonboom/testifylint"
+quote = "error-is-as: In the first two cases, a common mistake that leads to hiding the incorrect wrapping of sentinel errors."
+
+[[native]]
+tool = "testifylint"
+rules = ["error-is-as", "error-nil", "require-error"]
+covers = ["I1c", "N9"]
+references = ["testifylint"]
+
+[[rule]]
+id = "N9"
+bad = '''
+require.Error(t, err)
+'''
+good = '''
+require.ErrorIs(t, err, ErrNotFound)
+'''
+
+[[rule]]
+id = "I1c"
+bad = '''
+require.EqualError(t, err, ErrNotFound.Error())
+'''
+good = '''
+require.ErrorIs(t, err, ErrNotFound)
+'''
+
+[[rule]]
+id = "I2"
+bad = '''
+store.AssertNumberOfCalls(t, "Save", 2)
+'''
+good = '''
+require.Equal(t, []Order{order}, store.Orders())
+'''

@@ -1,5 +1,10 @@
 package de.seuhd.codeslop.cli
 
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.CatalogCheck
+import de.seuhd.codeslop.cli.catalog.CatalogDocs
+import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
@@ -8,13 +13,16 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
 import de.seuhd.codeslop.cli.mutation.Summary
+import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.vendor.Vendor
 import java.io.InputStream
 import java.io.PrintStream
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -67,6 +75,7 @@ class Cli(
                 "scan-tests" -> Commands.scanTests(terminal, rest)
                 "vendor" -> Commands.vendor(terminal, rest)
                 "mutation" -> Commands.mutation(terminal, rest)
+                "catalog" -> Commands.catalog(terminal, rest)
                 else -> Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
             }
         } catch (e: UsageException) {
@@ -111,6 +120,7 @@ class Cli(
               hook [--root <dir>]                                      dispatch a hook event from stdin
               vendor [--check]                                         copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
+              catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               --version                                                print the version
 
             Options of the checks, scan-tests, and vendor:
@@ -162,6 +172,27 @@ private object Commands {
         val root = terminal.root(options)
         val vendor = Vendor(root, terminal.config(options, root), version = Cli.VERSION)
         return terminal.report(if (options.flag("--check")) vendor.check() else vendor.write())
+    }
+
+    fun catalog(
+        terminal: Terminal,
+        args: List<String>
+    ): Int {
+        val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
+        val root = terminal.root(options)
+        val resources = Resources.repository(root)
+        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all)
+        return if (options.flag("--write-docs")) {
+            val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
+            docs.render().forEach { (path, text) ->
+                Files.createDirectories(root.resolve(path).parent)
+                Files.writeString(root.resolve(path), text)
+            }
+            CheckResult.EXIT_CLEAN
+        } else {
+            val documents = Resources(root).list("docs/catalog").mapKeys { "docs/catalog/${it.key}" }
+            terminal.report(check.check(documents))
+        }
     }
 
     fun mutation(

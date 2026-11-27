@@ -1,2 +1,92 @@
 title = "Playwright Test"
 markers = ['@playwright/test']
+
+[[reference]]
+id = "eslint-playwright-await"
+citation = "eslint-plugin-playwright, rule missing-playwright-await."
+url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/main/docs/rules/missing-playwright-await.md"
+quote = "This rule checks that async Playwright APIs are properly awaited or returned."
+
+[[reference]]
+id = "eslint-playwright-focused"
+citation = "eslint-plugin-playwright, rule no-focused-test."
+url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/main/docs/rules/no-focused-test.md"
+quote = "Disallow usage of .only annotation (no-focused-test)"
+
+[[reference]]
+id = "eslint-playwright-skipped"
+citation = "eslint-plugin-playwright, rule no-skipped-test."
+url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/main/docs/rules/no-skipped-test.md"
+quote = "Disallow usage of the .skip annotation (no-skipped-test)"
+
+[[reference]]
+id = "playwright-testconfig"
+citation = "Playwright, class TestConfig, options forbidOnly and retries."
+url = "https://playwright.dev/docs/api/class-testconfig"
+quote = "retries: The maximum number of retry attempts given to failed tests. By default failing tests are not retried."
+
+[[native]]
+tool = "eslint-plugin-playwright"
+rules = ["missing-playwright-await", "no-focused-test", "no-skipped-test"]
+covers = ["N3", "N6", "N5"]
+references = ["eslint-playwright-await", "eslint-playwright-focused", "eslint-playwright-skipped"]
+
+[[native]]
+tool = "playwright.config"
+rules = ["forbidOnly: !!process.env.CI", "retries: 0"]
+covers = ["N6", "F6"]
+references = ["playwright-testconfig"]
+
+[[rule]]
+id = "N3"
+references = ["eslint-playwright-await"]
+bad = '''
+test('shows the order', async ({ page }) => {
+  expect(page.getByRole('heading')).toBeVisible()
+})
+'''
+good = '''
+test('shows the order', async ({ page }) => {
+  await expect(page.getByRole('heading')).toBeVisible()
+})
+'''
+
+[[rule]]
+id = "N6"
+references = ["eslint-playwright-focused"]
+bad = '''
+test.only('shows the order', async ({ page }) => {})
+'''
+good = '''
+test('shows the order', async ({ page }) => {})
+'''
+
+[[rule]]
+id = "N5"
+references = ["eslint-playwright-skipped"]
+bad = '''
+test.skip('shows the order', async ({ page }) => {})
+test.fixme('shows the total', async ({ page }) => {})
+'''
+good = '''
+test('shows the order', async ({ page }) => {})
+'''
+
+[[rule]]
+id = "N4"
+bad = '''
+expect(page.getByRole('heading'))
+'''
+good = '''
+await expect(page.getByRole('heading')).toBeVisible()
+'''
+
+[[rule]]
+id = "F6"
+references = ["playwright-testconfig"]
+bad = '''
+test.describe.configure({ retries: 2 })
+'''
+good = '''
+test.describe.configure({ mode: 'serial' })
+'''

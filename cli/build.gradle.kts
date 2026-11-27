@@ -40,3 +40,22 @@ val scanTests =
         args("scan-tests", "--root", rootProject.projectDir.absolutePath)
     }
 tasks.named("check") { dependsOn(scanTests) }
+
+// ADR-004 the layers of the catalog stay apart, and the generated catalog documents are current
+val catalogCheck =
+    tasks.register<JavaExec>("catalogCheck") {
+        group = "verification"
+        description = "Checks the rules, profiles, detectors, and adapters of code-slop against each other."
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("de.seuhd.codeslop.cli.MainKt")
+        args("catalog", "--check", "--root", rootProject.projectDir.absolutePath)
+    }
+tasks.named("check") { dependsOn(catalogCheck) }
+
+tasks.register<JavaExec>("catalogDocs") {
+    group = "documentation"
+    description = "Writes docs/catalog/ from the rules and the profiles."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("de.seuhd.codeslop.cli.MainKt")
+    args("catalog", "--write-docs", "--root", rootProject.projectDir.absolutePath)
+}

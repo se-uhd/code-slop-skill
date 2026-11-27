@@ -1,1 +1,101 @@
 title = "The Kotlin and Java standard libraries"
+
+[[rule]]
+id = "I5"
+bad = '''
+Thread.sleep(500)
+'''
+good = '''
+clock.advance(Duration.ofMillis(500))
+'''
+
+[[rule]]
+id = "I3"
+bad = '''
+val field = Cart::class.java.getDeclaredField("items")
+field.isAccessible = true
+'''
+good = '''
+assertThat(cart.items()).containsExactly(item)
+'''
+
+[[rule]]
+id = "I6"
+bad = '''
+val source = Path.of("src/main/kotlin/Cart.kt").readText()
+'''
+good = '''
+val cart = Cart(listOf(item))
+'''
+
+[[rule]]
+id = "F2"
+bad = '''
+val order = Order(createdAt = Instant.now())
+'''
+good = '''
+val order = Order(createdAt = Instant.parse("2026-11-27T10:00:00Z"))
+'''
+
+[[rule]]
+id = "N8"
+bad = '''
+runCatching { service.order(1) }
+'''
+good = '''
+service.order(1)
+'''
+
+[[rule]]
+id = "T7"
+bad = '''
+golden.writeText(render(order))
+'''
+good = '''
+assertThat(render(order)).isEqualTo(golden.readText())
+'''
+
+[[rule]]
+id = "T2b"
+production-path = "src/main/kotlin/Note.kt"
+production = '''
+class Note(val text: String) {
+    companion object {
+        const val MAX_LENGTH = 500
+    }
+}
+'''
+bad = '''
+val text = "a".repeat(Note.MAX_LENGTH + 1)
+'''
+good = '''
+val text = "a".repeat(501)
+'''
+
+[[not-applicable]]
+id = "T1b"
+reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it in plain sight, and the review judges it."
+
+[[not-applicable]]
+id = "T3c"
+reason = "A test fails by an exception, so a test that only logs has no assertion, which T3 covers in a review."
+
+[[not-applicable]]
+id = "T11"
+reason = "Kotlin has no command lists whose status the runner ignores."
+
+[[not-applicable]]
+id = "I1c"
+reason = "Exceptions are compared by their type, and N9 covers a type that is too broad."
+
+[[not-applicable]]
+id = "N2"
+reason = "The runners find a test by its annotation, and the build decides which source sets run, which a review checks."
+
+[[not-applicable]]
+id = "N3"
+reason = "The assertions of the profiles are synchronous, and coroutine tests run in runTest."
+
+[[not-applicable]]
+id = "N6"
+reason = "JUnit has no mark that runs one test alone."

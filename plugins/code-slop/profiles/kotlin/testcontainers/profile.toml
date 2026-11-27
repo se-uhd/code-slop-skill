@@ -1,2 +1,13 @@
 title = "Testcontainers"
 markers = ['org\.testcontainers\.']
+
+[[rule]]
+id = "N5"
+bad = '''
+@Testcontainers(disabledWithoutDocker = true)
+class RepositoryTest
+'''
+good = '''
+@Testcontainers
+class RepositoryTest
+'''

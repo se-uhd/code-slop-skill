@@ -11,6 +11,7 @@ de.seuhd.codeslop.cli.tests.detectors.go.GoTestSignature
 de.seuhd.codeslop.cli.tests.detectors.go.GoTimingField
 de.seuhd.codeslop.cli.tests.detectors.go.GoTrivialComparison
 de.seuhd.codeslop.cli.tests.detectors.go.TestifyAnyError
+de.seuhd.codeslop.cli.tests.detectors.go.TestifyCallCounts
 de.seuhd.codeslop.cli.tests.detectors.go.TestifySentinelText
 de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjAssertionWithoutCheck
 de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjBroadException

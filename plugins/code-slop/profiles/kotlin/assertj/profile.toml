@@ -1,2 +1,41 @@
 title = "AssertJ"
 markers = ['org\.assertj\.']
+
+[[rule]]
+id = "N4"
+bad = '''
+assertThat(cart.total())
+assertThatThrownBy { service.order(-1) }
+'''
+good = '''
+assertThat(cart.total()).isEqualTo(300)
+assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+'''
+
+[[rule]]
+id = "T3"
+bad = '''
+assertThat(true).isTrue()
+assertThat(total).isEqualTo(total)
+'''
+good = '''
+assertThat(cart.total()).isEqualTo(300)
+'''
+
+[[rule]]
+id = "N9"
+bad = '''
+assertThatThrownBy { service.order(-1) }.isInstanceOf(RuntimeException::class.java)
+'''
+good = '''
+assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+'''
+
+[[rule]]
+id = "N11"
+bad = '''
+assertThat(order.id).isNotNull()
+'''
+good = '''
+assertThat(order.id).isEqualTo(OrderId(7))
+'''

@@ -1,1 +1,186 @@
 title = "The testing package of Go"
+
+[[reference]]
+id = "go-testing"
+citation = "Package testing, Go standard library documentation."
+url = "https://pkg.go.dev/testing"
+quote = "func TestXxx(*testing.T) where Xxx does not start with a lowercase letter."
+
+[[rule]]
+id = "N2"
+references = ["go-testing"]
+bad = '''
+func Testtotal(t *testing.T) {
+}
+
+func TestTotal(cart Cart) {
+}
+'''
+good = '''
+func TestTotal(t *testing.T) {
+}
+'''
+
+[[rule]]
+id = "N5"
+bad = '''
+func TestTotal(t *testing.T) {
+	t.Skip()
+}
+'''
+good = '''
+func TestTotal(t *testing.T) {
+	t.Skip("needs the price service of issue 42")
+}
+'''
+
+[[rule]]
+id = "T3c"
+bad = '''
+func TestTotal(t *testing.T) {
+	if got := total(); got != 300 {
+		t.Logf("total = %d", got)
+	}
+}
+'''
+good = '''
+func TestTotal(t *testing.T) {
+	if got := total(); got != 300 {
+		t.Errorf("total = %d, want 300", got)
+	}
+}
+'''
+
+[[rule]]
+id = "I5"
+bad = '''
+func TestPoll(t *testing.T) {
+	start()
+	time.Sleep(time.Second)
+}
+'''
+good = '''
+func TestPoll(t *testing.T) {
+	start()
+	for deadline := time.Now().Add(time.Second); !done(); {
+		if time.Now().After(deadline) {
+			t.Fatal("not done")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+'''
+
+[[rule]]
+id = "T1b"
+bad = '''
+func TestPoll(t *testing.T) {
+	p := newPoller()
+	p.pollWait = time.Millisecond
+}
+'''
+good = '''
+func TestPoll(t *testing.T) {
+	p := newPoller(withClock(fakeClock))
+}
+'''
+
+[[rule]]
+id = "I1c"
+bad = '''
+if err.Error() != ErrNotFound.Error() {
+	t.Fatal(err)
+}
+'''
+good = '''
+if !errors.Is(err, ErrNotFound) {
+	t.Fatal(err)
+}
+'''
+
+[[rule]]
+id = "T3"
+bad = '''
+if got != got {
+	t.Fatal(got)
+}
+'''
+good = '''
+if got != 300 {
+	t.Fatal(got)
+}
+'''
+
+[[rule]]
+id = "F2"
+bad = '''
+order := Order{CreatedAt: time.Now()}
+'''
+good = '''
+order := Order{CreatedAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)}
+'''
+
+[[rule]]
+id = "T9"
+bad = '''
+func (l *fakeLogger) Info(msg string, _ ...any) {
+	l.messages = append(l.messages, msg)
+}
+'''
+good = '''
+func (l *fakeLogger) Info(msg string, args ...any) {
+	l.records = append(l.records, record{msg, args})
+}
+'''
+
+[[not-applicable]]
+id = "T2b"
+reason = "A test of a package sees its constants without a qualifier, so a reference cannot be told from a local value, and the review judges it."
+
+[[not-applicable]]
+id = "T11"
+reason = "Go has no command lists whose status the runner ignores."
+
+[[not-applicable]]
+id = "I2"
+reason = "The testing package has no doubles, and go/testify covers the call counts of its mocks."
+
+[[not-applicable]]
+id = "I3"
+reason = "A test in the same package reads unexported fields by design, so the review judges a field that only the production code should set."
+
+[[not-applicable]]
+id = "I4b"
+reason = "A test captures log output through a handler that it passes in, so a search of the console text is rare and the review judges it."
+
+[[not-applicable]]
+id = "I6"
+reason = "Reading the source text of the package is rare in tests, and the review judges it."
+
+[[not-applicable]]
+id = "N1"
+reason = "go test reports a test function with the wrong form under N2."
+
+[[not-applicable]]
+id = "N3"
+reason = "The assertions of the testing package are synchronous."
+
+[[not-applicable]]
+id = "N4"
+reason = "The testing package has no assertion builders."
+
+[[not-applicable]]
+id = "N6"
+reason = "go test has no mark that runs one test alone in the source."
+
+[[not-applicable]]
+id = "N8"
+reason = "A failed test stops its goroutine through runtime.Goexit, which recover does not catch."
+
+[[not-applicable]]
+id = "N9"
+reason = "The testing package has no expected errors. go/testify covers its error assertions."
+
+[[not-applicable]]
+id = "F6"
+reason = "go test does not retry a failed test."

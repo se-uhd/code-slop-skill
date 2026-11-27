@@ -1,2 +1,24 @@
 title = "Spring Boot Test"
 markers = ['org\.springframework\.']
+
+[[rule]]
+id = "I4b"
+bad = '''
+@ExtendWith(OutputCaptureExtension::class)
+class HandlerTest {
+    @Test
+    fun `logs no error`(output: CapturedOutput) {
+        assertThat(output.all).doesNotContain("ERROR")
+    }
+}
+'''
+good = '''
+class HandlerTest {
+    private val appender = ListAppender<ILoggingEvent>().also { it.start() }
+
+    @Test
+    fun `logs no error`() {
+        assertThat(appender.list.map { it.level }).doesNotContain(Level.ERROR)
+    }
+}
+'''

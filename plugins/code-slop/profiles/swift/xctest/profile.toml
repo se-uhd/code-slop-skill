@@ -1,2 +1,98 @@
 title = "XCTest"
 markers = ['import\s+XCTest']
+
+[[rule]]
+id = "N5"
+bad = '''
+throw XCTSkip()
+'''
+good = '''
+throw XCTSkip("needs the calendar permission of the test machine")
+'''
+
+[[rule]]
+id = "I5"
+bad = '''
+sleep(1)
+'''
+good = '''
+wait(for: [loaded], timeout: 1)
+'''
+
+[[rule]]
+id = "T3"
+bad = '''
+XCTAssertTrue(true)
+XCTAssertEqual(total, total)
+'''
+good = '''
+XCTAssertEqual(cart.total, 300)
+'''
+
+[[not-applicable]]
+id = "T1b"
+reason = "A type receives its settings through its initializer, so a test that sets one passes it in plain sight, and the review judges it."
+
+[[not-applicable]]
+id = "T2b"
+reason = "Static constants are referenced like any other member, so a reference cannot be told from a local value, and the review judges it."
+
+[[not-applicable]]
+id = "T3c"
+reason = "A test that only prints has no assertion, which T3 covers in a review."
+
+[[not-applicable]]
+id = "T11"
+reason = "Swift has no command lists whose status the runner ignores."
+
+[[not-applicable]]
+id = "I1c"
+reason = "Errors are compared by their type or case, which the review judges."
+
+[[not-applicable]]
+id = "I2"
+reason = "XCTest has no doubles."
+
+[[not-applicable]]
+id = "I3"
+reason = "@testable import widens the access of a module by design, so the review judges what a test reads."
+
+[[not-applicable]]
+id = "I4b"
+reason = "A test that reads the console output is rare, and the review judges it."
+
+[[not-applicable]]
+id = "I6"
+reason = "Reading the source text in a test is rare, and the review judges it."
+
+[[not-applicable]]
+id = "N1"
+reason = "XCTest runs every method whose name starts with test, whatever it returns."
+
+[[not-applicable]]
+id = "N2"
+reason = "A method whose name does not start with test can be a helper, so only the review can tell a forgotten test."
+
+[[not-applicable]]
+id = "N3"
+reason = "The assertions of XCTest are synchronous, and an expectation fails when nobody waits for it."
+
+[[not-applicable]]
+id = "N4"
+reason = "XCTest has no assertion builders."
+
+[[not-applicable]]
+id = "N6"
+reason = "XCTest has no mark that runs one test alone in the source."
+
+[[not-applicable]]
+id = "N8"
+reason = "A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow it."
+
+[[not-applicable]]
+id = "N9"
+reason = "XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing one."
+
+[[not-applicable]]
+id = "F6"
+reason = "Retries are a setting of the test plan, which the scanner does not read."

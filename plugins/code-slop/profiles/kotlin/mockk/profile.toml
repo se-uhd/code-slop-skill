@@ -1,2 +1,12 @@
 title = "MockK"
 markers = ['io\.mockk\.']
+
+[[rule]]
+id = "I2"
+bad = '''
+verify(exactly = 2) { repository.save(any()) }
+confirmVerified(repository)
+'''
+good = '''
+assertThat(repository.findAll()).containsExactly(order)
+'''
