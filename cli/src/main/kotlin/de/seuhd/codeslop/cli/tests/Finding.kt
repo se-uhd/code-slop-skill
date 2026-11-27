@@ -12,11 +12,11 @@ data class Finding(
 }
 
 /**
- * The result of a scan. [errors] fail the scan, [tolerated] are errors that the baseline allows, [candidates] need
- * judgment, [baselineViolations] are entries of the baseline that no longer match the code, [reported] are the
- * findings of heuristic rules that `[tests] heuristics = "report"` only reports, [notes] tell the reader what to do
- * next, such as the form of an exemption comment, and [configViolations] are rules that the configuration turns off
- * without a reason.
+ * The result of a scan. [errors] fail the scan, and [tolerated] are the errors that the baseline allows. [candidates]
+ * need judgment, and [reported] are the findings of heuristic rules that `[tests] heuristics = "report"` only reports.
+ * [baselineViolations] are entries of the baseline that no longer match the code, and [configViolations] are rules that
+ * the configuration turns off without a reason. [notes] tell the reader what to do next, such as the form of an
+ * exemption comment.
  */
 data class ScanResult(
     val errors: List<Finding>,

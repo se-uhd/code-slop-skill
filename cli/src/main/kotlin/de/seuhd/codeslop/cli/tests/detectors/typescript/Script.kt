@@ -30,7 +30,7 @@ internal object Script {
             "frozen"
         )
 
-    /** The chains of [file], one per chain, in the order of the code. */
+    /** The chains of [file], each once, in the order of the code. */
     fun chains(file: SourceFile): List<Chain> = file.calls.distinctBy { it.chain.start }.map { it.chain }
 
     /** The name that the first link of [chain] stands for, without its module, such as `test` for `base`. */

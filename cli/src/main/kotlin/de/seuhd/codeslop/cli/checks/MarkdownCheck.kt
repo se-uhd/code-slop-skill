@@ -25,9 +25,9 @@ import kotlin.io.path.readText
 /**
  * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
  * `[markdown]`, and checks that the lists of the rule files match their front matter. Without a limits file, a
- * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these
- * lists first. With files, it reports the violations of these files and of the files whose limits depend on them. A
- * line outside the front matter and the code blocks that uses a word of `[vocabulary] avoid` fails as well (MD9).
+ * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these lists
+ * first. With files, it reports the violations of these files and of the files with limits that depend on them. A line
+ * that uses a word of `[vocabulary] avoid` outside the front matter and the code blocks fails as well (MD9).
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"

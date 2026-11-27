@@ -8,10 +8,10 @@ import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.tests.Detector
 
 /**
- * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists,
- * every rule has a known detection class, every deterministic rule is detected or declared not applicable in each
- * profile, no general rule names a language, a framework, or a tool, no catalog or profile uses one of the [words] that
- * the repository avoids, and the generated documents are current. `docs/design.md` describes the check.
+ * Checks that the layers stay apart: every detector, profile entry, reference, and adapter names something that exists;
+ * every rule has a known detection class; every deterministic rule is detected or declared not applicable in each
+ * profile; no general rule names a language, a framework, or a tool; no catalog or profile uses one of the [words] that
+ * the repository avoids; and the generated documents are current. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,

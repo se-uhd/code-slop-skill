@@ -9,11 +9,11 @@ import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Path
 
 /**
- * Copies the skills, one shared copy of the catalogs they read, the hook launcher, and the pi extension of the plugin
- * into a repository that does not install the plugin, and records the SHA-256 of each copy in a manifest. [check] fails
- * when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop writes, and when
- * the jar that runs is not the one that `mise.toml` pins ([JarPin]). Both read and write only the paths below the root
- * that [Layout] manages, and never through a symbolic link.
+ * Copies the skills, one shared copy of the catalogs that they read, the hook launcher, and the pi extension of the
+ * plugin into a repository that does not install the plugin, and records the SHA-256 of each copy in a manifest.
+ * [check] fails when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop
+ * writes, and when the jar that runs is not the one that `mise.toml` pins ([JarPin]). [write] and [check] read and
+ * write only the paths below the root that [Layout] manages, and never through a symbolic link.
  */
 class Vendor(
     root: Path,

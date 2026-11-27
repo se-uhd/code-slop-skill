@@ -132,7 +132,7 @@ class Cli(
               check-commit [--range <range> | --message-file <file>]  check commit messages
               check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
               check-comments [--drafts] [<file>...]                    check the comments of code files
-              scan-tests [<file>...]                                   scan test files for the test catalog
+              scan-tests [<file>...]                                   scan test files against the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
               hook [--root <dir>]                                      dispatch a hook event from stdin
@@ -240,7 +240,10 @@ private object Commands {
         return CheckResult.EXIT_CLEAN
     }
 
-    /** The report at [path], or a usage error when it cannot be read or has no mutants, as a report of another tool. */
+    /**
+     * The report at [path], or a usage error when it cannot be read or has no mutants, such as a report of another
+     * tool.
+     */
     private fun parse(
         adapter: MutationAdapter,
         path: Path

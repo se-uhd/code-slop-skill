@@ -58,7 +58,7 @@ class Vocabulary(
 
         val PLURALS = setOf("s", "es")
 
-        /** The length of a name from which any word that starts with it counts, such as `kotlinx` for `kotlin`. */
+        /** The length from which a name also matches the words that start with it, such as `kotlinx` for `kotlin`. */
         const val MIN_PREFIX = 4
 
         /** How many more parts than the longest name a joined run of words may have, as in `assert-j`. */

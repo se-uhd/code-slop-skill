@@ -7,9 +7,8 @@ import de.seuhd.codeslop.cli.check.Violation
  * of [ChangelogSettings.sections] in their order, each once, and only bullets in each section. A line indented by two
  * spaces continues the bullet above it, also after a blank line, as in Markdown. A release up to `lastReleaseBeforeCap`
  * may open with a paragraph before its first section, and the cap of `maxBulletLines` lines per bullet applies only to
- * the later releases, because the released entries are a record. The settings can allow the sections in any order,
- * keep the order of the releases up to a record date, allow text before the first section, and limit the sentences
- * of a bullet.
+ * the later releases, because the released entries are a record. The other settings of [ChangelogSettings] change these
+ * rules, such as to allow the sections in any order.
  */
 class ChangelogStructure(
     private val settings: ChangelogSettings,

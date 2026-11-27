@@ -11,9 +11,9 @@ import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Path
 
 /**
- * The end of a turn: scans the test files that the session touched (ADR 010), compares the baseline with the start of
- * the turn (ADR 012), and lets the [StopGuard] decide whether the agent goes on (ADR 003). The turn belongs to the
- * worktree of its `cwd`, or to the project when the agent ended the turn outside of it.
+ * The end of a turn: scans the test files that the session touched (ADR 010), compares the baseline with the one at the
+ * start of the turn (ADR 012), and lets the [StopGuard] decide whether the agent goes on (ADR 003). The turn belongs to
+ * the worktree of its `cwd`, or to the project when the agent ended the turn outside of it.
  */
 class StopHook(
     private val worktrees: Worktrees,

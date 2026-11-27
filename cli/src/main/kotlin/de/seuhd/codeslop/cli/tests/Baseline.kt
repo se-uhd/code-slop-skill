@@ -16,7 +16,7 @@ class Baseline(
         val path: String
     )
 
-    /** An entry that allows [count] errors where the baseline it is compared with [allowed] fewer. */
+    /** An entry that allows [count] errors where the baseline that it is compared with allows only [allowed]. */
     data class Raise(
         val key: Key,
         val count: Int,

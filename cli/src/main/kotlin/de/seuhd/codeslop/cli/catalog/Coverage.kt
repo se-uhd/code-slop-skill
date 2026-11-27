@@ -5,10 +5,10 @@ import de.seuhd.codeslop.cli.tests.Detector
 
 /**
  * Finds, for each profile of the test catalog, the deterministic rules that neither a detector nor a reason covers. A
- * detector covers the profiles of its own, all profiles for `*`, and every profile of its language when its profile
- * applies to every test file. The same holds for an entry of `[[not-applicable]]`. Such a profile also counts as
- * covered when each other profile of its language covers the rule with a detector or an entry of its own. A rule that
- * names its check in `checked-by`, such as A2 of the diff check, needs no detector.
+ * detector covers its own profile, all profiles for `*`, and every profile of its language when its profile applies to
+ * every test file. The same holds for an entry of `[[not-applicable]]`. A profile that applies to every test file also
+ * counts as covered when each other profile of its language covers the rule with a detector or an entry of its own. A
+ * rule that names its check in `checked-by`, such as A2 of the diff check, needs no detector.
  */
 internal class Coverage(
     private val rules: List<CatalogRule>,

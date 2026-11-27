@@ -74,8 +74,8 @@ data class StringForm(
     /** Whether the form is a string literal. A quoted identifier, such as a name in backticks, is none. */
     val literal: Boolean = true,
     /**
-     * The opening marker and the closing bracket of an interpolation, such as `${` and `}`, whose code can hold
-     * strings and comments of its own. The literal includes the interpolation, as before.
+     * The opening marker and the closing bracket of an interpolation, such as `${` and `}`. The code of the
+     * interpolation can hold strings and comments of its own, and the literal includes the interpolation.
      */
     val interpolation: Pair<String, String>? = null
 )

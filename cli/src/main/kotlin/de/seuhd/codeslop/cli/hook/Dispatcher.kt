@@ -16,9 +16,9 @@ import java.nio.file.Path
 
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
- * scanner, an edited file to the Markdown check, which first writes what it generates, the test scanner, or the comment
- * check, and the end of a turn to the test scanner over the test files that the session touched (ADR 010). It acts
- * only in the worktrees of the repository of [project], or in any repository when [project] is null.
+ * scanner; an edited file to the Markdown check, which first writes what it generates, to the test scanner, or to the
+ * comment check; and the end of a turn to the test scanner over the test files that the session touched (ADR 010). It
+ * acts only in the worktrees of the repository of [project], or in any repository when [project] is null.
  */
 class Dispatcher(
     project: Path?,
@@ -35,9 +35,9 @@ class Dispatcher(
         }
 
     /**
-     * The start of a turn: records the HEAD of each worktree, so that a later commit check sees whether HEAD moved, and
-     * the baseline of the worktree, which the Stop hook compares with (ADR 012), and deletes the records of sessions
-     * that ended long ago.
+     * The start of a turn: records the baseline of the worktree, which the Stop hook compares with (ADR 012), and the
+     * HEAD of each worktree, so that a later commit check sees whether HEAD moved. It also deletes the records of
+     * sessions that ended long ago.
      */
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
@@ -120,7 +120,10 @@ class Dispatcher(
             baseline(root, config, "HEAD^", files + Git.commitFiles(root, "HEAD", "D"))
     }
 
-    /** The checks of the [files] that an edit tool changed, and the guard of the baseline when [named] names it. */
+    /**
+     * The checks of the [files] that an edit tool changed, and the baseline guard when [named] names the baseline or a
+     * configuration file.
+     */
     private fun edits(
         root: Path,
         config: Config,

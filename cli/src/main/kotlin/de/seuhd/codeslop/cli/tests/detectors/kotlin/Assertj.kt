@@ -12,7 +12,7 @@ import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "kotlin/assertj"
 
-/** The calls of AssertJ: `assertThat` and its siblings, also under an alias of their import or after `softly.`. */
+/** The calls of AssertJ that start with `assertThat`, also under an alias of their import or after `softly.`. */
 internal object Assertj {
     /** The methods that configure an assertion or move to another value, but check nothing. */
     private val CONFIGURATION =
@@ -157,12 +157,12 @@ class AssertjBroadException : Detector {
     }
 }
 
-/** N11: a weak assertion where the test knows the exact value. */
+/** N11: a weak assertion where the exact value is known. */
 class AssertjWeakAssertion :
     PatternDetector(
         "N11",
         PROFILE,
         """\.(?:isNotNull|isNotEmpty|is[2345]xx\w*)\(\s*\)""",
-        "A weak assertion. Assert the exact value if the test knows it.",
+        "A weak assertion. Assert the exact value if it is known.",
         Severity.CANDIDATE
     )

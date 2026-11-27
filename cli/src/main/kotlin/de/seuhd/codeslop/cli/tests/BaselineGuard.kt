@@ -49,7 +49,10 @@ class BaselineGuard(
         runCatching { Config.load(root).string("tests.baseline") ?: Baseline.DEFAULT_PATH }
             .getOrElse { config.string("tests.baseline") ?: Baseline.DEFAULT_PATH }
 
-    /** Whether [paths], relative to the root, name the baseline of [base] or of the working tree, or a config file. */
+    /**
+     * Whether [paths], relative to the root, name the baseline of [base] or of the working tree, or a configuration
+     * file.
+     */
     fun concerns(
         paths: List<String>,
         base: State?

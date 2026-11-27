@@ -7,7 +7,7 @@ import java.security.MessageDigest
 
 /**
  * Compares the jar of code-slop that runs with the pin of `http:code-slop-cli` in `mise.toml`. mise checks the checksum
- * only when it installs a version, so a jar that stays installed after the pin changed would disagree with the jar that
+ * only when it installs a version, so a jar that stays installed after the pin changed would differ from the jar that
  * Gradle resolves. A checksum never changes without a new version (`docs/release.md`).
  */
 class JarPin(

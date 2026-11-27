@@ -4,9 +4,9 @@ import de.seuhd.codeslop.cli.config.Config
 import java.nio.file.Path
 
 /**
- * The rules that the configuration turns off with `enabled = false` or narrows with `exclude`. Each needs a `reason`
- * of at least two words, so that the decision shows in a review: [notes] name it in a full scan, and [violations]
- * fail a scan for a decision without its reason.
+ * The rules that the configuration turns off with `enabled = false` or narrows with `exclude`. Each of these rules
+ * needs a `reason` of at least two words, so that the decision shows in a review: [notes] name it in a full scan, and
+ * [violations] fail a scan for a decision without its reason.
  */
 class Decisions(
     root: Path,

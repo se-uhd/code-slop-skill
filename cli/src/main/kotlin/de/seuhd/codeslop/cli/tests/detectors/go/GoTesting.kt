@@ -183,7 +183,12 @@ class GoLogInsteadOfFailure : Detector {
             .filter { start ->
                 val bodies = branches(file, start)
                 bodies.isNotEmpty() && bodies.all { it != null && GoFunctions.logsOnly(file, it) }
-            }.map { Hit(tokens.line(it), "The if only logs, so the test passes in the case it checks. Fail.") }
+            }.map {
+                Hit(
+                    tokens.line(it),
+                    "The if only logs, so the test passes in the case that it checks. Fail the test instead of logging."
+                )
+            }
     }
 
     /** The insides of the branches of the `if` at [start], with null for a branch whose body is not found. */

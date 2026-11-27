@@ -61,9 +61,8 @@ class Config(
 
         /**
          * Reads the configuration that the commit [revision] of the worktree [root] holds, HEAD by default, or returns
-         * [EMPTY] without one, without a commit, or when it is no valid TOML. The hook reads it, so that an uncommitted
-         * change cannot turn it off. A committed link is followed only to a file of the same commit, never out of the
-         * repository.
+         * [EMPTY] without one, without a commit, or for invalid TOML. The hook reads it, so that an uncommitted change
+         * of the configuration cannot turn off a check. A committed link is followed only to a file of the same commit.
          */
         fun committed(
             root: Path,

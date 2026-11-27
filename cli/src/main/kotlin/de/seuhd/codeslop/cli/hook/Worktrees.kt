@@ -45,7 +45,7 @@ class Worktrees(
             .filter { !Git.ignored(root, it) }
             .distinct()
 
-    /** [files], also deleted ones, relative to the worktree [root] by the real path of their folder. */
+    /** [files], also deleted ones, relative to the worktree [root] by the real path of their directory. */
     fun named(
         root: Path,
         files: List<Path>
@@ -76,7 +76,7 @@ internal fun Check.runSafely(
     runCatching { check(CheckRequest(root, config, target, fix)) }
         .getOrElse { CheckResult(failures = listOf("$name failed: $it")) }
 
-/** Whether `[hook] <key>` of [this] configuration is not false; the comment check needs `[comments] languages` too. */
+/** Whether `[hook] <key>` of [this] configuration is not false. The comment check also needs `[comments] languages`. */
 internal fun Config.hookEnabled(key: String): Boolean =
     bool("hook.$key") != false && (key != "comments" || strings("comments.languages") != null)
 

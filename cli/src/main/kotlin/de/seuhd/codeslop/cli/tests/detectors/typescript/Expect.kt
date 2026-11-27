@@ -257,13 +257,13 @@ abstract class TrivialExpect(
     }
 }
 
-/** N11: a weak assertion where the test knows the exact value. */
+/** N11: a weak assertion where the exact value is known. */
 abstract class WeakExpect(
     profile: String
 ) : PatternDetector(
         "N11",
         profile,
         """\.(?:toBeTruthy|toBeDefined)\(\s*\)""",
-        "A weak assertion. Assert the exact value if the test knows it.",
+        "A weak assertion. Assert the exact value if it is known.",
         Severity.CANDIDATE
     )

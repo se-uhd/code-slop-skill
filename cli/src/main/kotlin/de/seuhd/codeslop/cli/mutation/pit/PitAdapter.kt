@@ -70,6 +70,7 @@ class PitAdapter : MutationAdapter {
 
     private companion object {
         const val NO_MATRIX =
-            "the report has no succeedingTests, so PIT ran without fullMutationMatrix and names one killer at most"
+            "the report has no succeedingTests, so PIT ran without fullMutationMatrix and names one killing test " +
+                "at most"
     }
 }

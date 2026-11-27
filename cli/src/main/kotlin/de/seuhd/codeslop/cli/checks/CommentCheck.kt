@@ -30,7 +30,7 @@ import kotlin.io.path.readText
  * `[comments] rules`, CM1 to CM3 and CM13 by default, with the conventions of `profiles/<language>/comments`. Without
  * files, it checks every file that Git tracks or would track, and without languages nothing. A line that holds only an
  * exemption comment of the test scanner is no comment text. The catalog gives CM1 to CM3 exemptions of their own, so
- * an exemption comment exempts none of them, and CM13 refuses the words of `[vocabulary]`.
+ * an exemption comment exempts none of them. CM13 refuses the words of `[vocabulary]`.
  */
 class CommentCheck : Check {
     override val name = "check-comments"

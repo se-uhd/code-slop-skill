@@ -69,8 +69,8 @@ data class Violation(
 }
 
 /**
- * The result of a check. A failure is a check that could not run, such as a file that it could not read. A note does
- * not block and goes to the agent as additional context, such as the advice to enable the Git hooks.
+ * The result of a check. A failure is the reason why a check could not run, such as a file that it could not read. A
+ * note does not block and goes to the agent as additional context, such as the advice to enable the Git hooks.
  */
 data class CheckResult(
     val violations: List<Violation> = emptyList(),

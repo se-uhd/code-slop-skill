@@ -45,7 +45,7 @@ class StopGuard(
 
             allowed -> {
                 Decision.Allow(
-                    "code-slop: the turn ended with findings in the tests that it edited or in the baseline " +
+                    "code-slop: the turn ended with findings in the tests that the session edited or in the baseline " +
                         "(${findings.size}):\n" +
                         findings.joinToString("\n")
                 )

@@ -17,7 +17,7 @@ data class Token(
 /**
  * The tokens of the code of a source file, from the output of the lexer: words, numbers, string literals, and symbols.
  * Comments, whitespace, and line breaks separate tokens and leave no token of their own, so that a rule that matches
- * tokens does not depend on them. Each bracket knows its partner.
+ * tokens does not depend on them. [partner] gives the bracket that pairs with a bracket.
  */
 class Tokens(
     val file: SourceFile

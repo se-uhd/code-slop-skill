@@ -207,7 +207,7 @@ class BatsCheckBeforeAnd : Detector {
     }
 }
 
-/** T3: a `run` whose status and output the test never reads, where printing them counts as no read. */
+/** T3: a `run` with a status and output that the test never reads. Printing them does not count as reading. */
 class BatsUnreadRun : Detector {
     override val rule = "T3"
     override val profile = PROFILE

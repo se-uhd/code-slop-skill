@@ -322,7 +322,7 @@ private class ShellLexer(
         pos = end
     }
 
-    /** A quoted string, or `$'...'`, which knows backslash escapes such as `\'`. */
+    /** A quoted string, or `$'...'` with backslash escapes such as `\'`. */
     private fun quote(c: Char) {
         when {
             c == '"' -> {

@@ -15,12 +15,12 @@ enum class MutantStatus {
     NO_COVERAGE,
     TIMED_OUT,
 
-    /** The mutant does not compile or crashes the run, which counts for no side. */
+    /** The mutant does not compile or crashes the run, so the mutation score and the test strength leave it out. */
     INVALID
 }
 
 /**
- * A mutant of a production file, with the tests that killed it and the tests that ran it, where the tool knows them.
+ * A mutant of a production file, with the tests that killed it and the tests that ran it, where the report names them.
  */
 data class Mutant(
     val file: String,
@@ -32,8 +32,8 @@ data class Mutant(
 )
 
 /**
- * The mutants of one run of a tool, and all tests that the run knows, also those that killed no mutant. A report that
- * does not name the killing tests of each killed mutant or does not list every test says why in [unknownKillers].
+ * The mutants of one run of a tool, and all tests of the run, also those that killed no mutant. A report that does not
+ * name the killing tests of each killed mutant or does not list every test says why in [unknownKillers].
  */
 data class MutationReport(
     val tool: String,
@@ -50,7 +50,7 @@ interface MutationAdapter {
     /** The name of the tool and of its directory under `mutation/`, such as `pit`. */
     val tool: String
 
-    /** The ids of the languages whose tests the tool mutates, for which `vendor` copies its directory. */
+    /** The IDs of the languages that the tool mutates, for which `vendor` copies its directory. */
     val languages: Set<String>
 
     /** The names of the tool, such as `PIT` and `pitest`, which no general rule may use. */

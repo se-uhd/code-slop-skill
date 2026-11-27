@@ -209,7 +209,7 @@ class JvmConstraintConstant : Detector {
             }.distinct()
     }
 
-    /** What a test file knows about the names it uses: its own declarations, its package, and its `with` scopes. */
+    /** The context of the names that a test file uses: its own declarations, its package, and its `with` scopes. */
     private class Scope(
         private val file: SourceFile,
         private val scopes: List<Pair<String, IntRange>>,

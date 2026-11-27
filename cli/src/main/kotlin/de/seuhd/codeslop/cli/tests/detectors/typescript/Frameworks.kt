@@ -112,7 +112,7 @@ class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
-/** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the template. */
+/** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the Playwright template. */
 class PlaywrightRetry : Detector {
     override val rule = "F6"
     override val profile = PLAYWRIGHT

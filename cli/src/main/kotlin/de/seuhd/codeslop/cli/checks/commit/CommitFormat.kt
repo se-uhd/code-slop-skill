@@ -17,7 +17,7 @@ import kotlin.io.path.name
  * @property example the lines of an example message, which follow [advice] with an indentation of two spaces
  * @property scopes the allowed scopes, or null for any scope of lowercase letters, digits, and hyphens
  * @property scopeDirectories patterns such as `internal/*` or `*/plugin.json`, each of which adds the name of every
- *   directory at its `*` to [scopes] when the rest of the pattern exists below it, so that a new folder is a scope
+ *   directory at its `*` to [scopes] when the rest of the pattern exists below it, so that a new directory is a scope
  * @property collapseBlankLines whether a message drops its leading blank lines and collapses each run of blank lines
  * @property utf16 whether a length counts UTF-16 code units instead of code points
  * @property trailer the pattern of a trailer line
@@ -113,7 +113,7 @@ data class CommitFormat(
         ): List<String> {
             val parts = pattern.trim('/').split('/')
             val star = parts.indexOf("*")
-            require(star >= 0) { "The scope directory pattern $pattern has no segment *." }
+            require(star >= 0) { "The pattern $pattern of scope-directories has no segment *." }
             val parent = root.resolve(parts.take(star).joinToString("/"))
             val rest = parts.drop(star + 1).joinToString("/")
             if (!parent.isDirectory()) return emptyList()
