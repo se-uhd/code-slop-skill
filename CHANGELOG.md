@@ -95,7 +95,7 @@ in the README. Every release is also a Git tag.
 - The profiles name only the native tools and settings that flag their bad examples, and the rules cite only sources
   that support them.
 - The detectors of `scan-tests` match the tokens of the lexer, the aliases of the imports, chains of calls, and loops
-  instead of regular expressions, so that comments, line breaks, and aliases do not change a result. They catch 75 of
+  instead of regular expressions, so that comments, line breaks, and aliases do not change a result. They catch 78 of
   the 81 variants of the adversarial review, and `VariantsTest` checks each one.
 - A check that a call did not happen is no I2 hit. I1 compares only the values of assertions with
   the production code, without test names, messages, fixtures, and helpers.

@@ -80,12 +80,11 @@ The first run found these false positives, and the rules changed so that none re
 An adversarial review found 81 syntactic variants that passed 20 of the 21 deterministic rules, such as an import
 alias of `@Test`, `it.only.each`, `void expect(...)`, a sleep in the loop over the cases of a table-driven test, and a
 matcher on the next line. The detectors now match the tokens of the lexer, the aliases of the imports, the chains of
-calls, and the loops, which a scan finds once per file. `VariantsTest` checks each variant. The scanner catches 75 of
-the 81, and 76 with the generated directories of the next paragraph. The rest:
+calls, and the loops, which a scan finds once per file. `VariantsTest` checks each variant. The scanner catches 78 of
+the 81, with the lexer of the branch `fix-checkers`, which reads a here-string of bash. The rest:
 
 - The exported field and the composite literal of T1b (G07, 2) set the configuration that a caller passes in, which
   the first tuning excluded after 5 false positives in mattermost-plugins.
-- A check after a here-string of bash (M8, 2) waits for the lexer of the branch `fix-checkers`.
 - A test file whose name Git quotes (M2, 1) waits for the branch `fix-hooks`.
 
 The same review changed the measurement in these ways:
