@@ -54,11 +54,11 @@ guide.
 
 3. **Judgment.** Read each remaining comment with the code around it, and apply the rules with the detection class
    `judgment` and the rules that no tool of the repository checks:
-   - CM11: the comment restates the next statement, lists the steps of a function, or labels the phases of a test with
+   - CM11: The comment restates the next statement, lists the steps of a function, or labels the phases of a test with
      nothing more. Propose the rename or the extraction that makes the comment unnecessary.
-   - CM1 in a repository without pointers: the comment explains a decision. Propose the decision record and the
+   - CM1 in a repository without pointers: The comment explains a decision. Propose the decision record and the
      pointer, and quote the text that moves.
-   - CM3: the doc comment repeats the name or the signature, or narrates the implementation. Quote the sentence to
+   - CM3: The doc comment repeats the name or the signature, or narrates the implementation. Quote the sentence to
      delete.
    - CM8 to CM10 and CM12, also where no tool checks them: filler phrases, inflated words, typographic characters,
      markers of unfinished work, and positions such as "see above".

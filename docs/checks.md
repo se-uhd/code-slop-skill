@@ -11,7 +11,7 @@ and without the table it uses the defaults below. The general rules are in `plug
 | --- | --- | --- |
 | `types` | `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, `revert` | the allowed types |
 | `scopes` | any `[a-z0-9-]+` | the allowed scopes |
-| `scope-directories` | none | patterns such as `internal/*` or `*/plugin.json`: each directory at `*` is a scope too |
+| `scope-directories` | none | patterns such as `internal/*` or `*/plugin.json`: Each directory at `*` is a scope too |
 | `scope-required` | `false` | whether a subject needs a scope |
 | `max-subject`, `max-line` | 72, 72 | the characters of the subject and of a line of the body |
 | `max-bullets`, `max-bullet-lines` | 5, 2 | the bullets of the body and the lines of a bullet |
@@ -86,7 +86,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `exclude` | none | globs of files to leave out |
 | `adr-directory` | `doc/adr` | the folder of the decision records that a pointer names |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
-| `pointer-lines` | group | `one`: a pointer other than an external constraint has one line |
+| `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
 | `max-doc-lines`, `max-package-lines` | 5, 5 | the lines of a doc comment and of a package comment (CM3) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |

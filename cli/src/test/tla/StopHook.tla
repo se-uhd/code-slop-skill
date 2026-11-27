@@ -7,7 +7,7 @@
 (* on with stop_hook_active set. The hook keeps a count and the            *)
 (* fingerprint of the findings of its last block. After the end, the user  *)
 (* starts a new turn, which clears stop_hook_active, or the run goes on    *)
-(* without the user: another Stop hook of Claude Code or Codex blocked,    *)
+(* without the user: Another Stop hook of Claude Code or Codex blocked,    *)
 (* which sets stop_hook_active, or another extension of pi continues the   *)
 (* run, which keeps it. MaxBlocks is the configuration at the start of the *)
 (* turn, which the turn cannot change. The model checks that the hook      *)
@@ -47,7 +47,7 @@ Init ==
     /\ last = 0
     /\ chain = 0
 
-\* The state that the hook reads: a Stop event without stop_hook_active starts a new count.
+\* The state that the hook reads: A Stop event without stop_hook_active starts a new count.
 count == IF active THEN blocks ELSE 0
 previous == IF active THEN last ELSE 0
 
@@ -91,7 +91,7 @@ Prompt ==
     /\ chain' = 0
     /\ UNCHANGED <<findings, blocks, last>>
 
-\* The run goes on without the user: another Stop hook blocked, or another extension of pi continues the run.
+\* The run goes on without the user: Another Stop hook blocked, or another extension of pi continues the run.
 Continue ==
     /\ phase = "ended"
     /\ phase' = "working"

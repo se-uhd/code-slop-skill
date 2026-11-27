@@ -1,7 +1,7 @@
 # Design notes
 
 These notes record the design decisions of code-slop and the interfaces between its parts. The requirements of the
-consumers in ADR 013 apply: every repository that uses code-slop gets it through tools that it already has (mise and
+consumers in ADR 013 apply: Every repository that uses code-slop gets it through tools that it already has (mise and
 Gradle on Java 25), and each check and the hook dispatcher have exactly one implementation.
 
 ## Layers
@@ -274,7 +274,7 @@ the files on disk without the generated ones and says so, and a root that does n
   baseline of the revision at the path that the configuration of the revision names, so moving the baseline changes
   nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
   did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
-- A file that Git sees as renamed keeps the counts of its old path: the scan and `--update-baseline` follow the renames
+- A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
   to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.

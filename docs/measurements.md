@@ -62,7 +62,7 @@ Candidates need judgment, so the scan prints them only with `--candidates`, for 
 
 The first run found these false positives, and the rules changed so that none remains:
 
-- N1, 10 in campus: a test name in backticks with an apostrophe, such as `user's`, opened a character literal, so the
+- N1, 10 in campus: A test name in backticks with an apostrophe, such as `user's`, opened a character literal, so the
   detector took the next function for the test. The Kotlin adapter now reads a name in backticks as an identifier.
 - I5, 13 in campus and pi-mail: `setTimeout` without a delay or with a delay of 0 yields one turn of the event loop and
   waits for nothing, and a sleep in a loop polls. I5 now skips both, in every language.
@@ -70,7 +70,7 @@ The first run found these false positives, and the rules changed so that none re
 - T1b, 5 in mattermost-plugins: an exported field of a configuration that the test passes in, and a variable that the
   test file declares itself. T1b now flags unexported fields, package variables of the production code, and the
   timeout of an HTTP client.
-- T3c, 6 in mattermost-plugins: probes under the build tag `probe` log by design. T3c and I5 skip the build tags `e2e`,
+- T3c, 6 in mattermost-plugins: Probes under the build tag `probe` log by design. T3c and I5 skip the build tags `e2e`,
   `integration`, `probe`, and `smoke`, which `[tests.rules.<ID>] go-build-tags` changes.
 - T11, 1 in seuhd-infra: `&&` inside `[[ ]]` is an operator of the condition, not a command list.
 - T2b, 1 in coffee-kitty: `Int.MAX_VALUE` of the standard library. T2b now needs the class or object that declares the
