@@ -19,7 +19,6 @@ import de.seuhd.codeslop.cli.mutation.Summary
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
-import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
 import java.io.InputStream
@@ -176,11 +175,6 @@ private object Commands {
     ): Int {
         val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check", "--force"))
         val root = terminal.root(options)
-        if (options.value("--config") == null) {
-            Config.FILE_NAMES
-                .firstOrNull { Files.isRegularFile(root.resolve(it)) }
-                ?.let { RepositoryPaths.resolve(root, it, "The configuration file") }
-        }
         val vendor =
             Vendor(root, terminal.config(options, root), version = Cli.VERSION, force = options.flag("--force"))
         return terminal.report(if (options.flag("--check")) vendor.check() else vendor.write())

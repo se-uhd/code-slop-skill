@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.config
 
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -45,9 +47,13 @@ class Config(
 
         val EMPTY = Config(emptyMap())
 
-        /** Reads the configuration of the repository at [root], or returns [EMPTY] when it has none. */
+        /**
+         * Reads the configuration of the repository at [root], or returns [EMPTY] when it has none. Throws
+         * [UnsafePathException] when the file is a symbolic link that leads out of the repository.
+         */
         fun load(root: Path): Config {
-            val file = FILE_NAMES.map { root.resolve(it) }.firstOrNull { Files.isRegularFile(it) } ?: return EMPTY
+            val name = FILE_NAMES.firstOrNull { Files.isRegularFile(root.resolve(it)) } ?: return EMPTY
+            val file = RepositoryPaths.resolve(root, name, "The configuration file")
             return Config(Toml.parse(Files.readString(file)), file)
         }
     }
