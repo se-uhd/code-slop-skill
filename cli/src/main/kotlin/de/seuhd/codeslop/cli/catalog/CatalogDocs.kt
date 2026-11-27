@@ -100,7 +100,7 @@ class CatalogDocs(
         }
 
     private fun detection(rule: CatalogRule): String =
-        (rule.detection?.name?.lowercase() ?: "unknown") + if (rule.ratchet) ", baseline" else ""
+        (rule.detection?.name?.lowercase() ?: "unknown") + if (rule.baseline) ", baseline" else ""
 
     private fun detectorProfiles(rule: CatalogRule): String =
         (

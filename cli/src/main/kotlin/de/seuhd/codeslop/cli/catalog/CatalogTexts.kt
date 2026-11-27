@@ -71,7 +71,7 @@ internal class CatalogTexts(
 
     private companion object {
         /** The fields of a rule that hold IDs or classes rather than text. */
-        private val UNCHECKED_FIELDS = setOf("id", "detection", "references", "ratchet", "checked-by")
+        private val UNCHECKED_FIELDS = setOf("id", "detection", "references", "baseline", "checked-by")
 
         /** A reference in the form of an ID, as opposed to a citation in words. */
         private val REFERENCE_ID = Regex("[a-z0-9][a-z0-9-]*")

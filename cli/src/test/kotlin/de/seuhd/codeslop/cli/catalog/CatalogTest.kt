@@ -40,7 +40,7 @@ class CatalogTest {
     fun `reads the rules of each catalog file and finds a rule by its ID`() {
         write(
             "rules/tests.toml",
-            "[[rule]]\nid = \"T1\"\ntitle = \"One\"\nratchet = true\n[[rule]]\ntitle = \"No ID\"\n"
+            "[[rule]]\nid = \"T1\"\ntitle = \"One\"\nbaseline = true\n[[rule]]\ntitle = \"No ID\"\n"
         )
         write("rules/commits.toml", "[[rule]]\nid = \"C1\"\ndetection = \"deterministic\"\n")
         write("rules/README.md", "[[rule]]\nid = \"R1\"\n")
@@ -49,9 +49,9 @@ class CatalogTest {
         val tests = catalog["T1"]
         val commits = catalog["C1"]
 
-        assertThat(listOf(tests?.catalog, tests?.ratchet, tests?.detection))
+        assertThat(listOf(tests?.catalog, tests?.baseline, tests?.detection))
             .containsExactly("tests", true, null)
-        assertThat(listOf(commits?.catalog, commits?.ratchet, commits?.detection))
+        assertThat(listOf(commits?.catalog, commits?.baseline, commits?.detection))
             .containsExactly("commits", false, Detection.DETERMINISTIC)
         assertThat(catalog[""]?.title).isEqualTo("No ID")
         assertThat(catalog["R1"]).isNull()

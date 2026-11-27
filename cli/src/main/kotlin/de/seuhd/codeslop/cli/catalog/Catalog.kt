@@ -28,7 +28,7 @@ data class CatalogRule(
     /** The detection class, or null when the field is missing or names no class, which the catalog check reports. */
     val detection: Detection?,
     /** Whether the scanner fails on more cases than the baseline allows, although the rule is heuristic. */
-    val ratchet: Boolean,
+    val baseline: Boolean,
     val config: Config
 )
 
@@ -51,7 +51,7 @@ class Catalog(
                             id = rule.string("id").orEmpty(),
                             title = rule.string("title").orEmpty(),
                             detection = Detection.parse(rule.string("detection")),
-                            ratchet = rule.bool("ratchet") ?: false,
+                            baseline = rule.bool("baseline") ?: false,
                             config = rule
                         )
                     }

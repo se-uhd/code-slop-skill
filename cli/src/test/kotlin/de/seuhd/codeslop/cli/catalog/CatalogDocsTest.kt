@@ -46,7 +46,7 @@ class CatalogDocsTest {
 
     private val rules =
         "[[group]]\nid = \"T\"\ntitle = \"Group of T\"\n[[group]]\nid = \"Z\"\ntitle = \"Group without rules\"\n" +
-            "[[rule]]\nid = \"T1\"\ntitle = \"First\"\ndetection = \"heuristic\"\nratchet = true\n" +
+            "[[rule]]\nid = \"T1\"\ntitle = \"First\"\ndetection = \"heuristic\"\nbaseline = true\n" +
             "principle = \"$long\"\nreferences = [\"paper\", \"missing-reference\"]\n" +
             "[[rule]]\nid = \"T2\"\ntitle = \"Second\"\ndetection = \"deterministic\"\nescape = \"own escape hatch\"\n"
 

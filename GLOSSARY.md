@@ -22,7 +22,7 @@ characteristics that set the concept apart, after ISO 704, so that it can replac
 | Term | Definition | Code | Source |
 |---|---|---|---|
 | test scanner | subcommand of the command line that runs the detectors over test files and reports errors and candidates | `scan-tests`, `Scanner`, `TestScanCheck` | `docs/design.md`, Test scanner |
-| error | finding of a detector of a deterministic or ratcheted rule that fails the scan unless an escape hatch or the baseline covers it | `Severity.ERROR` | `docs/design.md`, Test scanner |
+| error | finding of a detector of a deterministic rule, or of a heuristic rule with a baseline, that fails the scan unless an escape hatch or the baseline covers it | `Severity.ERROR` | `docs/design.md`, Test scanner |
 | candidate | finding of a detector of a heuristic rule that only a review judges | `Severity.CANDIDATE`, `--candidates` | `docs/design.md`, Test scanner |
 | escape hatch | comment `code-slop: allow <ID> <reason>` that exempts the lines that it covers from one rule | `Allowances` | `docs/adr/005-escape-hatch-and-baseline.md` |
 | baseline | committed file of the number of errors per rule and file that a repository tolerates, which may only fall | `Baseline`, `code-slop-baseline.tsv` | `docs/adr/005-escape-hatch-and-baseline.md` |

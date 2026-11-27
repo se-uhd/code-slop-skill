@@ -272,7 +272,7 @@ sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of
 off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in the same table. A scan
 fails without it, and a full scan prints each such decision with its reason. `heuristics = "report"` prints the findings
 of the heuristic rules with a baseline, I1 and I2, as notes that neither fail a scan nor count against the baseline, and
-the Stop hook blocks only on the other findings. The default `"ratchet"` counts them as errors. `[tests.bats] bash`
+the Stop hook blocks only on the other findings. The default `"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash`
 names the Bash that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when it is a
 Bash before 4.1, which ignores such a failed check.
 

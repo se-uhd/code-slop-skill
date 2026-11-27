@@ -50,7 +50,7 @@ in the README. Every release is also a Git tag.
 - `[tests.bats] bash` names the Bash of the Bats tests, and T11 flags a `[[ ]]` in the middle of a test only before
   Bash 4.1.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
-  hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
+  hooks, and the default `"baseline"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
@@ -85,6 +85,8 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- `[tests] heuristics = "baseline"` and the field `baseline` of a catalog rule replace their figurative first names,
+  without an alias, since no release had them.
 - `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection
   class, an unknown reference ID, and a stale file in `docs/catalog/`.
 - Each deterministic rule of the catalogs of comments, commits, Markdown, and models names what checks it in

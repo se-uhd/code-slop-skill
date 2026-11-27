@@ -33,8 +33,8 @@ class Scanner(
     private val hatch = EscapeHatch.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
-    /** `report`: the errors of a heuristic rule, such as I1, are only reported. `ratchet`: they count. */
-    private val heuristics: String = config.string("tests.heuristics") ?: RATCHET
+    /** `report`: the errors of a heuristic rule, such as I1, are only reported. `baseline`: they count. */
+    private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
     /** The path of the baseline, relative to the root. */
     val baselinePath: String = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
@@ -71,8 +71,8 @@ class Scanner(
             }
             findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
         }
-        if (heuristics != RATCHET && heuristics != REPORT) {
-            failures += "[tests] heuristics = \"$heuristics\" is neither \"$RATCHET\" nor \"$REPORT\"."
+        if (heuristics != BASELINE && heuristics != REPORT) {
+            failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
         }
         val (all, candidates) = findings.partition { it.severity == Severity.ERROR }
         val (reported, errors) = all.partition { reportsOnly(it.rule) }
@@ -157,7 +157,7 @@ class Scanner(
         const val ALLOW = "ALLOW"
 
         /** The values of `[tests] heuristics`. */
-        const val RATCHET = "ratchet"
+        const val BASELINE = "baseline"
         const val REPORT = "report"
 
         private const val DISK_NOTE =
