@@ -20,27 +20,27 @@ cores, Apple M4 Max), with other builds running.
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | False positives | Justified |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T2b | 14 | 37 | | | | 0 | 26 in `models/`, whose model abstracts the numbers by design |
+| T2b | 14 | 37 | | | | 0 | 26 in `models/`, where the model abstracts the numbers by design |
 | T1b | | | 6 | | | 0 | 0; the timeouts of the unit under test, which the rule defines as findings |
 | I3 | 6 | 7 | | | | 0 | all 13 in `models/`, which checks the code by reflection by design |
 | I4b | 4 | | | | | 0 | 0; 4 lines in 2 tests |
 | I5 | | 1 | 6 | 8 | 1 | 0 | delays of a fake server or a route on purpose, and a lock released from a background job |
-| I6 | 5 | 8 | | | | 0 | all 13 in `models/`, whose rule checks read the models and the source on purpose |
+| I6 | 5 | 8 | | | | 0 | all 13 in `models/`, where the rule checks read the models and the source on purpose |
 | N9 | | 1 | | 3 | | 0 | 0 |
 | F6 | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
 | T11 | | | | | 1 | 0 | 0; a check before `&&` in the middle of a test. The 46 `[[ ]]` in the middle of a test count only with `[tests.bats] bash` before 4.1, and seuhd-infra runs Bash 5 on Ubuntu 26.04 |
 | I2 (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
 | I1 (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
 
-I1 and I2 are heuristic and run against a baseline: a repository records the current count per file once, and a new
+I1 and I2 are heuristic and run against a baseline: A repository records the current count per file once, and a new
 occurrence fails. I2 in campus has 43 hits in Kotlin and 11 in TypeScript. A check that a call did not happen, such as
-`never()`, `times(0)`, or `verifyNoInteractions`, and a count of one, which the plain `verify` already expresses, are no
-I2 hits. The four I1 hits of the first measurement in coffee-kitty are the incidental messages of finding I-1 of its
+`never()`, `times(0)`, or `verifyNoInteractions`, and a count of one, which the plain `verify` already expresses, are
+not I2 hits. The four I1 hits of the first measurement in coffee-kitty are the incidental messages of finding I-1 of its
 review, and the two new ones are expected messages of a check that an assertion lists over several lines. The reviews
 counted 94 such assertions in mattermost-plugins with at least two words, and 201 test lines in pi-mail with at least
 five words, against 406 and 470 here with at least three words on both sides. In mattermost-plugins, most hits are
-`if !strings.Contains(got, "...")`, which the first version took for a check of absence. In pi-mail, 7 of the hits
-come from the lexer of `fix-checkers`, which splits a template string of the production code at its interpolations.
+`if !strings.Contains(got, "...")`, which the first version took for a check of absence. In pi-mail, 7 of the hits come
+from the lexer of `fix-checkers`, which splits a template string of the production code at its interpolations.
 
 The other deterministic rules (N1 to N6, N8, T3, T3c, and I1c) gave no hit in the five repositories.
 
@@ -87,7 +87,7 @@ the 81, with the lexer of the branch `fix-checkers`, which reads a here-string o
 
 - The exported field and the composite literal of T1b (G07, 2) set the configuration that a caller passes in, which
   the first tuning excluded after 5 false positives in mattermost-plugins.
-- A test file whose name Git quotes (M2, 1) waits for the branch `fix-hooks`.
+- A test file with a name that Git quotes (M2, 1) needs the branch `fix-hooks`.
 
 The same review changed the measurement in these ways:
 
@@ -98,8 +98,9 @@ The same review changed the measurement in these ways:
 - I5 skips a polling loop without braces, such as `for (let i = 0; i < 150 && !done(); i++) await sleep(10)`, which gave
   4 false positives in pi-mail and 1 in mattermost-plugins, where the sleep is the post statement of the loop.
 - I1 reads the values of assertions and the operands of `==` and `!=`, also over line breaks, and no longer the name of
-  a test or the message of an assertion. A fixture or a helper under `test`, `e2e`, or `testdata` is no production code.
-- I2 is heuristic, and checks that a call did not happen are no hits, as the student review of coffee-kitty asked.
+  a test or the message of an assertion. A fixture or a helper under `test`, `e2e`, or `testdata` is not production
+  code.
+- I2 is heuristic, and checks that a call did not happen are not hits, as the student review of coffee-kitty asked.
 - N4 of Mockito took `totpService.verify(...)` in a stub for a verification without its call, 8 false positives in
   campus. It now reads the chain of calls and needs a `verify` of Mockito.
 - The scan of campus takes half the time, because a scan finds the loops of a file once.

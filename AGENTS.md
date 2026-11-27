@@ -12,13 +12,14 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   of `~/.gradle`, and `--stop` ends the builds of all of them. Give a long run, such as PIT, a daemon registry of its
   own with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.
 - `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the check of
-  the coverage minimums, CPD, `scanTests` (the test scanner over the own tests), `catalogCheck`, and `checkModels`
-  (TLC). Run it before every commit. `gradle ktlintFormat` applies the fixes of ktlint.
+  the coverage minimums, CPD, `scanTests` (the test scanner over the tests of the repository), `checkMarkdown`,
+  `checkComments`, `catalogCheck`, and `checkModels` (TLC). Run it before every commit. `gradle ktlintFormat` applies
+  the fixes of ktlint.
 - CI also runs PIT over every class in parallel jobs with the thresholds of `gradle.properties` (ADR 011), the check of
   the workflows, `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run
   `scripts/run-qodana.sh` before a push when Docker is available.
 - `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
-- ADR 002, ADR 007, and ADR 011 give the reason of each threshold. Never lower a threshold to make a build pass; raise
+- ADR 002, ADR 007, and ADR 011 give the reason for each threshold. Never lower a threshold to make a build pass; raise
   it with a new measurement.
 
 ## Layers
@@ -39,7 +40,7 @@ The general rules stay apart from their implementations (ADR 004):
 
 - Commit messages follow Conventional Commits. The subject has the form `type(scope): description` with at most 72
   characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters follow. The trailers, such as
-  `Co-Authored-By:`, come last. The scope is optional, such as `cli`, `hooks`, `review-tests`, or `mutation`.
+  `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
 - The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
 - Markdown lines have at most 120 characters, outside tables and code blocks.
 - KDoc only on public declarations, with at most 6 lines on a type and 3 on another declaration. A line comment is an

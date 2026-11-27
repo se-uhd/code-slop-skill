@@ -18,7 +18,7 @@ and without the table it uses the defaults below. The general rules are in `plug
 | `count` | code points | `utf16` counts UTF-16 code units |
 | `skip-authors` | `*[bot]@users.noreply.github.com` | globs over the author email of the commits that a range leaves out |
 | `check-merges` | `false` | whether a message file is checked while Git records a merge |
-| `collapse-blank-lines` | `false` | whether leading blank lines go and each run of blank lines counts as one |
+| `collapse-blank-lines` | `false` | whether leading blank lines are dropped and each run of blank lines counts as one |
 | `trailer-pattern` | `^[A-Za-z][A-Za-z0-9-]*: .+` | the pattern of a trailer line |
 | `trailers-after-subject` | `false` | whether the paragraph right after the subject can be the trailers |
 | `advice`, `example` | none | the lines after the violations, such as the record that describes the format |
@@ -46,9 +46,9 @@ differences over 683 messages and 120 commits.
 | `line-length-skips-single-words` | `false` | whether a long line without two words, such as a link, passes |
 
 The limits file has `lineLength` and a list `files` of entries with `path` or `glob`, `maxLines`, `maxSectionLines`,
-`includeUnscopedRules`, `changelog`, `adr`, and `source`, the first matching entry applying to a file. An entry with
-`lineLength: false` keeps its long lines, such as a prompt or a test input that a program reads as it is, and
-`maxLinesTogether` limits the lines of all files that the entry names together, such as `{AGENTS,CLAUDE}.md`.
+`includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file applies to it. An entry
+with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program reads as it is, and
+`maxLinesTogether` limits the lines of all files that the entry names, counted together, such as `{AGENTS,CLAUDE}.md`.
 `changelog` is `true` with `maxBulletLines`, or a map with these keys:
 
 | Key | Default | Meaning |
@@ -57,7 +57,7 @@ The limits file has `lineLength` and a list `files` of entries with `path` or `g
 | `lastReleaseBeforeCap` | none | the last release that may have longer bullets and a paragraph before its sections |
 | `sections` | the six of Keep a Changelog | the names of the sections, in their order |
 | `sectionOrder` | `fixed` | `any` allows the sections of a version in any order, each once |
-| `recordDate` | none | releases up to this date are a record, so the order of sections and sentences go unchecked |
+| `recordDate` | none | releases up to this date are a record, and the check skips the order of their sections and their sentences |
 | `versionText` | `false` | whether a version may hold text before its first section |
 | `maxBulletSentences` | none | the sentences of a bullet, as pi-mail counted them |
 | `sentencesAfter` | none | the release after which `maxBulletSentences` applies |
@@ -65,17 +65,18 @@ The limits file has `lineLength` and a list `files` of entries with `path` or `g
 
 `adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
 that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
-`adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares them with its output.
-`PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and mattermost-plugins.
+`adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares the result with the
+output of that check. `PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and
+mattermost-plugins.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
 `AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact`, `spaced` for `| --- |`, or `aligned`), `blank-lines`,
 `begin` and `end` (the marker lines around a list), and `command` (`gradle ruleIndex`), which the message of a stale
 list names. With `check-paths`, each path of a rule must match a file, except the paths of `absent-paths`.
 `check-markdown --fix` writes the lists before it checks, and the hook runs it after an edit of a Markdown file. With
-`in-limits = false`, only `check-markdown --only rule-index` reports a stale list, as a separate task of a build can,
-and `stale-message` gives it one message for all files, with `{targets}` for their names, such as the message of the
-task `ruleIndexCheck` of Coffee Kitty.
+`in-limits = false`, only `check-markdown --only rule-index` reports a stale list, so that a build can run it as a
+separate task, and `stale-message` sets one message for all files, with `{targets}` for their names, such as the message
+of the task `ruleIndexCheck` of Coffee Kitty.
 
 ## `[comments]`
 
@@ -94,9 +95,9 @@ task `ruleIndexCheck` of Coffee Kitty.
 | `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
-the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A
-shebang is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): a
-consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A shebang
+is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): A consumer
+loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
 
 ## `[vocabulary]`
 
@@ -114,17 +115,18 @@ a quoted name stays in a code span. The message names the text to use instead.
 
 ## `[exemptions]`
 
-The exemption comment `code-slop: allow <ID>[,<ID>...] <reason>` exempts the lines that `docs/design.md` describes
-from the rules that it names, and `allow-file` exempts the whole file. It needs known rule IDs and a reason of at
-least two words, and it starts the text of its comment line. The catalog gives the comment rules CM1 to CM3
-exemptions of their own, so an exemption comment exempts none of them. In `check-comments`, a line that holds only a
-valid exemption comment or a `code-slop: follows` marker is no comment text, and the rest of its comment still counts.
+The exemption comment `code-slop: allow <ID>[,<ID>...] <reason>` exempts the lines that `docs/design.md` describes from
+the rules that the comment names, and `allow-file` exempts the whole file. It needs known rule IDs and a reason of at
+least two words, and it starts the text of its comment line. The catalog gives the comment rules CM1 to CM3 exemptions
+of their own, so an exemption comment exempts none of them. In `check-comments`, a line that holds only a valid
+exemption comment or a `code-slop: follows` marker does not count as comment text, and the rest of its comment still
+counts.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `after` | none | patterns that come right before `code-slop:`, such as `'ADR-\d{3} '` |
 
-A repository whose comment rules allow only some forms of comment sets `after`, so that the exemption comment stands
+A repository with comment rules that allow only some forms of comment sets `after`, so that the exemption comment stands
 inside such a comment, as in `// ADR-024 code-slop: allow N5 <reason>`. A bare exemption comment is then invalid, and
 the comment rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception for exemption
 comments, because the comment forms of Kotlin already accept one inside a pointer.

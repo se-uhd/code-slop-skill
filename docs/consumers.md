@@ -51,10 +51,10 @@ The fork of a student then builds as before, also after the student edits a vend
 ## Run a check from a script or a Git hook
 
 `vendor` copies the runner `.claude/hooks/code-slop.sh` next to the hook launcher. It runs a command of code-slop with
-the Java and the jar that `mise.toml` pins, and passes the exit code on. It finds both in the data directory of mise,
-so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well. When Java or the jar is
-missing, or the installed jar differs from the checksum in `mise.toml`, it prints a note and exits 0, because CI runs
-the same check; with `CI` set, it exits 1. A script of the repository keeps its name and usage and delegates to it:
+the Java and the jar that `mise.toml` pins, and passes the exit code on. It finds both in the data directory of mise, so
+a commit from the dialog of an IDE without mise on the `PATH` checks its message as well. When Java or the jar is
+missing, or the installed jar does not match the checksum in `mise.toml`, it prints a note and exits 0, because CI runs
+the same check. With `CI` set, it exits 1. A script of the repository keeps its name and usage and delegates to it:
 
 ```bash
 #!/usr/bin/env bash
@@ -87,9 +87,9 @@ and pass `--no-configuration-cache` to a strict call in a workspace that an earl
 gradle check --dependency-verification strict --no-configuration-cache
 ```
 
-Once a Gradle task of the repository runs the CLI with `JavaExec`, Gradle resolves `code-slop-cli` from the release as
-well. Add its checksum next to `code-slop-models` in `gradle/verification-metadata.xml`. The file of Coffee Kitty
-trusts every group except `de.seuhd.codeslop`, so the build fails until the entry exists.
+Once a Gradle task of the repository runs `code-slop-cli` with `JavaExec`, Gradle resolves it from the release as well.
+Add its checksum next to `code-slop-models` in `gradle/verification-metadata.xml`. The file of Coffee Kitty trusts every
+group except `de.seuhd.codeslop`, so the build fails until the entry exists.
 
 ## Change the version
 
@@ -102,11 +102,11 @@ that it did not write only with `--force`.
 
 ## Test a switch before the release
 
-Merge a switch only after the release with the pinned checksums exists. Until then, `mise install` fails with
-`404 Not Found` and exit 1, although mise installs the other tools and runs the `postinstall` hook. To test a branch
-earlier with mise as well as with Gradle, serve the jars of `gradle localRelease` in the layout of a release, and use
-isolated directories for mise: mise keeps a downloaded jar by its checksum and would install it again later without
-downloading it from GitHub.
+Merge a branch that pins a version of code-slop only after the release with the pinned checksums exists. Until then,
+`mise install` fails with `404 Not Found` and exit 1, although mise installs the other tools and runs the `postinstall`
+hook. To test a branch earlier with mise as well as with Gradle, serve the jars of `gradle localRelease` in the layout
+of a release, and use isolated directories for mise, because mise keeps a downloaded jar by its checksum and would
+install it again later without downloading it from GitHub.
 
 ```sh
 # In code-slop-skill: the jars in build/release/<version>/, served on a local port.

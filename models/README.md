@@ -97,12 +97,12 @@ if (providers.gradleProperty("models").isPresent) {
 ```
 
 The pattern takes the classifier, so that a request of IntelliJ for the sources jar asks for
-`code-slop-models-<version>-sources.jar`, which the release does not have, instead of getting the jar under the name of
-the sources jar, which fails the dependency verification.
+`code-slop-models-<version>-sources.jar`, which the release does not have. Without the classifier, the request would get
+the jar under the name of the sources jar, which fails the dependency verification.
 
 `gradle/verification-metadata.xml` holds the SHA-256 checksum of the jar. A repository that verifies every dependency
-adds a `component` for `de.seuhd.codeslop:code-slop-models`. A repository without dependency verification trusts every
-other artifact and checks only this one:
+adds a `component` for `de.seuhd.codeslop:code-slop-models`. A repository that does not verify its other dependencies
+trusts every other artifact and checks only this one:
 
 ```xml
 <configuration>
@@ -143,5 +143,6 @@ fun main(args: Array<String>) {
 ```
 
 To test a build of the library before its release, run `gradle localRelease` in code-slop-skill and pass
-`-PcodeSlopReleases=file:///<path>/code-slop-skill/build/release` to the build of the repository. Its checksum
-goes into `gradle/verification-metadata.xml` until the release, and then the checksum of the release asset replaces it.
+`-PcodeSlopReleases=file:///<path>/code-slop-skill/build/release` to the build of the repository. The checksum of the
+local jar goes into `gradle/verification-metadata.xml` until the release, and then the checksum of the release asset
+replaces it.

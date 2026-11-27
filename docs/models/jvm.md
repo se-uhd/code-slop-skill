@@ -83,7 +83,7 @@ counterexample breaks.
 ### With a table in the test
 
 Both apps keep the mapping in an object of the test sources, such as `MoneyMapping` of campus-coffee-consumption. The
-table below names each function by its signature, as the helpers of the library return it, where campus names it only
+table below names each function by its signature, as the helpers of the library return it, whereas campus names it only
 by its name:
 
 ```kotlin
@@ -105,9 +105,9 @@ internal object MoneyMapping {
 }
 ```
 
-Two tests make the mapping complete in both directions (M8). `MoneyConformanceTest` lists the functions that the model
-leaves out (`LEFT_OUT`) and the functions that change nothing (`QUERIES`). With the helpers of the library, the two
-tests read:
+Two tests check that the mapping is complete in both directions (M8). `MoneyConformanceTest` lists the functions that
+the model leaves out (`LEFT_OUT`) and the functions that change nothing (`QUERIES`). With the helpers of the library,
+the two tests read:
 
 ```kotlin
 @Test
@@ -215,7 +215,7 @@ fun `each step of the model leads the money services to the state after the step
 - `MoneyApp` builds the services on fakes of their data ports in the state `from`, and `modelState()` reads the state
   of the code back as a `ModelState` with the variables of the model. The first assertion checks that the app can
   build the state, and the second that the step leads to the state after it.
-- A refused action must throw the exception of its action and change nothing, which `REFUSALS` lists in campus.
+- A refused action, which `REFUSALS` lists in campus, must throw the exception of its action and change nothing.
 - Each state is built several times at the limits of the code (M9): Coffee Kitty raises each count by
   `Int.MAX_VALUE - MaxCount`, and campus multiplies each amount by 1,000 cents.
 - Random walks start at an initial state and pick a step from `graph.steps` with a seeded `Random`, so that the app

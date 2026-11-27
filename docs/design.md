@@ -2,7 +2,7 @@
 
 These notes record the design decisions of code-slop and the interfaces between its parts. The decisions and
 constraints K1 to K5 of the plan apply. In short, every repository that uses code-slop gets it through tools that it
-already has (mise and Gradle on Java 25), and each checker and the hook dispatcher have exactly one implementation.
+already has (mise and Gradle on Java 25), and each check and the hook dispatcher have exactly one implementation.
 
 ## Layers
 
@@ -13,23 +13,23 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
-`cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory,
-not at the root of the repository, because a client installs only that directory, and a skill reads them relative to
-its own directory. The user accepted this place on 2026-11-27. Below, `rules/`,
-`profiles/`, and `mutation/` mean these directories of `plugins/code-slop/`. The jar holds the plugin directory under
-`code-slop/`, so that the scanner and `vendor` need no checkout of this repository.
+`cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory, not at
+the root of the repository, because a client installs only that directory, and a skill reads them relative to its own
+directory. The maintainer accepted this place on 2026-11-27. Below, `rules/`, `profiles/`, and `mutation/` mean these
+directories of `plugins/code-slop/`. The jar holds the plugin directory under `code-slop/`, so that the scanner and
+`vendor` need no checkout of this repository.
 
 ### Registries
 
-The language adapters, the detectors, and the mutation adapters are services of `java.util.ServiceLoader`. Each has a
-public class with a constructor without parameters, listed in a file of
+The language adapters, the detectors, and the mutation adapters are services of `java.util.ServiceLoader`. Each
+implementation is a public class with a constructor without parameters, listed in a file of
 `cli/src/main/resources/META-INF/services/` named after its interface:
 
 - `de.seuhd.codeslop.cli.lang.LanguageAdapter`;
@@ -56,8 +56,8 @@ fails when a class is missing from its file.
   tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
 - every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
-  adapter, after the `header` of the profile, so that the selection of the profiles decides as in a repository. The
-  bad example gives a finding of the detector and the good example none;
+  adapter, after the `header` of the profile, so that the scanner selects the profiles as in a repository. The bad
+  example gives a finding of the detector and the good example none;
 - no field of a general rule and no title of a group names a language, a framework, or a tool. The names are the IDs
   and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
   a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
@@ -88,9 +88,9 @@ of the release and its checksum, as `README.md` shows. Everything else reads the
 
 - The launcher of the hooks runs the jar of `mise where http:code-slop-cli`, and `vendor --check` fails when the
   vendored files come from another version.
-- A Gradle build reads the version from `mise.toml` in `settings.gradle.kts`, declares the library `code-slop-models`
-  in a version catalog of its own, and resolves both jars from an Ivy repository whose pattern is the download URL of
-  the release. Gradle reads the file, not mise, so the build works in an IDE that starts Gradle without mise on the
+- A Gradle build reads the version from `mise.toml` in `settings.gradle.kts`, declares the library `code-slop-models` in
+  a version catalog of its own, and resolves both jars from an Ivy repository with the download URL of the release as
+  its pattern. Gradle reads the file, not mise, so the build works in an IDE that starts Gradle without mise on the
   `PATH`. Dependency verification checks the checksum of the library in `gradle/verification-metadata.xml`.
 
 ```kotlin
@@ -124,14 +124,14 @@ dependencyResolutionManagement {
 A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
 subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML. A repository
 that needs only the library and makes the models optional reads the pin only when it includes the subproject, as
-`models/README.md` shows, so that a build without the models does not depend on the spelling of the pin. The classifier
-in the pattern of the Ivy repository makes a request of IntelliJ for a sources jar ask for a file that the release does
-not have, instead of returning the jar under the name of the sources jar, which fails the dependency verification. A
-consumer with a local Ivy repository of the same layout resolved the jar this way on 2026-11-27, and mise installed it
-as `code-slop-cli-<version>.jar`, the name that the launcher looks for. `gradle localRelease` writes such a repository
-with the three jars to `build/release`, which a consumer passes as `-PcodeSlopReleases=file://...`. The redirect of the
-download URL of GitHub is untested until the first release. The jars are reproducible, so a build of the commit of a
-release has the checksum of the release asset.
+`models/README.md` shows, so that a build without the models does not depend on the spelling of the pin. Because of the
+classifier in the pattern of the Ivy repository, a request of IntelliJ for a sources jar asks for a file that the
+release does not have. Without the classifier, the request would return the jar under the name of the sources jar, which
+fails the dependency verification. A consumer with a local Ivy repository of the same layout resolved the jar this way
+on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for.
+`gradle localRelease` writes such a repository with the three jars to `build/release`, which a consumer passes as
+`-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
+jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
 
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that the root holds none of these files. `[vendor]` sets
@@ -151,8 +151,7 @@ it fails on an added file as well as on an edited, deleted, or renamed one, on a
 and on a manifest of another version. The manifest records the languages that `vendor` chose, and the check compares the
 profiles and the mutation tools of these languages, so that its result does not depend on Git. Without `languages` in
 the configuration, it also names each language of the test files that has neither profiles nor mutation tools in the
-copy.
-[consumers.md](consumers.md) shows the step in the CI of a consumer.
+copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
 
 ## Paths from a configuration or a manifest
 
@@ -160,17 +159,16 @@ Every path that a configuration or a manifest names goes through `RepositoryPath
 deletes the file: the paths of `[vendor]` and of the manifest, the baseline of `scan-tests`, the limits file and the
 rule index of `check-markdown`, the ADR directory of `check-comments`, and the configuration file itself, so that every
 command refuses a configuration that links out of the repository. The hook reads the configuration of HEAD instead and
-follows a committed link only to a file of the same commit. `RepositoryPaths` refuses an absolute
-path, an empty, `.`, or `..` segment, and a symbolic link that leads out of the root. `vendor` also refuses a symbolic
-link inside the root, because a write through it would change a file that `vendor` does not manage. `check-markdown
---fix` writes no file that Git ignores, and it replaces a file through a temporary file and an atomic move, as `vendor`
-and the baseline do.
+follows a committed link only to a file of the same commit. `RepositoryPaths` refuses an absolute path, an empty, `.`,
+or `..` segment, and a symbolic link that leads out of the root. `vendor` also refuses a symbolic link inside the root,
+because a write through it would change a file that `vendor` does not manage. `check-markdown --fix` writes no file that
+Git ignores, and it replaces a file through a temporary file and an atomic move, as `vendor` and the baseline do.
 
 ## Thresholds after a merge
 
-The coverage minimums and the thresholds of PIT are those of Coffee Kitty and campus (ADR 011), and the limit of CPD
-is measured on the code of `main` (ADR 007). A merge measures them again and records the new values in ADR 011,
-without lowering a threshold. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
+The coverage minimums and the thresholds of PIT are those of Coffee Kitty and campus (ADR 011), and the limit of CPD is
+measured on the code of `main` (ADR 007). After a merge, they are measured again and the new values go into ADR 011, and
+no threshold is lowered. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
 `gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out.
 
 ## Interface of the checks
@@ -248,8 +246,8 @@ the files on disk without the generated ones and says so, and a root that does n
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
   needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The exemption comment starts the text
-  of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository whose comment
-  rules allow only some forms of comment. `ExemptionComment` parses it for the scanner and for `check-comments`.
+  of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with comment
+  rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
@@ -260,23 +258,24 @@ the files on disk without the generated ones and says so, and a root that does n
   did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
 - A file that Git sees as renamed keeps the counts of its old path: the scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
-- `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
-  The errors go to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+- `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
+  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
 - I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, and the
-  assertion functions and a string next to `==`, with the strings of the production code at word boundaries. The name
-  of a test, the message of an assertion, and a check that a text is absent count as no compared text. The fixtures
-  and helpers in a directory such as `test`, `e2e`, or `testdata` count as no production code.
+  assertion functions and a string next to `==`, with the strings of the production code at word boundaries. The name of
+  a test, the message of an assertion, and a check that a text is absent do not count as compared text. The fixtures and
+  helpers in a directory such as `test`, `e2e`, or `testdata` do not count as production code.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and `[tests.rules.<ID>]`
 sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1. A rule that the configuration turns
 off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in the same table. A scan
-fails without it, and a full scan prints each such decision with its reason. `heuristics = "report"` prints the findings
-of the heuristic rules with a baseline, I1 and I2, as notes that neither fail a scan nor count against the baseline, and
-the Stop hook blocks only on the other findings. The default `"baseline"` counts them as errors, which the baseline
-tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and T11 flags a `[[ ]]` or `((
-))` in the middle of a test only when it is a Bash before 4.1, which ignores such a failed check.
+fails without it, and a full scan prints each rule that is turned off or narrowed, with its reason.
+`heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
+fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
+`"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
+that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than
+4.1, which ignores such a failed check.
 
 ## Hook dispatcher
 
@@ -306,8 +305,9 @@ tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bat
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.
 - After an edit, the dispatcher records the edited file as touched by the session in
   `<common-dir>/code-slop/session-<id>.json`. At the end of a turn, it scans the touched test files, committed or not,
-  and forgets them when the turn ends (ADR 010). It prints `{"decision": "block", "reason": ...}` to make the agent
-  continue, or `{"systemMessage": ...}` to tell the user about findings that remain, and exits with 0 in both cases.
+  and removes them from the session record when the turn ends (ADR 010). It prints
+  `{"decision": "block", "reason": ...}` to make the agent continue, or `{"systemMessage": ...}` to tell the user about
+  findings that remain, and exits with 0 in both cases.
 - A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
   files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
   lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them.
@@ -316,9 +316,9 @@ tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bat
   new entry, and another path are A2 errors. A deleted baseline passes, because the scan then reports every error. After
   an edit tool changes the baseline or a configuration file, or after a patch deletes or moves one, it compares with
   HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the session record
-  holds from `UserPromptSubmit`, or with HEAD without a record, so that a raise through the shell or a commit in the
-  turn blocks the end of the turn. The message says that the baseline only falls, how to restore it, and the exemption
-  comment in the form of `[exemptions] after`.
+  holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell or in a commit
+  of the turn blocks the end of the turn. The message says that the baseline only falls and how to restore it, and it
+  shows the exemption comment in the form of `[exemptions] after`.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   sets `stop-blocks` (default 3, and 0 reports the findings without a block), and names the directory of the Git hooks
   in `git-hooks-path` (default `.githooks`, and an empty string turns the note off). The hook reads the configuration
@@ -336,7 +336,7 @@ errors, under three limits:
 1. Without `stop_hook_active`, a turn starts a new count, and the guard blocks once.
 2. With `stop_hook_active`, the guard blocks again only when the errors differ from those of the previous block.
 3. At most `stop-blocks` blocks follow a prompt of the user, and none with 0 or less. Then the guard lets the turn end
-   and shows the remaining errors to the user. A raised baseline at the bound reaches the user this way, and
+   and shows the remaining errors to the user. A raised baseline at the limit reaches the user this way, and
    `--check-baseline-against` in CI still fails on it.
 
 The guard keeps the count and a hash of the errors per session in `<common-dir>/code-slop/stop-<session>`, also after
