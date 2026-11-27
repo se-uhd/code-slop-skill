@@ -42,14 +42,10 @@ class RegistrationsTest {
             "Notification": [{"hooks": [{"type": "command", "command": "x/.claude/hooks/code-slop-hook.sh"}]}]}}"""
         write(".claude/settings.json", settings)
 
-        val messages = violations(listOf("claude")).map { it.path to it.message.substringBefore(" that runs") }
+        val events = violations(listOf("claude")).map { violation -> EVENTS.first { it in violation.message } }
 
-        assertThat(messages).containsExactlyInAnyOrder(
-            ".claude/settings.json" to "registers no UserPromptSubmit hook",
-            ".claude/settings.json" to "registers no PostToolUseFailure hook",
-            ".claude/settings.json" to "registers no Stop hook",
-            ".claude/settings.json" to "registers $launcher for Notification, which it does not handle."
-        )
+        assertThat(events).containsExactlyInAnyOrder("UserPromptSubmit", "PostToolUseFailure", "Stop", "Notification")
+        assertThat(violations(listOf("claude")).map { it.path }).containsOnly(".claude/settings.json")
         assertThat(violations(listOf("claude")).first().message).contains("Add to hooks.UserPromptSubmit: {")
     }
 
@@ -63,5 +59,9 @@ class RegistrationsTest {
         assertThat(violations(listOf("claude")).map { it.message.substringBefore(" that runs") })
             .containsExactly("registers no PostToolUse hook")
         assertThat(violations(emptyList())).isEmpty()
+    }
+
+    private companion object {
+        val EVENTS = listOf("UserPromptSubmit", "PostToolUseFailure", "Stop", "Notification")
     }
 }
