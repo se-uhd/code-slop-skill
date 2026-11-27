@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.vendor.Vendor
 import java.io.InputStream
 import java.io.PrintStream
 import java.nio.file.Path
@@ -35,6 +36,7 @@ class Cli(
                 command == "--version" || command == "version" -> version()
                 command == "hook" -> hook(rest)
                 command == "scan-tests" -> scanTests(rest)
+                command == "vendor" -> vendor(rest)
                 check != null -> runCheck(check.name, rest)
                 else -> usage()
             }
@@ -65,6 +67,7 @@ class Cli(
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows]
               hook [--root <dir>]                                      dispatch a hook event from stdin
+              vendor [--check]                                         copy the skills and launchers into a repository
               --version                                                print the version
 
             Options of every check:
@@ -95,6 +98,15 @@ class Cli(
             )
         val root = root(options)
         return ScanTestsCommand(root, config(options, root), out, err).run(options)
+    }
+
+    private fun vendor(args: List<String>): Int {
+        val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check"))
+        val root = root(options)
+        val vendor = Vendor(root, config(options, root), version = VERSION)
+        val result = if (options.flag("--check")) vendor.check() else vendor.write()
+        report(result)
+        return result.exitCode
     }
 
     private fun root(options: Options): Path =

@@ -5,3 +5,7 @@ gradle = '9.9'
 [hooks]
 # Enables the Git hooks of .githooks/, such as the check of a commit message, in every clone.
 postinstall = "git config core.hooksPath .githooks"
+
+[env]
+# The hooks of this repository run the jar that `gradle :cli:jar` builds (plugins/code-slop/hooks/code-slop-hook.sh).
+CODE_SLOP_JAR = "{{config_root}}/cli/build/libs"

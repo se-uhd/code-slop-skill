@@ -12,15 +12,17 @@ places:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| General rules | `rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
-| Profiles | `profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. |
+| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the file extensions, the patterns of test files, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
-| Mutation adapters | `mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests. |
+| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
-`cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The jar holds `rules/` and `profiles/` under
+`cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory,
+because a client installs only that directory, and a skill reads them relative to its own directory. Below, `rules/`,
+`profiles/`, and `mutation/` mean these directories of `plugins/code-slop/`. The jar holds the plugin directory under
 `code-slop/`, so that the scanner and `vendor` need no checkout of this repository.
 
 ### Registries

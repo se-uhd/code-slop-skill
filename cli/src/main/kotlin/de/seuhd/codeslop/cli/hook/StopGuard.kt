@@ -40,14 +40,15 @@ class StopGuard(
         return if (repeated) {
             Files.deleteIfExists(stateFile)
             Decision.Allow(
-                "code-slop: the agent ended the turn with ${findings.size} findings in the changed tests:\n" +
+                "code-slop: the turn ended with findings in the changed tests (${findings.size}):\n" +
                     findings.joinToString("\n")
             )
         } else {
             write(State((state?.blocks ?: 0) + 1, fingerprint))
             Decision.Block(
-                "code-slop found ${findings.size} problems in the changed tests. Fix each one, or justify it with a " +
-                    "comment `code-slop: allow <ID> <reason>` on the line or above it:\n" + findings.joinToString("\n")
+                "code-slop found problems in the changed tests (${findings.size}). Fix each one, or justify it " +
+                    "with a comment `code-slop: allow <ID> <reason>` on the line or above it:\n" +
+                    findings.joinToString("\n")
             )
         }
     }

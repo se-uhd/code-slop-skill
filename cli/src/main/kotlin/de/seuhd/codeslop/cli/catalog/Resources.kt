@@ -9,8 +9,8 @@ import kotlin.io.path.readText
 import kotlin.io.path.walk
 
 /**
- * The data files of the catalogs and profiles, under `rules/` and `profiles/`. The jar holds them under `code-slop/`,
- * and a check of the repository reads them from the root of the repository instead.
+ * The data files of the plugin, such as the catalogs under `rules/` and the profiles under `profiles/`. The jar holds
+ * them under `code-slop/`, and a check of this repository reads them from `plugins/code-slop/` instead.
  */
 class Resources(
     private val base: Path
@@ -25,6 +25,9 @@ class Resources(
             .associate { dir.relativize(it).invariantSeparatorsPathString to it.readText() }
             .toSortedMap()
     }
+
+    /** The text of the file at [path], or an empty text when it is missing. */
+    fun read(path: String): String = base.resolve(path).let { if (Files.isRegularFile(it)) it.readText() else "" }
 
     companion object {
         /** The data files of the running jar, or of the build directory when the classes are not in a jar. */
@@ -44,6 +47,7 @@ class Resources(
             return Resources(root.resolve("code-slop"))
         }
 
-        fun repository(root: Path): Resources = Resources(root)
+        /** The data files of a checkout of this repository at [root]. */
+        fun repository(root: Path): Resources = Resources(root.resolve("plugins/code-slop"))
     }
 }

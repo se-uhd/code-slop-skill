@@ -16,11 +16,13 @@ tasks.jar {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-// ADR-004 the jar holds the general rules and the profiles under code-slop/
+// ADR-004 the jar holds the plugin, with the general rules, the profiles, the skills, and the launchers
 val catalogData =
     tasks.register<Sync>("catalogData") {
-        from(rootProject.layout.projectDirectory.dir("rules")) { into("code-slop/rules") }
-        from(rootProject.layout.projectDirectory.dir("profiles")) { into("code-slop/profiles") }
+        from(rootProject.layout.projectDirectory.dir("plugins/code-slop")) {
+            into("code-slop")
+            exclude(".claude-plugin/**")
+        }
         into(layout.buildDirectory.dir("catalog-data"))
     }
 sourceSets.main {
