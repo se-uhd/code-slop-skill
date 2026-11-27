@@ -1,4 +1,4 @@
-# Dependabot has no mise ecosystem, so this workflow checks the tools of mise.toml: Java, Gradle, Node, and TLC. Each
+# Dependabot has no mise ecosystem, so this workflow checks the tools of mise.toml, such as Java, Gradle, and TLC. Each
 # week it runs `mise outdated --bump` and opens or updates an issue when a pin no longer covers the newest release of a
 # tool. A newer version within a pin needs only `mise install`, so it is not reported. Bump the pins by hand.
 name: mise outdated
