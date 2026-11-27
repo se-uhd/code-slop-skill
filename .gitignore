@@ -17,5 +17,3 @@ build/
 .claude/*
 !.claude/settings.json
 
-# Reports of the review skills
-code-slop-report.md

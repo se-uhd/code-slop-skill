@@ -1,6 +1,6 @@
 ---
 name: review-comments
-description: Review the comments and doc comments of a repository, or of the files that a change touches, against the comment catalog of code-slop. Finds comments that narrate or restate the code, explanations that belong in a decision record, pointers to missing records, doc comments that are too long or document private code, missing contracts, filler phrases, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments of a repository or a change, or runs `/code-slop:review-comments`. Runs `check-comments` and the native tools that the language profiles name, judges the rest against the catalog, and writes `code-slop-report.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, shell, Lua, Python, and AppleScript.
+description: Review the comments and doc comments of a repository, or of the files that a change touches, against the comment catalog of code-slop. Finds comments that narrate or restate the code, explanations that belong in a decision record, pointers to missing records, doc comments that are too long or document private code, missing contracts, filler phrases, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments of a repository or a change, or runs `/code-slop:review-comments`. Runs `check-comments` and the native tools that the language profiles name, judges the rest against the catalog, and writes `build/code-slop/review-comments.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, shell, Lua, Python, and AppleScript.
 license: MIT
 metadata:
   version: "2026-11"
@@ -66,8 +66,8 @@ guide.
    Apply each rule as a diagnostic, not as a word match. Keep a comment that states what the code cannot, and say so
    under accepted cases.
 
-4. **Report.** Write `code-slop-report.md` in the root, add it to `.gitignore` if it is missing there, and do not
-   commit it. The report has these sections:
+4. **Report.** Write `build/code-slop/review-comments.md` below the root. Git and the Markdown checks of a build ignore
+   `build/`, so the report stays out of both. Do not commit it. The report has these sections:
    - Scope: the repository, the commit, the languages, the policy of the repository, and the version of code-slop.
    - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A
      finding of a tool names the tool.

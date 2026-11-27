@@ -335,6 +335,7 @@ class DispatcherTest {
 
         val unnamed = dispatcher.handle(Events.edit("claude", repository.root, script))
         repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
         val named = dispatcher.handle(Events.edit("claude", repository.root, script))
 
         assertThat(unnamed).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
@@ -352,6 +353,7 @@ class DispatcherTest {
         repository.write("limits.yml", "lineLength: 120\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")
         repository.write("CLAUDE.md", "# CLAUDE.md\n\n$marker\nold\n<!-- End of the generated list. -->\n")
         repository.write(".claude/rules/a.md", "---\ndescription: \"the rule a.\"\npaths:\n  - \"a/**\"\n---\n")
+        repository.commit()
 
         val output = dispatcher.handle(Events.edit("claude", repository.root, ".claude/rules/a.md"))
 
