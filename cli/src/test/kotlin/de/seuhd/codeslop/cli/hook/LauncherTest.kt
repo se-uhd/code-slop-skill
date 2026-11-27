@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.util.Git
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -85,6 +86,17 @@ class LauncherTest {
     )
     fun `passes an edit of every file type that a check reads`(event: String) {
         assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `keeps LF in the shell scripts of this repository on a checkout that converts line endings`() {
+        val scripts =
+            listOf("plugins/code-slop/hooks/code-slop-hook.sh", ".githooks/commit-msg", "scripts/check-models.sh")
+        val root = launcher.parent.parent.parent.parent
+
+        val attributes = Git.run(root, "check-attr", "eol", "--", *scripts.toTypedArray()).orEmpty().lines()
+
+        assertThat(attributes).hasSize(scripts.size).allMatch { it.endsWith(": eol: lf") }
     }
 
     @Test

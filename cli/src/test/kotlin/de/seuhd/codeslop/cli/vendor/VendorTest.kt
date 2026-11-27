@@ -56,6 +56,17 @@ class VendorTest {
     }
 
     @Test
+    fun `keeps LF in the launcher of a clone that converts line endings`() {
+        vendor().write()
+        repository.commit()
+        val clone = work.resolve("clone")
+
+        repository.git("-c", "core.autocrlf=true", "clone", "-q", repository.root.toString(), clone.toString())
+
+        assertThat(Files.readString(clone.resolve(".claude/hooks/code-slop-hook.sh"))).doesNotContain("\r")
+    }
+
+    @Test
     fun `fails the check and refuses to write after an edit of a copy`() {
         vendor().write()
         repository.write(".claude/skills/review-tests/SKILL.md", "# edited\n")

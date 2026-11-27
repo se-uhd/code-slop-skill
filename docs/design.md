@@ -113,7 +113,9 @@ jars are reproducible, so a build of the commit of a release has the checksum of
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
 `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles), `launcher`, and
-`pi-extension`, where an empty path leaves the file out.
+`pi-extension`, where an empty path leaves the file out. Next to the launcher, `vendor` writes a `.gitattributes` that
+keeps its LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a block, and Git for
+Windows checks out with CRLF by default.
 
 ## Thresholds after a merge
 

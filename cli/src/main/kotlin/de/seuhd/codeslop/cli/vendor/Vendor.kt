@@ -32,6 +32,8 @@ class Vendor(
         val files = sortedMapOf<String, String>()
         vendor.string("launcher").orDefault(".claude/hooks/code-slop-hook.sh")?.let {
             files[it] = plugin.read("hooks/code-slop-hook.sh")
+            // ADR-001 sh fails on CRLF with exit code 2, which Codex reads as a block, and core.autocrlf writes CRLF
+            if (it.contains('/')) files["${it.substringBeforeLast('/')}/.gitattributes"] = lineEndings(it)
         }
         vendor.string("pi-extension").orDefault(".pi/extensions/code-slop.ts")?.let {
             files[it] = plugin.read("hooks/pi-extension.ts")
@@ -123,6 +125,10 @@ class Vendor(
 
     private fun header() =
         "# Files that code-slop $version copied (code-slop vendor). Do not edit them: code-slop vendor --check fails."
+
+    private fun lineEndings(launcher: String): String =
+        "# Written by code-slop vendor: sh runs the launcher only with LF line endings.\n" +
+            "${launcher.substringAfterLast('/')} text eol=lf\n"
 
     private fun String?.orDefault(default: String): String? =
         when (this) {

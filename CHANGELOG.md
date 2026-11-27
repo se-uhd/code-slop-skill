@@ -28,8 +28,9 @@ in the README. Every release is also a Git tag.
   start of the turn or the last check, also after a shell command that failed.
 - The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
-- `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
-  hashes, and `vendor --check` fails when a copy was edited or is outdated.
+- `vendor` copies the skills, the catalogs, the launcher with a `.gitattributes` that keeps its LF line endings, and
+  the pi extension into a repository with a manifest of hashes, and `vendor --check` fails when a copy was edited or
+  is outdated.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
