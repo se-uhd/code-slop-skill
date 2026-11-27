@@ -259,6 +259,10 @@ the files on disk without the generated ones and says so, and a root that does n
   since the commit that last changed the baseline, and the guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
   The errors go to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+- I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, and the
+  assertion functions and a string next to `==`, with the strings of the production code at word boundaries. The name
+  of a test, the message of an assertion, and a check that a text is absent count as no compared text. The fixtures
+  and helpers in a directory such as `test`, `e2e`, or `testdata` count as no production code.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 

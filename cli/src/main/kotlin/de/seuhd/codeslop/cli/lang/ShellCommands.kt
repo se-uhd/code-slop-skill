@@ -12,7 +12,9 @@ class ShellCommands(
         val words: List<String>,
         val operator: String?,
         /** The offset of the first word in the file. */
-        val offset: Int
+        val offset: Int,
+        /** The offset after the last word in the file. */
+        val end: Int
     ) {
         private val command: List<String> get() = words.dropWhile { it == "!" || ASSIGNMENT.matches(it) }
 
@@ -55,6 +57,7 @@ private class Splitter(
     private val word = StringBuilder()
     private var wordStart = -1
     private var firstOffset = -1
+    private var lastEnd = -1
     private var quote: Char? = null
     private var depth = 0
     private var index = 0
@@ -119,13 +122,14 @@ private class Splitter(
         if (word.isNotEmpty()) {
             words += word.toString()
             if (firstOffset < 0) firstOffset = base + wordStart
+            lastEnd = base + minOf(index, line.length)
         }
         word.clear()
     }
 
     private fun endCommand(operator: String?) {
         endWord()
-        if (words.isNotEmpty()) commands += ShellCommands.Command(words.toList(), operator, firstOffset)
+        if (words.isNotEmpty()) commands += ShellCommands.Command(words.toList(), operator, firstOffset, lastEnd)
         words.clear()
         firstOffset = -1
     }

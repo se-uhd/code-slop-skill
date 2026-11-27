@@ -26,11 +26,15 @@ class TestFiles(
 
     fun isTest(path: String): Boolean = languageOf(path) != null
 
-    /** Whether [path] is a production file of a language that the scanner reads, which is a source but no test. */
+    /**
+     * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
+     * support of the tests, such as a fixture or a helper in a directory `test`, `e2e`, or `testdata`.
+     */
     fun isProduction(path: String): Boolean {
         val language = Languages.of(path, languages) ?: return false
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        return !test && !isGenerated(language, path)
+        val support = path.split('/').dropLast(1).any { it in SUPPORT }
+        return !test && !support && !isGenerated(language, path)
     }
 
     private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
@@ -42,4 +46,25 @@ class TestFiles(
 
     /** Whether one of the languages declares [path] as generated, whatever the language of the path. */
     fun isGenerated(path: String): Boolean = languages.any { isGenerated(it, path) }
+
+    private companion object {
+        /** The directories of the fixtures and helpers of tests in the languages that the adapters cover. */
+        val SUPPORT =
+            setOf(
+                "test",
+                "tests",
+                "__tests__",
+                "__mocks__",
+                "__fixtures__",
+                "e2e",
+                "testdata",
+                "fixtures",
+                "testutil",
+                "testutils",
+                "testhelpers",
+                "mocks",
+                "spec",
+                "specs"
+            )
+    }
 }

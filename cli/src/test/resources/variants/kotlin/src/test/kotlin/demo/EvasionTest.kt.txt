@@ -129,6 +129,21 @@ class EvasionTest {
     }
 
     @org.junit.jupiter.api.Test
+    fun e23() {
+        val expected = "The rating has too many stars for this coffee" // lab E23 miss I1: a value that an assertion reads later
+        val e = assertThrows<IllegalArgumentException> { Rating(9) }
+        assertThat(e.message).isEqualTo(expected)
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e24() {
+        val e = assertThrows<IllegalArgumentException> { Rating(9) }
+        assertThat(e.message).describedAs("the rating has too many stars for this coffee").isEqualTo(
+            "The rating has too many stars for this coffee" // lab E24 I1
+        )
+    }
+
+    @org.junit.jupiter.api.Test
     fun m10() {
         assertThrows<IllegalArgumentException> { Rating(Rating.MAX_STARS + 1) } // lab M10 T2b
     }
