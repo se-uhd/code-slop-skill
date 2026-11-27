@@ -14,7 +14,7 @@ cores, Apple M4 Max), with other builds running.
 | campus-coffee-consumption | 80944ccf | Kotlin, TypeScript | 2.9 s |
 | mattermost-plugins | dd58a65 | Go, TypeScript | 1.5 s |
 | pi-mail | dd986d0 | TypeScript, shell | 1.0 s |
-| seuhd-infra | 81b3cfc | bats | 0.6 s |
+| seuhd-infra | v7.1.1 (35007b5) | bats | 0.5 s |
 
 ## Errors
 
@@ -28,7 +28,7 @@ cores, Apple M4 Max), with other builds running.
 | I6 | 5 | 8 | | | | 0 | all 13 in `models/`, whose rule checks read the models and the source on purpose |
 | N9 | | 1 | | 3 | | 0 | 0 |
 | F6 | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
-| T11 | | | | | 46 | 0 | 0; a `[[ ]]` in the middle of a test, which Bash before 4.1 ignores |
+| T11 | | | | | 47 | 0 | 0; a `[[ ]]` in the middle of a test, which Bash before 4.1 ignores |
 | I2 (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
 | I1 (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
 
@@ -50,7 +50,7 @@ Candidates need judgment, so the scan prints them only with `--candidates`, for 
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra |
 | --- | --- | --- | --- | --- | --- |
-| I1b | 8 | 30 | 91 | 198 | 58 |
+| I1b | 8 | 30 | 91 | 198 | 60 |
 | F2 | | 17 | 178 | 9 | 11 |
 | N11 | 14 | 47 | | | |
 | N8 | 1 | 14 | | | |
