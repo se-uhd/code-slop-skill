@@ -1,5 +1,6 @@
 plugins {
     id("de.seuhd.codeslop.kotlin-conventions")
+    id("de.seuhd.codeslop.pitest-conventions")
 }
 
 base {
