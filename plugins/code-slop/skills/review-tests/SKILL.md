@@ -1,6 +1,6 @@
 ---
 name: review-tests
-description: Review the tests of a whole repository for tests that cannot fail when the behavior breaks (tautological tests), tests that fail when only the implementation changes, tests that never run, and flaky tests. Use when the user asks to review, audit, or check the tests or the test quality of a repository, or runs `/code-slop:review-tests`. Runs the deterministic scanner first, then judges the candidates and the patterns that need judgment against the test catalog, confirms the strongest findings by changing the code in a scratch worktree, and writes `code-slop-report.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, and shell tests through the profiles of their frameworks.
+description: Review the tests of a whole repository for tests that cannot fail when the behavior breaks (tautological tests), tests that fail when only the implementation changes, tests that never run, and flaky tests. Use when the user asks to review, audit, or check the tests or the test quality of a repository, or runs `/code-slop:review-tests`. Runs the deterministic scanner first, then judges the candidates and the patterns that need judgment against the test catalog, confirms the strongest findings by changing the code in a scratch worktree, and writes `build/code-slop/review-tests.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, and shell tests through the profiles of their frameworks.
 license: MIT
 metadata:
   version: "2026-11"
@@ -70,9 +70,9 @@ apply the deterministic rules by reading the code, with the examples of the prof
    ESLint, or golangci-lint rule. State what it flags, what it cannot see, the hits and false positives on the current
    code (measured or estimated, and say which), and the escape hatch. Say plainly when a pattern needs judgment.
 
-7. **Report.** Write `code-slop-report.md` in the root of the repository with the template of
-   `references/report-template.md`, and add `code-slop-report.md` to `.gitignore` if it is missing there. Do not commit
-   the report.
+7. **Report.** Write `build/code-slop/review-tests.md` below the root of the repository with the template of
+   `references/report-template.md`. Git and the Markdown checks of a build ignore `build/`, so the report stays out of
+   both. Do not commit the report.
 
 8. **Stop.** Do not fix the tests. Give the user the path of the report, the counts per category, the five most
    important findings, and the two most promising checks.

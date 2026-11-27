@@ -1,6 +1,6 @@
 ---
 name: review-tests-diff
-description: Review only the tests that a change adds or modifies, and the production code that it changes, for tests that cannot fail, tests coupled to implementation details, and tests that the change weakens. Use when the user has uncommitted changes or a branch and asks to check the tests of the change, such as "review the tests I just wrote", "did the agent fake the tests", or `/code-slop:review-tests-diff`. Uses the test catalog of `/code-slop:review-tests`, adds the rules of a diff (an expected value that changes together with the code, a weakened test), confirms the strongest findings in a scratch worktree, and writes `code-slop-report.md`.
+description: Review only the tests that a change adds or modifies, and the production code that it changes, for tests that cannot fail, tests coupled to implementation details, and tests that the change weakens. Use when the user has uncommitted changes or a branch and asks to check the tests of the change, such as "review the tests I just wrote", "did the agent fake the tests", or `/code-slop:review-tests-diff`. Uses the test catalog of `/code-slop:review-tests`, adds the rules of a diff (an expected value that changes together with the code, a weakened test), confirms the strongest findings in a scratch worktree, and writes `build/code-slop/review-tests-diff.md`.
 license: MIT
 metadata:
   version: "2026-11"
@@ -52,8 +52,8 @@ Git repository, stop and suggest `/code-slop:review-tests`.
    the changed files into the worktree), revert or break each changed production line that a new test claims to
    check, run the new test, and record whether it fails. A test that still passes is a T finding.
 
-6. **Report.** Write `code-slop-report.md` with the template, with the base in the scope section and the A findings
-   in a table of their own. Add the report to `.gitignore` if it is missing there, and do not commit it.
+6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section and
+   the A findings in a table of their own. Git and the Markdown checks ignore `build/`. Do not commit the report.
 
 7. **Stop.** Do not change the tests. Give the user the path of the report, the counts, and the most important
    findings.

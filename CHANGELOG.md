@@ -43,7 +43,7 @@ in the README. Every release is also a Git tag.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
-  strongest findings in a scratch worktree, and write `code-slop-report.md`.
+  strongest findings in a scratch worktree, and write their reports to `build/code-slop/`, which Git ignores.
 - `docs/measurements.md` records the hits of the scanner in five repositories and the false positives that the tuning
   removed.
 - The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate of
