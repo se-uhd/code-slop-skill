@@ -23,10 +23,12 @@ class Scanner(
     private val catalog: Catalog = Catalog.bundled,
     profiles: List<Profile> = Profile.bundled,
     private val detectors: List<Detector> = Detectors.all,
-    languages: List<LanguageAdapter> = Languages.all
+    languages: List<LanguageAdapter> = Languages.all,
+    /** The files of the repository relative to the root, or null for those that Git tracks or would track. */
+    files: List<String>? = null
 ) {
     private val testFiles = TestFiles(config, languages)
-    private val context = ScanContext(root, config, testFiles, profiles, languages = languages)
+    private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
     /** `report`: the errors of a heuristic rule, such as I1, are only reported. `ratchet`: they count. */
     private val heuristics: String = config.string("tests.heuristics") ?: RATCHET

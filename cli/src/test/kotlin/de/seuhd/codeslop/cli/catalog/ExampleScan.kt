@@ -2,10 +2,10 @@ package de.seuhd.codeslop.cli.catalog
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
-import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.tests.Baseline
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Scanner
+import java.nio.file.Files
 import java.nio.file.Path
 
 /** One example of a profile entry for one detector, such as the bad example of N4 in `kotlin/assertj`. */
@@ -36,8 +36,8 @@ data class Example(
 }
 
 /**
- * Runs the examples of a profile through [Scanner] in a new repository, as a test file at the example path of its
- * language adapter, after the header of the profile, so that the selection of the profiles decides as it does in use.
+ * Runs the examples of a profile through [Scanner] in a directory, as a test file at the example path of its language
+ * adapter, after the header of the profile, so that the selection of the profiles decides as it does in use.
  */
 class ExampleScan(
     private val profiles: List<Profile>,
@@ -54,11 +54,18 @@ class ExampleScan(
             languages.firstOrNull { it.id == example.profile.language }
                 ?: error("${example.profile.language} has no language adapter")
         val path = language.exampleTestPath ?: error("the adapter of ${language.id} names no example test path")
-        val repository = Repository(dir)
         val header = example.profile.config.string("header")
-        repository.write(path, listOfNotNull(header, example.entry.string(kind)).joinToString("\n"))
-        example.entry.string("production-path")?.let { repository.write(it, example.entry.string("production")!!) }
-        val scanner = Scanner(repository.root, Config.EMPTY, catalog, profiles, listOf(example.detector), languages)
+        val files =
+            listOfNotNull(
+                path to listOfNotNull(header, example.entry.string(kind)).joinToString("\n"),
+                example.entry.string("production-path")?.let { it to example.entry.string("production")!! }
+            )
+        files.forEach { (file, text) ->
+            Files.createDirectories(dir.resolve(file).parent)
+            Files.writeString(dir.resolve(file), text)
+        }
+        val scanner =
+            Scanner(dir, Config.EMPTY, catalog, profiles, listOf(example.detector), languages, files.map { it.first })
         val result = scanner.scan(listOf(path), Baseline(emptyMap()))
         return (result.errors + result.candidates).filter { it.rule == example.detector.rule }.map { it.line }
     }
