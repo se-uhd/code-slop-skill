@@ -64,7 +64,7 @@ class FollowsTest {
         repository.write("src/test/kotlin/OtherTest.kt", "val b = 2\n")
         repository.write(
             cart,
-            "// code-slop: follows src/main/kotlin/Cart.kt#total sha256:000000000000\n" +
+            "// code-slop: follows src/main/kotlin/Cart.kt#total\n" +
                 "// code-slop: follows Sources/main.swift#\"apply(_ update:\"\n" +
                 "// code-slop: follows src/main/kotlin/Cart.kt#missing\nval a = 1\n"
         )
@@ -76,6 +76,6 @@ class FollowsTest {
                 "// code-slop: follows Sources/main.swift#\"apply(_ update:\" sha256:07db0f5a6d35\n" +
                 "// code-slop: follows src/main/kotlin/Cart.kt#missing\nval a = 1\n"
         )
-        assertThat(Regex("\\d+").find(printed)?.value).isEqualTo("1")
+        assertThat(Regex("-?\\d+").find(printed)?.value).isEqualTo("1")
     }
 }

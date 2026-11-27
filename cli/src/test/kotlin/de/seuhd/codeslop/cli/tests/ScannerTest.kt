@@ -264,7 +264,7 @@ class ScannerTest {
 
         val result = Scanner(repository.root, config, detectors = listOf(recorder)).scan(listOf("checks/Rules.kt"))
 
-        assertThat(result.errors.map { it.rule to it.line }).containsExactly("I5" to 1)
+        assertThat(result.errors.map { Triple(it.rule, it.line, it.message) }).containsExactly(Triple("I5", 1, "seen"))
         assertThat(seen.single().root).isEqualTo(repository.root)
         assertThat(seen.single().config).isSameAs(config)
         assertThat(seen.single().testFiles.isTest("checks/Rules.kt")).isTrue()

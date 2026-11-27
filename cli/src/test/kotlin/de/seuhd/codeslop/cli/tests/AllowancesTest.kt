@@ -79,6 +79,13 @@ class AllowancesTest {
     }
 
     @Test
+    fun `covers a statement on the last line of the file`() {
+        assertThat(
+            covered("// code-slop: allow I5 the fake server answers late\nThread.sleep(1)")
+        ).containsExactly(1, 2)
+    }
+
+    @Test
     fun `covers the statement after a directive inside a block comment`() {
         val text = "/*\n * code-slop: allow I5 the fake server answers late\n */\nThread.sleep(1)\nThread.sleep(2)\n"
 

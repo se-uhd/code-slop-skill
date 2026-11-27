@@ -82,6 +82,12 @@ class KotlinDetectorsTest {
     }
 
     @Test
+    fun `reads a return type at the end of the file`() {
+        assertThat(lines(Junit5TestReturnsValue(), "@Test\nfun pending(): Int")).containsExactly(2)
+        assertThat(lines(Junit5TestReturnsValue(), "@Test\nfun pending(): Unit")).isEmpty()
+    }
+
+    @Test
     fun `finds a test that reads the production source text`() {
         val text =
             """
@@ -115,6 +121,22 @@ class KotlinDetectorsTest {
 
         assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(4, 6)
         assertThat(lines(JvmConstraintConstant(), text, production, prefixes("LIMIT"))).containsExactly(5)
+    }
+
+    @Test
+    fun `reports each limit of a line and names it`() {
+        val production =
+            mapOf(
+                "src/main/kotlin/Limits.kt" to
+                    "object Bounds {\n    const val MAX_ITEMS = 5\n    const val MIN_ITEMS = 1\n}\n"
+            )
+        val text = "val range = Bounds.MIN_ITEMS..Bounds.MAX_ITEMS\n"
+
+        val hits = Detection(root).hits(JvmConstraintConstant(), path, text, production)
+
+        assertThat(hits.map { it.line }).containsExactly(1, 1)
+        assertThat(hits[0].message).contains("MIN_ITEMS")
+        assertThat(hits[1].message).contains("MAX_ITEMS")
     }
 
     @Test

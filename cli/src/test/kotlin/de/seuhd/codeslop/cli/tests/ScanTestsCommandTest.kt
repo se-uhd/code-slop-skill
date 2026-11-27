@@ -66,11 +66,16 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(2))
 
         val created = run("--create-baseline")
+        val createdOut = out.toString()
         val again = run("--create-baseline")
+        val againErr = err.toString()
         repository.write(path, sleeps(1))
+        out.reset()
         val lowered = run("--update-baseline")
+        val loweredOut = out.toString()
         val loweredBaseline = baseline()
         repository.write(path, sleeps(3))
+        err.reset()
         val raised = run("--update-baseline")
 
         assertThat(listOf(created, again, lowered, raised))
@@ -82,6 +87,12 @@ class ScanTestsCommandTest {
             )
         assertThat(loweredBaseline).containsExactly("I5\t$path\t1")
         assertThat(baseline()).containsExactly("I5\t$path\t1")
+        assertThat(
+            listOf(createdOut, againErr, loweredOut)
+        ).allSatisfy { assertThat(it).contains(Baseline.DEFAULT_PATH) }
+        val refusal = err.toString().lines().filter { it.isNotBlank() }
+        assertThat(refusal).hasSize(2)
+        assertThat(refusal.first()).contains(path)
     }
 
     @Test
@@ -188,11 +199,14 @@ class ScanTestsCommandTest {
         repository.commit()
         run("--create-baseline")
 
+        out.reset()
         val missing = run("--check-baseline-against", "HEAD")
+        val missingOut = out.toString()
         repository.commit()
         val same = run("--check-baseline-against", "HEAD")
 
         assertThat(listOf(missing, same)).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(missingOut).contains(Baseline.DEFAULT_PATH)
         assertThat(err.toString()).isEmpty()
     }
 }

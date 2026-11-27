@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Files
@@ -20,13 +21,21 @@ class Detection(
         path: String,
         text: String,
         production: Map<String, String> = emptyMap()
-    ): List<Int> {
+    ): List<Int> = hits(detector, path, text, production).map { it.line }
+
+    /** The hits of [detector] in the test file [path] with [text]. */
+    fun hits(
+        detector: Detector,
+        path: String,
+        text: String,
+        production: Map<String, String> = emptyMap()
+    ): List<Hit> {
         (production + (path to text)).forEach { (file, content) ->
             val target = root.resolve(file)
             Files.createDirectories(target.parent)
             Files.writeString(target, content)
         }
         val context = ScanContext(root, config, TestFiles(config), emptyList(), production.keys.toList() + path)
-        return detector.detect(SourceFile(path, Languages.of(path)!!, text), context).map { it.line }
+        return detector.detect(SourceFile(path, Languages.of(path)!!, text), context)
     }
 }

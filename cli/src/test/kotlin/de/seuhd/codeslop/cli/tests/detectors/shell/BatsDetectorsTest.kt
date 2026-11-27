@@ -48,6 +48,7 @@ class BatsDetectorsTest {
             """
             @test "stubs curl" {
                 curl() {
+                    echo ${'$'}{1} > out
                     [ -f stub ] && echo stub
                 }
                 function wget {
@@ -59,7 +60,7 @@ class BatsDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(9)
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(10)
         assertThat(lines(BatsUnreadRun(), text)).isEmpty()
     }
 

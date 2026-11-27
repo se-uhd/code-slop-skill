@@ -63,6 +63,13 @@ class CommonDetectorsTest {
     }
 
     @Test
+    fun `quotes the text that the production code spells out as well`() {
+        val hits = Detection(root).hits(TextSpelledTwice(), path, asserted, production)
+
+        assertThat(hits.first().message).contains("The cart holds 3 items and no more.")
+    }
+
+    @Test
     fun `finds prose in an assertion from a number of words`() {
         assertThat(lines(ProseInAssertion(), asserted)).containsExactly(1)
         assertThat(lines(ProseInAssertion(), asserted, config = minWords("I1b", 2))).containsExactly(1, 4, 5, 6)
