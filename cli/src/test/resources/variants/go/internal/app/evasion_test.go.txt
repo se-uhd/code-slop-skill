@@ -91,6 +91,10 @@ func TestSelf(t *testing.T) {
 func TestCounts(t *testing.T) {
 	m := &mockStore{}
 	m.On("Get").Return(nil).Times(2) // lab G10 I2
+	m.On("Put").Return(nil).Times(1)
+	m.On("Delete").Return(nil).Times(0)
+	m.AssertNumberOfCalls(t, "Delete", 0)
+	m.AssertNumberOfCalls(t, "Get", 2) // lab - I2
 }
 
 func TestPrints(t *testing.T) { // lab G12 T3c
@@ -100,6 +104,8 @@ func TestPrints(t *testing.T) { // lab G12 T3c
 }
 
 type mockStore struct{ assert.TestingT }
+
+func (m *mockStore) AssertNumberOfCalls(assert.TestingT, string, int) bool { return true }
 
 func (m *mockStore) On(string) *mockStore  { return m }
 func (m *mockStore) Return(any) *mockStore { return m }

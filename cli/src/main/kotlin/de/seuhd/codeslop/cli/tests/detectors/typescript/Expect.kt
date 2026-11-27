@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.kotlin.plainCount
 
 /** N6: a focused test turns off every other test of the file, also in `.only.each` and `describe.serial.only`. */
 abstract class FocusedTest(
@@ -184,16 +185,36 @@ abstract class Snapshot(
         Severity.CANDIDATE
     )
 
-/** I2: call counts. */
+/**
+ * I2: call counts and the order of calls. `toHaveBeenCalledTimes(0)` checks that nothing happened, and a count of 1 is
+ * `toHaveBeenCalledOnce`, so neither is a finding.
+ */
 abstract class CallCounts(
-    profile: String
-) : PatternDetector(
-        "I2",
-        profile,
-        """\.toHaveBeenCalledTimes\(|\.toHaveBeenNthCalledWith\(""",
-        "Call counts break on a refactoring that keeps the behavior. Assert the outcome.",
-        Severity.CANDIDATE
-    )
+    final override val profile: String
+) : Detector {
+    override val rule = "I2"
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> =
+        Script
+            .assertions(file)
+            .flatMap { assertion ->
+                assertion.rest.filter {
+                    it.name in
+                        setOf("toHaveBeenCalledTimes", "toHaveBeenNthCalledWith")
+                }
+            }.filter { link ->
+                val count = link.calls.firstOrNull()?.let { file.tokens.arguments(it).singleOrNull() }
+                link.name == "toHaveBeenNthCalledWith" || !plainCount(file.tokens, count)
+            }.map {
+                Hit(
+                    file.tokens.line(it.index),
+                    "Call counts break on a refactoring that keeps the behavior. Assert the outcome."
+                )
+            }
+}
 
 /** T3: an assertion that cannot fail: a value compared with itself, or a literal checked against a literal. */
 abstract class TrivialExpect(

@@ -223,13 +223,23 @@ class Call(
                 "where"
             )
 
+        /** Whether the word at [index] is declared there, such as after `fun` or after the receiver of a Go method. */
+        private fun declared(
+            tokens: Tokens,
+            index: Int
+        ): Boolean {
+            val receiver = if (tokens.isSymbol(index - 1, ")")) tokens.partner(index - 1) else -1
+            return tokens.getOrNull(index - 1)?.text in DECLARATIONS ||
+                (receiver > 0 && tokens.isWord(receiver - 1, "func"))
+        }
+
         /** The calls of [file], in the order of the code. */
         fun of(file: SourceFile): List<Call> {
             val tokens = file.tokens
             return tokens.indices
                 .filter { index ->
                     tokens[index].kind == Token.Kind.WORD && Chain.starts(tokens, index) &&
-                        tokens[index].text !in KEYWORDS && tokens.getOrNull(index - 1)?.text !in DECLARATIONS
+                        tokens[index].text !in KEYWORDS && !declared(tokens, index)
                 }.mapNotNull { Chain.at(tokens, it) }
                 .flatMap { chain ->
                     chain.links.indices.filter { chain.links[it].called }.map { position ->

@@ -1,0 +1,27 @@
+package demo
+
+import io.mockk.confirmVerified
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
+import org.junit.jupiter.api.Test
+
+class MockkTest {
+    private val store = mockk<Store>(relaxed = true)
+
+    @Test
+    fun `checks that nothing happened, in each spelling`() {
+        verify(exactly = 0) { store.save(1) }
+        verify(exactly = 1) { store.load(1) }
+        confirmVerified(store)
+    }
+
+    @Test
+    fun `counts and orders calls`() {
+        verify(exactly = 2) { store.save(1) } // lab - I2
+        verifyOrder { // lab - I2
+            store.load(1)
+            store.save(1)
+        }
+    }
+}

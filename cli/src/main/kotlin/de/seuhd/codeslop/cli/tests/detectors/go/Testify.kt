@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.kotlin.plainCount
 
 private const val PROFILE = "go/testify"
 
@@ -65,20 +66,33 @@ class TestifySentinelText :
     }
 }
 
-/** I2: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. */
+/**
+ * I2: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. A count of 0 checks that
+ * nothing happened, and 1 is the plain `Once`, so neither is a finding.
+ */
 class TestifyCallCounts :
     CallDetector("I2", PROFILE, "Call counts break on a refactoring that keeps the behavior. Assert the outcome.") {
     override fun matches(
         file: SourceFile,
         call: Call
-    ): Boolean =
-        call.simpleName == "AssertNumberOfCalls" ||
-            (
-                call.simpleName == "Times" &&
-                    call.chain.links
-                        .take(call.position)
-                        .any { it.name == "On" && it.called }
-            )
+    ): Boolean {
+        val mocked =
+            call.chain.links
+                .take(call.position)
+                .any { it.name == "On" }
+        val count =
+            when (call.simpleName) {
+                "AssertNumberOfCalls" -> call.arguments.getOrNull(COUNT)
+                "Times" -> call.arguments.singleOrNull().takeIf { mocked }
+                else -> null
+            }
+        return count != null && !plainCount(file.tokens, count)
+    }
+
+    private companion object {
+        /** The position of the count in `AssertNumberOfCalls(t, method, count)`. */
+        const val COUNT = 2
+    }
 }
 
 /** T3: a testify assertion that cannot fail: a value compared with itself, or a constant condition. */

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { check } from "../src/app";
 
 describe("control", () => {
@@ -11,4 +11,10 @@ describe("control", () => {
   it("sleep", async () => { await new Promise((r) => setTimeout(r, 100)); }); // lab - I5
   it("yields", async () => { await new Promise((r) => setTimeout(r, 0)); });
   it("negated", () => { expect(() => check(1)).not.toThrow(); });
+  it("counts", () => {
+    const save = vi.fn();
+    expect(save).toHaveBeenCalledTimes(0);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(2); // lab - I2
+  });
 });
