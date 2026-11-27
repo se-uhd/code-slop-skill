@@ -107,7 +107,11 @@ data class RuleIndexSettings(
     val tables: List<String>,
     val alignedTable: Boolean,
     val blankLines: Boolean,
-    val command: String
+    val command: String,
+    /** Whether a plain `check-markdown` reports a stale list, or only `check-markdown --only rule-index`. */
+    val inLimits: Boolean = true,
+    /** The one message of all stale lists, with `{targets}` for their files, or null for one violation per file. */
+    val staleMessage: String? = null
 ) {
     companion object {
         /** Reads the settings from the table `[markdown.rule-index]` of [config], or returns null without one. */
@@ -120,7 +124,9 @@ data class RuleIndexSettings(
                 tables = settings.strings("tables") ?: listOf("AGENTS.md"),
                 alignedTable = settings.string("table-style") == "aligned",
                 blankLines = settings.bool("blank-lines") ?: false,
-                command = settings.string("command") ?: "gradle ruleIndex"
+                command = settings.string("command") ?: "gradle ruleIndex",
+                inLimits = settings.bool("in-limits") ?: true,
+                staleMessage = settings.string("stale-message")
             )
         }
     }

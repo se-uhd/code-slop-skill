@@ -17,11 +17,10 @@ internal class Contents(
     /** The files with the profiles and the mutation tools of [languages]. */
     fun files(languages: List<String>): Map<String, String> {
         val files = sortedMapOf<String, String>()
-        layout.launcher?.let { launcher ->
-            files[launcher] = plugin.read("hooks/code-slop-hook.sh")
-            // ADR-001 sh fails on CRLF with exit code 2, which Codex reads as a block, and core.autocrlf writes CRLF
-            layout.lineEndings?.let { files[it] = lineEndings(launcher) }
-        }
+        layout.launcher?.let { files[it] = plugin.read("hooks/code-slop-hook.sh") }
+        layout.runner?.let { files[it] = plugin.read("hooks/code-slop.sh") }
+        // ADR-001 sh fails on CRLF with exit code 2, which Codex reads as a block, and core.autocrlf writes CRLF
+        layout.lineEndings.forEach { (path, scripts) -> files[path] = lineEndings(scripts) }
         layout.piExtension?.let { files[it] = plugin.read("hooks/pi-extension.ts") }
         for (skill in layout.skills) {
             plugin.list("skills/$skill").forEach { (path, text) -> files["${layout.skillsDir}/$skill/$path"] = text }
@@ -49,9 +48,9 @@ internal class Contents(
             .toSet() +
             MutationAdapters.all.flatMap { it.languages }
 
-    private fun lineEndings(launcher: String): String =
-        "# Written by code-slop vendor: sh runs the launcher only with LF line endings.\n" +
-            "${launcher.substringAfterLast('/')} text eol=lf\n"
+    private fun lineEndings(scripts: List<String>): String =
+        "# Written by code-slop vendor: sh runs these scripts only with LF line endings.\n" +
+            scripts.joinToString("") { "$it text eol=lf\n" }
 
     private fun catalog(languages: List<String>): Map<String, String> {
         val profiles = plugin.list(Layout.PROFILES).filterKeys { path -> languages.any { path.startsWith("$it/") } }

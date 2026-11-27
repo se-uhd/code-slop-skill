@@ -30,19 +30,24 @@ in the README. Every release is also a Git tag.
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.
-- Next to the launcher, `vendor` writes a `.gitattributes` that keeps its LF line endings on a Windows checkout.
+- Next to the launcher and the runner, `vendor` writes a `.gitattributes` that keeps their LF line endings.
 - `vendor --check` fails on a copy that was edited, deleted, renamed, or added, a launcher that is not executable,
   and a copy of another version. `docs/consumers.md` shows the step in the CI of a consumer.
 - No path from `code-slop.toml` or a manifest leads out of the repository: the paths of `[vendor]`, the manifest,
   the baseline, and the files of `check-markdown` and `check-comments`.
 - Every command refuses a configuration file that links out of the repository, and the hook never follows such a link.
 - `vendor` writes through no symbolic link, and `check-markdown --fix` writes no file that Git ignores.
+- The runner `.claude/hooks/code-slop.sh`, which `vendor` copies, runs a check from a script or a Git hook with the
+  pinned Java and jar, also without mise on the `PATH`, and skips with a note when they are missing or stale.
+- `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins.
+- `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
+  `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
   hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
-  strongest findings in a scratch worktree, and write `code-slop-report.md`.
+  strongest findings in a scratch worktree, and write their reports to `build/code-slop/`, which Git ignores.
 - `docs/measurements.md` records the hits of the scanner in five repositories and the false positives that the tuning
   removed.
 - The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate of
@@ -68,6 +73,8 @@ in the README. Every release is also a Git tag.
 
 - `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection
   class, an unknown reference ID, and a stale file in `docs/catalog/`.
+- Each deterministic rule of the catalogs of comments, commits, Markdown, and models names what checks it in
+  `checked-by`, which `catalog --check` resolves and `docs/catalog/` shows.
 - `catalog --check` finds the names of languages and tools in every field of a rule in their variants, such as
   `JUnit-style`, and `docs/catalog/` renders the rules of catalogs without groups.
 - New detectors: retries and focused tests in Bats, retries in Vitest, trivial assertions and untyped errors in

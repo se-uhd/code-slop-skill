@@ -24,6 +24,7 @@ class VendorTest {
     @BeforeEach
     fun plugin() {
         write("hooks/code-slop-hook.sh", "#!/bin/sh\nexit 0\n")
+        write("hooks/code-slop.sh", "#!/bin/sh\nexit 0\n")
         write("hooks/pi-extension.ts", "export default function () {}\n")
         write("skills/review-tests/SKILL.md", "# review\n")
         write("skills/review-tests-diff/SKILL.md", "# diff\n")
@@ -62,6 +63,7 @@ class VendorTest {
         vendor().write()
 
         assertThat(Files.isExecutable(file(".claude/hooks/code-slop-hook.sh"))).isTrue()
+        assertThat(Files.isExecutable(file(".claude/hooks/code-slop.sh"))).isTrue()
         assertThat(file(".pi/extensions/code-slop.ts")).exists()
         assertThat(file(".claude/code-slop/catalog/rules/tests.toml")).exists()
         assertThat(file(".claude/code-slop/catalog/profiles/kotlin/junit5/profile.toml")).exists()
@@ -86,7 +88,7 @@ class VendorTest {
     }
 
     @Test
-    fun `keeps LF in the launcher of a clone that converts line endings`() {
+    fun `keeps LF in the launcher and the runner of a clone that converts line endings`() {
         vendor().write()
         repository.commit()
         val clone = work.resolve("clone")
@@ -94,6 +96,7 @@ class VendorTest {
         repository.git("-c", "core.autocrlf=true", "clone", "-q", repository.root.toString(), clone.toString())
 
         assertThat(Files.readString(clone.resolve(".claude/hooks/code-slop-hook.sh"))).doesNotContain("\r")
+        assertThat(Files.readString(clone.resolve(".claude/hooks/code-slop.sh"))).doesNotContain("\r")
     }
 
     @Test
@@ -171,6 +174,7 @@ class VendorTest {
 
         assertThat(files.keys).contains(
             ".claude/hooks/code-slop-hook.sh",
+            ".claude/hooks/code-slop.sh",
             ".claude/skills/review-tests/SKILL.md",
             ".claude/code-slop/catalog/rules/tests.toml",
             ".claude/code-slop/catalog/profiles/kotlin/junit5/profile.toml"

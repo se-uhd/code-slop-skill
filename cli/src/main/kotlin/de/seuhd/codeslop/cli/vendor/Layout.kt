@@ -16,9 +16,13 @@ internal class Layout(
 ) {
     val manifest: String = vendor.string("manifest") ?: "${Vendor.DATA_DIR}/vendor.tsv"
     val launcher: String? = vendor.string("launcher").orDefault(DEFAULT_LAUNCHER)
+    val runner: String? = vendor.string("runner").orDefault(DEFAULT_RUNNER)
 
-    /** The `.gitattributes` next to the launcher, which keeps its LF line endings, or null without such a launcher. */
-    val lineEndings: String? = launcher?.let(::lineEndingsOf)
+    /**
+     * The `.gitattributes` that keep the LF line endings of the launcher and the runner, by their path, with the names
+     * of the scripts in the directory of each. sh fails on CRLF with exit code 2, which Codex reads as a block.
+     */
+    val lineEndings: Map<String, List<String>> = lineEndingsOf(listOfNotNull(launcher, runner))
     val piExtension: String? = vendor.string("pi-extension").orDefault(DEFAULT_PI_EXTENSION)
     val skillsDir: String = vendor.string("skills-dir") ?: ".claude/skills"
     val parts: List<String> = vendor.strings("catalog") ?: listOf("rules", PROFILES, MUTATION)
@@ -34,10 +38,15 @@ internal class Layout(
 
     /** The errors of the configuration, such as a path that leads out of the root. */
     val problems: List<String> =
-        listOf("manifest" to manifest, "launcher" to launcher, "pi-extension" to piExtension, "skills-dir" to skillsDir)
-            .mapNotNull { (key, path) ->
-                path?.let(RepositoryPaths::problem)?.let { "[vendor] $key = \"$path\" $it." }
-            } +
+        listOf(
+            "manifest" to manifest,
+            "launcher" to launcher,
+            "runner" to runner,
+            "pi-extension" to piExtension,
+            "skills-dir" to skillsDir
+        ).mapNotNull { (key, path) ->
+            path?.let(RepositoryPaths::problem)?.let { "[vendor] $key = \"$path\" $it." }
+        } +
             configured.orEmpty().filterNot { it in bundled }.map {
                 "[vendor] skills names \"$it\", which code-slop $version does not have."
             }
@@ -47,13 +56,15 @@ internal class Layout(
 
     /** Whether `vendor` may have written [path], under this configuration or the defaults. */
     fun manages(path: String): Boolean =
-        path in setOfNotNull(launcher, lineEndings, piExtension, DEFAULT_LAUNCHER, DEFAULT_PI_EXTENSION) ||
-            path == lineEndingsOf(DEFAULT_LAUNCHER) ||
+        path in setOfNotNull(launcher, runner, piExtension, DEFAULT_LAUNCHER, DEFAULT_RUNNER, DEFAULT_PI_EXTENSION) ||
+            path in lineEndings || path in lineEndingsOf(listOf(DEFAULT_LAUNCHER, DEFAULT_RUNNER)) ||
             path.startsWith("$CATALOG/") ||
             (bundled + DEFAULT_SKILLS).any { path.startsWith("$skillsDir/$it/") }
 
-    private fun lineEndingsOf(launcher: String): String? =
-        launcher.takeIf { '/' in it }?.let { "${it.substringBeforeLast('/')}/.gitattributes" }
+    private fun lineEndingsOf(scripts: List<String>): Map<String, List<String>> =
+        scripts
+            .filter { '/' in it }
+            .groupBy({ "${it.substringBeforeLast('/')}/.gitattributes" }, { it.substringAfterLast('/') })
 
     private fun String?.orDefault(default: String): String? =
         when (this) {
@@ -67,6 +78,7 @@ internal class Layout(
         const val PROFILES = "profiles"
         const val MUTATION = "mutation"
         private const val DEFAULT_LAUNCHER = ".claude/hooks/code-slop-hook.sh"
+        private const val DEFAULT_RUNNER = ".claude/hooks/code-slop.sh"
         private const val DEFAULT_PI_EXTENSION = ".pi/extensions/code-slop.ts"
         private val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
     }

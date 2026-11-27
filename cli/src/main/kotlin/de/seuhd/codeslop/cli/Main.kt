@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.CatalogCheck
 import de.seuhd.codeslop.cli.catalog.CatalogDocs
+import de.seuhd.codeslop.cli.catalog.Implementations
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckRequest
@@ -127,7 +128,7 @@ class Cli(
 
             Commands:
               check-commit [--range <range> | --message-file <file>]  check commit messages
-              check-markdown [--fix] [<file>...]                       check Markdown files
+              check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
               check-comments [<file>...]                               check the comments of code files
               scan-tests [<file>...]                                   scan test files for the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
@@ -152,7 +153,7 @@ private object Commands {
         name: String,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--root", "--config", "--range", "--message-file"))
+        val options = Options.parse(args, valued = setOf("--root", "--config", "--range", "--message-file", "--only"))
         val root = terminal.root(options)
         val range = options.value("--range")
         val messageFile = options.value("--message-file")
@@ -162,7 +163,14 @@ private object Commands {
                 messageFile != null -> CheckTarget.MessageFile(terminal.workingDir.resolve(messageFile))
                 else -> CheckTarget.Files(options.positional.map { Path.of(it) })
             }
-        val request = CheckRequest(root, terminal.config(options, root), target, fix = options.flag("--fix"))
+        val request =
+            CheckRequest(
+                root,
+                terminal.config(options, root),
+                target,
+                fix = options.flag("--fix"),
+                only = options.value("--only")
+            )
         return terminal.report(Checks.byName(name)!!.check(request))
     }
 
@@ -199,7 +207,7 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
         val root = terminal.root(options)
         val resources = Resources.repository(root)
-        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all)
+        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root))
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
             docs.render().forEach { (path, text) ->

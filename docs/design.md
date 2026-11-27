@@ -51,6 +51,9 @@ fails when a class is missing from its file.
   which applies to every test file of its language, count for each profile of the language. A profile without markers
   also counts as covered when each other profile of its language covers the rule with a detector or an entry of its
   own;
+- every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
+  it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
+  tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
 - every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
   adapter, after the `header` of the profile, so that the selection of the profiles decides as in a repository. The
@@ -131,18 +134,19 @@ release has the checksum of the release asset.
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
 `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation tools),
-`launcher`, and `pi-extension`, where an empty path leaves the file out. Next to the launcher, `vendor` writes a
-`.gitattributes` that keeps its LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a
-block, and Git for Windows checks out with CRLF by default.
+`launcher`, and `pi-extension`, where an empty path leaves the file out. Next to the launcher and the runner, `vendor`
+writes a `.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code 2, which Codex
+reads as a block, and Git for Windows checks out with CRLF by default.
 
-`vendor` writes and deletes only the paths that it manages: the launcher, its `.gitattributes`, and the pi extension,
-the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the previous manifest
-only when the file still has the hash of the manifest, refuses a manifest line outside these paths, and replaces a file
-that it did not write only with `--force`. `vendor --check` also lists the vendored directories, so it fails on an added
-file as well as on an edited, deleted, or renamed one, on a launcher without the executable bit, and on a manifest of
-another version. The manifest records the languages that `vendor` chose, and the check compares the profiles and the
-mutation tools of these languages, so that its result does not depend on Git. Without `languages` in the configuration,
-it also names each language of the test files that has neither profiles nor mutation tools in the copy.
+`vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
+extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
+previous manifest only when the file still has the hash of the manifest, refuses a manifest line outside these paths,
+and replaces a file that it did not write only with `--force`. `vendor --check` also lists the vendored directories, so
+it fails on an added file as well as on an edited, deleted, or renamed one, on a launcher without the executable bit,
+and on a manifest of another version. The manifest records the languages that `vendor` chose, and the check compares the
+profiles and the mutation tools of these languages, so that its result does not depend on Git. Without `languages` in
+the configuration, it also names each language of the test files that has neither profiles nor mutation tools in the
+copy.
 [consumers.md](consumers.md) shows the step in the CI of a consumer.
 
 ## Paths from a configuration or a manifest

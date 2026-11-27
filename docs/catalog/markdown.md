@@ -5,14 +5,14 @@ files instead.
 
 | ID | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
-| MD1 | Every Markdown file has an entry in the limits | deterministic |  |
-| MD2 | A line of prose has at most the line length of the repository | deterministic |  |
-| MD3 | A file has at most the lines of its entry | deterministic |  |
-| MD4 | A section has at most the lines of its entry | deterministic |  |
-| MD5 | The changelog follows Keep a Changelog | deterministic |  |
-| MD6 | A decision record has the structure of its template | deterministic |  |
-| MD7 | The decision records are numbered without a gap | deterministic |  |
-| MD8 | The lists of the rule files match their front matter | deterministic |  |
+| MD1 | Every Markdown file has an entry in the limits | deterministic | `check-markdown` |
+| MD2 | A line of prose has at most the line length of the repository | deterministic | `check-markdown` |
+| MD3 | A file has at most the lines of its entry | deterministic | `check-markdown` |
+| MD4 | A section has at most the lines of its entry | deterministic | `check-markdown` |
+| MD5 | The changelog follows Keep a Changelog | deterministic | `check-markdown` |
+| MD6 | A decision record has the structure of its template | deterministic | `check-markdown` |
+| MD7 | The decision records are numbered without a gap | deterministic | `check-markdown` |
+| MD8 | The lists of the rule files match their front matter | deterministic | `check-markdown` |
 
 ## Rules
 

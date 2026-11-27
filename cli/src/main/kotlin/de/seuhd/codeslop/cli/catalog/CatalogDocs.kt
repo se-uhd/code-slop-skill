@@ -37,7 +37,7 @@ class CatalogDocs(
             appendLine()
             appendLine("| ID | Rule | Detection | Detectors |")
             appendLine("| --- | --- | --- | --- |")
-            rules.forEach { appendLine("| ${it.id} | ${it.title} | ${detection(it)} | ${detectorProfiles(it.id)} |") }
+            rules.forEach { appendLine("| ${it.id} | ${it.title} | ${detection(it)} | ${detectorProfiles(it)} |") }
             val groups = source.tables("group")
             for (group in groups) {
                 val members = rules.filter { it.id.startsWith(group.string("id").orEmpty()) }
@@ -102,13 +102,18 @@ class CatalogDocs(
     private fun detection(rule: CatalogRule): String =
         (rule.detection?.name?.lowercase() ?: "unknown") + if (rule.ratchet) ", baseline" else ""
 
-    private fun detectorProfiles(id: String): String =
-        detectors
-            .filter { it.rule == id }
-            .map { if (it.profile == Detector.ANY) "all languages" else it.profile }
-            .distinct()
-            .sorted()
-            .joinToString(", ")
+    private fun detectorProfiles(rule: CatalogRule): String =
+        (
+            detectors
+                .filter { it.rule == rule.id }
+                .map { if (it.profile == Detector.ANY) "all languages" else it.profile }
+                .distinct()
+                .sorted() +
+                rule.config
+                    .strings("checked-by")
+                    .orEmpty()
+                    .map { "`$it`" }
+        ).joinToString(", ")
 }
 
 /** Wraps Markdown text at 120 characters, with [indent] before each continuation line. */

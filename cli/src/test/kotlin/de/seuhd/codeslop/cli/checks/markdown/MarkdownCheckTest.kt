@@ -157,6 +157,29 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `with in-limits false only the part rule-index reports the stale lists, in one message of the repository`() {
+        val repository = ruleRepository()
+        val toml =
+            "[markdown.rule-index]\nin-limits = false\nstale-message = \"The lists in {targets} are stale.\"\n"
+
+        val limits = check(repository, toml)
+        val lists =
+            MarkdownCheck().check(
+                CheckRequest(
+                    repository.root,
+                    Config(Toml.parse(toml)),
+                    CheckTarget.Files(emptyList()),
+                    only = "rule-index"
+                )
+            )
+
+        assertThat(limits.violations).isEmpty()
+        assertThat(
+            lists.violations.map { it.toString() }
+        ).containsExactly("The lists in CLAUDE.md, AGENTS.md are stale.")
+    }
+
+    @Test
     fun `the fix writes no target outside the repository and no target that Git ignores`() {
         val repository = ruleRepository()
         val outside = Files.createDirectories(dir.resolve("outside"))

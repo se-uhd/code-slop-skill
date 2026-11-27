@@ -11,15 +11,17 @@ import java.nio.file.Path
 /**
  * Copies the skills, one shared copy of the catalogs they read, the hook launcher, and the pi extension of the plugin
  * into a repository that does not install the plugin, and records the SHA-256 of each copy in a manifest. [check] fails
- * when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop writes. Both read
- * and write only the paths below the root that [Layout] manages, and never through a symbolic link.
+ * when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop writes, and when
+ * the jar that runs is not the one that `mise.toml` pins ([JarPin]). Both read and write only the paths below the root
+ * that [Layout] manages, and never through a symbolic link.
  */
 class Vendor(
     root: Path,
     config: Config,
     plugin: Resources = Resources.bundled(),
     private val version: String,
-    private val force: Boolean = false
+    private val force: Boolean = false,
+    private val jarPin: JarPin = JarPin(root)
 ) {
     private val root: Path = root.toRealPath()
     private val layout = Layout(config.table("vendor"), plugin, version)
@@ -53,7 +55,7 @@ class Vendor(
         val violations =
             manifest.problems + links + findings.version() + findings.copies(added, clear) +
                 findings.outdated(expected) + added.keys.map { Violation(it, null, ADDED) } +
-                findings.languages(contents)
+                findings.languages(contents) + jarPin.violations(version)
         return CheckResult(violations = violations.distinctBy { it.path to it.line })
     }
 
