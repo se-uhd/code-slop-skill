@@ -65,6 +65,64 @@ class BatsDetectorsTest {
     }
 
     @Test
+    fun `skips a function of a test whose brace opens on the next line`() {
+        val text =
+            """
+            @test "stubs curl" {
+                curl()
+                {
+                    [ -f stub ] && grep -q stub out
+                }
+                run curl
+                [ -f out ] && grep -q curl out
+                assert_success
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsCheckBeforeAnd(), text)).containsExactly(7)
+    }
+
+    @Test
+    fun `counts the call of a function that reads the status as a read, and not of one that only prints`() {
+        val text =
+            """
+            check_deploy() {
+                assert_success
+            }
+            announce() {
+                echo "deploying"
+            }
+            @test "reads the status in a function" {
+                run deploy
+                check_deploy
+            }
+            @test "only announces" {
+                run deploy
+                announce
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsUnreadRun(), text)).containsExactly(12)
+    }
+
+    @Test
+    fun `reads the status after a case whose branch ends on a line of its own`() {
+        val text =
+            """
+            @test "deploys on linux" {
+                case "${'$'}OS" in
+                    linux)
+                        run deploy
+                        ;;
+                esac
+                assert_success
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsUnreadRun(), text)).isEmpty()
+    }
+
+    @Test
     fun `finds a run whose status and output the test never reads or only prints`() {
         val text =
             """
