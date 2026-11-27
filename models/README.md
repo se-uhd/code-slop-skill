@@ -129,6 +129,6 @@ fun main(args: Array<String>) {
 }
 ```
 
-To test a build of the library before its release, run `gradle :models:localRelease` in code-slop-skill and pass
-`-PcodeSlopReleases=file:///<path>/code-slop-skill/models/build/release` to the build of the repository. Its checksum
+To test a build of the library before its release, run `gradle localRelease` in code-slop-skill and pass
+`-PcodeSlopReleases=file:///<path>/code-slop-skill/build/release` to the build of the repository. Its checksum
 goes into `gradle/verification-metadata.xml` until the release, and then the checksum of the release asset replaces it.

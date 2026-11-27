@@ -106,7 +106,7 @@ dependencyResolutionManagement {
 A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
 subproject depends on `codeSlop.models`. A consumer with a local Ivy repository of the same layout resolved the jar
 this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for.
-`gradle :models:localRelease` writes such a repository to `models/build/release`, which a consumer passes as
+`gradle localRelease` writes such a repository with the three jars to `build/release`, which a consumer passes as
 `-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
 jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
 

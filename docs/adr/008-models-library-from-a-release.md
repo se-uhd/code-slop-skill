@@ -50,7 +50,7 @@ the repository commits.
 * The differences between the two copies that change an output became options of the commands, such as
   `--model-name-in=title` for the class diagram of Coffee Kitty. Each repository keeps its views, its `main` function
   that passes the views to `runStatecharts`, its TLA+ and Alloy models, and its conformance tests.
-* `gradle :models:localRelease` writes the jar in the layout of a release to `models/build/release`, and the property
+* `gradle localRelease` writes the jars in the layout of a release to `build/release`, and the property
   `-PcodeSlopReleases=<URL>` of a repository points its Ivy repository there to test a build before its release.
 
 ## Consequences

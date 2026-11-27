@@ -1,5 +1,5 @@
-# Publishes a release when a tag of the CalVer version is pushed: both jars with their SHA-256 checksums, and the notes
-# of the version from CHANGELOG.md. The tag must equal the version in gradle.properties.
+# Publishes a release when a tag of the CalVer version is pushed: the three jars with their SHA-256 checksums, and the
+# notes of the version from CHANGELOG.md. The tag must equal the version in gradle.properties.
 name: release
 
 on:
@@ -32,7 +32,8 @@ jobs:
       - name: Collect the jars and their checksums
         run: |
           mkdir dist
-          cp "cli/build/libs/code-slop-cli-$GITHUB_REF_NAME.jar" "models/build/libs/code-slop-models-$GITHUB_REF_NAME.jar" dist/
+          cp "cli/build/libs/code-slop-cli-$GITHUB_REF_NAME.jar" "detekt/build/libs/code-slop-detekt-$GITHUB_REF_NAME.jar" \
+            "models/build/libs/code-slop-models-$GITHUB_REF_NAME.jar" dist/
           cd dist
           for jar in *.jar; do sha256sum "$jar" >"$jar.sha256"; done
           cat ./*.sha256
