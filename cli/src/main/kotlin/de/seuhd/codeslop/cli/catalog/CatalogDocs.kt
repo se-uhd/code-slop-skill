@@ -66,6 +66,10 @@ class CatalogDocs(
             appendLine()
             appendLine(wrap("Fix: " + rule.config.string("fix").orEmpty()))
             appendLine()
+            rule.config.string("detection-reason")?.let {
+                appendLine(wrap("Detection: ${detection(rule)}. $it"))
+                appendLine()
+            }
             val escape = rule.config.string("escape") ?: "code-slop: allow ${rule.id} <reason>"
             appendLine("Escape hatch: `$escape`")
             val cited =

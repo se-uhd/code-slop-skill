@@ -86,11 +86,6 @@ the test.
 
 Escape hatch: `code-slop: allow T1 <reason>`
 
-References:
-
-- [Andrew Trenk and Dillon Bly. Test Doubles. Chapter 13 of Software Engineering at Google, edited by Tom
-  Manshreck.](https://abseil.io/resources/swe-book/html/ch13.html)
-
 ### T1b: The test sets a configuration value of the unit under test
 
 The test assigns a timeout, a wait, or another setting of the unit under test, so the test never exercises the value
@@ -103,11 +98,6 @@ Fix: Test the default of the production code, or inject a clock or a configurati
 assert the behavior that depends on it.
 
 Escape hatch: `code-slop: allow T1b <reason>`
-
-References:
-
-- [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
-  Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
 
 - Not in `kotlin`: A Kotlin unit receives its settings through its constructor, so a test that sets one passes it in
   plain sight, and the review judges it.
@@ -146,11 +136,6 @@ the single source, such as a test that a published definition shows it.
 
 Escape hatch: `code-slop: allow T2b <reason>`
 
-References:
-
-- [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
-  Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
-
 - Not in `go`: A test of a package sees its constants without a qualifier, so a reference cannot be told from a local
   value, and the review judges it.
 - Not in `shell`: Shell has no constants of a production check that a test could reference.
@@ -173,8 +158,7 @@ Escape hatch: `code-slop: allow T3 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 - Not in `kotlin/mockito`: Mockito verifies calls rather than values, so it has no assertion of a literal or of a value
   against itself.
@@ -219,6 +203,9 @@ Why: In the bad case the condition is false, and the test passes without checkin
 
 Fix: Assert the condition itself first, then assert the value.
 
+Detection: heuristic. Whether the condition reads a value of the code under test depends on the flow of the data, so a
+scanner can only report candidates. No detector reports them yet.
+
 Escape hatch: `code-slop: allow T3d <reason>`
 
 ### T4: A change detector
@@ -255,11 +242,6 @@ Why: The test checks the stub, not the unit.
 Fix: Test the real unit, and replace only its collaborators.
 
 Escape hatch: `code-slop: allow T6 <reason>`
-
-References:
-
-- [Andrew Trenk and Dillon Bly. Test Doubles. Chapter 13 of Software Engineering at Google, edited by Tom
-  Manshreck.](https://abseil.io/resources/swe-book/html/ch13.html)
 
 ### T6b: The harness drives a copy of the production sequence
 
@@ -439,8 +421,7 @@ Escape hatch: `code-slop: allow N5 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 - Not in `kotlin/assertj`: An assumption of AssertJ skips a test under a condition, and only a review can tell whether
   the condition always holds in the pipeline.
@@ -471,6 +452,8 @@ listener that never fires.
 Why: The test passes when the callback does not run.
 
 Fix: Record the value in the callback and assert it after the call, or assert that the callback ran.
+
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
 Escape hatch: `code-slop: allow N7 <reason>`
 
@@ -518,6 +501,8 @@ Why: The test passes although the statement that it names never failed.
 
 Fix: Move the setup out of the block, so that only the statement under test is in it.
 
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+
 Escape hatch: `code-slop: allow N10 <reason>`
 
 ### N11: A weak assertion where the exact value is known
@@ -539,16 +524,10 @@ An assertion compares a text of several words that the production code also spel
 Why: The two copies drift apart. A wording change fails the test, and a contract text has no single source. Reviews
 counted 94 such assertions in one repository and 201 test lines in another.
 
-Fix: Take the text from the constant or catalog that production uses, or assert what the text means, such as an error
-code. A contract text that a document defines keeps an independent spelling on purpose and names the document in the
-escape hatch.
+Fix: Assert what the text means, such as an error code. A contract text that a document defines keeps an independent
+spelling on purpose, and the escape hatch names the document.
 
 Escape hatch: `code-slop: allow I1 <the document that defines the text>`
-
-References:
-
-- [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
-  Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
 
 ### I1b: The test compares incidental prose
 
@@ -682,8 +661,7 @@ Escape hatch: `code-slop: allow I5 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 ### I6: The test searches the source text where it could test the behavior
 
@@ -714,12 +692,14 @@ Why: A change of the string form fails the test while the values stay the same.
 
 Fix: Compare the values.
 
+Detection: judgment. A string form is the contract where a test checks a rendering, so whether a comparison of string
+forms is sensitive needs a review.
+
 Escape hatch: `code-slop: allow I7 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 ### I8: An assertion on log output that is no requirement
 
@@ -729,6 +709,8 @@ Why: A change of the logging fails the test while the behavior stays the same. A
 of this rule.
 
 Fix: Assert the behavior, and leave the log to a review.
+
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
 Escape hatch: `code-slop: allow I8 <reason>`
 
@@ -740,6 +722,9 @@ Why: Reviewers accept every change of the snapshot, so it checks nothing and fai
 
 Fix: Assert the parts that the behavior defines.
 
+Detection: heuristic. A limit of the size finds a large snapshot, but whether anybody reads it needs a review, so the
+detectors report candidates.
+
 Escape hatch: `code-slop: allow I9 <reason>`
 
 ### I10: A double where a real value or a fake fits
@@ -750,6 +735,8 @@ test the real contract.
 Why: The double encodes an assumption about the contract that nobody checks.
 
 Fix: Use the real value, a fake that the project maintains, or the real dependency in a container.
+
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
 Escape hatch: `code-slop: allow I10 <reason>`
 
@@ -765,6 +752,8 @@ The production code has a flag, a hook, or a member that only the tests use.
 Why: The tests check a path that production never takes.
 
 Fix: Inject the dependency through the public interface instead.
+
+Detection: judgment. The cases are in the production code, which the scanner of the tests does not read.
 
 Escape hatch: `code-slop: allow I11 <reason>`
 
@@ -802,8 +791,7 @@ Escape hatch: `code-slop: allow F1 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 ### F2: The wall clock, the time zone, or the locale without control
 
@@ -823,6 +811,8 @@ Why: The test fails on some runs and cannot be reproduced.
 
 Fix: Fix the seed, and print it on a failure.
 
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+
 Escape hatch: `code-slop: allow F3 <reason>`
 
 ### F4: Order dependence between tests
@@ -832,6 +822,8 @@ Tests share mutable state, depend on an order, or read data that an earlier test
 Why: A test fails when it runs alone or in another order.
 
 Fix: Give each test its own state, and reset shared resources before each test.
+
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
 
 Escape hatch: `code-slop: allow F4 <reason>`
 
@@ -843,20 +835,21 @@ Why: The test fails on another machine or without a network.
 
 Fix: Bring the resource into the repository or a container that the test starts.
 
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+
 Escape hatch: `code-slop: allow F5 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 ### F6: A retry that hides a flaky test
 
-The runner retries failed tests without a record of the flaky ones.
+The runner retries a failed test, and the run passes when a retry passes.
 
 Why: A flaky test stays flaky and green.
 
-Fix: Remove the retry, and fix the cause of the flakiness.
+Fix: Remove the retry, or fail the run on a test that passed only on a retry, and fix the cause of the flakiness.
 
 Escape hatch: `code-slop: allow F6 <reason>`
 
@@ -878,6 +871,8 @@ Why: The tests fail at random.
 
 Fix: Give each test its own state, or run the tests that share it one after another.
 
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+
 Escape hatch: `code-slop: allow F7 <reason>`
 
 ## D: Design of tests
@@ -896,8 +891,7 @@ References:
 
 - [Erik Kuefler. Unit Testing. Chapter 12 of Software Engineering at Google, edited by Tom
   Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 ### D2: An eager test
 
@@ -911,8 +905,7 @@ Escape hatch: `code-slop: allow D2 <reason>`
 
 References:
 
-- [Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of
-  Technology.](https://testsmells.org/pages/testsmells.html)
+- [Software Unit Test Smells: Test Smell Types. testsmells.org.](https://testsmells.org/pages/testsmells.html)
 
 ### D3: A name that does not match the assertion
 
@@ -923,6 +916,8 @@ Why: The reader trusts the name and misses the gap.
 
 Fix: Rename the test, or assert what the name says.
 
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+
 Escape hatch: `code-slop: allow D3 <reason>`
 
 ### D4: Duplicated tests
@@ -932,6 +927,9 @@ Several tests have the same body.
 Why: A change has to be made in each copy, and a copy that is missed tests the old behavior.
 
 Fix: Merge the tests into one parameterized test.
+
+Detection: judgment. Equal bodies are spread over the files of a suite, and the scanner checks one file at a time. A
+detector of copied code in the build finds them across files.
 
 Escape hatch: `code-slop: allow D4 <reason>`
 
@@ -967,6 +965,8 @@ Why: The author may have copied the output of the code into the test.
 
 Fix: Name the requirement that defines the new value, or restore the old one.
 
+Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+
 Escape hatch: `code-slop: allow A1 <reason>`
 
 ### A2: A change that weakens a test
@@ -977,6 +977,9 @@ baseline entry.
 Why: The test checks less after the change, and the diff hides it among other edits.
 
 Fix: Restore the check, or justify the change in the review.
+
+Detection: judgment. The scanner checks the files of one revision, not the change between two, so the review of the diff
+judges what a change removes or weakens. Only a baseline that allows more fails the build.
 
 Escape hatch: `code-slop: allow A2 <reason>`
 

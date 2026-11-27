@@ -122,7 +122,7 @@ class Cli(
               check-comments [<file>...]                               check the comments of code files
               scan-tests [<file>...]                                   scan test files for the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
-                [--update-follows]
+                [--update-follows] [--list]
               hook [--root <dir>]                                      dispatch a hook event from stdin
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
@@ -165,7 +165,8 @@ private object Commands {
             Options.parse(
                 args,
                 valued = setOf("--root", "--config", "--check-baseline-against"),
-                known = setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows")
+                known =
+                    setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows", "--list")
             )
         val root = terminal.root(options)
         return ScanTestsCommand(root, terminal.config(options, root), terminal.out, terminal.err).run(options)

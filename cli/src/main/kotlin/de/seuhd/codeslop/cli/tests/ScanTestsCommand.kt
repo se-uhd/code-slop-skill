@@ -13,7 +13,8 @@ import java.nio.file.Path
 
 /**
  * The subcommand `scan-tests`. Without an option, it scans the given test files, or every test file, and prints the
- * errors. The options print the candidates, maintain the baseline, or update the hashes of `code-slop: follows`.
+ * errors. The options print the candidates or the test files, maintain the baseline, or update the hashes of
+ * `code-slop: follows`.
  */
 class ScanTestsCommand(
     private val root: Path,
@@ -31,6 +32,7 @@ class ScanTestsCommand(
         return when {
             create || update || revision != null -> baseline(create, update, revision)
             options.flag("--update-follows") -> updateFollows(paths)
+            options.flag("--list") -> CheckResult.EXIT_CLEAN.also { scanner.testFiles(paths).forEach(out::println) }
             else -> scan(paths, options.flag("--candidates"))
         }
     }

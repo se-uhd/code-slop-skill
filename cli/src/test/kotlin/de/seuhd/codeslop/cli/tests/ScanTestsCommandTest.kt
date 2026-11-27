@@ -19,6 +19,7 @@ class ScanTestsCommandTest {
     private val repository by lazy { Repository(work.resolve("repo")) }
     private val path = "src/test/kotlin/ATest.kt"
     private val err = ByteArrayOutputStream()
+    private val out = ByteArrayOutputStream()
 
     private fun run(vararg args: String): Int = run(Config.EMPTY, *args)
 
@@ -26,10 +27,21 @@ class ScanTestsCommandTest {
         config: Config,
         vararg args: String
     ): Int =
-        ScanTestsCommand(repository.root, config, PrintStream(ByteArrayOutputStream()), PrintStream(err))
+        ScanTestsCommand(repository.root, config, PrintStream(out), PrintStream(err))
             .run(Options.parse(args.toList(), valued = setOf("--check-baseline-against")))
 
     private fun baselineAt(path: String) = Config(mapOf("tests" to mapOf("baseline" to path)))
+
+    @Test
+    fun `lists the test files among the given files`() {
+        repository.write(path, "fun a() {\n}\n")
+        repository.write("src/main/kotlin/A.kt", "fun a() {\n}\n")
+
+        val exit = run("--list", path, "src/main/kotlin/A.kt", "README.md")
+
+        assertThat(exit).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString().lines().filter { it.isNotBlank() }).containsExactly(path)
+    }
 
     private fun sleeps(count: Int) = "fun a() {\n" + "    Thread.sleep(1)\n".repeat(count) + "}\n"
 

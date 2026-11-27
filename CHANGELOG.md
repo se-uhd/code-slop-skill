@@ -58,3 +58,19 @@ in the README. Every release is also a Git tag.
 - The subproject `detekt` (artifact `code-slop-detekt`) holds the detekt rules of the comment rules for Kotlin.
 - The catalogs `rules/comments.toml`, `rules/commits.toml`, and `rules/markdown.toml`, the comment profiles of eight
   languages, and the skill `/code-slop:review-comments`.
+- `scan-tests --list` prints the test files among the given files, which `review-tests-diff` uses to split a diff.
+
+### Changed
+
+- `catalog --check` checks the coverage of each deterministic rule per profile, refuses an unknown detection class,
+  an unknown reference ID, and a stale file in `docs/catalog/`, and finds the names of languages and tools in every
+  field of a rule in their variants, such as `JUnit-style`. `docs/catalog/` renders the rules of catalogs without
+  groups.
+- New detectors: retries and focused tests in Bats, retries in Vitest, trivial assertions and untyped errors in
+  Playwright, call counts and unawaited rejections in `node:test`, `verify` without a call in Mockito, and assertions
+  without a check in WebTestClient. T11 also flags `[[ ]]` and `(( ))` in the middle of a Bats test, I5 flags a sleep
+  in a loop that counts, and N5 a JUnit reason of one word.
+- The mutation summary says "unknown" for the tests that kill no mutant when the report cannot tell, and the shell
+  sampler stops when a test fails without a mutant and keys the tests by file and name.
+- The profiles name only the native tools and settings that flag their bad examples, and the rules cite only sources
+  that support them.

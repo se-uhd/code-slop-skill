@@ -64,7 +64,7 @@ class TextSpelledTwice : Detector {
 
     private fun message(text: String) =
         "The test spells out \"${text.take(MAX_QUOTE)}\" as the production code does, so the copies drift apart. " +
-            "Take the text from one source, or assert what the text means."
+            "Assert what the text means, or allow it with the document that defines the text."
 
     private companion object {
         const val MAX_QUOTE = 60

@@ -234,6 +234,7 @@ the profile applies to the file. The exit codes are those of the checks.
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
   allows more than at the revision, which CI runs against the base of a pull request.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
+  The errors go to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
