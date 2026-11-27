@@ -11,7 +11,7 @@ import java.nio.file.Path
 data class HookEvent(
     /** `PostToolUse` after a tool call, or `Stop` at the end of a turn. */
     val name: String,
-    /** The tool in lowercase: `bash`, `edit`, `write`, `multiedit`, or `apply_patch`. */
+    /** The tool in lowercase: `bash`, `powershell`, `edit`, `write`, `multiedit`, or `apply_patch`. */
     val tool: String,
     /** The shell command of `bash`, or the patch of `apply_patch`. */
     val command: String?,

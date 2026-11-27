@@ -1,6 +1,6 @@
 /**
- * Runs the hook of code-slop in pi: on input, after each bash, edit, and write call, and before pi ends a run. It
- * passes an event of the form of Claude Code to the launcher code-slop-hook.sh, as .claude/settings.json and
+ * Runs the hook of code-slop in pi: on input, after each bash, powershell, edit, and write call, and before pi ends a
+ * run. It passes an event of the form of Claude Code to the launcher code-slop-hook.sh, as .claude/settings.json and
  * .codex/hooks.json do for Claude Code and Codex.
  *
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error, and
@@ -15,12 +15,12 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 const LAUNCHERS = [".claude/hooks/code-slop-hook.sh", "plugins/code-slop/hooks/code-slop-hook.sh"];
 // The limit of a run of the launcher, as the timeout of 120 seconds of .codex/hooks.json.
 const TIMEOUT_MS = Number(process.env.CODE_SLOP_HOOK_TIMEOUT_MS) || 120_000;
-const TOOLS = new Set(["bash", "edit", "write"]);
+const TOOLS = new Set(["bash", "powershell", "edit", "write"]);
 
 interface HookResult {
 	code: number | null;
@@ -34,11 +34,26 @@ function launcher(cwd: string): string | undefined {
 	return LAUNCHERS.map((path) => join(root, path)).find((path) => root && existsSync(path));
 }
 
+/**
+ * The sh of the PATH, or the one of Git for Windows, which puts only Git\cmd on the PATH and keeps sh.exe in Git\bin
+ * and Git\usr\bin, three levels above `git --exec-path`, or /bin/sh.
+ */
+function shell(): string {
+	const names = process.platform === "win32" ? ["sh.exe", "sh"] : ["sh"];
+	const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+	const onPath = dirs.flatMap((dir) => names.map((name) => join(dir, name))).find((path) => existsSync(path));
+	if (onPath) return onPath;
+	const exec = spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim();
+	const prefix = exec ? join(exec, "..", "..", "..") : undefined;
+	const git = prefix ? [join(prefix, "bin", "sh.exe"), join(prefix, "usr", "bin", "sh.exe")] : [];
+	return [...git, "/bin/sh"].find((path) => existsSync(path)) ?? "sh";
+}
+
 function runHook(event: object, cwd: string, signal?: AbortSignal): Promise<HookResult> {
 	const script = launcher(cwd);
 	if (!script) return Promise.resolve({ code: 0, stdout: "", stderr: "" });
 	return new Promise((resolve) => {
-		const child = spawn("sh", [script], { cwd, signal });
+		const child = spawn(shell(), [script], { cwd, signal });
 		let stdout = "";
 		let stderr = "";
 		child.stdout.on("data", (chunk) => {
@@ -81,7 +96,8 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("input", async (event, ctx) => {
 		if (event.source !== "extension") stopHookActive = false;
-		const hookEvent = { hook_event_name: "UserPromptSubmit", session_id: ctx.sessionManager.getSessionId(), cwd: ctx.cwd };
+		const sessionId = ctx.sessionManager.getSessionId();
+		const hookEvent = { hook_event_name: "UserPromptSubmit", session_id: sessionId, cwd: ctx.cwd };
 		await runHook(hookEvent, ctx.cwd, ctx.signal);
 		return { action: "continue" as const };
 	});

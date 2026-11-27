@@ -115,8 +115,38 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `runs the launcher when only git is on the PATH, as Git for Windows sets it`() {
+        val gitOnly = Files.createDirectories(work.resolve("git-only"))
+        Files.createSymbolicLink(gitOnly.resolve("git"), Path.of(Git.executable))
+
+        val events = run(toolResult(), environment = mapOf("PATH" to gitOnly.toString())).events
+
+        assertThat(events).hasSize(1)
+    }
+
+    @Test
+    fun `passes a call of the powershell tool to the launcher`() {
+        val events = run(toolResult("powershell")).events
+
+        assertThat(events.single()["tool_name"]).isEqualTo("powershell")
+    }
+
+    @Test
     fun `is the extension that this repository loads`() {
         assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
+    }
+
+    /** The git of the PATH of the build. */
+    private object Git {
+        val executable: String by lazy {
+            System
+                .getenv("PATH")
+                .orEmpty()
+                .split(File.pathSeparator)
+                .map { Path.of(it, "git") }
+                .first { Files.isExecutable(it) }
+                .toString()
+        }
     }
 
     private companion object {

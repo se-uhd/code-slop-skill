@@ -114,6 +114,22 @@ class DispatcherTest {
     }
 
     @Test
+    fun `checks a commit of the powershell tool of pi`() {
+        repository.write(sleepyTest, sleepy)
+        repository.commit()
+        val event =
+            Events
+                .parse(
+                    "pi",
+                    "post-tool-use-bash",
+                    repository.root,
+                    command = "git commit"
+                ).copy(tool = "powershell")
+
+        assertThat(dispatcher.handle(event).stderr).contains("$sleepyTest:6: [I5]")
+    }
+
+    @Test
     fun `answers a failed shell command with the name of its event`() {
         repository.write(".githooks/commit-msg", "#!/bin/sh\n")
         repository.commit()

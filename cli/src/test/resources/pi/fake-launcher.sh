@@ -2,6 +2,7 @@
 # Stands in for code-slop-hook.sh in PiExtensionTest: appends each event to FAKE_LOG, sleeps FAKE_SLEEP seconds, prints
 # line n of the file FAKE_STOP at the nth end of a turn, and prints FAKE_STDERR with the exit code FAKE_EXIT after a
 # tool call.
+PATH=/usr/bin:/bin:$PATH
 event=$(cat)
 printf '%s\n' "$event" >>"$FAKE_LOG"
 [ -n "${FAKE_SLEEP:-}" ] && sleep "$FAKE_SLEEP"

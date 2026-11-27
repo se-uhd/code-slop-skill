@@ -42,7 +42,7 @@ class Dispatcher(
 
     private fun postToolUse(event: HookEvent): HookOutput {
         val result =
-            if (event.tool == "bash") {
+            if (event.tool in SHELLS) {
                 event.command
                     ?.let { Commands.commitDirectories(it, event.cwd) }
                     .orEmpty()
@@ -132,5 +132,8 @@ class Dispatcher(
 
     private companion object {
         const val ALLOW = "code-slop: allow <ID> <reason>"
+
+        /** The shell tools: `Bash` of Claude Code and Codex, and `bash` and `powershell` of pi. */
+        val SHELLS = setOf("bash", "powershell")
     }
 }
