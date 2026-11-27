@@ -5,6 +5,9 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosing
+import de.seuhd.codeslop.cli.lang.enclosings
+import de.seuhd.codeslop.cli.lang.pair
 
 internal object Script {
     private val ROOTS = setOf("it", "test", "describe", "suite", "context", "specify", "bench")
@@ -33,11 +36,7 @@ internal object Script {
         chain: Chain
     ): String = file.imports.resolve(chain.links.first().name).substringAfterLast('.')
 
-    fun tests(file: SourceFile): List<Chain> =
-        chains(file).filter {
-            root(file, it) in ROOTS &&
-                it.links.any { link -> link.called }
-        }
+    fun tests(file: SourceFile): List<Chain> = chains(file).filter { root(file, it) in ROOTS }
 
     data class Assertion(
         val chain: Chain,
@@ -109,18 +108,16 @@ private class AwaitScan(
 
     private fun symbol(token: Token): Boolean? =
         when (token.text) {
-            in CLOSING -> jump(tokens.partner(index))
-            "," -> jump(enclosing(tokens, index)).also { nested = true }
+            in CLOSING -> jump(tokens.pair(index)?.first)
+            "," -> jump(tokens.enclosing(index)).also { nested = true }
             "(", "[" -> null.also { nested = true }
             "{", ";" -> false
             "=>" -> !inForEach(tokens, index)
             else -> null
         }
 
-    private fun jump(target: Int): Boolean? {
-        index = target
-        return if (target < 0 || tokens.isSymbol(target, "{")) false else null
-    }
+    private fun jump(target: Int?): Boolean? =
+        if (target == null || tokens.isSymbol(target, "{")) false else null.also { index = target }
 
     private fun continues(
         before: Token,
@@ -132,70 +129,26 @@ private class AwaitScan(
             else -> before.isWord(*CONTINUING_WORDS.toTypedArray())
         }
 
-    private fun enclosing(
-        tokens: Tokens,
-        index: Int
-    ): Int {
-        var position = index - 1
-        var open = -1
-        while (open < 0 && position >= 0) {
-            val token = tokens[position]
-            when {
-                token.kind != Token.Kind.SYMBOL -> {
-                    position--
-                }
-
-                token.text in CLOSING -> {
-                    position =
-                        if (tokens.partner(position) < 0) -1 else tokens.partner(position) - 1
-                }
-
-                token.text in OPENING -> {
-                    open = position
-                }
-
-                else -> {
-                    position--
-                }
-            }
-        }
-        return open
-    }
-
     private fun inForEach(
         tokens: Tokens,
         index: Int
     ): Boolean {
-        val head = if (tokens.isSymbol(index, "=>")) index - 1 else functionHead(tokens, index) ?: -1
-        var parameters = if (tokens.isSymbol(head, ")")) tokens.partner(head) else head
-        if (tokens.isWord(parameters - 1, "function")) {
-            parameters--
-        } else if (tokens.getOrNull(parameters - 1)?.kind == Token.Kind.WORD &&
-            tokens.isWord(parameters - 2, "function")
-        ) {
-            parameters -= 2
-        }
-        if (tokens.isWord(parameters - 1, "async")) parameters--
-        val call = if (parameters > 0) enclosing(tokens, parameters) else -1
-        return call > 0 && tokens.isSymbol(call, "(") && tokens.isWord(call - 1, "forEach")
+        val head = if (tokens.isSymbol(index, "=>")) index - 1 else functionHead(tokens, index)
+        val parameters = head?.let { if (tokens.isSymbol(it, ")")) tokens.pair(it)?.first else it }
+        val call = parameters?.let { tokens.enclosing(it) }
+        return call != null && tokens.isSymbol(call, "(") && tokens.isWord(call - 1, "forEach")
     }
 
     private fun functionHead(
         tokens: Tokens,
         index: Int
-    ): Int? {
-        var open = enclosing(tokens, index)
-        while (open >= 0 && !tokens.isSymbol(open, "{")) open = enclosing(tokens, open)
-        return when {
-            open < 1 -> null
-            tokens.isSymbol(open - 1, "=>") -> open - 2
-            else -> open - 1
+    ): Int? =
+        tokens.enclosings(index).firstOrNull { tokens.isSymbol(it, "{") }?.let { open ->
+            if (tokens.isSymbol(open - 1, "=>")) open - 2 else open - 1
         }
-    }
 
     private companion object {
         private val CLOSING = setOf(")", "]", "}")
-        private val OPENING = setOf("(", "[", "{")
         private val CONTINUING_WORDS =
             setOf("await", "return", "void", "typeof", "new", "in", "of", "instanceof", "yield", "async")
         private val ENDING_SYMBOLS = setOf(")", "]", "}", "++", "--", "!")

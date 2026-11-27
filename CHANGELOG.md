@@ -125,3 +125,13 @@ in the README. Every release is also a Git tag.
   raised count or a new path blocks the turn also after a commit, and a deleted baseline does not (ADR 012).
 - The Stop hook and the commit check read `code-slop.toml` of HEAD at the start of the turn, and a block shows the
   exemption comment in the comment form of the repository.
+- T3c of Go finds the body of an `if` past a composite literal in its condition, such as `[]int{1}` in a call or in
+  the statement before `;`, so that an `if` that only logs is no longer missed there.
+- T6c hashes the body of a followed function past the brackets of its parameters, so that a default lambda such as
+  `rule: (Int) -> Int = { it }` no longer stands for the body.
+- T2b of Kotlin ends a declaration without a body also at a line that starts with a modifier, `companion`, `init`,
+  or `typealias`, so that a constant of a companion object after a nested data class keeps its class.
+- N3 of `node:test` finds the `await` of `assert.rejects` over several lines, such as in `await Promise.all([...])`,
+  and only in the statement of the assertion, as the other N3 detectors of TypeScript do.
+- T1b of Go knows a variable of a `var (...)` block also after a call on an earlier line of the block, which hid the
+  block before.

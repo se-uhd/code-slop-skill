@@ -4,6 +4,8 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
@@ -125,18 +127,10 @@ class PlaywrightRetry : Detector {
         return tokens.indices
             .filter { tokens.isWord(it, "retries") && tokens.isSymbol(it + 1, ":") }
             .filter { start ->
-                var index = start + 2
-                var retries = false
-                while (index < tokens.size && !tokens.isSymbol(index, ",") && !tokens.isSymbol(index, "}")) {
-                    val token = tokens[index]
-                    if (token.kind == Token.Kind.NUMBER &&
-                        token.text.toDoubleOrNull()?.let { it > 0 } == true
-                    ) {
-                        retries = true
-                    }
-                    index = if (tokens.partner(index) > index) tokens.partner(index) + 1 else index + 1
-                }
-                retries
+                tokens
+                    .forward(start + 2)
+                    .takeWhile { !tokens.isSymbol(it, ",") && !tokens.isSymbol(it, "}") }
+                    .any { tokens[it].kind == Token.Kind.NUMBER && (tokens[it].text.toDoubleOrNull() ?: 0.0) > 0 }
             }.map { Finding(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
     }
 }
@@ -182,7 +176,7 @@ class NodeTestAnyError : Detector {
     ): List<Finding> =
         Regex("""\bassert\.(?:throws|rejects)\s*\(""")
             .findAll(file.code)
-            .filter { anyError(file, it.range.last) }
+            .filter { anyError(file, file.tokens.indexAt(it.range.last)) }
             .map { Finding(file.lineOf(it.range.first), MESSAGE) }
             .toList()
 
@@ -190,29 +184,14 @@ class NodeTestAnyError : Detector {
         file: SourceFile,
         open: Int
     ): Boolean {
-        val close = file.closing(open)
-        if (close < 0) return false
-        val arguments = topLevelArguments(file.code.substring(open + 1, close))
-        val second = arguments.getOrNull(1)?.trim().orEmpty()
-        return arguments.size < 2 || second.startsWith("'") || second.startsWith("\"") || second.startsWith("`")
-    }
-
-    private fun topLevelArguments(text: String): List<String> {
-        val parts = mutableListOf<String>()
-        var depth = 0
-        var start = 0
-        text.forEachIndexed { i, c ->
-            when (c) {
-                '(', '[', '{' -> depth++
-                ')', ']', '}' -> depth--
-                ',' -> if (depth == 0) parts += text.substring(start, i).also { start = i + 1 }
-            }
-        }
-        parts += text.substring(start)
-        return parts.filter { it.isNotBlank() }
+        val tokens = file.tokens
+        val arguments = tokens.pair(open)?.let { tokens.arguments(open) } ?: return false
+        val second = arguments.getOrNull(1)?.let { file.code[tokens[it.first].start] }
+        return arguments.size < 2 || second in QUOTES
     }
 
     private companion object {
+        private val QUOTES = setOf('\'', '"', '`')
         const val MESSAGE =
             "The assertion passes for any error, because it has no matcher or only a message. Pass the error " +
                 "class, a regular expression, or a validation function."
@@ -283,11 +262,7 @@ class NodeTestAsyncWithoutAwait :
     override fun accept(
         file: SourceFile,
         match: MatchResult
-    ): Boolean {
-        val before = file.code.substring(0, match.range.first)
-        val statement = before.substring(before.lastIndexOfAny(charArrayOf(';', '{', '}', '\n')) + 1)
-        return !Regex("""\b(?:await|return)\b|=>\s*$""").containsMatchIn(statement)
-    }
+    ): Boolean = !Script.awaited(file.tokens, file.tokens.indexAt(match.range.first))
 }
 
 class NodeClock :

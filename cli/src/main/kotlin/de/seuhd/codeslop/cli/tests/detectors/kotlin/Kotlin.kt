@@ -3,6 +3,9 @@ package de.seuhd.codeslop.cli.tests.detectors.kotlin
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.lastBefore
+import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.word
 
 internal data class Annotation(
     private val name: String,
@@ -49,9 +52,9 @@ internal object Kotlin {
     ): Annotation? {
         val tokens = file.tokens
         var index = at + 1
-        if (tokens.isSymbol(index + 1, ":") && tokens.getOrNull(index)?.kind == Token.Kind.WORD) index += 2
+        if (tokens.isSymbol(index + 1, ":") && tokens.word(index) != null) index += 2
         val segments = mutableListOf<String>()
-        while (tokens.getOrNull(index)?.kind == Token.Kind.WORD && tokens.line(index) == tokens.line(at)) {
+        while (tokens.word(index) != null && tokens.line(index) == tokens.line(at)) {
             segments += tokens[index].text
             if (!tokens.isSymbol(index + 1, ".")) break
             index += 2
@@ -67,24 +70,21 @@ internal object Kotlin {
         from: Int
     ): Int? {
         val tokens = file.tokens
-        var index = from
-        var function: Int? = null
-        while (function == null && index in 0 until tokens.size) {
+        return generateSequence(from) { index ->
             when {
-                tokens.isWord(index, "fun") -> function = index
-                tokens.isSymbol(index, "@") -> index = annotation(file, index)?.end ?: -1
-                tokens[index].kind == Token.Kind.WORD && tokens[index].text in MODIFIERS -> index++
-                else -> index = -1
+                tokens.isSymbol(index, "@") -> annotation(file, index)?.end
+                tokens.word(index) in MODIFIERS -> index + 1
+                else -> null
             }
-        }
-        return function
+        }.takeWhile { it in tokens.indices }
+            .lastOrNull()
+            ?.takeIf { tokens.isWord(it, "fun") }
     }
 
     fun reason(
         tokens: Tokens,
-        open: Int?
+        open: Int
     ): String? {
-        if (open == null) return null
         val arguments = tokens.arguments(open)
         val value =
             arguments
@@ -98,11 +98,13 @@ internal object Kotlin {
         tokens: Tokens,
         start: Int
     ): Boolean {
-        var index = start - 2
-        while (index > 0 && !tokens.isSymbol(index, ")") && tokens.line(index) == tokens.line(start - 1)) index--
-        val open = tokens.partner(index)
+        val close =
+            tokens.lastBefore(
+                start - 1
+            ) { tokens.isSymbol(it, ")") || tokens.line(it) != tokens.line(start - 1) }
+        val open = close?.takeIf { tokens.isSymbol(it, ")") }?.let { tokens.pair(it)?.first }
         val body =
-            tokens.isSymbol(start - 1, "=") && tokens.isSymbol(index, ")") && open > 0 &&
+            tokens.isSymbol(start - 1, "=") && open != null &&
                 (1..MAX_FUN_DISTANCE).any { tokens.isWord(open - it, "fun") }
         return tokens.isWord(start - 1, "return") || body
     }

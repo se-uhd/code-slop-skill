@@ -4,6 +4,13 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosing
+import de.seuhd.codeslop.cli.lang.firstAfter
+import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.group
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
@@ -43,13 +50,11 @@ internal object GoFunctions {
                 tokens.isWord(it, "func") && tokens.getOrNull(it + 1)?.kind == Token.Kind.WORD &&
                     tokens.isSymbol(it + 2, "(")
             }.mapNotNull { start ->
-                val close = tokens.partner(start + 2)
+                val close = tokens.pair(start + 2)?.last ?: return@mapNotNull null
                 val open =
-                    (close + 1 until tokens.size).firstOrNull {
-                        tokens.isSymbol(it, "{") ||
-                            tokens.isWord(it, "func")
-                    }
-                if (close < 0 || open == null || !tokens.isSymbol(open, "{")) return@mapNotNull null
+                    tokens
+                        .firstAfter(close) { tokens.isSymbol(it, "{") || tokens.isWord(it, "func") }
+                        ?.takeIf { tokens.isSymbol(it, "{") } ?: return@mapNotNull null
                 Function(tokens[start + 1].text, start, tokens.arguments(start + 2), open..tokens.partner(open))
             }
     }
@@ -86,19 +91,17 @@ internal object GoFunctions {
         body: IntRange
     ): Boolean {
         val tokens = file.tokens
-        var index = body.first
-        var logs = false
-        var other = false
-        while (!other && index <= body.last) {
-            val chain = if (tokens.isSymbol(index, ";")) null else Chain.at(tokens, index)
-            val last = chain?.links?.last()
-            val logged = last != null && last.name in LOGS && last.called && chain.links.size <= 2
-            other = !tokens.isSymbol(index, ";") && !logged
-            logs = logs || logged
-            index = (chain?.end ?: index) + 1
-        }
-        return logs && !other
+        val statements =
+            generateSequence(body.first) { index -> (Chain.at(tokens, index)?.end ?: index) + 1 }
+                .takeWhile { it <= body.last }
+                .filterNot { tokens.isSymbol(it, ";") }
+                .map { Chain.at(tokens, it) }
+                .toList()
+        return statements.isNotEmpty() && statements.all { it != null && logs(it) }
     }
+
+    private fun logs(chain: Chain): Boolean =
+        chain.links.last().let { it.name in LOGS && it.called } && chain.links.size <= 2
 
     fun logs(call: Call): Boolean = call.simpleName in LOGS && call.chain.links.size <= 2
 }
@@ -177,8 +180,7 @@ class GoLogInsteadOfFailure : Detector {
         return tokens.indices
             .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") }
             .filter { start ->
-                val bodies = branches(file, start)
-                bodies.isNotEmpty() && bodies.all { it != null && GoFunctions.logsOnly(file, it) }
+                branches(file, start).all { it != null && GoFunctions.logsOnly(file, it) }
             }.map {
                 Finding(
                     tokens.line(it),
@@ -193,19 +195,25 @@ class GoLogInsteadOfFailure : Detector {
     ): List<IntRange?> {
         val tokens = file.tokens
         val bodies = mutableListOf<IntRange?>()
-        var index = start
-        while (index >= 0) {
-            val open = (index + 1 until tokens.size).firstOrNull { tokens.isSymbol(it, "{") }
-            val close = open?.let { tokens.partner(it) } ?: -1
-            bodies += if (open != null && close > open) (open + 1) until close else null
-            index =
-                when {
-                    close < 0 || !tokens.isWord(close + 1, "else") -> -1
-                    tokens.isWord(close + 2, "if") -> close + 2
-                    else -> close + 1
-                }
+        var index: Int? = start
+        while (index != null) {
+            val body = tokens.forward(index + 1).firstOrNull { opensBody(tokens, it) }?.let { tokens.pair(it) }
+            bodies += body?.let { tokens.inside(it.first) }
+            index = body?.last?.plus(1)?.takeIf { tokens.isWord(it, "else") }
         }
         return bodies
+    }
+
+    private fun opensBody(
+        tokens: Tokens,
+        open: Int
+    ): Boolean {
+        val next = tokens.group(open).last + 1
+        return tokens.isSymbol(open, "{") &&
+            (
+                next == tokens.size || tokens.line(next) != tokens.line(next - 1) || tokens.isWord(next, "else") ||
+                    tokens.isSymbol(next, "}") || tokens.isSymbol(next, ")")
+            )
     }
 
     private fun logOnlyTests(file: SourceFile): List<Finding> {
@@ -302,9 +310,9 @@ class GoTimingField :
         file: SourceFile,
         offset: Int
     ): Boolean {
-        val open = file.code.lastIndexOf('(', offset)
-        val head = if (open < 0) "" else file.codeLines[file.lineOf(open) - 1].trim()
-        return (head.startsWith("var") || head.startsWith("const")) && file.closing(open) > offset
+        val tokens = file.tokens
+        val open = tokens.enclosing(tokens.indexAt(offset))
+        return open != null && tokens.isSymbol(open, "(") && tokens.isWord(open - 1, "var", "const")
     }
 }
 
