@@ -1,0 +1,81 @@
+package de.seuhd.codeslop.cli.lang
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class ChainsTest {
+    private fun file(
+        language: String,
+        text: String
+    ) = SourceFile("x", Languages.byId(language)!!, text)
+
+    private fun calls(
+        language: String,
+        text: String
+    ) = file(language, text).calls.map { it.name }
+
+    @Test
+    fun `follows a chain over not-null assertions, safe calls, and an index`() {
+        val kotlin =
+            calls("kotlin", "val n = user!!.name.trim()\nval port = args[0].toInt()\nval m = user?.mail?.trim()")
+        val typescript = calls("typescript", "const n = user!.name.trim()")
+
+        assertThat(kotlin).containsExactly("user.name.trim", "args.toInt", "user.mail.trim")
+        assertThat(typescript).containsExactly("user.name.trim")
+    }
+
+    @Test
+    fun `follows a chain over the trailing lambdas of its calls`() {
+        val calls = calls("kotlin", "val xs = listOf(1).map { it * 2 }.filter { it > 2 }")
+
+        assertThat(calls).containsExactly("listOf", "listOf.map", "listOf.map.filter")
+    }
+
+    @Test
+    fun `ends a chain after the type arguments of a class reference`() {
+        val text = "val type = Box<Int>::class"
+        val tokens = file("kotlin", text).tokens
+
+        val chain = requireNotNull(Chain.at(tokens, tokens.indexAt(text.indexOf("Box"))))
+
+        assertThat(tokens.render(chain.start..chain.end)).isEqualTo("Box < Int >")
+        assertThat(chain.links.map { link -> link.typeArguments?.let(tokens::render) }).containsExactly("Int")
+    }
+
+    @Test
+    fun `reads the type arguments of a call`() {
+        val file = file("kotlin", "val names = emptyList<String>()")
+
+        val call = file.calls.single()
+
+        assertThat(call.name).isEqualTo("emptyList")
+        assertThat(call.link.typeArguments?.let(file.tokens::render)).isEqualTo("String")
+    }
+
+    @Test
+    fun `ends a chain at a line break before a bracket`() {
+        val tokens = file("kotlin", "assertThat(x)\n(w)").tokens
+
+        val chain = requireNotNull(Chain.at(tokens, 0))
+
+        assertThat(tokens.render(chain.start..chain.end)).isEqualTo("assertThat ( x )")
+    }
+
+    @Test
+    fun `takes no declared name for a call, such as a function or a Go method`() {
+        val kotlin = calls("kotlin", "fun start() {\n    run()\n}")
+        val go = calls("go", "func (s *Server) Start() error {\n\treturn s.listen()\n}")
+
+        assertThat(kotlin).containsExactly("run")
+        assertThat(go).contains("s.listen").doesNotContain("Start")
+    }
+
+    @Test
+    fun `reads a comparison as no type arguments, also at the end of a file`() {
+        val comparison = calls("kotlin", "if (retries < max && elapsed > (timeout * 2)) fail()")
+        val last = calls("kotlin", "val ok = count < limit")
+
+        assertThat(comparison).containsExactly("fail")
+        assertThat(last).isEmpty()
+    }
+}
