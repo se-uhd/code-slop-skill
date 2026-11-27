@@ -7,7 +7,8 @@
 #     the Gradle module metadata of detekt-core. A run that cannot fetch the metadata skips the check locally and
 #     fails under CI.
 #  3. The linter of qodana.yaml belongs to the release of qodana-action that the workflow pins.
-#  4. Every workflow action is pinned to a full commit SHA with its release in a trailing `# vX.Y.Z` comment.
+#  4. Every workflow action is pinned to a full commit SHA with its release in a trailing `# vX.Y.Z` comment, except a
+#     reusable workflow of the repository itself.
 #  5. Gradle verifies the signatures and checksums of the dependencies, strictly in CI and leniently locally.
 #
 # It prints GitHub Actions error annotations.
@@ -53,7 +54,9 @@ linter=$(sed -n 's|^linter: *jetbrains/qodana-jvm-community:\(.*\)$|\1|p' qodana
 echo "The Qodana linter $linter matches qodana-action $action."
 
 ### 4. Actions ###
-unpinned=$(grep -En '^[[:space:]]*(- )?uses:' .github/workflows/*.yml | grep -Ev 'uses: *[^@[:space:]]+@[0-9a-f]{40} # v[0-9][0-9.]*$' || true)
+# A reusable workflow of this repository (uses: ./.github/workflows/...) comes from the same commit and needs no pin.
+unpinned=$(grep -En '^[[:space:]]*(- )?uses:' .github/workflows/*.yml | grep -Ev 'uses: *[^@[:space:]]+@[0-9a-f]{40} # v[0-9][0-9.]*$' |
+    grep -Ev 'uses: *\./\.github/workflows/' || true)
 [ -z "$unpinned" ] || fail "actions not pinned as '@<full commit SHA> # vX.Y.Z': $(printf '%s' "$unpinned" | tr '\n' ' ')"
 echo "Every action is pinned to a commit."
 

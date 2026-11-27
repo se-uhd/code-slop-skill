@@ -1,6 +1,7 @@
 # Builds, tests, and checks every change: the compiler, ktlint, detekt, the tests, the coverage gate, CPD, the test
 # scanner over the own tests, the catalog check, and TLC (gradle build), the pins of the toolchain, the workflows, the
-# commit messages, and the baseline of the test scanner. The jobs of pitest run the mutation tests in parallel.
+# commit messages, and the baseline of the test scanner. The job pitest runs the mutation tests of pitest.yml
+# incrementally.
 name: build
 
 on:
@@ -65,49 +66,14 @@ jobs:
           name: reports
           path: "**/build/reports/"
 
-  # ADR-011 PIT over every class takes about an hour on one machine, so the packages of cli run in four jobs, each with
-  # the thresholds of gradle.properties. The last job of cli leaves out only the packages of the other jobs, so a new
-  # package runs there, and a package missing from its list runs twice instead of not at all.
+  # ADR-011 PIT runs incrementally from the history of the newest full run of pitest.yml, and in full without one. A
+  # pull request checks the files that changed since its base, and a push the files of its commits.
   pitest:
-    name: PIT (${{ matrix.name }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: detekt and models
-            tasks: ":detekt:pitest :models:pitest"
-          - name: cli checks
-            packages: checks
-          - name: cli tests and lang
-            packages: tests lang
-          - name: cli catalog, hook, mutation, and config
-            packages: catalog hook mutation config
-          - name: cli other packages
-            excluded: checks tests lang catalog hook mutation config
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
-
-      - name: Mutation testing
-        env:
-          TASKS: ${{ matrix.tasks || ':cli:pitest' }}
-          PACKAGES: ${{ matrix.packages }}
-          EXCLUDED: ${{ matrix.excluded }}
-        run: |
-          globs() { read -r -a names <<< "$1"; printf 'de.seuhd.codeslop.cli.%s.*\n' "${names[@]}" | paste -sd , -; }
-          read -r -a tasks <<< "$TASKS"
-          properties=()
-          if [ -n "$PACKAGES" ]; then properties+=("-PpitTargets=$(globs "$PACKAGES")"); fi
-          if [ -n "$EXCLUDED" ]; then properties+=("-PpitExcluded=$(globs "$EXCLUDED")"); fi
-          gradle "${tasks[@]}" "${properties[@]}" --dependency-verification strict
-
-      - name: Keep the reports of PIT
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pitest-${{ strategy.job-index }}
-          path: "*/build/reports/pitest/"
+    name: PIT
+    permissions:
+      contents: read
+    # actionlint 1.7.12, the newest release, rejects the self-repository form `$/...` of GitHub, so the call keeps `./`.
+    uses: ./.github/workflows/pitest.yml # zizmor: ignore[self-repository]
+    with:
+      mode: incremental
+      base: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
