@@ -62,8 +62,7 @@ fails when a class is missing from its file.
   and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
   a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
   with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its spelling;
-- no line of a catalog or a profile uses a word of `[vocabulary] avoid` of the repository, the words that
-  `check-markdown` (MD9) and `check-comments` (CM13) refuse as well;
+- no line of a catalog or a profile uses a word of `[vocabulary.avoid]` of the repository (see Avoided words);
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
 
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
@@ -230,6 +229,24 @@ The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, 
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
 `[commit]`, `[markdown]`, `[comments]`, or `[tests]`, with `config.table("markdown")` or a dotted key such as
 `config.int("markdown.line-length")`.
+
+### Avoided words
+
+`[vocabulary.avoid]` is one list of the words and phrases that the prose of a repository avoids, each with the text
+to use instead, and `check/AvoidedWords.kt` is the one matcher of it. A word or a phrase matches as a whole word in any
+case, and the words of a phrase match across any space. `find` returns the uses of a line in their order and leaves
+out a word inside a longer phrase that the line also uses. Code spans, link targets, and URLs are not prose.
+
+- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9).
+  `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments.
+- `check-comments` applies it to each comment line outside a directive of a tool (CM13), with the exemption comments
+  that `tests/Allowances.kt` reads for the test scanner. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
+- `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions.
+
+`ExemptionComment` parses every exemption, so the form of `[exemptions] after` applies to the avoided words as well,
+and no other key exempts a file or a line. A further check, such as one of the messages of a program or of the terms of
+`GLOSSARY.md`, takes an `AvoidedWords` from `AvoidedWords.from(config)`, calls `find` on each line of its text, and
+skips the lines that an exemption comment covers.
 
 ## Test scanner
 

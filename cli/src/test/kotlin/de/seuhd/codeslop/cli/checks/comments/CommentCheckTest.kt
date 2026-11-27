@@ -204,13 +204,16 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `with only CM13, a comment line with an avoided word fails, outside a directive and the excluded files`() {
-        val code = "// The gate of the\n// build drifts.\nconst a = 1; // eslint-disable-line gate\n/** One gate. */\n"
+    fun `with only CM13, a comment line with an avoided word fails, outside a directive and an exemption`() {
+        val code =
+            "// The gate of the\n// build drift.\nconst a = 1; // eslint-disable-line gate\n/** One gate. */\n" +
+                "// code-slop: allow CM13 the comment quotes a record\n// The gate stays.\nconst b = 2;\n" +
+                "const c = 3; // code-slop: allow CM13 the gate is a quoted name\n"
         val toml =
-            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"CM13\"]\n\n[vocabulary]\nexclude = ['old/**']\n\n" +
+            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"CM13\"]\n\n" +
                 "[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
 
-        val violations = check(mapOf("src/a.ts" to code, "old/b.ts" to code), toml)
+        val violations = check(mapOf("src/a.ts" to code), toml)
 
         assertThat(violations).containsExactly("src/a.ts:1 CM13", "src/a.ts:2 CM13", "src/a.ts:4 CM13")
     }

@@ -83,7 +83,7 @@ in the README. Every release is also a Git tag.
   languages, and the skill `/code-slop:review-comments`.
 - `scan-tests --list` prints the test files among the given files, which `review-tests-diff` uses to split a diff.
 - `[vocabulary.avoid]` maps the words that the prose of a repository avoids to the text to use instead, and
-  `check-markdown` (MD9), `check-comments` (CM13), and `catalog --check` refuse them outside `[vocabulary] exclude`.
+  `check-markdown` (MD9), `check-comments` (CM13), and `catalog --check` refuse them outside an exemption comment.
 - `[comments] rules` limits `check-comments` to some of its rules, such as CM13 where detekt checks the others.
 - `gradle check` runs `check-comments` over the comments of this repository with the words of `config/code-slop.toml`.
 

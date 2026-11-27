@@ -8,32 +8,39 @@ rules = ["CM13"]
 
 # The words that the prose of the repository avoids, with the text to use instead (GLOSSARY.md). check-markdown applies
 # them to the Markdown files, check-comments to the comments of the languages above, and catalog --check to the
-# catalogs and the profiles. The test resources are fixtures, many of them copies of the files of other repositories.
-[vocabulary]
-exclude = ["cli/src/test/resources/**", "models/src/test/resources/**"]
-
+# catalogs and the profiles. A word matches as a whole word, so each plural has an entry of its own.
 [vocabulary.avoid]
 "escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <ID> <reason>`"
 hatch = "exemption"
+hatches = "exemptions"
 gate = "the name of the check and its threshold, such as the coverage check with a minimum of 90% of the lines"
+gates = "the names of the checks and their thresholds"
 gated = "the name of the check and its threshold"
 gating = "the name of the check and its threshold"
 drift = "a statement that the copy no longer matches the original"
+drifts = "a statement that the copy no longer matches the original"
 drifted = "a statement that the copy no longer matches the original"
 drifting = "a statement that the copy no longer matches the original"
 lands = "is merged, or is on main"
 landed = "was merged, or is on main"
 lab = "variant, for the variants of the test scanner"
+labs = "variants"
 ratchet = "baseline"
+ratchets = "baselines"
 floor = "minimum"
+floors = "minimums"
 ceiling = "maximum"
+ceilings = "maximums"
 dogfood = "a statement that the repository checks itself with its own checks"
 dogfooding = "a statement that the repository checks itself with its own checks"
 surface = "show, or report"
+surfaces = "shows, or reports"
 surfaced = "showed, or reported"
 surfacing = "showing, or reporting"
 bite = "what happens, such as fails"
+bites = "what happens, such as fails"
 rot = "what happens, such as loses kills"
+rots = "what happens, such as loses kills"
 "wave through" = "passes unnoticed"
 "waves through" = "passes unnoticed"
 "slip past" = "passes unnoticed"

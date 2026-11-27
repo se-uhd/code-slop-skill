@@ -71,7 +71,7 @@ internal class CatalogTexts(
         listOf("rules", "profiles").flatMap { directory ->
             resources
                 .list(directory)
-                .filterKeys { it.endsWith(".toml") && words.checks("plugins/code-slop/$directory/$it") }
+                .filterKeys { it.endsWith(".toml") }
                 .flatMap { (name, text) ->
                     text.lines().withIndex().flatMap { (index, line) ->
                         words.find(line).map {

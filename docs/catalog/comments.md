@@ -236,7 +236,7 @@ a use only by chance. A check finds every use, and its message names the term to
 
 Fix: Rewrite the comment with the term that the message names, and put a quoted name in a code span.
 
-Exemption: The files that the configuration excludes. An identifier keeps its name until a rename changes it.
+Exemption: `code-slop: allow CM13 <reason>`
 
 References:
 

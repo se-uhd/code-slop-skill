@@ -115,7 +115,7 @@ class CatalogCheckTest {
     @Test
     fun `reports each line of a catalog or a profile that uses a word that the repository avoids`() {
         write("rules/tests.toml", "# The gate of the tests.\n" + rule("N1", "judgment", "fix = \"Keep the gate.\"\n"))
-        write("profiles/kotlin/junit5/profile.toml", "title = \"Gates of JUnit\"\n")
+        write("profiles/kotlin/junit5/profile.toml", "title = \"The gate of JUnit\"\n")
         val words = AvoidedWords(mapOf("gate" to "check"))
         val check = CatalogCheck(Resources(plugin), emptyList(), emptyList(), Languages.all, words = words)
 

@@ -104,14 +104,18 @@ loads the jar with `detektPlugins` and configures the rule set `code-slop-commen
 `[vocabulary.avoid]` maps each word or phrase that the prose of a repository avoids to the text to use instead, such as
 `"escape hatch" = "exemption"` (rules MD9 and CM13). `check-markdown` refuses such a word in a line of a Markdown file
 outside the front matter and the code blocks, `check-comments` in a comment outside a directive, and `catalog --check`
-in a catalog or a profile of this repository. A word matches in any case, as a whole word or with a plural suffix, and
-the words of a phrase match across spaces and hyphens on one line. Code spans, link targets, and URLs do not count, so
-a quoted name stays in a code span. The message names the text to use instead.
+in a catalog or a profile of this repository. A word or a phrase matches as a whole word in any case, so a plural needs
+an entry of its own, and the words of a phrase match across any space on one line. Code spans, link targets, and URLs
+are not prose, so a quoted name stays in a code span. The message names the text to use instead.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `avoid` | none | the table of the avoided words and the text to use instead |
-| `exclude` | none | globs of files that keep their words, such as records of their date and copies of other text |
+| `avoid` | none | the table of the avoided words and phrases, each with the text to use instead |
+
+Only an exemption comment exempts a use, in the form of `[exemptions]`: `code-slop: allow CM13 <reason>` in a comment,
+and `<!-- code-slop: allow MD9 <reason> -->` in a Markdown file. In Markdown, the comment covers its own line, or, on a
+line of its own, the lines up to the next blank line, and `allow-file` covers the file. `check-markdown` reports an
+exemption comment that exempts nothing, such as one without a reason.
 
 ## `[exemptions]`
 

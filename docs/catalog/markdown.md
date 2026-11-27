@@ -148,7 +148,8 @@ by chance. A check finds every use, and its message names the term to use instea
 
 Fix: Rewrite the sentence with the term that the message names, and put a quoted name in a code span.
 
-Exemption: The files that the configuration excludes, such as a record that keeps the terms of its date.
+Exemption: An exemption comment in an HTML comment, `<!-- code-slop: allow MD9 <reason> -->`, on the line or above the
+paragraph.
 
 References:
 

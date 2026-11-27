@@ -228,5 +228,4 @@ A glossary that lists a word to avoid does not stop the next agent from writing 
 a use only by chance. A check finds every use, and its message names the term to use instead.\
 """
 fix = "Rewrite the comment with the term that the message names, and put a quoted name in a code span."
-exemption = "The files that the configuration excludes. An identifier keeps its name until a rename changes it."
 references = ["ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)"]
