@@ -60,6 +60,21 @@ class DispatcherTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["src/test/kotlin/ÄpfelTest.kt", "src/test/kotlin/Quote\"Test.kt"])
+    fun `scans the test files of a new commit with a name that Git quotes`(path: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(path, sleepy)
+        repository.commit()
+
+        val output =
+            dispatcher.handle(Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit"))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("$path:6: [I5]")
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `blocks the end of a turn once and then lets it end when nothing changed`(client: String) {
         repository.write("README.md", "x\n")

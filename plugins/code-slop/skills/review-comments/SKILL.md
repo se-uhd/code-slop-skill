@@ -34,7 +34,7 @@ guide.
 
 - No argument: the whole repository at the working directory.
 - `--diff [<base>]`: only the comments in the lines that differ from `<base>` (default `HEAD`), plus the untracked
-  files of `git ls-files --others --exclude-standard`.
+  files of `git -c core.quotePath=false ls-files --others --exclude-standard`, which prints a non-ASCII name as it is.
 - Paths: only these files or folders.
 
 ## Workflow

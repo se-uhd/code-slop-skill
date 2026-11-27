@@ -23,9 +23,7 @@ class ScanContext(
     /** The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them. */
     val repositoryFiles: List<String> by lazy {
         files ?: Git
-            .run(root, "ls-files", "--cached", "--others", "--exclude-standard")
-            ?.lines()
-            ?.filter { it.isNotBlank() }
+            .paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
             ?.distinct()
             .orEmpty()
     }

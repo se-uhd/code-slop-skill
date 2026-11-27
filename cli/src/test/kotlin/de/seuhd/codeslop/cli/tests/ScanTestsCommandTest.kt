@@ -32,6 +32,17 @@ class ScanTestsCommandTest {
         }
 
     @Test
+    fun `scans every test file of a full scan, also one with a name that Git quotes`() {
+        val quoted = listOf("src/test/kotlin/ÄpfelTest.kt", "src/test/kotlin/Quote\"Test.kt")
+        quoted.forEach { repository.write(it, sleeps(1)) }
+        repository.commit()
+
+        assertThat(run()).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString().lines()).anyMatch { it.startsWith("${quoted[0]}:2: [I5]") }
+        assertThat(err.toString().lines()).anyMatch { it.startsWith("${quoted[1]}:2: [I5]") }
+    }
+
+    @Test
     fun `creates a baseline once and lowers it but never raises it`() {
         repository.write(path, sleeps(2))
 

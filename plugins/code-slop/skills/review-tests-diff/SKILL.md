@@ -27,10 +27,11 @@ Git repository, stop and suggest `/code-slop:review-tests`.
 
 ## Workflow
 
-1. **Diff.** Run `git diff <base> --stat` and `git diff <base>`, and add the files of
-   `git ls-files --others --exclude-standard`. Split the changed files into test files and production files, by the
-   test patterns of the language profiles. Without changed test files and without changed production code, write a
-   report that says so and stop.
+1. **Diff.** Run `git -c core.quotePath=false diff <base> --stat` and `git diff <base>`, and add the files of
+   `git -c core.quotePath=false ls-files --others --exclude-standard`. Without `core.quotePath=false`, Git prints a
+   name with a non-ASCII character in C quotes, such as `"\303\204Test.kt"` for `ÄTest.kt`. Split the changed files
+   into test files and production files, by the test patterns of the language profiles. Without changed test files
+   and without changed production code, write a report that says so and stop.
 
 2. **Scanner.** Run `scan-tests --candidates <changed test files>`. Every error is a finding unless you show that the
    scanner is wrong. Judge each candidate as in `review-tests`.

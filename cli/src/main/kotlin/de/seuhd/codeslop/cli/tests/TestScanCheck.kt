@@ -20,19 +20,7 @@ class TestScanCheck : Check {
                 }
 
                 is CheckTarget.Commits -> {
-                    Git
-                        .run(
-                            request.root,
-                            "diff-tree",
-                            "--no-commit-id",
-                            "--name-only",
-                            "-r",
-                            "--root",
-                            "--diff-filter=d",
-                            target.range.removeSuffix("^!")
-                        )?.lines()
-                        ?.filter { it.isNotBlank() }
-                        .orEmpty()
+                    Git.commitFiles(request.root, target.range.removeSuffix("^!"))
                 }
 
                 is CheckTarget.MessageFile -> {
