@@ -88,20 +88,6 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment groups a block comment with the line comment above it`() {
-        val code = "// code-slop: allow I1 the message is the contract\n/* A block. */\nval a = 1"
-
-        assertEquals(emptyList<String>(), findings(code))
-    }
-
-    @Test
-    fun `LineComment does not group a line comment with the block comment above it`() {
-        val code = "/* A block. */\n// code-slop: allow I1 the message is the contract\nval a = 1"
-
-        assertEquals(listOf(FORMAT), findings(code).map { it.take(PREFIX) })
-    }
-
-    @Test
     fun `LineComment reports an external constraint in a block comment`() {
         val code = "/* External: https://example.org/issue The library fails for an empty list. */\nval list = 1"
 

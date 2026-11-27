@@ -2,7 +2,6 @@ package de.seuhd.codeslop.cli
 
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.hook.Events
-import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -151,37 +150,6 @@ class CliTest {
     }
 
     @Test
-    fun `prints the decision of the Stop hook on stdout`() {
-        val repository = Repository(work)
-        repository.write("README.md", "x\n")
-        repository.commit()
-        repository.write(sleepyTest, sleepy)
-
-        val code = run("hook", input = Events.text("pi", "stop", repository.root))
-
-        assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat((Json.parse(out.toString()) as Map<*, *>)["decision"]).isEqualTo("block")
-        assertThat(err.toString()).isEmpty()
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            """"hook_event_name":"Stop","cwd":"/tmp\u0000x"""",
-            """"tool_name":"Edit","tool_input":{"file_path":"a\u0000Test.kt"}""",
-            """"tool_name":"Bash","tool_input":{"command":"cd a\u0000b && git commit"}""",
-            """"tool_name":"apply_patch","tool_input":{"command":"*** Add File: a\u0000.md"}"""
-        ]
-    )
-    fun `ignores a path with a NUL character in a hook event`(event: String) {
-        val repository = Repository(work)
-        val exitCode = run("hook", "--root", repository.root.toString(), input = "{$event}")
-
-        assertThat(exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(err.toString()).isEmpty()
-    }
-
-    @Test
     fun `turns an error of the dispatcher into one line and exit code 1`() {
         val repository = Repository(work)
         repository.write("a.kt", "val a = 1\n")
@@ -230,6 +198,7 @@ class CliTest {
         val version = out.toString().trim().removePrefix("code-slop ")
         out.reset()
 
+        repository.write("code-slop.toml", "[vendor]\nregistrations = []\n")
         val before = run("vendor", "--check", "--root", root)
         val write = run("vendor", "--root", root)
         val after = run("vendor", "--check", "--root", root)

@@ -283,7 +283,7 @@ private class Variables(
     val second = "s2$suffix"
 
     private companion object {
-        val NAMES = listOf("t", "s", "s1", "s2")
+        private val NAMES = listOf("t", "s", "s1", "s2")
     }
 }
 

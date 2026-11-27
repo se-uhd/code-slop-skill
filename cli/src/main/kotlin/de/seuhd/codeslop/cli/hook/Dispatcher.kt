@@ -138,6 +138,6 @@ class Dispatcher(
         const val ALLOW = "code-slop: allow <ID> <reason>"
 
         /** The shell tools: `Bash` of Claude Code and Codex, and `bash` and `powershell` of pi. */
-        val SHELLS = setOf("bash", "powershell")
+        private val SHELLS = setOf("bash", "powershell")
     }
 }

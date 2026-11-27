@@ -70,7 +70,8 @@ data class CommitFormat(
     fun skips(email: String): Boolean = skipAuthors.any { glob(it).matches(email) }
 
     companion object {
-        val DEFAULT_TYPES = listOf("feat", "fix", "docs", "refactor", "test", "build", "ci", "chore", "perf", "revert")
+        private val DEFAULT_TYPES =
+            listOf("feat", "fix", "docs", "refactor", "test", "build", "ci", "chore", "perf", "revert")
 
         /** Reads the format from the table `[commit]` of [config], with the defaults for missing keys. */
         fun from(config: Config): CommitFormat {

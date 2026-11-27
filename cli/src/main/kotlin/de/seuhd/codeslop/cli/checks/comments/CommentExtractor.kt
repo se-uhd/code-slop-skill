@@ -27,7 +27,6 @@ class CommentExtractor(
                     endLine = file.lineOf(maxOf(span.start, span.end - 1)),
                     kind = kind(raw, file),
                     lines = lines,
-                    raw = raw,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
                     escapes = lines.map(::escapes)

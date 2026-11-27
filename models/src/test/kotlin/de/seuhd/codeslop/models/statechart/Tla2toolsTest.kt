@@ -40,4 +40,15 @@ class Tla2toolsTest {
         assertThat(process.waitFor()).describedAs(output).isZero()
         assertThat(output.trim()).isEqualTo("$jar")
     }
+
+    @Test
+    fun `tla2tools asks mise where the jar is when no data directory of mise holds the pinned version`(
+        @TempDir dir: Path
+    ) {
+        val mise = dir.resolve("mise")
+        mise.writeText("#!/bin/sh\necho /opt/tla\n")
+        mise.toFile().setExecutable(true)
+
+        assertThat(miseWhereTla2tools(mise.toString())).isEqualTo(Path.of("/opt/tla/tla2tools.jar"))
+    }
 }
