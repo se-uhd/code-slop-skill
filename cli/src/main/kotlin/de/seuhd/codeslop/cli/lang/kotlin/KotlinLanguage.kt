@@ -9,6 +9,7 @@ class KotlinLanguage : LanguageAdapter {
     override val id = "kotlin"
     override val names = listOf("Kotlin")
     override val extensions = setOf("kt", "kts")
+    override val generated = listOf("build/**", "**/.gradle/**")
     override val testPatterns = listOf(Regex("(^|/)src/[^/]*[tT]est[^/]*/"), Regex("(Test|Tests|Spec|IT)\\.kt$"))
     override val exampleTestPath = "src/test/kotlin/ExampleTest.kt"
     override val syntax =

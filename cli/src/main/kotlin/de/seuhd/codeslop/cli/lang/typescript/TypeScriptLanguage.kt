@@ -13,6 +13,7 @@ class TypeScriptLanguage : LanguageAdapter {
     override val names = listOf("TypeScript", "JavaScript", "TS", "JS", "ECMAScript")
     override val extensions = setOf("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs")
     override val exampleTestPath = "example.test.ts"
+    override val generated = listOf("**/node_modules/**", "dist/**", "*.d.ts", "*.min.js")
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("//"),

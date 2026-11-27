@@ -1,0 +1,8 @@
+package build
+
+import (
+	"testing"
+	"time"
+)
+
+func Testlower(t *testing.T) { time.Sleep(time.Second) } // lab G11 N2,I5

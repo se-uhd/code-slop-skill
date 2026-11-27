@@ -156,6 +156,23 @@ class ScannerTest {
     }
 
     @Test
+    fun `skips only the generated directories that the language declares at the root`() {
+        val sleep = "fun a() {\n    Thread.sleep(1)\n}\n"
+        val paths =
+            listOf(
+                "src/test/kotlin/demo/vendor/VendorTest.kt",
+                "src/test/kotlin/demo/build/BuildTest.kt",
+                "build/generated/src/test/kotlin/GeneratedTest.kt",
+                "web/node_modules/lib/a.test.ts"
+            )
+        paths.forEach { repository.write(it, sleep) }
+
+        val scanned = Scanner(repository.root, Config.EMPTY).testFiles(paths)
+
+        assertThat(scanned).containsExactly(paths[0], paths[1])
+    }
+
+    @Test
     @Timeout(LINEAR_SECONDS)
     fun `finds the loops of a long file in one pass`() {
         repository.write("tests/long.bats", "@test \"x\" {\n" + "  sleep 1\n".repeat(LINES) + "}\n")
