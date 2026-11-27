@@ -26,9 +26,12 @@ in the README. Every release is also a Git tag.
 - The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
-  hashes, and `vendor --check` fails when a copy was edited or is outdated.
-- No path from `code-slop.toml` leads out of the repository: the baseline of `scan-tests` and the files of
-  `check-markdown` and `check-comments`, and `check-markdown --fix` writes no file that Git ignores.
+  hashes, names each file that it writes or deletes, and replaces a file that it did not write only with `--force`.
+  `vendor --check` fails when a copy was edited, deleted, renamed, or added, when the launcher is not executable, and
+  when the copy is outdated or comes from another version. `docs/consumers.md` shows the step in the CI of a consumer.
+- No path from `code-slop.toml` or a manifest leads out of the repository: the paths of `[vendor]` and of its
+  manifest, the baseline of `scan-tests`, and the files of `check-markdown` and `check-comments`. `vendor` writes
+  through no symbolic link, and `check-markdown --fix` writes no file that Git ignores.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the

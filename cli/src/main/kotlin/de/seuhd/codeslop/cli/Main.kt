@@ -19,6 +19,8 @@ import de.seuhd.codeslop.cli.mutation.Summary
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
 import java.io.InputStream
 import java.io.PrintStream
@@ -81,6 +83,9 @@ class Cli(
         } catch (e: UsageException) {
             terminal.err.println("code-slop $command: ${e.message}")
             CheckResult.EXIT_FAILURE
+        } catch (e: UnsafePathException) {
+            terminal.err.println("code-slop $command: ${e.message}")
+            CheckResult.EXIT_FAILURE
         } catch (e: Toml.TomlException) {
             terminal.err.println("code-slop $command: the configuration is not valid TOML: ${e.message}")
             CheckResult.EXIT_FAILURE
@@ -118,7 +123,7 @@ class Cli(
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows]
               hook [--root <dir>]                                      dispatch a hook event from stdin
-              vendor [--check]                                         copy the skills and launchers into a repository
+              vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               --version                                                print the version
@@ -169,9 +174,15 @@ private object Commands {
         terminal: Terminal,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check"))
+        val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check", "--force"))
         val root = terminal.root(options)
-        val vendor = Vendor(root, terminal.config(options, root), version = Cli.VERSION)
+        if (options.value("--config") == null) {
+            Config.FILE_NAMES
+                .firstOrNull { Files.isRegularFile(root.resolve(it)) }
+                ?.let { RepositoryPaths.resolve(root, it, "The configuration file") }
+        }
+        val vendor =
+            Vendor(root, terminal.config(options, root), version = Cli.VERSION, force = options.flag("--force"))
         return terminal.report(if (options.flag("--check")) vendor.check() else vendor.write())
     }
 
