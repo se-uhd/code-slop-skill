@@ -1,20 +1,148 @@
 package de.seuhd.codeslop.cli
 
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.Checks
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.util.Git
+import java.io.PrintStream
+import java.nio.file.Path
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
-    exitProcess(run(args.toList()))
+    exitProcess(Cli(System.out, System.err).run(args.toList()))
 }
 
-/** Runs the subcommand in [args] and returns its exit code. */
-fun run(args: List<String>): Int {
-    val version = object {}.javaClass.`package`?.implementationVersion ?: "development"
-    when (args.firstOrNull()) {
-        "--version" -> println("code-slop $version")
-        else -> {
-            System.err.println("Usage: code-slop <command> [options]")
-            return 1
+/** The command line of code-slop. Each subcommand returns the exit code of [CheckResult]. */
+class Cli(
+    private val out: PrintStream,
+    private val err: PrintStream,
+    private val workingDir: Path = Path.of("").toAbsolutePath(),
+) {
+    fun run(args: List<String>): Int {
+        val command = args.firstOrNull()
+        val rest = args.drop(1)
+        val check = command?.let { Checks.byName(it) }
+        return try {
+            when {
+                command == "--version" || command == "version" -> version()
+                check != null -> runCheck(check.name, rest)
+                else -> usage()
+            }
+        } catch (e: UsageException) {
+            err.println("code-slop $command: ${e.message}")
+            CheckResult.EXIT_FAILURE
+        } catch (e: Toml.TomlException) {
+            err.println("code-slop $command: the configuration is not valid TOML: ${e.message}")
+            CheckResult.EXIT_FAILURE
         }
     }
-    return 0
+
+    private fun version(): Int {
+        out.println("code-slop $VERSION")
+        return CheckResult.EXIT_CLEAN
+    }
+
+    private fun usage(): Int {
+        err.println(
+            """
+            Usage: code-slop <command> [options]
+
+            Commands:
+              check-commit [--range <range> | --message-file <file>]  check commit messages
+              check-markdown [<file>...]                               check Markdown files
+              check-comments [<file>...]                               check the comments of code files
+              --version                                                print the version
+
+            Options of every check:
+              --root <dir>     the root of the repository (default: the worktree of the working directory)
+              --config <file>  the configuration (default: code-slop.toml in the root)
+            """.trimIndent(),
+        )
+        return CheckResult.EXIT_FAILURE
+    }
+
+    private fun runCheck(
+        name: String,
+        args: List<String>,
+    ): Int {
+        val options = Options.parse(args, valued = setOf("--root", "--config", "--range", "--message-file"))
+        val root = options.value("--root")?.let { workingDir.resolve(it).normalize() } ?: defaultRoot()
+        val config = options.value("--config")?.let { file ->
+            val path = root.resolve(file)
+            Config(Toml.parse(path.toFile().readText()), path)
+        } ?: Config.load(root)
+        val target =
+            when {
+                options.value("--range") != null -> CheckTarget.Commits(options.value("--range")!!)
+                options.value("--message-file") != null ->
+                    CheckTarget.MessageFile(workingDir.resolve(options.value("--message-file")!!))
+                else -> CheckTarget.Files(options.positional.map { Path.of(it) })
+            }
+        val result = Checks.byName(name)!!.check(CheckRequest(root, config, target))
+        report(result)
+        return result.exitCode
+    }
+
+    private fun report(result: CheckResult) {
+        result.violations.forEach { err.println(it) }
+        result.failures.forEach { err.println(it) }
+        result.notes.forEach { out.println(it) }
+    }
+
+    private fun defaultRoot(): Path = Git.toplevel(workingDir) ?: workingDir
+
+    companion object {
+        val VERSION: String = Cli::class.java.`package`?.implementationVersion ?: "development"
+    }
+}
+
+/** An error in the arguments of a subcommand. */
+class UsageException(
+    message: String,
+) : IllegalArgumentException(message)
+
+/** The options and positional arguments of a subcommand. */
+class Options(
+    private val values: Map<String, String>,
+    private val flags: Set<String>,
+    val positional: List<String>,
+) {
+    fun value(name: String): String? = values[name]
+
+    fun flag(name: String): Boolean = name in flags
+
+    companion object {
+        /** Parses [args], where the options in [valued] take a value and every other `--option` is a flag. */
+        fun parse(
+            args: List<String>,
+            valued: Set<String> = emptySet(),
+            known: Set<String> = emptySet(),
+        ): Options {
+            val values = linkedMapOf<String, String>()
+            val flags = linkedSetOf<String>()
+            val positional = mutableListOf<String>()
+            var i = 0
+            var onlyPositional = false
+            while (i < args.size) {
+                val arg = args[i]
+                when {
+                    onlyPositional || !arg.startsWith("--") -> positional += arg
+                    arg == "--" -> onlyPositional = true
+                    arg.contains('=') && arg.substringBefore('=') in valued ->
+                        values[arg.substringBefore('=')] = arg.substringAfter('=')
+                    arg in valued -> {
+                        values[arg] = args.getOrNull(i + 1) ?: throw UsageException("$arg needs a value")
+                        i++
+                    }
+                    known.isEmpty() || arg in known -> flags += arg
+                    else -> throw UsageException("unknown option $arg")
+                }
+                i++
+            }
+            return Options(values, flags, positional)
+        }
+    }
 }
