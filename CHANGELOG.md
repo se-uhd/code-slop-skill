@@ -40,3 +40,8 @@ in the README. Every release is also a Git tag.
   and reads the mapping between a model and the code. A Gradle build resolves it from a GitHub release (ADR 008).
 - The skills `/code-slop:statechart` and `/code-slop:domain-model`, the rules M1 to M12 for models of the code in
   `plugins/code-slop/rules/models.toml`, and the guide `docs/models/jvm.md` on connecting a JVM app to its models.
+- `check-commit` checks commit messages, `check-markdown` the Markdown limits, the changelog, the ADRs, and the lists
+  of the rule files, and `check-comments` the comments of eight languages, with the settings of `code-slop.toml`.
+- The subproject `detekt` (artifact `code-slop-detekt`) holds the detekt rules of the comment rules for Kotlin.
+- The catalogs `rules/comments.toml`, `rules/commits.toml`, and `rules/markdown.toml`, the comment profiles of eight
+  languages, and the skill `/code-slop:review-comments`.
