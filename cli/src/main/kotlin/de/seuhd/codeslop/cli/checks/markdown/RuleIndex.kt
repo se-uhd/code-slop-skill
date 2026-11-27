@@ -2,11 +2,14 @@ package de.seuhd.codeslop.cli.checks.markdown
 
 import de.seuhd.codeslop.cli.config.Config
 import org.yaml.snakeyaml.Yaml
+import java.nio.file.FileSystems
+import java.nio.file.Path
 
 /**
  * The lists of the rule files of an agent, such as in `CLAUDE.md` and `AGENTS.md`, generated from the front matter
- * (`description` and `paths`) of each rule file, between the lines [BEGIN] and [END]. A list target gets one bullet per
- * rule, wrapped at the line length, and a table target gets a table with the paths.
+ * (`description` and `paths`) of each rule file, between the marker lines of the settings, [BEGIN] and [END] by
+ * default. A list target gets one bullet per rule, wrapped at the line length, and a table target gets a table with
+ * the paths.
  */
 class RuleIndex(
     rules: Map<String, List<String>>,
@@ -31,9 +34,9 @@ class RuleIndex(
         target: String,
         text: String
     ): String {
-        val start = text.indexOf(BEGIN)
-        val end = text.indexOf(END)
-        require(start in 0..<end) { "$target has no lines $BEGIN and $END." }
+        val start = text.indexOf(settings.begin)
+        val end = text.indexOf(settings.end)
+        require(start in 0..<end) { "$target has no lines ${settings.begin} and ${settings.end}." }
         val list =
             if (target in settings.tables) {
                 table(
@@ -52,15 +55,46 @@ class RuleIndex(
                 rules.flatMap { wrap("- `${it.name}`: ${it.description}") }
             }
         val gap = if (settings.blankLines) "\n\n" else "\n"
-        return text.substring(0, start) + BEGIN + gap + list.joinToString("\n") + gap + text.substring(end)
+        return text.substring(0, start) + settings.begin + gap + list.joinToString("\n") + gap + text.substring(end)
     }
+
+    /**
+     * Returns the rule file and the message of each path of a rule that matches none of the [files] of the repository,
+     * except the paths of `absent-paths`. A `**` segment matches any number of directories, and a path without `/`
+     * matches a file in the root only.
+     */
+    fun unmatched(files: List<String>): List<Pair<String, String>> {
+        val split = files.map { it.split('/') }
+        return rules.flatMap { rule ->
+            rule.paths
+                .filter { path -> path !in settings.absentPaths && split.none { matches(path.split('/'), it) } }
+                .map { "${settings.folder}${rule.name}" to "the path \"$it\" matches no file." }
+        }
+    }
+
+    private fun matches(
+        pattern: List<String>,
+        file: List<String>
+    ): Boolean =
+        when {
+            pattern.isEmpty() -> file.isEmpty()
+            pattern[0] == "**" -> (0..file.size).any { matches(pattern.drop(1), file.drop(it)) }
+            file.isEmpty() -> false
+            else -> segment(pattern[0], file[0]) && matches(pattern.drop(1), file.drop(1))
+        }
+
+    private fun segment(
+        pattern: String,
+        name: String
+    ): Boolean = FileSystems.getDefault().getPathMatcher("glob:$pattern").matches(Path.of(name))
 
     private fun table(
         header: List<String>,
         rows: List<List<String>>
     ): List<String> {
         if (!settings.alignedTable) {
-            return listOf(header.joinToString(" | ", "| ", " |"), "|---|---|---|") +
+            val separator = if (settings.spacedTable) "| --- | --- | --- |" else "|---|---|---|"
+            return listOf(header.joinToString(" | ", "| ", " |"), separator) +
                 rows.map { it.joinToString(" | ", "| ", " |") }
         }
         val widths = header.indices.map { column -> (rows + listOf(header)).maxOf { it[column].length } }
@@ -98,8 +132,11 @@ class RuleIndex(
  * @property folder the folder of the rule files, relative to the root and with a final slash
  * @property tables the targets that get a table, while every other target gets a list
  * @property alignedTable whether the columns of a table are padded to the same width
- * @property blankLines whether a blank line separates the list from the lines [RuleIndex.BEGIN] and [RuleIndex.END]
+ * @property spacedTable whether the separator of a table that is not aligned has spaces, as in `| --- |`
+ * @property blankLines whether a blank line separates the list from the marker lines [begin] and [end]
  * @property command the command that writes the lists, which the message of a stale list names
+ * @property checkPaths whether each path of a rule must match a file of the repository
+ * @property absentPaths the paths of rules that may match no file, such as a file that a tool creates
  */
 data class RuleIndexSettings(
     val folder: String,
@@ -111,7 +148,12 @@ data class RuleIndexSettings(
     /** Whether a plain `check-markdown` reports a stale list, or only `check-markdown --only rule-index`. */
     val inLimits: Boolean = true,
     /** The one message of all stale lists, with `{targets}` for their files, or null for one violation per file. */
-    val staleMessage: String? = null
+    val staleMessage: String? = null,
+    val begin: String = RuleIndex.BEGIN,
+    val end: String = RuleIndex.END,
+    val spacedTable: Boolean = false,
+    val checkPaths: Boolean = false,
+    val absentPaths: List<String> = emptyList()
 ) {
     companion object {
         /** Reads the settings from the table `[markdown.rule-index]` of [config], or returns null without one. */
@@ -126,7 +168,12 @@ data class RuleIndexSettings(
                 blankLines = settings.bool("blank-lines") ?: false,
                 command = settings.string("command") ?: "gradle ruleIndex",
                 inLimits = settings.bool("in-limits") ?: true,
-                staleMessage = settings.string("stale-message")
+                staleMessage = settings.string("stale-message"),
+                begin = settings.string("begin") ?: RuleIndex.BEGIN,
+                end = settings.string("end") ?: RuleIndex.END,
+                spacedTable = settings.string("table-style") == "spaced",
+                checkPaths = settings.bool("check-paths") ?: false,
+                absentPaths = settings.strings("absent-paths").orEmpty()
             )
         }
     }

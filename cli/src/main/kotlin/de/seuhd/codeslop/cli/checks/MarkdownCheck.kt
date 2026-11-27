@@ -63,10 +63,12 @@ class MarkdownCheck : Check {
                 )
             )
         val ruleIndex = RuleIndexSettings.from(config)
-        val stale = ruleIndex?.let { checkRuleIndex(request.root, it, limits.lineLength, request.fix) }.orEmpty()
+        val (stale, unmatched) =
+            ruleIndex?.let { checkRuleIndex(request.root, it, limits.lineLength, request.fix) }
+                ?: (emptyList<Violation>() to emptyList())
         return when (request.only) {
-            null -> CheckResult(checkLimits(request, config, limits, ruleIndex, stale))
-            RULE_INDEX -> CheckResult(staleLists(stale, ruleIndex))
+            null -> CheckResult(checkLimits(request, config, limits, ruleIndex, stale + unmatched))
+            RULE_INDEX -> CheckResult(staleLists(stale, ruleIndex) + unmatched)
             else -> CheckResult(failures = listOf("check-markdown has no part ${request.only}."))
         }
     }
@@ -104,7 +106,7 @@ class MarkdownCheck : Check {
         settings: RuleIndexSettings,
         lineLength: Int,
         fix: Boolean
-    ): List<Violation> {
+    ): Pair<List<Violation>, List<Violation>> {
         val folder = RepositoryPaths.resolve(root, settings.folder.trimEnd('/'), "[markdown.rule-index] folder")
         val rules =
             if (Files.isDirectory(folder)) {
@@ -125,29 +127,45 @@ class MarkdownCheck : Check {
                     "[markdown.rule-index] targets"
                 )
             }
-        return files.filterValues { it.isRegularFile() }.mapNotNull { (target, file) ->
-            val text = file.readText()
-            val generated = index.render(target, text)
-            when {
-                generated == text -> {
-                    null
-                }
+        val unmatched =
+            if (settings.checkPaths) {
+                index.unmatched(allFiles(root)).map { (rule, message) -> Violation(rule, null, message) }
+            } else {
+                emptyList()
+            }
+        val stale =
+            files.filterValues { it.isRegularFile() }.mapNotNull { (target, file) ->
+                val text = file.readText()
+                val generated = index.render(target, text)
+                when {
+                    generated == text -> {
+                        null
+                    }
 
-                fix && !Git.ignored(root, target) -> {
-                    null.also { RepositoryPaths.write(file, generated) }
-                }
+                    fix && !Git.ignored(root, target) -> {
+                        null.also { RepositoryPaths.write(file, generated) }
+                    }
 
-                else -> {
-                    Violation(
-                        target,
-                        null,
-                        "the list of the rule files differs from the front matter of ${settings.folder}*.md. Run " +
-                            "${settings.command} instead of editing the list."
-                    )
+                    else -> {
+                        Violation(
+                            target,
+                            null,
+                            "the list of the rule files differs from the front matter of ${settings.folder}*.md. Run " +
+                                "${settings.command} instead of editing the list."
+                        )
+                    }
                 }
             }
-        }
+        return stale to unmatched
     }
+
+    /** Every file that Git tracks or would track, for the paths of the rules. */
+    private fun allFiles(root: Path): List<String> =
+        Git
+            .run(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+            ?.split('\u0000')
+            ?.filter { it.isNotEmpty() && root.resolve(it).isRegularFile() }
+            .orEmpty()
 
     private fun related(
         violation: Violation,

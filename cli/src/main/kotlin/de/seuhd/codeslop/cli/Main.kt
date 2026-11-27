@@ -129,7 +129,7 @@ class Cli(
             Commands:
               check-commit [--range <range> | --message-file <file>]  check commit messages
               check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
-              check-comments [<file>...]                               check the comments of code files
+              check-comments [--drafts] [<file>...]                    check the comments of code files
               scan-tests [<file>...]                                   scan test files for the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
@@ -169,7 +169,8 @@ private object Commands {
                 terminal.config(options, root),
                 target,
                 fix = options.flag("--fix"),
-                only = options.value("--only")
+                only = options.value("--only"),
+                drafts = options.flag("--drafts")
             )
         return terminal.report(Checks.byName(name)!!.check(request))
     }

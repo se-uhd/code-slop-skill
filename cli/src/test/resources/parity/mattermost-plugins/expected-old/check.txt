@@ -1,0 +1,7 @@
+doc/adr/template.md: the template of the ADRs is missing
+find/CHANGELOG.md:9: the sections of a version follow the order Added, Changed, Deprecated, Removed, Fixed, Security
+find/CHANGELOG.md:11: the bullet has 4 sentences, more than 3 (the 90th percentile of the released bullets up to 2026-11-26). Split it into bullets of one change each.
+find/server/a.go:5: ADR-find-01 is not an ADR of doc/adr/
+CLAUDE.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run go run ./textcheck rules instead of editing the list.
+AGENTS.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run go run ./textcheck rules instead of editing the list.
+.claude/rules/find.md: the path "missing/**" matches no file

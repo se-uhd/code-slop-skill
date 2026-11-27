@@ -18,14 +18,16 @@ interface Check {
 /**
  * The input of a check: the root of the worktree, the configuration of the repository, and the target. With [fix], a
  * check writes what it can generate, such as the lists of the rule files, before it checks. [only] names one part of a
- * check, such as `rule-index` of `check-markdown`.
+ * check, such as `rule-index` of `check-markdown`. With [drafts], a comment may point to a draft decision record where
+ * the configuration allows it.
  */
 data class CheckRequest(
     val root: Path,
     val config: Config,
     val target: CheckTarget,
     val fix: Boolean = false,
-    val only: String? = null
+    val only: String? = null,
+    val drafts: Boolean = false
 )
 
 /** What a check inspects. */

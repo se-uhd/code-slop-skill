@@ -48,4 +48,5 @@ files:
   - path: models/README.md
     source: "the guide of the library code-slop-models, which docs/design.md points to"
   - glob: "cli/src/test/resources/parity/**"
+    lineLength: false
     source: "the fixtures of the parity tests, which hold the Markdown of other repositories as their old checks read it"

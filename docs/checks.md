@@ -65,14 +65,16 @@ The limits file has `lineLength` and a list `files` of entries with `path` or `g
 `adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
 that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
 `adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares them with its output.
-`PiMailParityTest` does the same for the keys of pi-mail.
+`PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and mattermost-plugins.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
-`AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact` or `aligned`), `blank-lines`, and `command`
-(`gradle ruleIndex`), which the message of a stale list names. `check-markdown --fix` writes the lists before it checks.
-With `in-limits = false`, only `check-markdown --only rule-index` reports a stale list, as a separate task of a build
-can, and `stale-message` gives it one message for all files, with `{targets}` for their names, such as the message of
-the task `ruleIndexCheck` of Coffee Kitty.
+`AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact`, `spaced` for `| --- |`, or `aligned`), `blank-lines`,
+`begin` and `end` (the marker lines around a list), and `command` (`gradle ruleIndex`), which the message of a stale
+list names. With `check-paths`, each path of a rule must match a file, except the paths of `absent-paths`.
+`check-markdown --fix` writes the lists before it checks, and the hook runs it after an edit of a Markdown file. With
+`in-limits = false`, only `check-markdown --only rule-index` reports a stale list, as a separate task of a build can,
+and `stale-message` gives it one message for all files, with `{targets}` for their names, such as the message of the
+task `ruleIndexCheck` of Coffee Kitty.
 
 ## `[comments]`
 
@@ -87,6 +89,7 @@ the task `ruleIndexCheck` of Coffee Kitty.
 | `max-doc-lines`, `max-package-lines` | 5, 5 | the lines of a doc comment and of a package comment (CM3) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
+| `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A

@@ -13,6 +13,7 @@ import de.seuhd.codeslop.cli.config.Config
  * @property directiveExemptsGroup whether a directive exempts the further lines of its group, or whether the rules
  *   leave out only the lines of the directives
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
+ * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
  */
 data class CommentPolicy(
     val languages: List<String>?,
@@ -24,8 +25,13 @@ data class CommentPolicy(
     val maxDocLines: Int,
     val maxPackageLines: Int,
     val directiveExemptsGroup: Boolean,
-    val countBlankDocLines: Boolean
+    val countBlankDocLines: Boolean,
+    val draftFlag: Boolean = false
 ) {
+    /** The policy of a run with `--drafts` when [drafts] is set, which accepts drafts when [draftFlag] allows it. */
+    fun withDrafts(drafts: Boolean): CommentPolicy =
+        if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
+
     companion object {
         fun from(config: Config): CommentPolicy {
             val maxDocLines = config.int("max-doc-lines") ?: DEFAULT_DOC_LINES
@@ -39,7 +45,8 @@ data class CommentPolicy(
                 maxDocLines = maxDocLines,
                 maxPackageLines = config.int("max-package-lines") ?: maxDocLines,
                 directiveExemptsGroup = config.bool("directive-exempts-group") ?: false,
-                countBlankDocLines = config.bool("count-blank-doc-lines") ?: false
+                countBlankDocLines = config.bool("count-blank-doc-lines") ?: false,
+                draftFlag = config.bool("draft-flag") ?: false
             )
         }
 

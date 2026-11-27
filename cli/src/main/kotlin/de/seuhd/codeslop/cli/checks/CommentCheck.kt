@@ -34,7 +34,7 @@ class CommentCheck : Check {
     override val name = "check-comments"
 
     override fun check(request: CheckRequest): CheckResult {
-        val policy = CommentPolicy.from(request.config.table("comments"))
+        val policy = CommentPolicy.from(request.config.table("comments")).withDrafts(request.drafts)
         return if (policy.languages == null) CheckResult(notes = listOf(NO_LANGUAGES)) else check(request, policy)
     }
 
