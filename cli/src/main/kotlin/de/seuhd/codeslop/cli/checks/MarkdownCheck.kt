@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.checks.markdown.MarkdownLimits
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndex
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndexSettings
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
@@ -61,23 +62,39 @@ class MarkdownCheck : Check {
             )
         val ruleIndex = RuleIndexSettings.from(config)
         val stale = ruleIndex?.let { checkRuleIndex(request.root, it, limits.lineLength, request.fix) }.orEmpty()
+        return when (request.only) {
+            null -> CheckResult(checkLimits(request, config, limits, ruleIndex, stale))
+            RULE_INDEX -> CheckResult(staleLists(stale, ruleIndex))
+            else -> CheckResult(failures = listOf("check-markdown has no part ${request.only}."))
+        }
+    }
+
+    private fun checkLimits(
+        request: CheckRequest,
+        config: Config,
+        limits: MarkdownLimits,
+        ruleIndex: RuleIndexSettings?,
+        stale: List<Violation>
+    ): List<Violation> {
         val files =
             markdownFiles(
                 request.root,
                 config.string("files") == "tree",
                 config.strings("tree-exclude") ?: TREE_EXCLUDE
             ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
-        val violations = limits.check(files) + stale
+        val violations = limits.check(files) + stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
-        return CheckResult(
-            if (requested.isEmpty()) {
-                violations
-            } else {
-                violations.filter {
-                    related(it, requested, limits, ruleIndex)
-                }
-            }
-        )
+        return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
+    }
+
+    private fun staleLists(
+        stale: List<Violation>,
+        settings: RuleIndexSettings?
+    ): List<Violation> {
+        val message = settings?.staleMessage ?: return stale
+        return listOf(Violation("", null, message.replace("{targets}", stale.joinToString { it.path })))
+            .takeIf { stale.isNotEmpty() }
+            .orEmpty()
     }
 
     private fun checkRuleIndex(
@@ -191,6 +208,7 @@ class MarkdownCheck : Check {
 
     private companion object {
         const val DEFAULT_LIMITS = "config/markdown/limits.yml"
+        const val RULE_INDEX = "rule-index"
         val OUTSIDE = listOf(".git/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
         val TREE_EXCLUDE =
             listOf("**/build/**", "**/.gradle/**", ".git/**", ".claude/worktrees/**", "**/node_modules/**", ".idea/**")

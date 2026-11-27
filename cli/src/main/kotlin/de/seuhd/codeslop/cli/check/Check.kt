@@ -17,13 +17,15 @@ interface Check {
 
 /**
  * The input of a check: the root of the worktree, the configuration of the repository, and the target. With [fix], a
- * check writes what it can generate, such as the lists of the rule files, before it checks.
+ * check writes what it can generate, such as the lists of the rule files, before it checks. [only] names one part of a
+ * check, such as `rule-index` of `check-markdown`.
  */
 data class CheckRequest(
     val root: Path,
     val config: Config,
     val target: CheckTarget,
-    val fix: Boolean = false
+    val fix: Boolean = false,
+    val only: String? = null
 )
 
 /** What a check inspects. */
@@ -56,7 +58,12 @@ data class Violation(
     val line: Int?,
     val message: String
 ) {
-    override fun toString(): String = if (line == null) "$path: $message" else "$path:$line: $message"
+    override fun toString(): String =
+        when {
+            path.isEmpty() -> message
+            line == null -> "$path: $message"
+            else -> "$path:$line: $message"
+        }
 }
 
 /**

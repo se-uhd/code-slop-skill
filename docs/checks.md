@@ -52,6 +52,9 @@ old check of coffee-kitty, which gave the same 26 violations on a mutated tree.
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
 `AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact` or `aligned`), `blank-lines`, and `command`
 (`gradle ruleIndex`), which the message of a stale list names. `check-markdown --fix` writes the lists before it checks.
+With `in-limits = false`, only `check-markdown --only rule-index` reports a stale list, as a separate task of a build
+can, and `stale-message` gives it one message for all files, with `{targets}` for their names, such as the message of
+the task `ruleIndexCheck` of Coffee Kitty.
 
 ## `[comments]`
 

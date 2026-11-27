@@ -36,6 +36,8 @@ in the README. Every release is also a Git tag.
 - The runner `.claude/hooks/code-slop.sh`, which `vendor` copies, runs a check from a script or a Git hook with the
   pinned Java and jar, also without mise on the `PATH`, and skips with a note when they are missing or stale.
 - `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins.
+- `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
+  `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
   hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
