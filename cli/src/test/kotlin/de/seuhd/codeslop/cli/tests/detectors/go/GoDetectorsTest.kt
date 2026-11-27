@@ -41,9 +41,11 @@ class GoDetectorsTest {
             }
             func TestHelper(tb testing.TB) {
             }
+            func Testcart(t *testing.T) error {
+            }
             """.trimIndent()
 
-        assertThat(lines(GoTestSignature(), text)).containsExactly(1, 5, 13)
+        assertThat(lines(GoTestSignature(), text)).containsExactly(1, 5, 13, 15)
     }
 
     @Test
@@ -76,6 +78,55 @@ class GoDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(GoLogInsteadOfFailure(), text)).containsExactlyInAnyOrder(1, 2)
+    }
+
+    @Test
+    fun `takes the name of the testing parameter and reads each branch of an if to its end`() {
+        val text =
+            """
+            func TestNamed(tt *testing.T) {
+                tt.Log("start")
+                tt.Fatal("broken")
+            }
+            func TestNone() {
+                fmt.Println("start")
+            }
+            func TestCases(t *testing.T) {
+                for _, c := range cases {
+                    if c.skip {
+                        t.Logf("skip %s", c.name)
+                        continue
+                    }
+                    if got := total(c.items); got < 0 {
+                        t.Error("negative")
+                    } else if got > 9 {
+                        t.Log("large")
+                    }
+                }
+            }
+            func TestShared(t *testing.T) {
+                t.Log("start")
+                verify(cart, t)
+            }
+            """.trimIndent()
+
+        assertThat(lines(GoLogInsteadOfFailure(), text)).containsExactly(5)
+    }
+
+    @Test
+    fun `finds a skip of the test without a reason or with an empty one`() {
+        val text =
+            """
+            func TestSkips(t *testing.T) {
+                t.Skip()
+                t.Skip("")
+                t.SkipNow()
+                t.Skipf("flaky until %s", issue)
+                t.Skip(reason)
+            }
+            """.trimIndent()
+
+        assertThat(lines(GoSkipWithoutReason(), text)).containsExactly(2, 3, 4)
     }
 
     @Test
@@ -138,5 +189,55 @@ class GoDetectorsTest {
     @Test
     fun `finds a timing value at the start of a file`() {
         assertThat(lines(GoTimingField(), "pollWait = time.Second\n")).containsExactly(1)
+    }
+
+    @Test
+    fun `finds a trivial testify assertion under an alias of its import, and not one of another package`() {
+        val text =
+            """
+            import (
+                tassert "github.com/stretchr/testify/assert"
+                "gotest.tools/v3/assert"
+            )
+
+            func TestTotal(t *testing.T) {
+                tassert.Equal(t, total, total)
+                tassert.True(t, ok)
+                tassert.True(t, total == total)
+                assert.Equal(t, total, total)
+            }
+            """.trimIndent()
+
+        assertThat(lines(TestifyTrivialAssertion(), text)).containsExactly(7, 9)
+    }
+
+    @Test
+    fun `finds a sentinel error that testify compares by its text`() {
+        val text =
+            """
+            func TestFind(t *testing.T) {
+                require.EqualError(t, err, ErrNotFound.Error())
+                require.ErrorContains(t, err, ErrNotFound.Error())
+                require.ErrorContains(t, err, "not found")
+                assert.Equal(t, ErrNotFound.Error(), err.Error())
+                assert.Equal(t, "not found", err.Error())
+            }
+            """.trimIndent()
+
+        assertThat(lines(TestifySentinelText(), text)).containsExactly(2, 3, 5)
+    }
+
+    @Test
+    fun `finds a call count of a testify mock, and not a call named Times on another value`() {
+        val text =
+            """
+            func TestRetry(t *testing.T) {
+                store.On("Save", order).Return(nil).Times(3)
+                store.On("Load", id).Return(order, nil).Times(1)
+                policy := retry.Times(3)
+            }
+            """.trimIndent()
+
+        assertThat(lines(TestifyCallCounts(), text)).containsExactly(2)
     }
 }

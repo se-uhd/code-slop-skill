@@ -40,15 +40,21 @@ class ScanContextTest {
         repository.write("new.kt", "val b = 2\n")
         repository.write("ignored/old.kt", "val c = 3\n")
 
-        assertThat(context().repositoryFiles).containsExactlyInAnyOrder(".gitignore", "tracked.kt", "new.kt")
+        val context = context()
+
+        assertThat(context.repositoryFiles).containsExactlyInAnyOrder(".gitignore", "tracked.kt", "new.kt")
+        assertThat(context.fromDisk).isFalse()
     }
 
     @Test
-    fun `lists the files on disk outside a repository`() {
+    fun `lists the files on disk outside a repository, without the generated directories`() {
         write("a.kt", "val a = 1\n")
+        write("src/b.kt", "val b = 2\n")
+        write("build/c.kt", "val c = 3\n")
+        write("web/node_modules/lib/d.js", "var d = 4\n")
         val context = context()
 
-        assertThat(context.repositoryFiles).containsExactly("a.kt")
+        assertThat(context.repositoryFiles).containsExactly("a.kt", "src/b.kt")
         assertThat(context.fromDisk).isTrue()
     }
 

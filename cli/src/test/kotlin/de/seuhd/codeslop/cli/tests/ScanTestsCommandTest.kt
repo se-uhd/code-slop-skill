@@ -119,10 +119,14 @@ class ScanTestsCommandTest {
         val notes = Files.writeString(work.resolve("notes.txt"), "my notes\n")
 
         val codes = listOf("--create-baseline", "--update-baseline").map { run(baselineAt("../notes.txt"), it) }
+        val refusals = err.toString().lines().filter { it.isNotBlank() }
+        err.reset()
         val scan = run(baselineAt("../notes.txt"))
 
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(refusals).hasSize(2).allSatisfy { assertThat(it).contains("../notes.txt") }
         assertThat(scan).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("../notes.txt")
         assertThat(Files.readString(notes)).isEqualTo("my notes\n")
     }
 
@@ -134,6 +138,7 @@ class ScanTestsCommandTest {
         val code = run(baselineAt("README.md"), "--update-baseline")
 
         assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("README.md")
         assertThat(Files.readString(repository.root.resolve("README.md"))).isEqualTo("# Readme\n")
     }
 
@@ -205,6 +210,7 @@ class ScanTestsCommandTest {
         assertThat(same).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(Baseline.read(repository.root.resolve(Baseline.DEFAULT_PATH)).counts).hasSize(1)
         assertThat(err.toString()).isEmpty()
+        assertThat(out.toString()).isEmpty()
     }
 
     @Test
@@ -229,6 +235,7 @@ class ScanTestsCommandTest {
         repository.commit()
 
         assertThat(run("--check-baseline-against", "origin/main")).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("origin/main")
     }
 
     @Test
@@ -247,8 +254,10 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(1))
         repository.commit()
         run("--create-baseline")
+        out.reset()
 
         assertThat(run("--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(out.toString()).contains("HEAD", Baseline.DEFAULT_PATH)
     }
 
     @Test

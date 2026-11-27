@@ -26,7 +26,7 @@ class BatsBashTest {
         repository.write(
             path,
             "@test \"works\" {\n    run deploy\n    [ \"\$status\" -eq 0 ]\n" +
-                "    [[ \$output == *done* ]]\n    echo ok\n}\n"
+                "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    echo ok\n}\n"
         )
         val toml = if (bash.isEmpty()) "" else "[tests.bats]\nbash = \"$bash\"\n"
 

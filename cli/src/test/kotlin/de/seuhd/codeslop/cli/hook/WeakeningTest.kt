@@ -40,15 +40,28 @@ class WeakeningTest {
     }
 
     @Test
-    fun `a lower threshold of a build file fails, and a higher one passes`() {
-        repository.write("gradle.properties", "coverageLines=0.90\nmutationThreshold=90\n")
+    fun `a lower threshold of a build file fails, and a higher one and an unchanged one pass`() {
+        repository.write("gradle.properties", "coverageLines=0.90\nmutationThreshold=90\ntestStrengthThreshold=90\n")
         repository.commit()
 
-        repository.write("gradle.properties", "coverageLines=0.95\nmutationThreshold=85\n")
+        repository.write("gradle.properties", "coverageLines=0.95\nmutationThreshold=85\ntestStrengthThreshold=90\n")
 
         assertThat(Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf("gradle.properties")))
             .singleElement()
-            .satisfies({ assertThat(it.message).contains("mutationThreshold").contains("85") })
+            .satisfies({ assertThat(it.message).contains("mutationThreshold from 90.0 to 85.0") })
+    }
+
+    @Test
+    fun `names a threshold that a build file sets twice by its occurrence`() {
+        val rules = "    rule { minimum = \"0.80\".toBigDecimal() }\n    rule { minimum = \"0.70\".toBigDecimal() }\n"
+        repository.write("build.gradle.kts", "violationRules {\n$rules}\n")
+        repository.commit()
+
+        repository.write("build.gradle.kts", "violationRules {\n${rules.replace("0.70", "0.60")}}\n")
+
+        assertThat(Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf("build.gradle.kts")))
+            .singleElement()
+            .satisfies({ assertThat(it.message).contains("minimum (2) from 0.7 to 0.6") })
     }
 
     @Test
