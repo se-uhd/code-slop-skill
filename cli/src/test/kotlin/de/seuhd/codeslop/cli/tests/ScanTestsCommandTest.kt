@@ -16,13 +16,20 @@ class ScanTestsCommandTest {
     @TempDir
     lateinit var work: Path
 
-    private val repository by lazy { Repository(work) }
+    private val repository by lazy { Repository(work.resolve("repo")) }
     private val path = "src/test/kotlin/ATest.kt"
     private val err = ByteArrayOutputStream()
 
-    private fun run(vararg args: String): Int =
-        ScanTestsCommand(repository.root, Config.EMPTY, PrintStream(ByteArrayOutputStream()), PrintStream(err))
+    private fun run(vararg args: String): Int = run(Config.EMPTY, *args)
+
+    private fun run(
+        config: Config,
+        vararg args: String
+    ): Int =
+        ScanTestsCommand(repository.root, config, PrintStream(ByteArrayOutputStream()), PrintStream(err))
             .run(Options.parse(args.toList(), valued = setOf("--check-baseline-against")))
+
+    private fun baselineAt(path: String) = Config(mapOf("tests" to mapOf("baseline" to path)))
 
     private fun sleeps(count: Int) = "fun a() {\n" + "    Thread.sleep(1)\n".repeat(count) + "}\n"
 
@@ -70,5 +77,29 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(1))
 
         assertThat(run()).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
+    fun `refuses a baseline outside the repository and leaves the file as it is`() {
+        repository.write(path, "class ATest\n")
+        val notes = Files.writeString(work.resolve("notes.txt"), "my notes\n")
+
+        val codes = listOf("--create-baseline", "--update-baseline").map { run(baselineAt("../notes.txt"), it) }
+        val scan = run(baselineAt("../notes.txt"))
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(scan).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(Files.readString(notes)).isEqualTo("my notes\n")
+    }
+
+    @Test
+    fun `updates only a file that is a baseline`() {
+        repository.write(path, "class ATest\n")
+        repository.write("README.md", "# Readme\n")
+
+        val code = run(baselineAt("README.md"), "--update-baseline")
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(Files.readString(repository.root.resolve("README.md"))).isEqualTo("# Readme\n")
     }
 }

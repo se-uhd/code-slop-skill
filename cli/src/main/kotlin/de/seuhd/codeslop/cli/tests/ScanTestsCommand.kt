@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.detectors.common.Follows
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,22 +22,36 @@ class ScanTestsCommand(
     private val err: PrintStream
 ) {
     private val scanner = Scanner(root, config)
-    private val baselineFile = root.resolve(scanner.baselinePath)
 
     fun run(options: Options): Int {
         val paths = options.positional.map { relative(it) }.ifEmpty { null }
+        val create = options.flag("--create-baseline")
+        val update = options.flag("--update-baseline")
+        val revision = options.value("--check-baseline-against")
         return when {
-            options.flag("--create-baseline") -> createBaseline()
-
-            options.flag("--update-baseline") -> updateBaseline()
-
-            options.value(
-                "--check-baseline-against"
-            ) != null -> checkBaseline(options.value("--check-baseline-against")!!)
-
+            create || update || revision != null -> baseline(create, update, revision)
             options.flag("--update-follows") -> updateFollows(paths)
-
             else -> scan(paths, options.flag("--candidates"))
+        }
+    }
+
+    private fun baseline(
+        create: Boolean,
+        update: Boolean,
+        revision: String?
+    ): Int {
+        val file =
+            try {
+                scanner.baselineFile()
+            } catch (e: UnsafePathException) {
+                err.println(e.message)
+                return CheckResult.EXIT_FAILURE
+            }
+        return when {
+            create -> createBaseline(file)
+            update && Files.exists(file) && !Baseline.isBaseline(file) -> foreignBaseline()
+            update -> updateBaseline(file)
+            else -> checkBaseline(revision.orEmpty(), file)
         }
     }
 
@@ -55,7 +70,7 @@ class ScanTestsCommand(
         return check.exitCode
     }
 
-    private fun createBaseline(): Int {
+    private fun createBaseline(baselineFile: Path): Int {
         if (Files.exists(baselineFile)) {
             err.println("${scanner.baselinePath} exists. Use --update-baseline, which only lowers the counts.")
             return CheckResult.EXIT_VIOLATIONS
@@ -65,7 +80,12 @@ class ScanTestsCommand(
         return CheckResult.EXIT_CLEAN
     }
 
-    private fun updateBaseline(): Int {
+    private fun foreignBaseline(): Int {
+        err.println("${scanner.baselinePath} is not a baseline of code-slop scan-tests, so it stays as it is.")
+        return CheckResult.EXIT_FAILURE
+    }
+
+    private fun updateBaseline(baselineFile: Path): Int {
         val old = Baseline.read(baselineFile)
         val counts = scanner.counts()
         val raised = counts.filter { (key, count) -> count > old.allowed(key) }
@@ -81,7 +101,10 @@ class ScanTestsCommand(
         return CheckResult.EXIT_CLEAN
     }
 
-    private fun checkBaseline(revision: String): Int {
+    private fun checkBaseline(
+        revision: String,
+        baselineFile: Path
+    ): Int {
         val text = Git.run(root, "show", "$revision:${scanner.baselinePath}")
         if (text == null) {
             out.println("$revision has no ${scanner.baselinePath}, so there is nothing to compare.")

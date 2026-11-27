@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
@@ -122,6 +123,23 @@ class CommentCheckTest {
             )
 
         assertThat(slugs).containsExactlyInAnyOrder("mail-paste", "mail-paste-1", "code-and-emph")
+    }
+
+    @Test
+    fun `an ADR directory outside the repository is a failure of the check`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("a.ts", "// ADR-001 the reason\nconst a = 1\n")
+
+        val result =
+            CommentCheck().check(
+                CheckRequest(
+                    repository.root,
+                    Config(Toml.parse("[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"../adr\"\n")),
+                    CheckTarget.Files(emptyList())
+                )
+            )
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
     }
 
     private companion object {

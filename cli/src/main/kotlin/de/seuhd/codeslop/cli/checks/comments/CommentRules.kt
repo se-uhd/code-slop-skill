@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.checks.comments
 
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.isDirectory
@@ -15,6 +16,7 @@ class CommentRules(
     private val root: Path,
     private val policy: CommentPolicy
 ) {
+    private val adrFolder = RepositoryPaths.resolve(root, policy.adrDirectory, "[comments] adr-directory")
     private val adrIds: Set<String> by lazy { adrIds() }
     private val anchors = mutableMapOf<String, Set<String>>()
 
@@ -112,7 +114,7 @@ class CommentRules(
         ).let { if (it.size > 1) it.dropLast(1).joinToString() + " or " + it.last() else it.joinToString() }
 
     private fun adrIds(): Set<String> {
-        val folder = root.resolve(policy.adrDirectory)
+        val folder = adrFolder
         if (!folder.isDirectory()) return emptySet()
         val drafts = folder.resolve("drafts")
         val names =

@@ -5,6 +5,8 @@ import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Path
 
 /**
@@ -24,16 +26,29 @@ class Scanner(
     /** The path of the baseline, relative to the root. */
     val baselinePath: String = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
 
+    /** The file of the baseline. Throws [UnsafePathException] when [baselinePath] leads out of the root. */
+    fun baselineFile(): Path = RepositoryPaths.resolve(root, baselinePath, "[tests] baseline")
+
     /** The test files among [paths], or all test files of the repository when [paths] is null. */
     fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
 
-    /** Scans [paths], relative to the root, or every test file of the repository when [paths] is null. */
+    /**
+     * Scans [paths], relative to the root, or every test file of the repository when [paths] is null, against [given],
+     * or against the file of the baseline when [given] is null.
+     */
     fun scan(
         paths: List<String>?,
-        baseline: Baseline = Baseline.read(root.resolve(baselinePath))
+        given: Baseline? = null
     ): ScanResult {
         val findings = mutableListOf<Finding>()
         val failures = mutableListOf<String>()
+        val baseline =
+            given ?: try {
+                Baseline.read(baselineFile())
+            } catch (e: UnsafePathException) {
+                failures += e.message.orEmpty()
+                Baseline(emptyMap())
+            }
         for (path in testFiles(paths)) {
             val text = context.read(path)
             if (text == null) {
