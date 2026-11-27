@@ -66,7 +66,8 @@ guide.
    Apply each rule as a diagnostic, not as a word match. Keep a comment that states what the code cannot, and say so
    under accepted cases.
 
-4. **Report.** Write `code-slop-report.md` in the root, with these sections:
+4. **Report.** Write `code-slop-report.md` in the root, add it to `.gitignore` if it is missing there, and do not
+   commit it. The report has these sections:
    - Scope: the repository, the commit, the languages, the policy of the repository, and the version of code-slop.
    - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A
      finding of a tool names the tool.
