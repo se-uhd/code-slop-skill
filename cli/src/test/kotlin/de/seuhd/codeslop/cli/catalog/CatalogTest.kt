@@ -22,8 +22,8 @@ class CatalogTest {
     }
 
     @ParameterizedTest
-    @CsvSource("deterministic, DETERMINISTIC", "Heuristic, HEURISTIC", "JUDGMENT, JUDGMENT", "manual, JUDGMENT")
-    fun `reads the detection of a rule in any case and takes judgment for an unknown one`(
+    @CsvSource("deterministic, DETERMINISTIC", "Heuristic, HEURISTIC", "JUDGMENT, JUDGMENT")
+    fun `reads the detection of a rule in any case`(
         value: String,
         expected: Detection
     ) {
@@ -31,8 +31,9 @@ class CatalogTest {
     }
 
     @Test
-    fun `takes judgment for a rule without detection`() {
-        assertThat(Detection.parse(null)).isEqualTo(Detection.JUDGMENT)
+    fun `has no detection for a rule without one or with an unknown one, which the catalog check refuses`() {
+        assertThat(Detection.parse(null)).isNull()
+        assertThat(Detection.parse("manual")).isNull()
     }
 
     @Test
@@ -49,7 +50,7 @@ class CatalogTest {
         val commits = catalog["C1"]
 
         assertThat(listOf(tests?.catalog, tests?.ratchet, tests?.detection))
-            .containsExactly("tests", true, Detection.JUDGMENT)
+            .containsExactly("tests", true, null)
         assertThat(listOf(commits?.catalog, commits?.ratchet, commits?.detection))
             .containsExactly("commits", false, Detection.DETERMINISTIC)
         assertThat(catalog[""]?.title).isEqualTo("No ID")

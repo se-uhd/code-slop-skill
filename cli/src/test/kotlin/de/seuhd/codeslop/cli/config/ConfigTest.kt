@@ -81,6 +81,6 @@ class ConfigTest {
         val loaded = Config.load(root)
 
         assertThat(loaded.values).isEqualTo(mapOf("name" to "hidden"))
-        assertThat(loaded.source).isEqualTo(root.resolve(".code-slop.toml"))
+        assertThat(loaded.source).isEqualTo(root.toRealPath().resolve(".code-slop.toml"))
     }
 }

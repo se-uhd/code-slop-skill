@@ -53,6 +53,6 @@ class ShellSamplerAdapterTest {
 
         val report = parse("lib/a.sh\t3\tnz\tkilled\tx\tthe a test")
 
-        assertThat(report.tests).containsExactly("the a test", "the d test")
+        assertThat(report.tests).containsExactly("t/a.bats: the a test", "t/a.bats: the d test")
     }
 }

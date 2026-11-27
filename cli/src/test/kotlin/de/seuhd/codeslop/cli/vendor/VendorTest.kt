@@ -346,7 +346,7 @@ class VendorTest {
         val manifest = Files.readAllLines(repository.root.resolve(".claude/code-slop/vendor.tsv"))
 
         assertThat(manifest.first()).startsWith("#").contains("2099-01")
-        assertThat(manifest.drop(1)).allMatch { Regex("[0-9a-f]{64}\t.+").matches(it) }
+        assertThat(manifest.filterNot { it.startsWith("#") }).allMatch { Regex("[0-9a-f]{64}\t.+").matches(it) }
     }
 
     @Test
@@ -372,6 +372,7 @@ class VendorTest {
                     "vendor" to
                         mapOf(
                             "launcher" to "tools/hook.sh",
+                            "runner" to "tools/code-slop.sh",
                             "skills-dir" to "agents/skills",
                             "manifest" to "tools/vendor.tsv"
                         )
@@ -382,6 +383,7 @@ class VendorTest {
         vendor.write()
 
         assertThat(Files.isExecutable(repository.root.resolve("tools/hook.sh"))).isTrue()
+        assertThat(Files.isExecutable(repository.root.resolve("tools/code-slop.sh"))).isTrue()
         assertThat(repository.root.resolve("agents/skills/review-tests/SKILL.md")).exists()
         assertThat(repository.root.resolve("tools/vendor.tsv")).exists()
         assertThat(repository.root.resolve(".claude/hooks")).doesNotExist()
@@ -390,7 +392,7 @@ class VendorTest {
 
     @Test
     fun `copies the profiles and mutation tools of the languages that the configuration names`() {
-        val config = Config(mapOf("vendor" to mapOf("languages" to listOf("go"), "launcher" to "")))
+        val config = Config(mapOf("vendor" to mapOf("languages" to listOf("go"), "launcher" to "", "runner" to "")))
 
         val files = Vendor(repository.root, config, Resources(plugin), "1").files().keys
 

@@ -80,12 +80,12 @@ class CatalogDocsTest {
         val document = render().getValue("docs/catalog/tests.md")
 
         assertThat(document).contains("## T: Group of T", "### T1: First", "### T2: Second")
-        assertThat(document).contains("`code-slop: allow T1 <reason>`", "`own escape hatch`")
+        assertThat(document).contains("`code-slop: allow T1 <reason>`", "Escape hatch: own escape hatch")
         assertThat(document).doesNotContain("Group without rules")
     }
 
     @Test
-    fun `links the known references of a rule`() {
+    fun `links the known references of a rule and names an unknown one, which the catalog check refuses`() {
         write("rules/tests.toml", rules)
         write(
             "rules/references.toml",
@@ -94,7 +94,7 @@ class CatalogDocsTest {
 
         val document = render().getValue("docs/catalog/tests.md")
 
-        assertThat(document).contains("[A paper](https://example.org/paper)").doesNotContain("missing-reference")
+        assertThat(document).contains("[A paper](https://example.org/paper)", "- missing-reference\n")
     }
 
     @Test
