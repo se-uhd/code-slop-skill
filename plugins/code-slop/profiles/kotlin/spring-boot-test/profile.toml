@@ -1,6 +1,12 @@
 title = "Spring Boot Test"
 markers = ['org\.springframework\.']
 
+
+[[native]]
+tool = "detekt"
+rules = ["ForbiddenImport of org.springframework.boot.test.system.OutputCaptureExtension and CapturedOutput"]
+covers = ["I4b"]
+
 [[rule]]
 id = "I4b"
 bad = '''

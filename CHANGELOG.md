@@ -8,5 +8,31 @@ in the README. Every release is also a Git tag.
 ### Added
 
 - The repository has a Gradle build with the subprojects `cli` (artifact `code-slop-cli`) and `models` (artifact
-  `code-slop-models`), a `mise.toml` that pins Java and Gradle, the manifests of the Claude Code plugin and of the pi
-  package, and the MIT license.
+  `code-slop-models`), a `mise.toml` that pins Java, Gradle, and TLC, the manifests of the Claude Code plugin and of
+  the pi package, and the MIT license.
+- The interface `Check` connects the checks of commit messages, Markdown files, and comments to the command line and
+  to the hook dispatcher, with the exit codes 0 for clean, 2 for violations, and 1 for a check that failed.
+- `code-slop.toml` in the root of a repository configures the checks, and the command line reads its TOML without a
+  dependency.
+- `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the test catalog.
+  It accepts the escape hatch `code-slop: allow <ID> <reason>`, a baseline that may only fall, and hashes of the
+  production functions that a test-side copy follows.
+- The test catalog has general rules in `plugins/code-slop/rules/tests.toml`, which name no language or tool, and
+  profiles for 16 frameworks with a bad and a good example per detector. `catalog --check` keeps the layers apart, and
+  `docs/catalog/tests.md` is generated from them.
+- `hook` dispatches the events of Claude Code, Codex, and pi after a tool call and at the end of a turn. The Stop hook
+  blocks the end of a turn while the changed tests have findings, at most three times in a row, and a TLA+ model that
+  `gradle check` runs with TLC shows that every turn ends.
+- The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
+  note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
+- `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
+  hashes, and `vendor --check` fails when a copy was edited or is outdated.
+- `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
+  strength, the tests that kill no mutant, and the surviving mutants.
+- The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
+  strongest findings in a scratch worktree, and write `code-slop-report.md`.
+- `docs/measurements.md` records the hits of the scanner in five repositories and the false positives that the tuning
+  removed.
+- The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate
+  of 45 tokens. CI also runs PIT with measured thresholds, the toolchain check, the check of the commit messages,
+  and Qodana, and a release workflow publishes both jars with their SHA-256 checksums.

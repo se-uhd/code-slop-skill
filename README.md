@@ -1,18 +1,79 @@
 # code-slop
 
-Agent Skills and hooks that catch tests which cannot fail when the behavior breaks, tests that fail when only the
-implementation changes, and further test smells. The plugin works in Claude Code, Codex, and pi.
+Agent Skills, hooks, and checks that catch tests which cannot fail when the behavior breaks, tests that fail when only
+the implementation changes, tests that never run, and flaky tests. The plugin works in Claude Code, Codex, and pi, and
+one command line runs the checks of commit messages, Markdown files, and comments for the repositories that use it.
 
-The repository holds:
+## What it contains
 
-- a catalog of test smells with an ID, a detection class, the languages, and a fix for each entry;
-- `code-slop-cli`, a self-contained jar with the hook dispatcher, the deterministic test scanner `scan-tests`, the
-  checks of commit messages, Markdown files, and comments, and `vendor`, which copies the skills and hook launchers into
-  a repository;
-- `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams;
-- the review skills `/code-slop:review-tests` for a whole repository and `/code-slop:review-tests-diff` for a diff.
+- The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as T3 "The test cannot fail", and
+  profiles that show each rule in a framework with a bad and a good example.
+  [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
+- `code-slop-cli`, a self-contained jar that needs only a JDK:
+  - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
+  - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the changed tests
+    have findings, at most three times in a row;
+  - `check-commit`, `check-markdown`, and `check-comments` check commit messages, Markdown files, and comments;
+  - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler;
+  - `vendor` copies the skills and launchers into a repository that does not install the plugin.
+- `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams.
+- The review skills `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
 
-The project is under construction. The sections below grow with it.
+## Install the plugin
+
+Claude Code:
+
+```text
+/plugin marketplace add se-uhd/code-slop-skill
+/plugin install code-slop
+```
+
+Codex accepts the same manifests:
+
+```text
+codex plugin marketplace add se-uhd/code-slop-skill
+codex plugin add code-slop@code-slop
+```
+
+The repository root is a pi package. Install it from a release tag, and invoke a skill with `/skill:review-tests`:
+
+```text
+pi install git:github.com/se-uhd/code-slop-skill@<tag>
+```
+
+## Use it in a repository
+
+A repository pins one version of the jar in `mise.toml`, with its checksum, as it pins other tools:
+
+```toml
+"http:code-slop-cli" = { version = "2026-11", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
+```
+
+Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills, the launcher
+`.claude/hooks/code-slop-hook.sh`, and the pi extension into the repository, with one shared copy of the catalogs and
+the manifest of hashes in `.claude/code-slop/`, and `vendor --check` in CI fails when a copy was edited. The launcher starts the JVM only for an event that a check needs. Wire it in `.claude/settings.json`
+and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build
+resolves the same jar from the release, as [docs/design.md](docs/design.md) describes.
+
+`code-slop.toml` in the root, or `.claude/code-slop/code-slop.toml`, configures the checks. For the test scanner:
+
+```toml
+[tests]
+exclude = ["generated/**"]
+
+[tests.rules.T2b]
+exclude = ["models/**"]
+```
+
+A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the
+existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the hits in five
+repositories.
+
+## Connect a JVM application to its models
+
+The models library checks a TLA+ model and an Alloy model against the code of a JVM application. How an application
+marks the classes and functions that a model describes, with its own annotations or marker interfaces, is in
+[docs/models/jvm.md](docs/models/jvm.md).
 
 ## Build
 
@@ -22,6 +83,17 @@ The build needs only [mise](https://mise.jdx.dev):
 mise install
 gradle build
 ```
+
+`gradle build` compiles with warnings as errors, runs ktlint, detekt, the tests, the coverage gate, CPD, the test
+scanner over the own tests, the check of the catalog, and TLC on the model of the Stop hook. CI also runs PIT, the
+checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the conventions, and
+[docs/design.md](docs/design.md) the design.
+
+## Versioning
+
+The project uses CalVer with a revision counter per month: `YYYY-MM` for the first release of a month, then
+`YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on. Each release is a Git tag, and its assets are both jars with their SHA-256
+checksums.
 
 ## License
 

@@ -20,7 +20,7 @@ class CatalogDocs(
     fun render(): Map<String, String> =
         catalog.rules.map { it.catalog }.distinct().associate { name ->
             "docs/catalog/$name.md" to render(name)
-        }
+        } + ("docs/catalog/profiles.md" to ProfileDocs(profiles).render())
 
     private fun render(name: String): String {
         val source = Config(Toml.parse(resources.list("rules")["$name.toml"].orEmpty()))
@@ -98,26 +98,25 @@ class CatalogDocs(
             .distinct()
             .sorted()
             .joinToString(", ")
-
-    private fun wrap(
-        text: String,
-        indent: String = ""
-    ): String {
-        val lines = mutableListOf<String>()
-        var line = StringBuilder()
-        for (word in text.split(' ').filter { it.isNotEmpty() }) {
-            if (line.isNotEmpty() && line.length + 1 + word.length > WIDTH) {
-                lines += line.toString()
-                line = StringBuilder(indent)
-            }
-            if (line.isNotEmpty() && line.toString() != indent) line.append(' ')
-            line.append(word)
-        }
-        lines += line.toString()
-        return lines.joinToString("\n")
-    }
-
-    private companion object {
-        const val WIDTH = 120
-    }
 }
+
+/** Wraps Markdown text at 120 characters, with [indent] before each continuation line. */
+internal fun wrap(
+    text: String,
+    indent: String = ""
+): String {
+    val lines = mutableListOf<String>()
+    var line = StringBuilder()
+    for (word in text.split(' ').filter { it.isNotEmpty() }) {
+        if (line.isNotEmpty() && line.toString() != indent && line.length + 1 + word.length > MARKDOWN_WIDTH) {
+            lines += line.toString()
+            line = StringBuilder(indent)
+        }
+        if (line.isNotEmpty() && line.toString() != indent) line.append(' ')
+        line.append(word)
+    }
+    lines += line.toString()
+    return lines.joinToString("\n")
+}
+
+private const val MARKDOWN_WIDTH = 120

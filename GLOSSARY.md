@@ -1,0 +1,40 @@
+# Glossary
+
+This glossary defines one term for each concept of code-slop. Use these terms in the documentation, the skills, the
+general rules and profiles, KDoc and comments, and the messages of the command line. Identifiers keep their spelling,
+and the Code column lists the identifiers that name a concept. Each definition names the broader concept and the
+characteristics that set the concept apart, after ISO 704, so that it can replace the term.
+
+## Catalog
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| general rule | rule of a catalog that describes a smell without naming a language, a framework, or a tool. Note: Each general rule has an ID, a principle, a rationale, a detection class, a fix, and references. | `CatalogRule`, `[[rule]]` in `plugins/code-slop/rules/*.toml` | `docs/adr/004-layers-of-the-catalog.md` |
+| catalog | file of general rules on one subject, such as tests or comments | `Catalog`, `plugins/code-slop/rules/<catalog>.toml` | `docs/design.md`, Layers |
+| detection class | property of a general rule that states whether the scanner decides its cases (deterministic), reports candidates (heuristic), or leaves them to a review (judgment) | `Detection` | `plugins/code-slop/rules/tests.toml` |
+| profile | description of how the general rules appear in one framework of one language, with a bad and a good example per rule and the rules that do not apply | `Profile`, `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | `docs/adr/004-layers-of-the-catalog.md` |
+| language adapter | implementation that gives the core the file extensions, the patterns of test files, and the syntax of comments and string literals of one language | `LanguageAdapter` | `docs/design.md`, Layers |
+| detector | implementation of one general rule for one profile that reports the lines of a test file where the rule applies | `Detector`, `PatternDetector` | `docs/design.md`, Layers |
+| mutation adapter | implementation that reads the report of one mutation testing tool into mutants and their killing tests | `MutationAdapter`, `Mutant`, `MutationReport` | `docs/design.md`, Layers |
+
+## Test scanner
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| test scanner | subcommand of the command line that runs the detectors over test files and reports errors and candidates | `scan-tests`, `Scanner`, `TestScanCheck` | `docs/design.md`, Test scanner |
+| error | finding of a detector of a deterministic or ratcheted rule that fails the scan unless an escape hatch or the baseline covers it | `Severity.ERROR` | `docs/design.md`, Test scanner |
+| candidate | finding of a detector of a heuristic rule that only a review judges | `Severity.CANDIDATE`, `--candidates` | `docs/design.md`, Test scanner |
+| escape hatch | comment `code-slop: allow <ID> <reason>` that exempts the lines that it covers from one rule | `Allowances` | `docs/adr/005-escape-hatch-and-baseline.md` |
+| baseline | committed file of the number of errors per rule and file that a repository tolerates, which may only fall | `Baseline`, `code-slop-baseline.tsv` | `docs/adr/005-escape-hatch-and-baseline.md` |
+| follows hash | hash of a production function that a test-side copy records in a comment `code-slop: follows`, so that a change of the function fails the scan | `Follows`, `--update-follows` | rule T6c |
+
+## Hooks
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| hook dispatcher | subcommand of the command line that reads one event of an agent and runs the checks that the event needs | `hook`, `Dispatcher`, `HookEvent` | `docs/design.md`, Hook dispatcher |
+| launcher | POSIX shell script that filters the event of a hook and starts the command line only for an event that a check needs | `plugins/code-slop/hooks/code-slop-hook.sh` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |
+| Stop guard | part of the hook dispatcher that decides whether the end of a turn is blocked, at most a fixed number of times in a row | `StopGuard` | `docs/adr/003-stop-hook-without-a-loop.md` |
+| check | implementation of one subcommand that reports the violations of a target, such as a commit or files | `Check`, `CheckRequest`, `CheckResult` | `docs/design.md`, Interface of the checks |
+| violation | breach of a rule that a check reports as `path:line: message` | `Violation` | `docs/design.md`, Interface of the checks |
+| vendored copy | copy of the skills, catalogs, and launchers that `vendor` writes into a repository without the plugin, with the hash of each file in a manifest | `Vendor`, `code-slop-vendor.tsv` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |

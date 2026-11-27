@@ -65,7 +65,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("input", async () => {
 		stopHookActive = false;
-		return undefined;
+		return { action: "continue" as const };
 	});
 
 	pi.on("tool_result", async (event, ctx) => {

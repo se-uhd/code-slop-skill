@@ -1,5 +1,11 @@
 title = "The Kotlin and Java standard libraries"
 
+
+[[native]]
+tool = "detekt"
+rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest", "ForbiddenImport of kotlin.reflect.full.* and org.springframework.test.util.ReflectionTestUtils"]
+covers = ["I5", "F2", "I3"]
+
 [[rule]]
 id = "I5"
 bad = '''

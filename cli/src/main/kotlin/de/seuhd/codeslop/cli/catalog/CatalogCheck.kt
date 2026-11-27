@@ -160,10 +160,7 @@ class CatalogCheck(
                 "ArchUnit",
                 "Konsist",
                 "semgrep",
-                "ast-grep",
-                "TLA+",
-                "Alloy",
-                "PlantUML"
+                "ast-grep"
             )
     }
 }

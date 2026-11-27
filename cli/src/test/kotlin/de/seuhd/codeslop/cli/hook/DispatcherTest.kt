@@ -108,4 +108,30 @@ class DispatcherTest {
 
         assertThat(dispatcher.handle(Events.edit("claude", repository.root, sleepyTest)).exitCode).isEqualTo(0)
     }
+
+    @Test
+    fun `names the Git hooks that the clone has not enabled after a commit`() {
+        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
+        repository.commit()
+
+        val output =
+            dispatcher.handle(
+                Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit")
+            )
+        val note = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(note["additionalContext"].toString()).contains("core.hooksPath .githooks")
+    }
+
+    @Test
+    fun `stays silent after a commit when the clone has enabled the Git hooks`() {
+        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
+        repository.commit()
+        repository.git("config", "core.hooksPath", ".githooks")
+
+        assertThat(
+            dispatcher.handle(Events.parse("codex", "post-tool-use-bash", repository.root, command = "git commit"))
+        ).isEqualTo(HookOutput(0))
+    }
 }

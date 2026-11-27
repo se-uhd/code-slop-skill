@@ -2,21 +2,51 @@
 
 Maintainer guidance for code-slop. The plugin catches tests that cannot fail and tests coupled to implementation
 details, and it runs the checks of commit messages, Markdown files, and comments for the repositories that use it.
+`docs/design.md` describes the design, `GLOSSARY.md` the terms, and `docs/adr/` the decisions.
 
 ## Build
 
-- `mise install` installs Java and Gradle and enables the Git hooks of `.githooks/`.
-- `gradle build` compiles, tests, and checks every subproject. `gradle :cli:jar` writes the self-contained jar
-  `cli/build/libs/code-slop-cli-<version>.jar`.
-- The subprojects are `cli` (the hook dispatcher, the checks, the test scanner, and `vendor`) and `models` (the TLC
-  and Alloy runners and the PlantUML rendering).
+- `mise install` installs Java, Gradle, and TLC and enables the Git hooks of `.githooks/`. As an agent, run
+  `git config core.hooksPath .githooks` before your first commit when `git config core.hooksPath` prints nothing else.
+- `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the coverage
+  gate, CPD, `scanTests` (the test scanner over the own tests), `catalogCheck`, and `checkModels` (TLC). Run it before
+  every commit. `gradle ktlintFormat` applies the fixes of ktlint.
+- CI also runs `gradle :cli:pitest` with the thresholds of `gradle.properties`, `scripts/check-toolchain-versions.sh`,
+  the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh` before a push when Docker is available.
+- `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
+- ADR 002 and ADR 007 give the reason of each threshold. Never lower a threshold to make a build pass; raise it with a
+  new measurement.
+
+## Layers
+
+The general rules stay apart from their implementations (ADR 004):
+
+- A general rule in `plugins/code-slop/rules/<catalog>.toml` names no language, framework, or tool.
+- A profile in `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule of a detector with a bad
+  and a good example, and lists the deterministic rules that do not apply in its language with a reason.
+- A detector, a language adapter, or a mutation adapter is a class with a constructor without parameters, listed in its
+  file of `cli/src/main/resources/META-INF/services/`. `RegistryTest` fails when the line is missing.
+- A new detector needs its profile entry with both examples, which `ProfileExamplesTest` runs through the detector.
+- A new mutation tool needs `plugins/code-slop/mutation/<tool>/README.md` and its adapter.
 
 ## Conventions
 
-- Commit messages follow Conventional Commits. Every commit of an agent ends with the `Co-Authored-By:` trailer.
+- Commit messages follow Conventional Commits. The subject has the form `type(scope): description` with at most 72
+  characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters follow. The trailers, such as
+  `Co-Authored-By:`, come last. The scope is optional, such as `cli`, `hooks`, `review-tests`, or `mutation`.
 - The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
-- Markdown lines have at most 120 characters.
-- Every check, every rule of the test scanner, and the dispatcher have tests, and the hook tests use events of Claude
-  Code, Codex, and pi as fixtures. The tests themselves pass the test scanner.
+- Markdown lines have at most 120 characters, outside tables and code blocks.
+- KDoc only on public declarations, with at most 6 lines on a type and 3 on another declaration. A line comment is an
+  `// ADR-NNN` pointer or `// External: <url> <reason>`.
+- Every check, every detector, and the dispatcher have tests, and the hook tests use events of Claude Code, Codex, and
+  pi as fixtures (`cli/src/test/resources/events/`). The tests pass the test scanner, and a test asserts what a message
+  means, such as a rule ID and a line, not its wording.
 - The changelog lists every change under `[Unreleased]` until a release.
-- `docs/design.md` records the design decisions and the interface between the dispatcher and the checks.
+
+## Releases
+
+Releases use CalVer: `YYYY-MM`, then `YYYY-MM_rev1`, and so on. The version is in `gradle.properties`,
+`plugins/code-slop/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the `metadata.version` of each
+`SKILL.md`. A release commit has the subject `chore(release): <version>` and moves `[Unreleased]` of the changelog under
+the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes both jars with their
+checksums. Ask the maintainer before a release commit, a tag, or a push.

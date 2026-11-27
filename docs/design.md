@@ -43,9 +43,10 @@ fails when a class is missing from its file.
 `code-slop catalog --check`, which `gradle check` runs as `catalogCheck`, enforces the separation:
 
 - every detector, profile entry, and adapter names a rule ID of `rules/`, and every detector names a profile;
-- every deterministic rule has, in each profile of a language, a detector or an entry in `[[not-applicable]]` with a
-  reason;
-- the bad example of a profile entry gives a finding of its detector, and the good example gives none;
+- every deterministic rule has, in each language with a detector, a detector of that language or of every language, or
+  an entry in `[[not-applicable]]` of a profile of the language with a reason;
+- every detector has an entry with a bad and a good example in its profile, and `ProfileExamplesTest` checks that the
+  bad example gives a finding of the detector and the good example none;
 - no general rule names a language, a framework, or a tool of the profiles and adapters;
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files.
 
@@ -60,6 +61,47 @@ fails when a class is missing from its file.
   `rules/models.toml` and `docs/models/`, and the JVM library into the subproject `models`. Its guide on connecting a
   JVM application to the models through the annotations or marker interfaces of the application is
   `docs/models/jvm.md`, which the README links.
+
+## Version of code-slop in a repository
+
+A repository pins one version in one place: the tool `http:code-slop-cli` of its `mise.toml`, with the URL of the jar
+of the release and its checksum, as `README.md` shows. Everything else reads the version from there:
+
+- The launcher of the hooks runs the jar of `mise where http:code-slop-cli`.
+- A Gradle build reads the version from `mise.toml` in `settings.gradle.kts` and resolves the jar from an Ivy
+  repository whose pattern is the download URL of the release. Gradle reads the file, not mise, so the build works in
+  an IDE that starts Gradle without mise on the `PATH`. Dependency verification checks the checksum, which
+  `gradle --write-verification-metadata sha256` copies into `gradle/verification-metadata.xml`.
+
+```kotlin
+val codeSlop =
+    file("mise.toml").readLines().firstNotNullOf {
+        Regex("""^"http:code-slop-cli" = \{ version = "([^"]+)"""").find(it)?.groupValues?.get(1)
+    }
+
+dependencyResolutionManagement {
+    repositories {
+        ivy {
+            url = uri("https://github.com/se-uhd/code-slop-skill/releases/download")
+            patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
+            metadataSources { artifact() }
+            content { includeGroup("se-uhd") }
+        }
+    }
+}
+```
+
+A task of the build then runs `se-uhd:code-slop-cli:$codeSlop` with `JavaExec` under its old name, such as
+`markdownLimits`. A consumer with a local Ivy repository of the same layout resolved the jar this way on 2026-11-27, and
+mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for. The redirect of the download
+URL of GitHub is untested until the first release. The checksum stands in two files, because mise and Gradle each verify
+their own download, but a new version changes both in one commit, and a mismatch fails the first build.
+
+## Thresholds after a merge
+
+The coverage gate, the thresholds of PIT, and the limit of CPD are measured on the code of `main` (ADR 007). A merge of
+the branches `checkers` and `models` measures them again and records the new values in ADR 007, without lowering a
+value below the measurement.
 
 ## Interface of the checks
 
@@ -111,9 +153,10 @@ Without `--root`, the root is the worktree that holds the working directory.
 
 ## Configuration of a repository
 
-A repository configures code-slop in `code-slop.toml` in its root. The command line also looks for
-`.code-slop.toml` and `config/code-slop.toml`, in this order, so that a repository can keep the file with its other
-configuration. `Config.load` reads the first file that exists. Without a file, every check uses its defaults.
+A repository configures code-slop in `code-slop.toml` in its root. The command line also looks for `.code-slop.toml`,
+`config/code-slop.toml`, and `.claude/code-slop/code-slop.toml`, in this order, so that a repository can keep the file
+with its other configuration or out of sight. `Config.load` reads the first file that exists. Without a file, every
+check uses its defaults.
 
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
@@ -130,11 +173,11 @@ the profile applies to the file. The exit codes are those of the checks.
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
   needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The comment check of each repository
   accepts this directive in any comment, also after an `ADR-NNN` pointer.
-- The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path) holds the count of errors per rule and
-  file that the repository tolerates. A scan fails when a file has more, and a full scan fails when a file has fewer,
-  so that the baseline only falls. `--create-baseline` writes it once, `--update-baseline` lowers it and refuses to
-  raise it, and `--check-baseline-against <rev>` fails when the baseline allows more than at the revision, which CI
-  runs against the base of a pull request.
+- The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
+  holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
+  full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
+  `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
+  allows more than at the revision, which CI runs against the base of a pull request.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
