@@ -5,4 +5,4 @@ import (
 	"time"
 )
 
-func Testlower(t *testing.T) { time.Sleep(time.Second) } // lab G11 N2,I5
+func Testlower(t *testing.T) { time.Sleep(time.Second) } // variant G11 N2,I5

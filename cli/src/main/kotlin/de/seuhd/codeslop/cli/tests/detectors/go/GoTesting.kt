@@ -6,31 +6,26 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "go/testing"
 
-/** The functions of a Go file: the top-level functions with their parameters and bodies, and the build tags. */
 internal object GoFunctions {
     data class Function(
         val name: String,
-        /** The index of `func`. */
         val start: Int,
         val parameters: List<IntRange>,
-        /** The index range of the body from `{` to `}`. */
         val body: IntRange
     )
 
     private val LOGS = setOf("Log", "Logf", "Print", "Printf", "Println", "println", "print")
 
-    /** The words of `testing.T` and the spaces of the rendered `* testing . T`. */
     private const val TYPE_WORDS = 2
     private const val TYPE_SPACES = 3
 
-    /** Whether the file has a build tag that exempts it from [rule], such as a probe or an end-to-end test. */
     fun tagged(
         file: SourceFile,
         context: ScanContext,
@@ -41,7 +36,6 @@ internal object GoFunctions {
         return tags.any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(buildLine) }
     }
 
-    /** The top-level functions, without methods. */
     fun functions(file: SourceFile): List<Function> {
         val tokens = file.tokens
         return tokens.indices
@@ -62,7 +56,6 @@ internal object GoFunctions {
 
     fun tests(file: SourceFile): List<Function> = functions(file).filter { it.name.startsWith("Test") }
 
-    /** Whether [parameter] is a `*testing.T` under any import name of `testing`, with or without a name. */
     fun testingT(
         file: SourceFile,
         parameter: IntRange
@@ -76,7 +69,6 @@ internal object GoFunctions {
             file.imports.resolve(words[words.size - TYPE_WORDS]) == "testing"
     }
 
-    /** The name of the `*testing.T` parameter of [function], or null. */
     fun parameterName(
         file: SourceFile,
         function: Function
@@ -89,7 +81,6 @@ internal object GoFunctions {
                 file.tokens[it.first].text
             }
 
-    /** Whether the statements of [body], the inside of braces, are all calls that log or print. */
     fun logsOnly(
         file: SourceFile,
         body: IntRange
@@ -109,7 +100,6 @@ internal object GoFunctions {
         return logs && !other
     }
 
-    /** Whether [call] logs or prints. */
     fun logs(call: Call): Boolean = call.simpleName in LOGS && call.chain.links.size <= 2
 }
 
@@ -121,7 +111,7 @@ class GoTestSignature : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         val functions = GoFunctions.functions(file)
         return functions
@@ -145,7 +135,7 @@ class GoTestSignature : Detector {
                     ) && signature && unused -> "go test does not run $name, because it does not start with Test."
 
                     else -> null
-                }?.let { Hit(tokens.line(function.start), it) }
+                }?.let { Finding(tokens.line(function.start), it) }
             }
     }
 }
@@ -174,19 +164,29 @@ class GoLogInsteadOfFailure : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else logOnlyIfs(file) + logOnlyTests(file)
+    ): List<Finding> =
+        if (GoFunctions.tagged(file, context, rule)) {
+            emptyList()
+        } else {
+            logOnlyIfs(file) +
+                logOnlyTests(file)
+        }
 
-    private fun logOnlyIfs(file: SourceFile): List<Hit> {
+    private fun logOnlyIfs(file: SourceFile): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") }
             .filter { start ->
                 val bodies = branches(file, start)
                 bodies.isNotEmpty() && bodies.all { it != null && GoFunctions.logsOnly(file, it) }
-            }.map { Hit(tokens.line(it), "The if only logs, so the test passes in the case it checks. Fail.") }
+            }.map {
+                Finding(
+                    tokens.line(it),
+                    "The if only logs, so the test passes in the case that it checks. Fail the test instead of logging."
+                )
+            }
     }
 
-    /** The insides of the branches of the `if` at [start], with null for a branch whose body is not found. */
     private fun branches(
         file: SourceFile,
         start: Int
@@ -208,7 +208,7 @@ class GoLogInsteadOfFailure : Detector {
         return bodies
     }
 
-    private fun logOnlyTests(file: SourceFile): List<Hit> {
+    private fun logOnlyTests(file: SourceFile): List<Finding> {
         val tokens = file.tokens
         return GoFunctions.tests(file).mapNotNull { function ->
             val name = GoFunctions.parameterName(file, function) ?: "t"
@@ -235,7 +235,7 @@ class GoLogInsteadOfFailure : Detector {
             if (logs &&
                 !fails
             ) {
-                Hit(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
+                Finding(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
             } else {
                 null
             }
@@ -259,7 +259,7 @@ class GoSleep :
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> = if (GoFunctions.tagged(file, context, rule)) emptyList() else super.detect(file, context)
+    ): List<Finding> = if (GoFunctions.tagged(file, context, rule)) emptyList() else super.detect(file, context)
 
     override fun matches(
         file: SourceFile,

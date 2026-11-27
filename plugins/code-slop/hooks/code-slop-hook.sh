@@ -10,8 +10,8 @@ event=$(cat)
 # The events that a check needs: the start and the end of a turn, a shell command that names git and commit, and an edit
 # of a file with an extension of a language adapter of code-slop, of Markdown, or of the baseline (tsv), or of the
 # configuration code-slop.toml, which names the path of the baseline. A patch of Codex that deletes such a file counts
-# too. grep reads the fields of the event in linear time, and skips the content of a file in tool_response, whose
-# quotes JSON escapes. LauncherTest checks the list of extensions against the language adapters.
+# too. grep reads the fields of the event in linear time, and skips the content of a file in tool_response, because
+# JSON escapes the quotes in it. LauncherTest checks the list of extensions against the language adapters.
 extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript'
 files='(\.('"$extensions"')|code-slop\.toml)'
 printf '%s' "$event" | grep -E -i -q \

@@ -9,7 +9,7 @@ metadata:
 
 # Review of the comments of a repository
 
-This skill keeps the comments that carry what the code cannot: the contract of an interface, the reason of a decision,
+This skill keeps the comments that state what the code cannot: the contract of an interface, the reason of a decision,
 and a constraint from outside. It reports every other comment with the place where its content belongs, such as a name,
 a type, a test, a check, or a decision record. The review is read-only and writes only the report.
 
@@ -20,7 +20,7 @@ first of these directories that exists: `<skill-dir>/catalog/` (a copy that `cod
 `<skill-dir>/../../` (the plugin).
 
 - `rules/comments.toml` holds the general rules CM1 to CM12, each with its principle, rationale, detection class, fix,
-  and escape hatch.
+  and exemption.
 - `profiles/<language>/comments/profile.toml` holds the conventions of a language: the markers of a doc comment, the
   directives of its tools, a bad and a good example per rule, the rules that do not apply, and the native tool that
   checks a rule, such as a detekt rule.
@@ -47,21 +47,22 @@ guide.
 
 2. **Deterministic checks.** Run `check-comments` with the paths of the scope. For a language whose profile names a
    native tool, run that tool as the repository runs it, such as `gradle detekt` for Kotlin with the rule set
-   `code-slop-comments`, and read its report. Every finding is a finding unless you show that the check is wrong,
-   which you report as a false positive with the reason. The escape hatch `code-slop: allow <ID> <reason>` exempts
-   only the rules that it names and no comment rule; check that its reason holds.
+   `code-slop-comments`, and read its report. Every reported violation is a finding unless you show that the check is
+   wrong. Report such a violation as a false positive with the reason.
+   The exemption comment `code-slop: allow <ID> <reason>` exempts only the rules that it names and no comment rule.
+   Check that its reason holds.
 
-3. **Judgment.** Read each remaining comment with the code around it, and apply the rules whose detection class is
-   `judgment` or that no tool of the repository checks:
-   - CM11: the comment restates the next statement, lists the steps of a function, or labels the phases of a test with
+3. **Judgment.** Read each remaining comment with the code around it, and apply the rules with the detection class
+   `judgment` and the rules that no tool of the repository checks:
+   - CM11: The comment restates the next statement, lists the steps of a function, or labels the phases of a test with
      nothing more. Propose the rename or the extraction that makes the comment unnecessary.
-   - CM1 in a repository without pointers: the comment explains a decision. Propose the decision record and the
+   - CM1 in a repository without pointers: The comment explains a decision. Propose the decision record and the
      pointer, and quote the text that moves.
-   - CM3: the doc comment repeats the name or the signature, or narrates the implementation. Quote the sentence to
+   - CM3: The doc comment repeats the name or the signature, or narrates the implementation. Quote the sentence to
      delete.
    - CM8 to CM10 and CM12, also where no tool checks them: filler phrases, inflated words, typographic characters,
      markers of unfinished work, and positions such as "see above".
-   - A doc comment that contradicts the code it documents. This is the most important finding of a review: read the
+   - A doc comment that contradicts the code that it documents. This is the most important finding of a review: Read the
      code and name the case in which the comment is wrong.
    Apply each rule as a diagnostic, not as a word match. Keep a comment that states what the code cannot, and say so
    under accepted cases.
@@ -71,8 +72,8 @@ guide.
    - Scope: the repository, the commit, the languages, the policy of the repository, and the version of code-slop.
    - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A
      finding of a tool names the tool.
-   - Accepted cases: comments that look like findings and are not, each with the reason, and the escape hatches whose
-     reason holds.
+   - Accepted cases: comments that look like findings and are not, each with the reason, and the exemption comments with
+     a reason that holds.
    - Checks: which rules a check already enforces in the build, which rules only a review finds, and the configuration
      that would let a check enforce more, such as a `[comments]` table or a native rule in a profile.
    Report the numbers that you counted, and do not estimate them.

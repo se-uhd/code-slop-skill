@@ -56,6 +56,11 @@ detekt {
     config.from(rootProject.file("config/detekt/detekt.yml"))
 }
 
+// ADR-006 the comment rules of code-slop-detekt on the own code, as in coffee-kitty and campus-coffee-consumption
+dependencies {
+    "detektPlugins"(project(":detekt"))
+}
+
 // ADR-002 all rules on the tests as well
 tasks.named<Detekt>("detekt") {
     setSource(files("src/main/kotlin", "src/test/kotlin"))
@@ -92,8 +97,8 @@ tasks.named<JacocoReport>("jacocoTestReport") {
     }
 }
 
-// ADR-007 the coverage gate with the minimums of gradle.properties
-val coverageGate =
+// ADR-007 the check of the coverage minimums of gradle.properties
+val coverageCheck =
     tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
         dependsOn(tasks.named("test"))
         val lines =
@@ -119,10 +124,10 @@ val coverageGate =
                     minimum = branches
                 }
             }
-            // ADR-007 a test runs a line of every function, as in Coffee Kitty
+            // ADR-011 a test runs a line of every function, as in Coffee Kitty
             rule {
                 element = "METHOD"
-                // ADR-007 the methods that Kotlin generates for default arguments, which a full call skips
+                // ADR-011 the methods that Kotlin generates for default arguments, which a full call skips
                 excludes = listOf("*lambda*", "*\$default(*", "*DefaultConstructorMarker*")
                 limit {
                     counter = "LINE"
@@ -132,7 +137,7 @@ val coverageGate =
             }
         }
     }
-tasks.named("check") { dependsOn(coverageGate) }
+tasks.named("check") { dependsOn(coverageCheck) }
 
 // ADR-001 reproducible jars, so that a build of a commit has the checksum of its release
 tasks.withType<AbstractArchiveTask>().configureEach {

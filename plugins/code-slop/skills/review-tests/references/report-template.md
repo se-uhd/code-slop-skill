@@ -17,8 +17,8 @@ One table per category (T, N, I, F, D, and for a diff A), with these columns:
 
 ## 3. Accepted cases
 
-Borderline cases that are no findings, each with the reason, including the escape hatches whose reason holds and the
-false positives of the scanner.
+Borderline cases that are not findings, each with the reason, including the exemption comments with a reason that holds
+and the false positives of the scanner.
 
 ## 4. Rule checks over the source
 
@@ -26,7 +26,7 @@ One line per deliberate check of the source, such as an architecture test.
 
 ## 5. Deterministic checks
 
-| Check | Tool | What it flags | What it cannot see | Hits now | False positives | Escape hatch |
+| Check | Tool | What it flags | Limits of the scanner | Findings now | False positives | Exemption |
 | --- | --- | --- | --- | --- | --- | --- |
 
 Say which numbers you measured and which you estimated, and which patterns need judgment.

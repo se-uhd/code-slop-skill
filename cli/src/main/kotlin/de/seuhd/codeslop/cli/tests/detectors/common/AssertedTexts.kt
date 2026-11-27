@@ -10,11 +10,6 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
 
-/**
- * The string literals that an assertion compares: the arguments of `assertThat` or `expect` and of their checks, the
- * values of an assertion function, a string next to `==` or `!=`, and the words of a check command in shell. The name
- * of a test, the message of an assertion, and a check that a text is absent are no compared texts.
- */
 internal object AssertedTexts {
     private val MESSAGES = setOf("as", "describedAs", "withFailMessage", "overridingErrorMessage")
     private val ABSENT =
@@ -31,10 +26,6 @@ internal object AssertedTexts {
     const val I1 = "I1"
     const val I1_MIN_WORDS = 3
 
-    /**
-     * The asserted texts of [file] with at least [minWords] words that the production code spells out, or with
-     * [spelled] false those that it does not. A production phrase counts with as many words as rule I1 asks for.
-     */
     fun of(
         file: SourceFile,
         context: ScanContext,
@@ -74,7 +65,6 @@ internal object AssertedTexts {
         }
     }
 
-    /** The operand of the comparison at [operator] in [direction], up to `&&`, `{`, a comma, or an open bracket. */
     private fun operand(
         tokens: Tokens,
         operator: Int,
@@ -100,7 +90,6 @@ internal object AssertedTexts {
             token.isWord("if", "return", "case", "else")
     }
 
-    /** The token ranges of the values that [call] compares, if it is an assertion. */
     private fun values(
         file: SourceFile,
         call: Call
@@ -138,7 +127,6 @@ internal object AssertedTexts {
         }
     }
 
-    /** The values of `assertThat(x).isEqualTo(y)` or `expect(x).toBe(y)`, without messages and checks of absence. */
     private fun chained(entry: Call): List<IntRange> {
         val values = entry.arguments.take(if (entry.simpleName == "expect") 1 else entry.arguments.size).toMutableList()
         for (link in entry.rest.takeWhile { it.name != "not" }) {
@@ -151,7 +139,6 @@ internal object AssertedTexts {
         return values
     }
 
-    /** The values of an assertion function, such as `assertEquals(a, b, message)` or `assert.Equal(t, a, b)`. */
     private fun function(
         file: SourceFile,
         call: Call
@@ -170,7 +157,6 @@ internal object AssertedTexts {
         return arguments.drop(skip).take(count) + listOfNotNull(lambda)
     }
 
-    /** The offsets of the check commands of a shell file, such as `[ "$output" = "x" ]`, `assert_output`, or `grep`. */
     private fun shell(file: SourceFile): List<IntRange> {
         val commands = ShellCommands(file)
         return commands.lines.indices

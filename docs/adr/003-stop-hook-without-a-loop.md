@@ -41,13 +41,13 @@ progress stops.
 * The hook keeps the count and a hash of the findings per session in `<common-dir>/code-slop/stop-<session>`, which all
   worktrees of a repository share. [ADR 010](010-files-that-a-turn-touched.md) defines which test files it scans.
 * When the hook lets a turn end with `stop_hook_active`, it keeps the count, because the run can go on without a
-  prompt: another Stop hook of Claude Code or Codex blocks, or another extension of pi continues the run.
+  prompt: Another Stop hook of Claude Code or Codex blocks, or another extension of pi continues the run.
 * The pi extension sets `stop_hook_active` after its own block and clears it on input of the user (the sources
   `interactive` and `rpc`), not on the input of another extension and not when the hook lets the run end.
 * The model `cli/src/test/tla/StopHook.tla` checks with TLC, for `stop-blocks` of 0, 1, and 3, that at most
-  `stop-blocks` blocks follow a prompt of the user, also when the run goes on without one, and that every attempt to
-  end a turn ends it, whatever the agent does with the findings. Without the two limits, TLC finds a behavior in which
-  the turn never ends, and with a count that starts again after an allowed end, one with more blocks than the limit.
+  `stop-blocks` blocks follow a prompt of the user, also when the run goes on without one, and that every attempt to end
+  a turn ends it, whatever the agent does with the findings. Without the two limits, TLC finds a behavior in which the
+  turn never ends, and with a count that starts again after an allowed end, a behavior with more blocks than the limit.
 
 ## Consequences
 

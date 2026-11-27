@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import java.security.MessageDigest
 
@@ -11,14 +11,14 @@ import java.security.MessageDigest
  * T6c: a test-side copy of a production function names the function in a comment `code-slop: follows <path>#<name>
  * sha256:<hash>`. The detector fails when the function changed since someone reviewed the copy.
  */
-class FollowsDrift : Detector {
+class FollowedFunctionChanged : Detector {
     override val rule = "T6c"
     override val profile = Detector.ANY
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Follows.references(file).mapNotNull { reference ->
             val current = Follows.hash(context, reference.path, reference.symbol)
             val message =
@@ -40,7 +40,7 @@ class FollowsDrift : Detector {
                         null
                     }
                 }
-            message?.let { Hit(reference.line, it) }
+            message?.let { Finding(reference.line, it) }
         }
 }
 

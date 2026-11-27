@@ -1,4 +1,4 @@
-# Which bar do the coverage gate and the mutation tests set?
+# Which minimums do the coverage check and the mutation tests require?
 
 ## Decision Metadata
 
@@ -21,10 +21,10 @@ ADR 007 set each threshold from a measurement on the code of that day, rounded d
 branches, and PIT at 65% mutation score and 75% test strength over a part of the classes of `cli`. Coffee Kitty and
 campus-coffee-consumption, which use code-slop, require more of their own code: 90% of the lines, 80% of the
 branches, a covered line in every function, and PIT at 90% mutation score and 90% test strength over every class. A
-tool that checks the tests of these repositories should meet their bar.
+tool that checks the tests of these repositories should meet their minimums.
 
-The tests of the branch `gates` reach this bar. The measurements ran on 2026-11-27 on one machine (16 cores, Apple M4
-Max, JDK 25.0.5, Gradle 9.9.2), while builds of other repositories ran on it:
+The tests that come with this decision reach these minimums. The measurements ran on 2026-11-27 on one machine (16
+cores, Apple M4 Max, JDK 25.0.5, Gradle 9.9.2), while builds of other repositories ran on it:
 
 * JaCoCo: `cli` covers 99.2% of its lines and 90.7% of its branches, `detekt` 100% and 90.4%, and `models` 99.3% and
   91.8%. Every function has a covered line, except the methods that the compiler generates for default arguments and
@@ -52,26 +52,30 @@ A run of PIT over all of `cli` takes about an hour on this machine, and a runner
 ## Considered Options
 
 * Keep the thresholds of ADR 007.
-* Take over the bar of Coffee Kitty and campus, with one run of PIT per subproject in CI.
-* Take over the bar of Coffee Kitty and campus, and split the classes of `cli` into parallel jobs of CI, each with the
-  thresholds of `gradle.properties`.
-* Take over the bar, and leave the slow classes out of PIT.
+* Take over the minimums of Coffee Kitty and campus, with one run of PIT per subproject in CI.
+* Take over the minimums of Coffee Kitty and campus, and split the classes of `cli` into parallel jobs of CI, each with
+  the thresholds of `gradle.properties`.
+* Take over the minimums, and leave the slow classes out of PIT.
 
 ## Decision(s)
 
-The third option. The coverage gate of `gradle check` requires 90% of the lines, 80% of the branches, and a covered
+The third option. The coverage check of `gradle check` requires 90% of the lines, 80% of the branches, and a covered
 line in every function of each subproject. PIT fails below a mutation score of 90% or a test strength of 90%
-(`gradle.properties`). CI runs PIT in five jobs: one for `detekt` and `models`, and four for the packages of `cli` in
-the table above. Each job holds the bar on its own classes, which is at least as strict as one bar over all of `cli`.
-The last job takes every class that the other jobs leave out (`-PpitExcluded`), so a new package runs there without a
-change of the workflow, and a package missing from a list runs twice instead of not at all.
+(`gradle.properties`). CI runs PIT in six jobs, as `.github/workflows/pitest.yml` lists them: one for `detekt` and
+`models`, and five for the packages of `cli`, which are `checks`, `tests`, `lang`, the group of `catalog`, `hook`,
+`mutation`, and `config`, and the other packages. The table above measured `tests` and `lang` together, and the workflow
+runs them in jobs of their own. Each job applies the thresholds to its own classes, which is at least as strict as one
+run with them over all of `cli`. The last job takes every class that the other jobs leave out (`-PpitExcluded`), so a
+new package runs there without a change of the workflow, and a package missing from a list runs twice instead of not at
+all.
 
 Leaving classes out would hide the code with the most mutants that survive or time out, such as the lexers.
 
 ## Consequences
 
-* `gradle pitest` still runs every class of each subproject in one task, as before a release (docs/release.md).
+* `gradle pitest` still runs every class of each subproject in one task, as the steps of a release require
+  (docs/release.md).
 * A change that lowers a group of packages below 90% fails its job, even when all of `cli` stays above 90%.
 * A package that grows large or slow gets a job of its own, and the table above records the groups.
-* The values of ADR 007 no longer apply. A merge measures again and records the values here, without lowering a
-  threshold (`docs/design.md`, Thresholds after a merge).
+* The values of ADR 007 no longer apply. After a merge, the values are measured again and recorded here, and no
+  threshold is lowered (`docs/design.md`, Thresholds after a merge).

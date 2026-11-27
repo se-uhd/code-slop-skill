@@ -1,6 +1,6 @@
 ---
 name: domain-model
-description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use for /domain-model, when a class or a property of the domain changes, to find where the layers of an app disagree on a limit, or to review the domain as a diagram."
+description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use for /domain-model, when a class or a property of the domain changes, to find where the layers of an app state different limits, or to review the domain as a diagram."
 license: MIT
 metadata:
   version: "2026-11"
@@ -96,8 +96,8 @@ The conformance test checks (M11, M12):
 - that each enum of the domain has the one sigs of its abstract sig;
 - that the code accepts exactly the values that each predicate `valid<Sig><Field>` accepts, by sending each value to
   the service that stores the class;
-- that every place in the code that states a bound has the value of the function of the model: a constant, an
-  annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the database;
+- that a bound has the value of the function of the model in every place of the code that states it, such as a constant,
+  an annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the database;
 - that each check of the model finds no counterexample and each run finds an instance.
 
 [`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of

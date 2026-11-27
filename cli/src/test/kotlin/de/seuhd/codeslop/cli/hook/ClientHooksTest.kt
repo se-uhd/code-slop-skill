@@ -15,13 +15,11 @@ class ClientHooksTest {
     @TempDir
     lateinit var outside: Path
 
-    /** A group of hooks of one event: its matcher, empty without one, and the commands of its hooks. */
     private data class Group(
         val matcher: String,
         val commands: List<String>
     )
 
-    /** The groups of each event of the hook file [path]. */
     private fun hooks(path: String): Map<String, List<Group>> {
         val hooks = (Json.parse(repository.resolve(path).toFile().readText()) as Map<*, *>)["hooks"] as Map<*, *>
         return hooks.entries.associate { (event, groups) ->
@@ -37,7 +35,6 @@ class ClientHooksTest {
     private fun matchers(path: String): Map<String, List<String>> =
         hooks(path).mapValues { (_, groups) -> groups.map { it.matcher } }
 
-    /** The exit code and the output of [command] in `sh -c` in [dir], with a Stop event on stdin. */
     private fun shell(
         command: String,
         dir: Path

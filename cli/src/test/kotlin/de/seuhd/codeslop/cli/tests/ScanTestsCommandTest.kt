@@ -214,10 +214,10 @@ class ScanTestsCommandTest {
     }
 
     @Test
-    fun `shows the escape hatch in the comment form of the repository`() {
+    fun `shows the exemption comment in the comment form of the repository`() {
         repository.write(path, sleeps(1))
         repository.write("tests/a.bats", "@test \"a\" {\n  sleep 1\n}\n")
-        val after = Config(mapOf("escape-hatch" to mapOf("after" to listOf("ADR-\\d{3} "))))
+        val after = Config(mapOf("exemptions" to mapOf("after" to listOf("ADR-\\d{3} "))))
 
         run()
         val plain = out.toString()

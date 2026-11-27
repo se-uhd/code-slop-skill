@@ -162,7 +162,7 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `a line with only a valid escape hatch is no comment text, and the rest of its comment still counts`() {
+    fun `a line with only a valid exemption comment is no comment text, and the rest of its comment still counts`() {
         val code =
             """
             // code-slop: allow T3 the fake answers late
@@ -194,13 +194,39 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `a repository can require the escape hatch inside a pointer, so that a bare one fails as a comment`() {
+    fun `a repository can require the exemption comment inside a pointer, so that a bare one fails as a comment`() {
         val code =
             "// code-slop: allow T3 the fake answers late\nconst a = 1;\n" +
                 "// ADR-001 code-slop: allow T3 the fake answers late\nconst b = 2;\n"
-        val toml = PI_MAIL + "[escape-hatch]\nafter = ['ADR-\\d{3} ']\n"
+        val toml = PI_MAIL + "[exemptions]\nafter = ['ADR-\\d{3} ']\n"
 
         assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 CM1")
+    }
+
+    @Test
+    fun `with only CM13, a comment line with an avoided word fails, outside a directive and an exemption`() {
+        val code =
+            "// The gate of the\n// build drift.\nconst a = 1; // eslint-disable-line gate\n/** One gate. */\n" +
+                "// code-slop: allow CM13 the comment quotes a record\n// The gate stays.\nconst b = 2;\n" +
+                "const c = 3; // code-slop: allow CM13 the gate is a quoted name\n"
+        val toml =
+            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"CM13\"]\n\n" +
+                "[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
+
+        val violations = check(mapOf("src/a.ts" to code), toml)
+
+        assertThat(violations).containsExactly("src/a.ts:1 CM13", "src/a.ts:2 CM13", "src/a.ts:4 CM13")
+    }
+
+    @Test
+    fun `a rule of comments rules that check-comments does not know is a failure of the check`() {
+        val result =
+            result(
+                mapOf("src/a.ts" to "const a = 1;\n"),
+                "[comments]\nlanguages = [\"typescript\"]\nrules = [\"CM9\"]\n"
+            )
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
     }
 
     @Test

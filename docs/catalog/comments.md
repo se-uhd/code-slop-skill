@@ -17,12 +17,13 @@ files instead.
 | CM10 | A comment marks no unfinished work | deterministic | `profiles` |
 | CM11 | A comment does not narrate the code | judgment |  |
 | CM12 | A comment names its target instead of a position | deterministic | `profiles` |
+| CM13 | A comment uses none of the words that the repository avoids | deterministic | `check-comments` |
 
 ## Rules
 
 ### CM1: A comment outside a doc comment points to a decision, a document, or an external constraint
 
-A comment that is not a doc comment is a pointer: it names a decision record and the part of it that applies, a section
+A comment that is not a doc comment is a pointer: It names a decision record and the part of it that applies, a section
 of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its content moves
 into a name, a type, a test, a check, or a decision record.
 
@@ -34,8 +35,8 @@ Fix: Delete a comment that restates the code. Turn a rule into a type, a test, o
 record and point to it with its number and the part that applies, or name the external constraint with a link and the
 reason that the code cannot change it.
 
-Escape hatch: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A
-profile lists the directive prefixes of its language.
+Exemption: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile
+lists the directive prefixes of its language.
 
 References:
 
@@ -53,7 +54,7 @@ the code.
 
 Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
@@ -73,7 +74,7 @@ their doc comments.
 Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
 wraps, or shorten its text.
 
-Escape hatch: A repository raises the limit for a kind of declaration in its configuration, with the measurement.
+Exemption: A repository raises the limit for a kind of declaration in its configuration, with the measurement.
 
 References:
 
@@ -89,7 +90,7 @@ can break without a reader of the contract noticing.
 
 Fix: Delete the doc comment, and move a reason into a decision record with a pointer.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
@@ -106,9 +107,9 @@ hexagonal architecture, their functions, and the classes that bind configuration
 Why: An implementer of a port or an operator who sets a property reads the contract without the code behind it. The
 names alone do not state preconditions, units, or the meaning of an empty result.
 
-Fix: Write the contract: what the function promises, what it expects, and what it returns or throws.
+Fix: Write the contract: what the function guarantees, what it expects, and what it returns or throws.
 
-Escape hatch: An override inherits the doc comment of the declaration that it overrides.
+Exemption: An override inherits the doc comment of the declaration that it overrides.
 
 References:
 
@@ -124,7 +125,7 @@ leaves a tag behind that names nothing.
 
 Fix: Add the tag for the parameter, or delete the doc comment when the function is not a contract.
 
-Escape hatch: A local function, an override, and a function without a doc comment are outside the rule.
+Exemption: A local function, an override, and a function without a doc comment are outside the rule.
 
 References:
 
@@ -140,7 +141,7 @@ responses, which the documentation already shows.
 
 Fix: State one point, and leave the details to the schema, the responses, or the doc comment of the code.
 
-Escape hatch: A repository sets other limits in its configuration.
+Exemption: A repository sets other limits in its configuration.
 
 References:
 
@@ -158,7 +159,7 @@ the general layer of the writing rules of ai-slop.
 
 Fix: Delete the lead-in or the praise, and write the plain word.
 
-Escape hatch: A quotation, an identifier, and a string that the code shows keep their words.
+Exemption: A quotation, an identifier, and a string that the code shows keep their words.
 
 References:
 
@@ -167,13 +168,13 @@ References:
 ### CM9: A comment uses the typed form of dashes, arrows, and quotes
 
 A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, because
-these are the characters that a keyboard types.
+these are the characters on a keyboard.
 
 Why: Typographic characters in source code come from a generator, not from a person who typed the comment.
 
-Fix: Replace the character with its typed form, or restructure the sentence instead of a dash.
+Fix: Replace the character with its typed form, or restructure the sentence so that it needs no dash.
 
-Escape hatch: A test of the characters themselves keeps them in a string, not in a comment.
+Exemption: A test of the characters themselves keeps them in a string, not in a comment.
 
 References:
 
@@ -181,14 +182,14 @@ References:
 
 ### CM10: A comment marks no unfinished work
 
-A comment does not mark work for later, such as a to-do marker, a workaround, or a temporary fix. The work happens in
-the change or goes into an issue.
+A comment does not mark work for later, such as a to-do, a workaround, or a temporary fix. The work happens in the
+change or goes into an issue.
 
-Why: A marker of unfinished work outlives the change that wrote it, because nothing fails until someone reads it.
+Why: A marker of unfinished work outlives the change that added it, because nothing fails until someone reads it.
 
 Fix: Do the work in this change, or open an issue and delete the marker.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
@@ -204,7 +205,7 @@ agent writes.
 
 Fix: Delete the comment. When the code is unclear, rename or extract a function instead.
 
-Escape hatch: None. A review judges each case, because a lexer cannot tell narration from a reason.
+Exemption: None. A review judges each case, because a lexer cannot tell narration from a reason.
 
 References:
 
@@ -219,8 +220,24 @@ Why: A position goes stale when the code moves, and a name can be searched.
 
 Fix: Name the symbol, the file, or the section.
 
-Escape hatch: None.
+Exemption: None.
 
 References:
 
 - coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)
+
+### CM13: A comment uses none of the words that the repository avoids
+
+A comment uses none of the words and phrases that the configuration of the repository lists as avoided, each with the
+term to use instead. A directive of a tool, a code span, and a URL are not prose.
+
+Why: A glossary that lists a word to avoid does not stop the next agent from writing it in a comment, and a review finds
+a use only by chance. A check finds every use, and its message names the term to use instead.
+
+Fix: Rewrite the comment with the term that the message names, and put a quoted name in a code span.
+
+Exemption: `code-slop: allow CM13 <reason>`
+
+References:
+
+- ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)

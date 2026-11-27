@@ -1,4 +1,11 @@
-# The rules that differ from the defaults of detekt (docs/adr/002-static-analysis.md).
+# The rules that differ from the defaults of detekt (docs/adr/002-static-analysis-and-thresholds.md).
+# The comment rules of code-slop-detekt (ADR 006) that coffee-kitty and campus-coffee-consumption activate as well.
+code-slop-comments:
+  active: true
+  KDocLength:
+    active: true
+  PrivateKDoc:
+    active: true
 style:
   active: true
   UseIfInsteadOfWhen:

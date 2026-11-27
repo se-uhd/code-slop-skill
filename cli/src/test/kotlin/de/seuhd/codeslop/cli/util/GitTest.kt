@@ -14,7 +14,6 @@ class GitTest {
 
     private val repository by lazy { Repository(work) }
 
-    /** Names that Git prints in C quotes unless it separates the paths with NUL. */
     private val quoted = listOf("src/ÄpfelTest.kt", "src/Quote\"Test.kt", "src/Back\\slashTest.kt", "src/Tab\tTest.kt")
 
     @Test

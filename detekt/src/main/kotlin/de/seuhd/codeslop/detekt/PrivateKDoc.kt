@@ -23,6 +23,6 @@ class PrivateKDoc(
     }
 
     private companion object {
-        const val ADVICE = "Delete the KDoc, and move a reason into an ADR with '// ADR-NNN <text>'."
+        const val ADVICE = "Delete the KDoc. Move a reason into an ADR, and point to it with '// ADR-NNN <text>'."
     }
 }

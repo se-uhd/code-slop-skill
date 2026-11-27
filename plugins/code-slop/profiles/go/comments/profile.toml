@@ -1,6 +1,6 @@
 # How the comment rules show in Go. A doc comment is the comment group directly before a declaration outside a
-# function body, as go/ast attaches it; check-comments finds it by these patterns, and the function bodies by the
-# brackets after the keyword func, past a result type with struct{} or interface{}.
+# function body, as go/ast attaches it. check-comments finds it by these patterns, and the function bodies by the
+# braces after the keyword func, past a result type with struct{} or interface{}.
 title = "Comments in Go"
 kind = "comments"
 doc-markers = []

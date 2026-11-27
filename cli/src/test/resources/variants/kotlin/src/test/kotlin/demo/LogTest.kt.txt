@@ -6,7 +6,7 @@ import org.springframework.boot.test.system.OutputCaptureRule
 
 class LogTest {
     @get:Rule
-    val output = OutputCaptureRule() // lab E30 I4b
+    val output = OutputCaptureRule() // variant E30 I4b
 
     @Test
     fun e30() {

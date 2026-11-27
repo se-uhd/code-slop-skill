@@ -34,11 +34,11 @@ The second option, because a threshold without a measurement on this code cannot
 * ktlint checks every Kotlin file and Gradle script in the official style with lines of at most 120 characters.
 * detekt applies its default rules and `config/detekt/detekt.yml` to `src/main` and `src/test` of each subproject and,
   in `detektBuildLogic`, to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the rules of
-  `config/detekt/type-resolution.yml` with type resolution. No baseline grandfathers a finding.
+  `config/detekt/type-resolution.yml` with type resolution. No baseline of detekt accepts an existing finding.
 * ktlint and detekt run on their own Kotlin compilers, `ktlint-kotlin` and `detekt-kotlin` of the version catalog.
 
 ## Consequences
 
 * Code that the default rules of detekt reject, such as a class with more than 11 functions, is split.
-* The coverage gate, the mutation thresholds, and the limit of the duplicate check follow from measurements that this
-  ADR records once the code exists.
+* The coverage minimums, the mutation thresholds, and the limit of the duplicate check follow from measurements that
+  ADR 007 and ADR 011 record.

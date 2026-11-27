@@ -4,11 +4,6 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 
-/**
- * Where `vendor` writes in a repository, from the table `[vendor]` of its configuration, and which paths it manages:
- * the files that this configuration writes, and the files that an earlier version or configuration may have written,
- * which `vendor` deletes when they match the manifest.
- */
 internal class Layout(
     vendor: Config,
     plugin: Resources,
@@ -19,10 +14,6 @@ internal class Layout(
     val runner: String? = vendor.string("runner").orDefault(DEFAULT_RUNNER)
     val registrations: List<String> = vendor.strings("registrations") ?: listOf("claude", "codex")
 
-    /**
-     * The `.gitattributes` that keep the LF line endings of the launcher and the runner, by their path, with the names
-     * of the scripts in the directory of each. sh fails on CRLF with exit code 2, which Codex reads as a block.
-     */
     val lineEndings: Map<String, List<String>> = lineEndingsOf(listOfNotNull(launcher, runner))
     val piExtension: String? = vendor.string("pi-extension").orDefault(DEFAULT_PI_EXTENSION)
     val skillsDir: String = vendor.string("skills-dir") ?: ".claude/skills"
@@ -37,7 +28,6 @@ internal class Layout(
     private val configured = vendor.strings("skills")
     val skills: List<String> = (configured ?: DEFAULT_SKILLS).filter { it in bundled }
 
-    /** The errors of the configuration, such as a path that leads out of the root. */
     val problems: List<String> =
         listOf(
             "manifest" to manifest,
@@ -57,10 +47,8 @@ internal class Layout(
                 }
             )
 
-    /** The directories that hold only files that `vendor` writes: each skill of the configuration and the catalogs. */
     val directories: List<String> = skills.map { "$skillsDir/$it" } + CATALOG
 
-    /** Whether `vendor` may have written [path], under this configuration or the defaults. */
     fun manages(path: String): Boolean =
         path in setOfNotNull(launcher, runner, piExtension, DEFAULT_LAUNCHER, DEFAULT_RUNNER, DEFAULT_PI_EXTENSION) ||
             path in lineEndings || path in lineEndingsOf(listOf(DEFAULT_LAUNCHER, DEFAULT_RUNNER)) ||

@@ -86,7 +86,6 @@ object Commands {
         return files.toList()
     }
 
-    /** [argument] relative to [directory], or null when it is no valid path, such as with a NUL character. */
     private fun resolve(
         directory: Path,
         argument: String

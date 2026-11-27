@@ -10,10 +10,9 @@ private val QUANTIFIERS = Regex("""^(\\E\s[^:]*:\s*)+""")
 private val ACTION = Regex("""^([A-Za-z_]\w*)\s*(\(.*\))?$""", RegexOption.DOT_MATCHES_ALL)
 
 /**
- * Returns the names of the actions of the next-state relation of a TLA+ module: the disjuncts of the definition
- * `Next ==` up to the next line that starts in its first column, such as `AddCoffee` and `Undo` for
- * `Next == AddCoffee \/ Undo`. An action may take parameters below an existential quantifier, as in
- * `\E r \in R : A(r)`.
+ * Returns the names of the actions of the next-state relation of a TLA+ module: the disjuncts of `Next ==` up to the
+ * next line that starts in its first column, such as `AddCoffee` and `Undo` for `Next == AddCoffee \/ Undo`. An action
+ * may take parameters below an existential quantifier, as in `\E r \in R : A(r)`.
  *
  * @param module the source of the TLA+ module
  * @throws IllegalArgumentException if the module has no `Next` or a disjunct of it is not an action
@@ -85,7 +84,7 @@ private fun functions(type: Class<*>): List<Method> =
         .onEach {
             require('$' !in it.name) {
                 "The compiler changed the name of the function ${it.name} of ${type.name}, as for an internal " +
-                    "function, so that a table cannot name it. Make the function public or leave out the type."
+                    "function, so a table cannot name it. Make the function public or leave out the type."
             }
         }
 

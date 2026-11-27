@@ -34,7 +34,6 @@ class MarkdownLimits(
         } + checkTogether(files) + AdrStructure.checkNumbering(adrs)
     }
 
-    /** The lines of the files of each entry with `maxLinesTogether`, which names the files as `A and B`. */
     private fun checkTogether(files: Map<String, List<String>>): List<Violation> =
         entries.mapNotNull { entry ->
             val max = entry.maxLinesTogether ?: return@mapNotNull null
@@ -82,7 +81,6 @@ class MarkdownLimits(
                 Violation(path, index + 1, "the line has ${line.length} characters, more than $lineLength. Wrap it.")
             }
 
-    /** Whether [line] has two words, so that a break between them can shorten it. */
     private fun words(line: String): Boolean = TWO_WORDS.containsMatchIn(line.trim())
 
     private fun checkEntry(
@@ -200,7 +198,6 @@ class MarkdownLimits(
                 }
             }
 
-        /** A version or a date of the limits file, which YAML reads as a date when it has no quotes. */
         private fun text(value: Any?): String? =
             when (value) {
                 null -> null

@@ -37,7 +37,7 @@ between them, and a test covers only the orders that its author thought of.
 Fix: Write a model of the flow with the steps as named actions (M3) and the rules as invariants (M2).
 
 
-Escape hatch: A flow of one step without shared state needs no model.
+Exemption: A flow of one step without shared state needs no model.
 
 
 ### M2: State each accepted rule as an invariant, and treat a broken rule as a finding
@@ -57,7 +57,7 @@ the
 requirement, and keep the rule.
 
 
-Escape hatch: A rule that the stakeholder rejects leaves the model, and the commit names the decision.
+Exemption: A rule that the stakeholder rejects leaves the model, and the commit names the decision.
 
 
 ### M3: Keep the model small and name every step
@@ -80,7 +80,7 @@ few
 classes of values, such as "recent" and "old".
 
 
-Escape hatch: A model of concurrent requests that only a rule checks, without a chart, can be larger.
+Exemption: A model of concurrent requests that only a rule checks, without a chart, can be larger.
 
 
 ### M4: Derive each diagram from its model, and fail the build when a committed diagram differs
@@ -100,7 +100,7 @@ Why: A diagram that nobody checks becomes wrong when the code changes, as an out
 Fix: Regenerate the diagram with the model and commit both together.
 
 
-Escape hatch: None.
+Exemption: None.
 
 
 ### M5: Label a statechart in the words of its reader
@@ -122,7 +122,7 @@ rules
 stay apart.
 
 
-Why: The stakeholder reviews the chart, not the model. A label in the words of the code asks the stakeholder to read
+Why: The stakeholder reviews the chart, not the model. A label in the words of the code makes the stakeholder read
 the
 code.
 
@@ -130,7 +130,7 @@ code.
 Fix: Rewrite the labels of the view, merge states, or split the chart into panels by actor.
 
 
-Escape hatch: None.
+Exemption: None.
 
 
 ### M6: Hand the stakeholder the chart, each broken rule with its shortest path, and what the model leaves out
@@ -148,7 +148,7 @@ than it checks.
 Fix: Add the missing paths and the list of left-out behavior to the hand-off.
 
 
-Escape hatch: None.
+Exemption: None.
 
 
 ### M7: Replay every step of the model on the code
@@ -174,7 +174,7 @@ the
 code.
 
 
-Escape hatch: A model of a design that has no code yet has no replay test until the code exists.
+Exemption: A model of a design that has no code yet has no replay test until the code exists.
 
 
 ### M8: Map each action to a function, and each function to an action or a reason
@@ -186,13 +186,13 @@ that changes
 nothing, or left out with a reason. Two tests fail when either side has no counterpart.
 
 
-Why: A new function that the model does not know escapes the replay, and so does an action that no function takes.
+Why: The replay does not cover a new function without an action in the model, or an action that no function takes.
 
 
 Fix: Add the action to the model, or add the function to the queries or to the left-out functions with the reason.
 
 
-Escape hatch: None.
+Exemption: None.
 
 
 ### M9: Replay the bounds of the model at the limits of the code
@@ -212,7 +212,7 @@ states to the limits.
 Fix: Build each state a second time at the limits of the code.
 
 
-Escape hatch: A bound without a counterpart in the code, such as the number of users, is replayed as it is.
+Exemption: A bound without a counterpart in the code, such as the number of users, is replayed as it is.
 
 
 ### M10: Test each assumption that a model makes about the code
@@ -227,10 +227,10 @@ implementation detail, because the verdict of the model depends on it.
 Why: A model that holds only with a lock proves nothing when the code does not take the lock.
 
 
-Fix: Add a test for the assumption, and a configuration of the model without the mechanism that breaks a rule.
+Fix: Add a test for the assumption, and a configuration of the model without the mechanism, in which a rule breaks.
 
 
-Escape hatch: None.
+Exemption: None.
 
 
 ### M11: Check a structure model against the classes in both directions
@@ -250,7 +250,7 @@ Why: A class diagram of a model that the code no longer follows documents a desi
 Fix: Add the entity or the field to the model, or add the class to the list with the reason.
 
 
-Escape hatch: None.
+Exemption: None.
 
 
 ### M12: Check every place that states a value rule against the model
@@ -272,5 +272,5 @@ Why: A value that one layer accepts and another refuses passes every test of a s
 Fix: Compare the differing place with the requirement, and change the model or the code.
 
 
-Escape hatch: A place that states a looser bound on purpose, such as a wider column, names the reason in the test.
+Exemption: A place that states a looser bound on purpose, such as a wider column, names the reason in the test.
 

@@ -2,9 +2,9 @@
 
 @test "control" {
   run bin/tool.sh
-  [ "$status" -eq 0 ] && [ "$output" = "x" ] # lab - T11
-  sleep 2 # lab - I5
-  skip # lab - N5
-  run bin/tool.sh # lab - T3
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant - T11
+  sleep 2 # variant - I5
+  skip # variant - N5
+  run bin/tool.sh # variant - T3
   echo done
 }

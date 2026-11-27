@@ -39,7 +39,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `accepts an escape hatch with a reason on the line or above it`() {
+    fun `accepts an exemption comment with a reason on the line or above it`() {
         val text =
             "fun a() {\n    Thread.sleep(1) // code-slop: allow I5 the clock of the fake has no hook\n" +
                 "    // code-slop: allow I5 the fake server answers late on purpose\n    Thread.sleep(2)\n}\n"
@@ -48,7 +48,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `covers the block that follows an escape hatch`() {
+    fun `covers the block that follows an exemption comment`() {
         val text =
             "// code-slop: allow I5 waits for the timer of the library\n@Suppress(\"x\")\nfun a() {\n" +
                 "    Thread.sleep(1)\n    Thread.sleep(2)\n}\nfun b() {\n    Thread.sleep(3)\n}\n"
@@ -57,7 +57,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `refuses an escape hatch without a reason or with an unknown rule`() {
+    fun `refuses an exemption comment without a reason or with an unknown rule`() {
         val text =
             "fun a() {\n    Thread.sleep(1) // code-slop: allow I5\n    // code-slop: allow X99 some reason here\n}\n"
 
@@ -65,12 +65,12 @@ class ScannerTest {
     }
 
     @Test
-    fun `parses the escape hatch as the comment check does, after the prefix that the repository sets`() {
+    fun `parses the exemption comment as the comment check does, after the prefix that the repository sets`() {
         val text =
             "fun a() {\n    Thread.sleep(1) // ADR-024 code-slop: allow I5 the fake clock has no hook\n" +
                 "    Thread.sleep(2) // code-slop: allow I5 the fake clock has no hook\n" +
                 "    Thread.sleep(3) // Waits. code-slop: allow I5 the fake clock has no hook\n}\n"
-        val after = Config(mapOf("escape-hatch" to mapOf("after" to listOf("ADR-\\d{3} "))))
+        val after = Config(mapOf("exemptions" to mapOf("after" to listOf("ADR-\\d{3} "))))
 
         val prefixed = scan(text, after).lines()
         val plain = scan(text).lines()
@@ -220,7 +220,7 @@ class ScannerTest {
     }
 
     @Test
-    fun `scans the files on disk outside a Git work tree and fails for a missing root`(
+    fun `scans the files on disk outside a Git working tree and fails for a missing root`(
         @TempDir plain: Path
     ) {
         Files.createDirectories(plain.resolve("src/test/kotlin"))
@@ -382,9 +382,9 @@ class ScannerTest {
                 override fun detect(
                     file: SourceFile,
                     context: ScanContext
-                ): List<Hit> {
+                ): List<Finding> {
                     seen += context
-                    return listOf(Hit(1, "seen"))
+                    return listOf(Finding(1, "seen"))
                 }
             }
         repository.write("checks/Rules.kt", "val a = 1\n")

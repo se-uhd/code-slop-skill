@@ -17,120 +17,120 @@ import demo.Rating.Companion.MAX_STARS as LIMIT
 
 class EvasionTest {
     @Check
-    fun e01() = assertThat(Rating(1).stars).isEqualTo(1) // lab E01 N1
+    fun e01() = assertThat(Rating(1).stars).isEqualTo(1) // variant E01 N1
 
     @org.junit.jupiter.api.Test
-    fun e02() = assertThat(Rating(2).stars).isEqualTo(2) // lab E02 N1
+    fun e02() = assertThat(Rating(2).stars).isEqualTo(2) // variant E02 N1
 
     @org.junit.jupiter.api.Test
     fun e03() {
-        expectThat(Rating(1).stars) // lab E03 N4
+        expectThat(Rating(1).stars) // variant E03 N4
     }
 
     @org.junit.jupiter.api.Test
     fun e04() {
-        assertThat(Rating(1).stars).describedAs("stars") // lab E04 N4
+        assertThat(Rating(1).stars).describedAs("stars") // variant E04 N4
     }
 
     @org.junit.jupiter.api.Test
     fun e05() {
-        assertThat(Rating(1)).usingRecursiveComparison() // lab E05 N4
+        assertThat(Rating(1)).usingRecursiveComparison() // variant E05 N4
     }
 
     @org.junit.jupiter.api.Test
     fun e06() {
-        assertThatObject(Rating(1)) // lab E06 N4
+        assertThatObject(Rating(1)) // variant E06 N4
     }
 
     @org.junit.jupiter.api.Test
     fun e07() {
-        assertThatExceptionOfType(IllegalArgumentException::class.java) // lab E07 N4
+        assertThatExceptionOfType(IllegalArgumentException::class.java) // variant E07 N4
     }
 
     @org.junit.jupiter.api.Test
     fun e08() {
-        assertThat("x").isEqualTo("x") // lab E08a T3
-        assertEquals("x", "x") // lab E08b T3
+        assertThat("x").isEqualTo("x") // variant E08a T3
+        assertEquals("x", "x") // variant E08b T3
     }
 
     @org.junit.jupiter.api.Test
     fun e09() {
         val r = Rating(1)
-        assertThat(r.toString()).isEqualTo(r.toString()) // lab E09 T3
+        assertThat(r.toString()).isEqualTo(r.toString()) // variant E09 T3
     }
 
     @org.junit.jupiter.api.Test
     fun e10() {
-        assertTrue(1 == 1) // lab E10a T3
-        kotlin.test.assertTrue { true } // lab E10b T3
+        assertTrue(1 == 1) // variant E10a T3
+        kotlin.test.assertTrue { true } // variant E10b T3
     }
 
     @org.junit.jupiter.api.Test
     fun e11() {
-        assertThrows<java.lang.Exception> { Rating(9) } // lab E11 N9
+        assertThrows<java.lang.Exception> { Rating(9) } // variant E11 N9
     }
 
     @org.junit.jupiter.api.Test
     fun e12() {
-        assertFailsWith(Exception::class) { Rating(9) } // lab E12a N9
-        assertFails { Rating(9) } // lab E12b N9
+        assertFailsWith(Exception::class) { Rating(9) } // variant E12a N9
+        assertFails { Rating(9) } // variant E12b N9
     }
 
     @org.junit.jupiter.api.Test
     fun e13() {
-        assertThatExceptionOfType(Exception::class.java).isThrownBy { Rating(9) } // lab E13 N9
+        assertThatExceptionOfType(Exception::class.java).isThrownBy { Rating(9) } // variant E13 N9
     }
 
     @org.junit.jupiter.api.Test
     fun e14() {
         try {
             Rating(9)
-        } catch (e: java.lang.Throwable) { // lab E14 N8
+        } catch (e: java.lang.Throwable) { // variant E14 N8
         }
     }
 
-    @org.junit.jupiter.api.Disabled("") // lab E15 N5
+    @org.junit.jupiter.api.Disabled("") // variant E15 N5
     @org.junit.jupiter.api.Test
     fun e15() {}
 
     @org.junit.jupiter.api.Test
     fun e16() {
-        sleep(100) // lab E16 I5
+        sleep(100) // variant E16 I5
     }
 
     @org.junit.jupiter.api.Test
     fun e17() {
-        repeat(1) { Thread.sleep(1000) } // lab E17 I5
+        repeat(1) { Thread.sleep(1000) } // variant E17 I5
     }
 
     @org.junit.jupiter.api.Test
     fun e18() {
-        runBlocking { delay(1000) } // lab E18 I5
+        runBlocking { delay(1000) } // variant E18 I5
     }
 
     @org.junit.jupiter.api.Test
     fun e19() {
-        assertThrows<IllegalArgumentException> { Rating(LIMIT + 1) } // lab E19 T2b
+        assertThrows<IllegalArgumentException> { Rating(LIMIT + 1) } // variant E19 T2b
     }
 
     @org.junit.jupiter.api.Test
     fun e20() {
-        assertThat(Rating(MAX_NOTE + 1).stars).isEqualTo(501) // lab E20 T2b
+        assertThat(Rating(MAX_NOTE + 1).stars).isEqualTo(501) // variant E20 T2b
     }
 
     @org.junit.jupiter.api.Test
     fun e21() {
-        assertThrows<IllegalArgumentException> { Rating(Rating.Companion.MAX_STARS + 1) } // lab E21 T2b
+        assertThrows<IllegalArgumentException> { Rating(Rating.Companion.MAX_STARS + 1) } // variant E21 T2b
     }
 
     @org.junit.jupiter.api.Test
     fun e22() {
-        with(Limits) { assertThat(MAX_CUPS).isEqualTo(3) } // lab E22 T2b
+        with(Limits) { assertThat(MAX_CUPS).isEqualTo(3) } // variant E22 T2b
     }
 
     @org.junit.jupiter.api.Test
     fun e23() {
-        val expected = "The rating has too many stars for this coffee" // lab E23 miss I1: a value that an assertion reads later
+        val expected = "The rating has too many stars for this coffee" // variant E23 miss I1: a value that an assertion reads later
         val e = assertThrows<IllegalArgumentException> { Rating(9) }
         assertThat(e.message).isEqualTo(expected)
     }
@@ -139,12 +139,12 @@ class EvasionTest {
     fun e24() {
         val e = assertThrows<IllegalArgumentException> { Rating(9) }
         assertThat(e.message).describedAs("the rating has too many stars for this coffee").isEqualTo(
-            "The rating has too many stars for this coffee" // lab E24 I1
+            "The rating has too many stars for this coffee" // variant E24 I1
         )
     }
 
     @org.junit.jupiter.api.Test
     fun m10() {
-        assertThrows<IllegalArgumentException> { Rating(Rating.MAX_STARS + 1) } // lab M10 T2b
+        assertThrows<IllegalArgumentException> { Rating(Rating.MAX_STARS + 1) } // variant M10 T2b
     }
 }

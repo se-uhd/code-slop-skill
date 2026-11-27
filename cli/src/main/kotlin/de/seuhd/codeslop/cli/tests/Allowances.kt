@@ -1,16 +1,16 @@
 package de.seuhd.codeslop.cli.tests
 
-import de.seuhd.codeslop.cli.check.EscapeHatch
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The escape hatches of a test file, as [EscapeHatch] parses them for every check: a comment `code-slop: allow
+ * The exemptions of a test file, as [ExemptionComment] parses them for every check: A comment `code-slop: allow
  * <ID>[,<ID>...] <reason>` covers its own line, or the next statement and the block that the statement opens, and
  * `code-slop: allow-file <ID> <reason>` covers the file.
  */
 class Allowances(
     private val file: SourceFile,
-    hatch: EscapeHatch
+    exemptionComment: ExemptionComment
 ) {
     private data class Allowance(
         val rules: Set<String>,
@@ -19,15 +19,15 @@ class Allowances(
 
     private val allowances = mutableListOf<Allowance>()
 
-    /** The escape hatches in a wrong place, without a reason, or with an unknown rule ID. */
-    val invalid = mutableListOf<Hit>()
+    /** The exemption comments in a wrong place, without a reason, or with an unknown rule ID. */
+    val invalid = mutableListOf<Finding>()
 
     init {
         for (span in file.comments) {
-            for ((index, found) in hatch.find(file.text.substring(span.range))) {
+            for ((index, found) in exemptionComment.find(file.text.substring(span.range))) {
                 val line = file.lineOf(span.start) + index
-                if (found is EscapeHatch.Invalid) invalid += Hit(line, found.message)
-                if (found is EscapeHatch.Allow) {
+                if (found is ExemptionComment.Invalid) invalid += Finding(line, found.message)
+                if (found is ExemptionComment.Allow) {
                     allowances += Allowance(found.rules, if (found.file) 1..file.lines.size else covered(line))
                 }
             }

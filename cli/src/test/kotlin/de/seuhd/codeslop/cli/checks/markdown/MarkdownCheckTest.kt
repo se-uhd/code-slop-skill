@@ -66,6 +66,43 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `a line of prose or of a table with an avoided word fails, outside code and the exemption comments`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - path: a.md
+                    source: "test"
+                  - path: old.md
+                    source: "test"
+                """
+            )
+        repository.write(
+            "a.md",
+            "# A gate\n\n| the drift |\n```\na gate\n```\nthe `gate` task\n\n" +
+                "<!-- code-slop: allow MD9 the paragraph quotes a record -->\na gate\nand a drift\n\n" +
+                "the gate <!-- code-slop: allow MD9 the line quotes a tool -->\n<!-- code-slop: allow MD9 -->\n" +
+                "`<!-- code-slop: allow MD9 -->` is the form\n"
+        )
+        repository.write("old.md", "<!-- code-slop: allow-file MD9 a record of its date -->\na gate\n")
+        val toml = "[markdown]\n\n[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
+
+        val result = check(repository, toml)
+
+        assertThat(result.violations.map { "${it.path}:${it.line}" })
+            .containsExactlyInAnyOrder("a.md:1", "a.md:3", "a.md:14")
+    }
+
+    @Test
+    fun `without avoided words, an exemption comment of a Markdown file is not checked`() {
+        val repository = repository("lineLength: 120\nfiles:\n  - path: a.md\n    source: \"test\"\n")
+        repository.write("a.md", "<!-- code-slop: allow MD9 -->\na line\n")
+
+        assertThat(check(repository).violations).isEmpty()
+    }
+
+    @Test
     fun `an edit of the ADR template reports the ADRs that it breaks`() {
         val repository =
             repository(

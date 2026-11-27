@@ -61,9 +61,8 @@ class Config(
 
         /**
          * Reads the configuration that the commit [revision] of the worktree [root] holds, HEAD by default, or returns
-         * [EMPTY] without one, without a commit, or when it is no valid TOML. The hook reads it, so that an uncommitted
-         * change cannot turn it off. A committed link is followed only to a file of the same commit, never out of the
-         * repository.
+         * [EMPTY] without one, without a commit, or for invalid TOML. The hook reads it, so that an uncommitted change
+         * of the configuration cannot turn off a check. A committed link is followed only to a file of the same commit.
          */
         fun committed(
             root: Path,
@@ -93,7 +92,6 @@ class Config(
                 working != Git.run(root, "show", "$revision:$name")
             }
 
-        /** The path in [revision] of the file that [name] names: itself, or the target of a link inside of the tree. */
         private fun committedPath(
             root: Path,
             name: String,
@@ -103,7 +101,6 @@ class Config(
             return if (link) Git.run(root, "show", "$revision:$name")?.let { linked(name, it) } else name
         }
 
-        /** The path that the link [name] with the target [target] names, or null outside of the tree. */
         private fun linked(
             name: String,
             target: String

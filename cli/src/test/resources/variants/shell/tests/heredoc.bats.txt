@@ -7,7 +7,7 @@
 
 @test "B01 check before && after the here-string" {
   run bin/tool.sh
-  [ "$status" -eq 0 ] && [ "$output" = "x" ] # lab M8a T11
-  sleep 2 # lab M8b I5
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant M8a T11
+  sleep 2 # variant M8b I5
   echo end
 }

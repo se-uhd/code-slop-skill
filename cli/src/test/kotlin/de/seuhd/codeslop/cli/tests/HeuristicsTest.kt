@@ -81,7 +81,7 @@ class HeuristicsTest {
         assertThat(deterministic.stdout).contains("\"block\"").contains("[I5]").doesNotContain("[I2]")
     }
 
-    /** The end of a turn of the session [session], which edited the test file first (ADR 010). */
+    // ADR-010 the Stop hook scans only the test files that the edit tools of the session changed
     private fun stop(session: String): HookOutput {
         val dispatcher = Dispatcher(repository.root)
         val file = repository.root.resolve(path)

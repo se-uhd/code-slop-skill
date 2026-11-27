@@ -3,5 +3,5 @@
 @test "reports the order" {
   run bin/deploy.sh
   echo "Your order is on its way"
-  [ "$output" = "Your order is on its way" ] # lab M7c I1
+  [ "$output" = "Your order is on its way" ] # variant M7c I1
 }

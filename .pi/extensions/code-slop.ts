@@ -7,7 +7,7 @@
  *   notes (additionalContext on stdout) are appended without the mark.
  * - Before pi ends a run, a block of the hook ({"decision": "block"}) adds its reason as a message and continues the
  *   run. The extension sets stop_hook_active after its own block and clears it only on input of the user, not when
- *   another extension continues the run, as Claude Code keeps it until the next prompt. The hook then counts its
+ *   another extension continues the run, just as Claude Code keeps it until the next prompt. The hook then counts its
  *   blocks across such runs, so that it cannot keep the agent running forever (ADR 003).
  *
  * Pi loads this file from .pi/extensions/ once the project is trusted.
@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
 const LAUNCHERS = [".claude/hooks/code-slop-hook.sh", "plugins/code-slop/hooks/code-slop-hook.sh"];
-// The limit of a run of the launcher, as the timeout of 120 seconds of .codex/hooks.json.
+// The limit of a run of the launcher, the same as the timeout of 120 seconds in .codex/hooks.json.
 const TIMEOUT_MS = Number(process.env.CODE_SLOP_HOOK_TIMEOUT_MS) || 120_000;
 const TOOLS = new Set(["bash", "powershell", "edit", "write"]);
 

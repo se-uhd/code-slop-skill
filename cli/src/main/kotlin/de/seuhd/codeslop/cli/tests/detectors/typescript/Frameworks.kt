@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -112,7 +112,7 @@ class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
-/** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the template. */
+/** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the Playwright template. */
 class PlaywrightRetry : Detector {
     override val rule = "F6"
     override val profile = PLAYWRIGHT
@@ -120,7 +120,7 @@ class PlaywrightRetry : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { tokens.isWord(it, "retries") && tokens.isSymbol(it + 1, ":") }
@@ -137,7 +137,7 @@ class PlaywrightRetry : Detector {
                     index = if (tokens.partner(index) > index) tokens.partner(index) + 1 else index + 1
                 }
                 retries
-            }.map { Hit(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
+            }.map { Finding(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
     }
 }
 
@@ -179,11 +179,11 @@ class NodeTestAnyError : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         Regex("""\bassert\.(?:throws|rejects)\s*\(""")
             .findAll(file.code)
             .filter { anyError(file, it.range.last) }
-            .map { Hit(file.lineOf(it.range.first), MESSAGE) }
+            .map { Finding(file.lineOf(it.range.first), MESSAGE) }
             .toList()
 
     private fun anyError(

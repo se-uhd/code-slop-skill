@@ -52,7 +52,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment reports an escape hatch outside a pointer, and a group that ends with one`() {
+    fun `LineComment reports an exemption comment outside a pointer, and a group that ends with one`() {
         val code =
             "// code-slop: allow I1 the message is the contract\nval a = 1\n\n" +
                 "// This comment narrates the code.\n// code-slop: allow\nval b = 2\n\n" +
@@ -62,7 +62,7 @@ class LineCommentTest {
     }
 
     @Test
-    fun `LineComment accepts the escape hatch inside a pointer to an ADR`() {
+    fun `LineComment accepts an exemption comment inside a pointer to an ADR`() {
         val code = "// ADR-010 code-slop: allow T2b the constant is the requirement\nval b = 2"
 
         assertEquals(emptyList<String>(), findings(code))

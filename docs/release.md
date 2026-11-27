@@ -2,15 +2,16 @@
 
 A release publishes the jars `code-slop-cli`, `code-slop-detekt`, and `code-slop-models` as the assets of a GitHub
 release, each with a file of its SHA-256 checksum and an attestation of its build provenance. A consumer pins the
-version once in `mise.toml` and the checksums in `mise.toml` and `gradle/verification-metadata.xml` (design.md, "Version
-pin").
+version once in `mise.toml` and the checksums in `mise.toml` and `gradle/verification-metadata.xml`
+([design.md](design.md#version-of-code-slop-in-a-repository)).
 
-The repository uses immutable releases: a published release, its tag, and its assets never change. Never delete or
+The repository uses immutable releases: A published release, its tag, and its assets never change. Never delete or
 re-publish a release. A release with a wrong asset gets a successor with the next suffix, such as `2026-11_rev2`.
 
 ## Steps
 
-1. On an up-to-date `main` with a clean worktree, run `gradle build` and `gradle pitest`. Both have to pass.
+1. On an up-to-date `main` with a clean working tree, run `gradle build` and `gradle pitest`. Both commands have to
+   pass.
 2. Choose the version: `YYYY-MM` for the first release of a month, then `YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on.
 3. Set the version in `gradle.properties`, `plugins/code-slop/.claude-plugin/plugin.json`,
    `.claude-plugin/marketplace.json`, and the `metadata.version` of each `SKILL.md`. Rename `## [Unreleased]` in
@@ -45,7 +46,8 @@ re-publish a release. A release with a wrong asset gets a successor with the nex
 
 In each repository that uses code-slop:
 
-1. Set the version of `http:code-slop-cli` in `mise.toml` and its checksum to the checksum of `code-slop-cli`.
+1. Set the version of `http:code-slop-cli` in `mise.toml` to the new version, and its checksum to the checksum of
+   `code-slop-cli`.
 2. Set the version and the checksum of each jar that the build uses in `gradle/verification-metadata.xml`.
 3. Run `mise install`, then `code-slop vendor` (the jar of `mise where http:code-slop-cli`), which replaces the copied
    skills, hooks, and catalogs and fails when someone edited a copy.

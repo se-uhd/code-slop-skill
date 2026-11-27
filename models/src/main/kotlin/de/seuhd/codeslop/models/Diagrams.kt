@@ -37,7 +37,7 @@ fun renderSvg(source: String): String {
 
 /**
  * Returns whether [file] holds [content]. For an SVG, it compares only the PlantUML source that each SVG embeds,
- * because PlantUML measures text with the fonts of the platform, so that the SVG of one source differs between
+ * because PlantUML measures text with the fonts of the platform, which makes the SVG of one source differ between
  * platforms.
  *
  * @param file a diagram that the repository commits
@@ -60,7 +60,7 @@ fun isCurrent(
  * @param mode `write` or `check`
  * @param directory the directory of the diagrams
  * @param files the content of each diagram, by its path in [directory]
- * @return the paths of the diagrams that differ, which is empty in the mode `write`
+ * @return the paths of the diagrams that differ, or an empty list in the mode `write`
  */
 fun writeOrCompare(
     mode: String,

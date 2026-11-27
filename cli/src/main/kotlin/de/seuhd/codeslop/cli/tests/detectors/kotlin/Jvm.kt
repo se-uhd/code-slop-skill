@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
@@ -20,7 +20,7 @@ class JvmSleep : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         val blocking =
             file.calls
@@ -32,7 +32,7 @@ class JvmSleep : Detector {
                     (call.name in DELAYS && blocking.any { call.link.index in it })
             }.filter { !file.loops.polling(tokens[it.link.index].start) }
             .map {
-                Hit(
+                Finding(
                     it.line,
                     "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock."
                 )
@@ -59,19 +59,18 @@ class JvmReflection : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { index -> named(file, index) || opened(tokens, index) }
             .map {
-                Hit(
+                Finding(
                     tokens.line(it),
                     "The test reads internals through reflection. Test through the public interface."
                 )
             }.distinct()
     }
 
-    /** Whether the token at [index] names an API of reflection, also through an import of `kotlin.reflect.full`. */
     private fun named(
         file: SourceFile,
         index: Int
@@ -82,7 +81,6 @@ class JvmReflection : Detector {
         return resolved.split('.').any { it in NAMES } || resolved.startsWith("kotlin.reflect.full.") || reflectFull
     }
 
-    /** Whether the token at [index] starts `setAccessible(true)` or `isAccessible = true`. */
     private fun opened(
         tokens: Tokens,
         index: Int
@@ -118,7 +116,7 @@ class JvmSourceText : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return file.calls
             .filter { reads(it.name) }
@@ -131,7 +129,7 @@ class JvmSourceText : Detector {
                         source.containsMatchIn(
                             path
                         )
-                    }?.let { Hit(tokens.line(it.first), MESSAGE) }
+                    }?.let { Finding(tokens.line(it.first), MESSAGE) }
             }.distinct()
     }
 
@@ -192,7 +190,7 @@ class JvmConstraintConstant : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val prefixes = context.ruleConfig(rule).strings("prefixes") ?: listOf("MAX_", "MIN_")
         val constants = Constants.of(context, prefixes)
         if (constants.isEmpty()) return emptyList()
@@ -203,13 +201,12 @@ class JvmConstraintConstant : Detector {
             .mapNotNull { start ->
                 (start..qualifiedEnd(tokens, start) step 2).firstNotNullOfOrNull { end ->
                     scope.reference(start, end).takeIf { reference -> constants.any { reference.matches(it) } }?.let {
-                        Hit(tokens.line(end), message(it.name))
+                        Finding(tokens.line(end), message(it.name))
                     }
                 }
             }.distinct()
     }
 
-    /** What a test file knows about the names it uses: its own declarations, its package, and its `with` scopes. */
     private class Scope(
         private val file: SourceFile,
         private val scopes: List<Pair<String, IntRange>>,
@@ -227,7 +224,6 @@ class JvmConstraintConstant : Detector {
                 }.map { tokens[it].text }
                 .toSet()
 
-        /** The reference that the words from [start] to [end] make, such as `Rating.MAX` resolved by the imports. */
         fun reference(
             start: Int,
             end: Int
@@ -245,7 +241,6 @@ class JvmConstraintConstant : Detector {
         }
     }
 
-    /** A name in a test with what qualifies it: a prefix, a `with` scope, or only the package of the test. */
     private data class Reference(
         val name: String,
         private val prefix: String,
@@ -264,7 +259,6 @@ class JvmConstraintConstant : Detector {
         }
     }
 
-    /** The index of the last word of the qualified name that starts at [start], such as `MAX` in `Rating.MAX`. */
     private fun qualifiedEnd(
         tokens: Tokens,
         start: Int
@@ -274,7 +268,6 @@ class JvmConstraintConstant : Detector {
         return end
     }
 
-    /** The lambdas of `with(Owner) { ... }` and `Owner.run { ... }`, each with its owner. */
     private fun scopes(file: SourceFile): List<Pair<String, IntRange>> =
         file.calls.mapNotNull { call ->
             val lambda = call.link.lambda ?: return@mapNotNull null
@@ -303,7 +296,6 @@ class JvmConstraintConstant : Detector {
             "expected value as a literal."
 }
 
-/** The constraint constants of the production code, each with its package and its innermost class or object. */
 internal object Constants {
     data class Constant(
         val pkg: String,
@@ -352,7 +344,6 @@ internal object Constants {
         return found
     }
 
-    /** The name of the class or object declared at [index] and the index of the brace that closes its body. */
     private fun declaration(
         tokens: Tokens,
         index: Int
@@ -374,7 +365,6 @@ internal object Constants {
         return if (name != null && body != null) name to tokens.partner(body) else null
     }
 
-    /** Whether the declaration has no body: it ends at `}` or `=`, or another declaration starts on the next line. */
     private fun ends(
         tokens: Tokens,
         index: Int

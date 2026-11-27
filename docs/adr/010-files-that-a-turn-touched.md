@@ -29,8 +29,8 @@ should be blocked by a finding in a file that it did touch, committed or not.
 
 * The test files that differ from HEAD or are untracked, as before, which holds files of others and misses a
   committed test.
-* The test files whose content changed between the start and the end of the turn, from a snapshot of the working tree
-  that a `UserPromptSubmit` hook takes, which also counts what the user or another session changes during the turn.
+* The test files that changed between the start and the end of the turn, from a snapshot of the working tree that a
+  `UserPromptSubmit` hook takes, which also counts what the user or another session changes during the turn.
 * The test files that the edit tools of the session changed since the hook last let a turn end.
 
 ## Decision(s)
@@ -45,9 +45,9 @@ of the user and of other sessions.
   share the common Git directory.
 * At the end of a turn, the hook scans the touched files that still exist, belong to a worktree of the project, are
   test files by the configuration of their worktree, and are not ignored by Git, whether committed or not.
-* When the Stop guard lets the turn end, the hook forgets the touched files. When it blocks, the record stays, and the
-  edits of the continued turn add to it. At the start of a turn, the hook deletes the records and the states of the
-  Stop guard that nobody changed for 30 days.
+* When the Stop guard lets the turn end, the hook deletes the record of the touched files. When it blocks, the record
+  stays, and the edits of the continued turn add to it. At the start of a turn, the hook deletes the records and the
+  states of the Stop guard that nobody changed for 30 days.
 * The `cwd` of the Stop event determines only the worktree whose configuration the hook reads and whose common Git
   directory holds the state. When `cwd` is outside the project, the hook uses the project at `--root`.
 
@@ -58,6 +58,6 @@ of the user and of other sessions.
 * A test that the agent edits and commits in the same turn still blocks the end of the turn.
 * A test that the agent writes through the shell, such as with `cat >` or `sed -i`, is not a touched file. The commit
   check reports it when the agent commits it, and the full scan of CI reports it in any case.
-* The record of an edit through an extension that the launcher skips is lost, so the launcher has to pass every file
+* An edit of a file with an extension that the launcher skips is not recorded, so the launcher has to pass every file
   type that a check reads.
 * The pi extension passes the session ID with each event, as Claude Code and Codex do.

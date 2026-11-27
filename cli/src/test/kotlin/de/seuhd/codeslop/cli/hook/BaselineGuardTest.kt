@@ -19,8 +19,8 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /**
- * The guard of the baseline in the hooks (ADR 012): the ways in which a turn can raise the baseline or move it to
- * another path, by an edit tool, by the shell, or by a commit, and the changes that it may make, such as a deletion.
+ * The baseline guard in the hooks (ADR 012): the ways in which a turn can raise the baseline or move it to another
+ * path, by an edit tool, by the shell, or by a commit, and the changes that it may make, such as a deletion.
  */
 class BaselineGuardTest {
     @TempDir
@@ -33,11 +33,9 @@ class BaselineGuardTest {
     private val baseline = "code-slop-baseline.tsv"
     private val moved = "ci/baseline.tsv"
 
-    /** A baseline with [entries], each `rule path count` with spaces for the tabs. */
     private fun entries(vararg entries: String): String =
         "# baseline\n" + entries.joinToString("") { it.replace(' ', '\t') + "\n" }
 
-    /** A commit with a test and a baseline that allows one I5 in it, then the start of a turn of [client]. */
     private fun start(
         client: String,
         config: String? = null
@@ -285,8 +283,8 @@ class BaselineGuardTest {
     }
 
     @Test
-    fun `names the escape hatch in the form of the repository when it blocks a raise`() {
-        start("claude", "[escape-hatch]\nafter = ['ADR-\\d{3} ']\n")
+    fun `names the exemption comment in the form of the repository when it blocks a raise`() {
+        start("claude", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
         repository.write(baseline, entries("I5 $test 2"))
 
         val output = stop("claude")

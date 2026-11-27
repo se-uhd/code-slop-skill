@@ -2,11 +2,15 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 
-/** I1: an asserted text that the production code spells out as well, so the two copies can drift apart. */
+/**
+ * I1: an asserted text that the production code spells out as well, so a change of the wording fails the test. An
+ * asserted text is a string literal that an assertion compares, but not the name of a test, the message of an
+ * assertion, or a text that the test expects to be absent.
+ */
 class TextSpelledTwice : Detector {
     override val rule = "I1"
     override val profile = Detector.ANY
@@ -14,24 +18,27 @@ class TextSpelledTwice : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val minWords = context.ruleConfig(rule).int("min-words") ?: AssertedTexts.I1_MIN_WORDS
         return AssertedTexts
             .of(file, context, minWords, spelled = true)
-            .map { (span, text) -> Hit(file.lineOf(span.start), message(text)) }
+            .map { (span, text) -> Finding(file.lineOf(span.start), message(text)) }
             .distinct()
     }
 
     private fun message(text: String) =
-        "The test spells out \"${text.take(MAX_QUOTE)}\" as the production code does, so the copies drift apart. " +
-            "Assert what the text means, or allow it with the document that defines the text."
+        "The test spells out \"${text.take(MAX_QUOTE)}\" as the production code does, so a change of the wording " +
+            "fails the test. Assert what the text means, or allow it with the document that defines the text."
 
     private companion object {
         const val MAX_QUOTE = 60
     }
 }
 
-/** I1b: prose in an assertion that no production string contains, which may be incidental text. */
+/**
+ * I1b: prose in an assertion that no production string contains, which may be incidental text. A production string
+ * counts when it has at least as many words as the `min-words` of I1.
+ */
 class ProseInAssertion : Detector {
     override val rule = "I1b"
     override val profile = Detector.ANY
@@ -40,11 +47,11 @@ class ProseInAssertion : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val minWords = context.ruleConfig(rule).int("min-words") ?: DEFAULT_MIN_WORDS
         return AssertedTexts
             .of(file, context, minWords, spelled = false)
-            .map { (span, _) -> Hit(file.lineOf(span.start), "The test compares prose. Is the text a contract?") }
+            .map { (span, _) -> Finding(file.lineOf(span.start), "The test compares prose. Is the text a contract?") }
             .distinct()
     }
 

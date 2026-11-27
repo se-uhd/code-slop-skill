@@ -5,13 +5,13 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import java.util.ServiceLoader
 
 /**
- * How a finding of a detector counts. An error fails the scan unless an escape hatch or the baseline covers it. A
+ * How a finding of a detector counts. An error fails the scan unless an exemption or the baseline covers it. A
  * candidate needs judgment, so only the review skills read it.
  */
 enum class Severity { ERROR, CANDIDATE }
 
 /** A place in a test file where a rule applies, with the message for the agent. */
-data class Hit(
+data class Finding(
     val line: Int,
     val message: String
 )
@@ -29,7 +29,7 @@ interface Detector {
     fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit>
+    ): List<Finding>
 
     companion object {
         const val ANY = "*"
@@ -53,16 +53,16 @@ abstract class PatternDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         regex
             .findAll(file.code)
             .filter { inImports || !file.codeLines[file.lineOf(it.range.first) - 1].trimStart().startsWith("import ") }
             .filter { accept(file, it) }
-            .map { Hit(file.lineOf(it.range.first), message) }
+            .map { Finding(file.lineOf(it.range.first), message) }
             .distinct()
             .toList()
 
-    /** Whether a match is a hit. The default accepts every match. */
+    /** Whether a match is a finding. The default accepts every match. */
     protected open fun accept(
         file: SourceFile,
         match: MatchResult
@@ -78,10 +78,10 @@ abstract class CallDetector(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> =
+    ): List<Finding> =
         file.calls
             .filter { matches(file, it) }
-            .map { Hit(it.line, message) }
+            .map { Finding(it.line, message) }
             .distinct()
 
     protected abstract fun matches(
