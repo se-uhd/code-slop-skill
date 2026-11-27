@@ -119,3 +119,5 @@ in the README. Every release is also a Git tag.
   the statement before `;`, so that an `if` that only logs is no longer missed there.
 - T6c hashes the body of a followed function past the brackets of its parameters, so that a default lambda such as
   `rule: (Int) -> Int = { it }` no longer stands for the body.
+- T2b of Kotlin ends a declaration without a body also at a line that starts with a modifier, `companion`, `init`,
+  or `typealias`, so that a constant of a companion object after a nested data class keeps its class.

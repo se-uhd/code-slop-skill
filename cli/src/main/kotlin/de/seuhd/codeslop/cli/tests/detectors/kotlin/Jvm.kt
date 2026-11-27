@@ -368,5 +368,30 @@ internal object Constants {
 
     private const val COMPANION = "Companion"
     private val STARTS =
-        setOf("class", "object", "interface", "fun", "val", "var", "enum", "data", "private", "internal")
+        setOf(
+            "class",
+            "object",
+            "interface",
+            "fun",
+            "val",
+            "var",
+            "enum",
+            "data",
+            "private",
+            "internal",
+            "public",
+            "protected",
+            "companion",
+            "const",
+            "open",
+            "abstract",
+            "sealed",
+            "inner",
+            "value",
+            "annotation",
+            "override",
+            "lateinit",
+            "typealias",
+            "init"
+        )
 }
