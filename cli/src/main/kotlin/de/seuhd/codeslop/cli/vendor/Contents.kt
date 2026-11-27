@@ -18,6 +18,7 @@ internal class Contents(
     fun files(languages: List<String>): Map<String, String> {
         val files = sortedMapOf<String, String>()
         layout.launcher?.let { files[it] = plugin.read("hooks/code-slop-hook.sh") }
+        layout.runner?.let { files[it] = plugin.read("hooks/code-slop.sh") }
         layout.piExtension?.let { files[it] = plugin.read("hooks/pi-extension.ts") }
         for (skill in layout.skills) {
             plugin.list("skills/$skill").forEach { (path, text) -> files["${layout.skillsDir}/$skill/$path"] = text }

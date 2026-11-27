@@ -33,6 +33,9 @@ in the README. Every release is also a Git tag.
   the baseline, and the files of `check-markdown` and `check-comments`.
 - Every command and the hook refuse a configuration file that links out of the repository, `vendor` writes through
   no symbolic link, and `check-markdown --fix` writes no file that Git ignores.
+- The runner `.claude/hooks/code-slop.sh`, which `vendor` copies, runs a check from a script or a Git hook with the
+  pinned Java and jar, also without mise on the `PATH`, and skips with a note when they are missing or stale.
+- `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins.
 - `[tests] heuristics = "report"` only reports the findings of the heuristic rules I1 and I2, in the scan and in the
   hooks, and the default `"ratchet"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test

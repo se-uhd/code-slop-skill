@@ -44,6 +44,27 @@ In Coffee Kitty, run the step only in `se-uhd/coffee-kitty`, as the build step a
 
 The fork of a student then builds as before, also after the student edits a vendored skill (K1 of the architecture).
 
+## Run a check from a script or a Git hook
+
+`vendor` copies the runner `.claude/hooks/code-slop.sh` next to the hook launcher. It runs a command of code-slop with
+the Java and the jar that `mise.toml` pins, and passes the exit code on. It finds both in the data directory of mise,
+so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well. When Java or the jar is
+missing, or the installed jar differs from the checksum in `mise.toml`, it prints a note and exits 0, because CI runs
+the same check; with `CI` set, it exits 1. A script of the repository keeps its name and usage and delegates to it:
+
+```bash
+#!/usr/bin/env bash
+# scripts/check-commit-message.sh <message file> | --range <a>..<b>, as .githooks/commit-msg and CI call it.
+root=$(git rev-parse --show-toplevel)
+if [[ ${1:-} == --range && $# -eq 2 ]]; then target=(--range "$2"); else target=(--message-file "$1"); fi
+"$root/.claude/hooks/code-slop.sh" check-commit --root "$root" "${target[@]}"
+```
+
+mise checks the checksum of a jar only when it installs a version. The runner compares the installed jar with the
+checksum in `mise.toml` before each run, and `vendor --check` compares the jar that runs with the version and the
+checksum of the pin, so a stale jar fails CI with the command that reinstalls it. A checksum never changes without a
+new version ([release.md](release.md)).
+
 ## Verify the jars of the release strictly
 
 Gradle checks the jars of the release against the checksums in `gradle/verification-metadata.xml`. Pass
