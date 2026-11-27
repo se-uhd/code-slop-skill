@@ -1,8 +1,11 @@
 package de.seuhd.codeslop.cli.config
 
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * The configuration of a repository, read from the first of [FILE_NAMES] that exists in its root. Each check reads its
@@ -46,29 +49,63 @@ class Config(
 
         val EMPTY = Config(emptyMap())
 
-        /** Reads the configuration of the repository at [root], or returns [EMPTY] when it has none. */
+        /**
+         * Reads the configuration of the repository at [root], or returns [EMPTY] when it has none. Throws
+         * [UnsafePathException] when the file is a symbolic link that leads out of the repository.
+         */
         fun load(root: Path): Config {
-            val file = FILE_NAMES.map { root.resolve(it) }.firstOrNull { Files.isRegularFile(it) } ?: return EMPTY
+            val name = FILE_NAMES.firstOrNull { Files.isRegularFile(root.resolve(it)) } ?: return EMPTY
+            val file = RepositoryPaths.resolve(root, name, "The configuration file")
             return Config(Toml.parse(Files.readString(file)), file)
         }
 
         /**
          * Reads the configuration that HEAD of the worktree [root] holds, or returns [EMPTY] without one, without a
-         * commit, or when it is no valid TOML. The hook reads it, so that an uncommitted change cannot turn it off.
+         * commit, or when it is no valid TOML. The hook reads it, so that an uncommitted change cannot turn it off. A
+         * committed link is followed only to a file of the same commit, never out of the repository.
          */
         fun committed(root: Path): Config {
-            val (name, text) =
-                FILE_NAMES.firstNotNullOfOrNull { name -> Git.run(root, "show", "HEAD:$name")?.let { name to it } }
-                    ?: return EMPTY
-            return runCatching { Config(Toml.parse(text), root.resolve(name)) }.getOrDefault(EMPTY)
+            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "HEAD:$it") != null }
+            val text = name?.let { committedPath(root, it) }?.let { Git.run(root, "show", "HEAD:$it") }
+            return text?.let { runCatching { Config(Toml.parse(it), root.resolve(name)) }.getOrNull() } ?: EMPTY
         }
 
-        /** The configuration file of the worktree [root] that differs from the one of HEAD, or null. */
+        /** The configuration file of the worktree [root] that differs from HEAD, read without following a link. */
         fun uncommitted(root: Path): String? =
             FILE_NAMES.firstOrNull { name ->
                 val file = root.resolve(name)
-                val working = if (Files.isRegularFile(file)) String(Files.readAllBytes(file)).trimEnd('\n') else null
+                val working =
+                    when {
+                        Files.isSymbolicLink(file) -> Files.readSymbolicLink(file).toString()
+                        Files.isRegularFile(file) -> String(Files.readAllBytes(file)).trimEnd('\n')
+                        else -> null
+                    }
                 working != Git.run(root, "show", "HEAD:$name")
             }
+
+        /** The path in HEAD of the file that [name] names: itself, or the target of a link inside of the tree. */
+        private fun committedPath(
+            root: Path,
+            name: String
+        ): String? {
+            val link = Git.run(root, "ls-tree", "HEAD", "--", name)?.substringBefore(' ') == LINK
+            return if (link) Git.run(root, "show", "HEAD:$name")?.let { linked(name, it) } else name
+        }
+
+        /** The path that the link [name] with the target [target] names, or null outside of the tree. */
+        private fun linked(
+            name: String,
+            target: String
+        ): String? {
+            val resolved =
+                Path
+                    .of(name)
+                    .resolveSibling(target)
+                    .normalize()
+                    .invariantSeparatorsPathString
+            return resolved.takeUnless { Path.of(target).isAbsolute || it.startsWith("..") }
+        }
+
+        private const val LINK = "120000"
     }
 }

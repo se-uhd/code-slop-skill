@@ -6,6 +6,11 @@ citation = "Package testing, Go standard library documentation."
 url = "https://pkg.go.dev/testing"
 quote = "func TestXxx(*testing.T) where Xxx does not start with a lowercase letter."
 
+[[native]]
+tool = "go vet"
+rules = ["tests, which go test runs as well and which fails the package on a test with a wrong signature or name"]
+covers = ["N2"]
+
 [[rule]]
 id = "N2"
 references = ["go-testing"]
@@ -136,6 +141,27 @@ good = '''
 func (l *fakeLogger) Info(msg string, args ...any) {
 	l.records = append(l.records, record{msg, args})
 }
+'''
+
+[[rule]]
+id = "I1"
+bad = '''
+func TestOrder(t *testing.T) {
+	if err.Error() != "an order needs at least one item" {
+		t.Fatal(err)
+	}
+}
+'''
+good = '''
+func TestOrder(t *testing.T) {
+	if !errors.Is(err, ErrEmptyOrder) {
+		t.Fatal(err)
+	}
+}
+'''
+production-path = "order.go"
+production = '''
+var ErrEmptyOrder = errors.New("an order needs at least one item")
 '''
 
 [[not-applicable]]

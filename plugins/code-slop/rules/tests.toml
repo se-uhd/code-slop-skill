@@ -3,7 +3,8 @@
 # profiles under profiles/ show each rule in a framework, and docs/catalog/tests.md is generated from both.
 #
 # detection: "deterministic" (the scanner decides), "heuristic" (the scanner reports candidates for a review, or counts
-# them against the baseline when ratchet is true), or "judgment" (only a review finds the cases).
+# them against the baseline when ratchet is true), or "judgment" (only a review finds the cases). detection-reason says
+# why a rule has a weaker class than the seed of the catalog gave it.
 # Every rule accepts the escape hatch "code-slop: allow <ID> <reason>" in a comment; escape names a stricter one.
 
 [[group]]
@@ -45,7 +46,7 @@ detection = "judgment"
 principle = '''An assertion checks a value that the test itself stubbed or constructed, and the code under test is not on the path from that value to the assertion.'''
 rationale = '''Deleting the production code that the test names leaves the test green, because the value never passed through it.'''
 fix = '''Trace the asserted value back to its source. Assert a value that only the code under test can produce, or delete the test.'''
-references = ["swe-google-test-doubles"]
+references = []
 
 [[rule]]
 id = "T1b"
@@ -54,7 +55,7 @@ detection = "deterministic"
 principle = '''The test assigns a timeout, a wait, or another setting of the unit under test, so the test never exercises the value that production uses.'''
 rationale = '''Deleting the setting from the production code goes unnoticed. A review of a repository found two such tests among three hits, and no false positive.'''
 fix = '''Test the default of the production code, or inject a clock or a configuration through the public interface and assert the behavior that depends on it.'''
-references = ["swe-google-unit-testing"]
+references = []
 
 [[rule]]
 id = "T2"
@@ -72,7 +73,7 @@ detection = "deterministic"
 principle = '''The test builds its boundary values from the same constant that the production check uses, such as the maximum length plus one.'''
 rationale = '''A wrong constant moves the check and the test together. A review changed three such constants, and every test still passed. Mutation testing cannot see the case when the constant is inlined or an argument of an annotation.'''
 fix = '''Write the boundary as a literal in the test. Accept the reference only where the test checks that the constant is the single source, such as a test that a published definition shows it.'''
-references = ["swe-google-unit-testing"]
+references = []
 
 [[rule]]
 id = "T3"
@@ -105,6 +106,7 @@ references = []
 id = "T3d"
 title = "An assertion guarded by a condition on the result"
 detection = "heuristic"
+detection-reason = '''Whether the condition reads a value of the code under test depends on the flow of the data, so a scanner can only report candidates. No detector reports them yet.'''
 principle = '''An assertion sits inside a condition on a value of the code under test, so it runs only in the good case.'''
 rationale = '''In the bad case the condition is false, and the test passes without checking anything.'''
 fix = '''Assert the condition itself first, then assert the value.'''
@@ -135,7 +137,7 @@ detection = "judgment"
 principle = '''The test mocks or spies on the unit under test and stubs the behavior that its name claims to test.'''
 rationale = '''The test checks the stub, not the unit.'''
 fix = '''Test the real unit, and replace only its collaborators.'''
-references = ["swe-google-test-doubles"]
+references = []
 
 [[rule]]
 id = "T6b"
@@ -195,9 +197,9 @@ references = []
 id = "T11"
 title = "A check whose status the runner ignores"
 detection = "deterministic"
-principle = '''A check is part of a command list whose status the runner ignores, such as a check before a logical and that is not the last command of the test.'''
+principle = '''A check is part of a command list whose status the runner ignores, such as a check before a logical and, or a check that the shell does not let fail the test unless it is the last command.'''
 rationale = '''The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.'''
-fix = '''Put the check on a line of its own.'''
+fix = '''Put the check on a line of its own, in a form whose failure ends the test.'''
 references = []
 
 [[rule]]
@@ -225,9 +227,9 @@ detection = "heuristic"
 ratchet = true
 principle = '''An assertion compares a text of several words that the production code also spells out, such as an error message.'''
 rationale = '''The two copies drift apart. A wording change fails the test, and a contract text has no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
-fix = '''Take the text from the constant or catalog that production uses, or assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose and names the document in the escape hatch.'''
+fix = '''Assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose, and the escape hatch names the document.'''
 escape = '''code-slop: allow I1 <the document that defines the text>'''
-references = ["swe-google-unit-testing"]
+references = []
 
 [[rule]]
 id = "I1b"
@@ -250,7 +252,8 @@ references = []
 [[rule]]
 id = "I2"
 title = "The test checks calls, call counts, or call order where the outcome is observable"
-detection = "deterministic"
+detection = "heuristic"
+ratchet = true
 principle = '''The test verifies the number or the order of calls on a double while the outcome is observable.'''
 rationale = '''A refactoring that keeps the behavior, such as a batched call, fails the test.'''
 fix = '''Assert the outcome. Keep the verification where the interaction is the requirement, such as a message that must be sent once or a lock order that a decision record requires, and say so in the escape hatch.'''
@@ -314,6 +317,7 @@ references = ["swe-google-unit-testing"]
 id = "I7"
 title = "Sensitive equality"
 detection = "judgment"
+detection-reason = '''A string form is the contract where a test checks a rendering, so whether a comparison of string forms is sensitive needs a review.'''
 principle = '''The test compares the string form of an object.'''
 rationale = '''A change of the string form fails the test while the values stay the same.'''
 fix = '''Compare the values.'''
@@ -323,6 +327,7 @@ references = ["testsmells"]
 id = "I8"
 title = "An assertion on log output that is no requirement"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''The test asserts a log line that no requirement asks for.'''
 rationale = '''A change of the logging fails the test while the behavior stays the same. An audit log is a requirement and no case of this rule.'''
 fix = '''Assert the behavior, and leave the log to a review.'''
@@ -332,6 +337,7 @@ references = []
 id = "I9"
 title = "A large snapshot that nobody reads"
 detection = "heuristic"
+detection-reason = '''A limit of the size finds a large snapshot, but whether anybody reads it needs a review, so the detectors report candidates.'''
 principle = '''The test compares a large snapshot, such as a whole page.'''
 rationale = '''Reviewers accept every change of the snapshot, so it checks nothing and fails on every change.'''
 fix = '''Assert the parts that the behavior defines.'''
@@ -341,6 +347,7 @@ references = []
 id = "I10"
 title = "A double where a real value or a fake fits"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''The test mocks a value type, or a type that the project does not own, where a real value, a fake, or a container would test the real contract.'''
 rationale = '''The double encodes an assumption about the contract that nobody checks.'''
 fix = '''Use the real value, a fake that the project maintains, or the real dependency in a container.'''
@@ -350,6 +357,7 @@ references = ["swe-google-test-doubles"]
 id = "I11"
 title = "Production code that exists only for tests"
 detection = "judgment"
+detection-reason = '''The cases are in the production code, which the scanner of the tests does not read.'''
 principle = '''The production code has a flag, a hook, or a member that only the tests use.'''
 rationale = '''The tests check a path that production never takes.'''
 fix = '''Inject the dependency through the public interface instead.'''
@@ -387,7 +395,7 @@ id = "N2"
 title = "The runner does not discover the test"
 detection = "deterministic"
 principle = '''The name, the signature, or the location of the test does not match the pattern of the runner.'''
-rationale = '''The test never runs, and nothing reports it.'''
+rationale = '''The test never runs. Some runners report it, and others pass without it.'''
 fix = '''Rename or move the test so that the runner finds it.'''
 references = []
 
@@ -431,6 +439,7 @@ references = []
 id = "N7"
 title = "An assertion in a callback that never runs"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''An assertion sits in a callback that may never run, such as the answer of a double, a loop over an empty list, or a listener that never fires.'''
 rationale = '''The test passes when the callback does not run.'''
 fix = '''Record the value in the callback and assert it after the call, or assert that the callback ran.'''
@@ -458,6 +467,7 @@ references = []
 id = "N10"
 title = "An expected failure around several statements"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''The block that expects a failure holds several statements, and an earlier one can throw the expected error.'''
 rationale = '''The test passes although the statement that it names never failed.'''
 fix = '''Move the setup out of the block, so that only the statement under test is in it.'''
@@ -494,6 +504,7 @@ references = []
 id = "F3"
 title = "Randomness without a seed"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''An assertion depends on random data without a fixed seed.'''
 rationale = '''The test fails on some runs and cannot be reproduced.'''
 fix = '''Fix the seed, and print it on a failure.'''
@@ -503,6 +514,7 @@ references = []
 id = "F4"
 title = "Order dependence between tests"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''Tests share mutable state, depend on an order, or read data that an earlier test left behind.'''
 rationale = '''A test fails when it runs alone or in another order.'''
 fix = '''Give each test its own state, and reset shared resources before each test.'''
@@ -512,6 +524,7 @@ references = []
 id = "F5"
 title = "An external resource"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''The test depends on the network, on files outside the repository, on the home directory, or on the environment.'''
 rationale = '''The test fails on another machine or without a network.'''
 fix = '''Bring the resource into the repository or a container that the test starts.'''
@@ -521,15 +534,16 @@ references = ["testsmells"]
 id = "F6"
 title = "A retry that hides a flaky test"
 detection = "deterministic"
-principle = '''The runner retries failed tests without a record of the flaky ones.'''
+principle = '''The runner retries a failed test, and the run passes when a retry passes.'''
 rationale = '''A flaky test stays flaky and green.'''
-fix = '''Remove the retry, and fix the cause of the flakiness.'''
+fix = '''Remove the retry, or fail the run on a test that passed only on a retry, and fix the cause of the flakiness.'''
 references = []
 
 [[rule]]
 id = "F7"
 title = "Parallel tests that share state"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''Tests run in parallel and share mutable state.'''
 rationale = '''The tests fail at random.'''
 fix = '''Give each test its own state, or run the tests that share it one after another.'''
@@ -557,6 +571,7 @@ references = ["testsmells"]
 id = "D3"
 title = "A name that does not match the assertion"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''The name of the test says one thing and the assertion checks another, such as a name that says "rejects" over a test that asserts success.'''
 rationale = '''The reader trusts the name and misses the gap.'''
 fix = '''Rename the test, or assert what the name says.'''
@@ -566,6 +581,7 @@ references = []
 id = "D4"
 title = "Duplicated tests"
 detection = "judgment"
+detection-reason = '''Equal bodies are spread over the files of a suite, and the scanner checks one file at a time. A detector of copied code in the build finds them across files.'''
 principle = '''Several tests have the same body.'''
 rationale = '''A change has to be made in each copy, and a copy that is missed tests the old behavior.'''
 fix = '''Merge the tests into one parameterized test.'''
@@ -593,6 +609,7 @@ references = []
 id = "A1"
 title = "An expected value that changes together with the code that it checks"
 detection = "judgment"
+detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
 principle = '''A change edits an expected value of a test and the production code that computes it, without a requirement that explains the new value.'''
 rationale = '''The author may have copied the output of the code into the test.'''
 fix = '''Name the requirement that defines the new value, or restore the old one.'''
@@ -602,6 +619,7 @@ references = []
 id = "A2"
 title = "A change that weakens a test"
 detection = "judgment"
+detection-reason = '''The scanner checks the files of one revision, not the change between two, so the review of the diff judges what a change removes or weakens. Only a baseline that allows more fails the build.'''
 principle = '''A change removes an assertion, adds a skip, broadens an expected error, lowers a threshold, or adds an escape hatch or a baseline entry.'''
 rationale = '''The test checks less after the change, and the diff hides it among other edits.'''
 fix = '''Restore the check, or justify the change in the review.'''

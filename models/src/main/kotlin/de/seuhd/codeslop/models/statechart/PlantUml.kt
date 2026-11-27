@@ -24,7 +24,7 @@ fun toPlantUml(
         appendLine("@startuml")
         appendLine("!pragma layout smetana")
         appendLine("hide empty description")
-        appendLine("title ${chart.title}")
+        appendLine("title ${oneLine(chart.title)}")
         if (chart.panels.isEmpty()) {
             writeDiagram(chart, chart.arrows, "", "")
         }
@@ -120,4 +120,8 @@ private fun StringBuilder.writeLegend(
     appendLine("endlegend")
 }
 
-private fun text(value: String): String = value.replace('"', '\'').replace('|', '/').replace("\n", " ")
+private fun text(value: String): String = oneLine(value.replace('"', '\'').replace('|', '/'))
+
+private val LINE_BREAK = Regex("\r\n|\r|\n")
+
+private fun oneLine(value: String): String = value.replace(LINE_BREAK, " ")

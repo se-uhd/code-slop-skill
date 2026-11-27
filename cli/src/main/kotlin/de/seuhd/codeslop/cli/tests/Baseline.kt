@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -18,13 +19,12 @@ class Baseline(
     fun allowed(key: Key): Int = counts[key] ?: 0
 
     fun write(file: Path) {
-        Files.createDirectories(file.toAbsolutePath().parent)
         val lines =
             counts.entries
                 .filter { it.value > 0 }
                 .sortedWith(compareBy({ it.key.path }, { it.key.rule }))
                 .map { "${it.key.rule}\t${it.key.path}\t${it.value}" }
-        Files.writeString(file, (listOf(HEADER) + lines).joinToString("\n", postfix = "\n"))
+        RepositoryPaths.write(file, (listOf(HEADER) + lines).joinToString("\n", postfix = "\n"))
     }
 
     companion object {
@@ -43,6 +43,10 @@ class Baseline(
                     .filter { it.size == FIELDS && it[2].toIntOrNull() != null }
                     .associate { Key(it[0], it[1]) to it[2].toInt() }
             )
+
+        /** Whether [file] starts with the header of a baseline, so that a command may replace it. */
+        fun isBaseline(file: Path): Boolean =
+            Files.isRegularFile(file) && Files.newBufferedReader(file).use { it.readLine() } == HEADER
 
         fun read(file: Path): Baseline =
             if (Files.isRegularFile(file)) parse(Files.readString(file)) else Baseline(emptyMap())

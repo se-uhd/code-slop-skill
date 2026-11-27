@@ -23,10 +23,12 @@ The general rules stay apart from their implementations (ADR 004):
 
 - A general rule in `plugins/code-slop/rules/<catalog>.toml` names no language, framework, or tool.
 - A profile in `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule of a detector with a bad
-  and a good example, and lists the deterministic rules that do not apply in its language with a reason.
+  and a good example, and lists the deterministic rules without a detector that do not apply in it with a reason. A
+  profile with `markers` has a `header` that matches them.
 - A detector, a language adapter, or a mutation adapter is a class with a constructor without parameters, listed in its
   file of `cli/src/main/resources/META-INF/services/`. `RegistryTest` fails when the line is missing.
-- A new detector needs its profile entry with both examples, which `ProfileExamplesTest` runs through the detector.
+- A new detector needs its profile entry with both examples, which `ProfileExamplesTest` runs through the scanner. A
+  new language adapter names its `names` and an `exampleTestPath`.
 - A new mutation tool needs `plugins/code-slop/mutation/<tool>/README.md` and its adapter.
 
 ## Conventions
@@ -48,5 +50,5 @@ The general rules stay apart from their implementations (ADR 004):
 Releases use CalVer: `YYYY-MM`, then `YYYY-MM_rev1`, and so on. The version is in `gradle.properties`,
 `plugins/code-slop/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the `metadata.version` of each
 `SKILL.md`. A release commit has the subject `chore(release): <version>` and moves `[Unreleased]` of the changelog under
-the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes both jars with their
-checksums. Ask the maintainer before a release commit, a tag, or a push.
+the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes the three jars with
+their checksums, as `docs/release.md` describes. Ask the maintainer before a release commit, a tag, or a push.

@@ -1,5 +1,11 @@
-# Publishes a release when a tag of the CalVer version is pushed: both jars with their SHA-256 checksums, and the notes
-# of the version from CHANGELOG.md. The tag must equal the version in gradle.properties.
+# Publishes a release when a tag of the CalVer version is pushed: the three jars with their SHA-256 checksums, and the
+# notes of the version from CHANGELOG.md. The tag must equal the version in gradle.properties.
+#
+# The job `build` runs the whole build, with third-party Gradle plugins, test libraries, and TLC, and gets only a
+# read-only token. The job `publish` runs no code of the repository or of its dependencies: it checks the checksums of
+# the jars that `build` passed on, attests their build provenance, and is the only job with `contents: write`. A version
+# is published once: when a release of the tag exists, `publish` fails instead of replacing an asset, also on a re-run.
+# The repository uses immutable releases (docs/release.md).
 name: release
 
 on:
@@ -10,10 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # create the release and upload its assets
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,9 +37,10 @@ jobs:
 
       - name: Collect the jars and their checksums
         run: |
-          mkdir dist
-          cp "cli/build/libs/code-slop-cli-$GITHUB_REF_NAME.jar" "models/build/libs/code-slop-models-$GITHUB_REF_NAME.jar" dist/
-          cd dist
+          mkdir -p release/assets
+          cp "cli/build/libs/code-slop-cli-$GITHUB_REF_NAME.jar" "detekt/build/libs/code-slop-detekt-$GITHUB_REF_NAME.jar" \
+            "models/build/libs/code-slop-models-$GITHUB_REF_NAME.jar" release/assets/
+          cd release/assets
           for jar in *.jar; do sha256sum "$jar" >"$jar.sha256"; done
           cat ./*.sha256
 
@@ -42,10 +49,60 @@ jobs:
           awk -v version="$GITHUB_REF_NAME" '
             /^## \[/ { inside = index($0, "## [" version "]") == 1; next }
             inside { print }
-          ' CHANGELOG.md >notes.md
-          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+          ' CHANGELOG.md >release/notes.md
+          [ -s release/notes.md ] || { echo "::error::CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and upload its assets
+      id-token: write # sign the attestations of the build provenance
+      attestations: write # store the attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Check the assets and their checksums
+        working-directory: release/assets
+        run: |
+          expected="code-slop-cli code-slop-detekt code-slop-models"
+          for name in $expected; do
+            for file in "$name-$GITHUB_REF_NAME.jar" "$name-$GITHUB_REF_NAME.jar.sha256"; do
+              [ -f "$file" ] || { echo "::error::$file is missing"; exit 1; }
+            done
+          done
+          [ "$(ls | wc -l)" -eq 6 ] || { echo "::error::unexpected files: $(ls)"; exit 1; }
+          sha256sum --check --strict ./*.sha256
+
+      # A consumer checks with `gh attestation verify <jar> --repo se-uhd/code-slop-skill` that this workflow built the
+      # jar from the tagged commit.
+      - name: Attest the build provenance of the jars
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/assets/*.jar
+
+      - name: Refuse a version that already has a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$GITHUB_REF_NAME has a release. A version is published once; tag a new revision instead."
+            exit 1
+          fi
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "code-slop $GITHUB_REF_NAME" --notes-file notes.md
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/assets/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "code-slop $GITHUB_REF_NAME" --notes-file release/notes.md

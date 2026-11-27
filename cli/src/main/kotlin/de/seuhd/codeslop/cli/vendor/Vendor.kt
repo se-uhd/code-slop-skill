@@ -4,141 +4,107 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.TestFiles
-import de.seuhd.codeslop.cli.util.Git
-import java.nio.file.Files
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermission
-import java.security.MessageDigest
 
 /**
  * Copies the skills, one shared copy of the catalogs they read, the hook launcher, and the pi extension of the plugin
  * into a repository that does not install the plugin, and records the SHA-256 of each copy in a manifest. [check] fails
- * when a copy was edited or differs from what this version of code-slop writes.
+ * when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop writes. Both read
+ * and write only the paths below the root that [Layout] manages, and never through a symbolic link.
  */
 class Vendor(
-    private val root: Path,
+    root: Path,
     config: Config,
-    private val plugin: Resources = Resources.bundled(),
-    private val version: String
+    plugin: Resources = Resources.bundled(),
+    private val version: String,
+    private val force: Boolean = false
 ) {
-    private val vendor = config.table("vendor")
-    private val manifestPath = vendor.string("manifest") ?: "$DATA_DIR/vendor.tsv"
-    private val testFiles = TestFiles(config)
+    private val root: Path = root.toRealPath()
+    private val layout = Layout(config.table("vendor"), plugin, version)
+    private val contents = Contents(this.root, plugin, layout, TestFiles(config))
+    private val copies = Copies(this.root)
 
     /** The files that this version writes, by their path relative to the root. */
-    fun files(): Map<String, String> {
-        val files = sortedMapOf<String, String>()
-        vendor.string("launcher").orDefault(".claude/hooks/code-slop-hook.sh")?.let {
-            files[it] = plugin.read("hooks/code-slop-hook.sh")
-            // ADR-001 sh fails on CRLF with exit code 2, which Codex reads as a block, and core.autocrlf writes CRLF
-            if (it.contains('/')) files["${it.substringBeforeLast('/')}/.gitattributes"] = lineEndings(it)
-        }
-        vendor.string("pi-extension").orDefault(".pi/extensions/code-slop.ts")?.let {
-            files[it] = plugin.read("hooks/pi-extension.ts")
-        }
-        val skillsDir = vendor.string("skills-dir") ?: ".claude/skills"
-        for (skill in vendor.strings("skills") ?: DEFAULT_SKILLS) {
-            plugin.list("skills/$skill").forEach { (path, text) -> files["$skillsDir/$skill/$path"] = text }
-        }
-        catalogFiles().forEach { (path, text) -> files["$DATA_DIR/catalog/$path"] = text }
-        return files
-    }
+    fun files(): Map<String, String> = contents.files(contents.languages())
 
-    /** Writes the files and the manifest, and deletes the files of the previous manifest that this version drops. */
+    /**
+     * Writes the files and the manifest, deletes the files of the previous manifest that this version drops, and names
+     * each file that it writes or deletes. It refuses to replace an edited copy or, without `force`, a foreign file.
+     */
     fun write(): CheckResult {
-        val edited = check().violations.filter { it.message == EDITED }
-        if (edited.isNotEmpty()) return CheckResult(violations = edited)
+        if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
+        val manifest = Manifest.read(root, layout.manifest, layout::manages)
         val files = files()
-        (readManifest().keys - files.keys).forEach { delete(root.resolve(it)) }
-        files.forEach { (path, text) ->
-            val file = root.resolve(path)
-            Files.createDirectories(file.parent)
-            Files.writeString(file, text)
-            if (path.endsWith(".sh")) Files.setPosixFilePermissions(file, EXECUTABLE)
-        }
-        val lines = files.map { (path, text) -> "${sha256(text)}\t$path" }
-        Files.writeString(root.resolve(manifestPath), (listOf(header()) + lines).joinToString("\n", postfix = "\n"))
-        return CheckResult(notes = listOf("Wrote ${files.size} files and $manifestPath."))
+        val refusals = refusals(manifest, files)
+        return if (refusals.isEmpty()) replace(manifest, files) else CheckResult(violations = refusals)
     }
 
-    /** Compares the copies with the manifest and with the files of this version. */
+    /** Compares the copies and their directories with the manifest, and the manifest with this version. */
     fun check(): CheckResult {
-        val manifest = readManifest()
-        val expected = files()
-        val violations = mutableListOf<Violation>()
-        for ((path, hash) in manifest) {
-            val file = root.resolve(path)
-            val actual = if (Files.isRegularFile(file)) sha256(Files.readString(file)) else null
-            if (actual != hash) violations += Violation(path, null, EDITED)
-        }
-        for ((path, text) in expected) {
-            if (manifest[path] !=
-                sha256(text)
-            ) {
-                violations += Violation(path, null, "differs from code-slop $version. $RUN")
+        if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
+        val manifest = Manifest.read(root, layout.manifest, layout::manages)
+        val expected = contents.files(layout.languages ?: manifest.languages ?: contents.languages())
+        val links = links(expected.keys + manifest.hashes.keys + layout.directories)
+        val clear = { path: String -> links.none { path == it.path || path.startsWith("${it.path}/") } }
+        val added = added(manifest, clear).associateWith { if (copies.isFile(it)) copies.hash(it) else null }
+        val findings = Findings(layout, copies, manifest, version)
+        val violations =
+            manifest.problems + links + findings.version() + findings.copies(added, clear) +
+                findings.outdated(expected) + added.keys.map { Violation(it, null, ADDED) } +
+                findings.languages(contents)
+        return CheckResult(violations = violations.distinctBy { it.path to it.line })
+    }
+
+    private fun replace(
+        manifest: Manifest,
+        files: Map<String, String>
+    ): CheckResult {
+        val deleted = (manifest.hashes.keys - files.keys).filter(copies::isFile)
+        deleted.forEach(copies::delete)
+        val written = files.filterNot { (path, text) -> copies.isCurrent(path, text) }
+        written.forEach { (path, text) -> copies.write(path, text) }
+        val hashes = files.mapValues { Copies.sha256(it.value) }
+        copies.write(layout.manifest, Manifest.render(version, contents.languages(), hashes))
+        return CheckResult(
+            notes =
+                deleted.map { "Deleted $it." } + written.keys.map { "Wrote $it." } +
+                    "Wrote ${layout.manifest} with the hashes of the ${files.size} files of code-slop $version."
+        )
+    }
+
+    private fun refusals(
+        manifest: Manifest,
+        files: Map<String, String>
+    ): List<Violation> {
+        val links = links(files.keys + manifest.hashes.keys + layout.directories + layout.manifest)
+        if (manifest.problems.isNotEmpty() || links.isNotEmpty()) return manifest.problems + links
+        val edited =
+            manifest.hashes.filter { (path, hash) ->
+                copies.exists(path) && !(copies.isFile(path) && copies.hash(path) == hash)
             }
-        }
-        (manifest.keys - expected.keys).forEach {
-            violations +=
-                Violation(it, null, "is no longer part of code-slop. $RUN")
-        }
-        return CheckResult(violations = violations.distinctBy { it.path })
+        val foreign =
+            files.filter { (path, text) ->
+                !force && path !in manifest.hashes && copies.exists(path) &&
+                    !(copies.isFile(path) && copies.hash(path) == Copies.sha256(text))
+            }
+        val added = added(manifest) { true }.filterNot { it in files }
+        return edited.keys.map { Violation(it, null, EDITED) } + foreign.keys.map { Violation(it, null, FOREIGN) } +
+            added.map { Violation(it, null, ADDED) }
     }
 
-    private fun delete(file: Path) {
-        Files.deleteIfExists(file)
-        var dir = file.parent
-        while (dir != root && dir.startsWith(root) && isEmpty(dir)) {
-            Files.delete(dir)
-            dir = dir.parent
-        }
-    }
+    private fun links(paths: Collection<String>): List<Violation> =
+        paths.mapNotNull { RepositoryPaths.link(root, it) }.distinct().map(Manifest::linked)
 
-    private fun isEmpty(dir: Path): Boolean = Files.isDirectory(dir) && Files.list(dir).use { !it.findAny().isPresent }
-
-    private fun catalogFiles(): Map<String, String> {
-        val languages =
-            vendor.strings("languages")
-                ?: (
-                    Git.trackedFiles(root).mapNotNull { testFiles.languageOf(it)?.id }.distinct().ifEmpty {
-                        Languages.all.map { it.id }
-                    }
-                )
-        val profiles = plugin.list("profiles").filterKeys { path -> languages.any { path.startsWith("$it/") } }
-        val parts = vendor.strings("catalog") ?: listOf("rules", "profiles", "mutation")
-        return listOf("rules" to plugin.list("rules"), "profiles" to profiles, "mutation" to plugin.list("mutation"))
-            .filter { (part, _) -> part in parts }
-            .flatMap { (part, files) -> files.map { (path, text) -> "$part/$path" to text } }
-            .toMap()
-    }
-
-    private fun readManifest(): Map<String, String> {
-        val file = root.resolve(manifestPath)
-        if (!Files.isRegularFile(file)) return emptyMap()
-        return Files
-            .readAllLines(file)
-            .filter { it.isNotBlank() && !it.startsWith("#") }
-            .associate { it.substringAfter('\t') to it.substringBefore('\t') }
-    }
-
-    private fun header() =
-        "# Files that code-slop $version copied (code-slop vendor). Do not edit them: code-slop vendor --check fails."
-
-    private fun lineEndings(launcher: String): String =
-        "# Written by code-slop vendor: sh runs the launcher only with LF line endings.\n" +
-            "${launcher.substringAfterLast('/')} text eol=lf\n"
-
-    private fun String?.orDefault(default: String): String? =
-        when (this) {
-            null -> default
-            "" -> null
-            else -> this
-        }
-
-    private fun sha256(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { HEX.format(it) }
+    private fun added(
+        manifest: Manifest,
+        clear: (String) -> Boolean
+    ): List<String> =
+        layout.directories
+            .filter(clear)
+            .flatMap(copies::list)
+            .filter { it !in manifest.hashes && it != layout.manifest }
 
     companion object {
         /**
@@ -146,19 +112,12 @@ class Vendor(
          * vendored skill reads the catalogs from `<skill-dir>/../../code-slop/catalog/`.
          */
         const val DATA_DIR = ".claude/code-slop"
-        private val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
-        private const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
-        private const val RUN = "Run code-slop vendor."
-        private const val HEX = "%02x"
-        private val EXECUTABLE =
-            setOf(
-                PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE,
-                PosixFilePermission.OWNER_EXECUTE,
-                PosixFilePermission.GROUP_READ,
-                PosixFilePermission.GROUP_EXECUTE,
-                PosixFilePermission.OTHERS_READ,
-                PosixFilePermission.OTHERS_EXECUTE
-            )
+        internal const val RUN = "Run code-slop vendor."
+        internal const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
+        private const val FOREIGN =
+            "exists, and code-slop vendor did not write it. Move it away, or replace it with code-slop vendor --force."
+        private const val ADDED =
+            "was added to a directory that code-slop vendor writes, and the skills read it. Remove it, or add it to " +
+                "code-slop."
     }
 }

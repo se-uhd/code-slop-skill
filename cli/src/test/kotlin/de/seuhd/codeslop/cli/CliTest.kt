@@ -49,6 +49,20 @@ class CliTest {
     }
 
     @Test
+    fun `refuses a mutation report of another tool, a broken one, and a missing one`() {
+        Files.writeString(work.resolve("gremlins.json"), "{\"files\": [{\"file_name\": \"a.go\", \"mutations\": []}]}")
+        Files.writeString(work.resolve("broken.json"), "{\"files\": ")
+
+        val codes =
+            listOf("gremlins.json", "broken.json", "missing.json").map { run("mutation", "--tool", "stryker", it) }
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .hasSize(3)
+            .allMatch { it.startsWith("code-slop mutation:") }
+    }
+
+    @Test
     fun `fails on a configuration that is not TOML`() {
         val repository = Repository(work)
         repository.write("code-slop.toml", "[tests\n")

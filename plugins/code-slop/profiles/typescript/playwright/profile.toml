@@ -1,5 +1,7 @@
 title = "Playwright Test"
 markers = ['@playwright/test']
+names = ["Playwright"]
+header = "import { expect, test } from '@playwright/test'"
 
 [[reference]]
 id = "eslint-playwright-await"
@@ -20,22 +22,28 @@ url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/mai
 quote = "Disallow usage of the .skip annotation (no-skipped-test)"
 
 [[reference]]
-id = "playwright-testconfig"
-citation = "Playwright, class TestConfig, options forbidOnly and retries."
+id = "playwright-forbid-only"
+citation = "Playwright, class TestConfig, option forbidOnly."
 url = "https://playwright.dev/docs/api/class-testconfig"
-quote = "retries: The maximum number of retry attempts given to failed tests. By default failing tests are not retried."
+quote = "Whether to exit with an error if any tests or groups are marked as test.only() or test.describe.only(). Useful on CI."
+
+[[reference]]
+id = "playwright-testconfig"
+citation = "Playwright, class TestConfig, options retries and failOnFlakyTests."
+url = "https://playwright.dev/docs/api/class-testconfig"
+quote = "failOnFlakyTests: Whether to exit with an error if any tests are marked as flaky. Useful on CI."
 
 [[native]]
 tool = "eslint-plugin-playwright"
-rules = ["missing-playwright-await", "no-focused-test", "no-skipped-test"]
+rules = ["missing-playwright-await", "no-focused-test", "no-skipped-test with disallowFixme: true"]
 covers = ["N3", "N6", "N5"]
 references = ["eslint-playwright-await", "eslint-playwright-focused", "eslint-playwright-skipped"]
 
 [[native]]
 tool = "playwright.config"
-rules = ["forbidOnly: !!process.env.CI", "retries: 0"]
-covers = ["N6", "F6"]
-references = ["playwright-testconfig"]
+rules = ["forbidOnly: !!process.env.CI"]
+covers = ["N6"]
+references = ["playwright-forbid-only"]
 
 [[rule]]
 id = "N3"
@@ -90,3 +98,29 @@ test.describe.configure({ retries: 2 })
 good = '''
 test.describe.configure({ mode: 'serial' })
 '''
+
+[[rule]]
+id = "T3"
+bad = '''
+test('shows the order', async ({ page }) => {
+  expect(true).toBe(true)
+})
+'''
+good = '''
+test('shows the order', async ({ page }) => {
+  await expect(page.getByRole('heading')).toHaveText('Order 7')
+})
+'''
+
+[[rule]]
+id = "N9"
+bad = '''
+expect(() => parseOrder('')).toThrow()
+'''
+good = '''
+expect(() => parseOrder('')).toThrow(OrderError)
+'''
+
+[[not-applicable]]
+id = "I2"
+reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is code of the test, which the review judges."

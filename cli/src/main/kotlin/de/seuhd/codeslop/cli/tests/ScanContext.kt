@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Git
@@ -18,7 +19,8 @@ class ScanContext(
     val config: Config,
     val testFiles: TestFiles,
     private val profiles: List<Profile>,
-    files: List<String>? = null
+    files: List<String>? = null,
+    private val languages: List<LanguageAdapter> = Languages.all
 ) {
     /** The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them. */
     val repositoryFiles: List<String> by lazy {
@@ -58,8 +60,7 @@ class ScanContext(
             profiles.firstOrNull { it.id == id && it.kind == Profile.TESTS && it.language == file.language.id }
                 ?: return false
         val marked = profile.markers.any { it.containsMatchIn(file.text) }
-        val unmarked = profile.markers.isEmpty() && profile.buildMarkers.isEmpty()
-        return marked || unmarked || profile.id in declaredProfiles
+        return marked || profile.everyFile || profile.id in declaredProfiles
     }
 
     /** The text of [path] relative to the root, or null when it cannot be read. */
@@ -72,9 +73,9 @@ class ScanContext(
     /** The production files of the language [language]. */
     fun production(language: String): List<SourceFile> =
         production.getOrPut(language) {
-            val adapter = Languages.byId(language) ?: return@getOrPut emptyList()
+            val adapter = languages.firstOrNull { it.id == language } ?: return@getOrPut emptyList()
             repositoryFiles
-                .filter { Languages.of(it) == adapter && testFiles.isProduction(it) }
+                .filter { Languages.of(it, languages) == adapter && testFiles.isProduction(it) }
                 .mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 

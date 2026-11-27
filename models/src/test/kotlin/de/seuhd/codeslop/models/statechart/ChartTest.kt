@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.models.statechart
 
+import de.seuhd.codeslop.models.renderSvg
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -64,6 +65,19 @@ class ChartTest {
         val source = toPlantUml(buildChart(view, graph, emptyList()), view.rules, "Toy")
 
         assertThat(source.lines().single { it.startsWith("caption ") }).contains("Toy.tla")
+    }
+
+    @Test
+    fun `toPlantUml writes a title with a line break on one line, so that PlantUML can render the chart`() {
+        val titled =
+            object : ChartView by view {
+                override val title = "Coffee count of a user\r\n(FR-3)"
+            }
+
+        val source = toPlantUml(buildChart(titled, graph, emptyList()), view.rules, "Toy")
+
+        assertThat(source.lines()).contains("title Coffee count of a user (FR-3)")
+        assertThat(renderSvg(source)).contains(">Coffee count of a user (FR-3)<")
     }
 
     @Test

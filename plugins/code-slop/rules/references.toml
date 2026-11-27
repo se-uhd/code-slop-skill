@@ -3,7 +3,7 @@
 
 [[reference]]
 id = "testsmells"
-citation = "Test Smells. The catalog of the test smells that tsDetect detects, testsmells.org, Rochester Institute of Technology."
+citation = "Software Unit Test Smells: Test Smell Types. testsmells.org."
 url = "https://testsmells.org/pages/testsmells.html"
 fetched = "2026-11-27"
 quotes = [

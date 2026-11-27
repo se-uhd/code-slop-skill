@@ -1,13 +1,17 @@
 title = "The Node.js runtime"
+names = ["Node.js", "Node"]
 
 [[rule]]
 id = "I5"
 bad = '''
 await new Promise((resolve) => setTimeout(resolve, 500))
+for (let i = 0; i < 3; i++) {
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+}
 '''
 good = '''
 await events.once(server, 'listening')
-for (let tries = 0; !ready(); tries++) {
+for (let tries = 0; !ready() && tries < 100; tries++) {
   await new Promise((resolve) => setTimeout(resolve, 10))
 }
 await new Promise((resolve) => setTimeout(resolve, 0))
@@ -40,6 +44,19 @@ writeFileSync(golden, render(order))
 good = '''
 assert.equal(render(order), readFileSync(golden, 'utf8'))
 writeFileSync(join(tmp, 'order.txt'), render(order))
+'''
+
+[[rule]]
+id = "I1"
+bad = '''
+assert.equal(error.message, 'An order needs at least one item')
+'''
+good = '''
+assert.equal(error.code, 'EMPTY_ORDER')
+'''
+production-path = "src/order.ts"
+production = '''
+throw new OrderError('EMPTY_ORDER', 'An order needs at least one item')
 '''
 
 [[not-applicable]]

@@ -18,10 +18,19 @@ data class Profile(
     val buildMarkers: List<BuildMarker>,
     /** The IDs of the rules that the profile shows with examples. */
     val entries: List<String>,
-    /** The IDs of the rules that do not apply in this framework, each with a reason in the file. */
+    /** The IDs of the rules that do not apply, with a reason. Those of an [everyFile] profile hold for its language. */
     val notApplicable: List<String>,
     val config: Config
 ) {
+    /** Whether the profile applies to every test file of its language, because it has no markers. */
+    val everyFile: Boolean get() = markers.isEmpty() && buildMarkers.isEmpty()
+
+    /** The framework of the profile, which is the last part of its ID, such as `junit5`. */
+    val framework: String get() = id.substringAfter('/')
+
+    /** The names of the framework and its tools that the profile adds to the ID, from the key `names`. */
+    val names: List<String> get() = config.strings("names").orEmpty()
+
     data class BuildMarker(
         val file: String,
         val contains: Regex

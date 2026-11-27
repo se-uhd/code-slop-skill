@@ -20,3 +20,13 @@ class TestcontainersDisabledWithoutDocker :
         """disabledWithoutDocker\s*=\s*true""",
         "The tests skip themselves silently where Docker is missing, such as in CI. Let them fail instead."
     )
+
+/** N4: an assertion of WebTestClient that names what it checks and never calls the check, such as `expectStatus()`. */
+class SpringAssertionWithoutCheck :
+    PatternDetector(
+        "N4",
+        "kotlin/spring-boot-test",
+        """\.(?:expectStatus|expectHeader|expectCookie)\s*\(\s*\)(?!\s*\.)|""" +
+            """\.(?:jsonPath|xpath)\s*\([^()\n]*\)(?!\s*[.{])""",
+        "The assertion has no check, so it checks nothing. Add the check, such as isOk() or isEqualTo()."
+    )

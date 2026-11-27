@@ -39,11 +39,12 @@ The second option (`docs/design.md`, Layers).
 * The data files are inside the plugin directory, because a client installs only that directory and a skill reads them
   relative to its own directory. The jar holds the plugin directory under `code-slop/`.
 * `code-slop catalog --check` in `gradle check` keeps the layers apart: every reference names an existing rule, every
-  deterministic rule has a detector or a reason in each language, no general rule names a language or a tool, and
-  `docs/catalog/` is current. A test runs every bad and good example through its detector.
+  deterministic rule has a detector or a reason in each profile, no general rule names a language or a tool, and
+  `docs/catalog/` is current. A test runs every bad and good example through the scanner and its selection of the
+  profiles.
 
 ## Consequences
 
 * A detector needs an entry with examples in its profile, so the examples document and test it at once.
-* A rule that is deterministic in one language and judgment in another is deterministic in the catalog and declared
-  not applicable, with the reason, in the other language.
+* A rule that is deterministic in one framework and judgment in another is deterministic in the catalog and declared
+  not applicable, with the reason, in the other profile. An entry of a profile without markers holds for its language.

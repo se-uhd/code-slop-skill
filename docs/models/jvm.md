@@ -12,8 +12,9 @@ of the subproject `models` depend on the library.
 
 The library provides:
 
-- for the stored classes (M11), `AlloyModel` with `classSigs`, `enumSigs`, `children`, and the `multiplicity` and
-  `target` of a field;
+- for the stored classes (M11), `AlloyModel` with `classSigs`, `abstractClassSigs`, `enumSigs`, `children`, and the
+  `multiplicity` and `target` of a field;
+- for the assertions (M2), `AlloyModel.execute`, which runs a command of the model;
 - for the actions (M7, M8), `Tlc.check`, `StateGraph`, `ModelState`, `TlaValue`, `nextActions`, `functionNames`, and
   `annotatedActions`;
 - for the bounds (M12), `AlloyModel.bounds`, the value of each function without parameters.
@@ -38,7 +39,7 @@ that implement `DomainModel`:
 ```kotlin
 private fun domainClasses(): List<KClass<*>> {
     val url = DomainModel::class.java.classLoader.getResource(MODEL_PACKAGE.replace('.', '/'))
-    val files = ... // the entries of the directory or of the jar at url
+    val files = entryNames(url) // the entries of the directory or of the jar at url
     return files
         .filter { it.endsWith(".class") && '/' !in it && '$' !in it }
         .map { Class.forName("$MODEL_PACKAGE.${it.removeSuffix(".class")}").kotlin }
@@ -58,21 +59,44 @@ some of its domain classes, so `NOT_MODELED` maps every other class of the packa
 of the stored classes", and the test fails for a class that is neither a sig nor in the map. A new class therefore needs
 a decision.
 
+## Check the assertions of the Alloy model
+
+`checkClassDiagrams` fails when the Alloy Analyzer finds a counterexample to an assertion, and the legend of the class
+diagram marks the assertion as broken. The conformance test runs each command of the model as well, so that a `run`
+without an instance fails too, and the name of the failed test names the command (M2):
+
+```kotlin
+@TestFactory
+fun `each check of the Alloy model finds no counterexample, and each run finds an instance`(): List<DynamicTest> =
+    MODEL.world.allCommands.map { command ->
+        dynamicTest("${if (command.check) "check" else "run"} ${command.label}") {
+            assertThat(MODEL.execute(command).satisfiable()).isEqualTo(!command.check)
+        }
+    }
+```
+
+`DomainModelConformanceTest` of both apps has this test, and it also names the parts of an assertion that a
+counterexample breaks.
+
 ## Map each action to a function
 
 ### With a table in the test
 
-Both apps keep the mapping in an object of the test sources, such as `MoneyMapping` of campus-coffee-consumption:
+Both apps keep the mapping in an object of the test sources, such as `MoneyMapping` of campus-coffee-consumption. The
+table below names each function by its signature, as the helpers of the library return it, where campus names it only
+by its name:
 
 ```kotlin
 internal object MoneyMapping {
-    /** The function that each action calls. */
+    /** The TLA+ module of the model. */
+    val MODEL: Path = Path.of("src/main/tla/Money.tla")
+
+    /** The function that each action calls, by its signature. */
     val FUNCTIONS =
         mapOf(
-            "SetPrice" to "setPrice",
-            "AddCoffee" to "addCoffee",
-            "RefuseDepositDeletion" to "deleteDeposit",
-            "RecordExpense" to "record",
+            "SetPrice" to "setPrice(int,User)",
+            "RefuseDepositDeletion" to "deleteDeposit(UUID,UUID,User)",
+            "RecordExpense" to "record(UUID,ExpenseDraft,ExpenseSplit,User)",
             // ...
         )
 
@@ -100,9 +124,11 @@ fun `each function that moves money is an action of the model or is left out on 
 }
 ```
 
-The apps read the disjuncts of `Next` and the declared functions with a few lines of their own, which the library holds
-as `nextActions` and `functionNames`. `functionNames` leaves out the bridges that the compiler adds for a default
-argument, as the test of Coffee Kitty does.
+Both apps read the disjuncts of `Next` and the names of the declared functions with a few lines of their own, which the
+helpers replace. `nextActions` reads every disjunct of `Next`, also after an empty line and below an existential
+quantifier, and fails for a disjunct that is not an action. `functionNames` returns the signature of each public
+function, including the functions that the type inherits, so that an overload without an action fails the second test.
+It leaves out the functions of `Object` and the bridges that the compiler adds for a default argument.
 
 ### With an annotation of the app
 
@@ -130,7 +156,8 @@ interface CoffeeConsumptionService {
 }
 ```
 
-The test finds the annotated functions with `annotatedActions` and checks both directions:
+The test finds the annotated functions with `annotatedActions` and checks both directions. `QUERIES` holds the
+signatures of the functions that change nothing, such as `getByUserId(UUID)`:
 
 ```kotlin
 private val actions =
@@ -164,6 +191,8 @@ val RESULT: CheckResult by lazy {
     val work = Path.of("build/statecharts-test/Money").also { it.toFile().deleteRecursively() }
     Tlc(javaCommand(), tla2tools()).check(MODEL, CONFIG, work)
 }
+
+val graph: StateGraph get() = RESULT.graph
 
 @TestFactory
 fun `each step of the model leads the money services to the state after the step`(): List<DynamicTest> =

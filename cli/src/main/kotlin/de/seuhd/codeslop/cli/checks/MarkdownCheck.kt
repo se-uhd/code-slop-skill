@@ -12,6 +12,7 @@ import de.seuhd.codeslop.cli.checks.markdown.RuleIndex
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndexSettings
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -40,7 +41,7 @@ class MarkdownCheck : Check {
     private fun checkFiles(request: CheckRequest): CheckResult {
         val config = request.config.table("markdown")
         val limitsPath = config.string("limits") ?: DEFAULT_LIMITS
-        val limitsFile = request.root.resolve(limitsPath)
+        val limitsFile = RepositoryPaths.resolve(request.root, limitsPath, "[markdown] limits")
         if (!limitsFile.isRegularFile()) {
             val configured = config.string("limits") != null
             return CheckResult(
@@ -85,7 +86,7 @@ class MarkdownCheck : Check {
         lineLength: Int,
         fix: Boolean
     ): List<Violation> {
-        val folder = root.resolve(settings.folder)
+        val folder = RepositoryPaths.resolve(root, settings.folder.trimEnd('/'), "[markdown.rule-index] folder")
         val rules =
             if (Files.isDirectory(folder)) {
                 Files
@@ -97,8 +98,15 @@ class MarkdownCheck : Check {
                 emptyMap()
             }
         val index = RuleIndex(rules, settings, lineLength)
-        return settings.targets.filter { root.resolve(it).isRegularFile() }.mapNotNull { target ->
-            val file = root.resolve(target)
+        val files =
+            settings.targets.associateWith {
+                RepositoryPaths.resolve(
+                    root,
+                    it,
+                    "[markdown.rule-index] targets"
+                )
+            }
+        return files.filterValues { it.isRegularFile() }.mapNotNull { (target, file) ->
             val text = file.readText()
             val generated = index.render(target, text)
             when {
@@ -106,8 +114,8 @@ class MarkdownCheck : Check {
                     null
                 }
 
-                fix -> {
-                    null.also { Files.writeString(file, generated) }
+                fix && !Git.ignored(root, target) -> {
+                    null.also { RepositoryPaths.write(file, generated) }
                 }
 
                 else -> {

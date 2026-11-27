@@ -1,21 +1,22 @@
 title = "The Kotlin and Java standard libraries"
-
+names = ["Java", "JVM"]
 
 [[native]]
 tool = "detekt"
-rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest", "ForbiddenImport of kotlin.reflect.full.* and org.springframework.test.util.ReflectionTestUtils"]
-covers = ["I5", "F2", "I3"]
+rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest"]
+covers = ["I5", "F2"]
 
 [[rule]]
 id = "I5"
 bad = '''
 Thread.sleep(500)
+repeat(3) {
+    Thread.sleep(1000)
+}
 '''
 good = '''
 clock.advance(Duration.ofMillis(500))
-while (!server.isReady()) {
-    Thread.sleep(10)
-}
+assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue()
 '''
 
 [[rule]]
@@ -80,6 +81,49 @@ val text = "a".repeat(Note.MAX_LENGTH + 1)
 '''
 good = '''
 val text = "a".repeat(501)
+'''
+
+[[rule]]
+id = "I1"
+bad = '''
+assertThat(error.message).isEqualTo("An order needs at least one item")
+'''
+good = '''
+assertThat(error.code).isEqualTo(ErrorCode.EMPTY_ORDER)
+'''
+production-path = "src/main/kotlin/Order.kt"
+production = '''
+fun check(order: Order) = require(order.items.isNotEmpty()) { "An order needs at least one item" }
+'''
+
+[[rule]]
+id = "I1b"
+bad = '''
+assertThat(page.text()).isEqualTo("Thank you for your order, we will ship it soon")
+'''
+good = '''
+assertThat(page.orderId()).isEqualTo(OrderId(7))
+'''
+
+[[rule]]
+id = "T6c"
+bad = '''
+// code-slop: follows src/main/kotlin/Price.kt#total sha256:000000000000
+private fun total(prices: List<Int>): Int {
+    return prices.sum()
+}
+'''
+good = '''
+// code-slop: follows src/main/kotlin/Price.kt#total sha256:20a592a7b0b5
+private fun total(prices: List<Int>): Int {
+    return prices.sum()
+}
+'''
+production-path = "src/main/kotlin/Price.kt"
+production = '''
+fun total(prices: List<Int>): Int {
+    return prices.sum()
+}
 '''
 
 [[not-applicable]]

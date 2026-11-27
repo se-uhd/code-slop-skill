@@ -10,10 +10,11 @@ import java.nio.file.Path
 
 /**
  * Gremlins for Go: the JSON file of `gremlins unleash --output`, with `files[].mutations[]` of `line`, `type`, and
- * `status`. Gremlins does not name the tests, so the report has no killing tests.
+ * `status`. Gremlins does not name the tests, so the report cannot tell which tests kill no mutant.
  */
 class GremlinsAdapter : MutationAdapter {
     override val tool = "gremlins"
+    override val languages = setOf("go")
 
     override fun parse(report: Path): MutationReport {
         val text =
@@ -34,7 +35,7 @@ class GremlinsAdapter : MutationAdapter {
                     )
                 }
             }
-        return MutationReport(tool, mutants, emptyList())
+        return MutationReport(tool, mutants, emptyList(), "Gremlins does not name the tests that kill a mutant")
     }
 
     private fun status(value: String?): MutantStatus =

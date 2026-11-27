@@ -118,4 +118,39 @@ class ScannerTest {
             }
         ).containsExactlyInAnyOrder(path, "other_test.go")
     }
+
+    private fun scanFile(
+        file: String,
+        text: String
+    ): List<Pair<String, Int>> {
+        repository.write(file, text)
+        return Scanner(repository.root, Config.EMPTY).scan(listOf(file)).errors.map { it.rule to it.line }
+    }
+
+    @Test
+    fun `reports a fixed sleep in a loop that counts and not in a loop that waits for a condition`() {
+        val text =
+            "fun a() {\n    repeat(3) {\n        Thread.sleep(1000)\n    }\n" +
+                "    while (!ready()) {\n        Thread.sleep(10)\n    }\n}\n"
+
+        assertThat(scanFile(path, text)).containsExactly("I5" to 3)
+    }
+
+    @Test
+    fun `reports a disabled test whose reason has fewer than two words`() {
+        val text =
+            "import org.junit.jupiter.api.Disabled\n\n@Disabled(\"x\")\nfun a() {\n}\n\n" +
+                "@Disabled(\"waits for issue 42\")\nfun b() {\n}\n"
+
+        assertThat(scanFile(path, text)).containsExactly("N5" to 3)
+    }
+
+    @Test
+    fun `reports a conditional of bats in the middle of a test, a retry, and a focused test`() {
+        val text =
+            "BATS_TEST_RETRIES=2\n\n# bats test_tags=bats:focus\n@test \"works\" {\n    run deploy\n" +
+                "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    [ \"\$status\" -eq 0 ]\n}\n"
+
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3, "T11" to 6)
+    }
 }

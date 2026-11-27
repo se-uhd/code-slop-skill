@@ -13,12 +13,14 @@ data class Finding(
 
 /**
  * The result of a scan. [errors] fail the scan, [tolerated] are errors that the baseline allows, [candidates] need
- * judgment, and [baselineViolations] are entries of the baseline that no longer match the code.
+ * judgment, [baselineViolations] are entries of the baseline that no longer match the code, and [reported] are the
+ * findings of heuristic rules that `[tests] heuristics = "report"` only reports.
  */
 data class ScanResult(
     val errors: List<Finding>,
     val tolerated: List<Finding>,
     val candidates: List<Finding>,
     val baselineViolations: List<String>,
-    val failures: List<String>
+    val failures: List<String>,
+    val reported: List<Finding> = emptyList()
 )

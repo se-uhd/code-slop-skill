@@ -10,14 +10,15 @@ import de.seuhd.codeslop.cli.util.Glob
  * configuration adds globs with `include` and removes files with `exclude`.
  */
 class TestFiles(
-    config: Config
+    config: Config,
+    private val languages: List<LanguageAdapter> = Languages.all
 ) {
     private val include = config.strings("tests.include").orEmpty().map(::Glob)
     private val exclude = config.strings("tests.exclude").orEmpty().map(::Glob)
 
     /** The language of [path] if it is a test file that the scanner reads, or null. */
     fun languageOf(path: String): LanguageAdapter? {
-        val language = Languages.of(path) ?: return null
+        val language = Languages.of(path, languages) ?: return null
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
         return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(path) }
     }
@@ -26,7 +27,7 @@ class TestFiles(
 
     /** Whether [path] is a production file of a language that the scanner reads, which is a source but no test. */
     fun isProduction(path: String): Boolean {
-        val language = Languages.of(path) ?: return false
+        val language = Languages.of(path, languages) ?: return false
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
         return !test && !isGenerated(path)
     }

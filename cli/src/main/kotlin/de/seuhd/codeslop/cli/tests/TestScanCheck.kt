@@ -42,7 +42,18 @@ class TestScanCheck : Check {
                                 it.substringAfter(": ")
                             )
                         },
-                failures = result.failures
+                failures = result.failures,
+                notes = reported(result)
             )
+
+        /** The reported findings, each as `path:line: [ID] message`, and a line that says why they pass. */
+        fun reported(result: ScanResult): List<String> =
+            if (result.reported.isEmpty()) {
+                emptyList()
+            } else {
+                result.reported.map { it.toString() } +
+                    "${result.reported.size} findings of heuristic rules are reported, not errors " +
+                    "([tests] heuristics = \"${Scanner.REPORT}\")."
+            }
     }
 }

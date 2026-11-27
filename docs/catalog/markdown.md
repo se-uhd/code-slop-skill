@@ -13,3 +13,126 @@ files instead.
 | MD6 | A decision record has the structure of its template | deterministic |  |
 | MD7 | The decision records are numbered without a gap | deterministic |  |
 | MD8 | The lists of the rule files match their front matter | deterministic |  |
+
+## Rules
+
+### MD1: Every Markdown file has an entry in the limits
+
+Each Markdown file that the repository tracks matches an entry of the limits file, which names its source.
+
+Why: A new file without an entry escapes every limit, and an agent creates new files to avoid a limit.
+
+Fix: Add the text to a listed file, or add an entry with a source for the new kind of file.
+
+Escape hatch: Files that the repository ignores are not checked.
+
+References:
+
+- coffee-kitty, doc/adr/013-limits-for-text.md
+
+### MD2: A line of prose has at most the line length of the repository
+
+A line of prose has at most the line length of the limits file, 120 characters by default. Front matter, code blocks,
+tables, and link reference definitions are not prose.
+
+Why: Short lines keep a diff readable and a review comment on one line.
+
+Fix: Wrap the line.
+
+Escape hatch: None.
+
+References:
+
+- coffee-kitty, config/markdown/limits.yml
+
+### MD3: A file has at most the lines of its entry
+
+A file has at most the number of lines of its entry. A file that an agent loads on every turn counts the rule files that
+load with it.
+
+Why: The instructions of an agent compete with the task for the context, and the documentation of the agents recommends
+a target size for them.
+
+Fix: Move text verbatim into a file that a path-scoped rule or a document holds, or delete text that a check already
+enforces. Never shorten text only to meet the limit.
+
+Escape hatch: An entry without a limit, with a source that states why.
+
+References:
+
+- campus-coffee-consumption, doc/adr/015-limits-for-markdown-files.md
+
+### MD4: A section has at most the lines of its entry
+
+A section, from a heading to the next heading, has at most the lines that its entry allows.
+
+Why: A long section hides its point, and a reader skips it.
+
+Fix: Split the section, or move its detail into a document that it names.
+
+Escape hatch: None.
+
+References:
+
+- coffee-kitty, config/markdown/limits.yml
+
+### MD5: The changelog follows Keep a Changelog
+
+The changelog starts with its title, has a heading per version with the newest first, the sections Added, Changed,
+Deprecated, Removed, Fixed, and Security in this order, each once and with a bullet, and only bullets of at most the
+lines of its entry.
+
+Why: A fixed structure lets a reader and a release tool find a change.
+
+Fix: Move the entry into its section, split a long bullet, and order the versions.
+
+Escape hatch: The releases up to a configured version keep their longer bullets, because a released entry is a record.
+
+References:
+
+- Keep a Changelog 1.1.0, as coffee-kitty config/markdown/limits.yml cites it
+
+### MD6: A decision record has the structure of its template
+
+A decision record has a file name with its number, one title, the sections and metadata headings of its template in
+their order, a status of the template with links to the records that amend or supersede it, a date, the people involved,
+between two and five considered options, and sections within their limits.
+
+Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors.
+
+Fix: Follow the template, and move details that do not fit into a document that the record links.
+
+Escape hatch: A record that holds measurements keeps only the structure, without the limits of its sections.
+
+References:
+
+- Michael Nygard, Documenting Architecture Decisions, as coffee-kitty config/markdown/limits.yml cites it
+
+### MD7: The decision records are numbered without a gap
+
+The numbers of the decision records in a folder run from 001 to the highest without a gap or a duplicate.
+
+Why: A pointer names a record by its number, so a duplicate makes the pointer ambiguous.
+
+Fix: Renumber the new record.
+
+Escape hatch: None.
+
+References:
+
+- coffee-kitty, doc/adr/016-structure-of-an-adr.md
+
+### MD8: The lists of the rule files match their front matter
+
+The lists of the rule files of the agents, between the generated markers, match the description and the paths in the
+front matter of each rule file.
+
+Why: A hand-edited list drifts from the rules that an agent actually loads.
+
+Fix: Run the command that writes the lists, such as check-markdown --fix.
+
+Escape hatch: None.
+
+References:
+
+- campus-coffee-consumption, doc/adr/014-instructions-for-agents.md

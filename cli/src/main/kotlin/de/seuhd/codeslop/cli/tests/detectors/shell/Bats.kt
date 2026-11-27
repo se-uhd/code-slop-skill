@@ -52,32 +52,66 @@ internal object BatsTests {
     private fun braces(line: String): Int = line.count { it == '{' } - line.count { it == '}' }
 }
 
-/** T11: bats ignores the status of a command in an `&&` list unless it is the last command of the test. */
+/**
+ * T11: bats ignores the status of a command in an `&&` list unless it is the last command of the test, and Bash before
+ * 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false` follows it.
+ */
 class BatsCheckBeforeAnd : Detector {
     override val rule = "T11"
     override val profile = PROFILE
 
     private val check = Regex("""^\s*(?:\[\[?\s|test\s|grep\s|\(\()""")
+    private val conditional = Regex("""^\s*(?:\[\[|\(\()""")
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<Hit> =
         BatsTests.tests(file).flatMap { test ->
-            test.lines
-                .dropLast(1)
-                .filter { line ->
-                    val code = file.codeLines[line - 1]
-                    check.containsMatchIn(code) && "&&" in code.replace(CONDITIONAL, "")
-                }.map { Hit(it, MESSAGE) }
+            test.lines.dropLast(1).mapNotNull { line ->
+                val code = file.codeLines[line - 1]
+                val outside = code.replace(CONDITIONAL, "")
+                when {
+                    check.containsMatchIn(code) && "&&" in outside -> Hit(line, AND)
+                    conditional.containsMatchIn(code) && "||" !in outside -> Hit(line, OLD_BASH)
+                    else -> null
+                }
+            }
         }
 
     private companion object {
-        val CONDITIONAL = Regex("""\[\[.*?]]""")
-        const val MESSAGE =
+        val CONDITIONAL = Regex("""\[\[.*?]]|\(\(.*?\)\)""")
+        const val AND =
             "bats ignores the status of a check before && unless it ends the test, so this check never fails. " +
                 "Split it into its own line."
+        const val OLD_BASH =
+            "Bash before 4.1 ignores a failed [[ ]] or (( )) unless it ends the test. Append || false, or use [ ]."
     }
+}
+
+/** F6: `BATS_TEST_RETRIES` runs a failed test again, so a flaky test passes. */
+class BatsRetry :
+    PatternDetector(
+        "F6",
+        PROFILE,
+        """\bBATS_TEST_RETRIES=["']?[1-9]""",
+        "A retry hides a flaky test. Remove BATS_TEST_RETRIES, and fix the cause of the flakiness."
+    )
+
+/** N6: the tag `bats:focus` in a comment `# bats test_tags=` or `# bats file_tags=` runs the tagged tests alone. */
+class BatsFocusedTest : Detector {
+    override val rule = "N6"
+    override val profile = PROFILE
+
+    private val tag = Regex("""^\s*#\s*bats\s+(?:test|file)_tags=.*\bbats:focus\b""")
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Hit> =
+        file.lines.withIndex().filter { tag.containsMatchIn(it.value) }.map {
+            Hit(it.index + 1, "The tag bats:focus turns off every other test. Remove it.")
+        }
 }
 
 /** T3: a `run` whose status and output the test never reads. */
@@ -117,7 +151,7 @@ class BatsSleep :
         PROFILE,
         """^\s*sleep\s+[\d.]""",
         "A fixed sleep makes the test slow and flaky. Wait for the condition in a loop with a deadline.",
-        inLoops = false
+        inPollingLoops = false
     )
 
 class BatsClock :

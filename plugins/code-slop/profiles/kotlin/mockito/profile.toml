@@ -1,6 +1,6 @@
 title = "Mockito and mockito-kotlin"
 markers = ['org\.mockito\.']
-
+header = "import org.mockito.kotlin.verify"
 
 [[native]]
 tool = "detekt"
@@ -16,3 +16,36 @@ verifyNoMoreInteractions(repository)
 good = '''
 assertThat(repository.findAll()).containsExactly(order)
 '''
+
+[[rule]]
+id = "N4"
+bad = '''
+verify(repository)
+'''
+good = '''
+verify(repository).save(order)
+'''
+
+[[not-applicable]]
+id = "T3"
+reason = "Mockito verifies calls rather than values, so it has no assertion of a literal or of a value against itself."
+
+[[not-applicable]]
+id = "I4b"
+reason = "Mockito does not capture the console."
+
+[[not-applicable]]
+id = "N1"
+reason = "Mockito runs no tests, so the form of a test is a matter of the runner."
+
+[[not-applicable]]
+id = "N5"
+reason = "Mockito cannot skip a test."
+
+[[not-applicable]]
+id = "N9"
+reason = "Mockito does not expect failures. The assertions of the runner and of AssertJ do."
+
+[[not-applicable]]
+id = "F6"
+reason = "Mockito runs no tests, so it retries none."

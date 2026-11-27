@@ -5,6 +5,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -49,6 +50,26 @@ class ClassDiagramTest {
         assertThat(
             lines(model + fact + check)
         ).contains("| NoSelf | fact | assumed |", "| NoSelfFriend | assertion | holds |")
+    }
+
+    @Test
+    fun `an abstract sig without one sigs is an abstract class, and a sig that extends a class points to it`() {
+        val accounts = "$model\nabstract sig Account { holder: one Owner }\nsig Student, Staff extends Account {}"
+
+        assertThat(lines(accounts)).contains(
+            "abstract class Account {",
+            "Account <|-- Student",
+            "Account <|-- Staff",
+            "Account \"*\" --> \"1\" Owner : holder"
+        )
+    }
+
+    @Test
+    fun `a field may have the name of a variable of the runs that derive the multiplicities`() {
+        val names =
+            "sig Person { t: one Card, s1: lone Card }\nsig Card {}\nfact { all c: Card | one p: Person | p.t = c }"
+
+        assertThat(lines(names)).contains("Person \"1\" --> \"1\" Card : t", "Person \"*\" --> \"0..1\" Card : s1")
     }
 
     @Test
@@ -122,6 +143,41 @@ class ClassDiagramTest {
             "${diagrams.resolve("Toy.puml")} differs from its model. Run `gradle :doc:diagrams`.",
             "${diagrams.resolve("Toy.svg")} differs from its model. Run `gradle :doc:diagrams`."
         )
+    }
+
+    @Test
+    fun `check fails for each assertion with a counterexample, and write only marks it in the legend`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        val check = "\nassert NoSelfFriend { no t: Thing | t.friend = t }\ncheck NoSelfFriend"
+        models.resolve("Toy.als").writeText(model + check)
+        val diagrams = dir.resolve("diagrams")
+
+        val written = classDiagrams(arrayOf("write", "$models", "$diagrams"))
+        val problems = classDiagrams(arrayOf("check", "$models", "$diagrams"))
+
+        assertThat(written).isEmpty()
+        assertThat(diagrams.resolve("Toy.puml").readText()).contains("| NoSelfFriend | assertion | breaks |")
+        assertThat(problems).singleElement().asString().contains("Toy", "NoSelfFriend")
+    }
+
+    @Test
+    fun `check reports each diagram whose model is gone`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+        classDiagrams(arrayOf("write", "$models", "$diagrams"))
+        diagrams.resolve("Toy.puml").copyTo(diagrams.resolve("Old.puml"))
+        diagrams.resolve("Toy.svg").copyTo(diagrams.resolve("Old.svg"))
+
+        val problems = classDiagrams(arrayOf("check", "$models", "$diagrams"))
+
+        assertThat(problems).hasSize(2)
+        assertThat(problems[0]).contains("${diagrams.resolve("Old.puml")}")
+        assertThat(problems[1]).contains("${diagrams.resolve("Old.svg")}")
     }
 
     @Test

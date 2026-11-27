@@ -13,11 +13,11 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, and `models`. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the escape hatch, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the file extensions, the patterns of test files, and the syntax of comments and string literals. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule shows in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
-| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests. |
+| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory,
@@ -43,13 +43,26 @@ fails when a class is missing from its file.
 
 `code-slop catalog --check`, which `gradle check` runs as `catalogCheck`, enforces the separation:
 
-- every detector, profile entry, and adapter names a rule ID of `rules/`, and every detector names a profile;
-- every deterministic rule has, in each language with a detector, a detector of that language or of every language, or
-  an entry in `[[not-applicable]]` of a profile of the language with a reason;
-- every detector has an entry with a bad and a good example in its profile, and `ProfileExamplesTest` checks that the
+- every detector, profile entry, and adapter names a rule ID of `rules/`, every detector names a profile, and every
+  reference in the form of an ID names an entry of `rules/references.toml` or of its profile;
+- every rule has the detection class `deterministic`, `heuristic`, or `judgment`, and a judgment rule has no detector;
+- every deterministic rule of the test catalog has, in each profile of the tests, a detector or an entry in
+  `[[not-applicable]]` with a reason. A detector of `*`, and a detector or an entry of a profile without markers,
+  which applies to every test file of its language, count for each profile of the language. A profile without markers
+  also counts as covered when each other profile of its language covers the rule with a detector or an entry of its
+  own;
+- every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
+  and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
+  adapter, after the `header` of the profile, so that the selection of the profiles decides as in a repository. The
   bad example gives a finding of the detector and the good example none;
-- no general rule names a language, a framework, or a tool of the profiles and adapters;
-- `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files.
+- no field of a general rule and no title of a group names a language, a framework, or a tool. The names are the IDs
+  and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
+  a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
+  with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its spelling;
+- `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
+
+`ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
+that they pass the check and the test of the examples without a change to other code.
 
 ### Where the parts of the other branches go
 
@@ -76,10 +89,10 @@ of the release and its checksum, as `README.md` shows. Everything else reads the
   `PATH`. Dependency verification checks the checksum of the library in `gradle/verification-metadata.xml`.
 
 ```kotlin
+val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{\s*version\s*=\s*["']([^"']+)["']""")
 val codeSlopVersion =
-    file("mise.toml").readLines().firstNotNullOfOrNull {
-        Regex("""^"http:code-slop-cli" = \{ version = "([^"]+)"""").find(it)?.groupValues?.get(1)
-    } ?: error("mise.toml pins no version of http:code-slop-cli")
+    file("mise.toml").readLines().firstNotNullOfOrNull { pin.find(it)?.groupValues?.get(1) }
+        ?: error("mise.toml pins no version of http:code-slop-cli")
 
 dependencyResolutionManagement {
     repositories {
@@ -87,7 +100,7 @@ dependencyResolutionManagement {
             forRepository {
                 ivy {
                     url = uri("https://github.com/se-uhd/code-slop-skill/releases/download")
-                    patternLayout { artifact("[revision]/[artifact]-[revision].[ext]") }
+                    patternLayout { artifact("[revision]/[artifact]-[revision](-[classifier]).[ext]") }
                     metadataSources { artifact() }
                 }
             }
@@ -104,18 +117,45 @@ dependencyResolutionManagement {
 ```
 
 A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
-subproject depends on `codeSlop.models`. A consumer with a local Ivy repository of the same layout resolved the jar
-this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for.
-`gradle :models:localRelease` writes such a repository to `models/build/release`, which a consumer passes as
-`-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
-jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
+subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML. A repository
+that needs only the library and makes the models optional reads the pin only when it includes the subproject, as
+`models/README.md` shows, so that a build without the models does not depend on the spelling of the pin. The classifier
+in the pattern of the Ivy repository makes a request of IntelliJ for a sources jar ask for a file that the release does
+not have, instead of returning the jar under the name of the sources jar, which fails the dependency verification. A
+consumer with a local Ivy repository of the same layout resolved the jar this way on 2026-11-27, and mise installed it
+as `code-slop-cli-<version>.jar`, the name that the launcher looks for. `gradle localRelease` writes such a repository
+with the three jars to `build/release`, which a consumer passes as `-PcodeSlopReleases=file://...`. The redirect of the
+download URL of GitHub is untested until the first release. The jars are reproducible, so a build of the commit of a
+release has the checksum of the release asset.
 
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that no file lands in the root. `[vendor]` sets `skills`,
-`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles), `launcher`, and
-`pi-extension`, where an empty path leaves the file out. Next to the launcher, `vendor` writes a `.gitattributes` that
-keeps its LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a block, and Git for
-Windows checks out with CRLF by default.
+`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation tools),
+`launcher`, and `pi-extension`, where an empty path leaves the file out. Next to the launcher, `vendor` writes a
+`.gitattributes` that keeps its LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a
+block, and Git for Windows checks out with CRLF by default.
+
+`vendor` writes and deletes only the paths that it manages: the launcher, its `.gitattributes`, and the pi extension,
+the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the previous manifest
+only when the file still has the hash of the manifest, refuses a manifest line outside these paths, and replaces a file
+that it did not write only with `--force`. `vendor --check` also lists the vendored directories, so it fails on an added
+file as well as on an edited, deleted, or renamed one, on a launcher without the executable bit, and on a manifest of
+another version. The manifest records the languages that `vendor` chose, and the check compares the profiles and the
+mutation tools of these languages, so that its result does not depend on Git. Without `languages` in the configuration,
+it also names each language of the test files that has neither profiles nor mutation tools in the copy.
+[consumers.md](consumers.md) shows the step in the CI of a consumer.
+
+## Paths from a configuration or a manifest
+
+Every path that a configuration or a manifest names goes through `RepositoryPaths` before code-slop reads, writes, or
+deletes the file: the paths of `[vendor]` and of the manifest, the baseline of `scan-tests`, the limits file and the
+rule index of `check-markdown`, the ADR directory of `check-comments`, and the configuration file itself, so that every
+command refuses a configuration that links out of the repository. The hook reads the configuration of HEAD instead and
+follows a committed link only to a file of the same commit. `RepositoryPaths` refuses an absolute
+path, an empty, `.`, or `..` segment, and a symbolic link that leads out of the root. `vendor` also refuses a symbolic
+link inside the root, because a write through it would change a file that `vendor` does not manage. `check-markdown
+--fix` writes no file that Git ignores, and it replaces a file through a temporary file and an atomic move, as `vendor`
+and the baseline do.
 
 ## Thresholds after a merge
 
@@ -199,11 +239,15 @@ the profile applies to the file. The exit codes are those of the checks.
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
   allows more than at the revision, which CI runs against the base of a pull request.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge.
+  The errors go to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and
 `[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1.
+`heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
+fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
+`"ratchet"` counts them as errors.
 
 ## Hook dispatcher
 

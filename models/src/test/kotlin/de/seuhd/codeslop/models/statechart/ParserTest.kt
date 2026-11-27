@@ -2,6 +2,8 @@ package de.seuhd.codeslop.models.statechart
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertTimeoutPreemptively
+import java.time.Duration
 
 class ParserTest {
     @Test
@@ -131,5 +133,39 @@ class ParserTest {
     @Test
     fun `TlcConfig turns the check for deadlocks off with CHECK_DEADLOCK FALSE`() {
         assertThat(TlcConfig.parse("SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n").checksDeadlock).isFalse()
+    }
+
+    @Test
+    fun `TlcConfig leaves out block comments, also nested ones, and line comments`() {
+        val text = "(* CHECK_DEADLOCK FALSE (* old *) *)\nINIT Init\nNEXT Next\nINVARIANTS TypeOK (* Small *) \\* Big\n"
+
+        val config = TlcConfig.parse(text)
+
+        assertThat(config.checksDeadlock).isTrue()
+        assertThat(config.invariants).containsExactly("TypeOK")
+        assertThat(config.withInvariants(emptyList())).isEqualTo("INIT Init NEXT Next\n")
+    }
+
+    @Test
+    fun `TlcConfig keeps comment marks inside a string`() {
+        val config = TlcConfig.parse("CONSTANT Name = \"(* a *)\"\nINIT Init\n")
+
+        assertThat(config.withInvariants(emptyList())).isEqualTo("CONSTANT Name = \"(* a *)\" INIT Init\n")
+    }
+
+    @Test
+    fun `deadlock finds the end of a long chain of states in linear time`() {
+        val length = 200_000
+        val states = (0 until length).associate { "$it" to ModelState(mapOf("x" to TlaValue.IntValue(it.toLong()))) }
+        val steps = (1 until length).map { Step("${it - 1}", "$it", "Up") }
+        val graph = StateGraph(states, setOf("0"), steps)
+
+        val rule = assertTimeoutPreemptively(Duration.ofSeconds(DEADLOCK_SECONDS)) { deadlock(graph) }
+
+        assertThat(rule?.shortestPath).hasSize(length)
+    }
+
+    private companion object {
+        const val DEADLOCK_SECONDS = 10L
     }
 }

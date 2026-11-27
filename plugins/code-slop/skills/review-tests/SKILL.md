@@ -20,13 +20,16 @@ first of these directories that contains `rules/tests.toml`: `<skill-dir>/../../
 that `code-slop vendor` wrote) or `<skill-dir>/../../` (the plugin). Below, `rules/`, `profiles/`, and `mutation/` mean
 the directories there.
 
-- `rules/tests.toml` holds the general rules, one `[[rule]]` per ID, with the detection class.
+- `rules/tests.toml` holds the general rules, one `[[rule]]` per ID, with the detection class, and
+  `rules/references.toml` the sources that the rules cite.
 - `profiles/<language>/<framework>/profile.toml` shows how a rule appears in a framework, with a bad and a good
-  example, the rules that do not apply there, and the native tool that already checks a rule.
+  example, the rules that do not apply there, the native tool that already checks a rule, and the sources of the
+  profile.
 - `mutation/<tool>/README.md` tells how to run a mutation testing tool and read its report.
 
-The scanner is `code-slop scan-tests`. Run it as `java -jar "$JAR" scan-tests`, where `$JAR` is `$CODE_SLOP_JAR`, or
-the `code-slop-cli-*.jar` in the directory that `mise where http:code-slop-cli` prints. Without a jar, tell the user and
+The scanner is `code-slop scan-tests`. Run it as `java -jar "$JAR" scan-tests`, where `$JAR` is the file in
+`$CODE_SLOP_JAR`, or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the
+directory that `mise where http:code-slop-cli` prints. Without a jar, tell the user and
 apply the deterministic rules by reading the code, with the examples of the profiles as the guide.
 
 ## Workflow
@@ -36,15 +39,17 @@ apply the deterministic rules by reading the code, with the examples of the prof
    `markers`, to every test file of its language when it has none, and to all test files when a build file matches
    its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those.
 
-2. **Scanner.** Run `scan-tests --candidates` at the root. Every error is a finding unless a test proves the scanner
-   wrong, which you report as a false positive with the reason. Each candidate needs judgment: read the test and the
+2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on
+   stdout, both as `path:line: [ID] message`. Every error is a finding unless a test proves the scanner wrong, which
+   you report as a false positive with the reason. Each candidate needs judgment: read the test and the
    production code, and report it as a finding or as an accepted case. Note the escape hatches
    (`code-slop: allow <ID> <reason>`) and the baseline `code-slop-baseline.tsv`, and check whether each reason holds.
 
 3. **Mutation data.** If the repository has a mutation testing tool with an adapter in `mutation/`, read its last
    report or run it as the adapter describes, and run `code-slop mutation --tool <tool> <report>`. A test that kills
    no mutant is a candidate for T, and a surviving mutant next to a test is a hint, not a finding. Do not add a tool or
-   a dependency to the repository.
+   a dependency to the repository. When the summary says that it cannot tell which tests kill no mutant, do not
+   infer them from the report.
 
 4. **Judgment.** Go through the test files, all of them in a small repository and the files with the most production
    code behind them in a large one, and say which ones you read. Apply the rules whose detection class is `judgment`
@@ -78,4 +83,4 @@ apply the deterministic rules by reading the code, with the examples of the prof
 - A finding needs the concrete change or refactoring of step 4. Without one, it is an accepted case or a question.
 - Deliberate rule checks over the source, such as architecture tests and checks of the documentation, are not
   findings of I6. List them under "Rule checks over the source".
-- Cite only references of `rules/tests.toml`.
+- Cite only the references of `rules/references.toml` and of the profiles.

@@ -39,18 +39,21 @@ the repository commits.
 * The jar `code-slop-models-<version>.jar` has no dependencies. A repository declares PlantUML and the Alloy Analyzer
   itself, with the versions of its own version catalog, because an Ivy repository that serves only the jar gives Gradle
   no metadata about dependencies.
-* A repository declares the Ivy repository with the pattern `[revision]/[artifact]-[revision].[ext]` below
-  `https://github.com/se-uhd/code-slop-skill/releases/download`, as exclusive content for the group
-  `de.seuhd.codeslop`, so that Gradle looks up no other dependency there.
+* A repository declares the Ivy repository with the pattern `[revision]/[artifact]-[revision](-[classifier]).[ext]`
+  below `https://github.com/se-uhd/code-slop-skill/releases/download`, as exclusive content for the group
+  `de.seuhd.codeslop`, so that Gradle looks up no other dependency there. The classifier keeps a request for the
+  sources jar from getting the jar under another name.
 * `gradle/verification-metadata.xml` of the repository holds the SHA-256 checksum of the jar. A repository without
   dependency verification trusts every other artifact in that file and checks only this one.
-* The version catalog of the repository pins the version in the entry `code-slop`.
+* The tool `http:code-slop-cli` in `mise.toml` pins the version once, and `settings.gradle.kts` reads it from there
+  into a version catalog `codeSlop` for the jars (`docs/design.md`, "Version of code-slop in a
+  repository").
 * A repository with optional models declares the repository only when it includes the subproject, so that a build
   without the models resolves nothing from the release.
 * The differences between the two copies that change an output became options of the commands, such as
   `--model-name-in=title` for the class diagram of Coffee Kitty. Each repository keeps its views, its `main` function
   that passes the views to `runStatecharts`, its TLA+ and Alloy models, and its conformance tests.
-* `gradle :models:localRelease` writes the jar in the layout of a release to `models/build/release`, and the property
+* `gradle localRelease` writes the jars in the layout of a release to `build/release`, and the property
   `-PcodeSlopReleases=<URL>` of a repository points its Ivy repository there to test a build before its release.
 
 ## Consequences

@@ -7,8 +7,10 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /** Python: `#` comments, triple-quoted strings, and tests in `test_*.py` or `*_test.py` files. */
 class PythonLanguage : LanguageAdapter {
     override val id = "python"
+    override val names = listOf("Python")
     override val extensions = setOf("py")
     override val testPatterns = listOf(Regex("(^|/)test_[^/]*\\.py$"), Regex("_test\\.py$"))
+    override val exampleTestPath = "test_example.py"
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("#"),

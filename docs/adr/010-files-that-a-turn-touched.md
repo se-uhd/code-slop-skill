@@ -4,7 +4,7 @@
 
 ### Status
 
-Accepted, amends [ADR-003](003-stop-hook-without-a-loop.md)
+Accepted
 
 ### Date
 

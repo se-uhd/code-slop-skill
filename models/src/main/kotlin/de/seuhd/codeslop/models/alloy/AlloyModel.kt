@@ -15,9 +15,9 @@ import edu.mit.csail.sdg.translator.TranslateAlloyToKodkod
 import java.nio.file.Path
 
 /**
- * An Alloy model of classes, read with the API of the Alloy Analyzer. A sig that is neither abstract nor a one sig nor
- * one of [valueSigs] stands for a class, and an abstract sig with one sigs for an enum. Each field of a class sig
- * stands for a property, and each function without parameters whose body is a constant for a bound of a value rule.
+ * An Alloy model of classes, read with the API of the Alloy Analyzer. A sig that is not abstract, a one sig, or one of
+ * [valueSigs] is a class, an abstract sig with one sigs an enum, and another abstract sig an abstract class. A field is
+ * a property, and a function without parameters whose body is a constant is the bound of a value rule.
  *
  * @property world the parsed model with its facts, assertions, functions, and commands
  * @property valueSigs the sigs that stand for values rather than classes, such as `Text`
@@ -38,6 +38,13 @@ class AlloyModel(
         get() =
             world.allReachableUserDefinedSigs.filter {
                 it.isAbstract != null && it.name !in valueSigs && children(it.name).isNotEmpty()
+            }
+
+    /** The abstract sigs without one sigs that stand for abstract classes, without the value sigs. */
+    val abstractClassSigs: List<Sig>
+        get() =
+            world.allReachableUserDefinedSigs.filter {
+                it.isAbstract != null && it.name !in valueSigs && children(it.name).isEmpty()
             }
 
     /** The bounds of the value rules: the value of each function without parameters whose body is a constant. */

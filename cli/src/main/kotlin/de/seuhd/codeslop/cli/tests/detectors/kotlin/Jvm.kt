@@ -16,7 +16,7 @@ class JvmSleep :
         PROFILE,
         """\b(?:Thread\.sleep|(?:TimeUnit\.)?(?:NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS|MINUTES)\.sleep)\s*\(""",
         "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock.",
-        inLoops = false
+        inPollingLoops = false
     )
 
 /** I3: reflection into the internals of the code under test. */

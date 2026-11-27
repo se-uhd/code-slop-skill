@@ -3,11 +3,15 @@ package de.seuhd.codeslop.models
 import net.sourceforge.plantuml.FileFormat
 import net.sourceforge.plantuml.FileFormatOption
 import net.sourceforge.plantuml.SourceStringReader
+import net.sourceforge.plantuml.error.PSystemError
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
+import kotlin.io.path.isDirectory
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
@@ -18,10 +22,16 @@ private val EMBEDDED_SOURCE = Regex("""<\?plantuml-src (\S+)\?>""")
  *
  * @param source a PlantUML diagram
  * @return the SVG document
+ * @throws IllegalArgumentException if PlantUML cannot read the source, instead of an SVG that shows the error
  */
 fun renderSvg(source: String): String {
+    val reader = SourceStringReader(source)
+    reader.blocks.map { it.diagram }.filterIsInstance<PSystemError>().firstOrNull()?.let { error ->
+        val line = error.lineLocation?.position?.plus(1)
+        throw IllegalArgumentException("PlantUML cannot read line $line of the diagram: ${error.firstError?.error}")
+    }
     val out = ByteArrayOutputStream()
-    SourceStringReader(source).outputImage(out, FileFormatOption(FileFormat.SVG))
+    reader.outputImage(out, FileFormatOption(FileFormat.SVG))
     return out.toString(Charsets.UTF_8)
 }
 
@@ -64,5 +74,27 @@ fun writeOrCompare(
     }
     return files.filterNot { (file, content) -> isCurrent(file, content) }.keys.toList()
 }
+
+/**
+ * Returns each diagram in [directory], a `.puml` or `.svg` file, that is not one of [diagrams], such as the chart of a
+ * model that was deleted.
+ *
+ * @param directory the directory of the diagrams
+ * @param diagrams the paths of the diagrams of the models
+ */
+fun unknownDiagrams(
+    directory: Path,
+    diagrams: Collection<Path>
+): List<Path> {
+    if (!directory.isDirectory()) return emptyList()
+    val known = diagrams.map { it.toAbsolutePath().normalize() }.toSet()
+    return directory
+        .listDirectoryEntries()
+        .filter { it.isRegularFile() && it.extension in DIAGRAM_EXTENSIONS }
+        .filterNot { it.toAbsolutePath().normalize() in known }
+        .sorted()
+}
+
+private val DIAGRAM_EXTENSIONS = setOf("puml", "svg")
 
 private fun embeddedSource(svg: String): String? = EMBEDDED_SOURCE.find(svg)?.groupValues?.get(1)

@@ -10,10 +10,16 @@ import java.util.ServiceLoader
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
     val id: String
+
+    /** The names of the language and its commands, such as `Go` and `go test`, which no general rule may use. */
+    val names: List<String> get() = listOf(id)
     val extensions: Set<String>
 
     /** The patterns of the paths of test files, relative to the root of a repository. */
     val testPatterns: List<Regex>
+
+    /** A path of a test file that [testPatterns] match, where the test of the profiles puts each example. */
+    val exampleTestPath: String? get() = null
     val syntax: Syntax
 }
 
@@ -52,9 +58,12 @@ object Languages {
 
     fun byId(id: String): LanguageAdapter? = all.firstOrNull { it.id == id }
 
-    /** The language of [path] by its extension, or null. */
-    fun of(path: String): LanguageAdapter? {
+    /** The language of [path] by its extension among [languages], or null. */
+    fun of(
+        path: String,
+        languages: List<LanguageAdapter> = all
+    ): LanguageAdapter? {
         val extension = path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
-        return all.firstOrNull { extension in it.extensions }
+        return languages.firstOrNull { extension in it.extensions }
     }
 }

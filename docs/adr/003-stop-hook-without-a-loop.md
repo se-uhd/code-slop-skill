@@ -4,7 +4,7 @@
 
 ### Status
 
-Accepted
+Accepted, amended by [ADR-010](010-files-that-a-turn-touched.md)
 
 ### Date
 

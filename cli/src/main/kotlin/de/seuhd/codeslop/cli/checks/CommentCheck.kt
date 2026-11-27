@@ -15,6 +15,7 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
@@ -30,7 +31,12 @@ class CommentCheck : Check {
 
     override fun check(request: CheckRequest): CheckResult {
         val policy = CommentPolicy.from(request.config.table("comments"))
-        val rules = CommentRules(request.root, policy)
+        val rules =
+            try {
+                CommentRules(request.root, policy)
+            } catch (e: UnsafePathException) {
+                return CheckResult(failures = listOf(e.message.orEmpty()))
+            }
         val excluded = policy.exclude.map(::Glob)
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty()
         val paths =

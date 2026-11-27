@@ -1,0 +1,105 @@
+# CI of a repository that uses code-slop
+
+A repository that uses code-slop, such as Coffee Kitty or campus-coffee-consumption, pins one version in its
+`mise.toml` and reads that version in `settings.gradle.kts`
+([design.md](design.md#version-of-code-slop-in-a-repository)). Its build does not check the vendored copy, and a
+local build may verify the jars of the release leniently. CI therefore runs `vendor --check` with the pinned jar, and
+it runs every Gradle call that resolves a jar of code-slop with strict dependency verification and without a
+configuration cache entry of a lenient run.
+
+## Check the vendored copy
+
+Add this step after `jdx/mise-action`, in a job in which mise installs every tool of `mise.toml`, that is, a job
+without `install_args` or with `http:code-slop-cli` among them:
+
+```yaml
+      # The skills, catalogs, and launchers of code-slop in .claude/ are the copy that code-slop vendor wrote with the
+      # version that mise.toml pins (docs/consumers.md of se-uhd/code-slop-skill).
+      - name: Check the vendored copy of code-slop
+        run: |
+          version=$(mise current http:code-slop-cli)
+          jar="$(mise where http:code-slop-cli)/code-slop-cli-$version.jar"
+          [ "$(java -jar "$jar" --version)" = "code-slop $version" ] || { echo "::error::$jar is not $version"; exit 1; }
+          java -jar "$jar" vendor --check
+```
+
+The step fails in these cases:
+
+- a vendored file was edited, deleted, renamed, or added to a vendored directory, or the launcher is not executable;
+- the manifest names a path that `vendor` does not manage or that leads out of the repository, or a vendored path is a
+  symbolic link;
+- the manifest comes from another version of code-slop than the one that `mise.toml` pins, because `vendor` writes its
+  version into the first line of the manifest;
+- the URL of `http:code-slop-cli` in `mise.toml` names another version than its `version` key, because the jar then
+  has another name or prints another version.
+
+Gradle reads the version from the same line of `mise.toml`, so the step also ties the library `code-slop-models` to the
+vendored copy.
+
+In Coffee Kitty, run the step only in `se-uhd/coffee-kitty`, as the build step already does for `-Pmodels`:
+
+```yaml
+        if: github.repository == 'se-uhd/coffee-kitty'
+```
+
+The fork of a student then builds as before, also after the student edits a vendored skill (K1 of the architecture).
+
+## Verify the jars of the release strictly
+
+Gradle checks the jars of the release against the checksums in `gradle/verification-metadata.xml`. Pass
+`--dependency-verification strict` to every Gradle call in CI that resolves a jar of code-slop, as campus does for all
+of its calls. Coffee Kitty sets no `org.gradle.dependency.verification`, so Gradle verifies strictly by default.
+
+A strict run verifies nothing when it reuses a configuration cache entry of a lenient run, because the entry holds the
+resolved classpath and the verification mode is not part of its key. With Gradle 9.9.2, in a project with
+`org.gradle.dependency.verification=lenient` and `org.gradle.configuration-cache=true`, a run with a tampered jar only
+warns, a following run with `--dependency-verification strict` prints `Configuration cache entry reused.` and exits 0,
+and the same run with `--no-configuration-cache` fails. CI is safe as long as each job starts from a fresh checkout and
+no cache step restores `.gradle/configuration-cache`, which holds for both consumers on 2026-11-27. Keep it that way,
+and pass `--no-configuration-cache` to a strict call in a workspace that an earlier build used, such as a local check:
+
+```sh
+gradle check --dependency-verification strict --no-configuration-cache
+```
+
+Once a Gradle task of the repository runs the CLI with `JavaExec`, Gradle resolves `code-slop-cli` from the release as
+well. Add its checksum next to `code-slop-models` in `gradle/verification-metadata.xml`. The file of Coffee Kitty
+trusts every group except `de.seuhd.codeslop`, so the build fails until the entry exists.
+
+## Change the version
+
+[release.md](release.md#update-of-a-consumer) lists the steps, which go into one commit. `vendor` names each file that
+it writes or deletes, refuses to replace a copy that someone edited, and replaces a file that it did not write only
+with `--force`.
+
+## Test a switch before the release
+
+Merge a switch only after the release with the pinned checksums exists. Until then, `mise install` fails with
+`404 Not Found` and exit 1, although mise installs the other tools and runs the `postinstall` hook. To test a branch
+earlier with mise as well as with Gradle, serve the jars of `gradle localRelease` in the layout of a release, and use
+isolated directories for mise: mise keeps a downloaded jar by its checksum and would install it again later without
+downloading it from GitHub.
+
+```sh
+# In code-slop-skill: the jars in build/release/<version>/, served on a local port.
+gradle localRelease
+mise exec -- jwebserver -d "$PWD/build/release" -b 127.0.0.1 -p 8767 &
+
+# In the consumer, with the checksums of build/release/<version>/*.jar in mise.toml and verification-metadata.xml.
+tmp=$(mktemp -d)
+export MISE_DATA_DIR=$tmp/data MISE_CACHE_DIR=$tmp/cache MISE_STATE_DIR=$tmp/state
+export MISE_URL_REPLACEMENTS='{"https://github.com/se-uhd/code-slop-skill/releases/download":"http://127.0.0.1:8767"}'
+mise install
+mise exec -- gradle build -Pmodels -PcodeSlopReleases="file://<path of code-slop-skill>/build/release"
+```
+
+## Effect on the students of Coffee Kitty
+
+Measured on 2026-11-27 on the branch `code-slop-models` of Coffee Kitty (`649af11`) against a local mirror of the
+release, with isolated directories for mise:
+
+- `mise install` installs one more tool, `http:code-slop-cli@2026-11`, a jar of 2.4 MB, and prints one more line.
+- `gradle build` without `-Pmodels` runs the same 192 tasks as on `main`, downloads nothing new, and prints the same
+  output apart from the order of parallel tasks and the notes of the Gradle daemon.
+- Claude Code offers the new skill `/domain-model` and the general version of `/statechart`, and asks for nothing.
+- The fork of a student builds as before when the step above runs only in `se-uhd/coffee-kitty`.

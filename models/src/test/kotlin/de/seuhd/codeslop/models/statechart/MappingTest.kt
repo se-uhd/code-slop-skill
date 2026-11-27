@@ -28,12 +28,58 @@ interface AuditPort {
     fun clear()
 }
 
+/** Stands for a port that a port of the model inherits from. */
+interface AdminPort {
+    fun wipeAll()
+}
+
+/** Stands for a port with an overload that takes no step and a function that it inherits. */
+interface CoffeePort : AdminPort {
+    @Action("AddCoffee")
+    fun addCoffee(user: Int)
+
+    fun addCoffee(
+        user: Int,
+        delta: Int
+    )
+}
+
+/** Stands for a service class with a private helper. */
+open class CounterService {
+    /** Returns the count after [count]. */
+    open fun up(count: Int): Int = step(count)
+
+    private fun step(count: Int): Int = count + 1
+}
+
+/** Stands for a port with a function that only its module can call. */
+abstract class InternalPort {
+    internal abstract fun inside()
+}
+
 class MappingTest {
     @Test
-    fun `nextActions reads the disjuncts of Next up to the first empty line`() {
-        val module = "---- MODULE Counter ----\nInit == x = 0\nNext == Up\n    \\/ Reset\n\nSpec == Init\n===="
+    fun `nextActions reads the whole definition of Next, across empty lines and comments`() {
+        val module =
+            "---- MODULE Counter ----\nInit == x = 0\nNext ==\n    \\/ Up \\* a user\n\n    (* an admin *)\n" +
+                "    \\/ Reset\n\nSpec == Init\n===="
 
         assertThat(nextActions(module)).containsExactlyInAnyOrder("Up", "Reset")
+    }
+
+    @Test
+    fun `nextActions reads the actions with parameters below an existential quantifier`() {
+        val module =
+            "Next ==\n    \\/ \\E r \\in Requests :\n          \\/ Read(r) \\/ Commit(r)\n    \\/ Finished\n===="
+
+        assertThat(nextActions(module)).containsExactlyInAnyOrder("Read", "Commit", "Finished")
+    }
+
+    @Test
+    fun `nextActions fails for a disjunct that is not an action`() {
+        assertThatThrownBy { nextActions("Next == Up \\/ x' = x + 1\n====") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("x' = x + 1")
     }
 
     @Test
@@ -44,8 +90,26 @@ class MappingTest {
     }
 
     @Test
-    fun `functionNames leaves out the bridge that a default argument adds`() {
-        assertThat(functionNames(CounterPort::class.java)).containsExactlyInAnyOrder("up", "reset", "count")
+    fun `functionNames gives the signature of each function and leaves out the bridge of a default argument`() {
+        assertThat(functionNames(CounterPort::class.java)).containsExactlyInAnyOrder("up(int)", "reset()", "count()")
+    }
+
+    @Test
+    fun `functionNames tells overloads apart and includes the inherited functions`() {
+        assertThat(functionNames(CoffeePort::class.java))
+            .containsExactlyInAnyOrder("addCoffee(int)", "addCoffee(int,int)", "wipeAll()")
+    }
+
+    @Test
+    fun `functionNames leaves out private functions and the functions of Object`() {
+        assertThat(functionNames(CounterService::class.java)).containsExactly("up(int)")
+    }
+
+    @Test
+    fun `functionNames fails for a name that the compiler mangled`() {
+        assertThatThrownBy { functionNames(InternalPort::class.java) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("inside")
     }
 
     @Test
@@ -56,10 +120,17 @@ class MappingTest {
 
         assertThat(actions).containsExactlyInAnyOrderEntriesOf(
             mapOf(
-                "Up" to sortedSetOf("CounterPort.up"),
-                "RefuseUp" to sortedSetOf("CounterPort.up"),
-                "Reset" to sortedSetOf("AuditPort.clear", "CounterPort.reset")
+                "Up" to sortedSetOf("CounterPort.up(int)"),
+                "RefuseUp" to sortedSetOf("CounterPort.up(int)"),
+                "Reset" to sortedSetOf("AuditPort.clear()", "CounterPort.reset()")
             )
         )
+    }
+
+    @Test
+    fun `annotatedActions names the annotated overload by its signature`() {
+        val actions = annotatedActions(listOf(CoffeePort::class.java), Action::class.java) { it.names }
+
+        assertThat(actions).containsExactlyEntriesOf(mapOf("AddCoffee" to sortedSetOf("CoffeePort.addCoffee(int)")))
     }
 }

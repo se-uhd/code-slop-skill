@@ -99,13 +99,15 @@ class Tlc(
 
 /**
  * Returns the deadlock of [graph]: each state without a step out, with the shortest path to such a state, or null when
- * each state has a step out. A step that leaves the state as it is counts as a step out.
+ * each state has a step out. A step that leaves the state as it is counts as a step out. The breadth-first search
+ * visits each state and each step once.
  *
  * @param graph a complete state graph
  * @return the broken rule [BrokenRule.DEADLOCK], or null
  */
 fun deadlock(graph: StateGraph): BrokenRule? {
-    val stuck = graph.states.keys - graph.steps.map { it.from }.toSet()
+    val stepsFrom = graph.steps.groupBy { it.from }
+    val stuck = graph.states.keys - stepsFrom.keys
     if (stuck.isEmpty()) return null
     val reachedBy = mutableMapOf<String, Step?>()
     graph.initial.forEach { reachedBy[it] = null }
@@ -114,7 +116,7 @@ fun deadlock(graph: StateGraph): BrokenRule? {
     while (queue.isNotEmpty() && target == null) {
         val id = queue.removeFirst()
         if (id in stuck) target = id
-        graph.steps.filter { it.from == id && it.to !in reachedBy }.forEach {
+        stepsFrom[id].orEmpty().filter { it.to !in reachedBy }.forEach {
             reachedBy[it.to] = it
             queue += it.to
         }

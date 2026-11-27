@@ -15,11 +15,14 @@ import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
 import de.seuhd.codeslop.cli.hook.HookOutput
 import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
+import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.mutation.Summary
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
 import java.io.InputStream
 import java.io.PrintStream
@@ -82,6 +85,9 @@ class Cli(
         } catch (e: UsageException) {
             terminal.err.println("code-slop $command: ${e.message}")
             CheckResult.EXIT_FAILURE
+        } catch (e: UnsafePathException) {
+            terminal.err.println("code-slop $command: ${e.message}")
+            CheckResult.EXIT_FAILURE
         } catch (e: Toml.TomlException) {
             terminal.err.println("code-slop $command: the configuration is not valid TOML: ${e.message}")
             CheckResult.EXIT_FAILURE
@@ -125,9 +131,9 @@ class Cli(
               check-comments [<file>...]                               check the comments of code files
               scan-tests [<file>...]                                   scan test files for the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
-                [--update-follows]
+                [--update-follows] [--list]
               hook [--root <dir>]                                      dispatch a hook event from stdin
-              vendor [--check]                                         copy the skills and launchers into a repository
+              vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               --version                                                print the version
@@ -168,7 +174,8 @@ private object Commands {
             Options.parse(
                 args,
                 valued = setOf("--root", "--config", "--check-baseline-against"),
-                known = setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows")
+                known =
+                    setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows", "--list")
             )
         val root = terminal.root(options)
         return ScanTestsCommand(root, terminal.config(options, root), terminal.out, terminal.err).run(options)
@@ -178,9 +185,10 @@ private object Commands {
         terminal: Terminal,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check"))
+        val options = Options.parse(args, valued = setOf("--root", "--config"), known = setOf("--check", "--force"))
         val root = terminal.root(options)
-        val vendor = Vendor(root, terminal.config(options, root), version = Cli.VERSION)
+        val vendor =
+            Vendor(root, terminal.config(options, root), version = Cli.VERSION, force = options.flag("--force"))
         return terminal.report(if (options.flag("--check")) vendor.check() else vendor.write())
     }
 
@@ -215,7 +223,20 @@ private object Commands {
             options.value("--tool")?.let { MutationAdapters.byTool(it) }
                 ?: throw UsageException("--tool is one of $tools")
         val report = options.positional.singleOrNull() ?: throw UsageException("name one report")
-        terminal.out.print(Summary.of(adapter.parse(terminal.workingDir.resolve(report))).format())
+        terminal.out.print(Summary.of(parse(adapter, terminal.workingDir.resolve(report))).format())
         return CheckResult.EXIT_CLEAN
+    }
+
+    /** The report at [path], or a usage error when it cannot be read or has no mutants, as a report of another tool. */
+    private fun parse(
+        adapter: MutationAdapter,
+        path: Path
+    ): MutationReport {
+        val report =
+            runCatching { adapter.parse(path) }.getOrElse {
+                throw UsageException("$path is no report of ${adapter.tool} that can be read: $it", it)
+            }
+        if (report.mutants.isEmpty()) throw UsageException("$path has no mutants. Is it a report of ${adapter.tool}?")
+        return report
     }
 }

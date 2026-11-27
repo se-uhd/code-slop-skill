@@ -38,7 +38,8 @@ interface Detector {
 
 /**
  * A detector that reports each match of [pattern] in the code of a file, outside comments and string literals, and
- * outside import statements unless [inImports] is set, and outside loops unless [inLoops] is set.
+ * outside import statements unless [inImports] is set, and outside loops that wait for a condition unless
+ * [inPollingLoops] is set.
  */
 abstract class PatternDetector(
     override val rule: String,
@@ -47,7 +48,7 @@ abstract class PatternDetector(
     private val message: String,
     override val severity: Severity = Severity.ERROR,
     private val inImports: Boolean = false,
-    private val inLoops: Boolean = true
+    private val inPollingLoops: Boolean = true
 ) : Detector {
     private val regex = Regex(pattern, RegexOption.MULTILINE)
 
@@ -58,7 +59,7 @@ abstract class PatternDetector(
         regex
             .findAll(file.code)
             .filter { inImports || !file.codeLines[file.lineOf(it.range.first) - 1].trimStart().startsWith("import ") }
-            .filter { inLoops || !Blocks.inLoop(file, it.range.first) }
+            .filter { inPollingLoops || !Blocks.inPollingLoop(file, it.range.first) }
             .filter { accept(file, it) }
             .map { Hit(file.lineOf(it.range.first), message) }
             .distinct()

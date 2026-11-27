@@ -53,6 +53,18 @@ val scanTests =
     }
 tasks.named("check") { dependsOn(scanTests) }
 
+// ADR-002 the Markdown of the repository passes the limits of config/markdown/limits.yml, as in each consumer
+val checkMarkdown =
+    tasks.register<JavaExec>("checkMarkdown") {
+        group = "verification"
+        description = "Checks the Markdown files of the repository with code-slop check-markdown."
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("de.seuhd.codeslop.cli.MainKt")
+        workingDir = rootProject.projectDir
+        args("check-markdown", "--root", rootProject.projectDir.absolutePath)
+    }
+tasks.named("check") { dependsOn(checkMarkdown) }
+
 // ADR-004 the layers of the catalog stay apart, and the generated catalog documents are current
 val catalogCheck =
     tasks.register<JavaExec>("catalogCheck") {

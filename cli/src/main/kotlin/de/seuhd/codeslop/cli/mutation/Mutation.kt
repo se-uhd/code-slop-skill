@@ -31,11 +31,15 @@ data class Mutant(
     val coveringTests: List<String> = emptyList()
 )
 
-/** The mutants of one run of a tool, and all tests that the run knows, also those that killed no mutant. */
+/**
+ * The mutants of one run of a tool, and all tests that the run knows, also those that killed no mutant. A report that
+ * does not name the killing tests of each killed mutant or does not list every test says why in [unknownKillers].
+ */
 data class MutationReport(
     val tool: String,
     val mutants: List<Mutant>,
-    val tests: List<String>
+    val tests: List<String>,
+    val unknownKillers: String? = null
 )
 
 /**
@@ -45,6 +49,12 @@ data class MutationReport(
 interface MutationAdapter {
     /** The name of the tool and of its directory under `mutation/`, such as `pit`. */
     val tool: String
+
+    /** The ids of the languages whose tests the tool mutates, for which `vendor` copies its directory. */
+    val languages: Set<String>
+
+    /** The names of the tool, such as `PIT` and `pitest`, which no general rule may use. */
+    val names: List<String> get() = listOf(tool)
 
     fun parse(report: Path): MutationReport
 }

@@ -54,9 +54,11 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 
 Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills, the launcher
 `.claude/hooks/code-slop-hook.sh`, and the pi extension into the repository, with one shared copy of the catalogs and
-the manifest of hashes in `.claude/code-slop/`, and `vendor --check` in CI fails when a copy was edited. The launcher starts the JVM only for an event that a check needs. Wire it in `.claude/settings.json`
-and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build
-resolves the same jar from the release, as [docs/design.md](docs/design.md) describes.
+the manifest of hashes in `.claude/code-slop/`. `vendor --check` in CI fails when a copy was edited, deleted, renamed,
+or added, or comes from another version, as [docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM
+only for an event that a check needs. Wire it in `.claude/settings.json` and `.codex/hooks.json` as
+`plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build resolves the same jar from
+the release, as [docs/design.md](docs/design.md) describes.
 
 `code-slop.toml` in the root, or `.claude/code-slop/code-slop.toml`, configures the checks. For the test scanner:
 
@@ -95,8 +97,9 @@ checks of the commit messages, and Qodana. [AGENTS.md](AGENTS.md) describes the 
 ## Versioning
 
 The project uses CalVer with a revision counter per month: `YYYY-MM` for the first release of a month, then
-`YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on. Each release is a Git tag, and its assets are both jars with their SHA-256
-checksums.
+`YYYY-MM_rev1`, `YYYY-MM_rev2`, and so on. Each release is a Git tag, and its assets are the jars `code-slop-cli`,
+`code-slop-detekt`, and `code-slop-models` with their SHA-256 checksums. [docs/release.md](docs/release.md) lists the
+steps of a release and of the update of a repository that uses code-slop.
 
 ## License
 

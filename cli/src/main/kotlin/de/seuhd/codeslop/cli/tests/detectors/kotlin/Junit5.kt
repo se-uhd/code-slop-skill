@@ -59,14 +59,33 @@ class Junit5TestReturnsValue : Detector {
     }
 }
 
-/** N5: a disabled test without a reason. */
+/** N5: a disabled test without a reason of at least two words, as an escape hatch needs. */
 class Junit5DisabledWithoutReason :
     PatternDetector(
         "N5",
         PROFILE,
-        """@(?:Disabled\b(?!\s*\(\s*")|Ignore\b)""",
+        """@(?:Disabled|Ignore)\b""",
         "A disabled test without a reason. Name the reason and the issue in @Disabled(\"...\"), or delete the test."
-    )
+    ) {
+    private val reason = Regex("""^\s*\(\s*"([^"]*)"""")
+
+    override fun accept(
+        file: SourceFile,
+        match: MatchResult
+    ): Boolean {
+        val text =
+            reason
+                .find(file.text.substring(match.range.last + 1))
+                ?.groupValues
+                ?.get(1)
+                .orEmpty()
+        return Regex("[A-Za-z]{2,}").findAll(text).count() < MIN_REASON_WORDS
+    }
+
+    private companion object {
+        const val MIN_REASON_WORDS = 2
+    }
+}
 
 /** N8: a catch that also swallows the AssertionError of a failed assertion. */
 class Junit5CatchesAssertionError :

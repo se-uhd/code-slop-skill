@@ -157,6 +157,43 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `the fix writes no target outside the repository and no target that Git ignores`() {
+        val repository = ruleRepository()
+        val outside = Files.createDirectories(dir.resolve("outside"))
+        val marker = "intro\n${RuleIndex.BEGIN}\nold\n${RuleIndex.END}\n"
+        val notes = Files.writeString(outside.resolve("NOTES.md"), marker)
+        val shared = Files.writeString(outside.resolve("SHARED.md"), marker)
+        Files.delete(repository.root.resolve("CLAUDE.md"))
+        Files.createSymbolicLink(repository.root.resolve("CLAUDE.md"), shared)
+        repository.write(".gitignore", "AGENTS.md\n")
+        repository.git("rm", "-q", "--cached", "AGENTS.md")
+
+        val outsideTarget =
+            check(repository, "[markdown.rule-index]\ntargets = [\"../outside/NOTES.md\"]\n", fix = true)
+        val linkedTarget = check(repository, "[markdown.rule-index]\ntargets = [\"CLAUDE.md\"]\n", fix = true)
+        val ignoredTarget = check(repository, "[markdown.rule-index]\ntargets = [\"AGENTS.md\"]\n", fix = true)
+
+        assertThat(listOf(outsideTarget, linkedTarget).map { it.exitCode }).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(ignoredTarget.violations.map { it.path }).containsExactly("AGENTS.md")
+        assertThat(listOf(notes, shared, repository.root.resolve("AGENTS.md"))).allMatch {
+            Files.readString(it) == marker
+        }
+    }
+
+    @Test
+    fun `the fix writes a target that links to a file in the repository, and the link stays`() {
+        val repository = ruleRepository()
+        Files.delete(repository.root.resolve("CLAUDE.md"))
+        Files.createSymbolicLink(repository.root.resolve("CLAUDE.md"), repository.root.resolve("AGENTS.md"))
+
+        val fixed = check(repository, "[markdown.rule-index]\ntargets = [\"CLAUDE.md\"]\n", fix = true)
+
+        assertThat(fixed.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(Files.isSymbolicLink(repository.root.resolve("CLAUDE.md"))).isTrue()
+        assertThat(Files.readString(repository.root.resolve("AGENTS.md"))).contains("`tests.md`")
+    }
+
+    @Test
     fun `an aligned table pads the columns, and blank lines surround the list`() {
         val repository = ruleRepository()
 

@@ -1,5 +1,7 @@
 title = "The test runner and assert module of Node.js"
 markers = ['node:test', 'node:assert']
+names = ["node:test", "node:assert"]
+header = "import test from 'node:test'"
 
 [[rule]]
 id = "N6"
@@ -39,3 +41,33 @@ assert.equal(total, total)
 good = '''
 assert.equal(total([1, 2]), 3)
 '''
+
+[[rule]]
+id = "I2"
+bad = '''
+assert.strictEqual(save.mock.callCount(), 2)
+'''
+good = '''
+assert.deepStrictEqual(store.orders(), [order])
+'''
+
+[[rule]]
+id = "N3"
+bad = '''
+test('rejects an empty order', () => {
+  assert.rejects(service.order([]), OrderError)
+})
+'''
+good = '''
+test('rejects an empty order', async () => {
+  await assert.rejects(service.order([]), OrderError)
+})
+'''
+
+[[not-applicable]]
+id = "N4"
+reason = "An assertion of node:assert checks when it is called, so it has no builder that needs a final call."
+
+[[not-applicable]]
+id = "F6"
+reason = "The runner reruns failed tests only with the option --test-rerun-failures of the command line, which the scanner does not read."
