@@ -13,8 +13,9 @@ class TypeScriptDetectorsTest {
 
     private fun lines(
         detector: Detector,
-        text: String
-    ) = Detection(root).lines(detector, "cart.test.ts", text)
+        text: String,
+        path: String = "cart.test.ts"
+    ) = Detection(root).lines(detector, path, text)
 
     @Test
     fun `finds expect without a matcher`() {
@@ -73,6 +74,121 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
+    fun `finds an assertion in a callback of forEach, in each form of a function`() {
+        val text =
+            """
+            test('loads', async () => {
+              items.forEach(item => expect(load(item)).resolves.toBe(1))
+              items.forEach((item) => expect(load(item)).resolves.toBe(1))
+              items.forEach(async function (item) {
+                await expect(load(item)).resolves.toBe(1)
+              })
+              items.forEach(async function check(item) {
+                await expect(load(item)).resolves.toBe(1)
+              })
+              for (const item of items) {
+                await expect(load(item)).resolves.toBe(1)
+              }
+            })
+            """.trimIndent()
+
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(2, 3, 5, 8)
+    }
+
+    @Test
+    fun `finds the assertions in a Promise all that nobody awaits`() {
+        val text =
+            """
+            test('loads', async () => {
+              Promise.all([
+                expect(load(1)).resolves.toBe(1),
+                expect(load(2)).resolves.toBe(2),
+              ])
+              await Promise.all([
+                expect(load(1)).resolves.toBe(1),
+                expect(load(2)).resolves.toBe(2),
+              ])
+            })
+            """.trimIndent()
+
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(3, 4)
+    }
+
+    @Test
+    fun `follows a statement over line breaks, but not into the statement before`() {
+        val text =
+            """
+            test('loads', () => {
+              return ready
+                ? expect(load()).resolves.toBe(1)
+                : expect(load()).rejects.toThrow('closed')
+            })
+            test('saves', async () => {
+              await save(load())
+              expect(load()).resolves.toBe(1)
+            })
+            """.trimIndent()
+
+        assertThat(lines(VitestAsyncWithoutAwait(), text)).containsExactly(8)
+    }
+
+    @Test
+    fun `finds a test that fit or fdescribe focuses`() {
+        val text =
+            """
+            fit('adds the prices', () => {})
+            fdescribe('cart', () => {})
+            it('rounds the total', () => {})
+            """.trimIndent()
+
+        assertThat(lines(JestFocusedTest(), text)).containsExactly(1, 2)
+    }
+
+    @Test
+    fun `finds a skipIf that always skips and a runIf that never runs`() {
+        val text =
+            """
+            test.skipIf(true)('a', () => {})
+            test.skipIf(false)('b', () => {})
+            test.runIf(false)('c', () => {})
+            test.runIf(true)('d', () => {})
+            test.skipIf(process.env.CI)('e', () => {})
+            """.trimIndent()
+
+        assertThat(lines(VitestSkippedTest(), text)).containsExactly(1, 3)
+    }
+
+    @Test
+    fun `finds a literal checked against a literal and a soft assertion of a value with itself`() {
+        val text =
+            """
+            expect(1).toBeLessThan(2)
+            expect(200).toBe(response.status)
+            expect(total).not.toBe(total)
+            expect.soft(total).toBe(total)
+            expect(total).toBe(300)
+            """.trimIndent()
+
+        assertThat(lines(VitestTrivialExpect(), text)).containsExactly(1, 4)
+    }
+
+    @Test
+    fun `finds retries above 0 in the configuration of Playwright`() {
+        val text =
+            """
+            export default defineConfig({
+              retries: 0,
+              projects: [
+                { name: 'chromium', retries: isCI() ? 2 : 0 },
+                { name: 'firefox', retries: parseInt(process.env.RETRIES ?? '0', 10) },
+              ],
+            })
+            """.trimIndent()
+
+        assertThat(lines(PlaywrightRetry(), text, "playwright.config.ts")).containsExactly(4)
+    }
+
+    @Test
     fun `finds an assertion of node test that passes for any error`() {
         val text =
             """
@@ -88,6 +204,20 @@ class TypeScriptDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(NodeTestAnyError(), text)).containsExactly(1, 3, 5, 6, 8)
+    }
+
+    @Test
+    fun `finds an assertion of node test that cannot fail`() {
+        val text =
+            """
+            assert(true)
+            assert.ok(result)
+            assert.equal(cart.total, cart.total)
+            assert.deepStrictEqual(total(), total())
+            assert.strictEqual(cart.total, 300)
+            """.trimIndent()
+
+        assertThat(lines(NodeTestTrivialAssertion(), text)).containsExactly(1, 3)
     }
 
     @Test
