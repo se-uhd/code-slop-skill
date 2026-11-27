@@ -8,7 +8,7 @@ class CommentExtractor(
     private val syntax: CommentSyntax
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
-        val bodies = bodies(file)
+        val bodies = syntax.functionKeyword?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
         val single =
             file.comments.map { span ->
                 val raw = file.text.substring(span.range)
@@ -129,18 +129,6 @@ class CommentExtractor(
     /** Whether a comment after [code] documents it, such as a comment after a field. */
     private fun documents(code: String): Boolean =
         syntax.trailingDoc && syntax.trailingDocExcept?.containsMatchIn(code) != true
-
-    /** The lines of the function bodies, from the line after the opening brace to the closing brace. */
-    private fun bodies(file: SourceFile): List<IntRange> {
-        val pattern = syntax.bodies ?: return emptyList()
-        return pattern
-            .findAll(file.code)
-            .mapNotNull { match ->
-                val open = match.range.last
-                val close = file.closing(open)
-                if (close < 0) null else (file.lineOf(open) + 1)..file.lineOf(close)
-            }.toList()
-    }
 
     private companion object {
         /** The escape hatch and the follows marker of the test scanner, which every comment may hold. */

@@ -116,6 +116,30 @@ class CommentCheckTest {
     }
 
     @Test
+    fun `in Go, a signature over several lines or with struct braces in its result still opens a function body`() {
+        val code =
+            """
+            package p
+
+            // Long does a.
+            func Long(
+            	a int,
+            ) error {
+            	// Check the order.
+            	return nil
+            }
+
+            // Done returns a channel.
+            func (l *L) Done() <-chan struct{} {
+            	// Close it later.
+            	return nil
+            }
+            """.trimIndent()
+
+        assertThat(check(mapOf("p/p.go" to code), MATTERMOST)).containsExactly("p/p.go:7 CM1", "p/p.go:13 CM1")
+    }
+
+    @Test
     fun `the anchors of the headings follow the slugs of GitHub`() {
         val slugs =
             CommentRules.slugs(
