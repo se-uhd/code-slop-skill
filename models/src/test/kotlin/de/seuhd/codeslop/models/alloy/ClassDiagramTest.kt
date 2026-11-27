@@ -5,6 +5,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -139,6 +140,24 @@ class ClassDiagramTest {
         assertThat(written).isEmpty()
         assertThat(diagrams.resolve("Toy.puml").readText()).contains("| NoSelfFriend | assertion | breaks |")
         assertThat(problems).singleElement().asString().contains("Toy", "NoSelfFriend")
+    }
+
+    @Test
+    fun `check reports each diagram whose model is gone`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+        classDiagrams(arrayOf("write", "$models", "$diagrams"))
+        diagrams.resolve("Toy.puml").copyTo(diagrams.resolve("Old.puml"))
+        diagrams.resolve("Toy.svg").copyTo(diagrams.resolve("Old.svg"))
+
+        val problems = classDiagrams(arrayOf("check", "$models", "$diagrams"))
+
+        assertThat(problems).hasSize(2)
+        assertThat(problems[0]).contains("${diagrams.resolve("Old.puml")}")
+        assertThat(problems[1]).contains("${diagrams.resolve("Old.svg")}")
     }
 
     @Test

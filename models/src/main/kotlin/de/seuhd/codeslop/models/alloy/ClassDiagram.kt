@@ -2,6 +2,7 @@ package de.seuhd.codeslop.models.alloy
 
 import de.seuhd.codeslop.models.Arguments
 import de.seuhd.codeslop.models.renderSvg
+import de.seuhd.codeslop.models.unknownDiagrams
 import de.seuhd.codeslop.models.writeOrCompare
 import edu.mit.csail.sdg.ast.Command
 import edu.mit.csail.sdg.ast.Sig
@@ -64,8 +65,8 @@ fun main(args: Array<String>) {
 
 /**
  * Writes or checks the class diagram of each Alloy model in a directory. The mode `write` writes the diagram as
- * PlantUML source and as SVG. The mode `check` reports each assertion with a counterexample and each diagram that
- * differs from its model.
+ * PlantUML source and as SVG. The mode `check` reports each assertion with a counterexample, each diagram that differs
+ * from its model, and each diagram without a model.
  *
  * @param args the mode (`write` or `check`), the directory of the Alloy models, the directory of the diagrams, and
  *   optionally `--write-task=<task>`, `--model-name-in=title|caption`, and `--value-sigs=<sig>,<sig>`
@@ -109,7 +110,11 @@ fun classDiagrams(args: Array<String>): List<String> {
                     "Run its check in the Alloy Analyzer to see it."
             }
         }
-    return broken + stale
+    val unknown =
+        unknownDiagrams(diagrams, files.keys).map {
+            "$it is the class diagram of no Alloy model in $models. Delete it, or restore its model."
+        }
+    return broken + stale + unknown
 }
 
 private class ClassDiagram(

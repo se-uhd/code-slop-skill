@@ -2,6 +2,7 @@ package de.seuhd.codeslop.models.statechart
 
 import de.seuhd.codeslop.models.Arguments
 import de.seuhd.codeslop.models.renderSvg
+import de.seuhd.codeslop.models.unknownDiagrams
 import de.seuhd.codeslop.models.writeOrCompare
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
@@ -48,7 +49,8 @@ fun runStatecharts(
 
 /**
  * Checks the model of each view with TLC and writes its report. The mode `write` writes the chart of each model as
- * PlantUML source and as SVG. The mode `check` reports each broken rule and each chart that differs from its model.
+ * PlantUML source and as SVG. The mode `check` reports each broken rule, each sentence of a view for a rule that the
+ * configuration does not check, each chart that differs from its model, and each chart without a view.
  *
  * @param args the mode (`write` or `check`), the directories of the models, the charts, and the files of TLC, and
  *   optionally `--write-task=<task>`, the Gradle task that the message about a chart that differs names
@@ -65,7 +67,13 @@ fun statecharts(
     val (models, charts, work) = arguments.positional.map { Path.of(it) }
     val settings = Settings(arguments.mode, models, charts, work, arguments.option(WRITE_TASK, STATECHART_TASK))
     val runner = tlc()
-    return views.flatMap { (name, view) -> process(name, view, settings, runner) }
+    val problems = views.flatMap { (name, view) -> process(name, view, settings, runner) }
+    if (settings.mode == "write") return problems
+    val known = views.keys.flatMap { listOf(charts.resolve("$it.puml"), charts.resolve("$it.svg")) }
+    return problems +
+        unknownDiagrams(charts, known).map {
+            "$it is the chart of no model with a view. Delete it, or add the view of its model."
+        }
 }
 
 private fun process(
@@ -88,9 +96,14 @@ private fun process(
             settings.charts.resolve("$name.svg") to renderSvg(source)
         )
     val stale = writeOrCompare(settings.mode, settings.charts, files)
-    val broken = if (settings.mode == "write") emptyList() else result.broken
+    if (settings.mode == "write") return emptyList()
+    val unchecked = view.rules.keys - result.rules.toSet() - BrokenRule.DEADLOCK
     return stale.map { "$it differs from the model $name. Run `gradle ${settings.task}` and commit it." } +
-        broken.map { "The model $name breaks the rule ${it.name}. See $reportFile." }
+        result.broken.map { "The model $name breaks the rule ${it.name}. See $reportFile." } +
+        unchecked.map {
+            "The view of the model $name has a sentence for the rule $it, which $name.cfg does not check. " +
+                "Restore the INVARIANT, or delete the sentence when the stakeholder no longer needs the rule."
+        }
 }
 
 /** Returns the `java` command of the running JVM, which also runs TLC. */

@@ -5,6 +5,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -97,6 +98,34 @@ class StatechartsTest {
             "The model Counter breaks the rule Small. See $report.",
             "The model Counter breaks the rule NoDeadlock. See $report."
         )
+    }
+
+    @Test
+    fun `check reports a sentence of the view for a rule that the configuration does not check`(
+        @TempDir dir: Path
+    ) {
+        models(dir).resolve("Counter.cfg").writeText("INIT Init\nNEXT Next\nCHECK_DEADLOCK FALSE\n")
+        run(dir, "write")
+
+        val problems = run(dir, "check")
+
+        assertThat(problems).singleElement().asString().contains("Small", "Counter.cfg")
+    }
+
+    @Test
+    fun `check reports a chart whose model has no view`(
+        @TempDir dir: Path
+    ) {
+        models(dir).resolve("Counter.cfg").writeText("INIT Init\nNEXT Next\nINVARIANT Small\nCHECK_DEADLOCK FALSE\n")
+        run(dir, "write")
+        val charts = dir.resolve("charts")
+        val removed = charts.resolve("Removed.puml")
+        charts.resolve("Counter.puml").copyTo(removed)
+
+        val problems = run(dir, "check")
+
+        assertThat(problems.filter { "$removed" in it }).hasSize(1)
+        assertThat(problems.filter { "${charts.resolve("Counter")}" in it }).isEmpty()
     }
 
     @Test

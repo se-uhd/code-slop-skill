@@ -9,6 +9,9 @@ import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
+import kotlin.io.path.isDirectory
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
@@ -71,5 +74,27 @@ fun writeOrCompare(
     }
     return files.filterNot { (file, content) -> isCurrent(file, content) }.keys.toList()
 }
+
+/**
+ * Returns each diagram in [directory], a `.puml` or `.svg` file, that is not one of [diagrams], such as the chart of a
+ * model that was deleted.
+ *
+ * @param directory the directory of the diagrams
+ * @param diagrams the paths of the diagrams of the models
+ */
+fun unknownDiagrams(
+    directory: Path,
+    diagrams: Collection<Path>
+): List<Path> {
+    if (!directory.isDirectory()) return emptyList()
+    val known = diagrams.map { it.toAbsolutePath().normalize() }.toSet()
+    return directory
+        .listDirectoryEntries()
+        .filter { it.isRegularFile() && it.extension in DIAGRAM_EXTENSIONS }
+        .filterNot { it.toAbsolutePath().normalize() in known }
+        .sorted()
+}
+
+private val DIAGRAM_EXTENSIONS = setOf("puml", "svg")
 
 private fun embeddedSource(svg: String): String? = EMBEDDED_SOURCE.find(svg)?.groupValues?.get(1)
