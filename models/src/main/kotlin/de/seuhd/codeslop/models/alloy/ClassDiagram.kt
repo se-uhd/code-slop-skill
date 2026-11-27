@@ -124,9 +124,10 @@ private class ClassDiagram(
 
 /**
  * Returns the PlantUML source of the class diagram of the Alloy model [name]. Each class sig becomes a class, each
- * abstract sig with one sigs an enum, a field of a value sig or an enum an attribute, and a field of a class sig an
- * arrow. Two runs of the Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists
- * the facts and whether each assertion holds. The title is the start of the header comment of the model.
+ * abstract sig with one sigs an enum, each other abstract sig an abstract class with an arrow from each sig that
+ * extends it, a field of a value sig or an enum an attribute, and a field of a class sig an arrow. Two runs of the
+ * Alloy Analyzer derive the multiplicity at the source end of each arrow, and the legend lists the facts and whether
+ * each assertion holds. The title is the start of the header comment of the model.
  *
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model
@@ -144,11 +145,12 @@ private fun classDiagram(
     options: ClassDiagramOptions
 ): ClassDiagram {
     val parsed = AlloyModel.parse(text, options.valueSigs)
-    val classes = parsed.classSigs
+    val classes = parsed.drawnClasses()
     val classNames = classes.map { it.name }.toSet()
+    val variables = Variables(parsed)
     val references =
         classes.flatMap { sig ->
-            sig.fields.filter { it.target in classNames }.map { Reference(sig.name, it.label, it.target) }
+            sig.fields.filter { it.target in classNames }.map { Reference(sig.name, it.label, it.target, variables) }
         }
     val model = AlloyModel.parse(text + references.joinToString("") { it.commands() }, options.valueSigs)
     val arrows = references.map { it.arrow(model) }
@@ -163,11 +165,15 @@ private fun classDiagram(
             appendLine("hide methods")
             appendLine("skinparam classAttributeIconSize 0")
             appendLine("title ${title(name, text, options.modelNameIn)}")
-            model.classSigs.forEach { appendClass(it, classNames) }
+            model.drawnClasses().forEach { appendClass(it, classNames) }
             model.enumSigs.forEach { sig ->
                 appendLine("enum ${sig.name} {")
                 model.children(sig.name).forEach { appendLine("  $it") }
                 appendLine("}")
+            }
+            model.drawnClasses().forEach { sig ->
+                val parent = (sig as? Sig.PrimSig)?.parent?.name
+                if (parent in classNames) appendLine("$parent <|-- ${sig.name}")
             }
             arrows.forEach { appendLine(it) }
             appendRules(model, checks)
@@ -175,6 +181,11 @@ private fun classDiagram(
             appendLine("@enduml")
         }
     return ClassDiagram(source, checks.filterValues { it }.keys.map { it.label })
+}
+
+private fun AlloyModel.drawnClasses(): List<Sig> {
+    val drawn = (classSigs + abstractClassSigs).toSet()
+    return world.allReachableUserDefinedSigs.filter { it in drawn }
 }
 
 private fun caption(
@@ -220,7 +231,7 @@ private fun StringBuilder.appendClass(
     sig: Sig,
     classNames: Set<String>
 ) {
-    appendLine("class ${sig.name} {")
+    appendLine("${if (sig.isAbstract != null) "abstract class" else "class"} ${sig.name} {")
     sig.fields.filter { it.target !in classNames }.forEach { field ->
         val suffix =
             when (field.multiplicity) {
@@ -256,10 +267,31 @@ private fun uml(keyword: String): String =
         else -> "*"
     }
 
+/** The names of the variables of the run commands, which no sig or field of [model] has, so that none hides one. */
+private class Variables(
+    model: AlloyModel
+) {
+    private val taken =
+        model.world.allReachableUserDefinedSigs
+            .flatMap { sig -> listOf(sig.name) + sig.fields.map { it.label } }
+            .toSet()
+    private val suffix: String =
+        generateSequence("") { "${it}_" }.first { candidate -> NAMES.none { "$it$candidate" in taken } }
+    val target = "t$suffix"
+    val source = "s$suffix"
+    val first = "s1$suffix"
+    val second = "s2$suffix"
+
+    private companion object {
+        val NAMES = listOf("t", "s", "s1", "s2")
+    }
+}
+
 private class Reference(
     val source: String,
     val field: String,
-    val target: String
+    val target: String,
+    private val variables: Variables
 ) {
     private val label = "Referrers_${source}_$field"
 
@@ -268,8 +300,10 @@ private class Reference(
      * to, and the second an object that two objects of [source] refer to.
      */
     fun commands(): String {
-        val none = "some t: $target | no s: $source | t in s.$field"
-        val several = "some t: $target | some disj s1, s2: $source | t in s1.$field and t in s2.$field"
+        val t = variables.target
+        val (s, s1, s2) = listOf(variables.source, variables.first, variables.second)
+        val none = "some $t: $target | no $s: $source | $t in $s.$field"
+        val several = "some $t: $target | some disj $s1, $s2: $source | $t in $s1.$field and $t in $s2.$field"
         return "\nrun ${label}_none { $none } for $REFERRER_SCOPE\n" +
             "run ${label}_several { $several } for $REFERRER_SCOPE\n"
     }
@@ -281,7 +315,8 @@ private class Reference(
      */
     fun arrow(model: AlloyModel): String {
         val field =
-            model.classSigs
+            model
+                .drawnClasses()
                 .single { it.name == source }
                 .fields
                 .single { it.label == this.field }

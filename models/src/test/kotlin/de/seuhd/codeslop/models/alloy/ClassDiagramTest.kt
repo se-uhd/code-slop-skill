@@ -53,6 +53,26 @@ class ClassDiagramTest {
     }
 
     @Test
+    fun `an abstract sig without one sigs is an abstract class, and a sig that extends a class points to it`() {
+        val accounts = "$model\nabstract sig Account { holder: one Owner }\nsig Student, Staff extends Account {}"
+
+        assertThat(lines(accounts)).contains(
+            "abstract class Account {",
+            "Account <|-- Student",
+            "Account <|-- Staff",
+            "Account \"*\" --> \"1\" Owner : holder"
+        )
+    }
+
+    @Test
+    fun `a field may have the name of a variable of the runs that derive the multiplicities`() {
+        val names =
+            "sig Person { t: one Card, s1: lone Card }\nsig Card {}\nfact { all c: Card | one p: Person | p.t = c }"
+
+        assertThat(lines(names)).contains("Person \"1\" --> \"1\" Card : t", "Person \"*\" --> \"0..1\" Card : s1")
+    }
+
+    @Test
     fun `with the model name in the caption, the title is the start of the header comment`() {
         val source = toClassDiagram("Toy", "/* The toy model of things (draft). More text. */\n$model")
 
