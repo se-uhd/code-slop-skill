@@ -113,6 +113,17 @@ class CommitCheckTest {
     }
 
     @Test
+    fun `a message file in another encoding than UTF-8 is checked, not a failure`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        val file = Files.write(dir.resolve("message"), "docs: f\u00fcr alle.\n\n- a\n".toByteArray(Charsets.ISO_8859_1))
+
+        val result = check(repository, CheckTarget.MessageFile(file))
+
+        assertThat(result.failures).isEmpty()
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
     fun `a missing message file and a broken range are failures, not violations`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.commit("test@example.org", "docs: fix a typo\n\n- a")

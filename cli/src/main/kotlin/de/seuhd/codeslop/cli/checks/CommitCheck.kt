@@ -54,7 +54,8 @@ class CommitCheck : Check {
             }
 
             else -> {
-                val violations = CommitMessage(format).check(Files.readString(file), fromFile = true)
+                val text = String(Files.readAllBytes(file), Charsets.UTF_8)
+                val violations = CommitMessage(format).check(text, fromFile = true)
                 CheckResult(violations.map { Violation(MESSAGE_LABEL, null, it) })
             }
         }
