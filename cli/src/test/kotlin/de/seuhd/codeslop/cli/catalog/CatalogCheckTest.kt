@@ -130,6 +130,20 @@ class CatalogCheckTest {
     }
 
     @Test
+    fun `reports a general rule that names a language by another name of its adapter`() {
+        write(
+            "rules/tests.toml",
+            rule("N1", "judgment", "principle = \"In Bash.\"\nescape = \"Not in JavaScript.\"\nfix = \"Use Swift.\"\n")
+        )
+
+        assertThat(violations()).containsExactlyInAnyOrder(
+            "rules/tests.toml: N1: the principle names Bash",
+            "rules/tests.toml: N1: the escape names JavaScript",
+            "rules/tests.toml: N1: the fix names Swift"
+        )
+    }
+
+    @Test
     fun `reports a reference ID that nothing defines and accepts a citation in words`() {
         write(
             "rules/tests.toml",
