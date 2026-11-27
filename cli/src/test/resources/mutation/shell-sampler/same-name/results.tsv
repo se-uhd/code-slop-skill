@@ -1,0 +1,2 @@
+lib/a.sh	3	nz	killed	if [[ -z $x ]]; then	tests/a.bats: works
+lib/a.sh	9	guard	survived	f || : die x	

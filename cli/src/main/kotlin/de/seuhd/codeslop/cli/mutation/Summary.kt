@@ -11,15 +11,21 @@ data class Summary(
     val noCoverage: Int,
     val score: Double,
     val strength: Double,
-    val testsWithoutKill: List<String>,
-    val survivors: List<Mutant>
+    /** The tests that kill no mutant, or null when the report cannot tell, for the reason in [unknownKillers]. */
+    val testsWithoutKill: List<String>?,
+    val survivors: List<Mutant>,
+    val unknownKillers: String? = null
 ) {
     fun format(): String =
         buildString {
             appendLine("Mutants: $total, killed $killed, survived $survived, without coverage $noCoverage")
             appendLine("Mutation score: ${percent(score)}, test strength: ${percent(strength)}")
-            appendLine("Tests that kill no mutant (${testsWithoutKill.size}):")
-            testsWithoutKill.forEach { appendLine("  $it") }
+            if (testsWithoutKill == null) {
+                appendLine("Tests that kill no mutant: unknown, because $unknownKillers")
+            } else {
+                appendLine("Tests that kill no mutant (${testsWithoutKill.size}):")
+                testsWithoutKill.forEach { appendLine("  $it") }
+            }
             appendLine("Surviving mutants (${survivors.size}):")
             survivors.forEach { appendLine("  ${it.file}:${it.line}: ${it.mutator}") }
         }
@@ -46,11 +52,13 @@ data class Summary(
                     report.tests
                         .filter { it !in killers }
                         .distinct()
-                        .sorted(),
+                        .sorted()
+                        .takeIf { report.unknownKillers == null },
                 survivors =
                     valid.filter { it.status == MutantStatus.SURVIVED }.sortedWith(
                         compareBy({ it.file }, { it.line })
-                    )
+                    ),
+                unknownKillers = report.unknownKillers
             )
         }
     }

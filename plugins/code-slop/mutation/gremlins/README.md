@@ -18,5 +18,5 @@ code-slop mutation --tool gremlins gremlins.json
 ```
 
 Gremlins reports `KILLED`, `LIVED`, `NOT COVERED`, `TIMED OUT`, and `NOT VIABLE` per mutation, and it leaves the not
-viable mutants out of its numbers. It does not name the tests, so the summary cannot list the tests that kill nothing.
-To find them, run the tests of one package per mutant, as the shell sampler does.
+viable mutants out of its numbers. It does not name the tests, so the summary says that it cannot tell which tests
+kill no mutant. To find them, run the tests of one package per mutant, as the shell sampler does.

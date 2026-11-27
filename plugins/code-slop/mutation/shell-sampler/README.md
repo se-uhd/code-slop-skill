@@ -17,9 +17,11 @@ mutation-run.sh <repository> <output directory> <workers> <test command> <files.
 ```
 
 The test command runs in a detached worktree of `HEAD` with the worktree as its argument and prints TAP, such as
-`bats --tap tests`. The script writes `results.tsv` with the file, the line, the operator, the status, the mutated
-line, and the failing tests separated by `|`. A sample of 151 mutants of a repository with 187 bats tests took about 20
-minutes with four workers.
+`bats --tap tests`. The script first runs it without a mutant and stops when a test fails, because a test that fails
+anyway would count as a kill of every mutant. It then writes `results.tsv` with the file, the line, the operator, the
+status, the mutated line, and the failing tests separated by `|`. A failing test is `<file>: <name>` when the TAP of
+bats names its file in the comment after the test, and `<name>` otherwise. A sample of 151 mutants of a repository
+with 187 bats tests took about 20 minutes with four workers.
 
 ## Read
 
@@ -28,4 +30,5 @@ code-slop mutation --tool shell-sampler <output directory>/results.tsv
 ```
 
 With `tests.tsv` next to `results.tsv` (the file and the name of every test, separated by a tab), the summary lists
-the tests that kill no mutant.
+the tests that kill no mutant as `<file>: <name>`. Without it, or when a failing test has no file and several files
+have a test of its name, the summary says that it cannot tell which tests kill no mutant.

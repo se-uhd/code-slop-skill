@@ -17,7 +17,7 @@ places:
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the file extensions, the patterns of test files, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
-| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests. |
+| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory,

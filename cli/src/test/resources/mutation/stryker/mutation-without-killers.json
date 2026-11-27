@@ -1,0 +1,4 @@
+{"schemaVersion":"1","thresholds":{"high":80,"low":60},"files":{"src/price.ts":{"language":"typescript","source":"","mutants":[
+{"id":"1","mutatorName":"ArithmeticOperator","location":{"start":{"line":3,"column":5},"end":{"line":3,"column":10}},"status":"Killed"},
+{"id":"2","mutatorName":"ConditionalExpression","location":{"start":{"line":5,"column":5},"end":{"line":5,"column":9}},"status":"Timeout"}]}},
+"testFiles":{"src/price.test.ts":{"tests":[{"id":"t1","name":"adds the prices"},{"id":"t2","name":"prints the total"}]}}}

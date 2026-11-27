@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.mutation
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.nio.file.Files
 import java.nio.file.Path
 
 class MutationAdapterTest {
@@ -26,6 +27,15 @@ class MutationAdapterTest {
     }
 
     @Test
+    fun `says that a report of PIT without the full mutation matrix cannot tell which tests kill no mutant`() {
+        val summary = summary("pit", "mutations-without-matrix.xml")
+
+        assertThat(summary.killed).isEqualTo(1)
+        assertThat(summary.testsWithoutKill).isNull()
+        assertThat(summary.format()).contains("unknown")
+    }
+
+    @Test
     fun `reads the test names of the report schema of Stryker and leaves out invalid mutants`() {
         val summary = summary("stryker", "mutation.json")
 
@@ -34,11 +44,19 @@ class MutationAdapterTest {
     }
 
     @Test
-    fun `reads the report of gremlins with its comments and without tests`() {
+    fun `says that a report of Stryker without killedBy cannot tell which tests kill no mutant`() {
+        val summary = summary("stryker", "mutation-without-killers.json")
+
+        assertThat(summary.score).isEqualTo(1.0)
+        assertThat(summary.testsWithoutKill).isNull()
+    }
+
+    @Test
+    fun `reads the report of gremlins with its comments and says that it names no tests`() {
         val summary = summary("gremlins", "gremlins.json")
 
         assertThat(listOf(summary.total, summary.killed, summary.survived)).containsExactly(2, 1, 1)
-        assertThat(summary.testsWithoutKill).isEmpty()
+        assertThat(summary.testsWithoutKill).isNull()
     }
 
     @Test
@@ -46,15 +64,27 @@ class MutationAdapterTest {
         val summary = summary("shell-sampler", "results.tsv")
 
         assertThat(summary.score).isEqualTo(0.5)
-        assertThat(summary.testsWithoutKill).containsExactly("the c test")
+        assertThat(summary.testsWithoutKill).containsExactly("tests/a.bats: the c test")
+    }
+
+    @Test
+    fun `keeps two tests of the shell sampler with the same name in two files apart`() {
+        val summary = summary("shell-sampler", "same-name/results.tsv")
+
+        assertThat(summary.testsWithoutKill).containsExactly("tests/b.bats: works")
     }
 
     @Test
     fun `registers an adapter for each directory of mutation`() {
-        assertThat(
-            MutationAdapters.all.map {
-                it.tool
+        val directories =
+            Files.list(ROOT.resolve("plugins/code-slop/mutation")).use { dirs ->
+                dirs.filter { Files.isDirectory(it) }.map { it.fileName.toString() }.toList()
             }
-        ).containsExactlyInAnyOrder("pit", "stryker", "gremlins", "shell-sampler")
+
+        assertThat(MutationAdapters.all.map { it.tool }).isNotEmpty().containsExactlyInAnyOrderElementsOf(directories)
+    }
+
+    private companion object {
+        val ROOT: Path = Path.of(System.getProperty("user.dir")).parent
     }
 }

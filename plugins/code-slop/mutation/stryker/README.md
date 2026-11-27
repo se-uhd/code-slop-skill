@@ -21,4 +21,5 @@ code-slop mutation --tool stryker reports/mutation/mutation.json
 ```
 
 The adapter reads `killedBy` and `coveredBy` of each mutant and the test names of `testFiles`. With the test runner of
-Node.js, Stryker runs the whole suite per mutant and has no data per test, so no test appears to kill a mutant.
+Node.js, Stryker runs the whole suite per mutant and has no data per test. When a killed mutant has no `killedBy` or
+the report has no `testFiles`, the summary says that it cannot tell which tests kill no mutant.

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import java.nio.file.Files
 import java.nio.file.Path
 
 class CliTest {
@@ -43,6 +44,20 @@ class CliTest {
 
         assertThat(run("scan-tests", "--nonsense")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(run("mutation", "--tool")).isEqualTo(CheckResult.EXIT_FAILURE)
+    }
+
+    @Test
+    fun `refuses a mutation report of another tool, a broken one, and a missing one`() {
+        Files.writeString(work.resolve("gremlins.json"), "{\"files\": [{\"file_name\": \"a.go\", \"mutations\": []}]}")
+        Files.writeString(work.resolve("broken.json"), "{\"files\": ")
+
+        val codes =
+            listOf("gremlins.json", "broken.json", "missing.json").map { run("mutation", "--tool", "stryker", it) }
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .hasSize(3)
+            .allMatch { it.startsWith("code-slop mutation:") }
     }
 
     @Test

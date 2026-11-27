@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations partial="true">
+<mutation detected='true' status='KILLED' numberOfTestsRun='2'><sourceFile>Price.kt</sourceFile><mutatedClass>a.b.Price</mutatedClass><mutatedMethod>total</mutatedMethod><lineNumber>12</lineNumber><mutator>org.pitest.mutationtest.engine.gregor.mutators.MathMutator</mutator><killingTest>a.b.PriceTest.[method:adds()]</killingTest></mutation>
+<mutation detected='false' status='SURVIVED' numberOfTestsRun='1'><sourceFile>Price.kt</sourceFile><mutatedClass>a.b.Price</mutatedClass><mutatedMethod>total</mutatedMethod><lineNumber>14</lineNumber><mutator>org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator</mutator><killingTest/></mutation>
+</mutations>

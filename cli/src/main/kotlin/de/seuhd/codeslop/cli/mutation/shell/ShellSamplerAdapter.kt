@@ -9,8 +9,9 @@ import java.nio.file.Path
 
 /**
  * The shell sampler of `mutation/shell-sampler/`: `results.tsv` with the file, the line, the operator, the status, the
- * mutated line, and the failing tests separated by `|`, and an optional `tests.tsv` next to it with the file and the
- * name of every test.
+ * mutated line, and the failing tests separated by `|`, each as `<file>: <name>` where the runner names the file, and
+ * `tests.tsv` next to it with the file and the name of every test. Without `tests.tsv`, or with a killing test whose
+ * name several files use, the report cannot tell which tests kill no mutant.
  */
 class ShellSamplerAdapter : MutationAdapter {
     override val tool = "shell-sampler"
@@ -19,9 +20,8 @@ class ShellSamplerAdapter : MutationAdapter {
     override fun parse(report: Path): MutationReport {
         val mutants =
             Files
-                .readAllLines(
-                    report
-                ).filter { it.isNotBlank() }
+                .readAllLines(report)
+                .filter { it.isNotBlank() }
                 .map { it.split('\t') }
                 .filter { it.size >= MIN_FIELDS }
                 .map {
@@ -39,13 +39,19 @@ class ShellSamplerAdapter : MutationAdapter {
                     )
                 }
         val testList = report.resolveSibling("tests.tsv")
+        if (!Files.isRegularFile(testList)) {
+            return MutationReport(tool, mutants, mutants.flatMap { it.killingTests }.distinct(), NO_TEST_LIST)
+        }
         val tests =
-            if (Files.isRegularFile(testList)) {
-                Files.readAllLines(testList).filter { it.isNotBlank() }.map { it.substringAfter('\t') }
-            } else {
-                mutants.flatMap { it.killingTests }.distinct()
+            Files.readAllLines(testList).filter { it.isNotBlank() }.map {
+                it.substringBefore('\t') to it.substringAfter('\t')
             }
-        return MutationReport(tool, mutants, tests)
+        val keys = tests.map { (file, name) -> "$file: $name" }
+        val byName = tests.groupBy({ it.second }, { "${it.first}: ${it.second}" })
+        val resolve = { test: String -> if (test in keys) test else byName[test]?.singleOrNull() ?: test }
+        val resolved = mutants.map { it.copy(killingTests = it.killingTests.map(resolve)) }
+        val ambiguous = resolved.flatMap { it.killingTests }.any { it !in keys && byName[it].orEmpty().size > 1 }
+        return MutationReport(tool, resolved, keys, AMBIGUOUS.takeIf { ambiguous })
     }
 
     private fun status(value: String): MutantStatus =
@@ -56,6 +62,8 @@ class ShellSamplerAdapter : MutationAdapter {
         }
 
     private companion object {
+        const val NO_TEST_LIST = "tests.tsv is missing next to the results, so the report knows only the killing tests"
+        const val AMBIGUOUS = "a killing test has no file, and several files have a test of its name"
         const val MIN_FIELDS = 4
         const val STATUS = 3
         const val TESTS = 5

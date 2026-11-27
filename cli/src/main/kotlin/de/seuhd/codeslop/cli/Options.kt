@@ -2,8 +2,9 @@ package de.seuhd.codeslop.cli
 
 /** An error in the arguments of a subcommand. */
 class UsageException(
-    message: String
-) : IllegalArgumentException(message)
+    message: String,
+    cause: Throwable? = null
+) : IllegalArgumentException(message, cause)
 
 /** The options and positional arguments of a subcommand. */
 class Options(

@@ -15,6 +15,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 class PitAdapter : MutationAdapter {
     override val tool = "pit"
     override val languages = setOf("kotlin")
+    override val names = listOf("PIT", "pitest")
 
     override fun parse(report: Path): MutationReport {
         val factory = DocumentBuilderFactory.newInstance()
@@ -23,7 +24,8 @@ class PitAdapter : MutationAdapter {
         val elements = document.getElementsByTagName("mutation")
         val mutants = (0 until elements.length).map { mutant(elements.item(it) as Element) }
         val tests = mutants.flatMap { it.killingTests + it.coveringTests }.distinct()
-        return MutationReport(tool, mutants, tests)
+        val matrix = document.getElementsByTagName("succeedingTests").length > 0 || elements.length == 0
+        return MutationReport(tool, mutants, tests, NO_MATRIX.takeIf { !matrix })
     }
 
     private fun mutant(element: Element): Mutant {
@@ -65,4 +67,9 @@ class PitAdapter : MutationAdapter {
         element: Element,
         tag: String
     ): List<String> = text(element, tag).split('|').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private companion object {
+        const val NO_MATRIX =
+            "the report has no succeedingTests, so PIT ran without fullMutationMatrix and names one killer at most"
+    }
 }

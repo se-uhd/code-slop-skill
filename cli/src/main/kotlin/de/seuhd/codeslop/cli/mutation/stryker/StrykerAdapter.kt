@@ -15,18 +15,34 @@ import java.nio.file.Path
 class StrykerAdapter : MutationAdapter {
     override val tool = "stryker"
     override val languages = setOf("typescript")
+    override val names = listOf("Stryker", "StrykerJS", "Stryker.NET")
 
     override fun parse(report: Path): MutationReport {
         val root = (Json.parse(Files.readString(report)) as? Map<*, *>).orEmpty()
         val names = testNames(root["testFiles"] as? Map<*, *>)
-        val mutants =
+        val entries =
             (root["files"] as? Map<*, *>).orEmpty().flatMap { (path, file) ->
                 ((file as? Map<*, *>)?.get("mutants") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map {
-                    mutant(path.toString(), it, names)
+                    path.toString() to it
                 }
             }
+        val mutants = entries.map { (path, mutant) -> mutant(path, mutant, names) }
         val tests = names.values.ifEmpty { mutants.flatMap { it.coveringTests } }.distinct()
-        return MutationReport(tool, mutants, tests)
+        val unknown =
+            when {
+                entries.any { (_, it) -> it["status"] == "Killed" && ids(it["killedBy"]).isEmpty() } -> {
+                    "a killed mutant of the report has no killedBy"
+                }
+
+                names.isEmpty() -> {
+                    "the report lists no tests in testFiles"
+                }
+
+                else -> {
+                    null
+                }
+            }
+        return MutationReport(tool, mutants, tests, unknown)
     }
 
     private fun mutant(
