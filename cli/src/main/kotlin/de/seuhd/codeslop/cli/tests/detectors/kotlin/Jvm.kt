@@ -4,6 +4,10 @@ import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.qualified
+import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.PatternDetector
@@ -24,8 +28,9 @@ class JvmSleep : Detector {
         val tokens = file.tokens
         val blocking =
             file.calls
-                .filter { it.simpleName == "runBlocking" && it.link.lambda != null }
-                .map { inside(tokens, it.link.lambda!!) }
+                .filter { it.simpleName == "runBlocking" }
+                .mapNotNull { it.link.lambda }
+                .map { tokens.inside(it) }
         return file.calls
             .filter { call ->
                 sleep(call.name.removePrefix("java.lang.")) ||
@@ -201,7 +206,7 @@ class JvmConstraintConstant : Detector {
         return tokens.indices
             .filter { tokens[it].kind == Token.Kind.WORD && it !in file.imports.statements && Chain.starts(tokens, it) }
             .mapNotNull { start ->
-                (start..qualifiedEnd(tokens, start) step 2).firstNotNullOfOrNull { end ->
+                tokens.qualified(start).firstNotNullOfOrNull { end ->
                     scope.reference(start, end).takeIf { reference -> constants.any { reference.matches(it) } }?.let {
                         Hit(tokens.line(end), message(it.name))
                     }
@@ -264,16 +269,6 @@ class JvmConstraintConstant : Detector {
         }
     }
 
-    /** The index of the last word of the qualified name that starts at [start], such as `MAX` in `Rating.MAX`. */
-    private fun qualifiedEnd(
-        tokens: Tokens,
-        start: Int
-    ): Int {
-        var end = start
-        while (tokens.isSymbol(end + 1, ".") && tokens.getOrNull(end + 2)?.kind == Token.Kind.WORD) end += 2
-        return end
-    }
-
     /** The lambdas of `with(Owner) { ... }` and `Owner.run { ... }`, each with its owner. */
     private fun scopes(file: SourceFile): List<Pair<String, IntRange>> =
         file.calls.mapNotNull { call ->
@@ -295,7 +290,7 @@ class JvmConstraintConstant : Detector {
                         null
                     }
                 }
-            owner?.let { it to inside(file.tokens, lambda) }
+            owner?.let { it to file.tokens.inside(lambda) }
         }
 
     private fun message(name: String) =
@@ -342,11 +337,9 @@ internal object Constants {
             if (token.isWord(*DECLARATIONS.toTypedArray()) && !tokens.isSymbol(index - 1, "::")) {
                 declaration(tokens, index)?.let { owners.addLast(it) }
             }
-            if (token.isWord("const") && tokens.isWord(index + 1, "val") &&
-                tokens.getOrNull(index + 2)?.kind == Token.Kind.WORD
-            ) {
-                val owner = owners.lastOrNull { it.first != COMPANION }?.first
-                found += Constant(pkg, owner, tokens[index + 2].text)
+            val name = tokens.word(index + 2)
+            if (token.isWord("const") && tokens.isWord(index + 1, "val") && name != null) {
+                found += Constant(pkg, owners.lastOrNull { it.first != COMPANION }?.first, name)
             }
         }
         return found
@@ -357,21 +350,9 @@ internal object Constants {
         tokens: Tokens,
         index: Int
     ): Pair<String, Int>? {
-        val companion = tokens.isWord(index - 1, "companion")
-        val next = tokens.getOrNull(index + 1)?.takeIf { it.kind == Token.Kind.WORD }?.text
-        val name = if (companion) COMPANION else next
-        var position = index + 1
-        var body: Int? = null
-        while (name != null && body == null && position < tokens.size) {
-            val token = tokens[position]
-            when {
-                token.isSymbol("{") -> body = position
-                ends(tokens, position) -> position = tokens.size
-                tokens.partner(position) > position -> position = tokens.partner(position) + 1
-                else -> position++
-            }
-        }
-        return if (name != null && body != null) name to tokens.partner(body) else null
+        val name = (if (tokens.isWord(index - 1, "companion")) COMPANION else tokens.word(index + 1)) ?: return null
+        val body = tokens.forward(index + 1).takeWhile { !ends(tokens, it) }.firstOrNull { tokens.isSymbol(it, "{") }
+        return body?.let { name to tokens.partner(it) }
     }
 
     /** Whether the declaration has no body: it ends at `}` or `=`, or another declaration starts on the next line. */

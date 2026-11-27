@@ -5,6 +5,9 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.firstAfter
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
@@ -34,17 +37,21 @@ class Junit5TestReturnsValue : Detector {
         tokens: Tokens,
         function: Int
     ): Boolean {
-        val open = (function + 1 until tokens.size).firstOrNull { tokens.isSymbol(it, "(") }
-        val close = open?.let { tokens.partner(it) } ?: -1
-        var last = close
-        if (close >= 0 && tokens.isSymbol(close + 1, ":")) {
-            last = close + 1
-            while (last + 1 < tokens.size && !tokens.isSymbol(last + 1, "=") && !tokens.isSymbol(last + 1, "{")) last++
+        val parameters =
+            tokens.firstAfter(function) { tokens.isSymbol(it, "(") }?.let { tokens.pair(it) } ?: return false
+        val close = parameters.last
+        val end =
+            if (tokens.isSymbol(close + 1, ":")) {
+                tokens.firstAfter(close + 1) { tokens.isSymbol(it, "=") || tokens.isSymbol(it, "{") } ?: tokens.size
+            } else {
+                close + 1
+            }
+        val type = (close + 2) until end
+        return if (type.isEmpty()) {
+            tokens.isSymbol(end, "=") && !unitBody(tokens, end + 1)
+        } else {
+            Expressions.simpleType(tokens.render(type).replace(" ", "")) != "Unit"
         }
-        val declared = last > close + 1
-        val type = if (declared) tokens.render((close + 2)..last).replace(" ", "") else "Unit"
-        val expression = tokens.isSymbol(last + 1, "=") && !unitBody(tokens, last + 2)
-        return close >= 0 && if (declared) Expressions.simpleType(type) != "Unit" else expression
     }
 
     private fun unitBody(
@@ -99,9 +106,8 @@ class Junit5CatchesAssertionError : Detector {
         return tokens.indices
             .filter { tokens.isWord(it, "catch") && tokens.isSymbol(it + 1, "(") }
             .filter { catch ->
-                val close = tokens.partner(catch + 1)
-                val colon = (catch + 2 until close).firstOrNull { tokens.isSymbol(it, ":") }
-                val type = colon?.let { (it + 1) until close }
+                val inside = tokens.inside(catch + 1)
+                val type = inside.firstOrNull { tokens.isSymbol(it, ":") }?.let { (it + 1)..inside.last }
                 type != null &&
                     Expressions.simpleType(file.imports.resolve(tokens.render(type).replace(" ", ""))) in CAUGHT
             }.map { Hit(tokens.line(it), MESSAGE) }
@@ -165,7 +171,7 @@ class Junit5TrivialAssertion :
         val arguments = call.arguments
         return when (call.simpleName) {
             "assertTrue", "assertFalse" -> {
-                val condition = call.link.lambda?.let { inside(tokens, it) } ?: arguments.firstOrNull()
+                val condition = call.link.lambda?.let { tokens.inside(it) } ?: arguments.firstOrNull()
                 condition != null && Expressions.trivial(tokens, condition)
             }
 
@@ -179,11 +185,5 @@ class Junit5TrivialAssertion :
         }
     }
 }
-
-/** The tokens inside the braces of a lambda at [open]. */
-internal fun inside(
-    tokens: Tokens,
-    open: Int
-): IntRange = (open + 1) until tokens.partner(open)
 
 internal fun Token.isString(): Boolean = kind == Token.Kind.STRING
