@@ -29,7 +29,7 @@ cores, Apple M4 Max), with other builds running.
 | N9 | | 1 | | 3 | | 0 | 0 |
 | F6 | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
 | I2 (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
-| I1 (baseline) | 6 | 196 | 406 | 463 | 23 | not classified | see below |
+| I1 (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
 
 I1 and I2 are heuristic and run against a baseline: a repository records the current count per file once, and a new
 occurrence fails. I2 in campus has 43 hits in Kotlin and 11 in TypeScript. A check that a call did not happen, such as
@@ -37,8 +37,9 @@ occurrence fails. I2 in campus has 43 hits in Kotlin and 11 in TypeScript. A che
 I2 hits. The four I1 hits of the first measurement in coffee-kitty are the incidental messages of finding I-1 of its
 review, and the two new ones are expected messages of a check that an assertion lists over several lines. The reviews
 counted 94 such assertions in mattermost-plugins with at least two words, and 201 test lines in pi-mail with at least
-five words, against 406 and 463 here with at least three words on both sides. In mattermost-plugins, most hits are
-`if !strings.Contains(got, "...")`, which the first version took for a check of absence.
+five words, against 406 and 470 here with at least three words on both sides. In mattermost-plugins, most hits are
+`if !strings.Contains(got, "...")`, which the first version took for a check of absence. In pi-mail, 7 of the hits
+come from the lexer of `fix-checkers`, which splits a template string of the production code at its interpolations.
 
 The other deterministic rules (N1 to N6, N8, T3, T3c, T11, and I1c) gave no hit in the five repositories.
 
