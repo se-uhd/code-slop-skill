@@ -13,12 +13,20 @@ dependencies {
 
     testImplementation(libs.plantuml.mit)
     testImplementation(libs.alloy.core)
+    testImplementation(libs.kotlin.compiler.embeddable)
+    testImplementation(libs.kotlin.reflect)
     testRuntimeOnly(libs.slf4j.nop)
 }
 
+val guide = rootProject.file("docs/models/jvm.md")
+
 tasks.test {
-    jvmArgs("-Djava.awt.headless=true")
+    // External: https://openjdk.org/jeps/498 JDK 25 warns when the Kotlin compiler of GuideTest calls
+    // sun.misc.Unsafe, and a forked test JVM does not inherit the flags of the Gradle daemon.
+    jvmArgs("-Djava.awt.headless=true", "--sun-misc-unsafe-memory-access=allow", "--enable-native-access=ALL-UNNAMED")
     inputs.file(rootProject.file("mise.toml"))
+    inputs.file(guide)
+    systemProperty("guide", guide.absolutePath)
 }
 
 tasks.jar {
