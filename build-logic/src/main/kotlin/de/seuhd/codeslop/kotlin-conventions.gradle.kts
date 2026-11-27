@@ -77,3 +77,42 @@ dependencies {
     "testImplementation"(libs.findLibrary("assertj-core").get())
     "testRuntimeOnly"(libs.findLibrary("junit-platform-launcher").get())
 }
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.named("test"))
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+}
+
+// ADR-007 the coverage gate with the minimums of gradle.properties
+val coverageGate =
+    tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+        dependsOn(tasks.named("test"))
+        val lines =
+            providers
+                .gradleProperty("coverageLines")
+                .orElse("0.90")
+                .get()
+                .toBigDecimal()
+        val branches =
+            providers
+                .gradleProperty("coverageBranches")
+                .orElse("0.65")
+                .get()
+                .toBigDecimal()
+        violationRules {
+            rule {
+                limit {
+                    counter = "LINE"
+                    minimum = lines
+                }
+                limit {
+                    counter = "BRANCH"
+                    minimum = branches
+                }
+            }
+        }
+    }
+tasks.named("check") { dependsOn(coverageGate) }

@@ -51,5 +51,27 @@ val detektBuildLogic =
         buildUponDefaultConfig.set(true)
     }
 
+// ADR-007 the copy-paste detector of PMD over the production code, with the limit that ADR 007 measured
+val cpdClasspath = configurations.create("cpd") { isCanBeConsumed = false }
+dependencies {
+    cpdClasspath(libs.findLibrary("pmd-cli").get())
+    cpdClasspath(libs.findLibrary("pmd-kotlin").get())
+}
+val cpdTokens = providers.gradleProperty("cpdTokens").orElse("45")
+val cpd =
+    tasks.register<JavaExec>("cpd") {
+        group = "verification"
+        description = "Fails when the production code contains a duplicate of at least cpdTokens tokens (PMD CPD)."
+        classpath = cpdClasspath
+        mainClass.set("net.sourceforge.pmd.cli.PmdCli")
+        val sources =
+            listOf("cli", "models").map { repository.dir("$it/src/main/kotlin").asFile }.filter { it.isDirectory }
+        args(
+            listOf("cpd", "--language", "kotlin", "--minimum-tokens", cpdTokens.get()) +
+                sources.flatMap { listOf("--dir", it.path) }
+        )
+    }
+
 tasks.named("check") {
+    dependsOn(detektBuildLogic, cpd)
 }

@@ -17,11 +17,12 @@ class ScanContext(
     val root: Path,
     val config: Config,
     val testFiles: TestFiles,
-    private val profiles: List<Profile>
+    private val profiles: List<Profile>,
+    files: List<String>? = null
 ) {
-    /** The files that Git tracks or that are new and not ignored, relative to the root. */
+    /** The files that Git tracks or that are new and not ignored, relative to the root, unless a caller names them. */
     val repositoryFiles: List<String> by lazy {
-        Git
+        files ?: Git
             .run(root, "ls-files", "--cached", "--others", "--exclude-standard")
             ?.lines()
             ?.filter { it.isNotBlank() }
