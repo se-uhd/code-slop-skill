@@ -61,6 +61,7 @@ The limits file has `lineLength` and a list `files` of entries with `path` or `g
 | `versionText` | `false` | whether a version may hold text before its first section |
 | `maxBulletSentences` | none | the sentences of a bullet, as pi-mail counted them |
 | `sentencesAfter` | none | the release after which `maxBulletSentences` applies |
+| `sentencesInFirstLine` | `false` | whether `maxBulletSentences` counts the first line of a bullet only, as the textcheck of mattermost-plugins did |
 
 `adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
 that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and

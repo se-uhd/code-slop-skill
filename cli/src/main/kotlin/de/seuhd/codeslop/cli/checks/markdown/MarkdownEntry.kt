@@ -45,6 +45,7 @@ data class MarkdownEntry(
  * @property versionText whether a version may hold text before its first section
  * @property maxBulletSentences the most sentences of a bullet, or null for no limit
  * @property sentencesAfter the release after which [maxBulletSentences] applies, or null for every version
+ * @property sentencesInFirstLine whether [maxBulletSentences] counts the first line of a bullet only, as textcheck did
  */
 data class ChangelogSettings(
     val maxBulletLines: Int,
@@ -56,7 +57,8 @@ data class ChangelogSettings(
     val recordDate: String? = null,
     val versionText: Boolean = false,
     val maxBulletSentences: Int? = null,
-    val sentencesAfter: String? = null
+    val sentencesAfter: String? = null,
+    val sentencesInFirstLine: Boolean = false
 ) {
     companion object {
         /** The sections of Keep a Changelog 1.1.0 in their order. */

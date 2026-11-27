@@ -190,7 +190,8 @@ class MarkdownLimits(
                         recordDate = text(value["recordDate"]),
                         versionText = value["versionText"] == true,
                         maxBulletSentences = value["maxBulletSentences"] as Int?,
-                        sentencesAfter = text(value["sentencesAfter"])
+                        sentencesAfter = text(value["sentencesAfter"]),
+                        sentencesInFirstLine = value["sentencesInFirstLine"] == true
                     )
                 }
 
