@@ -329,6 +329,19 @@ class DispatcherTest {
     }
 
     @Test
+    fun `checks the comments of an edited file only in a language that the configuration names`() {
+        val script = "scripts/a.sh"
+        repository.write(script, "#!/bin/sh\ntrue\n# A narrative comment.\ntrue\n")
+
+        val unnamed = dispatcher.handle(Events.edit("claude", repository.root, script))
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        val named = dispatcher.handle(Events.edit("claude", repository.root, script))
+
+        assertThat(unnamed).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(named.stderr).contains("$script:3:").contains("(CM1)")
+    }
+
+    @Test
     fun `names the Git hooks that the clone has not enabled after a commit`() {
         repository.write(".githooks/commit-msg", "#!/bin/sh\n")
         repository.commit()

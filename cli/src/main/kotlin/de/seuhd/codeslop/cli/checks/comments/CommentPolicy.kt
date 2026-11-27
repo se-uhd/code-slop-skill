@@ -5,6 +5,8 @@ import de.seuhd.codeslop.cli.config.Config
 /**
  * The settings of the comment rules from the table `[comments]` of `code-slop.toml`.
  *
+ * @property languages the languages to check, which a repository names, or null when it names none
+ *
  * @property pointers the kinds of pointer that CM1 accepts: `adr`, `adr-draft`, `doc`, and `external`
  * @property onePointerLine whether a pointer other than an external constraint has one line (`pointer-lines = "one"`),
  *   or whether CM2 limits every pointer to [maxPointerLines]
@@ -13,7 +15,7 @@ import de.seuhd.codeslop.cli.config.Config
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  */
 data class CommentPolicy(
-    val languages: List<String>,
+    val languages: List<String>?,
     val exclude: List<String>,
     val adrDirectory: String,
     val pointers: Set<String>,
@@ -25,13 +27,10 @@ data class CommentPolicy(
     val countBlankDocLines: Boolean
 ) {
     companion object {
-        /** The languages that the detekt rules of code-slop do not cover, which `check-comments` covers by default. */
-        val DEFAULT_LANGUAGES = listOf("go", "typescript", "swift", "shell", "lua", "python", "applescript")
-
         fun from(config: Config): CommentPolicy {
             val maxDocLines = config.int("max-doc-lines") ?: DEFAULT_DOC_LINES
             return CommentPolicy(
-                languages = config.strings("languages") ?: DEFAULT_LANGUAGES,
+                languages = config.strings("languages"),
                 exclude = config.strings("exclude").orEmpty(),
                 adrDirectory = (config.string("adr-directory") ?: "doc/adr").trimEnd('/'),
                 pointers = (config.strings("pointers") ?: listOf("adr", "external")).toSet(),

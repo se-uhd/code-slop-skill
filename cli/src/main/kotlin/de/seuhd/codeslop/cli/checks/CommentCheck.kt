@@ -24,13 +24,20 @@ import kotlin.io.path.readText
 /**
  * Checks the comments of each code file in a language of `[comments] languages` against the rules CM1 to CM3, with the
  * comment conventions of the profile `profiles/<language>/comments`. Without files, it checks every file that Git
- * tracks or would track.
+ * tracks or would track. A repository that names no languages has nothing to check.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
 
     override fun check(request: CheckRequest): CheckResult {
         val policy = CommentPolicy.from(request.config.table("comments"))
+        return if (policy.languages == null) CheckResult(notes = listOf(NO_LANGUAGES)) else check(request, policy)
+    }
+
+    private fun check(
+        request: CheckRequest,
+        policy: CommentPolicy
+    ): CheckResult {
         val rules =
             try {
                 CommentRules(request.root, policy)
@@ -78,7 +85,7 @@ class CommentCheck : Check {
                 path.substringAfterLast('/').contains('.') -> null
                 else -> shebang(file.toFile().useLines { it.firstOrNull() }.orEmpty())
             }
-        return language?.takeIf { it.id in policy.languages }
+        return language?.takeIf { it.id in policy.languages.orEmpty() }
     }
 
     private fun shebang(line: String): LanguageAdapter? =
@@ -102,6 +109,8 @@ class CommentCheck : Check {
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
     private companion object {
+        const val NO_LANGUAGES =
+            "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages."
         val PYTHON = Regex("""\bpython""")
         val SHELL = Regex("""\b(sh|bash|zsh)\b""")
     }

@@ -16,18 +16,24 @@ class CommentCheckTest {
     @TempDir
     private lateinit var dir: Path
 
-    private fun check(
+    private fun result(
         files: Map<String, String>,
         toml: String
-    ): List<String> {
+    ): CheckResult {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("docs/adr/001-a-decision.md", "# A decision\n\n## Context\n")
         repository.write("doc/adr/001-a-decision.md", "# A decision\n")
         files.forEach { (path, text) -> repository.write(path, text) }
-        val result =
-            CommentCheck().check(
-                CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
-            )
+        return CommentCheck().check(
+            CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
+        )
+    }
+
+    private fun check(
+        files: Map<String, String>,
+        toml: String
+    ): List<String> {
+        val result = result(files, toml)
         return result.violations.map {
             "${it.path}:${it.line} ${it.message.substringAfterLast(
                 '('
@@ -145,6 +151,14 @@ class CommentCheckTest {
 
         assertThat(check(mapOf("bin/a.sh" to script), "[comments]\nlanguages = [\"shell\"]\n"))
             .containsExactly("bin/a.sh:3 CM1")
+    }
+
+    @Test
+    fun `without the languages in its configuration, a repository has no comment to check and the check says so`() {
+        val result = result(mapOf("bin/a.sh" to "# A narrative comment.\ntrue\n"), "[markdown]\n")
+
+        assertThat(result.violations).isEmpty()
+        assertThat(result.notes.single()).contains("[comments] languages")
     }
 
     @Test

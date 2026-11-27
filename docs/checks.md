@@ -60,7 +60,7 @@ the task `ruleIndexCheck` of Coffee Kitty.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `languages` | every language with a comment profile except Kotlin | the languages to check |
+| `languages` | none | the languages to check; without them, `check-comments` checks nothing and says so |
 | `exclude` | none | globs of files to leave out |
 | `adr-directory` | `doc/adr` | the folder of the decision records that a pointer names |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |

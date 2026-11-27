@@ -63,5 +63,6 @@ internal fun Check.runSafely(
     runCatching { check(CheckRequest(root, config, target, fix)) }
         .getOrElse { CheckResult(failures = listOf("$name failed: $it")) }
 
-/** Whether `[hook] <key>` of [this] configuration is not false. */
-internal fun Config.hookEnabled(key: String): Boolean = bool("hook.$key") != false
+/** Whether `[hook] <key>` of [this] configuration is not false; the comment check needs `[comments] languages` too. */
+internal fun Config.hookEnabled(key: String): Boolean =
+    bool("hook.$key") != false && (key != "comments" || strings("comments.languages") != null)
