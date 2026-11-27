@@ -144,7 +144,7 @@ class Cli(
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               writing [--kinds <kinds>] [--range <range>] [<file>...] report the writing rules of a repository
-                [--max-count <n>] [--candidates]
+                [--max-count <n>] [--candidates] [--as <kind>]
               glossary [--check] [--glossary <file>] [--exclude <globs>] list the terms of a repository, or check them
                 [--min-uses <n>]
               tropes                                                   fetch the trope catalog of tropes.fyi
@@ -256,7 +256,7 @@ private object Commands {
         val options =
             Options.parse(
                 args,
-                valued = setOf("--root", "--config", "--kinds", "--range", "--max-count"),
+                valued = setOf("--root", "--config", "--kinds", "--range", "--max-count", "--as"),
                 known = setOf("--candidates")
             )
         val root = terminal.root(options)
@@ -264,9 +264,8 @@ private object Commands {
             options
                 .value("--kinds")
                 ?.split(',')
-                ?.map { key ->
-                    TextKind.of(key.trim()) ?: throw UsageException("--kinds names $key, which is no kind of text")
-                }?.toSet() ?: TextKind.entries.toSet()
+                ?.map { kind("--kinds", it.trim()) }
+                ?.toSet() ?: TextKind.entries.toSet()
         val report = WritingReport(root, terminal.config(options, root))
         val paths =
             options.positional.map { path ->
@@ -278,11 +277,23 @@ private object Commands {
                 it.toIntOrNull()
                     ?: throw UsageException("--max-count is a number")
             }
-        report.findings(kinds, paths, options.value("--range"), maxCount, options.flag("--candidates")).forEach {
+        val kind = options.value("--as")?.let { kind("--as", it) }
+        val findings =
+            if (kind == null) {
+                report.findings(kinds, paths, options.value("--range"), maxCount, options.flag("--candidates"))
+            } else {
+                report.texts(kind, paths, options.flag("--candidates"))
+            }
+        findings.forEach {
             terminal.out.println(if (report.candidate(it)) "$it [candidate]" else it.toString())
         }
         return CheckResult.EXIT_CLEAN
     }
+
+    private fun kind(
+        option: String,
+        key: String
+    ): TextKind = TextKind.of(key) ?: throw UsageException("$option names $key, which is no kind of text")
 
     fun glossary(
         terminal: Terminal,

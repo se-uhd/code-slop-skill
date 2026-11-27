@@ -41,8 +41,8 @@ text, with the examples of `rules/writing.toml` as the guide.
 - `--diff [<base>]`: only the lines that differ from `<base>` (default `HEAD`), the untracked files of
   `git -c core.quotePath=false ls-files --others --exclude-standard`, and the commits of `<base>..HEAD`.
 - `--commits=<range>`: the commit messages of a revision range, such as `origin/main..HEAD`.
-- `--pr=<file>`: the description of a pull request, saved as a file.
-- `--kinds=<kinds>`: only these kinds of text, from `comment`, `message`, `commit`, `pr`, and `doc`.
+- `--pr=<file>`: the description of a pull request, saved as a file, which `writing --as post <file>` checks.
+- `--kinds=<kinds>`: only these kinds of text, from `comment`, `message`, `commit`, `post`, and `doc`.
 - Paths: only these files or folders.
 - `--tropes=<path>` (repeatable) replaces the download of the trope catalog with one or more files of the user. Paths
   can be absolute or relative to the working directory. Each file is read as it is, and the contents are concatenated

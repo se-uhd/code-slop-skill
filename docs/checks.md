@@ -131,6 +131,11 @@ table, nothing of it fails.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
+
+The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
+check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
+`candidate-reason` says why. `code-slop writing --as <kind> <file>...` reads files as texts of a kind, such as the
+description of a pull request as a post.
 | `exclude` | none | globs of files that keep their wording, such as copies of third-party text |
 | `max-sentence-words` | 35 | the words of a sentence of W3 |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |

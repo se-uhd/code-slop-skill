@@ -36,6 +36,12 @@ class WritingReport(
     private val exclude = (table.strings("exclude").orEmpty() + WritingChecks.FIXTURES).map(::Glob)
     private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
     private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
+    private val writing by lazy {
+        Writing(
+            WritingRule.of(catalog),
+            WritingContext(AvoidedWords.forRepository(config, root), table.int("max-sentence-words"))
+        )
+    }
 
     /**
      * The findings in [kinds] of text, in the files of [paths] or of the whole repository, and in the commits of
@@ -48,12 +54,7 @@ class WritingReport(
         maxCount: Int?,
         candidates: Boolean
     ): List<WritingFinding> {
-        val detections = setOfNotNull(Detection.DETERMINISTIC, Detection.HEURISTIC.takeIf { candidates })
-        val writing =
-            Writing(
-                WritingRule.of(catalog),
-                WritingContext(AvoidedWords.forRepository(config, root), table.int("max-sentence-words"))
-            )
+        val detections = detections(candidates)
         val files =
             paths
                 .ifEmpty {
@@ -77,8 +78,34 @@ class WritingReport(
         return ofFiles + ofCommits
     }
 
-    /** Whether the rule of [finding] is heuristic, so that the finding is a candidate. */
-    fun candidate(finding: WritingFinding): Boolean = catalog[finding.rule]?.detection == Detection.HEURISTIC
+    /**
+     * The findings in the files of [paths], read as texts of [kind], such as the description of a pull request as a
+     * post. The report reads a file as a commit message for the kind `commit` and as Markdown for any other kind. With
+     * [candidates], the heuristic rules count too.
+     */
+    fun texts(
+        kind: TextKind,
+        paths: List<String>,
+        candidates: Boolean
+    ): List<WritingFinding> {
+        val detections = detections(candidates)
+        return paths.flatMap { path ->
+            val text = root.resolve(path).readText()
+            val passages =
+                if (kind == TextKind.COMMIT) {
+                    Sources.commit(path, text)
+                } else {
+                    Sources.markdown(path, MarkdownLines.split(text)).map { it.copy(kind = kind) }
+                }
+            writing.findings(passages, detections)
+        }
+    }
+
+    private fun detections(candidates: Boolean) =
+        setOfNotNull(Detection.DETERMINISTIC, Detection.HEURISTIC.takeIf { candidates })
+
+    /** Whether a review judges [finding], as a finding of a heuristic rule or of a candidate kind of its rule. */
+    fun candidate(finding: WritingFinding): Boolean = finding.candidate
 
     private fun passages(
         path: String,

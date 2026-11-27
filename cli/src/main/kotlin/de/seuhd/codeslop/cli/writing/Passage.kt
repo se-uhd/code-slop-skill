@@ -1,6 +1,10 @@
 package de.seuhd.codeslop.cli.writing
 
-/** A kind of text of a repository, as the field `kinds` of a rule of `rules/writing.toml` names it. */
+/**
+ * A kind of text, as the field `kinds` of a rule of `rules/writing.toml` names it. The files and the commits of a
+ * repository hold some kinds. The others are the texts of a session: what an agent posts, such as a pull request, what
+ * it hands to a subagent or gets back from one, and what it replies.
+ */
 enum class TextKind(
     val key: String
 ) {
@@ -8,7 +12,13 @@ enum class TextKind(
     COMMIT("commit"),
     DOC("doc"),
     MESSAGE("message"),
-    PR("pr");
+    POST("post"),
+    BRIEF("brief"),
+    REPORT("report"),
+    REPLY("reply");
+
+    /** Whether the text is Markdown outside the files of a repository, whose examples are those of [DOC]. */
+    val session: Boolean get() = this == POST || this == BRIEF || this == REPORT || this == REPLY
 
     companion object {
         fun of(key: String): TextKind? = entries.firstOrNull { it.key == key }
@@ -58,7 +68,9 @@ data class WritingFinding(
     val rule: String,
     val path: String,
     val line: Int,
-    val message: String
+    val message: String,
+    /** Whether a review judges the finding: a finding of a heuristic rule, or of a candidate kind of its rule. */
+    val candidate: Boolean = false
 ) {
     override fun toString(): String = "$path:$line: $message"
 }

@@ -48,6 +48,12 @@ class WritingCliTest {
             out.toString().lines().filter { it.isNotBlank() }
         ).singleElement().matches { it.endsWith("[candidate]") }
         assertThat(run("writing", "--kinds", "prose", dir = repository.root)).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(
+            run("writing", "--as", "prose", "README.md", dir = repository.root)
+        ).isEqualTo(CheckResult.EXIT_FAILURE)
+        out.reset()
+        assertThat(run("writing", "--as", "post", "--candidates", "README.md", dir = repository.root)).isEqualTo(0)
+        assertThat(out.toString()).contains("(W31:")
         assertThat(run("writing", "--max-count", "many", dir = repository.root)).isEqualTo(CheckResult.EXIT_FAILURE)
     }
 

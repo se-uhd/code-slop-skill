@@ -142,12 +142,12 @@ deterministic rules without a column have no hit in any repository.
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | code-slop | False positives |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| W3 sentence of more than 35 words | 11 | 286 | 218 | 35 | 11 | 0 (59 rewritten) | 0 in a sample of 30 |
+| W3 sentence of more than 35 words | 11 | 286 | 218 | 35 | 12 | 0 (59 rewritten) | 0 in a sample of 30 |
 | W4 avoided words in commits and messages | 0 | 0 | 0 | 0 | 0 | 29 commits | 0 |
 | W7 magic adverb | 0 | 0 | 0 | 0 | 1 commit | 0 | 0 |
 | W9 advertising | 0 | 0 | 0 | 2 copy | 0 | 0 | 0 |
 | W10 heading as a question clause | 1 | 8 | 2 | 2 | 0 | 0 (3 rewritten) | 0 |
-| W11 heading in title case | 4 | 8 | 0 | 0 | 0 | 0 | 0 |
+| W11 heading in title case | 0 | 8 | 0 | 0 | 0 | 0 | 0 |
 | W14 ornate noun | 0 | 0 | 0 | 1 copy | 0 | 0 | 0 |
 | W17 `serves as` | 0 | 1 | 0 | 1 copy | 1 | 0 | 0 |
 | W18 inflated verb | 0 | 0 | 0 | 1 copy | 0 | 0 (1 rewritten) | 0 |
@@ -170,8 +170,9 @@ The heuristic rules gave these candidates, which only the review skills judge:
 | W34 counting | 0 | 7 | 6 | 5 | 1 | 4 |
 | W35 vague authority | 0 | 1 | 0 | 0 | 0 | 0 |
 | W38 ordinal openings | 0 | 0 | 0 | 1 | 0 | 0 |
-| W40 same openings | 22 | 18 | 26 | 7 | 0 | 27 |
+| W40 same openings | 22 | 18 | 26 | 9 | 0 | 27 |
 | W41 bold first words | 0 | 45 | 5 | 10 | 1 | 4 |
+| W43 false ranges | 0 | 0 | 0 | 0 | 2 | 0 |
 | W45 hyphen as a dash | 0 | 0 | 0 | 2 | 0 | 0 |
 
 ### Tuning of the writing rules
@@ -192,7 +193,9 @@ class:
   title of a document stay now.
 - W11 took the ID of a requirement of coffee-kitty, as in `FR-10 Raise Kitty Balance`, for the first word, and a
   product name for title case. It now skips the IDs, counts a word as a proper noun when any Markdown file of the
-  repository writes it with a capital in the middle of a sentence, and needs every other word in capitals.
+  repository writes it with a capital in the middle of a sentence, and needs every other word in capitals. A part in
+  parentheses, as in `Spelling (American vs. British)`, and the title of a document, such as `AI Slop Review` or the
+  name of a requirement of coffee-kitty, keep their capitals.
 - W17 found `can serve as` of pi-mail, which replaces no copula. It takes `serves as` and `stands as` only.
 - W18 leaves out `harness`, because a test harness is an established term, and the bare `leverage`, which is also a
   noun. W22 leaves out `gate`, `drift`, and `lands`, which have literal senses in the consumers, and a repository adds
@@ -216,3 +219,31 @@ first run had three more in campus: `event store` matched the verb in `an event 
 matches without a plural suffix. `system` of campus, which the glossary avoids only in lowercase, no longer counts as
 the term `SYSTEM`. The candidates are many, so the check lists the five most used phrases per term and the hundred
 most used compounds without an entry.
+
+### Texts of a session
+
+The hooks of the branch `text-hooks` check the texts of a session too, which the catalog names as the kinds `post`,
+`brief`, `report`, and `reply`. `code-slop writing --as <kind> --candidates` read the texts that the measurement of
+that branch collected, with the configuration of this repository: 196 descriptions of pull requests of coffee-kitty
+and campus as posts, 198 briefs, 595 replies, and 32 Markdown files that a session wrote as documents.
+
+| Rule | Posts | Briefs | Replies | Written files | False positives |
+| --- | --- | --- | --- | --- | --- |
+| W1 typed characters | 24 | 10 | 20 | 4 | 0; the arrows of a statechart that a text talks about are justified |
+| W6 announcement | 10 | | | | 0 after the tuning below |
+| W10 heading as a question clause | 7 | 2 | 6 | 2 | 0 |
+| W12 `lives in` | 0 | 1 | 1 | 0 | 0 |
+| W17 `serves as` | 0 | 0 | 2 | 0 | 0 |
+| W4 avoided words, candidates | 37 | 89 | 74 | | names of branches and checks of other projects |
+
+The first run of that branch found false positives of three rules, which this branch now handles:
+
+- W6 matched `This PR replaces #162`, `This PR supersedes`, and `This PR is its own test`. It now leaves out a
+  sentence that relates the change to another one and the forms of to be and to have, and its ten remaining hits in
+  posts all announce the change, as in `This PR moves`.
+- W4 matched the rows of tables that list the avoided words, and the noun in `the surface that students see`. A table
+  whose first header is Avoid quotes its words now, and the configuration of this repository avoids only the verb
+  forms of surface. W4 gives candidates in posts, briefs, reports, and replies, because these texts name branches and
+  checks of other projects, such as the branch `gates`, which keep their names (`candidate-kinds` of the rule).
+- W11 matched `Spelling (American vs. British)`. A part in parentheses no longer counts, and W11 gives candidates in
+  the texts of a session, which have no Markdown files around them that show the proper nouns.

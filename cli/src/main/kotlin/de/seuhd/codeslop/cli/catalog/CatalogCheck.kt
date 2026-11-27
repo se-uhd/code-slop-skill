@@ -128,8 +128,9 @@ class CatalogCheck(
         }
 
     /**
-     * Each rule of the writing catalog names known kinds of text and has a bad and a good example for each of them. A
-     * rule other than a judgment rule names a detector of the registry, and each detector serves a rule.
+     * Each rule of the writing catalog names known kinds of text and has a bad and a good example for each of them. An
+     * example of a post or of a document serves the texts of a session too. A rule other than a judgment rule names a
+     * detector of the registry, and each detector serves a rule.
      */
     private fun writing(): List<Violation> {
         val rules = WritingRule.of(catalog)
@@ -151,7 +152,10 @@ class CatalogCheck(
             val examples =
                 rule.kinds
                     .filter { kind ->
-                        rule.examples.none { it.kind == kind.key && it.bad != null && it.good != null }
+                        rule.examples.none {
+                            it.kind in WritingRule.exampleKinds(kind) && it.bad != null &&
+                                it.good != null
+                        }
                     }.map { Violation(path, null, "${rule.id}: has no bad and good example of the kind ${it.key}") }
             listOfNotNull(detector) + kinds + examples
         } +

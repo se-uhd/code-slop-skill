@@ -15,7 +15,7 @@ title = "The text uses the typed characters for dashes, arrows, and quotes"
 trope = "Em-dash addiction (consistent); Unicode decoration (fading)"
 detection = "deterministic"
 detector = "characters"
-kinds = ["comment", "commit", "doc", "message"]
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown", "check-commit", "check-messages"]
 principle = """
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
@@ -95,16 +95,22 @@ examples = [
 
 [[rule]]
 id = "W4"
-title = "A commit message or a message uses none of the words that the repository avoids"
+title = "A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids"
 trope = "Synonym cycling (new); Forced figurative language (new)"
 detection = "deterministic"
 detector = "vocabulary"
-kinds = ["commit", "message"]
+kinds = ["commit", "message", "post", "brief", "report", "reply"]
+candidate-kinds = ["post", "brief", "report", "reply"]
+candidate-reason = """
+An agent names branches, checks, and repositories of other projects in a post, a brief, or a reply, such as the \
+branch `gates`, and these names keep their spelling, so a review judges each use. In commit messages and messages, the \
+measurement found no false positive.\
+"""
 checked-by = ["check-commit", "check-messages"]
 principle = """
-A commit message and a message of a program use none of the words that the repository lists in \
-`[vocabulary] avoid` or in the table of vocabulary to avoid of its glossary. CM13 is the same rule for comments and \
-MD9 for Markdown files.\
+A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies use none of \
+the words that the repository lists in `[vocabulary] avoid` or in the table of vocabulary to avoid of its glossary. \
+CM13 is the same rule for comments and MD9 for Markdown files.\
 """
 rationale = """
 A glossary that names one term for a concept does not stop the next commit message or error message from naming it \
@@ -116,6 +122,7 @@ references = ["ai-slop-skill, rules-general.md (G.one-term)", "tropes.fyi, Synon
 examples = [
   { kind = "commit", bad = "fix(scanner): keep the escape hatch\n\n- Keep the escape hatch of T3", good = "fix(scanner): keep the exemption\n\n- Keep the exemption of T3" },
   { kind = "message", bad = "The escape hatch needs a reason", good = "The exemption needs a reason" },
+  { kind = "post", bad = "Keeps the escape hatch of T3.", good = "Keeps the exemption of T3." },
 ]
 
 [[rule]]
@@ -146,15 +153,16 @@ examples = [
 
 [[rule]]
 id = "W6"
-title = "A commit message or a pull request does not announce itself"
+title = "A commit message or a post does not announce itself"
 trope = "Preamble (new)"
 detection = "deterministic"
 detector = "patterns"
-kinds = ["commit", "pr"]
+kinds = ["commit", "post"]
 checked-by = ["check-commit"]
 principle = """
 A commit message or the description of a pull request states the change. It does not open a sentence with \
-`This commit adds` or `This PR introduces`, which names the text instead of the change.\
+`This commit adds` or `This PR introduces`, which names the text instead of the change. A sentence that relates the \
+change to another one, as in `This PR replaces #162`, states a fact and stays.\
 """
 rationale = """
 Every commit adds or changes something, so the announcement carries no information, and the reader of a log of \
@@ -164,10 +172,10 @@ fix = "Start with the verb of the change: Add, Fix, or Remove, followed by what 
 exemption = "None."
 references = ["tropes.fyi, Preamble"]
 scope = "sentence-start"
-patterns = ['(?i)^This (?:commit|PR|pull request|change|changeset|MR|merge request|patch) (?:\w+s|is|will)\b']
+patterns = ['(?i)^This (?:commit|PR|pull request|change|changeset|MR|merge request|patch) (?!(?:replaces|supersedes|reverts|is|was|has)\b)\w+s\b(?! #\d)']
 examples = [
   { kind = "commit", bad = "feat(cli): add the glossary\n\n- This commit adds the subcommand glossary", good = "feat(cli): add the glossary\n\n- Add the subcommand glossary" },
-  { kind = "pr", bad = "This PR introduces the glossary command.", good = "Adds the glossary command, which lists the terms of a repository." },
+  { kind = "post", bad = "This PR introduces the glossary command.", good = "Adds the glossary command, which lists the terms of a repository." },
 ]
 
 [[rule]]
@@ -176,7 +184,7 @@ title = "The text uses no magic adverb"
 trope = "\"Quietly\" and other magic adverbs (consistent)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc", "message"]
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text states what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or \
@@ -203,7 +211,7 @@ title = "The text does not appeal to what everyone knows"
 trope = "Appeal to familiarity (new)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc"]
+kinds = ["comment", "commit", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
 The text states a claim and its source instead of an appeal to common knowledge, such as `famously`, \
@@ -229,7 +237,7 @@ title = "The text does not advertise"
 trope = "Promotional language (new)"
 detection = "deterministic"
 detector = "words"
-kinds = ["doc", "message", "pr"]
+kinds = ["doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown", "check-messages"]
 principle = """
 A document, a message, or a pull request describes what the code does instead of praising it with words such as \
@@ -246,7 +254,7 @@ words = { "blazing fast" = "a measurement", "blazing-fast" = "a measurement", "l
 examples = [
   { kind = "doc", bad = "A blazing fast scanner for test smells.", good = "A scanner for test smells that checks 1,000 test files in two seconds." },
   { kind = "message", bad = "Seamless setup finished", good = "The setup finished" },
-  { kind = "pr", bad = "Adds a production-ready cache.", good = "Adds a cache with a limit of 1,000 entries and a test for the eviction." },
+  { kind = "post", bad = "Adds a production-ready cache.", good = "Adds a cache with a limit of 1,000 entries and a test for the eviction." },
 ]
 
 [[rule]]
@@ -255,7 +263,7 @@ title = "A heading names its topic instead of asking a question"
 trope = "\"Where / What / Why\" headers (new)"
 detection = "deterministic"
 detector = "patterns"
-kinds = ["doc"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
 A heading of a Markdown file names its topic with a noun phrase. It does not open with Where, What, Why, or How \
@@ -284,7 +292,12 @@ title = "A heading is in sentence case"
 trope = "Title case headings (consistent)"
 detection = "deterministic"
 detector = "title-case"
-kinds = ["doc"]
+kinds = ["doc", "post", "brief", "report", "reply"]
+candidate-kinds = ["post", "brief", "report", "reply"]
+candidate-reason = """
+A text outside the files of a repository has no Markdown files around it that show which words are proper nouns, so \
+a review judges its headings.\
+"""
 checked-by = ["check-markdown"]
 principle = """
 A heading capitalizes its first word and the proper nouns, and writes every other word in lowercase, as the running \
@@ -298,7 +311,8 @@ fix = "Write the heading in sentence case, and keep the capitals of the proper n
 exemption = """
 A word that a Markdown file of the repository writes with a capital in the middle of a sentence counts as a proper \
 noun, such as the name of a product, and a heading with a word in lowercase besides the short ones is in sentence \
-case.\
+case. A part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count, and \
+the title of a document, which often is the name of a product or a requirement, keeps its capitals.\
 """
 references = ["tropes.fyi, Title case headings"]
 examples = [
@@ -311,7 +325,7 @@ title = "The text says where a thing is without saying that it lives there"
 trope = "\"Where it actually lives\" (new)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "doc"]
+kinds = ["comment", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
 The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it \
@@ -336,7 +350,7 @@ title = "The text uses no suspense transition"
 trope = "\"Here's the kicker\" (consistent)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc", "pr"]
+kinds = ["comment", "commit", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
 The text states its point without a transition that promises a revelation, such as `here's the catch` or \
@@ -351,7 +365,7 @@ examples = [
   { kind = "comment", bad = "Here's the catch: the lock is not reentrant", good = "The lock is not reentrant" },
   { kind = "commit", bad = "fix(lock): release the lock\n\n- Here's the thing: the lock is not reentrant", good = "fix(lock): release the lock\n\n- Release the lock before the retry, because it is not reentrant" },
   { kind = "doc", bad = "Here's the kicker: the hook blocks only three times.", good = "The hook blocks at most three times after a prompt." },
-  { kind = "pr", bad = "Here's the catch: the lock is not reentrant.", good = "The lock is not reentrant, so the retry releases it first." },
+  { kind = "post", bad = "Here's the catch: the lock is not reentrant.", good = "The lock is not reentrant, so the retry releases it first." },
 ]
 
 [[rule]]
@@ -360,7 +374,7 @@ title = "The text uses no ornate noun for a field or a whole"
 trope = "\"Tapestry\" and \"landscape\" (consistent)"
 detection = "deterministic"
 detector = "words"
-kinds = ["doc", "pr"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
 A document names the field, the tools, or the parts that it means instead of an ornate noun such as `tapestry`, \
@@ -373,7 +387,7 @@ references = ["tropes.fyi, \"Tapestry\" and \"landscape\""]
 words = { tapestry = "the parts that it means", landscape = "the field, or the tools that it means", synergy = "the effect that it means", "paradigm shift" = "the change" }
 examples = [
   { kind = "doc", bad = "The landscape of test tools is large.", good = "Five mutation tools support the languages of the repository." },
-  { kind = "pr", bad = "Adds synergy between the checks.", good = "Lets the comment check read the avoided words of the Markdown check." },
+  { kind = "post", bad = "Adds synergy between the checks.", good = "Lets the comment check read the avoided words of the Markdown check." },
 ]
 
 [[rule]]
@@ -382,7 +396,7 @@ title = "The text explains without a patronizing analogy"
 trope = "\"Think of it as...\" (fading)"
 detection = "deterministic"
 detector = "patterns"
-kinds = ["comment", "doc"]
+kinds = ["comment", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
 The text explains a concept in its own terms. It does not ask the reader to picture the concept as something else, \
@@ -408,7 +422,7 @@ title = "A document does not open a paragraph with Imagine"
 trope = "\"Imagine a world where...\" (fading)"
 detection = "deterministic"
 detector = "patterns"
-kinds = ["doc", "pr"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
 A paragraph of a document or a pull request starts with its claim. It does not invite the reader to imagine a \
@@ -422,7 +436,7 @@ scope = "paragraph-start"
 patterns = ['^Imagine\b']
 examples = [
   { kind = "doc", bad = "Imagine a repository where every test can fail.", good = "The scanner finds the tests that cannot fail." },
-  { kind = "pr", bad = "Imagine never writing a flaky test again.", good = "Adds a check that fails a test that sleeps." },
+  { kind = "post", bad = "Imagine never writing a flaky test again.", good = "Adds a check that fails a test that sleeps." },
 ]
 
 [[rule]]
@@ -431,7 +445,7 @@ title = "The text uses a plain copula instead of `serves as`"
 trope = "The \"serves as\" dodge (fading)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "doc"]
+kinds = ["comment", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
 The text uses is where it means is, instead of `serves as` or `stands as`. A modal or a plural form, as in \
@@ -453,7 +467,7 @@ title = "The text uses the plain verb instead of an inflated one"
 trope = "\"Delve\" and friends (fading)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc", "message"]
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text uses the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have no \
@@ -480,7 +494,7 @@ title = "The text has no lead-in that announces a note"
 trope = "\"It's worth noting\" (fading)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc"]
+kinds = ["comment", "commit", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
 The text states the point without a lead-in such as `it is worth noting that` or a sentence adverb such as \
@@ -506,7 +520,7 @@ title = "The text does not walk the reader through the steps"
 trope = "\"Let's break this down\" (fading)"
 detection = "deterministic"
 detector = "patterns"
-kinds = ["comment", "doc", "pr"]
+kinds = ["comment", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
 The text states the steps or the parts. It does not invite the reader to break something down, walk through it, or \
@@ -521,7 +535,7 @@ patterns = ["(?i)\\blet'?s (?:break|walk|dive|unpack|explore|delve|take a look|l
 examples = [
   { kind = "comment", bad = "Let's walk through the states of the guard", good = "The states of the guard: open, blocked, and done" },
   { kind = "doc", bad = "Let's break down the layers.", good = "The repository has five layers." },
-  { kind = "pr", bad = "Let's dive into the changes.", good = "Changes the order of the checks." },
+  { kind = "post", bad = "Let's dive into the changes.", good = "Changes the order of the checks." },
 ]
 
 [[rule]]
@@ -556,7 +570,7 @@ title = "The text uses plain words instead of figurative jargon"
 trope = "Forced figurative language (new)"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc", "message"]
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
@@ -582,7 +596,7 @@ id = "W23"
 title = "The text uses none of the stock phrases of ai-slop"
 detection = "deterministic"
 detector = "words"
-kinds = ["comment", "commit", "doc", "message"]
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text uses the plain form of the stock phrases that ai-slop lists, such as `does not have to` instead of \
@@ -609,7 +623,7 @@ title = "The text does not correct a claim that nobody made"
 trope = "Negative parallelism (consistent)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["commit", "doc", "pr"]
+kinds = ["commit", "doc", "post", "brief", "report", "reply"]
 principle = """
 The text states what a thing is. It does not first deny a claim that nobody made, as in `This isn't a refactor; it's \
 a fix` or `not in the parser, but in the lexer`.\
@@ -626,7 +640,7 @@ patterns = ["(?i)\\b(?:isn't|is not|aren't|are not|wasn't|was not)\\b[^.;]{0,60}
 examples = [
   { kind = "commit", bad = "fix(lexer): close the string\n\n- This isn't a refactor, it's a fix of the lexer", good = "fix(lexer): close the string\n\n- Close an unterminated string at the end of the line" },
   { kind = "doc", bad = "The fault is not in the parser, but in the lexer.", good = "The lexer drops the last token." },
-  { kind = "pr", bad = "It isn't a rewrite; it's a cleanup.", good = "Renames the classes of the hook." },
+  { kind = "post", bad = "It isn't a rewrite; it's a cleanup.", good = "Renames the classes of the hook." },
 ]
 
 [[rule]]
@@ -635,7 +649,7 @@ title = "The text does not break into short fragments"
 trope = "Short punchy fragments (rising)"
 detection = "heuristic"
 detector = "fragments"
-kinds = ["commit", "doc", "pr"]
+kinds = ["commit", "doc", "post", "brief", "report", "reply"]
 principle = """
 The text connects its points in sentences. It does not set three or more fragments of at most three words in a row, \
 as in `Fast. Simple. Tested.`\
@@ -649,7 +663,7 @@ min-run = 3
 examples = [
   { kind = "commit", bad = "feat(cli): add the scan\n\n- One jar. No setup. Fast.", good = "feat(cli): add the scan\n\n- Add the scan to the jar, which needs no setup" },
   { kind = "doc", bad = "Fast. Simple. Tested.", good = "The scanner checks a repository in seconds and has tests for each rule." },
-  { kind = "pr", bad = "Smaller jar. Fewer classes. Faster start.", good = "Removes snakeyaml, so the jar is smaller and starts faster." },
+  { kind = "post", bad = "Smaller jar. Fewer classes. Faster start.", good = "Removes snakeyaml, so the jar is smaller and starts faster." },
 ]
 
 [[rule]]
@@ -680,7 +694,7 @@ title = "The text states the effect instead of inflating it"
 trope = "Grandiose stakes inflation (rising)"
 detection = "heuristic"
 detector = "words"
-kinds = ["commit", "doc", "pr"]
+kinds = ["commit", "doc", "post", "brief", "report", "reply"]
 principle = """
 The text states the effect of a change, with a measurement where it has one, instead of an intensifier such as \
 `dramatically` or `critical`.\
@@ -693,7 +707,7 @@ words = { dramatically = "the effect", massively = "the effect", fundamentally =
 examples = [
   { kind = "commit", bad = "perf(scanner): cache the lexer\n\n- Dramatically speed up the scan", good = "perf(scanner): cache the lexer\n\n- Cut the time of a scan from 9 to 2 seconds" },
   { kind = "doc", bad = "The baseline greatly improves the reliability of the build.", good = "The baseline lets a build fail only on new errors." },
-  { kind = "pr", bad = "A critical fix that fundamentally changes the hook.", good = "Fixes the hook, which blocked a turn without findings." },
+  { kind = "post", bad = "A critical fix that fundamentally changes the hook.", good = "Fixes the hook, which blocked a turn without findings." },
 ]
 
 [[rule]]
@@ -702,7 +716,7 @@ title = "The text does not count what the reader does not track"
 trope = "Compulsive counting (new)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["commit", "doc", "pr"]
+kinds = ["commit", "doc", "post", "brief", "report", "reply"]
 principle = """
 The text states the items. It does not announce their number, as in `This change makes three improvements:`, unless \
 a later sentence refers to the number.\
@@ -716,7 +730,7 @@ patterns = ['(?i)\b(?:two|three|four|five|six|seven) (?:main |key |major )?(?:ch
 examples = [
   { kind = "commit", bad = "fix(hook): read HEAD\n\n- This makes three improvements to the hook", good = "fix(hook): read HEAD\n\n- Read the configuration of HEAD" },
   { kind = "doc", bad = "There are three reasons for the jar.", good = "Students already have a JDK, so the checks run from a jar." },
-  { kind = "pr", bad = "Four changes to the scanner:", good = "Changes the scanner:" },
+  { kind = "post", bad = "Four changes to the scanner:", good = "Changes the scanner:" },
 ]
 
 [[rule]]
@@ -725,7 +739,7 @@ title = "The text names its source instead of a vague authority"
 trope = "Vague attributions (consistent)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["comment", "doc", "pr"]
+kinds = ["comment", "doc", "post", "brief", "report", "reply"]
 principle = """
 The text names the source of a claim with a link or a reference. It does not rest the claim on `best practice`, \
 `the industry standard`, or `experts`.\
@@ -739,7 +753,7 @@ patterns = ['(?i)\b(?:best practices?|industry standard|industry-standard|it is 
 examples = [
   { kind = "comment", bad = "Closes the stream, as best practice demands", good = "Closes the stream, because the pool has eight connections" },
   { kind = "doc", bad = "Experts recommend one assertion per test.", good = "One assertion per test keeps the failure message specific (ADR 005)." },
-  { kind = "pr", bad = "Follows the industry standard for retries.", good = "Retries with the backoff of RFC 8555, section 6.6." },
+  { kind = "post", bad = "Follows the industry standard for retries.", good = "Retries with the backoff of RFC 8555, section 6.6." },
 ]
 
 [[rule]]
@@ -748,7 +762,7 @@ title = "A sentence ends with its point, not with a clipped tail"
 trope = "Comma-clipped trailing phrase (new)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["commit", "pr"]
+kinds = ["commit", "post"]
 principle = "A sentence ends with its point, not with an adverb hung off a comma, as in `Fixed the parser, finally.`"
 rationale = "The tail finishes the thought sideways and often carries a judgment that the sentence does not support."
 fix = "Delete the tail, or state its point in the sentence."
@@ -758,7 +772,7 @@ scope = "sentence"
 patterns = ['(?i), (?:finally|again|too|anyway|at last|for good|once more|cleanly|properly)[.!]?$']
 examples = [
   { kind = "commit", bad = "fix(lexer): close the string\n\n- Close the string at the end of the line, finally", good = "fix(lexer): close the string\n\n- Close the string at the end of the line" },
-  { kind = "pr", bad = "Fixes the flaky test, for good.", good = "Fixes the flaky test, which waited for a fixed time." },
+  { kind = "post", bad = "Fixes the flaky test, for good.", good = "Fixes the flaky test, which waited for a fixed time." },
 ]
 
 [[rule]]
@@ -767,7 +781,7 @@ title = "The text does not narrow down through denials"
 trope = "\"Not X. Not Y. Just Z.\" (consistent)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["doc", "pr"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 principle = """
 The text states what a thing is. It does not deny two things in a row before the point, as in `Not a framework. Not \
 a library. Just a script.`\
@@ -780,7 +794,7 @@ scope = "passage"
 patterns = ['\bNot [^.!?]{1,60}[.!?] Not [^.!?]{1,60}[.!?] (?:Just|Only|But|A|An)\b']
 examples = [
   { kind = "doc", bad = "Not a framework. Not a library. Just a jar.", good = "code-slop is one jar with a command line." },
-  { kind = "pr", bad = "Not a rewrite. Not a refactor. A fix.", good = "Fixes the order of the checks." },
+  { kind = "post", bad = "Not a rewrite. Not a refactor. A fix.", good = "Fixes the order of the checks." },
 ]
 
 [[rule]]
@@ -789,7 +803,7 @@ title = "Consecutive paragraphs do not count themselves"
 trope = "Excessive enumeration (rising)"
 detection = "heuristic"
 detector = "openings"
-kinds = ["commit", "doc", "pr"]
+kinds = ["commit", "doc", "post", "brief", "report", "reply"]
 principle = """
 Consecutive paragraphs or bullets open with their own claims, not with ordinals such as `The first change` and \
 `The second change`, which number a list in disguise.\
@@ -803,7 +817,7 @@ patterns = ['(?i)^(?:the )?(?:first|second|third|fourth|fifth|sixth)\b']
 examples = [
   { kind = "commit", bad = "fix(hook): read HEAD\n\n- The first change reads HEAD\n- The second change keeps the record", good = "fix(hook): read HEAD\n\n- Read the configuration of HEAD\n- Keep the record of the session" },
   { kind = "doc", bad = "The first layer holds the rules.\n\nThe second layer holds the profiles.", good = "The general rules name no language.\n\nThe profiles show each rule in a framework." },
-  { kind = "pr", bad = "The first fix reads HEAD.\n\nThe second fix keeps the record.", good = "Reads the configuration of HEAD.\n\nKeeps the record of the session." },
+  { kind = "post", bad = "The first fix reads HEAD.\n\nThe second fix keeps the record.", good = "Reads the configuration of HEAD.\n\nKeeps the record of the session." },
 ]
 
 [[rule]]
@@ -812,7 +826,7 @@ title = "The text does not answer its own short question"
 trope = "\"The X? A Y.\" (fading)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["comment", "commit", "doc", "pr"]
+kinds = ["comment", "commit", "doc", "post", "brief", "report", "reply"]
 principle = "The text states its point. It does not ask a question that nobody asked and answer it, as in `The fix? A lock.`"
 rationale = "The question stages a reveal for a point that needs none."
 fix = "State the point in one sentence."
@@ -824,7 +838,7 @@ examples = [
   { kind = "comment", bad = "The cause? A missing lock.", good = "A missing lock caused the race" },
   { kind = "commit", bad = "fix(cache): lock the map\n\n- The cause? A missing lock", good = "fix(cache): lock the map\n\n- Lock the map, whose writes raced" },
   { kind = "doc", bad = "The result? A build of two minutes.", good = "The build takes two minutes." },
-  { kind = "pr", bad = "The fix? A lock.", good = "Adds a lock around the map." },
+  { kind = "post", bad = "The fix? A lock.", good = "Adds a lock around the map." },
 ]
 
 [[rule]]
@@ -833,7 +847,7 @@ title = "Consecutive sentences or bullets do not open with the same words"
 trope = "Anaphora abuse (fading)"
 detection = "heuristic"
 detector = "anaphora"
-kinds = ["doc", "pr"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 principle = """
 Three or more consecutive sentences or bullets do not open with the same two words, as in five bullets that start \
 with `It checks`.\
@@ -845,7 +859,7 @@ references = ["tropes.fyi, Anaphora abuse"]
 min-run = 3
 examples = [
   { kind = "doc", bad = "- It checks the tests.\n- It checks the comments.\n- It checks the commits.", good = "It checks:\n\n- the tests;\n- the comments;\n- the commits." },
-  { kind = "pr", bad = "It adds the scan. It adds the hook. It adds the check.", good = "Adds the scan, the hook, and the check." },
+  { kind = "post", bad = "It adds the scan. It adds the hook. It adds the check.", good = "Adds the scan, the hook, and the check." },
 ]
 
 [[rule]]
@@ -854,7 +868,7 @@ title = "A list does not bold the first words of every item"
 trope = "Bold-first bullets (fading)"
 detection = "heuristic"
 detector = "bold-items"
-kinds = ["doc", "pr"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 principle = """
 A list bolds the lead-in of an item only when the lead-in names the item, such as the term that the item defines. It \
 does not bold the first words of most of its items.\
@@ -869,7 +883,7 @@ references = ["ai-slop-skill, rules-general.md (G.no-excess-bold)", "tropes.fyi,
 min-run = 3
 examples = [
   { kind = "doc", bad = "- **Speed**: the scan takes seconds.\n- **Safety**: the scan reads only.\n- **Scope**: the scan covers five languages.", good = "- The scan takes seconds.\n- The scan only reads files.\n- The scan covers five languages." },
-  { kind = "pr", bad = "- **Hook**: reads HEAD.\n- **Scanner**: skips builds.\n- **Docs**: names the check.", good = "- The hook reads HEAD.\n- The scanner skips builds.\n- The docs name the check." },
+  { kind = "post", bad = "- **Hook**: reads HEAD.\n- **Scanner**: skips builds.\n- **Docs**: names the check.", good = "- The hook reads HEAD.\n- The scanner skips builds.\n- The docs name the check." },
 ]
 
 [[rule]]
@@ -878,7 +892,7 @@ title = "The text does not perform honesty"
 trope = "False vulnerability (fading)"
 detection = "heuristic"
 detector = "words"
-kinds = ["commit", "pr"]
+kinds = ["commit", "post"]
 principle = "The text states its point without a frame such as `to be honest` or `full disclosure`."
 rationale = "The frame suggests that the rest of the text is less than honest and adds no information."
 fix = "Delete the frame, and state the limit or the doubt as a fact."
@@ -887,7 +901,7 @@ references = ["tropes.fyi, False vulnerability"]
 words = { "to be honest" = "the fact", "honestly" = "the fact", "full disclosure" = "the fact", "frankly" = "the fact" }
 examples = [
   { kind = "commit", bad = "fix(hook): retry once\n\n- To be honest, the retry is a guess", good = "fix(hook): retry once\n\n- Retry once, which the test of the timeout does not cover" },
-  { kind = "pr", bad = "Honestly, I am not sure about the lock.", good = "The test does not cover the lock under load." },
+  { kind = "post", bad = "Honestly, I am not sure about the lock.", good = "The test does not cover the lock under load." },
 ]
 
 [[rule]]
@@ -896,7 +910,7 @@ title = "The text does not list things as a range"
 trope = "False ranges (fading)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["doc", "pr"]
+kinds = ["doc", "post", "brief", "report", "reply"]
 principle = """
 The text lists the things that it means. It does not set them on a range that has no middle, as in `from parsing \
 to deployment to observability`.\
@@ -909,7 +923,7 @@ scope = "line"
 patterns = ['(?i)\bfrom [\w-]+(?: [\w-]+)? to [\w-]+(?: [\w-]+)? to\b']
 examples = [
   { kind = "doc", bad = "It covers everything from parsing to testing to deployment.", good = "It covers the parser, the tests, and the release." },
-  { kind = "pr", bad = "Touches everything from the lexer to the hook to the docs.", good = "Changes the lexer, the hook, and the design notes." },
+  { kind = "post", bad = "Touches everything from the lexer to the hook to the docs.", good = "Changes the lexer, the hook, and the design notes." },
 ]
 
 [[rule]]
@@ -918,7 +932,7 @@ title = "A commit message does not claim a quality that the change does not show
 trope = "Superficial analyses (fading)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["commit", "pr"]
+kinds = ["commit", "post"]
 principle = """
 A commit message or a pull request states the change and its effect. It does not hang a claim of quality off the \
 end, as in `, improving maintainability` or `, making the code more robust`.\
@@ -931,7 +945,7 @@ scope = "sentence"
 patterns = ['(?i), (?:improving|enhancing|increasing|boosting|ensuring|making [\w ]{0,20}more)\b[^.]{0,40}\b(?:maintainability|readability|robustness|clarity|overall quality|reliability|code quality|maintainable|readable|robust)\b']
 examples = [
   { kind = "commit", bad = "refactor(hook): split the dispatcher\n\n- Split the dispatcher, improving maintainability", good = "refactor(hook): split the dispatcher\n\n- Split the dispatcher into one class per event" },
-  { kind = "pr", bad = "Extracts the lexer, making the code more robust.", good = "Extracts the lexer, so that the scanner and the comment check share it." },
+  { kind = "post", bad = "Extracts the lexer, making the code more robust.", good = "Extracts the lexer, so that the scanner and the comment check share it." },
 ]
 
 [[rule]]
@@ -940,7 +954,7 @@ title = "The text does not set a hyphen as a dash"
 trope = "Em-dash addiction (consistent)"
 detection = "heuristic"
 detector = "patterns"
-kinds = ["comment", "commit", "doc"]
+kinds = ["comment", "commit", "doc", "post", "brief", "report", "reply"]
 principle = """
 The text does not use a spaced hyphen or a double hyphen as a dash between words. The rules of ai-slop on dashes \
 apply to any mark that stands for one.\

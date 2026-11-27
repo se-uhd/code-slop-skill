@@ -8,9 +8,9 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * Headings in title case (rule W11): after an ID such as `FR-10` or `ADR 013:`, every word after the first but the
- * short ones starts with a capital. Two or more of them are no acronym and no proper noun, that is, no word that the
- * Markdown files write with a capital in the middle of a sentence, as [WritingContext.properNouns] lists them.
+ * Headings below the title in title case (rule W11), without their parts in parentheses. After an ID such as `FR-10`
+ * or `ADR 013:`, every word after the first but the short ones starts with a capital. Two or more of them are no
+ * acronym and no proper noun, that is, no word that the Markdown files write with a capital in a sentence.
  */
 class TitleCaseDetector : WritingDetector {
     override val name = "title-case"
@@ -21,10 +21,11 @@ class TitleCaseDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val proper = context.properNouns + properNouns(passages)
-        return passages.filter { it.heading }.mapNotNull { heading ->
+        return passages.filter { it.role == Passage.Role.HEADING }.mapNotNull { heading ->
             val all =
                 heading.prose
                     .joinToString(" ")
+                    .replace(PARENTHESES, " ")
                     .split(Regex("""\s+"""))
                     .filter { it.isNotEmpty() }
             val first = all.indexOfFirst { word -> word.none(Char::isDigit) && !word.endsWith(":") }
@@ -51,6 +52,7 @@ class TitleCaseDetector : WritingDetector {
 
     companion object {
         private const val MIN_CAPITALS = 2
+        private val PARENTHESES = Regex("""\([^)]*\)""")
         private val MINOR =
             setOf(
                 "a",

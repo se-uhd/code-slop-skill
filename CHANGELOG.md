@@ -17,6 +17,9 @@ in the README. Every release is also a Git tag.
   repository, and `code-slop tropes` fetches the trope catalog of tropes.fyi.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
 - `[vocabulary] glossary` adds the rows of a glossary that avoid a word in every sense to the avoided words.
+- The writing catalog has the kinds `post`, `brief`, `report`, and `reply` for the texts of a session. A rule gives
+  only candidates in the kinds of its `candidate-kinds`, and `code-slop writing --as <kind>` reads files as texts of a
+  kind.
 
 - The repository has a Gradle build with the subprojects `cli` (artifact `code-slop-cli`) and `models` (artifact
   `code-slop-models`), and a `mise.toml` that pins Java, Gradle, and TLC.

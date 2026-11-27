@@ -41,7 +41,7 @@ class WordsDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val words = AvoidedWords(rule.words)
-        return passages.flatMap { passage ->
+        return passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->
             passage.prose.withIndex().flatMap { (index, line) ->
                 val ownWords =
                     context.vocabulary
@@ -65,7 +65,7 @@ class VocabularyDetector : WritingDetector {
         passages: List<Passage>,
         context: WritingContext
     ): List<WritingFinding> =
-        passages.filter { context.vocabulary.checks(it.path) }.flatMap { passage ->
+        passages.filter { it.role != Passage.Role.QUOTE && context.vocabulary.checks(it.path) }.flatMap { passage ->
             passage.prose.withIndex().flatMap { (index, line) ->
                 context.vocabulary.find(line).map {
                     rule.finding(

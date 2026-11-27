@@ -8,9 +8,9 @@ files instead.
 | W1 | The text uses the typed characters for dashes, arrows, and quotes | deterministic | `check-comments`, `check-markdown`, `check-commit`, `check-messages` |
 | W2 | A commit message or a message of a program has no emoji | deterministic | `check-commit`, `check-messages` |
 | W3 | A sentence of a comment or a message has at most 35 words | deterministic | `check-comments`, `check-messages` |
-| W4 | A commit message or a message uses none of the words that the repository avoids | deterministic | `check-commit`, `check-messages` |
+| W4 | A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids | deterministic | `check-commit`, `check-messages` |
 | W5 | A comment or a commit message does not speak as the writer | deterministic | `check-comments`, `check-commit` |
-| W6 | A commit message or a pull request does not announce itself | deterministic | `check-commit` |
+| W6 | A commit message or a post does not announce itself | deterministic | `check-commit` |
 | W7 | The text uses no magic adverb | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | W8 | The text does not appeal to what everyone knows | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | W9 | The text does not advertise | deterministic | `check-markdown`, `check-messages` |
@@ -102,10 +102,11 @@ References:
 
 - ai-slop-skill, rules-ste.md (T.short-sentences)
 
-### W4: A commit message or a message uses none of the words that the repository avoids
+### W4: A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids
 
-A commit message and a message of a program use none of the words that the repository lists in `[vocabulary] avoid` or
-in the table of vocabulary to avoid of its glossary. CM13 is the same rule for comments and MD9 for Markdown files.
+A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies use none of
+the words that the repository lists in `[vocabulary] avoid` or in the table of vocabulary to avoid of its glossary. CM13
+is the same rule for comments and MD9 for Markdown files.
 
 Why: A glossary that names one term for a concept does not stop the next commit message or error message from naming it
 with another, and the reader then searches for two words. A check finds every use and names the term to use instead.
@@ -135,10 +136,11 @@ References:
 
 - tropes.fyi, Reasoning leak
 
-### W6: A commit message or a pull request does not announce itself
+### W6: A commit message or a post does not announce itself
 
 A commit message or the description of a pull request states the change. It does not open a sentence with
-`This commit adds` or `This PR introduces`, which names the text instead of the change.
+`This commit adds` or `This PR introduces`, which names the text instead of the change. A sentence that relates the
+change to another one, as in `This PR replaces #162`, states a fact and stays.
 
 Why: Every commit adds or changes something, so the announcement carries no information, and the reader of a log of
 one-line subjects and bullets reads it hundreds of times.
@@ -229,7 +231,8 @@ Fix: Write the heading in sentence case, and keep the capitals of the proper nou
 
 Exemption: A word that a Markdown file of the repository writes with a capital in the middle of a sentence counts as a
 proper noun, such as the name of a product, and a heading with a word in lowercase besides the short ones is in sentence
-case.
+case. A part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count, and
+the title of a document, which often is the name of a product or a requirement, keeps its capitals.
 
 References:
 

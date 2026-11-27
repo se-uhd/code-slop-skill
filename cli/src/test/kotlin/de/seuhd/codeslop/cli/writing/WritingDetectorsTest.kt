@@ -75,7 +75,15 @@ class WritingDetectorsTest {
 
         assertThat(found("W11", doc(text))).containsExactly("a.md" to 1)
         assertThat(found("W11", doc("## Running The Tests"), properNouns = setOf("Running", "Tests"))).isEmpty()
-        assertThat(found("W11", doc("# API: Running The Tests Locally"))).containsExactly("a.md" to 1)
+        assertThat(
+            found(
+                "W11",
+                doc(
+                    "## API: Running The Tests Locally\n\n# Running The Tests Locally\n\n" +
+                        "## Spelling (American vs. British)"
+                )
+            )
+        ).containsExactly("a.md" to 1)
         assertThat(found("W11", doc("## FR-10 Raise Kitty Balance\n\nThe Kitty grows."))).isEmpty()
     }
 

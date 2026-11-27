@@ -25,7 +25,7 @@ object Sources {
 
     /**
      * The blocks of a Markdown file outside its front matter and code blocks: headings, paragraphs, list items with
-     * their continuation lines, table rows, and quotations.
+     * their continuation lines, table rows, and quotations. The rows of a table of vocabulary to avoid quote words.
      */
     fun markdown(
         path: String,
@@ -47,6 +47,7 @@ object Sources {
         line: String
     ) {
         val trimmed = line.trim()
+        if (!trimmed.startsWith("|")) blocks.endTable()
         val heading = HEADING.find(line)
         val item = ITEM.find(line)
         when {
@@ -60,14 +61,7 @@ object Sources {
             }
 
             trimmed.startsWith("|") -> {
-                if (TABLE_SEPARATOR.matches(
-                        trimmed
-                    )
-                ) {
-                    blocks.close()
-                } else {
-                    blocks.single(number, trimmed, Passage.Role.TABLE)
-                }
+                blocks.row(number, trimmed, TABLE_SEPARATOR.matches(trimmed))
             }
 
             trimmed.startsWith(">") -> {
@@ -188,9 +182,28 @@ object Sources {
         private val passages = mutableListOf<Passage>()
         private var open: Passage? = null
 
+        /** Whether the open table lists words to avoid, whose rows quote the words instead of using them. */
+        private var vocabulary: Boolean? = null
+
         fun close() {
             open?.let { passages += it }
             open = null
+        }
+
+        /** A row of a table: the header decides whether the table quotes words, and a separator holds no text. */
+        fun row(
+            line: Int,
+            text: String,
+            separator: Boolean
+        ) {
+            val quotes = vocabulary ?: AVOID_HEADER.containsMatchIn(text)
+            vocabulary = quotes
+            if (separator) close() else single(line, text, if (quotes) Passage.Role.QUOTE else Passage.Role.TABLE)
+        }
+
+        /** Ends the open table, so that the next row is a header. */
+        fun endTable() {
+            vocabulary = null
         }
 
         fun single(
@@ -225,6 +238,8 @@ object Sources {
     }
 
     private val WORD = Regex("""\p{L}{2,}""")
+    private val AVOID_HEADER =
+        Regex("""^\|\s*(?:Avoid|Do not use|Retired|Draft wording|Original wording)\b""", RegexOption.IGNORE_CASE)
     private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
     private val ITEM = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
     private val TABLE_SEPARATOR = Regex("""^\|?[\s:|-]+\|?$""")

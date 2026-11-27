@@ -27,7 +27,10 @@ class Writing(
     private val context: WritingContext = WritingContext(),
     private val detectors: List<WritingDetector> = WritingDetectors.all
 ) {
-    /** The findings in [passages] of the rules of a class of [detections] whose kinds include a passage. */
+    /**
+     * The findings in [passages] of the rules of a class of [detections] whose kinds include a passage. A finding in a
+     * candidate kind of its rule counts only with [Detection.HEURISTIC].
+     */
     fun findings(
         passages: List<Passage>,
         detections: Set<Detection> = setOf(Detection.DETERMINISTIC),
@@ -40,7 +43,8 @@ class Writing(
             .flatMap { rule ->
                 val detector = detectors.firstOrNull { it.name == rule.detector }
                 detector?.find(rule, passages.filter { it.kind in rule.kinds }, context).orEmpty()
-            }.distinct()
+            }.filter { !it.candidate || Detection.HEURISTIC in detections }
+            .distinct()
             .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
     }
 }

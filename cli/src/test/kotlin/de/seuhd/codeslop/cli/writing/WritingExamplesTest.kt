@@ -31,7 +31,10 @@ class WritingExamplesTest {
     fun `every rule of a detector has an example for each of its kinds`() {
         val missing =
             rules.filter { it.detection != Detection.JUDGMENT }.flatMap { rule ->
-                rule.kinds.filter { kind -> rule.examples.none { it.kind == kind.key } }.map { "${rule.id} ${it.key}" }
+                rule.kinds
+                    .filter { kind ->
+                        rule.examples.none { it.kind in WritingRule.exampleKinds(kind) }
+                    }.map { "${rule.id} ${it.key}" }
             }
 
         assertThat(missing).isEmpty()
@@ -55,7 +58,7 @@ class WritingExamplesTest {
             when (TextKind.of(kind)) {
                 TextKind.COMMIT -> Sources.commit("commit 1234567", text)
                 TextKind.DOC -> Sources.markdown("doc.md", text.lines())
-                TextKind.PR -> Sources.markdown("pr.md", text.lines()).map { it.copy(kind = TextKind.PR) }
+                TextKind.POST -> Sources.markdown("post.md", text.lines()).map { it.copy(kind = TextKind.POST) }
                 TextKind.MESSAGE -> listOf(Passage(TextKind.MESSAGE, "Main.kt", 1, text.lines()))
                 else -> listOf(Passage(TextKind.COMMENT, "Main.kt", 1, text.lines()))
             }

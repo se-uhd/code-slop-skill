@@ -26,6 +26,14 @@ class WritingRule(
             .mapNotNull(TextKind::of)
             .toSet()
 
+    /** The kinds of text in which a finding of the rule is a candidate for a review, with the reason in the catalog. */
+    private val candidateKinds: Set<TextKind> =
+        config
+            .strings("candidate-kinds")
+            .orEmpty()
+            .mapNotNull(TextKind::of)
+            .toSet()
+
     /** The names of [kinds] that name no kind of text, which the catalog check reports. */
     val unknownKinds: List<String> = config.strings("kinds").orEmpty().filter { TextKind.of(it) == null }
 
@@ -66,11 +74,22 @@ class WritingRule(
         passage: Passage,
         line: Int,
         message: String
-    ): WritingFinding = WritingFinding(id, passage.path, line, "$message ($id: $title)")
+    ): WritingFinding =
+        WritingFinding(
+            id,
+            passage.path,
+            line,
+            "$message ($id: $title)",
+            candidate = detection == Detection.HEURISTIC || passage.kind in candidateKinds
+        )
 
     companion object {
         const val CATALOG = "writing"
         private const val HEX = 16
+
+        /** The kinds of the examples that show [kind]: its own, and for a text of a session a post or a document. */
+        fun exampleKinds(kind: TextKind): Set<String> =
+            if (kind.session) setOf(kind.key, TextKind.POST.key, TextKind.DOC.key) else setOf(kind.key)
 
         /** The rules of the writing catalog in [catalog]. */
         fun of(catalog: Catalog): List<WritingRule> = catalog.rules.filter { it.catalog == CATALOG }.map(::WritingRule)

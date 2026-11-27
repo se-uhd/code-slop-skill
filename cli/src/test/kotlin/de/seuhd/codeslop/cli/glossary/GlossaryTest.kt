@@ -94,6 +94,8 @@ class GlossaryTest {
             "README.md",
             "# A\n\nThe artifact is a dev build of the release tag.\n\nA dist tag.\n\nThe dist tag.\n"
         )
+        terms.add("README.md", "The tag.\n\nThe tag.\n\nA solo tag.\n\nThe dist tag again.\n")
+        terms.add("src/Tags.kt", "val distTag = 1\nval getDist = 2\n")
         terms.add(
             "src/Main.kt",
             "class ArtifactStore {\n    val releaseTag = \"the release tag of a build\"\n}\nfun distBundle() = 1\n"
@@ -110,7 +112,9 @@ class GlossaryTest {
         assertThat(result.notes)
             .anyMatch { it.startsWith("README.md:3: candidate: uses \"dev build\"") }
             .anyMatch { "identifier ArtifactStore" in it }
-            .anyMatch { "\"dist tag\" (2 uses)" in it }
+            .anyMatch { "\"dist tag\" (3 uses)" in it }
+            .noneMatch { "\"the tag\"" in it || "\"solo tag\"" in it }
+            .anyMatch { it.startsWith("README.md:5: candidate: \"dist tag\" has 3") }
             .anyMatch { "(own-term)" in it }
             .noneMatch { "a long test string" in it }
         assertThat(
@@ -123,7 +127,11 @@ class GlossaryTest {
     fun `the table lists the compounds of identifiers that the prose uses, and the terms of the glossary`() {
         val terms = Terms(Config.EMPTY)
         terms.add("README.md", "Each exemption comment.\n\nThe exemption comments.\n\nOnce a store key.\n")
-        terms.add("src/Exemption.kt", "class ExemptionComment\nval exemptionComments = 1\nval store_key = 2\n")
+        terms.add(
+            "src/Exemption.kt",
+            "class ExemptionComment\nval exemptionComments = 1\nval store_key = 2\nval getExemption = 3\n"
+        )
+        terms.add("docs/get.md", "Get exemption.\n\nGet exemption.\n")
 
         val table = GlossaryCheck(glossary, terms, minUses = 2).terms()
 
@@ -132,7 +140,7 @@ class GlossaryTest {
             "release tag" to "term",
             "artifact" to "avoided"
         )
-        assertThat(table.map { it.term }).doesNotContain("store key", "exemption comments")
+        assertThat(table.map { it.term }).doesNotContain("store key", "exemption comments", "get exemption")
         assertThat(table.first { it.term == "exemption comment" }.let { it.uses to it.identifiers }).isEqualTo(2 to 2)
         assertThat(
             table.first { it.term == "exemption comment" }.let { it.files to it.first }

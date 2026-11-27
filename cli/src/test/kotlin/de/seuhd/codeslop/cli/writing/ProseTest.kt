@@ -51,6 +51,7 @@ class ProseTest {
         val lines = listOf("as in \"I don't", "know.\" Then `a", "b` ok", "one ` and \" stray")
 
         assertThat(Prose.clean(lines, values = false)).containsExactly("as in X", " Then X", " ok", "one X")
+        assertThat(Prose.clean(listOf("a `b", "`c d", "e"), values = false)).containsExactly("a X", "c d", "e")
     }
 
     @Test

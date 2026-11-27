@@ -297,8 +297,11 @@ three parts (ADR 013):
   no other license than the repository, because the author of ai-slop licenses its rules to code-slop under MIT.
 - `plugins/code-slop/rules/writing.toml` holds the rules W1 to W46 of code-slop in its own words. Each names its
   `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
-  such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. `rules/tropes-in-code.md` maps
-  every trope of the catalog to the kinds of text where it shows up and to its rule, or to judgment.
+  such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
+  `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
+  `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, with `candidate-reason`.
+  `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
+  to judgment.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group, a block of a Markdown file, the
   subject or a bullet of a commit message, or a message. `Sources` makes them from the comment extractor, the lines of
   `MarkdownLines`, a commit message, and the string literals of the message calls of the comment profiles.

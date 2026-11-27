@@ -1,0 +1,83 @@
+package de.seuhd.codeslop.cli.glossary
+
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.writing.LayerRules
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/** The edges of the glossary and of the layer files of ai-slop that the other tests leave out. */
+class GlossaryEdgesTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    @Test
+    fun `a table needs its separator, and the column of the replacement follows its header`() {
+        val glossary =
+            Glossary(
+                "G.md",
+                "<!-- a comment -->\n# Glossary\n\nThe scope.\n\n## Words\n\n| Term | Definition |\n| a | b |\n\n" +
+                    "| Avoid | Scope | Use instead |\n|---|---|---|\n| old,, x | For a part. | new |\n"
+            )
+
+        assertThat(glossary.scope).isEqualTo("The scope.")
+        assertThat(glossary.concepts).isEmpty()
+        assertThat(glossary.avoided.single().let { Triple(it.words, it.instead, it.scope) })
+            .isEqualTo(Triple(listOf("old", "x"), "new", "For a part."))
+        assertThat(Glossary.names("a / (b, ) / c")).isEqualTo("a" to listOf("c", "b"))
+    }
+
+    @Test
+    fun `a defect names its line and its detail, and a definition with its own term is no circle with itself`() {
+        val glossary =
+            Glossary(
+                "G.md",
+                "# G\n\n## A\n\n| Term | Definition | Code | Source |\n|---|---|---|---|\n| cup | cup of a cup | | |\n"
+            )
+
+        val defects = Definitions.defects(glossary)
+
+        assertThat(
+            defects.map {
+                Triple(it.kind, it.line, it.detail.isNotBlank())
+            }
+        ).containsExactly(Triple("own-term", 7, true))
+    }
+
+    @Test
+    fun `the terms keep the lines of a passage, read three words as prose, and drop the directives of a language`() {
+        val terms = Terms(Config.EMPTY)
+        terms.add("a.md", "# Title\n\nOne line\nanother line\n")
+        terms.add("B.kt", "// noinspection SpellCheckingInspection\n// The comment text\nval s = \"Read the file\"\n")
+        terms.add("c.unknown", "nothing")
+
+        assertThat(terms.lines.map { Triple(it.path, it.line, it.text) })
+            .contains(
+                Triple("a.md", 3, "One line"),
+                Triple("a.md", 4, "another line"),
+                Triple("B.kt", 2, "The comment text")
+            ).contains(Triple("B.kt", 3, "Read the file"))
+            .noneMatch { "noinspection" in it.third }
+        assertThat(terms.identifiers.map { it.path }).doesNotContain("c.unknown")
+    }
+
+    @Test
+    fun `the command leaves out generated files, and a layer ends its last rule at the end of the file`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("build/Gen.kt", "class ExemptionComment\n// an exemption comment\n// an exemption comment\n")
+        repository.write("README.md", "An exemption comment.\n\nAn exemption comment.\n")
+
+        val table =
+            GlossaryCommand(
+                repository.root,
+                Config.EMPTY
+            ).run(check = false, glossaryPath = null, exclude = emptyList(), minUses = 2)
+
+        assertThat(table.notes.drop(1)).allMatch { "exemption comment" !in it }
+        val rules = LayerRules.parse("## Words\n\n- **Plain** (`G.plain`). Use plain words.\n  More text.")
+        assertThat(rules.single().let { Triple(it.title, it.section, it.text) })
+            .isEqualTo(Triple("Plain", "Words", listOf("Use plain words.", "  More text.")))
+    }
+}
