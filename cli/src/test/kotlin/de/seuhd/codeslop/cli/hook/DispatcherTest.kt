@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.check.Check
+import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
@@ -387,6 +389,156 @@ class DispatcherTest {
         ).isEqualTo(HookOutput(0))
     }
 
+    @Test
+    fun `reports the violations of the message of a new commit`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write("a.txt", "a\n")
+        repository.commit("Add a feature")
+        val event = Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit -m x")
+
+        val output = dispatcher.handle(event)
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).startsWith("commit ${repository.git("rev-parse", "HEAD").take(7)}:")
+    }
+
+    @Test
+    fun `turns the check of the commit message off through the configuration`() {
+        repository.write("code-slop.toml", "[hook]\ncommit = false\n")
+        repository.commit()
+        repository.write("a.txt", "a\n")
+        repository.commit("Add a feature")
+        val event = Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit -m x")
+
+        assertThat(dispatcher.handle(event)).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `ignores a commit command in a repository without commits`() {
+        repository.write(sleepyTest, sleepy)
+        val event = Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit -m x")
+
+        assertThat(dispatcher.handle(event)).isEqualTo(HookOutput(0))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `returns the violations of an edited Markdown file`(client: String) {
+        repository.write(
+            "config/markdown/limits.yml",
+            "lineLength: 20\nfiles:\n  - path: README.md\n    maxLines: 9\n    source: \"test\"\n"
+        )
+        repository.write("README.md", "a line that is longer than the limit\n")
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, "README.md"))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).startsWith("README.md:1:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `returns the violations of the comments of an edited code file`(client: String) {
+        repository.write("src/price.ts", "export const total = 1; // A plain comment.\n")
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, "src/price.ts"))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).startsWith("src/price.ts:1:")
+    }
+
+    @Test
+    fun `reports a check that throws as a failure with exit code 1`() {
+        val failing =
+            object : Check {
+                override val name = "scan-tests"
+
+                override fun check(request: CheckRequest): CheckResult = error("the scanner broke")
+            }
+        repository.write(sleepyTest, sleepy)
+
+        val output = Dispatcher(repository.root, failing).handle(Events.edit("claude", repository.root, sleepyTest))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(output.stderr).startsWith("scan-tests")
+    }
+
+    @Test
+    fun `tells the user at the end of a turn when the scan of the changed tests fails`() {
+        val failing =
+            object : Check {
+                override val name = "scan-tests"
+
+                override fun check(request: CheckRequest) = CheckResult(failures = listOf("cannot read a file"))
+            }
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+
+        val output = Dispatcher(repository.root, failing).handle(Events.parse("claude", "stop", repository.root))
+
+        assertThat(Json.parse(output.stdout)).isEqualTo(mapOf("systemMessage" to "cannot read a file"))
+    }
+
+    @Test
+    fun `lets a turn end after the number of blocks in a row that the configuration allows`() {
+        repository.write("code-slop.toml", "[hook]\nstop-blocks = 1\n")
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        val first = dispatcher.handle(Events.parse("claude", "stop", repository.root, active = false))
+        repository.write("src/test/kotlin/OtherTest.kt", sleepy.replace("SleepyTest", "OtherTest"))
+
+        val second = dispatcher.handle(Events.parse("claude", "stop", repository.root, active = true))
+
+        assertThat((Json.parse(first.stdout) as Map<*, *>).keys).containsExactly("decision", "reason")
+        assertThat((Json.parse(second.stdout) as Map<*, *>).keys).containsExactly("systemMessage")
+    }
+
+    @Test
+    fun `keeps the state of the Stop hook in the Git directory of a linked worktree`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        val linked = work.resolve("linked")
+        repository.git("worktree", "add", "-q", linked.toString())
+        Files.createDirectories(linked.resolve("src/test/kotlin"))
+        Files.writeString(linked.resolve(sleepyTest), sleepy)
+
+        val first = dispatcher.handle(Events.parse("claude", "stop", linked.toRealPath(), active = false))
+        val second = dispatcher.handle(Events.parse("claude", "stop", linked.toRealPath(), active = true))
+
+        assertThat((Json.parse(first.stdout) as Map<*, *>)["decision"]).isEqualTo("block")
+        assertThat((Json.parse(second.stdout) as Map<*, *>).keys).containsExactly("systemMessage")
+    }
+
+    @Test
+    fun `stays silent after a commit when the configuration turns the note on the Git hooks off`() {
+        repository.write("code-slop.toml", "[hook]\ngit-hooks-path = \"\"\n")
+        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
+        repository.commit()
+
+        assertThat(
+            dispatcher.handle(Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit"))
+        ).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `names the Git hooks of the directory that the configuration names`() {
+        repository.write("code-slop.toml", "[hook]\ngit-hooks-path = \"tools/hooks\"\n")
+        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
+        repository.write("tools/hooks/commit-msg", "#!/bin/sh\n")
+        repository.commit()
+        repository.git("config", "core.hooksPath", ".githooks")
+
+        val output =
+            dispatcher.handle(Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit"))
+        val note = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
+
+        assertThat(note["additionalContext"].toString()).contains("core.hooksPath tools/hooks")
+    }
+
+    @Test
     private companion object {
         const val DAYS = 31L
     }

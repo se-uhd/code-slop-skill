@@ -16,6 +16,7 @@ class HookEventTest {
     fun `reads the command of a shell call`(client: String) {
         val event = Events.parse(client, "post-tool-use-bash", work, command = "git commit -m \"x\"")
 
+        assertThat(event.name).isEqualTo("PostToolUse")
         assertThat(event.tool).isEqualTo("bash")
         assertThat(event.command).isEqualTo("git commit -m \"x\"")
         assertThat(event.cwd).isEqualTo(work)
@@ -53,5 +54,23 @@ class HookEventTest {
     fun `reads no event from text that is no JSON object`() {
         assertThat(HookEvent.parse("[1]", work)).isNull()
         assertThat(HookEvent.parse("not json", work)).isNull()
+    }
+
+    @Test
+    fun `reads the working directory of the event before the fallback`() {
+        val event = HookEvent.parse("""{"cwd":"$work"}""", work.resolve("missing"))
+
+        assertThat(event?.cwd).isEqualTo(work)
+    }
+
+    @Test
+    fun `reads an event without name as a tool call and a subagent stop as the end of a turn`() {
+        val call = HookEvent.parse("""{"tool_name":"Write","tool_input":{"path":"a.md"}}""", work)
+        val subagent = HookEvent.parse("""{"hook_event_name":"SubagentStop"}""", work)
+
+        assertThat(call?.name).isEqualTo("PostToolUse")
+        assertThat(call?.isStop).isFalse()
+        assertThat(call?.file).isEqualTo("a.md")
+        assertThat(subagent?.isStop).isTrue()
     }
 }
