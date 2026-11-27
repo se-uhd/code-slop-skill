@@ -8,5 +8,5 @@ jar() {
         [ -f "$candidate" ] && echo "$candidate" && return
     done
 }
-[ -n "$(jar)" ] || mise exec -- gradle -q :cli:jar >&2 || exit 1
+[ -n "$(jar)" ] || mise exec -- gradle -q :cli:shadowJar >&2 || exit 1
 exec java -jar "$(jar)" check-commit --message-file "$1"

@@ -1,5 +1,6 @@
 plugins {
     id("de.seuhd.codeslop.kotlin-conventions")
+    alias(libs.plugins.shadow)
     id("de.seuhd.codeslop.pitest-conventions")
 }
 
@@ -11,14 +12,20 @@ dependencies {
     implementation(libs.snakeyaml)
 }
 
-tasks.jar {
+// ADR-009 the jar holds the Kotlin standard library and snakeyaml under a package of its own, so that `java -jar` needs
+// only a JDK and a consumer cannot get a second snakeyaml on the classpath of the CLI
+tasks.shadowJar {
+    archiveClassifier.set("")
     manifest {
         attributes("Main-Class" to "de.seuhd.codeslop.cli.MainKt", "Implementation-Version" to project.version)
     }
-    // ADR-001 the jar holds the Kotlin standard library, so that `java -jar` needs only a JDK
-    from(configurations.runtimeClasspath.map { classpath -> classpath.map { zipTree(it) } })
+    relocate("org.yaml.snakeyaml", "de.seuhd.codeslop.shaded.snakeyaml")
+    mergeServiceFiles()
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/versions/*/module-info.class")
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+// ADR-009 the jar of shadowJar is the only jar, so that the launcher and the release find one file
+tasks.jar {
+    enabled = false
 }
 
 // ADR-004 the jar holds the plugin, with the general rules, the profiles, the skills, and the launchers

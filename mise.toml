@@ -10,5 +10,6 @@ gradle = '9.9'
 postinstall = "git config core.hooksPath .githooks"
 
 [env]
-# The hooks of this repository run the jar that `gradle :cli:jar` builds (plugins/code-slop/hooks/code-slop-hook.sh).
+# The hooks of this repository run the jar that `gradle :cli:shadowJar` builds
+# (plugins/code-slop/hooks/code-slop-hook.sh).
 CODE_SLOP_JAR = "{{config_root}}/cli/build/libs"
