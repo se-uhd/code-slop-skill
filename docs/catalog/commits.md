@@ -5,15 +5,15 @@ files instead.
 
 | ID | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
-| CO1 | The subject is type(scope): description | deterministic |  |
-| CO2 | The subject has at most 72 characters | deterministic |  |
-| CO3 | The subject does not end with a period | deterministic |  |
-| CO4 | A blank line and a body of bullets follow the subject | deterministic |  |
-| CO5 | The body holds only bullets and their continuation lines | deterministic |  |
-| CO6 | A bullet has at most two lines | deterministic |  |
-| CO7 | A line of the body has at most 72 characters | deterministic |  |
-| CO8 | The body has one to five bullets | deterministic |  |
-| CO9 | The trailers form the last paragraph | deterministic |  |
+| CO1 | The subject is type(scope): description | deterministic | `check-commit` |
+| CO2 | The subject has at most 72 characters | deterministic | `check-commit` |
+| CO3 | The subject does not end with a period | deterministic | `check-commit` |
+| CO4 | A blank line and a body of bullets follow the subject | deterministic | `check-commit` |
+| CO5 | The body holds only bullets and their continuation lines | deterministic | `check-commit` |
+| CO6 | A bullet has at most two lines | deterministic | `check-commit` |
+| CO7 | A line of the body has at most 72 characters | deterministic | `check-commit` |
+| CO8 | The body has one to five bullets | deterministic | `check-commit` |
+| CO9 | The trailers form the last paragraph | deterministic | `check-commit` |
 
 ## Rules
 

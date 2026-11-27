@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.CatalogCheck
 import de.seuhd.codeslop.cli.catalog.CatalogDocs
+import de.seuhd.codeslop.cli.catalog.Implementations
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckRequest
@@ -197,7 +198,7 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
         val root = terminal.root(options)
         val resources = Resources.repository(root)
-        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all)
+        val check = CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root))
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
             docs.render().forEach { (path, text) ->

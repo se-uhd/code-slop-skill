@@ -6,6 +6,7 @@
 id = "CO1"
 title = "The subject is type(scope): description"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = """
 The subject starts with a type from the list of the repository, an optional scope in parentheses, an optional `!` \
 for a breaking change, a colon and one space, and a description that does not start with a space.\
@@ -19,6 +20,7 @@ references = ["Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-fo
 id = "CO2"
 title = "The subject has at most 72 characters"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = "The subject has at most 72 characters, counted as code points."
 rationale = "72 characters fit the one-line logs of the tools and leave room for the type and the scope."
 fix = "Shorten the description, and move the detail into a bullet."
@@ -29,6 +31,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md: 72 covers 78 of the
 id = "CO3"
 title = "The subject does not end with a period"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = "The subject is a title, not a sentence, and ends without a period."
 rationale = "A period spends a character of the subject and differs from the rest of the history."
 fix = "Delete the period."
@@ -39,6 +42,7 @@ references = ["Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-fo
 id = "CO4"
 title = "A blank line and a body of bullets follow the subject"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = "The second line is blank, and a body of at least one bullet follows it."
 rationale = "The body states why the change was made, which the diff does not show."
 fix = "Add a blank line and a bullet with the reason."
@@ -49,6 +53,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "CO5"
 title = "The body holds only bullets and their continuation lines"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = """
 Each line of the body starts a bullet with `- ` or continues the bullet above it with two spaces. A blank line \
 separates only the trailers.\
@@ -62,6 +67,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "CO6"
 title = "A bullet has at most two lines"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = "A bullet has at most two lines; a longer argument goes into a decision record."
 rationale = "A bullet of three lines states more than one point or explains what a record should hold."
 fix = "Split the bullet, or move the argument into a decision record and name it."
@@ -72,6 +78,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "CO7"
 title = "A line of the body has at most 72 characters"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = "Each line of the body has at most 72 characters, counted as code points."
 rationale = "A log in a terminal of 80 columns indents the body by four spaces."
 fix = "Wrap the line, and indent the continuation by two spaces."
@@ -82,6 +89,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "CO8"
 title = "The body has one to five bullets"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = "The body has at least one bullet and at most five."
 rationale = "A change that needs more than five reasons is several changes."
 fix = "Split the commit, or merge bullets that state the same reason."
@@ -92,6 +100,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "CO9"
 title = "The trailers form the last paragraph"
 detection = "deterministic"
+checked-by = ["check-commit"]
 principle = """
 Trailers such as `Co-Authored-By:` form the last paragraph, after a blank line, and every line of that paragraph is \
 a trailer.\

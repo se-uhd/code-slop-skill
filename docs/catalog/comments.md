@@ -5,18 +5,18 @@ files instead.
 
 | ID | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
-| CM1 | A comment outside a doc comment points to a decision, a document, or an external constraint | deterministic |  |
-| CM2 | A pointer has at most three lines | deterministic |  |
-| CM3 | A doc comment is short | deterministic |  |
-| CM4 | A private declaration has no doc comment | deterministic |  |
-| CM5 | A contract has a doc comment | deterministic |  |
-| CM6 | A documented public function documents each parameter | deterministic |  |
-| CM7 | The texts of the generated API documentation are short | deterministic |  |
-| CM8 | A comment has no filler phrase and no inflated word | deterministic |  |
-| CM9 | A comment uses the typed form of dashes, arrows, and quotes | deterministic |  |
-| CM10 | A comment marks no unfinished work | deterministic |  |
+| CM1 | A comment outside a doc comment points to a decision, a document, or an external constraint | deterministic | `check-comments`, `detekt:LineComment` |
+| CM2 | A pointer has at most three lines | deterministic | `check-comments`, `detekt:LineComment` |
+| CM3 | A doc comment is short | deterministic | `check-comments`, `detekt:KDocLength` |
+| CM4 | A private declaration has no doc comment | deterministic | `detekt:PrivateKDoc`, `profiles` |
+| CM5 | A contract has a doc comment | deterministic | `detekt:UndocumentedContract`, `profiles` |
+| CM6 | A documented public function documents each parameter | deterministic | `detekt:UndocumentedFunctionParameter`, `profiles` |
+| CM7 | The texts of the generated API documentation are short | deterministic | `detekt:OpenApiTextLength`, `profiles` |
+| CM8 | A comment has no filler phrase and no inflated word | deterministic | `profiles` |
+| CM9 | A comment uses the typed form of dashes, arrows, and quotes | deterministic | `profiles` |
+| CM10 | A comment marks no unfinished work | deterministic | `profiles` |
 | CM11 | A comment does not narrate the code | judgment |  |
-| CM12 | A comment names its target instead of a position | deterministic |  |
+| CM12 | A comment names its target instead of a position | deterministic | `profiles` |
 
 ## Rules
 

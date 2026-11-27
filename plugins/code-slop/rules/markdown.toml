@@ -6,6 +6,7 @@
 id = "MD1"
 title = "Every Markdown file has an entry in the limits"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = "Each Markdown file that the repository tracks matches an entry of the limits file, which names its source."
 rationale = "A new file without an entry escapes every limit, and an agent creates new files to avoid a limit."
 fix = "Add the text to a listed file, or add an entry with a source for the new kind of file."
@@ -16,6 +17,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "MD2"
 title = "A line of prose has at most the line length of the repository"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = """
 A line of prose has at most the line length of the limits file, 120 characters by default. Front matter, code \
 blocks, tables, and link reference definitions are not prose.\
@@ -29,6 +31,7 @@ references = ["coffee-kitty, config/markdown/limits.yml"]
 id = "MD3"
 title = "A file has at most the lines of its entry"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = """
 A file has at most the number of lines of its entry. A file that an agent loads on every turn counts the rule files \
 that load with it.\
@@ -48,6 +51,7 @@ references = ["campus-coffee-consumption, doc/adr/015-limits-for-markdown-files.
 id = "MD4"
 title = "A section has at most the lines of its entry"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = "A section, from a heading to the next heading, has at most the lines that its entry allows."
 rationale = "A long section hides its point, and a reader skips it."
 fix = "Split the section, or move its detail into a document that it names."
@@ -58,6 +62,7 @@ references = ["coffee-kitty, config/markdown/limits.yml"]
 id = "MD5"
 title = "The changelog follows Keep a Changelog"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = """
 The changelog starts with its title, has a heading per version with the newest first, the sections Added, Changed, \
 Deprecated, Removed, Fixed, and Security in this order, each once and with a bullet, and only bullets of at most \
@@ -72,6 +77,7 @@ references = ["Keep a Changelog 1.1.0, as coffee-kitty config/markdown/limits.ym
 id = "MD6"
 title = "A decision record has the structure of its template"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = """
 A decision record has a file name with its number, one title, the sections and metadata headings of its template in \
 their order, a status of the template with links to the records that amend or supersede it, a date, the people \
@@ -86,6 +92,7 @@ references = ["Michael Nygard, Documenting Architecture Decisions, as coffee-kit
 id = "MD7"
 title = "The decision records are numbered without a gap"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = "The numbers of the decision records in a folder run from 001 to the highest without a gap or a duplicate."
 rationale = "A pointer names a record by its number, so a duplicate makes the pointer ambiguous."
 fix = "Renumber the new record."
@@ -96,6 +103,7 @@ references = ["coffee-kitty, doc/adr/016-structure-of-an-adr.md"]
 id = "MD8"
 title = "The lists of the rule files match their front matter"
 detection = "deterministic"
+checked-by = ["check-markdown"]
 principle = """
 The lists of the rule files of the agents, between the generated markers, match the description and the paths in \
 the front matter of each rule file.\

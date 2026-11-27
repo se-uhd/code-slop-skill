@@ -9,6 +9,7 @@
 id = "CM1"
 title = "A comment outside a doc comment points to a decision, a document, or an external constraint"
 detection = "deterministic"
+checked-by = ["check-comments", "detekt:LineComment"]
 principle = """
 A comment that is not a doc comment is a pointer: it names a decision record and the part of it that applies, a \
 section of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its \
@@ -38,6 +39,7 @@ references = [
 id = "CM2"
 title = "A pointer has at most three lines"
 detection = "deterministic"
+checked-by = ["check-comments", "detekt:LineComment"]
 principle = """
 A pointer to a decision or an external constraint is at most three lines long. A longer explanation belongs in the \
 record that the pointer names.\
@@ -54,6 +56,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"
 id = "CM3"
 title = "A doc comment is short"
 detection = "deterministic"
+checked-by = ["check-comments", "detekt:KDocLength"]
 principle = """
 A doc comment states the contract of a declaration in a few lines: at most six lines of description on a type and \
 three on a member in the default limits, and one line for each tag. A repository sets its own limits from the \
@@ -75,6 +78,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"
 id = "CM4"
 title = "A private declaration has no doc comment"
 detection = "deterministic"
+checked-by = ["detekt:PrivateKDoc", "profiles"]
 principle = "Only a contract has a doc comment, and a private declaration is not a contract."
 rationale = """
 A doc comment on a private declaration documents an implementation detail, which the next change of the same file \
@@ -88,6 +92,7 @@ references = ["coffee-kitty, doc/adr/023-static-analysis-in-the-build.md"]
 id = "CM5"
 title = "A contract has a doc comment"
 detection = "deterministic"
+checked-by = ["detekt:UndocumentedContract", "profiles"]
 principle = """
 The declarations that other modules implement or configure have a doc comment: the interfaces of the ports of a \
 hexagonal architecture, their functions, and the classes that bind configuration properties.\
@@ -104,6 +109,7 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 id = "CM6"
 title = "A documented public function documents each parameter"
 detection = "deterministic"
+checked-by = ["detekt:UndocumentedFunctionParameter", "profiles"]
 principle = """
 When a public function has a doc comment, the comment names each parameter with its tag. A tag for a property does \
 not count.\
@@ -120,6 +126,7 @@ references = ["coffee-kitty, detekt-rules UndocumentedFunctionParameter"]
 id = "CM7"
 title = "The texts of the generated API documentation are short"
 detection = "deterministic"
+checked-by = ["detekt:OpenApiTextLength", "profiles"]
 principle = """
 A summary of an operation or a schema is one sentence of at most 60 characters, a description at most 120, and the \
 description of an operation or of the whole API at most 360.\
@@ -136,6 +143,7 @@ references = ["coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-tex
 id = "CM8"
 title = "A comment has no filler phrase and no inflated word"
 detection = "deterministic"
+checked-by = ["profiles"]
 principle = """
 A comment states its point without a lead-in such as "note that" or "it is worth noting", without praise such as \
 "powerful" or "seamless", and with the plain word instead of an inflated one, such as use instead of utilize.\
@@ -152,6 +160,7 @@ references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md"]
 id = "CM9"
 title = "A comment uses the typed form of dashes, arrows, and quotes"
 detection = "deterministic"
+checked-by = ["profiles"]
 principle = """
 A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, \
 because these are the characters that a keyboard types.\
@@ -165,6 +174,7 @@ references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md (G.em-dash
 id = "CM10"
 title = "A comment marks no unfinished work"
 detection = "deterministic"
+checked-by = ["profiles"]
 principle = """
 A comment does not mark work for later, such as a to-do marker, a workaround, or a temporary fix. The work happens in \
 the change or goes into an issue.\
@@ -194,6 +204,7 @@ references = ["code-slop, rules/tests.toml (A3)"]
 id = "CM12"
 title = "A comment names its target instead of a position"
 detection = "deterministic"
+checked-by = ["profiles"]
 principle = """
 A comment refers to a symbol, a file, or a section by name, not by a position such as "above", "below", or "as \
 mentioned earlier".\

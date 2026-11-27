@@ -27,6 +27,7 @@ references = []
 id = "M2"
 title = "State each accepted rule as an invariant, and treat a broken rule as a finding"
 detection = "deterministic"
+checked-by = ["models:Tlc"]
 principle = """
 Each rule that the stakeholder accepts is an invariant that the checker checks in every state. A rule about
 information that the model does not hold needs a new variable. A state without a next step breaks a rule unless the
@@ -71,6 +72,7 @@ references = []
 id = "M4"
 title = "Derive each diagram from its model, and fail the build when a committed diagram differs"
 detection = "deterministic"
+checked-by = ["models:writeOrCompare", "models:classDiagrams"]
 principle = """
 A statechart is derived from the state graph that the checker writes, and a class diagram from the structure model,
 including the multiplicities that the model finder derives. The repository commits the source and the rendering of
@@ -138,6 +140,7 @@ references = []
 id = "M7"
 title = "Replay every step of the model on the code"
 detection = "deterministic"
+checked-by = ["models:parseDot", "test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
 principle = """
 A model of existing code has a replay test. The checker writes the complete state graph, with a larger bound than
 the chart. For each step, the test builds the state before the step in the code in several ways, such as at the last
@@ -162,6 +165,7 @@ references = []
 id = "M8"
 title = "Map each action to a function, and each function to an action or a reason"
 detection = "deterministic"
+checked-by = ["models:nextActions", "models:functionNames", "models:annotatedActions"]
 principle = """
 The mapping between the model and the code is complete in both directions. Each action of the next-state relation
 names the function that takes the step. Each function of the interface of the modeled unit is an action, a query
@@ -203,6 +207,7 @@ references = []
 id = "M10"
 title = "Test each assumption that a model makes about the code"
 detection = "deterministic"
+checked-by = ["test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
 principle = """
 A model of concurrent requests assumes transactions, locks, versions, and an order of reads. A test checks each
 assumption in the code, and the checker shows that a rule breaks without each mechanism. Such a test may check an
@@ -223,6 +228,7 @@ references = []
 id = "M11"
 title = "Check a structure model against the classes in both directions"
 detection = "deterministic"
+checked-by = ["models:AlloyModel", "test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
 principle = """
 A structure model has an entity for each stored class, a field for each property except the metadata of storage, and
 an enumeration for each enum of a property. The test fails for a class without an entity and for an entity without a
@@ -244,6 +250,7 @@ references = []
 id = "M12"
 title = "Check every place that states a value rule against the model"
 detection = "deterministic"
+checked-by = ["test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
 principle = """
 The structure model states each value rule once: a predicate for the accepted values of a property and a named bound
 for each limit, such as a largest length. The test reads every place in the code that states a bound, such as a

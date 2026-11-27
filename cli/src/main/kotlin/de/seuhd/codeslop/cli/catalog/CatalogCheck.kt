@@ -16,7 +16,8 @@ class CatalogCheck(
     private val resources: Resources,
     private val detectors: List<Detector>,
     private val mutationAdapters: List<MutationAdapter>,
-    private val languages: List<LanguageAdapter>
+    private val languages: List<LanguageAdapter>,
+    private val implementations: Implementations = Implementations(null)
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
@@ -27,7 +28,7 @@ class CatalogCheck(
     fun check(documents: Map<String, String>): CheckResult =
         CheckResult(
             violations =
-                references() + detection() + profileEntries() + texts.citations() +
+                references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
                     texts.vocabulary(Vocabulary(names())) + documents(documents)
         )
@@ -61,6 +62,20 @@ class CatalogCheck(
 
                 else -> {
                     null
+                }
+            }
+        }
+
+    /** Each deterministic rule outside the test catalog names what checks it, and each name exists. */
+    private fun checkedBy(): List<Violation> =
+        catalog.rules.filter { it.catalog != TESTS && it.detection == Detection.DETERMINISTIC }.flatMap { rule ->
+            val path = "rules/${rule.catalog}.toml"
+            val entries = rule.config.strings("checked-by").orEmpty()
+            if (entries.isEmpty()) {
+                listOf(Violation(path, null, "${rule.id}: a deterministic rule names what checks it in checked-by"))
+            } else {
+                entries.filterNot(implementations::exists).map {
+                    Violation(path, null, "${rule.id}: checked-by names $it, which does not exist")
                 }
             }
         }
@@ -139,6 +154,7 @@ class CatalogCheck(
     }
 
     private companion object {
+        const val TESTS = "tests"
         val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
 
         /** Tools that a general rule must not name either, although no profile or adapter describes them yet. */

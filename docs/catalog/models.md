@@ -6,17 +6,17 @@ files instead.
 | ID | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
 | M1 | Model a flow whose correctness depends on the order of its steps | judgment |  |
-| M2 | State each accepted rule as an invariant, and treat a broken rule as a finding | deterministic |  |
+| M2 | State each accepted rule as an invariant, and treat a broken rule as a finding | deterministic | `models:Tlc` |
 | M3 | Keep the model small and name every step | judgment |  |
-| M4 | Derive each diagram from its model, and fail the build when a committed diagram differs | deterministic |  |
+| M4 | Derive each diagram from its model, and fail the build when a committed diagram differs | deterministic | `models:writeOrCompare`, `models:classDiagrams` |
 | M5 | Label a statechart in the words of its reader | judgment |  |
 | M6 | Hand the stakeholder the chart, each broken rule with its shortest path, and what the model leaves out | judgment |  |
-| M7 | Replay every step of the model on the code | deterministic |  |
-| M8 | Map each action to a function, and each function to an action or a reason | deterministic |  |
+| M7 | Replay every step of the model on the code | deterministic | `models:parseDot`, `test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt` |
+| M8 | Map each action to a function, and each function to an action or a reason | deterministic | `models:nextActions`, `models:functionNames`, `models:annotatedActions` |
 | M9 | Replay the bounds of the model at the limits of the code | judgment |  |
-| M10 | Test each assumption that a model makes about the code | deterministic |  |
-| M11 | Check a structure model against the classes in both directions | deterministic |  |
-| M12 | Check every place that states a value rule against the model | deterministic |  |
+| M10 | Test each assumption that a model makes about the code | deterministic | `test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt` |
+| M11 | Check a structure model against the classes in both directions | deterministic | `models:AlloyModel`, `test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt` |
+| M12 | Check every place that states a value rule against the model | deterministic | `test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt` |
 
 ## Rules
 

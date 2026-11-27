@@ -51,6 +51,9 @@ fails when a class is missing from its file.
   which applies to every test file of its language, count for each profile of the language. A profile without markers
   also counts as covered when each other profile of its language covers the rule with a detector or an entry of its
   own;
+- every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
+  it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
+  tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
 - every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
   adapter, after the `header` of the profile, so that the selection of the profiles decides as in a repository. The

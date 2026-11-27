@@ -69,6 +69,8 @@ in the README. Every release is also a Git tag.
 
 - `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection
   class, an unknown reference ID, and a stale file in `docs/catalog/`.
+- Each deterministic rule of the catalogs of comments, commits, Markdown, and models names what checks it in
+  `checked-by`, which `catalog --check` resolves and `docs/catalog/` shows.
 - `catalog --check` finds the names of languages and tools in every field of a rule in their variants, such as
   `JUnit-style`, and `docs/catalog/` renders the rules of catalogs without groups.
 - New detectors: retries and focused tests in Bats, retries in Vitest, trivial assertions and untyped errors in
