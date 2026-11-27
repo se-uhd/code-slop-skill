@@ -24,16 +24,14 @@ object Commands {
         gitCommit
             .findAll(command)
             .map { match ->
-                var directory = cwd
+                var directory: Path? = cwd
                 cd.findAll(command.substring(0, match.range.first)).forEach {
-                    directory =
-                        resolve(directory, it.groupValues[1])
+                    directory = directory?.let { dir -> resolve(dir, it.groupValues[1]) }
                 }
                 directoryOption.findAll(match.groupValues[1]).forEach {
-                    directory =
-                        resolve(directory, it.groupValues[1])
+                    directory = directory?.let { dir -> resolve(dir, it.groupValues[1]) }
                 }
-                if (Files.isDirectory(directory)) directory.normalize() else cwd
+                directory?.takeIf { Files.isDirectory(it) }?.normalize() ?: cwd
             }.distinct()
             .toList()
 
@@ -52,7 +50,7 @@ object Commands {
         val files = linkedSetOf<Path>()
         var current: Path? = null
         for (match in patchFile.findAll(patch)) {
-            val path = resolve(cwd, match.groupValues[2])
+            val path = resolve(cwd, match.groupValues[2]) ?: continue
             when (match.groupValues[1]) {
                 "Delete File" -> {
                     files.remove(path).also { current = null }
@@ -72,10 +70,11 @@ object Commands {
         return files.toList()
     }
 
+    /** [argument] relative to [directory], or null when it is no valid path, such as with a NUL character. */
     private fun resolve(
         directory: Path,
         argument: String
-    ): Path {
+    ): Path? {
         val unquoted =
             if (argument.length > 1 && argument[0] in "\"'" && argument.last() == argument[0]) {
                 argument.substring(1, argument.length - 1)
@@ -89,6 +88,6 @@ object Commands {
                 unquoted.startsWith("~/") -> home + unquoted.substring(1)
                 else -> unquoted
             }
-        return directory.resolve(expanded).normalize()
+        return runCatching { directory.resolve(expanded).normalize() }.getOrNull()
     }
 }

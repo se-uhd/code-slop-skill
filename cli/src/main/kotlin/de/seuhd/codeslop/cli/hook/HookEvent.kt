@@ -32,7 +32,10 @@ data class HookEvent(
         ): HookEvent? {
             val event = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *> ?: return null
             val input = (event["tool_input"] as? Map<*, *>).orEmpty()
-            val cwd = (event["cwd"] as? String)?.let { Path.of(it) }?.takeIf { Files.isDirectory(it) } ?: fallbackCwd
+            val cwd =
+                (event["cwd"] as? String)
+                    ?.let { runCatching { Path.of(it) }.getOrNull() }
+                    ?.takeIf { Files.isDirectory(it) } ?: fallbackCwd
             return HookEvent(
                 name = event["hook_event_name"] as? String ?: "PostToolUse",
                 tool = (event["tool_name"] as? String).orEmpty().lowercase(),

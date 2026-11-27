@@ -5,9 +5,12 @@ import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import java.nio.file.Files
 import java.nio.file.Path
 
 class CliTest {
@@ -63,6 +66,33 @@ class CliTest {
     @Test
     fun `ignores a hook event that is no JSON`() {
         assertThat(run("hook", input = "no json")).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """"hook_event_name":"Stop","cwd":"/tmp\u0000x"""",
+            """"tool_name":"Edit","tool_input":{"file_path":"a\u0000Test.kt"}""",
+            """"tool_name":"Bash","tool_input":{"command":"cd a\u0000b && git commit"}""",
+            """"tool_name":"apply_patch","tool_input":{"command":"*** Add File: a\u0000.md"}"""
+        ]
+    )
+    fun `ignores a path with a NUL character in a hook event`(event: String) {
+        val repository = Repository(work)
+        val exitCode = run("hook", "--root", repository.root.toString(), input = "{$event}")
+
+        assertThat(exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `turns an error of the dispatcher into one line and exit code 1`() {
+        val repository = Repository(work)
+        Files.write(repository.root.resolve("code-slop.toml"), byteArrayOf(0xFF.toByte(), 0xFE.toByte()))
+        val event = """{"hook_event_name":"Stop","cwd":"${repository.root}"}"""
+
+        assertThat(run("hook", "--root", repository.root.toString(), input = event)).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().trim().lines()).singleElement().asString().startsWith("code-slop hook:")
     }
 
     @Test

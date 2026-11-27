@@ -13,6 +13,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
+import de.seuhd.codeslop.cli.hook.HookOutput
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
 import de.seuhd.codeslop.cli.mutation.Summary
@@ -87,12 +88,20 @@ class Cli(
         }
     }
 
+    /**
+     * Dispatches the event on stdin. A failure prints one line and exits with 1, which no client reads as a block,
+     * so that an event that the dispatcher cannot handle never stops the agent.
+     */
     private fun hook(args: List<String>): Int {
         val options = Options.parse(args, valued = setOf("--root"))
         val project = options.value("--root")?.let { terminal.workingDir.resolve(it).normalize() }
         val text = terminal.input.readBytes().toString(Charsets.UTF_8)
         val event = HookEvent.parse(text, terminal.workingDir) ?: return CheckResult.EXIT_CLEAN
-        val output = Dispatcher(project).handle(event)
+        val output =
+            runCatching { Dispatcher(project).handle(event) }.getOrElse { e ->
+                if (e is Toml.TomlException) throw e
+                HookOutput(CheckResult.EXIT_FAILURE, stderr = "code-slop hook: ${e.javaClass.simpleName}: ${e.message}")
+            }
         if (output.stdout.isNotEmpty()) terminal.out.println(output.stdout)
         if (output.stderr.isNotEmpty()) terminal.err.println(output.stderr)
         return output.exitCode
