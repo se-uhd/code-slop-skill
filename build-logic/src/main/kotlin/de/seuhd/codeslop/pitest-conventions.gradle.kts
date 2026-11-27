@@ -15,16 +15,24 @@ val slowerByFactor = "1.25"
 configure<PitestPluginExtension> {
     pitestVersion.set(libs.findVersion("pitest-tool").get().requiredVersion)
     junit5PluginVersion.set(libs.findVersion("pitest-junit5").get().requiredVersion)
-    // ADR-007 every class of the subproject, and -PpitTargets=<glob>,<glob> limits a run to some classes
+    // ADR-011 every class of the subproject. -PpitTargets=<glob>,<glob> limits a run to some classes, and
+    // -PpitExcluded=<glob>,<glob> leaves out the classes of the other runs, so that the jobs of CI split the classes
     targetClasses.set(
         providers
             .gradleProperty("pitTargets")
             .map { it.split(',') }
             .orElse(listOf("de.seuhd.codeslop.*"))
     )
+    excludedClasses.set(
+        providers
+            .gradleProperty("pitExcluded")
+            .map { it.split(',') }
+            .orElse(emptyList())
+    )
     targetTests.set(listOf("de.seuhd.codeslop.*"))
-    // ADR-007 the test of the launcher starts a JVM for each case, which a mutant of the code cannot change
-    excludedTestClasses.set(listOf("de.seuhd.codeslop.cli.hook.LauncherTest"))
+    // ADR-007 the test of the launcher starts a JVM for each case, and the test of the guide compiles its examples with
+    // the classpath of Gradle, which the minions of PIT do not have
+    excludedTestClasses.set(listOf("de.seuhd.codeslop.cli.hook.LauncherTest", "de.seuhd.codeslop.models.GuideTest"))
     // ADR-007 a mutant that makes a lexer or a parser loop forever counts as killed once its test runs 2 seconds longer
     timeoutConstInMillis.set(timeoutMillis)
     timeoutFactor.set(slowerByFactor.toBigDecimal())

@@ -4,7 +4,7 @@
 
 ### Status
 
-Accepted
+Accepted, amended by [ADR-011](011-coverage-and-mutation-bar.md)
 
 ### Date
 

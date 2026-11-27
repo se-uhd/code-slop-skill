@@ -166,9 +166,10 @@ and the baseline do.
 
 ## Thresholds after a merge
 
-The coverage gate, the thresholds of PIT, and the limit of CPD are measured on the code of `main` (ADR 007). A merge of
-the branches `checkers` and `models` measures them again and records the new values in ADR 007, without lowering a
-value below the measurement.
+The coverage gate and the thresholds of PIT follow the bar of Coffee Kitty and campus (ADR 011), and the limit of CPD
+is measured on the code of `main` (ADR 007). A merge measures them again and records the new values in ADR 011,
+without lowering a threshold. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
+`gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out.
 
 ## Interface of the checks
 
