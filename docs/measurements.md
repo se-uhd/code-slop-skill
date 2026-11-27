@@ -28,7 +28,7 @@ cores, Apple M4 Max), with other builds running.
 | I6 | 5 | 8 | | | | 0 | all 13 in `models/`, whose rule checks read the models and the source on purpose |
 | N9 | | 1 | | 3 | | 0 | 0 |
 | F6 | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
-| T11 | | | | | 47 | 0 | 0; a `[[ ]]` in the middle of a test, which Bash before 4.1 ignores |
+| T11 | | | | | 1 | 0 | 0; a check before `&&` in the middle of a test. The 46 `[[ ]]` in the middle of a test count only with `[tests.bats] bash` before 4.1, and seuhd-infra runs Bash 5 on Ubuntu 26.04 |
 | I2 (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
 | I1 (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
 
