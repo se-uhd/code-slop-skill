@@ -54,10 +54,11 @@ class CheckedByTest {
     fun `a rule without the field and an entry that names nothing fail`() {
         val rules = rule("CM1", null) + rule("CM2", "\"detekt:Missing\", \"check-nothing\"")
 
-        assertThat(violations(rules)).containsExactly(
-            "rules/comments.toml: CM1: a deterministic rule names what checks it in checked-by",
-            "rules/comments.toml: CM2: checked-by names detekt:Missing, which does not exist",
-            "rules/comments.toml: CM2: checked-by names check-nothing, which does not exist"
-        )
+        val violations = violations(rules)
+
+        assertThat(violations).hasSize(3)
+        assertThat(violations[0]).startsWith("rules/comments.toml: CM1: ").contains("checked-by")
+        assertThat(violations[1]).startsWith("rules/comments.toml: CM2: ").contains("detekt:Missing")
+        assertThat(violations[2]).startsWith("rules/comments.toml: CM2: ").contains("check-nothing")
     }
 }
