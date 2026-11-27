@@ -19,6 +19,15 @@ class DiagramsTest {
     }
 
     @Test
+    fun `renderSvg fails and names the line when PlantUML cannot read the source`() {
+        val titleOnTwoLines = "@startuml\ntitle A\n(B)\nstate Idle\n@enduml\n"
+
+        assertThatThrownBy { renderSvg(titleOnTwoLines) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContaining("line 4")
+    }
+
+    @Test
     fun `isCurrent compares an SVG only by the source that it embeds`(
         @TempDir dir: Path
     ) {

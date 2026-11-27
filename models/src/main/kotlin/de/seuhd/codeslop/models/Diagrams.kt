@@ -3,6 +3,7 @@ package de.seuhd.codeslop.models
 import net.sourceforge.plantuml.FileFormat
 import net.sourceforge.plantuml.FileFormatOption
 import net.sourceforge.plantuml.SourceStringReader
+import net.sourceforge.plantuml.error.PSystemError
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -18,10 +19,16 @@ private val EMBEDDED_SOURCE = Regex("""<\?plantuml-src (\S+)\?>""")
  *
  * @param source a PlantUML diagram
  * @return the SVG document
+ * @throws IllegalArgumentException if PlantUML cannot read the source, instead of an SVG that shows the error
  */
 fun renderSvg(source: String): String {
+    val reader = SourceStringReader(source)
+    reader.blocks.map { it.diagram }.filterIsInstance<PSystemError>().firstOrNull()?.let { error ->
+        val line = error.lineLocation?.position?.plus(1)
+        throw IllegalArgumentException("PlantUML cannot read line $line of the diagram: ${error.firstError?.error}")
+    }
     val out = ByteArrayOutputStream()
-    SourceStringReader(source).outputImage(out, FileFormatOption(FileFormat.SVG))
+    reader.outputImage(out, FileFormatOption(FileFormat.SVG))
     return out.toString(Charsets.UTF_8)
 }
 
