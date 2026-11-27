@@ -1,4 +1,4 @@
-# How the comment rules show in Kotlin. The detekt rules of code-slop-detekt check them in the build (ADR 003), so
+# How the comment rules show in Kotlin. The detekt rules of code-slop-detekt check them in the build (ADR 006), so
 # check-comments leaves Kotlin out unless a repository adds it to [comments] languages.
 title = "Comments in Kotlin"
 kind = "comments"

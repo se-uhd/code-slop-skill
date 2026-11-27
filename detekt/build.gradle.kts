@@ -2,7 +2,7 @@ plugins {
     id("de.seuhd.codeslop.kotlin-conventions")
 }
 
-// ADR-003 the detekt rules of the Kotlin profile, a jar that a consumer loads with detektPlugins
+// ADR-006 the detekt rules of the Kotlin profile, a jar that a consumer loads with detektPlugins
 base {
     archivesName.set("code-slop-detekt")
 }
