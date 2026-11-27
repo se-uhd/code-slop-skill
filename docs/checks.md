@@ -91,11 +91,26 @@ task `ruleIndexCheck` of Coffee Kitty.
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
+| `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A
 shebang is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): a
 consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+
+## `[vocabulary]`
+
+`[vocabulary.avoid]` maps each word or phrase that the prose of a repository avoids to the text to use instead, such as
+`"escape hatch" = "exemption"` (rules MD9 and CM13). `check-markdown` refuses such a word in a line of a Markdown file
+outside the front matter and the code blocks, `check-comments` in a comment outside a directive, and `catalog --check`
+in a catalog or a profile of this repository. A word matches in any case, as a whole word or with a plural suffix, and
+the words of a phrase match across spaces and hyphens on one line. Code spans, link targets, and URLs do not count, so
+a quoted name stays in a code span. The message names the text to use instead.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `avoid` | none | the table of the avoided words and the text to use instead |
+| `exclude` | none | globs of files that keep their words, such as records of their date and copies of other text |
 
 ## `[exemptions]`
 

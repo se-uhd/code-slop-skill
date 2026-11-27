@@ -3,7 +3,9 @@
 This glossary defines one term for each concept of code-slop. Use these terms in the documentation, the skills, the
 general rules and profiles, KDoc and comments, and the messages of the command line. Identifiers keep their spelling,
 and the Code column lists the identifiers that name a concept. Each definition names the broader concept and the
-characteristics that set the concept apart, after ISO 704, so that it can replace the term.
+characteristics that set the concept apart, after ISO 704, so that it can replace the term. `[vocabulary.avoid]` of
+`config/code-slop.toml` lists the words that the repository avoids, each with the text to use instead, and the checks
+refuse them (`docs/checks.md`).
 
 ## Catalog
 

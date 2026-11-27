@@ -17,6 +17,7 @@ files instead.
 | CM10 | A comment marks no unfinished work | deterministic | `profiles` |
 | CM11 | A comment does not narrate the code | judgment |  |
 | CM12 | A comment names its target instead of a position | deterministic | `profiles` |
+| CM13 | A comment uses none of the words that the repository avoids | deterministic | `check-comments` |
 
 ## Rules
 
@@ -224,3 +225,19 @@ Exemption: None.
 References:
 
 - coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)
+
+### CM13: A comment uses none of the words that the repository avoids
+
+A comment uses none of the words and phrases that the configuration of the repository lists as avoided, each with the
+term to use instead. A directive of a tool, a code span, and a URL are not prose.
+
+Why: A glossary that lists a word to avoid does not stop the next agent from writing it in a comment, and a review finds
+a use only by chance. A check finds every use, and its message names the term to use instead.
+
+Fix: Rewrite the comment with the term that the message names, and put a quoted name in a code span.
+
+Exemption: The files that the configuration excludes. An identifier keeps its name until a rename changes it.
+
+References:
+
+- ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)

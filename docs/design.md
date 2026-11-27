@@ -62,6 +62,8 @@ fails when a class is missing from its file.
   and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
   a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
   with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its spelling;
+- no line of a catalog or a profile uses a word of `[vocabulary] avoid` of the repository, the words that
+  `check-markdown` (MD9) and `check-comments` (CM13) refuse as well;
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
 
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows

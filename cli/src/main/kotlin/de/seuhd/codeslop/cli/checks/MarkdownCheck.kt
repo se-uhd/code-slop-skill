@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.checks
 
+import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
@@ -25,7 +26,8 @@ import kotlin.io.path.readText
  * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
  * `[markdown]`, and checks that the lists of the rule files match their front matter. Without a limits file, a
  * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these
- * lists first. With files, it reports the violations of these files and of the files whose limits depend on them.
+ * lists first. With files, it reports the violations of these files and of the files whose limits depend on them. A
+ * line outside the front matter and the code blocks that uses a word of `[vocabulary] avoid` fails as well (MD9).
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"
@@ -86,10 +88,28 @@ class MarkdownCheck : Check {
                 config.string("files") == "tree",
                 config.strings("tree-exclude") ?: TREE_EXCLUDE
             ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
-        val violations = limits.check(files) + stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
+        val violations =
+            limits.check(files) + vocabulary(files, AvoidedWords.from(request.config)) +
+                stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
         return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
     }
+
+    private fun vocabulary(
+        files: Map<String, List<String>>,
+        words: AvoidedWords
+    ): List<Violation> =
+        files.filterKeys(words::checks).toSortedMap().flatMap { (path, lines) ->
+            MarkdownLines(lines).text().flatMap { (index, line) ->
+                words.find(line).map {
+                    Violation(
+                        path,
+                        index + 1,
+                        "the line uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}."
+                    )
+                }
+            }
+        }
 
     private fun staleLists(
         stale: List<Violation>,

@@ -112,3 +112,20 @@ rationale = "A hand-edited list stops matching the rules that an agent loads whe
 fix = "Run the command that writes the lists, such as check-markdown --fix."
 exemption = "None."
 references = ["campus-coffee-consumption, doc/adr/014-instructions-for-agents.md"]
+
+[[rule]]
+id = "MD9"
+title = "The prose uses none of the words that the repository avoids"
+detection = "deterministic"
+checked-by = ["check-markdown"]
+principle = """
+A line outside the front matter and the code blocks uses none of the words and phrases that the configuration of the \
+repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not prose.\
+"""
+rationale = """
+A glossary that lists a word to avoid does not stop the next agent from writing it, and a review finds a use only by \
+chance. A check finds every use, and its message names the term to use instead.\
+"""
+fix = "Rewrite the sentence with the term that the message names, and put a quoted name in a code span."
+exemption = "The files that the configuration excludes, such as a record that keeps the terms of its date."
+references = ["ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)"]

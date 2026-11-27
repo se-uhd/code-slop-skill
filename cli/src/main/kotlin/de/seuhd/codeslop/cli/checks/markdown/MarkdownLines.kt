@@ -11,15 +11,16 @@ class MarkdownLines(
     fun scoped(): Boolean = lines.take(frontMatterEnd).any { it.startsWith("paths:") }
 
     /** Returns the index and the text of each line outside the front matter, code blocks, tables, and link targets. */
-    fun prose(): List<Pair<Int, String>> {
+    fun prose(): List<Pair<Int, String>> =
+        text().filter { (_, line) -> !line.trimStart().startsWith("|") && !LINK_TARGET.matches(line) }
+
+    /** Returns the index and the text of each line outside the front matter and code blocks, with the tables. */
+    fun text(): List<Pair<Int, String>> {
         var inCode = false
         return lines.withIndex().mapNotNull { (index, line) ->
             val fence = line.trimStart().startsWith("```") || line.trimStart().startsWith("~~~")
             if (fence) inCode = !inCode
-            val skipped =
-                index < frontMatterEnd || fence || inCode || line.trimStart().startsWith("|") ||
-                    LINK_TARGET.matches(line)
-            if (skipped) null else index to line
+            if (index < frontMatterEnd || fence || inCode) null else index to line
         }
     }
 

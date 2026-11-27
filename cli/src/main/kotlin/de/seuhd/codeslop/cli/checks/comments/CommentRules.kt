@@ -10,7 +10,8 @@ import kotlin.io.path.readText
 
 /**
  * The detectors of the comment rules CM1 to CM3 for every language without a native tool: a doc comment is short,
- * and any other comment is a short pointer to a decision record, a document, or an external constraint.
+ * and any other comment is a short pointer to a decision record, a document, or an external constraint. A rule that
+ * `[comments] rules` leaves out is not checked.
  */
 class CommentRules(
     private val root: Path,
@@ -25,7 +26,7 @@ class CommentRules(
         val lines = group.text
         return when {
             (group.directive && policy.directiveExemptsGroup) || lines.isEmpty() -> null
-            group.isDoc -> doc(group, lines)
+            group.isDoc -> if ("CM3" in policy.rules) doc(group, lines) else null
             else -> pointer(lines)
         }
     }
@@ -47,14 +48,14 @@ class CommentRules(
     private fun pointer(lines: List<String>): String? {
         val first = lines.firstOrNull().orEmpty()
         val external = "external" in policy.pointers && EXTERNAL.containsMatchIn(first)
-        val broken = if (external) null else target(first)
+        val broken = if (external || "CM1" !in policy.rules) null else target(first)
         val max = if (policy.onePointerLine && !external) 1 else policy.maxPointerLines
         return when {
             broken != null -> {
                 "$broken (CM1)."
             }
 
-            lines.size > max -> {
+            lines.size > max && "CM2" in policy.rules -> {
                 "the comment has ${lines.size} lines, more than $max. Move the explanation into the record " +
                     "that it points to (CM2)."
             }
