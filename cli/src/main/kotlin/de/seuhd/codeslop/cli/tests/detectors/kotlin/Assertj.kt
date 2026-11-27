@@ -46,11 +46,6 @@ internal object Assertj {
             "flatExtracting",
             "asList",
             "asString",
-            "asInstanceOf",
-            "first",
-            "last",
-            "element",
-            "singleElement",
             "filteredOn",
             "map",
             "flatMap",
@@ -63,10 +58,16 @@ internal object Assertj {
         file.calls.filter { it.name.substringAfterLast('.').startsWith("assertThat") && it.link.called }
 
     /** The first link after [entry] that checks something, or null. */
-    fun check(entry: Call): Chain.Link? = entry.rest.firstOrNull { it.called && it.name !in CONFIGURATION }
+    fun check(entry: Call): Chain.Link? = checks(entry).firstOrNull()
 
-    /** The links after [entry] that are checks. */
-    fun checks(entry: Call): List<Chain.Link> = entry.rest.filter { it.called && it.name !in CONFIGURATION }
+    /**
+     * The links after [entry] that are checks: a call, or a check that Kotlin reads as a property, such as
+     * `isNotNull`, and no method that configures the assertion.
+     */
+    fun checks(entry: Call): List<Chain.Link> =
+        entry.rest.filter { (it.called || PROPERTY.matches(it.name)) && it.name !in CONFIGURATION }
+
+    private val PROPERTY = Regex("^(?:is|has|does)[A-Z]\\w*")
 }
 
 /** N4: an assertion builder without a terminal call checks nothing. */

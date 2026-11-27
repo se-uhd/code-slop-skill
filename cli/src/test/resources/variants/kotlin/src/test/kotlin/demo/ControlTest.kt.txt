@@ -62,6 +62,14 @@ class ControlTest {
     fun `the user's rating keeps its stars`() = assertThat(Rating(1).stars).isEqualTo(1) // lab - N1
 
     @Test
+    fun `checks that Kotlin reads as properties, and a single element`() {
+        assertThat(Rating(1)).isNotNull
+        assertThat(listOf(Rating(1))).singleElement()
+        assertThat(listOf(Rating(1))).`as`("the ratings").isNotEmpty
+        assertThat(listOf(Rating(1))).extracting("stars") // lab - N4
+    }
+
+    @Test
     fun nested() {
         listOf(1, 2).forEach { n -> run { assertThat(n) } } // lab - N4
     }
