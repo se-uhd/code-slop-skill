@@ -2,6 +2,8 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Hit
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -94,11 +96,14 @@ object Follows {
         source: SourceFile,
         symbol: String
     ): String? {
-        val declaration = declaration(symbol).find(source.code)
-        val open = declaration?.let { source.code.indexOf('{', it.range.last) } ?: -1
-        val close = if (open < 0) -1 else source.closing(open)
-        val start = declaration?.let { source.startOf(source.lineOf(it.range.first)) } ?: 0
-        return if (close < 0) null else source.text.substring(start, close + 1)
+        val tokens = source.tokens
+        return declaration(symbol).find(source.code)?.let { declaration ->
+            val after = tokens.indexAt(declaration.range.last + 1)
+            val open = tokens.forward(after).firstOrNull { tokens.isSymbol(it, "{") }
+            open?.let { tokens.pair(it) }?.let { body ->
+                source.text.substring(source.startOf(source.lineOf(declaration.range.first)), tokens[body.last].end)
+            }
+        }
     }
 
     private fun declaration(symbol: String): Regex {

@@ -117,3 +117,5 @@ in the README. Every release is also a Git tag.
   escape hatch in the comment form of the repository.
 - T3c of Go finds the body of an `if` past a composite literal in its condition, such as `[]int{1}` in a call or in
   the statement before `;`, so that an `if` that only logs is no longer missed there.
+- T6c hashes the body of a followed function past the brackets of its parameters, so that a default lambda such as
+  `rule: (Int) -> Int = { it }` no longer stands for the body.
