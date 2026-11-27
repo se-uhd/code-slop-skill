@@ -93,9 +93,12 @@ trusts every group except `de.seuhd.codeslop`, so the build fails until the entr
 
 ## Change the version
 
-[release.md](release.md#update-of-a-consumer) lists the steps, which go into one commit. `vendor` names each file that
-it writes or deletes, refuses to replace a copy that someone edited, and replaces a file that it did not write only
-with `--force`.
+[release.md](release.md#update-of-a-consumer) lists the steps, which go into one commit. A release that comes from a
+later commit changes the checksums, so each consumer pins and vendors again. `scripts/update-consumer.py <repository>
+<release directory>` sets the checksums of `mise.toml` and `gradle/verification-metadata.xml` to the jars of the
+directory, such as `build/release` of `gradle localRelease` or the downloaded assets, and runs `vendor` of that jar.
+`vendor` names each file that it writes or deletes, refuses to replace a copy that someone edited, and replaces a file
+that it did not write only with `--force`.
 
 ## Test a switch before the release
 
