@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$(git rev-parse --show-toplevel)/.claude/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$(git rev-parse --show-toplevel)/.claude/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the commit, the edited file, or the tests"
           }
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$(git rev-parse --show-toplevel)/.claude/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the edited tests"
           }

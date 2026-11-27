@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "CODE_SLOP_JAR=\"$(git rev-parse --show-toplevel)/cli/build/libs\" sh \"$(git rev-parse --show-toplevel)/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
             "timeout": 120
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "CODE_SLOP_JAR=\"$(git rev-parse --show-toplevel)/cli/build/libs\" sh \"$(git rev-parse --show-toplevel)/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the commit, the edited file, or the tests"
           }
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "CODE_SLOP_JAR=\"$(git rev-parse --show-toplevel)/cli/build/libs\" sh \"$(git rev-parse --show-toplevel)/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
             "timeout": 120,
             "statusMessage": "Checking the edited tests"
           }
