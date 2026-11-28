@@ -53,6 +53,7 @@ in the README. Every release is also a Git tag.
   hooks, and the default `"baseline"` counts them against the baseline. I2 is a heuristic rule with a baseline.
 - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler, and prints the score, the test
   strength, the tests that kill no mutant, and the surviving mutants.
+- `mutation --tool pit --targets` chooses the classes of a change for PIT from the report of a full run.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
   strongest findings in a scratch worktree, and write their reports to `build/code-slop/`, which Git ignores.
 - `docs/measurements.md` records the findings of the scanner in five repositories and the false positives that the

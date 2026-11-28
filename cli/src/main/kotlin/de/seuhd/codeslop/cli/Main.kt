@@ -21,6 +21,7 @@ import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
 import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.mutation.Summary
+import de.seuhd.codeslop.cli.mutation.pit.PitTargets
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
@@ -137,6 +138,7 @@ class Cli(
               hook [--root <dir>]                                      dispatch a hook event from stdin
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
+                [--targets --since <rev> [--project <dir>] [--include | --exclude | --ignore <glob>,...]]
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               --version                                                print the version
 
@@ -148,6 +150,8 @@ class Cli(
 }
 
 private object Commands {
+    private val TARGET_OPTIONS = setOf("--since", "--project", "--include", "--exclude", "--ignore", "--root")
+
     fun check(
         terminal: Terminal,
         name: String,
@@ -228,13 +232,54 @@ private object Commands {
         terminal: Terminal,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--tool"))
+        val options = Options.parse(args, valued = setOf("--tool") + TARGET_OPTIONS)
         val tools = MutationAdapters.all.joinToString(", ") { it.tool }
         val adapter =
             options.value("--tool")?.let { MutationAdapters.byTool(it) }
                 ?: throw UsageException("--tool is one of $tools")
         val report = options.positional.singleOrNull() ?: throw UsageException("name one report")
+        if (options.flag("--targets")) return targets(terminal, adapter, options, terminal.workingDir.resolve(report))
         terminal.out.print(Summary.of(parse(adapter, terminal.workingDir.resolve(report))).format())
+        return CheckResult.EXIT_CLEAN
+    }
+
+    private fun targets(
+        terminal: Terminal,
+        adapter: MutationAdapter,
+        options: Options,
+        report: Path
+    ): Int {
+        val since = options.value("--since")
+        val root = options.value("--root")?.let { terminal.workingDir.resolve(it) } ?: Git.toplevel(terminal.workingDir)
+        if (adapter.tool != "pit" || since == null || root == null) {
+            throw UsageException(
+                when {
+                    adapter.tool != "pit" -> "--targets reads only reports of PIT (--tool pit)"
+                    since == null -> "--targets needs --since <commit of the report>"
+                    else -> "--targets runs in a Git repository, or with --root"
+                }
+            )
+        }
+        val list = { name: String ->
+            options
+                .value(name)
+                ?.split(',')
+                ?.filter { it.isNotBlank() }
+                .orEmpty()
+        }
+        val selection = PitTargets.forProject(root, options.value("--project").orEmpty(), list("--ignore"))
+        val parsed = if (Files.isRegularFile(report)) runCatching { adapter.parse(report) }.getOrNull() else null
+        val changes = PitTargets.changes(root, since)
+        when (val decision = selection.decide(parsed, changes, list("--include"), list("--exclude"))) {
+            is PitTargets.Decision.All -> {
+                terminal.err.println("code-slop: PIT runs over every class of the group, because ${decision.reason}.")
+                terminal.out.println("all")
+            }
+
+            is PitTargets.Decision.Classes -> {
+                terminal.out.println(decision.classes.joinToString(",").ifEmpty { "none" })
+            }
+        }
         return CheckResult.EXIT_CLEAN
     }
 
