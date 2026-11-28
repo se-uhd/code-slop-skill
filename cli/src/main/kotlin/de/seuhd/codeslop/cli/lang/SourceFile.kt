@@ -48,10 +48,6 @@ class SourceFile(
     /** The offset of the first character of [line], counted from 1. */
     fun startOf(line: Int): Int = lineStarts[line - 1]
 
-    /** The text of the comments that start on [line]. */
-    fun commentsOn(line: Int): List<String> =
-        comments.filter { lineOf(it.start) == line }.map { text.substring(it.range) }
-
     /** The offset of the bracket that closes the one at [open] in [code], or -1. */
     fun closing(open: Int): Int {
         val close = PAIRS[code.getOrNull(open)]

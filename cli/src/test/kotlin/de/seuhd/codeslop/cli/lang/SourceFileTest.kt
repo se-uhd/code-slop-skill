@@ -34,16 +34,6 @@ class SourceFileTest {
     }
 
     @Test
-    fun `lists the comments that start on a line`() {
-        val file = kotlin("a // x\nb /* y\nz */ // w\nc")
-
-        assertThat(file.commentsOn(1)).containsExactly("// x")
-        assertThat(file.commentsOn(2)).containsExactly("/* y\nz */")
-        assertThat(file.commentsOn(3)).containsExactly("// w")
-        assertThat(file.commentsOn(4)).isEmpty()
-    }
-
-    @Test
     fun `finds the bracket that closes a bracket and skips the brackets of strings and comments`() {
         val text = "f(a[b{c}], \")\") // )\n"
         val file = kotlin(text)
