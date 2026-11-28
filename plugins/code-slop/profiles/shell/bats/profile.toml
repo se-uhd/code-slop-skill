@@ -240,3 +240,7 @@ reason = "A check that || true swallows is a case of T11, which the review judge
 id = "N9"
 reason = "A test checks the status of run, and the review judges a check that accepts any nonzero status."
 
+[diff]
+assertions = ['^[ \t]*\[\[?[ \t]', '^[ \t]*\(\(', '\b(?:assert|refute)(?:_\w+)?\b']
+skips = ['^[ \t]*skip\b']
+build-files = ["codecov.yml", "codecov.yaml"]

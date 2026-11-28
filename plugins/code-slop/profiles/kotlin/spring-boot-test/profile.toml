@@ -64,3 +64,6 @@ reason = "Spring Boot Test does not expect failures. The assertions of the runne
 [[not-applicable]]
 id = "F6"
 reason = "Spring Boot Test retries no tests."
+
+[diff]
+assertions = ['\.andExpect\w*\s*[({]', '\.expect(?:Status|Body|Header|Cookie)\w*\s*\(']

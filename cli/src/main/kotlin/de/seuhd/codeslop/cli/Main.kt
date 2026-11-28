@@ -23,9 +23,10 @@ import de.seuhd.codeslop.cli.hook.HookOutput
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
+import de.seuhd.codeslop.cli.mutation.MutationMode
+import de.seuhd.codeslop.cli.mutation.MutationModeException
 import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.mutation.Summary
-import de.seuhd.codeslop.cli.mutation.pit.TargetsCommand
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
@@ -372,27 +373,39 @@ private object Commands {
         terminal: Terminal,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--tool") + TargetsCommand.OPTIONS)
+        val modes = MutationAdapters.all.flatMap { it.modes }
+        val options = Options.parse(args, valued = setOf("--tool") + modes.flatMap { it.options })
         val tools = MutationAdapters.all.joinToString(", ") { it.tool }
         val adapter =
             options.value("--tool")?.let { MutationAdapters.byTool(it) }
                 ?: throw UsageException("--tool is one of $tools")
         val report =
             terminal.workingDir.resolve(options.positional.singleOrNull() ?: throw UsageException("name one report"))
-        return when {
-            options.flag("--targets") -> {
-                TargetsCommand.run(terminal, adapter, options, report)
-            }
+        val flag = modes.map { it.flag }.firstOrNull(options::flag)
+        if (flag != null) return mode(terminal, adapter, flag, options, report)
+        terminal.out.print(Summary.of(parse(adapter, report)).format())
+        return CheckResult.EXIT_CLEAN
+    }
 
-            options.flag("--list-unmutated") -> {
-                TargetsCommand.listUnmutated(terminal, adapter, options, report)
-            }
-
-            else -> {
-                terminal.out.print(Summary.of(parse(adapter, report)).format())
-                CheckResult.EXIT_CLEAN
-            }
+    private fun mode(
+        terminal: Terminal,
+        adapter: MutationAdapter,
+        flag: String,
+        options: Options,
+        report: Path
+    ): Int {
+        val mode =
+            adapter.modes.firstOrNull { it.flag == flag } ?: throw UsageException(
+                "$flag reads only reports of " +
+                    MutationAdapters.all.filter { a -> a.modes.any { it.flag == flag } }.joinToString { it.tool }
+            )
+        val values = mode.options.mapNotNull { name -> options.value(name)?.let { name to it } }.toMap()
+        try {
+            mode.run(MutationMode.Request(report, values, terminal.workingDir, terminal.out, terminal.err))
+        } catch (e: MutationModeException) {
+            throw UsageException(e.message.orEmpty(), e)
         }
+        return CheckResult.EXIT_CLEAN
     }
 
     private fun parse(

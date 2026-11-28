@@ -12,6 +12,39 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
 class LanguagesTest {
+    private object Minimal : LanguageAdapter {
+        override val id = "minimal"
+        override val extensions = setOf("min")
+        override val testPatterns = emptyList<Regex>()
+        override val syntax = Syntax.Shell
+    }
+
+    @Test
+    fun `an adapter without its optional names is named by its id and has no example path`() {
+        assertThat(Minimal.names).containsExactly("minimal")
+        assertThat(Minimal.exampleTestPath).isNull()
+    }
+
+    @ParameterizedTest(name = "{0} is {1}")
+    @CsvSource(
+        "'#!/usr/bin/env -S VAR=1 python3.12 -u', python",
+        "'#! /bin/bash -e', shell",
+        "'#!/usr/local/bin/lua5.4', lua",
+        "'#!/usr/bin/osascript', applescript"
+    )
+    fun `finds the language whose adapter names the interpreter of a shebang`(
+        line: String,
+        id: String
+    ) {
+        assertThat(Languages.ofShebang(line)?.id).isEqualTo(id)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["#!", "#!/usr/bin/env", "#!/usr/bin/env ruby", "# python3", "python3"])
+    fun `finds no language for a shebang of an unknown interpreter or a line that is no shebang`(line: String) {
+        assertThat(Languages.ofShebang(line)).isNull()
+    }
+
     @ParameterizedTest(name = "{0} is {1}")
     @CsvSource(
         "src/Main.kt, kotlin",

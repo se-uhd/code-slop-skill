@@ -139,3 +139,7 @@ test('saves the order', async ({ page }) => {
 [[not-applicable]]
 id = "I2"
 reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is code of the test, which the review judges."
+
+[diff]
+assertions = ['\bexpect\s*[(.]']
+skips = ['\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(']

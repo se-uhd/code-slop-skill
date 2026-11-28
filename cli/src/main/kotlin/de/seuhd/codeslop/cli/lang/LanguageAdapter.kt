@@ -3,9 +3,9 @@ package de.seuhd.codeslop.cli.lang
 import java.util.ServiceLoader
 
 /**
- * What the core needs from a programming language: the file extensions, the patterns of test files, and the syntax
- * of comments and string literals. Each adapter is a service in `META-INF/services`, so that a new language adds an
- * adapter and changes no other code.
+ * What the core needs from a programming language: the file extensions and interpreters, the patterns of test files,
+ * and the syntax of comments and string literals. Each adapter is a service in `META-INF/services`, so that a new
+ * language adds an adapter and changes no other code.
  */
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
@@ -21,6 +21,12 @@ interface LanguageAdapter {
     /** A path of a test file that [testPatterns] match, where the test of the profiles puts each example. */
     val exampleTestPath: String? get() = null
     val syntax: Syntax
+
+    /**
+     * The names of the interpreters of the language, such as `python`, by which the shebang of a script without an
+     * extension names its language. A version at the end of a name, as in `python3.12`, does not count.
+     */
+    val interpreters: List<String> get() = emptyList()
 
     /**
      * The globs of the generated files relative to the root of a repository, such as the files under `build` in the
@@ -100,6 +106,27 @@ object Languages {
 
     fun byId(id: String): LanguageAdapter? = all.firstOrNull { it.id == id }
 
+    /**
+     * The language among [languages] whose interpreter the shebang [line] names, such as `#!/usr/bin/env python3`, or
+     * null.
+     */
+    fun ofShebang(
+        line: String,
+        languages: List<LanguageAdapter> = all
+    ): LanguageAdapter? {
+        val words =
+            line
+                .takeIf { it.startsWith("#!") }
+                ?.removePrefix("#!")
+                ?.trim()
+                ?.split(SPACE)
+                .orEmpty()
+        val command = words.firstOrNull()?.substringAfterLast('/')
+        val program = if (command == ENV) words.drop(1).firstOrNull { !it.startsWith("-") && '=' !in it } else command
+        val name = program?.substringAfterLast('/')?.replace(VERSION, "").orEmpty()
+        return languages.firstOrNull { name.isNotEmpty() && name in it.interpreters }
+    }
+
     /** The language of [path] by its extension among [languages], or null. */
     fun of(
         path: String,
@@ -108,4 +135,8 @@ object Languages {
         val extension = path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
         return languages.firstOrNull { extension in it.extensions }
     }
+
+    private const val ENV = "env"
+    private val SPACE = Regex("""\s+""")
+    private val VERSION = Regex("""[\d.]+$""")
 }

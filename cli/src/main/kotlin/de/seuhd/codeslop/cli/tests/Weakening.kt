@@ -1,29 +1,43 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
  * A2 in diff mode: what a change since [base] weakens in [paths], relative to [root]. A test file with fewer assertions
- * or more skips and a build file with a lower threshold each give a violation. [BaselineGuard] checks the baseline.
+ * or more skips and a build file with a lower threshold each give a violation. The syntax of the assertions, the skips,
+ * and the build files is that of the `[diff]` tables of the [profiles] that apply. [BaselineGuard] checks the baseline.
  */
 class Weakening(
     private val root: Path,
     config: Config,
-    private val base: String
+    private val base: String,
+    profiles: List<Profile> = Profile.bundled,
+    languages: List<LanguageAdapter> = Languages.all
 ) {
-    private val testFiles = TestFiles(config)
+    private val testFiles = TestFiles(config, languages)
+    private val profiles = profiles.filter { it.kind == Profile.TESTS }
+    private val context by lazy { ScanContext(root, config, testFiles, this.profiles, languages = languages) }
+    private val buildFiles =
+        this.profiles
+            .flatMap { it.diff.buildFiles }
+            .distinct()
+            .map(::Glob)
 
     fun violations(paths: List<String>): List<Violation> =
         paths.distinct().sorted().flatMap { path ->
             when {
                 testFiles.isTest(path) -> test(path)
-                BUILD_FILE.containsMatchIn(path.substringAfterLast('/')) -> thresholds(path)
+                buildFiles.any { it.matches(path) } -> thresholds(path)
                 else -> emptyList()
             }
         }
@@ -33,10 +47,14 @@ class Weakening(
         val old = old(path)
         val current = current(path)
         if (language == null || old == null || current == null) return emptyList()
-        val before = SourceFile(path, language, old).code
-        val after = SourceFile(path, language, current).code
-        val assertions = ASSERTION.findAll(before).count() - ASSERTION.findAll(after).count()
-        val skips = SKIP.findAll(after).count() - SKIP.findAll(before).count()
+        val before = SourceFile(path, language, old)
+        val after = SourceFile(path, language, current)
+        // ADR-004 the profiles that apply to either version name the syntax, so that a removed import counts as well
+        val syntax = profiles.filter { context.applies(it.id, before) || context.applies(it.id, after) }.map { it.diff }
+        val assertion = union(syntax.flatMap { it.assertions })
+        val skip = union(syntax.flatMap { it.skips })
+        val assertions = count(assertion, before) - count(assertion, after)
+        val skips = count(skip, after) - count(skip, before)
         return listOfNotNull(
             Violation(path, null, "[$RULE] The change removes $assertions assertions. Restore the checks.")
                 .takeIf { assertions > 0 },
@@ -44,6 +62,18 @@ class Weakening(
                 .takeIf { skips > 0 }
         )
     }
+
+    private fun union(patterns: List<Regex>): Regex? =
+        patterns
+            .map { it.pattern }
+            .distinct()
+            .takeIf { it.isNotEmpty() }
+            ?.let { alternatives -> Regex(alternatives.joinToString("|") { "(?:$it)" }, RegexOption.MULTILINE) }
+
+    private fun count(
+        pattern: Regex?,
+        file: SourceFile
+    ): Int = pattern?.findAll(file.code)?.count() ?: 0
 
     private fun thresholds(path: String): List<Violation> {
         val old = old(path)
@@ -77,22 +107,6 @@ class Weakening(
 
     companion object {
         const val RULE = "A2"
-        private val ASSERTION =
-            Regex(
-                """\b(?:assert\w*|expect|verify|XCTAssert\w*|require\.\w+|t\.(?:Error|Errorf|Fatal|Fatalf))""" +
-                    """\s*[(.{]"""
-            )
-        private val SKIP =
-            Regex(
-                """@Disabled\b|@Ignore\b|\b(?:it|test|describe)\.skip\(|\bx(?:it|describe|test)\(|\bt\.Skip\w*\(|""" +
-                    """XCTSkip\w*\(|^\s*skip\b""",
-                RegexOption.MULTILINE
-            )
-        private val BUILD_FILE =
-            Regex(
-                """^(?:gradle\.properties|.+\.gradle(?:\.kts)?|pom\.xml|package\.json|""" +
-                    """(?:jest|vitest|vite|stryker)\.config\.\w+|\.nycrc.*|codecov\.ya?ml)$"""
-            )
         private val THRESHOLD =
             Regex("""(?i)([\w."\-]*(?:threshold|minimum|coverage)[\w."\-]*)\s*[:=]\s*["']?(\d+(?:\.\d+)?)""")
     }

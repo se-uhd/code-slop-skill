@@ -52,3 +52,6 @@ reason = "Mockito does not expect failures. The assertions of the runner and of 
 [[not-applicable]]
 id = "F6"
 reason = "Mockito runs no tests, so it retries none."
+
+[diff]
+assertions = ['\bverify\w*\s*(?:<[^>\n]*>)?\s*\(']

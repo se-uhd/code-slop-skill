@@ -16,6 +16,7 @@ class PitAdapter : MutationAdapter {
     override val tool = "pit"
     override val languages = setOf("kotlin")
     override val names = listOf("PIT", "pitest")
+    override val modes get() = TargetsCommand.modes
 
     override fun parse(report: Path): MutationReport {
         val factory = DocumentBuilderFactory.newInstance()

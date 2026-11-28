@@ -36,7 +36,7 @@ class Scanner(
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
     /** The path of the baseline, relative to the root. */
-    val baselinePath: String = config.string("tests.baseline") ?: Baseline.DEFAULT_PATH
+    val baselinePath: String = Baseline.path(config)
 
     /** The file of the baseline. Throws [UnsafePathException] when [baselinePath] leads out of the root. */
     fun baselineFile(): Path = RepositoryPaths.resolve(root, baselinePath, "[tests] baseline")

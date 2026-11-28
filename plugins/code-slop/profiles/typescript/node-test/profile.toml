@@ -71,3 +71,7 @@ reason = "An assertion of node:assert checks when it is called, so it has no bui
 [[not-applicable]]
 id = "F6"
 reason = "The runner reruns failed tests only with the option --test-rerun-failures of the command line, which the scanner does not read."
+
+[diff]
+assertions = ['\bassert(?:\.\w+)*\s*\(']
+skips = ['\b(?:it|test|describe|suite)\.(?:skip|todo)\s*\(', '\bt\.(?:skip|todo)\s*\(', '''\b(?:skip|todo)\s*:\s*(?:true\b|["'\x60])''']

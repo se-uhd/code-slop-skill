@@ -18,19 +18,23 @@ class MutationRunTest {
             "plugins/code-slop/mutation/shell-sampler/mutation-run.sh"
         )
 
-    private fun run(extraTap: String): Pair<Int, String> {
+    private fun run(
+        extraTap: String,
+        indent: String = "    ",
+        mutant: String = "    printf 'not ok 1 works\\n# (in test file tests/a.bats, line 2)\\n'\n",
+        command: String = "run-tests.sh"
+    ): Pair<Int, String> {
         val repository = Repository(work.resolve("repository"))
-        repository.write("lib/a.sh", "check() {\n    if [[ -n \$1 ]]; then echo set; fi\n}\n")
+        repository.write("lib/a.sh", "check() {\n${indent}if [[ -n \$1 ]]; then echo set; fi\n}\n")
         repository.commit()
         val tests = work.resolve("run-tests.sh")
         Files.writeString(
             tests,
-            "#!/bin/sh\nif grep -q -- '-z' \"\$1/lib/a.sh\"; then\n" +
-                "    printf 'not ok 1 works\\n# (in test file tests/a.bats, line 2)\\n'\nelse\n" +
-                "    echo 'ok 1 works'\nfi\necho 'ok 2 works'\n$extraTap"
+            "#!/bin/sh\nif grep -q -- '-z' \"\$1/lib/a.sh\"; then\n${mutant}else\n" +
+                "    echo 'ok 1 works'\n    echo 'ok 2 works'\nfi\n$extraTap"
         )
         tests.toFile().setExecutable(true)
-        val arguments = listOf(repository.root.toString(), "out", "1", tests.toString(), "lib/a.sh")
+        val arguments = listOf(repository.root.toString(), "out", "1", work.resolve(command).toString(), "lib/a.sh")
         val process =
             ProcessBuilder(listOf("bash", script.toString()) + arguments)
                 .directory(work.toFile())
@@ -51,6 +55,35 @@ class MutationRunTest {
     }
 
     @Test
+    fun `keeps the killing tests in the last of six fields when a tab indents the mutated line`() {
+        val (exit, _) = run("", indent = "\t")
+
+        val row = Files.readAllLines(work.resolve("out/results.tsv")).single().split('\t')
+
+        assertThat(exit).isZero()
+        assertThat(row).hasSize(RESULT_FIELDS)
+        assertThat(row.last()).isEqualTo("tests/a.bats: works")
+    }
+
+    @Test
+    fun `stops without results when the test command runs no test without a mutant`() {
+        val (exit, _) = run("", command = "no-such-runner.sh")
+
+        assertThat(exit).isEqualTo(1)
+        assertThat(work.resolve("out/results.tsv")).doesNotExist()
+    }
+
+    @Test
+    fun `records a mutant as invalid when its run reports no test`() {
+        val (exit, _) = run("", mutant = "    exit 0\n")
+
+        val row = Files.readAllLines(work.resolve("out/results.tsv")).single().split('\t')
+
+        assertThat(exit).isZero()
+        assertThat(row[STATUS]).isEqualTo("invalid")
+    }
+
+    @Test
     fun `refuses to run when a test fails without a mutant`() {
         val (exit, output) = run("echo 'not ok 3 the clock is flaky'\n")
 
@@ -61,5 +94,7 @@ class MutationRunTest {
 
     private companion object {
         const val TIMEOUT = 120L
+        const val RESULT_FIELDS = 6
+        const val STATUS = 3
     }
 }

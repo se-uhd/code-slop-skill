@@ -13,12 +13,12 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which A2 compares in a change. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
-| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. |
+| Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. A `MutationMode` of the adapter adds a mode to `code-slop mutation`, such as `--targets` of PIT, which the command line runs without importing the adapter. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory, not at
@@ -50,10 +50,11 @@ files that the class serves, but not for a detector of a heuristic rule.
   reference in the form of an ID names an entry of `rules/references.toml` or of its profile;
 - every rule has the detection class `deterministic`, `heuristic`, or `judgment`, and a judgment rule has no detector;
 - every deterministic rule of the test catalog has, in each profile of the tests, a detector or an entry in
-  `[[not-applicable]]` with a reason. A detector of `*`, and a detector or an entry of a profile without markers,
-  which applies to every test file of its language, count for each profile of the language. A profile without markers
-  also counts as covered when each other profile of its language covers the rule with a detector or an entry of its
-  own;
+  `[[not-applicable]]` with a reason. For a rule that the comparison of a change checks, `checked-by = ["diff"]` as in
+  A2, a `[diff]` with assertions or skips counts as well. A detector of `*`, and a detector or an entry of a profile
+  without markers, which applies to every test file of its language, count for each profile of the language. A profile
+  without markers also counts as covered when each other profile of its language covers the rule with a detector or an
+  entry of its own;
 - every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
   it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
   tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
@@ -81,7 +82,8 @@ The branches `checkers` and `models` are merged.
 
 - The general rules of the checks of `checkers` are in `rules/commits.toml`, `rules/markdown.toml`, and
   `rules/comments.toml`, in the format of `rules/tests.toml`, and their implementations in `cli/.../checks/`. The
-  comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, and a convention of a
+  comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
+  an exemption comment, and the language of a script without an extension from `interpreters`. A convention of a
   language, such as the tags of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment
   check needs has an adapter in `cli/.../lang/<language>/`.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
@@ -378,15 +380,16 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   comment profiles.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
-`WritingReport` applies all of them for `code-slop writing`. The words of a rule go through `AvoidedWords`, the
-mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of the repository,
-which names its replacement, only where a check of that entry runs on the same text and fails as the rule does: CM13 in
-the comments of a repository whose `[comments] rules` names it, MD9 in Markdown files, and W4 in commit messages and
-messages. In the texts of a session, W4 gives a note, so the rule keeps its finding and W4 adds the note. An exemption
-comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and for CM13 in a
-comment, and in `check-messages` its line or the next statement and the block that the statement opens, as for the
-test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
-decided which rules are deterministic.
+`WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
+data, of the copies of `vendor`, or of the generated files of a language adapter. The words of a rule go through
+`AvoidedWords`, the mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of
+the repository, which names its replacement, only where a check of that entry runs on the same text and fails as the
+rule does: CM13 in the comments of a repository whose `[comments] rules` names it, MD9 in Markdown files, and W4 in
+commit messages and messages. In the texts of a session, W4 gives a note, so the rule keeps its finding and W4 adds the
+note. An exemption comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and
+for CM13 in a comment, and in `check-messages` its line or the next statement and the block that the statement opens, as
+for the test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that decided
+which rules are deterministic.
 
 `code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
 starts with a title and holds at least five trope headings, at most 2 MB, and the size, the heading count, and the hash
@@ -439,7 +442,9 @@ definitions.
   findings that remain, and exits with 0 in both cases.
 - A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
   files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
-  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them.
+  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. An assertion or a skip
+  is a match of a pattern in `[diff]` of a profile that applies to the old or the new version of the file, and a build
+  file is a file that `[diff]` of a profile names.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
   new entry, and another path are A2 errors. A deleted baseline passes, because the scan then reports every error. After

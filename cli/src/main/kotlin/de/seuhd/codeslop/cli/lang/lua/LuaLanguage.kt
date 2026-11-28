@@ -12,6 +12,7 @@ class LuaLanguage : LanguageAdapter {
     override val id = "lua"
     override val names = listOf("Lua")
     override val extensions = setOf("lua")
+    override val interpreters = listOf("lua", "luajit")
     override val testPatterns = listOf(Regex("_(spec|test)\\.lua$"))
     override val exampleTestPath = "example_spec.lua"
     override val syntax =

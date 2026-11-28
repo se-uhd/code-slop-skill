@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Mutates shell scripts one line at a time with four operators (nz: -n <-> -z, guard: "|| die" -> "|| : die", ret:
 # "return 1" -> "return 0", eq: -eq <-> -ne) and runs a test command on each mutant in a worktree.
-# The tests must pass without a mutant, and each failing test is recorded as "<file>: <name>" where bats names its file.
-# Usage: mutation-run.sh REPOSITORY OUTPUT WORKERS TEST-COMMAND FILE...
+# The tests must pass without a mutant, with exit code 0 and at least one test, and each failing test is recorded as
+# "<file>: <name>" where bats names its file. A mutant whose run reports no test, or fails without a failing test, is
+# invalid. Usage: mutation-run.sh REPOSITORY OUTPUT WORKERS TEST-COMMAND FILE...
 set -uo pipefail
 repo=$(cd "$1" && pwd) out=$(mkdir -p "$2" && cd "$2" && pwd) workers=$3 test_command=$4
 shift 4
@@ -16,12 +17,31 @@ failures() {
         /^ok / { if (name != "") print name; name = "" }
         END { if (name != "") print name }'
 }
-base=$(mktemp -d)/worktree
-git -C "$repo" worktree add --detach "$base" HEAD >/dev/null 2>&1
-failing=$(cd "$base" && $test_command "$base" 2>&1 | failures)
-git -C "$repo" worktree remove --force "$base"
+# Whether the TAP in $1 reports at least one test. The match runs in the shell, because with pipefail a pipe into
+# grep -q fails when grep stops reading early.
+test_line=$'(^|\n)(not )?ok [0-9]+'
+tested() {
+    [[ $1 =~ $test_line ]]
+}
+# Adds a detached worktree of HEAD at $1/worktree, or says why it cannot.
+worktree() {
+    git -C "$repo" worktree add --detach "$1/worktree" HEAD >/dev/null 2>&1 && return 0
+    printf 'git worktree add failed in %s, so the tests cannot run.\n' "$repo" >&2
+    return 1
+}
+base=$(mktemp -d) && worktree "$base" || exit 1
+tap=$(cd "$base/worktree" && $test_command "$base/worktree" 2>&1)
+code=$?
+git -C "$repo" worktree remove --force "$base/worktree"
+rmdir "$base"
+failing=$(printf '%s\n' "$tap" | failures)
 if [[ -n $failing ]]; then
     printf 'The tests fail without a mutant, so a failure would not show a kill. Fix them first:\n%s\n' "$failing" >&2
+    exit 1
+fi
+if ((code != 0)) || ! tested "$tap"; then
+    printf 'Without a mutant, the test command exits with %s or reports no test, so no run can show a kill:\n%s\n' \
+        "$code" "$tap" >&2
     exit 1
 fi
 : >"$out/candidates"
@@ -33,9 +53,9 @@ for f in "$@"; do
         / -eq | -ne / {print f "\t" NR "\teq"}' "$repo/$f" >>"$out/candidates"
 done
 worker() {
-    local w=$1 wt n=0 file line op expr status failed
-    wt=$(mktemp -d)/worktree
-    git -C "$repo" worktree add --detach "$wt" HEAD >/dev/null 2>&1
+    local w=$1 dir wt n=0 file line op expr status failed tap code
+    dir=$(mktemp -d) && worktree "$dir" || return 1
+    wt=$dir/worktree
     while IFS=$'\t' read -r file line op; do
         n=$((n + 1))
         ((n % workers == w)) || continue
@@ -49,18 +69,34 @@ worker() {
         if git -C "$wt" diff --quiet; then
             status=unchanged failed=''
         else
-            failed=$(cd "$wt" && $test_command "$wt" 2>&1 | failures | paste -sd '|' -)
-            if [[ -n $failed ]]; then status=killed; else status=survived; fi
+            tap=$(cd "$wt" && $test_command "$wt" 2>&1)
+            code=$?
+            failed=$(printf '%s\n' "$tap" | failures | paste -sd '|' -)
+            if [[ -n $failed ]]; then
+                status=killed
+            elif ((code == 0)) && tested "$tap"; then
+                status=survived
+            else
+                status=invalid
+            fi
         fi
+        # A tab of the mutated line would shift the fields of the row, so it becomes a space.
         printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$file" "$line" "$op" "$status" \
-            "$(sed -n "${line}p" "$wt/$file" | sed 's/^ *//')" "$failed" >>"$out/result.$w"
+            "$(sed -n "${line}p" "$wt/$file" | tr '\t' ' ' | sed 's/^ *//')" "$failed" >>"$out/result.$w"
         git -C "$wt" show "HEAD:$file" >"$wt/$file"
     done <"$out/candidates"
     git -C "$repo" worktree remove --force "$wt"
+    rmdir "$dir"
 }
 rm -f "$out"/result.*
-for ((w = 0; w < workers; w++)); do worker "$w" & done
-wait
+pids=()
+for ((w = 0; w < workers; w++)); do
+    worker "$w" &
+    pids+=("$!")
+done
+stopped=0
+for pid in "${pids[@]}"; do wait "$pid" || stopped=1; done
 git -C "$repo" worktree prune
+((stopped == 0)) || exit 1
 cat "$out"/result.* | sort -t$'\t' -k1,1 -k2,2n >"$out/results.tsv"
 cut -f4 "$out/results.tsv" | sort | uniq -c

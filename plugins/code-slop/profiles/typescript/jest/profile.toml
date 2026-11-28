@@ -111,3 +111,8 @@ it('sends the mail', async () => {
   await expect(send(mail)).resolves.toBe(true)
 })
 '''
+
+[diff]
+assertions = ['\bexpect\s*[(.]']
+skips = ['\b(?:it|test|describe)\.skip\s*\(', '\bx(?:it|test|describe)\s*\(']
+build-files = ["jest.config.*"]

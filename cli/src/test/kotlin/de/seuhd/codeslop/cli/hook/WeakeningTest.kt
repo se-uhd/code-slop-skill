@@ -17,7 +17,8 @@ class WeakeningTest {
     private val repository by lazy { Repository(work.resolve("repo")) }
     private val test = "src/test/kotlin/CartTest.kt"
     private val checked =
-        "class CartTest {\n    @Test\n    fun total() {\n        assertThat(total()).isEqualTo(3)\n" +
+        "import org.assertj.core.api.Assertions.assertThat\nimport org.junit.jupiter.api.Test\n\n" +
+            "class CartTest {\n    @Test\n    fun total() {\n        assertThat(total()).isEqualTo(3)\n" +
             "        assertThat(count()).isEqualTo(1)\n    }\n}\n"
 
     private fun weakened(vararg paths: String) =
@@ -37,6 +38,48 @@ class WeakeningTest {
         assertThat(unchanged).isEmpty()
         assertThat(removed).containsExactly(test)
         assertThat(skipped).containsExactly(test)
+    }
+
+    @Test
+    fun `a removed check of a Bats test and a fixme of a Playwright test fail by the syntax of their profiles`() {
+        val bats = "test/order.bats"
+        val spec = "tests/order.spec.ts"
+        val checks =
+            "@test \"order totals\" {\n    run total\n    [ \"\$status\" -eq 0 ]\n    [ \"\$output\" = 3 ]\n}\n"
+        val page =
+            "import { expect, test } from '@playwright/test'\n\ntest('order totals', async ({ page }) => {\n" +
+                "  await expect(page.getByText('3')).toBeVisible()\n})\n"
+        repository.write(bats, checks)
+        repository.write(spec, page)
+        repository.commit()
+
+        repository.write(bats, checks.replace("    [ \"\$output\" = 3 ]\n", ""))
+        repository.write(spec, page.replace("test('order", "test.fixme('order"))
+        val violations = Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf(bats, spec))
+
+        assertThat(violations.map { it.path to it.message.substringBefore(' ') })
+            .containsExactly(bats to "[A2]", spec to "[A2]")
+    }
+
+    @Test
+    fun `counts by the profiles of either version, and an unchanged skip and a file of no tool pass`() {
+        val dropped = "tests/a.spec.ts"
+        val added = "tests/b.spec.ts"
+        val skipped = "tests/c.spec.ts"
+        val import = "import { expect, test } from '@playwright/test'\n"
+        repository.write(dropped, "${import}test('a', async () => {\n  expect(1).toBe(1)\n})\n")
+        repository.write(added, "test('b', async () => {})\n")
+        repository.write(skipped, "${import}test.skip('c', async () => {})\n")
+        repository.write("docs/notes.md", "coverage = 90\n")
+        repository.commit()
+
+        repository.write(dropped, "test('a', async () => {})\n")
+        repository.write(added, "${import}test.fixme('b', async () => {})\n")
+        repository.write(skipped, "${import}test.skip('c', async () => {})\n// the same skip\n")
+        repository.write("docs/notes.md", "coverage = 80\n")
+        val violations = weakened(dropped, added, skipped, "docs/notes.md")
+
+        assertThat(violations).containsExactly(dropped, added)
     }
 
     @Test

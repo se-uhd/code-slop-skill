@@ -35,7 +35,7 @@ object Renames {
     fun baselinePathAt(
         root: Path,
         revision: String
-    ): String = Config.committed(root, revision).string("tests.baseline") ?: Baseline.DEFAULT_PATH
+    ): String = Baseline.path(Config.committed(root, revision))
 
     private const val RENAME_FIELDS = 3
 }

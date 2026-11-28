@@ -215,3 +215,8 @@ reason = "The testing package has no expected errors. go/testify covers its erro
 [[not-applicable]]
 id = "F6"
 reason = "go test does not retry a failed test."
+
+[diff]
+assertions = ['\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(']
+skips = ['\bt\.Skip\w*\s*\(']
+build-files = ["codecov.yml", "codecov.yaml"]

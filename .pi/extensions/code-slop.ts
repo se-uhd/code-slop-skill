@@ -42,7 +42,8 @@ interface HookResult {
 
 function launcher(cwd: string): string | undefined {
 	if (process.env.CODE_SLOP_HOOK) return process.env.CODE_SLOP_HOOK;
-	const root = spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout.trim();
+	// Without Git on the PATH, spawnSync gives no stdout, and the hook finds no launcher, as without a repository.
+	const root = spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).stdout?.trim() ?? "";
 	return LAUNCHERS.map((path) => join(root, path)).find((path) => root && existsSync(path));
 }
 

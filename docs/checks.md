@@ -158,12 +158,12 @@ Each entry of `exclude` names a path of vendored or generated text, such as a co
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
 words is a problem of the configuration, and so is a key that the table does not know, a value of the wrong type, such
 as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
-comment stays the only exemption. The copies that
-`vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
-wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
-in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert such as
-`> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment
-with the ID of a writing rule exempts the lines that `[exemptions]` describes.
+comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
+`testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
+their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
+quotation in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert
+such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption
+comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose

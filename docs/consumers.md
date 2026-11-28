@@ -67,7 +67,8 @@ if [[ ${1:-} == --range && $# -eq 2 ]]; then target=(--range "$2"); else target=
 mise checks the checksum of a jar only when it installs a version. The runner compares the installed jar with the
 checksum in `mise.toml` before each run, and `vendor --check` compares the jar that runs with the version and the
 checksum of the pin, so a stale jar fails CI with the command that reinstalls it. A checksum never changes without a
-new version ([release.md](release.md)).
+new version ([release.md](release.md)). Without `sha256sum` and `shasum`, the runner cannot compare the checksum, so it
+skips the run with a note as well.
 
 ## Take the avoided words from the glossary
 

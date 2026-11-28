@@ -3,7 +3,6 @@ package de.seuhd.codeslop.cli.writing
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
-import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
@@ -16,8 +15,6 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.util.Git
-import de.seuhd.codeslop.cli.util.Glob
-import de.seuhd.codeslop.cli.vendor.Layout
 import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
@@ -27,8 +24,8 @@ import kotlin.io.path.readText
  * The findings of every writing rule in the text of a repository, for the review skills and for a measurement. The
  * text is the comments and the messages of every language, the Markdown files, and the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
- * `[writing] exclude`, the copies of `vendor`, and the generated files of the language adapters stay out. As in the
- * checks, an exemption comment with the ID of a rule exempts its lines of a comment or a Markdown file.
+ * It reads the files that the checks read ([WritingChecks.reads]). As in the checks, an exemption comment with the ID
+ * of a rule exempts its lines of a comment or a Markdown file.
  */
 class WritingReport(
     private val root: Path,
@@ -36,11 +33,10 @@ class WritingReport(
     private val catalog: Catalog = Catalog.bundled
 ) {
     private val table = config.table("writing")
-    private val fixtures = WritingChecks.FIXTURES.map(::Glob)
+    private val files = WritingChecks(config, root, catalog)
 
     /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
-    val exclusions: List<WritingExclusion> = WritingExclusion.of(table)
-    private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
+    val exclusions: List<WritingExclusion> = files.exclusions
     private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
     private val exemptionComment by lazy { ExemptionComment.from(config, catalog.rules.map { it.id }.toSet()) }
     private val writing by lazy {
@@ -66,7 +62,7 @@ class WritingReport(
             paths
                 .ifEmpty {
                     Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-                }.filter { path -> !excluded(path) && !layout.manages(path) && !generated(path) }
+                }.filter(files::reads)
         val scopes =
             files.sorted().flatMap { path ->
                 val file = root.resolve(path)
@@ -170,14 +166,6 @@ class WritingReport(
                 CommentSyntax::from
             )
         return CommentExtractor(syntax ?: CommentSyntax.NONE, exemptionComment)
-    }
-
-    private fun excluded(path: String): Boolean =
-        exclusions.any { it.matches(path) } || fixtures.any { it.matches(path) }
-
-    private fun generated(path: String): Boolean {
-        val language = Languages.of(path) ?: return false
-        return language.generated.any { Glob(it).matches(path) }
     }
 
     private fun commits(

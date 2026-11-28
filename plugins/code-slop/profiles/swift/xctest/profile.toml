@@ -112,3 +112,8 @@ reason = "XCTAssertThrowsError takes a closure that checks the error, and the re
 [[not-applicable]]
 id = "F6"
 reason = "Retries are a setting of the test plan, which the scanner does not read."
+
+[diff]
+assertions = ['\bXCTAssert\w*\s*\(', '\bXCTFail\s*\(', '\bXCTUnwrap\s*\(']
+skips = ['\bXCTSkip\w*\s*\(']
+build-files = ["codecov.yml", "codecov.yaml"]
