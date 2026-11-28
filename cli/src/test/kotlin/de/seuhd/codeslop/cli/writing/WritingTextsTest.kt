@@ -1,0 +1,120 @@
+package de.seuhd.codeslop.cli.writing
+
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.hook.Dispatcher
+import de.seuhd.codeslop.cli.hook.Events
+import de.seuhd.codeslop.cli.hook.HookOutput
+import de.seuhd.codeslop.cli.hook.SessionText
+import de.seuhd.codeslop.cli.hook.Text
+import de.seuhd.codeslop.cli.hook.TextRules
+import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.support.Repository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Path
+
+/** The writing rules of the hooks for texts outside of the files, and their exemption comments. */
+class WritingTextsTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val rules = WritingTexts()
+    private val config = Config(Toml.parse("[vocabulary.avoid]\ngate = \"the name of the check\"\n"))
+
+    private fun check(
+        kind: SessionText,
+        vararg texts: Text
+    ) = rules.check(work, config, kind, texts.toList())
+
+    @Test
+    fun `is the service that the hooks load`() {
+        assertThat(TextRules.bundled).isInstanceOf(WritingTexts::class.java)
+    }
+
+    @Test
+    fun `blocks a post with a typed dash and notes the words that the repository avoids`() {
+        val findings = check(SessionText.POST, Text("body", "The gate passes $DASH every line is covered.\n"))
+
+        assertThat(findings.blocking.map { it.toString() }).singleElement().asString().startsWith("body:1: uses U+2014")
+        assertThat(findings.notes.map { it.message }).anyMatch { "\"gate\"" in it && "(W4:" in it }
+    }
+
+    @Test
+    fun `applies the rules of pull requests to a post only`() {
+        val text = Text("body", "This PR adds the parser.\n")
+
+        assertThat(check(SessionText.POST, text).notes.map { it.message }).anyMatch { "(W6:" in it }
+        assertThat(check(SessionText.REPLY, text).notes + check(SessionText.REPLY, text).blocking).isEmpty()
+    }
+
+    @Test
+    fun `allows the first person in a brief and a reply`() {
+        val findings = check(SessionText.BRIEF, Text("brief", "I'll check the parser, and let me know the result.\n"))
+
+        assertThat(findings.blocking + findings.notes).isEmpty()
+    }
+
+    @Test
+    fun `exempts a block with an exemption comment and every text of the call with allow-file`() {
+        val body = "<!-- code-slop: allow W1 the table quotes the output of the tool -->\nA $DASH B\n\nC $DASH D\n"
+        val file = "<!-- code-slop: allow-file W1 the release notes quote the old changelog -->\n\nC $DASH D\n"
+
+        val block = check(SessionText.POST, Text("body", body))
+        val all = check(SessionText.POST, Text("title", "A $DASH B", markdown = false), Text("body", file))
+
+        assertThat(block.blocking.map { it.line }).containsExactly(4)
+        assertThat(all.blocking).isEmpty()
+    }
+
+    @Test
+    fun `exempts a brief and a report with an exemption comment`() {
+        val text = "<!-- code-slop: allow W1 the brief quotes the label of the chart -->\nThe label reads A $DASH B.\n"
+
+        assertThat(check(SessionText.BRIEF, Text("brief", text)).blocking).isEmpty()
+        assertThat(check(SessionText.REPORT, Text("report", text)).blocking).isEmpty()
+        assertThat(check(SessionText.BRIEF, Text("brief", "The label reads A $DASH B.\n")).blocking).hasSize(1)
+    }
+
+    @Test
+    fun `refuses an exemption comment without a reason`() {
+        val findings = check(SessionText.POST, Text("body", "<!-- code-slop: allow W1 -->\nA $DASH B\n"))
+
+        assertThat(findings.blocking).hasSize(1)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `lets a post with an exemption comment through in each client`(client: String) {
+        val repository = Repository(work.resolve("repo-$client"))
+        repository.write("code-slop.toml", "[hook]\nposts = true\n")
+        repository.commit()
+        val body = "<!-- code-slop: allow W1 the body quotes the title of the advisory -->\nTomcat $DASH bypass\n"
+        val command = "gh pr create --title T --body-file - <<'EOF'\n${body}EOF"
+        val dispatcher = Dispatcher(repository.root, texts = rules)
+
+        val exempt = dispatcher.handle(Events.parse(client, "pre-tool-use-bash", repository.root, command = command))
+        val plain =
+            dispatcher.handle(
+                Events.parse(
+                    client,
+                    "pre-tool-use-bash",
+                    repository.root,
+                    command = "gh pr comment 1 -b 'A $DASH B'",
+                    id = "2"
+                )
+            )
+
+        assertThat(exempt).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(((Json.parse(plain.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>)["permissionDecision"])
+            .isEqualTo("deny")
+    }
+
+    private companion object {
+        const val DASH = "—"
+    }
+}

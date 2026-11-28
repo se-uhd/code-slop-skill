@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.vendor
 
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -10,7 +11,8 @@ internal class Registrations(
     private val root: Path,
     private val plugin: Resources,
     private val launcher: String,
-    private val agents: List<String>
+    private val agents: List<String>,
+    private val config: Config = Config.EMPTY
 ) {
     fun violations(): List<Violation> =
         FILES.filterKeys { it in agents }.values.flatMap { (path, template) ->
@@ -21,7 +23,7 @@ internal class Registrations(
         path: String,
         template: Map<*, *>?
     ): List<Violation> {
-        val needed = entries(template)
+        val needed = entries(template).filter { (event, entry) -> needs(event, entry) }
         val file = root.resolve(path)
         val actual =
             if (Files.isRegularFile(
@@ -36,9 +38,12 @@ internal class Registrations(
         val ours = actual.orEmpty().filter { (_, entry) -> commands(entry).any { launcherName in it } }
         val missing =
             needed.filter { (event, entry) ->
-                ours.none { (e, it) -> e == event && covers(matcher(it), matcher(entry)) }
+                ours.none { (e, it) ->
+                    e == event && covers(matcher(it), matcher(entry)) && session(entry) in modes(it)
+                }
             }
-        val extra = ours.map { it.first }.distinct().filter { event -> needed.none { it.first == event } }
+        val known = entries(template).map { it.first }.toSet()
+        val extra = ours.map { it.first }.distinct().filter { it !in known }
         return missing.map { (event, entry) ->
             Violation(
                 path,
@@ -47,6 +52,20 @@ internal class Registrations(
             )
         } + extra.map { event -> Violation(path, null, "registers $launcher for $event, which it does not handle.") }
     }
+
+    private fun needs(
+        event: String,
+        entry: Map<*, *>
+    ): Boolean =
+        when {
+            session(entry) -> SESSION_PARTS.any { config.bool("session.$it") == true }
+            event == "PreToolUse" -> config.bool("hook.posts") == true
+            else -> true
+        }
+
+    private fun session(entry: Map<*, *>): Boolean = commands(entry).any { it.endsWith(SESSION_FLAG) }
+
+    private fun modes(entry: Map<*, *>): Set<Boolean> = commands(entry).map { it.endsWith(SESSION_FLAG) }.toSet()
 
     private fun entries(settings: Any?): List<Pair<String, Map<*, *>>> =
         ((settings as? Map<*, *>)?.get("hooks") as? Map<*, *>).orEmpty().flatMap { (event, list) ->
@@ -69,6 +88,8 @@ internal class Registrations(
     ): Boolean = actual == null || (needed != null && actual.containsAll(needed))
 
     private companion object {
+        private const val SESSION_FLAG = "--session"
+        private val SESSION_PARTS = listOf("briefs", "reports", "replies")
         private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),

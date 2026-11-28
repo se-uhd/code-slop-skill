@@ -11,8 +11,14 @@ register({ on: (name, handler) => (handlers[name] = handler) });
 const notes = [];
 const ctx = {
 	cwd,
-	hasUI: true,
-	ui: { notify: (message, level) => notes.push(`${level}: ${message}`) },
+	hasUI: process.env.FAKE_NO_UI !== "yes",
+	ui: {
+		notify: (message, level) => notes.push(`${level}: ${message}`),
+		confirm: async (title, message) => {
+			notes.push(`confirm: ${message}`);
+			return process.env.FAKE_CONFIRM === "yes";
+		},
+	},
 	sessionManager: { getSessionId: () => "pi-1" },
 };
 for (const step of JSON.parse(readFileSync(steps, "utf8"))) {

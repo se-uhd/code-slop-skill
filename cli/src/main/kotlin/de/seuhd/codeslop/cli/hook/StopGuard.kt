@@ -6,15 +6,20 @@ import java.security.MessageDigest
 
 /**
  * Decides whether the Stop hook blocks the end of a turn, and keeps it from blocking forever. It blocks while the
- * tests that the session edited have findings, with three limits. A Stop event without `stop_hook_active` starts a new
+ * files that the session edited have findings, with three limits. A Stop event without `stop_hook_active` starts a new
  * count, and a repeated block needs findings that differ from the previous block. At most [maxBlocks] blocks follow a
  * prompt of the user, none with a limit of 0 or less. ADR 003 gives the protocol, and `StopHook.tla` checks it. The
- * block shows the exemption comment in the form [exemption] that the repository requires.
+ * messages name the [subject] of the findings and the [advice] on how to fix them, by default with the exemption
+ * comment in the form [exemption] that the repository requires.
  */
 class StopGuard(
     private val stateFile: Path,
     private val maxBlocks: Int,
-    private val exemption: String = "code-slop: allow <ID> <reason>"
+    private val exemption: String = "code-slop: allow <ID> <reason>",
+    private val subject: String = "the files that the turn edited or in the baseline",
+    private val advice: String =
+        "Fix each one, or justify it with a comment `$exemption` on the line or above it, " +
+            "in Markdown as `<!-- $exemption -->`"
 ) {
     sealed interface Decision {
         /** Block the end of the turn and give [reason] to the agent. */
@@ -45,8 +50,7 @@ class StopGuard(
 
             allowed -> {
                 Decision.Allow(
-                    "code-slop: the turn ended with findings in the tests that the session edited or in the baseline " +
-                        "(${findings.size}):\n" +
+                    "code-slop: the turn ended with findings in $subject (${findings.size}):\n" +
                         findings.joinToString("\n")
                 )
             }
@@ -54,8 +58,7 @@ class StopGuard(
             else -> {
                 write(State(count + 1, fingerprint))
                 Decision.Block(
-                    "code-slop: the tests that you edited or the baseline have findings (${findings.size}). " +
-                        "Fix each one, or justify it with a comment `$exemption` on the line or above it:\n" +
+                    "code-slop: findings in $subject (${findings.size}). $advice:\n" +
                         findings.joinToString("\n")
                 )
             }

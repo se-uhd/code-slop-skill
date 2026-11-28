@@ -53,5 +53,55 @@ data class HookOutput(
                     )
                 }
             }
+
+        /**
+         * The output before a tool call: `permissionDecision` of `hookSpecificOutput` with its reason for a refusal or
+         * a question to the user, and `additionalContext` for a note. Claude Code, Codex, and the pi extension read it
+         * in the same form.
+         */
+        fun beforeTool(decision: TextGuard.Decision): HookOutput {
+            val output =
+                when (decision) {
+                    is TextGuard.Decision.Deny -> {
+                        mapOf(
+                            "permissionDecision" to "deny",
+                            "permissionDecisionReason" to decision.reason
+                        )
+                    }
+
+                    is TextGuard.Decision.Ask -> {
+                        mapOf(
+                            "permissionDecision" to "ask",
+                            "permissionDecisionReason" to decision.reason
+                        )
+                    }
+
+                    is TextGuard.Decision.Allow -> {
+                        decision.note?.let { mapOf("additionalContext" to it) }
+                    }
+                } ?: return HookOutput(CheckResult.EXIT_CLEAN)
+            val json = Json.write(mapOf("hookSpecificOutput" to mapOf("hookEventName" to "PreToolUse") + output))
+            return HookOutput(CheckResult.EXIT_CLEAN, stdout = json)
+        }
+
+        /** The output that adds [context] for the agent at the event [eventName], or no output without it. */
+        fun context(
+            context: String?,
+            eventName: String
+        ): HookOutput =
+            if (context.isNullOrEmpty()) {
+                HookOutput(CheckResult.EXIT_CLEAN)
+            } else {
+                HookOutput(
+                    CheckResult.EXIT_CLEAN,
+                    stdout =
+                        Json.write(
+                            mapOf(
+                                "hookSpecificOutput" to
+                                    mapOf("hookEventName" to eventName, "additionalContext" to context)
+                            )
+                        )
+                )
+            }
     }
 }

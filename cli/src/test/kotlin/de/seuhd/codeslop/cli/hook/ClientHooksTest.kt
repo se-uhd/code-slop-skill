@@ -1,7 +1,9 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -46,8 +48,86 @@ class ClientHooksTest {
         return process.exitValue() to output
     }
 
+    private fun handlers(path: String): Map<String, List<Map<*, *>>> {
+        val hooks = (Json.parse(repository.resolve(path).toFile().readText()) as Map<*, *>)["hooks"] as Map<*, *>
+        return hooks.entries.associate { (event, groups) ->
+            event.toString() to
+                (groups as List<*>).flatMap { ((it as Map<*, *>)["hooks"] as List<*>).map { h -> h as Map<*, *> } }
+        }
+    }
+
     private companion object {
         const val TIMEOUT = 60L
+        val FILES =
+            listOf(
+                "plugins/code-slop/hooks/claude-settings.json",
+                ".claude/settings.json",
+                "plugins/code-slop/hooks/codex-hooks.json",
+                ".codex/hooks.json",
+                "plugins/code-slop/hooks/hooks.json"
+            )
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
+    fun `lets Claude Code start the hook before a shell call only for a command that posts`(path: String) {
+        val conditions = handlers(path).getValue("PreToolUse").map { it["if"] }
+
+        assertThat(matchers(path).getValue("PreToolUse")).containsExactly("Bash")
+        assertThat(conditions).containsExactly("Bash(gh pr *)", "Bash(gh issue *)", "Bash(glab *)", "Bash(git push *)")
+    }
+
+    @Test
+    fun `runs the parts of the session from the hooks of the plugin, and only those`() {
+        val path = "plugins/code-slop/hooks/hooks.json"
+        val commands = hooks(path).values.flatMap { groups -> groups.flatMap { it.commands } }
+
+        assertThat(
+            matchers(path).keys
+        ).containsExactlyInAnyOrder("UserPromptSubmit", "PreToolUse", "SubagentStop", "Stop")
+        assertThat(matchers(path).getValue("PreToolUse").single().split('|'))
+            .containsExactlyInAnyOrder("Agent", "SendMessage", "SubagentHandback")
+        assertThat(commands).allMatch { it.endsWith("--session") && "\${CLAUDE_PLUGIN_ROOT}" in it }
+    }
+
+    @Test
+    fun `lets the hooks of the plugin exit without output in a repository that switches no part on`() {
+        val project = outside.resolve("project")
+        Repository(project)
+        val events =
+            listOf(
+                """{"hook_event_name":"Stop","last_assistant_message":"x"}""",
+                """{"hook_event_name":"UserPromptSubmit"}""",
+                """{"hook_event_name":"SubagentStop","last_assistant_message":"x"}""",
+                """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"x"}}"""
+            )
+        val command =
+            hooks("plugins/code-slop/hooks/hooks.json")
+                .getValue("Stop")
+                .single()
+                .commands
+                .single()
+
+        val results =
+            events.map { event ->
+                val process = ProcessBuilder("sh", "-c", command).directory(project.toFile()).redirectErrorStream(true)
+                process.environment()["CLAUDE_PLUGIN_ROOT"] = repository.resolve("plugins/code-slop").toString()
+                process.environment()["CLAUDE_PROJECT_DIR"] = project.toString()
+                val started = process.start()
+                started.outputStream.use { it.write(event.toByteArray()) }
+                val output = started.inputStream.bufferedReader().readText()
+                check(started.waitFor(TIMEOUT, TimeUnit.SECONDS))
+                started.exitValue() to output
+            }
+
+        assertThat(results).containsOnly(0 to "")
+    }
+
+    @Test
+    fun `lets a call run when a hook times out, because no handler fails closed`() {
+        val handlers = FILES.flatMap { path -> handlers(path).values.flatten() }
+
+        assertThat(handlers).isNotEmpty.allMatch { "onFailure" !in it.keys }
     }
 
     @ParameterizedTest

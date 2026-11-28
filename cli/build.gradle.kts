@@ -174,11 +174,11 @@ tasks.register<JavaExec>("syncWritingRules") {
     )
 }
 
-// ADR-003 TLC checks the model of the Stop hook in check
+// ADR-003 TLC checks the models of the Stop hook and of the refusals before a tool call in check
 val checkModels =
     tasks.register<Exec>("checkModels") {
         group = "verification"
-        description = "Checks the TLA+ model of the Stop hook with TLC."
+        description = "Checks the TLA+ models of the Stop hook and of the refusals before a tool call with TLC."
         val root = rootProject.projectDir
         inputs.dir(layout.projectDirectory.dir("src/test/tla"))
         outputs.upToDateWhen { false }

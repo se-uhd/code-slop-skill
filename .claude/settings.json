@@ -2,44 +2,35 @@
   "hooks": {
     "UserPromptSubmit": [
       {
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
         "hooks": [
-          {
-            "type": "command",
-            "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh"
-          }
+          { "type": "command", "if": "Bash(gh pr *)", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" },
+          { "type": "command", "if": "Bash(gh issue *)", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" },
+          { "type": "command", "if": "Bash(glab *)", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" },
+          { "type": "command", "if": "Bash(git push *)", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }
         ]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Bash|Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh"
-          }
-        ]
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
       }
     ],
     "PostToolUseFailure": [
       {
         "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh"
-          }
-        ]
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
       }
     ],
     "Stop": [
       {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh"
-          }
-        ]
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
       }
     ]
   }

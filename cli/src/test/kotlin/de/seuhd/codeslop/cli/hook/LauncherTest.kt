@@ -27,14 +27,18 @@ class LauncherTest {
 
     private fun run(
         event: String,
-        environment: Map<String, String?> = emptyMap()
+        environment: Map<String, String?> = emptyMap(),
+        args: List<String> = emptyList(),
+        config: String? = null
     ): Pair<Int, String> {
-        val repository = Repository(work.resolve("repo"))
+        val repository = Repository(Files.createTempDirectory(work, "repo"))
+        config?.let { repository.write("code-slop.toml", it) }
         val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
         Files.createDirectories(copy.parent)
         Files.copy(launcher, copy)
         Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
-        val process = ProcessBuilder("sh", copy.toString()).redirectErrorStream(true)
+        val process = ProcessBuilder(listOf("sh", copy.toString()) + args).redirectErrorStream(true)
+        process.environment()["CLAUDE_PROJECT_DIR"] = repository.root.toString()
         process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
         environment.forEach { (name, value) ->
             if (value == null) process.environment().remove(name) else process.environment()[name] = value
@@ -89,6 +93,54 @@ class LauncherTest {
     )
     fun `passes an edit of every file type that a check reads`(event: String) {
         assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m x"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"gh pr create"}}"""
+        ]
+    )
+    fun `skips a call before a tool that posts no text`(event: String) {
+        assertThat(run(event)).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh pr create --body x"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"bash","tool_input":{"command":"cd a; x/gh issue edit"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git -C a push -o x"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"glab mr note 1 -m x"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"mcp__chat__post","tool_input":{"text":"x"}}"""
+        ]
+    )
+    fun `passes a call before a tool that posts a text`(event: String) {
+        assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "[session]\nbriefs = false\n", "[hook]\nreplies = true\n# replies = true\n"])
+    fun `does nothing with --session in a repository that switches no part of the session on`(config: String) {
+        val events =
+            listOf(
+                """{"hook_event_name":"Stop","last_assistant_message":"x"}""",
+                """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"x"}}"""
+            )
+
+        assertThat(events.map { run(it, args = listOf("--session"), config = config) }).containsOnly(0 to "")
+    }
+
+    @Test
+    fun `passes an event of the session with --session where code-slop toml switches a part on`() {
+        val config = "[session]\nreplies = true\n"
+        val stop = """{"hook_event_name":"Stop","last_assistant_message":"x"}"""
+        val edit = """{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"a.kt"}}"""
+
+        assertThat(run(stop, args = listOf("--session"), config = config).second).startsWith("code-slop:")
+        assertThat(run(edit, args = listOf("--session"), config = config)).isEqualTo(0 to "")
     }
 
     @Test

@@ -1,5 +1,5 @@
 {
-  "description": "The hook of code-slop notes HEAD at the start of a turn, checks a new commit or an edited file after a tool call, and checks the edited tests at the end of a turn.",
+  "description": "The hook of code-slop notes HEAD at the start of a turn, checks a text that a command is about to post before the tool call, checks a new commit or an edited file after a tool call, and checks the edited files at the end of a turn. With --session, it checks the reports of subagents and notes the findings in the replies, in a repository that switches these parts on in its code-slop.toml.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -8,6 +8,28 @@
             "type": "command",
             "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
+            "timeout": 120,
+            "statusMessage": "Checking the text that the command posts"
           }
         ]
       }
@@ -25,6 +47,18 @@
         ]
       }
     ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
+            "timeout": 120,
+            "statusMessage": "Checking the report of the subagent"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
@@ -32,7 +66,16 @@
             "type": "command",
             "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\"",
             "timeout": 120,
-            "statusMessage": "Checking the edited tests"
+            "statusMessage": "Checking the edited files"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/.claude/hooks/code-slop-hook.sh\" ] || exit 0; exec sh \"$root/.claude/hooks/code-slop-hook.sh\" --session",
+            "timeout": 120
           }
         ]
       }

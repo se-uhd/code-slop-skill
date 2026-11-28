@@ -1,12 +1,18 @@
 #!/bin/sh
-# Stands in for code-slop-hook.sh in PiExtensionTest: appends each event to FAKE_LOG, sleeps FAKE_SLEEP seconds, prints
-# line n of the file FAKE_STOP at the nth end of a turn, and prints FAKE_STDERR with the exit code FAKE_EXIT after a
-# tool call.
+# Stands in for code-slop-hook.sh in PiExtensionTest: appends each event to FAKE_LOG, with --session to FAKE_LOG.session,
+# sleeps FAKE_SLEEP seconds, prints line n of the file FAKE_STOP at the nth end of a turn, prints FAKE_STDERR with the
+# exit code FAKE_EXIT after a tool call, FAKE_PRE before one, and FAKE_SESSION for an event with --session.
 PATH=/usr/bin:/bin:$PATH
 event=$(cat)
+if [ "${1:-}" = --session ]; then
+    printf '%s\n' "$event" >>"$FAKE_LOG.session"
+    [ -n "${FAKE_SESSION:-}" ] && printf '%s\n' "$FAKE_SESSION"
+    exit 0
+fi
 printf '%s\n' "$event" >>"$FAKE_LOG"
 [ -n "${FAKE_SLEEP:-}" ] && sleep "$FAKE_SLEEP"
 case $event in
+    *'"hook_event_name":"PreToolUse"'*) [ -n "${FAKE_PRE:-}" ] && printf '%s\n' "$FAKE_PRE" ;;
     *'"hook_event_name":"Stop"'*)
         [ -f "${FAKE_STOP:-}" ] && sed -n "$(grep -c '"hook_event_name":"Stop"' "$FAKE_LOG")p" "$FAKE_STOP"
         ;;

@@ -11,9 +11,10 @@ import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Path
 
 /**
- * The end of a turn: scans the test files that the session touched (ADR 010), and compares the baseline with the one at
- * the start of the turn (ADR 012). The [StopGuard] then decides whether the agent goes on (ADR 003). The turn belongs
- * to the worktree of its `cwd`, or to the project when the agent ended the turn outside of it.
+ * The end of a turn. It scans the test files that the session touched (ADR 010), and the texts of the touched files
+ * where `[hook] stop-texts` asks for it. It compares the baseline with the one at the start of the turn (ADR 012). The
+ * [StopGuard] then decides whether the agent goes on (ADR 003). The turn belongs to the worktree of its `cwd`, or to
+ * the project when the agent ended the turn outside of it.
  */
 class StopHook(
     private val worktrees: Worktrees,
@@ -32,7 +33,7 @@ class StopHook(
         val record = session.read()
         val config = Config.committed(root, record.start(root))
         val weakened = if (config.hookEnabled("stop")) weakened(record, root) else CheckResult()
-        val result = if (config.hookEnabled("stop")) scan(record) + weakened else CheckResult()
+        val result = if (config.hookEnabled("stop")) scan(record) + weakened + texts(record) else CheckResult()
         val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
         val stateFile = StopGuard.stateFile(worktrees.commonDir(root), event.sessionId)
         val guard = StopGuard(stateFile, maxBlocks, ExemptionExample(config).directive())
@@ -89,12 +90,26 @@ class StopHook(
         }
     }
 
-    private fun scan(record: Session.Record): CheckResult {
+    private fun texts(record: Session.Record): CheckResult =
+        touched(record) { root, config, relative ->
+            val on = config.bool("hook.stop-texts") == true
+            if (on) textChecks(root, config, relative, fix = false) else CheckResult()
+        }
+
+    private fun scan(record: Session.Record): CheckResult =
+        touched(record) { root, config, relative ->
+            val tested = relative.filter(TestFiles(config)::isTest)
+            val target = CheckTarget.Files(tested.map(Path::of))
+            if (tested.isEmpty()) CheckResult() else tests.runSafely(root, config, target)
+        }
+
+    private fun touched(
+        record: Session.Record,
+        check: (Path, Config, List<String>) -> CheckResult
+    ): CheckResult {
         val files = record.touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
         return worktrees.group(files).entries.fold(CheckResult()) { sum, (root, paths) ->
-            val config = Config.committed(root, record.start(root))
-            val tested = worktrees.relative(root, paths).filter(TestFiles(config)::isTest)
-            if (tested.isEmpty()) sum else sum + tests.runSafely(root, config, CheckTarget.Files(tested.map(Path::of)))
+            sum + check(root, Config.committed(root, record.start(root)), worktrees.relative(root, paths))
         }
     }
 }

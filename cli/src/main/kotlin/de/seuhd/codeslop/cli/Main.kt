@@ -15,6 +15,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.glossary.GlossaryCheck
 import de.seuhd.codeslop.cli.glossary.GlossaryCommand
+import de.seuhd.codeslop.cli.hook.CheckTextCommand
 import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.HookEvent
 import de.seuhd.codeslop.cli.hook.HookOutput
@@ -106,12 +107,13 @@ class Cli(
     }
 
     private fun hook(args: List<String>): Int {
-        val options = Options.parse(args, valued = setOf("--root"))
+        val options = Options.parse(args, valued = setOf("--root"), known = setOf("--session"))
         val project = options.value("--root")?.let { terminal.workingDir.resolve(it).normalize() }
         val text = terminal.input.readBytes().toString(Charsets.UTF_8)
         val event = HookEvent.parse(text, terminal.workingDir) ?: return CheckResult.EXIT_CLEAN
+        val dispatcher = Dispatcher(project, session = options.flag("--session"))
         val output =
-            runCatching { Dispatcher(project).handle(event) }.getOrElse { e ->
+            runCatching { dispatcher.handle(event) }.getOrElse { e ->
                 if (e is Toml.TomlException) throw e
                 HookOutput(CheckResult.EXIT_FAILURE, stderr = "code-slop hook: ${e.javaClass.simpleName}: ${e.message}")
             }
@@ -139,7 +141,8 @@ class Cli(
               scan-tests [<file>...]                                   scan test files against the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
-              hook [--root <dir>]                                      dispatch a hook event from stdin
+              hook [--root <dir>] [--session]                          dispatch a hook event from stdin
+              check-text --kind <kind> [<file>...]                     check a post, brief, report, or reply
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
                 [--targets --since <rev> [--project <dir>] [--include | --exclude | --ignore <glob>,...]]
@@ -170,7 +173,8 @@ private object Commands {
             "writing-rules" to ::writingRules,
             "writing" to ::writing,
             "glossary" to ::glossary,
-            "tropes" to ::tropes
+            "tropes" to ::tropes,
+            "check-text" to CheckTextCommand::run
         )
 
     fun check(
@@ -200,6 +204,11 @@ private object Commands {
         return terminal.report(Checks.byName(name)!!.check(request))
     }
 
+    /**
+     * The writing rules of the hooks for texts that no file of the repository holds: each file, or the standard input
+     * without one, is one text of the kind of `--kind`. The blocking findings go to stderr with exit code 2, and the
+     * notes to stdout.
+     */
     fun scanTests(
         terminal: Terminal,
         args: List<String>

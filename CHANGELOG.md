@@ -40,6 +40,12 @@ in the README. Every release is also a Git tag.
   command that failed, and it reads `code-slop.toml` of HEAD, so that an agent cannot turn the check off in a turn.
 - The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
+- With `[hook] posts`, the hook refuses a pull request, merge request, issue, or comment of `gh`, `glab`, or `git push
+  -o` before it runs while its text has findings, and asks the user when the agent sends the same text again.
+- With `[hook] stop-texts`, the Stop hook also blocks while an edited Markdown file or comment has findings.
+- With `[session]`, the hooks of the plugin refuse a brief or a report of a subagent once and note the findings of a
+  reply at the next prompt. All parts are off by default, and a reply never blocks.
+- `check-text` checks a post, a brief, a report, or a reply with the writing rules of the hooks.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.
 - Next to the launcher and the runner, `vendor` writes a `.gitattributes` that keeps their LF line endings.

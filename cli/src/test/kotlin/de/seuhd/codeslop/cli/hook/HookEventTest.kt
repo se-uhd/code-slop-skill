@@ -73,4 +73,24 @@ class HookEventTest {
         assertThat(call?.file).isEqualTo("a.md")
         assertThat(subagent?.isStop).isTrue()
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `tells the client apart, and whether it asks the user before a tool call`(client: String) {
+        val event = Events.parse(client, "pre-tool-use-bash", work, command = "gh pr create --body x", id = "t-9")
+
+        assertThat(event.client).isEqualTo(client)
+        assertThat(event.canAsk).isEqualTo(client != "codex")
+        assertThat(event.toolUseId).isEqualTo("t-9")
+        assertThat(event.input["command"]).isEqualTo("gh pr create --body x")
+    }
+
+    @Test
+    fun `reads the subagent and the last message of a subagent stop`() {
+        val event = Events.parse("codex", "subagent-stop", work, text = "Done.")
+
+        assertThat(event.agentId).isNotBlank()
+        assertThat(event.lastMessage).isEqualTo("Done.")
+        assertThat(event.isStop).isTrue()
+    }
 }

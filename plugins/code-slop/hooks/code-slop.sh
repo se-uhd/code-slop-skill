@@ -5,9 +5,11 @@
 # the checksum in mise.toml, it prints a note and exits 0, because CI runs the same check. With CI set, it exits 1.
 #
 # The jar is the file or the directory in CODE_SLOP_JAR, the jar of the pinned version in the data directory of mise, or
-# the jar of `mise where http:code-slop-cli`. docs/consumers.md of code-slop describes the launchers.
+# the jar of `mise where http:code-slop-cli` in the repository. docs/consumers.md of code-slop describes the launchers.
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
-root=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null) || root=$(cd "$here/../.." && pwd)
+# CODE_SLOP_ROOT names the repository when the runner is not inside of it, as in the directory of the plugin.
+root=${CODE_SLOP_ROOT:-}
+[ -n "$root" ] || root=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null) || root=$(cd "$here/../.." && pwd)
 
 note() {
     printf 'code-slop: %s\n' "$1" >&2

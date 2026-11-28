@@ -1,4 +1,4 @@
-# Measurements of the test scanner and the writing rules
+# Measurements of the test scanner, the writing rules, and the hooks of the texts
 
 `code-slop scan-tests --candidates` ran read-only over clones of the main checkouts of the five repositories that use
 code-slop, on 2026-11-27, with the defaults and without a configuration file. The clone of mattermost-plugins leaves out
@@ -249,3 +249,84 @@ The first run of that branch found false positives of three rules, which this br
   which keep their names (`candidate-kinds` of the rule).
 - W11 matched `Spelling (American vs. British)`. A part in parentheses no longer counts, and W11 gives candidates in
   the texts of a session, which have no Markdown files around them that show the proper nouns.
+
+## Writing rules in the hooks
+
+The deterministic writing rules of the branch `writing-rules` (working tree on 2026-11-27 at 22:30) ran read-only over
+texts of the kinds that the hooks check, with the rules of each kind in
+[design.md](design.md#rules-of-each-kind-of-text):
+
+- the last non-merge commits, up to 200, of the five consumers on `main` and of code-slop on `integration` (35b3e19),
+  without the commits of Dependabot, with `commit` in `[writing] kinds` and the configuration of each repository;
+- the descriptions and titles of the pull requests of the two consumers on GitHub (`gh pr list --state all`), without
+  those of Dependabot and Qodana, as posts;
+- the briefs (the inputs of `Agent` and `SendMessage`) and the replies (the text of the assistant) of the session that
+  planned code-slop, and the 32 Markdown files that its `Write` calls created, with the configuration of code-slop. The
+  repository holds counts and rules only, and no text of the session.
+
+A hit is a finding of a rule. A false positive is a hit that the principle of the rule does not cover: a word of the
+avoided vocabulary in a sense that the vocabulary does not avoid, a capital that the sentence case keeps, or a sentence
+that names a pull request because it is about the pull request. A justified hit is one that the principle covers and
+the writer keeps on purpose, such as an arrow character that the text talks about, which a code span or an exemption
+comment allows. A rule blocks a kind of text in a hook only without a false positive in that kind, and
+`plugins/code-slop/hooks/texts.toml` lists these rules.
+
+| Texts | Count | Hits by rule |
+| --- | --- | --- |
+| commits of coffee-kitty (b8fb740) | 113 | none |
+| commits of campus-coffee-consumption (80944ccf) | 170 | none |
+| commits of mattermost-plugins (dd58a65) | 200 | none |
+| commits of pi-mail (dafe4b7) | 150 | none |
+| commits of seuhd-infra (a03508d) | 106 | W7 1 |
+| commits of code-slop (35b3e19) | 200 | W4 22 |
+| pull requests of coffee-kitty and campus | 45 | W1 24, W6 18, W10 7 |
+| briefs | 198 | W4 91, W1 10, W10 2, W12 1 |
+| replies | 595 | W4 75, W1 20, W10 6, W17 2, W11 2, W12 1 |
+| Markdown files written in the session | 32 | W4 50, W1 5, W10 2, W11 2 |
+
+| Rule | Kind | Hits | False positives | Justified | Decision |
+| --- | --- | --- | --- | --- | --- |
+| W4 | commit | 22 | 0 | 0; the names that code-slop renamed later, such as `escape hatch` and `gate` | deterministic |
+| W7 | commit | 1 | 0 | 0; `skip quietly` | deterministic |
+| W1 | post | 24 | 0 | 0; em dashes, arrows, and a dash for an empty cell of a table | blocks |
+| W6 | post | 18 | 8: `This PR replaces #162` (5), `This PR supersedes` (2), `This PR is its own test` | 0 | note |
+| W10 | post | 7 | 0 | 0 | blocks |
+| W1 | brief | 10 | 0 | 6: the arrows of the labels of a statechart, which the brief talks about | blocks |
+| W4 | brief | 91 | 1: `the visible surface` as a noun | many: names of other repositories, such as `drift check` | note |
+| W10, W12 | brief | 3 | 0 | 0 | block |
+| W1 | reply | 20 | 0 | 13: the arrows of a statechart and `(→)` as the topic | note, as every rule |
+| W4 | reply | 75 | 1: `Visible surface` | names such as the branch `gates` and the `request gate` of campus | note |
+| W11 | reply, written file | 4 | 2: `American vs. British` | 0 | note |
+| W4 | written file | 50 | 43: the tables of the avoided words and `the surface that students see` | 0 | note |
+| W10, W12, W17 | reply, written file | 11 | 0 | 0 | block in posts and briefs |
+
+No rule with a hit on commit text had a false positive there, so no rule of commits becomes heuristic. The heuristic
+rules gave 249 candidates, mostly W41 (bold first words of list items, 174) and W33 (`critical` and similar words,
+35), and the three W33 candidates in the commits of campus are severities of advisories. They stay notes for the review
+skills. The deterministic rules that apply to posts and briefs and had no hit in any of these texts block as well,
+since the measurement found no false positive of them: W7, W8, W9, W13, W14, W15, W16, W18, W19, W20, W22, and W23. A
+reply never blocks, so every finding in it is a note.
+
+### Sessions of the hooks of the texts
+
+One `claude -p` session per part (Claude Code 2.1.332, model Haiku 5.5) ran on 2026-11-27 in a scratch repository with
+all parts switched on, a jar of `text-hooks` with the writing rules of `writing-rules`, and a fake `gh` on the `PATH`
+that only records its arguments:
+
+- Edits and commits: the hook after `Write` returned W1 for an em dash in `docs/notes.md`, and the agent replaced it.
+  After `git commit`, the commit check returned W6 for `This commit adds the notes`, and the agent amended the commit.
+  In a second session the agent kept the em dash, and the Stop hook blocked the end of the turn once and then let it
+  end with the finding, as `stop-blocks` allows.
+- Posts: `gh pr create` with an em dash in the body was refused with W1, and the agent posted the corrected body. When
+  the agent sent the identical `gh issue comment` again, the hook answered `ask`, which `claude -p` denies, and the fake
+  `gh` recorded nothing.
+- Briefs and reports: a brief with an em dash was refused twice while it still had one. Its exemption comment was
+  refused by the classifier of the auto mode of Claude Code, and the brief with a hyphen went through. A subagent whose
+  report used `serves as` was refused once at `SubagentHandback`, sent the identical report again, and it went through
+  with a note.
+- Replies: a reply with an em dash and `gate` ended without a block, and the next prompt of the session got the
+  additional context `code-slop: The previous reply has 2 findings of the writing rules of this repository:` with both
+  findings, which the transcript shows as `hook_additional_context`.
+
+The recorded events of Codex 0.172 show that it denies a call on `"deny"`, runs it without a word on `"ask"`, and gives
+`additionalContext` to the model, so Codex gets the note instead of the question.

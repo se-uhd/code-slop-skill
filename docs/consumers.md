@@ -91,6 +91,44 @@ Once a Gradle task of the repository runs `code-slop-cli` with `JavaExec`, Gradl
 Add its checksum next to `code-slop-models` in `gradle/verification-metadata.xml`. The file of Coffee Kitty trusts every
 group except `de.seuhd.codeslop`, so the build fails until the entry exists.
 
+## Switch on the hooks of the texts
+
+Each hook of the texts is off until `code-slop.toml` of the repository switches it on, and the hooks read the
+configuration that HEAD holds, so a switch takes effect in the turn after its commit.
+[design.md](design.md#hooks-of-the-texts) describes the parts.
+
+```toml
+[writing]
+# Feedback after an edit, and the writing rules of commit messages in check-commit (the commit-msg hook and CI).
+kinds = ["comment", "commit", "doc", "message"]
+
+[hook]
+# The Stop hook blocks the end of a turn while a file that the turn edited has findings of check-markdown or
+# check-comments, under the limit stop-blocks.
+stop-texts = true
+# A pull request, a merge request, an issue, or a comment that gh, glab, or git push -o is about to post.
+posts = true
+# The tools of MCP servers that post a text, with the input fields that hold it.
+post-tools = [{ name = "mcp__chat__post_message", fields = ["text"] }]
+
+[session]
+# The brief of a subagent, refused once with its findings.
+briefs = true
+# The report of a subagent, which it rewrites while it has findings.
+reports = true
+# A note about the findings in the last reply, at the next prompt. A reply never blocks.
+replies = true
+```
+
+The registrations follow the parts. `vendor --check` needs `PreToolUse` of `claude-settings.json` and
+`codex-hooks.json` only with `posts = true`, and the handlers of Codex with `--session` only when `[session]` switches
+a part on. Claude Code runs the parts of `[session]` from the hooks of the plugin, so a repository adds nothing to
+`.claude/settings.json` for them. A tool of `post-tools` also needs a `PreToolUse` group with a matcher for the tool,
+such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`.
+
+Coffee Kitty sets none of `stop-texts`, `posts`, and `[session]`, and keeps the commit check that it has, so the agent
+of a student gets feedback after an edit and nothing new blocks (K1 of the architecture).
+
 ## Change the version
 
 [release.md](release.md#update-of-a-consumer) lists the steps, which go into one commit. A release that comes from a
