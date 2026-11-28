@@ -308,6 +308,11 @@ in the README. Every release is also a Git tag.
   `Nil` of `nil`, `NotNil` of a literal, and a value compared with itself in more assertions.
 - I1 finds a text that a testify assertion compares through `assert.New(t)`, `require.New(t)`, a suite, or the
   `Require()` of a suite, which it recognizes as T3 does.
+- The lexers of Kotlin, TypeScript, Swift, and the shell keep the code of an interpolation of a template as code, so
+  the detectors find a sleep, a self-comparison, or a constant in it, and each literal part is a string literal.
+- The lexers read the interpolations `"${...}"` and `"$name"` of Kotlin, `` `${...}` `` of TypeScript, `"\(...)"` of
+  Swift, and `"$(...)"` and `` "`...`" `` of the shell. T3 takes a template for a value that is never null.
+- `check-messages`, the glossary, and the reasons of a skip read a template as written, with its interpolations.
 - I5 of Go finds a receive from `time.NewTimer`, `time.NewTicker`, or `time.Tick`, a `select` with one `time.After`,
   `Sleep` after a dot import of `time`, and `time.Sleep` as a function value.
 - T3 of Go finds `if v := f(); v != v` and a negated `reflect.DeepEqual` of a value with itself, and T3c an error check

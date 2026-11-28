@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.models.statechart
 
+internal const val NO_SENTENCE = "(the view has no sentence for this rule)"
+
 /**
  * Writes the report of a model: the size of the model and of the chart, and whether each rule holds. It also writes
  * the shortest path to each broken rule in the words of the chart, and the steps that the chart does not draw.
@@ -26,7 +28,7 @@ fun report(
         val broken = result.broken.map { it.name }.toSet()
         for (rule in result.rules + listOfNotNull(BrokenRule.DEADLOCK.takeIf { it in broken })) {
             val verdict = if (rule in broken) "breaks" else "holds "
-            appendLine("  $verdict $rule: ${view.rules[rule] ?: "(the view has no sentence for this rule)"}")
+            appendLine("  $verdict $rule: ${view.rules[rule] ?: NO_SENTENCE}")
         }
         for (rule in result.broken) {
             appendLine()

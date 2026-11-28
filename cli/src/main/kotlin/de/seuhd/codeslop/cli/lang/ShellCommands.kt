@@ -33,7 +33,9 @@ class ShellCommands(
 
     init {
         val text = StringBuilder(file.text)
-        val spans = file.comments + file.strings.filter { it.start == 0 || file.text[it.start - 1] !in "'\"" }
+        val parts = file.parts.map { it.content }.toSet()
+        val bodies = file.strings.filter { it !in parts && (it.start == 0 || file.text[it.start - 1] !in "'\"") }
+        val spans = file.comments + bodies
         for (span in spans) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
         starts = IntArray(lines.size)

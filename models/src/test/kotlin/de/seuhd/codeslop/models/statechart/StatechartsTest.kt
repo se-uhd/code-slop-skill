@@ -87,7 +87,7 @@ class StatechartsTest {
         assertThat(report.lines().first()).contains("Counter", "3 states", "2 steps", "2 runs")
         assertThat(report).contains(
             "  breaks Small: The count stays below 2.",
-            "  breaks NoDeadlock: (the view has no sentence for this rule)",
+            "  breaks NoDeadlock: $NO_SENTENCE",
             "  3. a user presses Up -> count 2"
         )
     }

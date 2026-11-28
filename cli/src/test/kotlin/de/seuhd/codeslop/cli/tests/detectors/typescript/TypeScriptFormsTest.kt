@@ -54,6 +54,17 @@ class TypeScriptFormsTest {
     }
 
     @Test
+    fun `reads the reason of a skip in a template as written`() {
+        val text =
+            "import { test } from \"@playwright/test\";\n" +
+                "test.skip(!process.env.API, `Needs the server at \${url}`);\n" +
+                "test.skip(!process.env.API, `\${reason}`);\n" +
+                "test.skip(!process.env.API, ``);\n"
+
+        assertThat(lines(PlaywrightSkippedTest(), text, "e2e/cart.spec.ts")).containsExactly(4)
+    }
+
+    @Test
     fun `finds an assertion in a map whose array nobody uses, an unawaited step, and an async function run at once`() {
         val text =
             """

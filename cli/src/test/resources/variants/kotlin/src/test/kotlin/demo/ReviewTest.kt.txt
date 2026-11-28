@@ -92,6 +92,8 @@ class ReviewTest {
         assertEquals(expected = x, actual = x) // variant K14 T3
         assertTrue(actual = true) // variant K15 T3
         assertNotNull(1) // variant K16 T3
+        assertNotNull("$x") // variant K16b T3: a template is never null
+        assertEquals("$x", "${x + 1}")
         assertThat((x + 1) * 2).isEqualTo((x + 1) * 2) // variant K17 T3
         then(x).isEqualTo(x) // variant K18 T3
         assertThat(listOf(x)).first().isEqualTo(listOf(x))
@@ -115,7 +117,12 @@ class ReviewTest {
             LockSupport.parkNanos(1_000_000_000) // variant K23 I5
             CountDownLatch(1).await(1, TimeUnit.SECONDS) // variant K24 I5
             withContext(Dispatchers.Default) { delay(1000) } // variant K25 I5
-            println("waited ${Thread.sleep(100)}") // variant K26 miss I5: the code of a string template is part of the literal
+            println("waited ${Thread.sleep(100)}") // variant K26 I5
+            println("a ${"b ${Thread.sleep(100)}"}") // variant K26b I5: a template in a template
+            println("${listOf(100L).map { Thread.sleep(it) }}") // variant K26c I5: braces in a template
+            println("""waited ${Thread.sleep(100)}""") // variant K26d I5: a raw string
+            println("waited \${Thread.sleep(100)}")
+            println("waited ${"Thread.sleep(100)"}")
             listOf(100L).forEach(Thread::sleep) // variant K27 I5
             await().pollDelay(2, TimeUnit.SECONDS).until { true } // variant K28 I5
             runBlocking(block = { delay(1000) }) // variant K29 I5
@@ -142,7 +149,9 @@ class ReviewTest {
         assertThat(Limits::MAX_CUPS.get() + 1).isEqualTo(4) // variant K35 T2b
         assertThat(Limits.let { it.MAX_CUPS }).isEqualTo(3) // variant K36 T2b
         assertThat(with(demo.Limits) { MAX_CUPS }).isEqualTo(3) // variant K37 T2b
-        assertThat(Rating(1).stars.toString()).isEqualTo("${Limits.MAX_CUPS + 1}") // variant K38 miss T2b: the code of a string template is part of the literal
+        assertThat(Rating(1).stars.toString()).isEqualTo("${Limits.MAX_CUPS + 1}") // variant K38 T2b
+        assertThat(Rating(1).stars.toString()).isEqualTo("at most $MAX_NOTE") // variant K38b T2b: a name in a template
+        assertThat(Rating(1).stars.toString()).isEqualTo("at most \$MAX_NOTE")
     }
 
     private fun Limits.overLimit() = MAX_CUPS + 1 // variant K39 T2b

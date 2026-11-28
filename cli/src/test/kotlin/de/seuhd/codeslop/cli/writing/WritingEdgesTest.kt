@@ -114,6 +114,22 @@ class WritingEdgesTest {
     }
 
     @Test
+    fun `a template is one message with its interpolations as written`() {
+        val kotlin =
+            SourceFile(
+                "a.kt",
+                Languages.byId("kotlin")!!,
+                "fun f(p: String) {\n" +
+                    "    error(\"Cannot read \${p.trim()}: \${if (p.isEmpty()) \"none\" else \"some\"} left.\")\n}\n"
+            )
+        val shell = SourceFile("b.sh", Languages.byId("shell")!!, "echo \"Read \$(wc -l < \"f\") lines.\"\n")
+
+        assertThat(Sources.messages(kotlin).map { it.line to it.lines.single() })
+            .containsExactly(2 to "Cannot read \${p.trim()}: \${if (p.isEmpty()) \"none\" else \"some\"} left.")
+        assertThat(Sources.messages(shell).map { it.lines.single() }).containsExactly("Read \$(wc -l < \"f\") lines.")
+    }
+
+    @Test
     fun `a list ends at other text, the proper nouns of the context count, and findings sort by rule number`() {
         val sentence = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("We utilize the cache for all of them.")))
         val both = Writing(listOf(rules.getValue("W18"), rules.getValue("W3")), WritingContext(maxSentenceWords = 3))

@@ -13,5 +13,6 @@ test("steps", async ({ page }, testInfo) => {
   await (async () => { await expect(page).toHaveTitle("x"); })();
   await page.waitForTimeout?.(1000); // variant P05 I5
   await page["waitForTimeout"](1000); // variant P06 I5
-  const label = `${await page.waitForTimeout(1000)}`; // variant P07 miss I5: the code of a template literal is part of the literal
+  const label = `${await page.waitForTimeout(1000)}`; // variant P07 I5
+  const tagged = String.raw`a ${await page.waitForTimeout(1000)} b`; // variant P07b I5: a tagged template
 });

@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
@@ -130,7 +131,7 @@ class TestifyTrivialAssertion :
             in COMPARISONS -> Testify.compared(arguments)?.let { (a, b) -> Expressions.pair(tokens, a, b) } == true
             "True", "False" -> first != null && trivial(file, first)
             "Nil" -> literal && tokens.isWord(first.first, "nil")
-            "NotNil" -> literal && !tokens.isWord(first.first, "nil")
+            "NotNil" -> first != null && tokens.neverNull(first)
             else -> false
         }
     }

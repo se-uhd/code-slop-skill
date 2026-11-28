@@ -15,6 +15,9 @@ class SourceFile(
     val code: String = lexed.code
     val comments: List<Span> = lexed.comments
     val strings: List<Span> = lexed.strings
+
+    /** The literal parts of the templates with interpolations, whose contents are among [strings]. */
+    val parts: List<TemplatePart> = lexed.parts
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 

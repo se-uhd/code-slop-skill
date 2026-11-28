@@ -189,8 +189,8 @@ class JvmSourceText : Detector {
             .filter { reads(it.name) }
             .mapNotNull { call ->
                 val arguments = call.arguments.dropWhile { tokens.render(it) == USER_DIR }
-                val strings = arguments.takeWhile { it.count() == 1 && tokens[it.first].isString() }
-                val path = strings.joinToString("/") { tokens[it.first].text }
+                val strings = arguments.takeWhile { it in tokens.literals }
+                val path = strings.joinToString("/") { tokens.literals.text(it) }
                 val relative =
                     variable.find(path)?.takeIf { it.groupValues[1] in directories }?.let {
                         path.substring(it.range.last + 1)

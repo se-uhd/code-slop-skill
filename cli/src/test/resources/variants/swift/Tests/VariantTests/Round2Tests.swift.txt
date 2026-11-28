@@ -10,6 +10,10 @@ final class Round2Tests: XCTestCase {
         let freed = expectation(description: "freed")
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { greetLater(freed) }
         wait(for: [freed], timeout: 2)
+        print("waited \(sleep(1))") // variant R2-S10 I5: an interpolation
+        print(#"waited \#(sleep(1))"#) // variant R2-S11 I5: an interpolation of a raw string
+        print("waited \\(sleep(1))")
+        print(#"waited \(sleep(1))"#)
     }
 
     func testTrivial() throws {
@@ -18,6 +22,8 @@ final class Round2Tests: XCTestCase {
         XCTAssertGreaterThanOrEqual(x, x) // variant R2-S04 T3: a value with itself
         XCTAssertEqual((x + "a") + "b", (x + "a") + "b") // variant R2-S05 T3: grouping parentheses
         XCTAssertNotNil(x)
+        XCTAssertNotNil("\(x)") // variant R2-S12 T3: a template is never nil
+        XCTAssertEqual("\(x)", "\(x)a")
         XCTAssertGreaterThan(x, "")
         try XCTSkipIf(1 == 1) // variant R2-S07 N5: a constant condition
         try XCTSkipIf(1 == 2)

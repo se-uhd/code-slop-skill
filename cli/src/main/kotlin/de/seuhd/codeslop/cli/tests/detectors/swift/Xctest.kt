@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Severity
 
@@ -183,7 +184,7 @@ class XctestTrivialAssertion :
                 }
 
                 "XCTAssertNotNil" -> {
-                    first != null && Expressions.literal(tokens, first) && !tokens.isWord(first.first, "nil")
+                    first != null && tokens.neverNull(first)
                 }
 
                 else -> {

@@ -20,5 +20,7 @@ test("t", async () => {
   vt.expect(x); // variant V11 N4
   expect // variant V12 T3
     (x).toBe(x);
-  const s = `${expect(x).toBe(x)}`; // variant V13 miss T3: the code of a template literal is part of the literal
+  const s = `${expect(x).toBe(x)}`; // variant V13 T3
+  const u = `a ${`b ${expect(x).toBe(x)}`}`; // variant V13b T3: a template in a template
+  const v = `\${expect(x).toBe(x)}`;
 });

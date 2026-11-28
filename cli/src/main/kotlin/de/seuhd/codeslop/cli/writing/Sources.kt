@@ -136,9 +136,9 @@ object Sources {
         val calls = table.strings("calls").orEmpty().map(::Regex) + extra
         val commands = table.strings("commands").orEmpty().toSet()
         val tokens = file.tokens
-        val strings = (callStrings(file, calls) + commandStrings(tokens, commands)).toSortedSet()
-        return strings
-            .map { index -> Passage(TextKind.MESSAGE, file.path, tokens.line(index), tokens[index].text.split('\n')) }
+        val literals = tokens.literals.among(callStrings(file, calls) + commandStrings(tokens, commands))
+        return literals
+            .map { Passage(TextKind.MESSAGE, file.path, tokens.line(it.first), tokens.literals.text(it).split('\n')) }
             .filter { passage -> passage.prose.any { line -> WORD.containsMatchIn(line) } }
     }
 

@@ -88,9 +88,11 @@ data class StringForm(
     val literal: Boolean = true,
     /**
      * The opening marker and the closing bracket of an interpolation, such as `${` and `}`. The code of the
-     * interpolation can hold strings and comments of its own, and the literal includes the interpolation.
+     * interpolation is code, which can hold strings and comments of its own, and each part between is a literal.
      */
     val interpolation: Pair<String, String>? = null,
+    /** The marker of an interpolation of a name without brackets, such as `$` of `"$x"`, or null. */
+    val names: String? = null,
     /**
      * Whether the literal closes at the last [close] of a run of quotes, as a raw string of Kotlin does. The quotes
      * before it belong to the content, such as the `"` of `"""a """"`.

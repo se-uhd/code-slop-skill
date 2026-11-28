@@ -3,11 +3,11 @@ package de.seuhd.codeslop.cli.tests.detectors.kotlin
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.firstAfter
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
@@ -162,7 +162,7 @@ class Junit5DisabledWithoutReason : Detector {
     private fun stringsOf(
         tokens: Tokens,
         range: IntRange
-    ): String = range.filter { tokens[it].isString() }.joinToString(" ") { tokens[it].text }
+    ): String = tokens.literals.among(range).joinToString(" ") { tokens.literals.text(it) }
 
     private fun words(text: String): Int = WORD.findAll(text).count()
 
@@ -275,8 +275,7 @@ class Junit5TrivialAssertion :
             }
 
             "assertNotNull" -> {
-                arguments.firstOrNull()?.let { Expressions.literal(tokens, it) && !tokens.isWord(it.first, "null") } ==
-                    true
+                arguments.firstOrNull()?.let { tokens.neverNull(it) } == true
             }
 
             "assertNull" -> {
@@ -289,5 +288,3 @@ class Junit5TrivialAssertion :
         }
     }
 }
-
-internal fun Token.isString(): Boolean = kind == Token.Kind.STRING

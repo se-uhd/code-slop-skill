@@ -32,24 +32,40 @@ internal object AssertedTexts {
     const val I1 = "I1"
     const val I1_MIN_WORDS = 3
 
+    /**
+     * The asserted string literals of [file] with a text that the production code spells out as well. Without
+     * [spelled], the literals with a text of at least [minWords] words and none that it spells out. A template counts
+     * once, at its start, with the first literal part that decides.
+     */
     fun of(
         file: SourceFile,
         context: ScanContext,
         minWords: Int,
         spelled: Boolean
     ): List<Pair<Span, String>> {
-        val asserted = of(file).filter { (_, text) -> Phrases.words(text) >= minWords }
         val productionMinWords = context.ruleConfig(I1).int("min-words") ?: I1_MIN_WORDS
+        val asserted = literals(file).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }
         if (asserted.isEmpty()) return emptyList()
         val production = context.phraseIndex(file.language.id, productionMinWords)
-        return asserted.filter { (_, text) -> production.matches(text) == spelled }
+        return asserted.mapNotNull { parts ->
+            val texts = parts.map { (_, text) -> text }
+            val matched = texts.firstOrNull { Phrases.words(it) >= productionMinWords && production.matches(it) }
+            val long = texts.first { Phrases.words(it) >= minWords }
+            val text = if (spelled) matched else long.takeIf { matched == null }
+            text?.let { parts.first().first to it }
+        }
     }
 
-    fun of(file: SourceFile): List<Pair<Span, String>> {
+    private fun literals(file: SourceFile): List<List<Pair<Span, String>>> {
         val ranges = Ranges(if (file.language.syntax is Syntax.Shell) shell(file) else code(file))
+        val templates = file.parts.map { it.template }.distinct()
         return file.strings
             .filter { span -> span.start in ranges }
-            .map { it to Phrases.normalize(file.text.substring(it.range)) }
+            .groupBy { span ->
+                templates.filter { span.start >= it.start && span.end <= it.end }.minByOrNull { it.start }
+            }.flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
+            .sortedBy { it.first().start }
+            .map { spans -> spans.map { it to Phrases.normalize(file.text.substring(it.range)) } }
     }
 
     private fun code(file: SourceFile): List<IntRange> {
