@@ -18,6 +18,10 @@ import java.nio.file.Path
 import java.lang.classfile.Annotation as ClassAnnotation
 
 class ClassIndexTest {
+    private companion object {
+        const val OBJECT = "java.lang.Object"
+    }
+
     @TempDir
     lateinit var work: Path
 
@@ -54,7 +58,10 @@ class ClassIndexTest {
         val nested = ClassIndex.read(bytes("a.b.Outer\$Inner", source = "Outer.kt"))
         val unnamed = ClassIndex.read(bytes("Top", source = "Top.kt"))
 
-        assertThat(nested).isEqualTo(CompiledClass("a.b.Outer\$Inner", "a/b/Outer.kt", test = false, shared = false))
+        assertThat(nested)
+            .isEqualTo(
+                CompiledClass("a.b.Outer\$Inner", "a/b/Outer.kt", false, false, listOf(OBJECT), setOf(OBJECT))
+            )
         assertThat(nested?.topLevel).isEqualTo("a.b.Outer")
         assertThat(unnamed?.source).isEqualTo("Top.kt")
         assertThat(ClassIndex.read(bytes("a.NoSource", source = null))?.source).isNull()
@@ -103,6 +110,63 @@ class ClassIndexTest {
         assertThat(index.ofSource("a/C.kt")).isEmpty()
         assertThat(index.hasTopLevel("a.B")).isTrue()
         assertThat(index.hasTopLevel("a.C")).isFalse()
+    }
+
+    @Test
+    fun `reads the superclass, the interfaces, and the classes that a class names, also as the elements of arrays`() {
+        val bytes =
+            ClassFile.of().build(ClassDesc.of("a.Sub")) { builder ->
+                builder.withSuperclass(ClassDesc.of("a.Base"))
+                builder.withInterfaceSymbols(ClassDesc.of("a.Contract"))
+                builder.withMethod("use", noArguments, ClassFile.ACC_PUBLIC) { method ->
+                    method.withCode { code ->
+                        code.new_(ClassDesc.of("a.Used"))
+                        code.checkcast(ClassDesc.ofDescriptor("[[La/Element;"))
+                        code.checkcast(ClassDesc.ofDescriptor("[I"))
+                        code.return_()
+                    }
+                }
+            }
+
+        val compiled = ClassIndex.read(bytes)
+
+        assertThat(compiled?.supertypes).containsExactly("a.Base", "a.Contract")
+        assertThat(compiled?.references).containsExactlyInAnyOrder("a.Base", "a.Contract", "a.Used", "a.Element")
+    }
+
+    @Test
+    fun `puts a class in the source file of its top-level class, when the build has that class`() {
+        val index =
+            ClassIndex(
+                listOf(
+                    CompiledClass("a.B", "a/B.kt"),
+                    CompiledClass("a.B\$f\$\$inlined\$sortedBy\$1", "a/Comparisons.kt"),
+                    CompiledClass("c.D\$1", "c/Other.kt")
+                )
+            )
+
+        assertThat(index.ofSource("a/B.kt").map { it.name }).containsExactly("a.B", "a.B\$f\$\$inlined\$sortedBy\$1")
+        assertThat(index.ofSource("a/Comparisons.kt")).isEmpty()
+        assertThat(index.sourceOf("c.D\$1")).isEqualTo("c/Other.kt")
+        assertThat(index.sourceOf("e.Missing")).isNull()
+        assertThat(index.within("a.B")).hasSize(2)
+    }
+
+    @Test
+    fun `finds the classes that extend or implement a type through other classes of the build`() {
+        val index =
+            ClassIndex(
+                listOf(
+                    CompiledClass("a.Contract", "a/Contract.kt"),
+                    CompiledClass("a.Base", "a/Base.kt", supertypes = listOf(OBJECT, "a.Contract")),
+                    CompiledClass("a.Sub", "a/Sub.kt", supertypes = listOf("a.Base")),
+                    CompiledClass("a.Cycle", "a/Cycle.kt", supertypes = listOf("a.Loop")),
+                    CompiledClass("a.Loop", "a/Loop.kt", supertypes = listOf("a.Cycle"))
+                )
+            )
+
+        assertThat(index.subtypesOf(setOf("a.Contract")).map { it.name }).containsExactlyInAnyOrder("a.Base", "a.Sub")
+        assertThat(index.subtypesOf(setOf("a.Other"))).isEmpty()
     }
 
     @Test

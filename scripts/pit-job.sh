@@ -5,13 +5,18 @@
 #
 # <tasks> are the PIT tasks of the job, such as ":cli:pitest" or ":detekt:pitest :models:pitest". The packages of cli
 # that the job takes or leaves out are names such as "checks" or "catalog hook". PIT_GRADLE_ARGS holds more arguments
-# for Gradle, such as --dependency-verification strict.
+# for Gradle. When CI is set, Gradle verifies the dependencies strictly (ADR 002).
 #
-# - full runs PIT over every class of the job with the full mutation matrix. It then keeps the report of each subproject
-#   and the commit of the run in build/pit-reports/, which CI keeps for the runs of later changes.
+# - full runs PIT over every class of the job with the full mutation matrix. It then keeps the report of each
+#   subproject, the classes of the job without a mutant, and the commit of the run in build/pit-reports/, which CI keeps
+#   for the runs of later changes.
 # - changed runs PIT over the classes that the change since the commit in build/pit-reports/ can affect, as
-#   `code-slop mutation --targets` chooses them from the report. Without a report, it runs PIT over every class of the
-#   job, without the full matrix.
+#   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
+#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job, without
+#   the full matrix.
+#
+# PIT counts the mutant of a minion that died as detected. When a run passes and PIT lost a minion, the script runs it
+# once more, and fails when PIT loses a minion again.
 set -euo pipefail
 # The arrays expand as ${name[@]+"${name[@]}"}, because bash 3.2 of macOS treats an empty array as unset.
 
@@ -21,6 +26,7 @@ subprojects=(cli detekt models)
 # The files that no class, test, or build of a subproject reads, so that a change of them affects no mutant.
 unread='docs/**,.github/**,scripts/**,README.md,CHANGELOG.md,GLOSSARY.md,AGENTS.md,CLAUDE.md,LICENSE,qodana.yaml'
 read -r -a gradleArgs <<< "${PIT_GRADLE_ARGS:-}"
+[ -z "${CI:-}" ] || gradleArgs+=(--dependency-verification strict)
 read -r -a taskList <<< "$tasks"
 projects=()
 for task in "${taskList[@]}"; do
@@ -42,12 +48,38 @@ jobProperties=()
 [ -z "$included" ] || jobProperties+=("-PpitTargets=$included")
 [ -z "$left" ] || jobProperties+=("-PpitExcluded=$left")
 
+pit() {
+    local log attempt
+    log=$(mktemp)
+    for attempt in 1 2; do
+        if ! gradle "$@" ${gradleArgs[@]+"${gradleArgs[@]}"} 2>&1 | tee "$log"; then
+            rm -f "$log"
+            return 1
+        fi
+        if ! grep -q 'Minion did not start or died' "$log"; then
+            rm -f "$log"
+            return 0
+        fi
+        echo "PIT lost a minion in run $attempt and counted its mutant as detected."
+    done
+    rm -f "$log"
+    echo "pit-job.sh: PIT lost a minion in both runs, so its mutation score is not reliable" >&2
+    return 1
+}
+
+code_slop() {
+    local jars=(cli/build/libs/code-slop-cli-*.jar)
+    java -jar "${jars[0]}" "$@"
+}
+
 if [ "$mode" = full ]; then
-    gradle "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true ${gradleArgs[@]+"${gradleArgs[@]}"}
+    pit :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true
     rm -rf "$reports"
     mkdir -p "$reports"
     for project in "${projects[@]}"; do
         cp "$project/build/reports/pitest/mutations.xml" "$reports/$project.xml"
+        code_slop mutation --tool pit --list-unmutated --project "$project" --include "$included" --exclude "$left" \
+            "$reports/$project.xml" > "$reports/$project.unmutated"
     done
     git rev-parse HEAD > "$reports/commit"
     exit 0
@@ -60,7 +92,7 @@ fi
 
 if [ ! -s "$reports/commit" ]; then
     echo "No report of a full run, so PIT runs over every class of the job."
-    gradle "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
+    pit "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
     exit 0
 fi
 
@@ -68,25 +100,25 @@ commit=$(cat "$reports/commit")
 testClasses=()
 for project in "${projects[@]}"; do testClasses+=(":$project:testClasses"); done
 gradle :cli:shadowJar ${testClasses[@]+"${testClasses[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
-jars=(cli/build/libs/code-slop-cli-*.jar)
 for project in "${projects[@]}"; do
     others=()
     for subproject in "${subprojects[@]}"; do
         [ "$subproject" = "$project" ] || others+=("$subproject/**")
     done
     ignored="$unread,$(IFS=,; echo "${others[*]-}")"
-    targets=$(java -jar "${jars[0]}" mutation --tool pit --targets --since "$commit" --project "$project" \
-        --include "$included" --exclude "$left" --ignore "$ignored" "$reports/$project.xml")
+    targets=$(code_slop mutation --tool pit --targets --since "$commit" --base "${PIT_BASE:-HEAD}" \
+        --project "$project" --include "$included" --exclude "$left" --ignore "$ignored" \
+        --unmutated "$reports/$project.unmutated" "$reports/$project.xml")
     case "$targets" in
         none)
             echo "The change since $commit affects no class of $project in this job."
             ;;
         all)
-            gradle ":$project:pitest" ${jobProperties[@]+"${jobProperties[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
+            pit ":$project:pitest" ${jobProperties[@]+"${jobProperties[@]}"}
             ;;
         *)
             echo "PIT over $(tr ',' '\n' <<< "$targets" | wc -l | tr -d ' ') classes of $project that the change affects."
-            gradle ":$project:pitest" "-PpitTargets=$targets" ${gradleArgs[@]+"${gradleArgs[@]}"}
+            pit ":$project:pitest" "-PpitTargets=$targets"
             ;;
     esac
 done

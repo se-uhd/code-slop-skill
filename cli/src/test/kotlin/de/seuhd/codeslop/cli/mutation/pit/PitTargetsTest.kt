@@ -38,6 +38,7 @@ class PitTargetsTest {
             )
         )
     private val targets = PitTargets("cli", main, tests, listOf(Glob("docs/**")))
+    private val everyClass = setOf("a.Detector", "a.Lexer", "b.Other", "a.Generated")
 
     private fun test(
         testClass: String,
@@ -77,7 +78,8 @@ class PitTargetsTest {
         include: List<String> = emptyList(),
         exclude: List<String> = emptyList()
     ): List<String>? =
-        (targets.decide(report, changes.toList(), include, exclude) as? PitTargets.Decision.Classes)?.classes
+        (targets.decide(report, changes.toList(), include, exclude, everyClass) as? PitTargets.Decision.Classes)
+            ?.classes
 
     @Test
     fun `runs every class without a report or a commit that Git knows`() {
@@ -125,7 +127,95 @@ class PitTargetsTest {
     }
 
     @Test
-    fun `leaves out an added test and a changed test that killed no mutant`() {
+    fun `runs every class for an empty report, without the list of the full run, or for a class that it misses`() {
+        val lexer = listOf(main("a/Lexer.kt"))
+        val partial =
+            report(
+                mutant("a/Detector.kt", killing = listOf(test("a.DetectorTest"))),
+                mutant("a/Lexer.kt", killing = listOf(test("a.LexerTest")))
+            )
+        val changedTest = listOf(test("a/LexerTest.kt", 'M'))
+
+        assertThat(targets.decide(report(), lexer, unmutated = everyClass))
+            .isInstanceOf(PitTargets.Decision.All::class.java)
+        assertThat(targets.decide(usual, lexer)).isInstanceOf(PitTargets.Decision.All::class.java)
+        assertThat(targets.decide(partial, changedTest, unmutated = setOf("a.Generated")))
+            .isInstanceOf(PitTargets.Decision.All::class.java)
+        assertThat(targets.decide(partial, changedTest, unmutated = setOf("a.Generated", "b.Other")))
+            .isEqualTo(PitTargets.Decision.Classes(listOf("a.Lexer")))
+        assertThat(targets.decide(partial, changedTest + main("b/Other.kt"), unmutated = setOf("a.Generated")))
+            .isEqualTo(PitTargets.Decision.Classes(listOf("a.Lexer", "b.Other")))
+        assertThat(targets.decide(partial, changedTest, include = listOf("a.*"), unmutated = setOf("a.Generated")))
+            .isEqualTo(PitTargets.Decision.Classes(listOf("a.Lexer")))
+    }
+
+    @Test
+    fun `lists the top-level classes of the group without a mutant in the report`() {
+        val detector = report(mutant("a/Detector.kt"))
+        val inlined =
+            Mutant("a/Comparisons.kt", 1, "Negate", MutantStatus.KILLED, unit = "a.Lexer\$f\$\$inlined\$sortedBy\$1")
+
+        assertThat(targets.unmutated(usual)).containsExactly("a.Generated")
+        assertThat(targets.unmutated(detector)).containsExactly("a.Generated", "a.Lexer", "b.Other")
+        assertThat(targets.unmutated(detector, exclude = listOf("a.*"))).containsExactly("b.Other")
+        assertThat(targets.unmutated(report(inlined))).containsExactly("a.Detector", "a.Generated", "b.Other")
+    }
+
+    @Test
+    fun `chooses the classes in which a subclass of a changed test class killed a mutant`() {
+        val inheriting =
+            ClassIndex(
+                listOf(
+                    CompiledClass("a.Contract", "a/Contract.kt", test = true),
+                    CompiledClass("a.BaseTest", "a/BaseTest.kt", test = true, supertypes = listOf("a.Contract")),
+                    CompiledClass("a.BaseTest\$Inner", "a/BaseTest.kt", test = true),
+                    CompiledClass("a.DetectorTest", "a/DetectorTest.kt", true, false, listOf("a.BaseTest")),
+                    CompiledClass("a.LexerTest\$Nested", "a/LexerTest.kt", true, false, listOf("a.BaseTest\$Inner")),
+                    CompiledClass("a.LexerTest", "a/LexerTest.kt", test = true)
+                )
+            )
+        val selection = PitTargets("cli", main, inheriting)
+
+        val throughInterface = selection.decide(usual, listOf(test("a/Contract.kt", 'M')), unmutated = everyClass)
+        val throughNested = selection.decide(usual, listOf(test("a/BaseTest.kt", 'M')), unmutated = everyClass)
+
+        assertThat(throughInterface).isEqualTo(PitTargets.Decision.Classes(listOf("a.Detector", "a.Detector\$Inner")))
+        assertThat((throughNested as PitTargets.Decision.Classes).classes)
+            .containsExactly("a.Detector", "a.Detector\$Inner", "a.Lexer")
+    }
+
+    @Test
+    fun `chooses a class with a mutant without a test that a changed test names, and no other class it names`() {
+        val naming =
+            ClassIndex(
+                listOf(
+                    CompiledClass("a.NewTest", "a/NewTest.kt", test = true, references = setOf("a.Lexer", "b.Other")),
+                    CompiledClass("a.NewTest\$1", "a/NewTest.kt", references = setOf("a.Detector\$Inner")),
+                    CompiledClass("a.LexerTest", "a/LexerTest.kt", test = true)
+                )
+            )
+        val lexerTest = listOf(test("a.LexerTest"))
+        val withoutTest =
+            report(
+                mutant("a/Detector.kt", MutantStatus.NO_COVERAGE),
+                mutant("a/Lexer.kt", killing = lexerTest),
+                mutant("b/Other.kt", killing = lexerTest)
+            )
+
+        val decision =
+            PitTargets("cli", main, naming)
+                .decide(withoutTest, listOf(test("a/NewTest.kt", 'A')), unmutated = everyClass)
+
+        assertThat(decision).isEqualTo(PitTargets.Decision.Classes(listOf("a.Detector", "a.Detector\$Inner")))
+    }
+
+    @Test
+    fun `runs every class for an added test file with a class that other tests can use`() {
+        assertThat(classes(usual, test("a/Fixture.kt", 'A'))).isNull()
+    }
+
+    @Test
+    fun `leaves out a new test that names no class without a test and a changed test that killed no mutant`() {
         assertThat(classes(usual, test("a/NewTest.kt", 'A'))).isEmpty()
         val survived = report(mutant("b/Other.kt", MutantStatus.SURVIVED, covering = listOf(test("a.LexerTest"))))
         assertThat(classes(survived, test("a/LexerTest.kt", 'M'))).isEmpty()
@@ -145,12 +235,36 @@ class PitTargetsTest {
     }
 
     @Test
-    fun `mutates a detected mutant without named tests once any test file changed`() {
+    fun `mutates a detected mutant without named tests once a test file that can hold its killer changed`() {
         val unnamed = report(mutant("b/Other.kt", MutantStatus.TIMED_OUT), mutant("a/Lexer.kt", MutantStatus.SURVIVED))
 
         assertThat(classes(unnamed, test("a/Helper.kt", 'D'))).containsExactly("b.Other")
         assertThat(classes(unnamed, test("a/LexerTest.kt", 'M'))).containsExactly("b.Other")
         assertThat(classes(unnamed, main("a/Lexer.kt"))).containsExactly("a.Lexer")
+        assertThat(classes(unnamed, test("a/NewTest.kt", 'A'))).isEmpty()
+    }
+
+    @Test
+    fun `mutates a detected mutant without named tests when a named test class moved to a new file`() {
+        val moved =
+            ClassIndex(
+                listOf(
+                    CompiledClass("a.LexerTest", "a/Moved.kt", test = true),
+                    CompiledClass("a.NewTest", "a/NewTest.kt", test = true)
+                )
+            )
+        val unnamed =
+            report(
+                mutant("b/Other.kt", MutantStatus.TIMED_OUT),
+                mutant("a/Lexer.kt", killing = listOf(test("a.LexerTest")))
+            )
+        val selection = PitTargets("cli", main, moved)
+
+        val afterMove = selection.decide(unnamed, listOf(test("a/Moved.kt", 'A')), unmutated = everyClass)
+        val afterNewTest = selection.decide(unnamed, listOf(test("a/NewTest.kt", 'A')), unmutated = everyClass)
+
+        assertThat(afterMove).isEqualTo(PitTargets.Decision.Classes(listOf("a.Lexer", "b.Other")))
+        assertThat(afterNewTest).isEqualTo(PitTargets.Decision.Classes(emptyList()))
     }
 
     @Test
@@ -182,7 +296,7 @@ class PitTargetsTest {
     fun `reads the sources of a project in the root of the repository`() {
         val root = PitTargets("", main, tests)
 
-        val decision = root.decide(usual, listOf(Change('M', "src/main/java/a/Lexer.kt")))
+        val decision = root.decide(usual, listOf(Change('M', "src/main/java/a/Lexer.kt")), unmutated = everyClass)
 
         assertThat(decision).isEqualTo(PitTargets.Decision.Classes(listOf("a.Lexer")))
     }
@@ -234,7 +348,8 @@ class PitTargetsTest {
         val decision =
             selection.decide(
                 usual,
-                listOf(Change('M', "cli/src/main/kotlin/de/seuhd/codeslop/cli/mutation/pit/ClassIndex.kt"))
+                listOf(Change('M', "cli/src/main/kotlin/de/seuhd/codeslop/cli/mutation/pit/ClassIndex.kt")),
+                unmutated = emptySet()
             )
 
         assertThat(decision).isEqualTo(PitTargets.Decision.Classes(listOf(ClassIndex::class.java.name)))

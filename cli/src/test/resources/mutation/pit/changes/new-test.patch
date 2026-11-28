@@ -1,0 +1,22 @@
+diff --git a/models/src/test/kotlin/de/seuhd/codeslop/models/UnknownDiagramsTest.kt b/models/src/test/kotlin/de/seuhd/codeslop/models/UnknownDiagramsTest.kt
+new file mode 100644
+index 0000000..73b3385
+--- /dev/null
++++ b/models/src/test/kotlin/de/seuhd/codeslop/models/UnknownDiagramsTest.kt
+@@ -0,0 +1,16 @@
++package de.seuhd.codeslop.models
++
++import org.assertj.core.api.Assertions.assertThat
++import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.io.TempDir
++import java.nio.file.Path
++
++class UnknownDiagramsTest {
++    @TempDir
++    lateinit var work: Path
++
++    @Test
++    fun `a folder that does not exist holds no unknown diagram`() {
++        assertThat(unknownDiagrams(work.resolve("missing"), listOf(work.resolve("a.svg")))).isEmpty()
++    }
++}

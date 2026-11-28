@@ -145,7 +145,9 @@ class Cli(
               check-text --kind <kind> [<file>...]                     check a post, brief, report, or reply
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
-                [--targets --since <rev> [--project <dir>] [--include | --exclude | --ignore <glob>,...]]
+                [--targets --since <rev> [--base <rev>] [--unmutated <file>] [--project <dir>]
+                  [--include | --exclude | --ignore <glob>,...]]
+                [--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               writing [--kinds <kinds>] [--range <range>] [<file>...] report the writing rules of a repository
                 [--max-count <n>] [--candidates] [--as <kind>]
@@ -370,15 +372,22 @@ private object Commands {
         val adapter =
             options.value("--tool")?.let { MutationAdapters.byTool(it) }
                 ?: throw UsageException("--tool is one of $tools")
-        val report = options.positional.singleOrNull() ?: throw UsageException("name one report")
-        if (options.flag(
-                "--targets"
-            )
-        ) {
-            return TargetsCommand.run(terminal, adapter, options, terminal.workingDir.resolve(report))
+        val report =
+            terminal.workingDir.resolve(options.positional.singleOrNull() ?: throw UsageException("name one report"))
+        return when {
+            options.flag("--targets") -> {
+                TargetsCommand.run(terminal, adapter, options, report)
+            }
+
+            options.flag("--list-unmutated") -> {
+                TargetsCommand.listUnmutated(terminal, adapter, options, report)
+            }
+
+            else -> {
+                terminal.out.print(Summary.of(parse(adapter, report)).format())
+                CheckResult.EXIT_CLEAN
+            }
         }
-        terminal.out.print(Summary.of(parse(adapter, terminal.workingDir.resolve(report))).format())
-        return CheckResult.EXIT_CLEAN
     }
 
     private fun parse(

@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-11-27
+2026-11-28
 
 ### Involved
 
@@ -70,10 +70,17 @@ new package runs there without a change of the workflow, and a package missing f
 all.
 
 Each night and before a release, every job runs PIT over all of its classes. The night keeps the report of each job,
-with the full mutation matrix. The build of a change runs PIT only over the classes that the change since that report
-can affect, as `mutation --tool pit --targets` chooses them: the classes of each changed main file, and those in which
-a changed or deleted test killed a mutant. These classes have to meet the thresholds. Without the report, or after a
-change that no class explains, such as a resource or a build file, the job runs over all of its classes.
+with the full mutation matrix. The build of a change runs PIT only over the classes whose score or test strength the
+change since that report can lower, as `mutation --tool pit --targets` chooses them and `docs/mutation-testing.md`
+describes. These classes have to meet the thresholds. Without the report, after a change that no class explains, such
+as a resource or a build file, or with a report that the choice cannot trust, the job runs over all of its classes.
+
+A change uses only a report that a full run on `main` wrote: GitHub restores a cache of the merge ref of a pull request
+before one of `main`, and the pull request can write caches of its merge ref. A pull request that changes a workflow, a
+script that it runs, or the code of the choice shows that in its diff, which this decision leaves to the review. PIT
+allows a test 3 times its normal time plus 4 seconds, and a job runs PIT again after a minion died, so that a busy
+machine does not count a surviving mutant as detected. With a test that runs 2.5 times as long with each mutant, the old
+settings counted 2 surviving mutants as detected, and the new ones did not (`docs/mutation-testing.md`).
 
 Leaving classes out would hide the code with the most mutants that survive or time out, such as the lexers.
 
@@ -83,7 +90,10 @@ Leaving classes out would hide the code with the most mutants that survive or ti
   (docs/release.md).
 * A change that lowers a group of packages below 90% fails its job, even when all of `cli` stays above 90%.
 * A package that grows large or slow gets a job of its own, and the table above records the groups.
-* A change of a main class that changes what a test reaches in another class, and a change of a helper in a test class
-  that other tests call, lower the score of an unchanged class only in the run of the night.
+* A change of a main class that changes what a test reaches in another class, a change of a helper in a test class that
+  other tests call, and a test that reaches a mutant without a test only through another class lower the score of an
+  unchanged class only in the run of the night (`docs/mutation-testing.md`, Gaps).
+* A pull request downloads the tools of mise in each job, and each job of PIT makes two calls of the REST API. A mutant
+  that makes a fast test loop forever takes about 4 seconds instead of 2 before it counts as timed out.
 * The values of ADR 007 no longer apply. After a merge, the values are measured again and recorded here, and no
   threshold is lowered (`docs/design.md`, Thresholds after a merge).

@@ -112,6 +112,19 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- `mutation --tool pit --targets` follows a test class that moved to another file and the subclasses of a changed
+  test class (ADR 011).
+- `--targets` chooses the classes that Kotlin generates for an inlined lambda, and a class with a mutant without a test
+  that a changed or new test names.
+- `--targets` chooses every class unless the commit of the report is an ancestor of `--base`, the report holds a
+  mutant, and each class of the job has a mutant or stands in the list of `mutation --tool pit --list-unmutated`.
+- A pull request restores only a report of PIT that a run on `main` wrote, and installs the tools of mise without a
+  cache.
+- PIT counts a mutant as detected by a timeout after 3 times the normal time of its test plus 4 seconds, and
+  `pit-job.sh` runs PIT once more when a minion died.
+- zizmor checks the workflows online in CI, and `mise.toml` pins shellcheck for the shell checks of actionlint.
+- `check-toolchain-versions.sh` compares each pin of an action with the tag of its release, and checks the Gradle
+  calls of the scripts that the workflows run.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `check-markdown` leaves the copies that `vendor` manages out of MD9, so a repository with its own avoided words or
   `[exemptions] after` gets no finding in a copy.
