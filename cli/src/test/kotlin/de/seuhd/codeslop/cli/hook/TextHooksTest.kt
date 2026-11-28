@@ -479,6 +479,22 @@ class TextHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `keeps blocking the end of a turn after a commit in the turn that switches stop-texts off`(client: String) {
+        configure("[hook]\nstop-texts = true\n[markdown]\nlimits = \"limits.yml\"\n")
+        repository.write("limits.yml", "lineLength: 40\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")
+        repository.commit()
+        dispatcher().handle(Events.parse(client, "user-prompt-submit", repository.root))
+        repository.write("docs/notes.md", "# Notes\n\n${"word ".repeat(12)}\n")
+        dispatcher().handle(Events.edit(client, repository.root, "docs/notes.md"))
+        configure("[hook]\nstop-texts = false\n[markdown]\nlimits = \"limits.yml\"\n")
+
+        val stop = dispatcher().handle(Events.parse(client, "stop", repository.root))
+
+        assertThat(output(stop)["decision"]).isEqualTo("block")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `only gives feedback after the edit without stop-texts, as in Coffee Kitty`(client: String) {
         configure("[markdown]\nlimits = \"limits.yml\"\n")
         repository.write("limits.yml", "lineLength: 40\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")

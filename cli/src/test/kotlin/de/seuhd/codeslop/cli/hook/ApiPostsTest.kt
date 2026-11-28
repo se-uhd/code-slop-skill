@@ -188,11 +188,39 @@ class ApiPostsTest {
     }
 
     @Test
+    fun `reads an at sign in a text of curl as text, every text of a list in JSON, and names a missing file`() {
+        val url = "https://gitlab.example.com/api/v4/projects/1/issues/1/notes"
+        Files.writeString(
+            work.resolve("review.json"),
+            """{"comments": [{"body": "C1"}, {"path": "a", "body": "C2"}]}"""
+        )
+
+        val mail = bodies("curl $url --data-urlencode 'body=Ask a@b.example'")
+        val list = bodies("gh api repos/o/r/pulls/1/reviews --input review.json")
+        val missing = found("curl $url -d @missing.json").unreadable
+
+        assertThat(mail).containsExactly("Ask a@b.example")
+        assertThat(list).containsExactly("C1", "C2")
+        assertThat(missing).singleElement().asString().contains("missing.json")
+    }
+
+    @Test
     fun `reads a GraphQL mutation of curl`() {
         assertThat(bodies("curl https://api.github.com/graphql -d @graphql.json")).containsExactly("B1", "T1")
         assertThat(
             bodies("curl https://gitlab.example.com/api/graphql --json @graphql.json")
         ).containsExactly("B1", "T1")
+    }
+
+    @Test
+    fun `reads a GraphQL mutation behind a URL with a slash at its end and with variables in a list`() {
+        Files.writeString(
+            work.resolve("list.graphql.json"),
+            """{"query": "mutation(${'$'}i: [I!]) { a(input: ${'$'}i) { x } }", "variables": {"i": [{"body": "L1"}]}}"""
+        )
+
+        assertThat(bodies("curl https://api.github.com/graphql/ -d @graphql.json")).containsExactly("B1", "T1")
+        assertThat(bodies("gh api graphql --input list.graphql.json")).containsExactly("L1")
     }
 
     @ParameterizedTest

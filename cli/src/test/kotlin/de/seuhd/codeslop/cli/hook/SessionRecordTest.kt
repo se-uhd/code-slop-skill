@@ -87,6 +87,23 @@ class SessionRecordTest {
     }
 
     @Test
+    fun `reads the fields of the start from a state file and leaves out those of the wrong type`() {
+        val dir = Files.createDirectories(work.resolve("state"))
+        Files.writeString(
+            dir.resolve("session-s.json"),
+            """{"starts": {"a": 1, "b": "c"}, "configs": {"a": 5, "b": {"name": 3, "text": "x"}},""" +
+                """ "checks": ["posts", 1], "decisions": {"k": 2, "m": "deny"}}"""
+        )
+
+        val record = Session(dir, "s").read()
+
+        assertThat(record.starts).isEqualTo(mapOf("b" to "c"))
+        assertThat(record.configs).isEqualTo(mapOf("b" to Session.Committed(null, "x")))
+        assertThat(record.checks).containsExactly("posts")
+        assertThat(record.decisions).isEqualTo(mapOf("m" to "deny"))
+    }
+
+    @Test
     fun `gives the defaults for a configuration of the start that is no valid TOML`() {
         val record = Session.Record(configs = mapOf(root.toString() to Session.Committed("code-slop.toml", "[hook\n")))
 

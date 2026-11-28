@@ -111,8 +111,12 @@ class RegistrationsTest {
 
         val missing = violations(config = config)
 
+        val snippet = Json.parse(missing.first().message.substringAfter(": ")) as Map<*, *>
+
         assertThat(missing.map { it.path }).containsExactlyInAnyOrder(".claude/settings.json", ".codex/hooks.json")
-        assertThat(missing).allMatch { "mcp__chat__post_message" in it.message && "\"matcher\":" in it.message }
+        assertThat(missing).allMatch { "mcp__chat__post_message" in it.message }
+        assertThat(snippet["matcher"]).isEqualTo("mcp__chat__post_message")
+        assertThat(snippet["hooks"] as List<*>).singleElement().asString().contains("code-slop-hook.sh")
     }
 
     @ParameterizedTest

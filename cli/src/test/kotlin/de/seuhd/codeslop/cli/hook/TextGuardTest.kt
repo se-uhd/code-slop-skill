@@ -73,6 +73,17 @@ class TextGuardTest {
     }
 
     @Test
+    fun `asks the user or tells the user at once with a limit of 0, as the client can`() {
+        val decisions =
+            listOf("claude", "pi", "codex").map { client ->
+                TextGuard(Session(dir, client), 0, "E1").decide(SessionText.POST, texts, blocking, client, "a")
+            }
+
+        assertThat(decisions.take(2)).allMatch { it is TextGuard.Decision.Ask }
+        assertThat((decisions.last() as TextGuard.Decision.Allow).user).contains("(W1)")
+    }
+
+    @Test
     fun `gives the same decision to every hook of one call`() {
         val first = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "same")
         val second = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "same")

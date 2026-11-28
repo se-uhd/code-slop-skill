@@ -179,6 +179,14 @@ class PostsTest {
     }
 
     @Test
+    fun `reads a group of short options as gh does, where an option before the text takes a value`() {
+        assertThat(bodies("gh pr create -Ro/r -b 'Body.'")).containsExactly("Body.")
+        assertThat(bodies("gh pr create -tbB -b Body")).containsExactly("bB", "Body")
+        assertThat(bodies("gh pr create -Rb -t T")).containsExactly("T")
+        assertThat(bodies("gh pr comment 1 --body= --repo o/r")).containsExactly("")
+    }
+
+    @Test
     fun `reads the command after a pipe, a subshell, and redirections`() {
         val command = "(cd . && gh pr comment 1 --body 'In a subshell') 2>&1 | tee log &> /dev/null"
 

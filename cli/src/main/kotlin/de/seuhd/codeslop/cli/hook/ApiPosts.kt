@@ -87,7 +87,7 @@ internal object ApiPosts {
             val source = file?.let(run::source) ?: "its text"
             when (option) {
                 "--data-urlencode" -> encoded(run, body, value)
-                "-F", "--form", "--form-string" -> formField(run, body, option, value)
+                "-F", "--form-string" -> formField(run, body, option, value)
                 else -> body.data(option, text, source)
             }
         }
