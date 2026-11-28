@@ -196,6 +196,8 @@ in the README. Every release is also a Git tag.
   `git worktree add` fails, and it records a mutant whose run reports no test as `invalid` instead of `survived`.
 - The checks of the writing rules leave out the generated files of a language adapter, as `code-slop writing` does,
   and both take the files that they read from `WritingChecks`.
+- The runner `code-slop.sh` skips the run with a note, and exits 1 under CI, when neither `sha256sum` nor `shasum`
+  computes the checksum of the jar that `mise.toml` pins.
 - `check-commit` accepts one sentence of at most 25 words on 2 lines before the bullets of a body (CO10), and
   `[commit] max-summary-words` and `max-summary-lines` set the limits. The bullets stay required.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.

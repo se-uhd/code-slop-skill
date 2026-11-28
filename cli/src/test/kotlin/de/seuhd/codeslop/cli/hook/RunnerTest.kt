@@ -35,7 +35,8 @@ class RunnerTest {
 
     private fun run(
         checksum: String,
-        environment: Map<String, String> = emptyMap()
+        environment: Map<String, String> = emptyMap(),
+        path: String = "/usr/bin:/bin"
     ): Pair<Int, String> {
         val repository = Repository(work.resolve("repo"))
         repository.write(
@@ -47,10 +48,11 @@ class RunnerTest {
         val copy = repository.root.resolve(".claude/hooks/code-slop.sh")
         Files.createDirectories(copy.parent)
         Files.copy(runner, copy, StandardCopyOption.REPLACE_EXISTING)
-        val process = ProcessBuilder("sh", copy.toString(), "check-commit", "--range", "HEAD").redirectErrorStream(true)
+        val process =
+            ProcessBuilder("/bin/sh", copy.toString(), "check-commit", "--range", "HEAD").redirectErrorStream(true)
         process.environment().apply {
             clear()
-            put("PATH", "/usr/bin:/bin")
+            put("PATH", path)
             put("HOME", work.toString())
             put("MISE_DATA_DIR", data.toString())
             putAll(environment)
@@ -83,6 +85,24 @@ class RunnerTest {
     }
 
     @Test
+    fun `a jar whose checksum no tool on the PATH computes gets a note instead of a run, and in CI exit code 1`() {
+        java(exitCode = 2)
+        val tools = Files.createDirectories(work.resolve("tools"))
+        RUNNER_TOOLS.forEach { name ->
+            listOf("/usr/bin", "/bin").map { Path.of(it, name) }.firstOrNull(Files::isExecutable)?.let {
+                Files.createSymbolicLink(tools.resolve(name), it)
+            }
+        }
+
+        val local = run(JarPin.sha256(jar), path = tools.toString())
+        val ci = run(JarPin.sha256(jar), mapOf("CI" to "true"), path = tools.toString())
+
+        assertThat(local.first).isZero()
+        assertThat(local.second).startsWith("code-slop:").doesNotContain("-jar")
+        assertThat(ci.first).isEqualTo(1)
+    }
+
+    @Test
     fun `a missing jar gets a note and exit code 0, and in CI exit code 1`() {
         java(exitCode = 0)
 
@@ -93,5 +113,6 @@ class RunnerTest {
     private companion object {
         const val TIMEOUT = 30L
         const val SHA256_LENGTH = 64
+        val RUNNER_TOOLS = listOf("dirname", "git", "sed", "head", "cut", "mktemp", "grep", "cat", "rm")
     }
 }
