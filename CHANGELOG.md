@@ -143,6 +143,8 @@ in the README. Every release is also a Git tag.
   cache.
 - PIT counts a mutant as detected by a timeout after 3 times the normal time of its test plus 4 seconds, and
   `pit-job.sh` runs PIT once more when a minion died.
+- `pit-job.sh` passes `--rerun` to the PIT tasks, so that Gradle runs PIT in the second run after a lost minion
+  instead of skipping the task as up to date, and no run takes the result of PIT from the build cache.
 - zizmor checks the workflows online in CI, and `mise.toml` pins shellcheck for the shell checks of actionlint.
 - `check-toolchain-versions.sh` compares each pin of an action with the tag of its release, and checks the Gradle
   calls of the scripts that the workflows run.

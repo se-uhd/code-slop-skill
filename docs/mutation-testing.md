@@ -74,12 +74,14 @@ of the machine (`taskpolicy -c background`), `detekt` alone counted 2 surviving 
 which gave 162 of 168.
 
 PIT allows a test 3 times its normal time plus 4 seconds, instead of 1.25 times plus 2 seconds, so a test may run 3
-times as slowly as without load before its mutant counts as detected. `scripts/pit-job.sh` runs PIT once more when a
-run passes and its log says that a minion died, and fails when a minion dies again, because the mutant of that minion
-counts as detected. PIT 1.30 cannot run a single mutant again, and its history of earlier results needs a plugin, so
-running the timed-out mutants once more alone would run their classes again, which hold the slowest tests. Counting
-every `RUN_ERROR` as surviving would be wrong here: 13 mutants of `models` make the code call `exitProcess`, which ends
-their minion in every run, and without them `models` would fall to 89.7%.
+times as slowly as without load before its mutant counts as detected. `scripts/pit-job.sh` runs PIT once more when a run
+passes and its log says that a minion died, and fails when a minion dies again, because the mutant of that minion counts
+as detected. Each run passes `--rerun` to the PIT tasks, because Gradle otherwise skips the task of the second run as up
+to date, or takes the result of an earlier run from its build cache, and the log does not show a lost minion. PIT 1.30
+cannot run a single mutant again, and its history of earlier results needs a plugin, so running the timed-out mutants
+once more alone would run their classes again, which hold the slowest tests. Counting every `RUN_ERROR` as surviving
+would be wrong here: 13 mutants of `models` make the code call `exitProcess`, which ends their minion in every run, and
+without them `models` would fall to 89.7%.
 
 A test that sleeps 2 seconds in the run that measures the normal times and 5 seconds with each mutant stands for a
 machine that slows it down 2.5 times. With 1.25 times plus 2 seconds, PIT counted both surviving mutants that the test
