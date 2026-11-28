@@ -60,13 +60,14 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 "http:code-slop-cli" = { version = "2026-11", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
 ```
 
-Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills, the launcher
-`.claude/hooks/code-slop-hook.sh`, and the pi extension into the repository, with one shared copy of the catalogs and
-the manifest of hashes in `.claude/code-slop/`. `vendor --check` in CI fails when a vendored file was edited, deleted,
-renamed, or added, or comes from another version, as [docs/consumers.md](docs/consumers.md) shows. The launcher starts
-the JVM only for an event that a check needs. Register it in `.claude/settings.json` and `.codex/hooks.json` as
-`plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build resolves the same jar from
-the release, as [docs/design.md](docs/design.md) describes.
+Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills `review-tests` and
+`review-tests-diff`, or those of `[vendor] skills`, the launcher `.claude/hooks/code-slop-hook.sh`, and the pi extension
+into the repository, with one shared copy of the catalogs and the manifest of hashes in `.claude/code-slop/`.
+`vendor --check` in CI fails when a vendored file was edited, deleted, renamed, or added, or comes from another version,
+as [docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM only for an event that a check needs.
+Register it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
+`codex-hooks.json` show. A Gradle build resolves the same jar from the release, as [docs/design.md](docs/design.md)
+describes.
 
 `code-slop.toml` in the root, or `.claude/code-slop/code-slop.toml`, configures the checks. For the test scanner:
 

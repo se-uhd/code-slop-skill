@@ -121,6 +121,18 @@ in the README. Every release is also a Git tag.
 - `vendor` reads, writes, and deletes every path through `RepositoryPaths`, also one that no check of the configuration
   saw, and the usage of the command line names `check-messages` and every place of the configuration.
 - `scripts/check-models.sh` names the missing jar of TLC also when `mise where` fails.
+- T6c hashes the expression body of a function, and it refuses a followed file outside the repository.
+- The Stop hook keeps a file that a parallel tool call touches during its scan, asks Git once for the ignored files,
+  and shares the limit `stop-blocks` with the hooks of the texts through one function.
+- `scan-tests --update-follows` replaces a file through a temporary file, and the baseline guard follows a committed
+  link of the configuration.
+- `check-markdown` and `check-comments` find a file that an absolute path names through a symbolic link, and a check
+  refuses an unknown option, a named file that does not exist, and a malformed limits file with its key.
+- An I/O error ends a command with one line, `tropes` stops a body that stalls, and `vendor` completes an update that
+  stopped before the manifest.
+- `code-slop writing` applies the exemption comments, the hooks block by the rule ID of a finding, and a misplaced
+  exemption comment shows the form of the repository.
+- `scripts/update-consumer.py` and the pin of the design read the keys of `http:code-slop-cli` in any order.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

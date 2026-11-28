@@ -453,4 +453,16 @@ class VendorTest {
 
         assertThat(tools).containsExactlyInAnyOrder("pit", "stryker", "gremlins", "shell-sampler")
     }
+
+    @Test
+    fun `completes an update that stopped after the copies and before the manifest`() {
+        vendor().write()
+        write("skills/review-tests/SKILL.md", "# review, version 2\n")
+        repository.write(".claude/skills/review-tests/SKILL.md", "# review, version 2\n")
+
+        val write = vendor("2").write()
+
+        assertThat(write.violations).isEmpty()
+        assertThat(vendor("2").check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
 }

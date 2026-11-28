@@ -27,8 +27,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
   `T.one-meaning` applies.
 
 The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
-or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that `mise
-where http:code-slop-cli` prints. Without a jar, tell the user, and read the files with `git grep` instead of the
+or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that
+`mise where http:code-slop-cli` prints. Without a jar, tell the user, and read the files with `git grep` instead of the
 commands.
 
 - `glossary` prints a table of terms: the terms of the glossary and the compounds of the identifiers, such as

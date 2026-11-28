@@ -192,7 +192,7 @@ class CatalogCheck(
             }
         } +
             (documents.keys - rendered.keys).sorted().map {
-                Violation(it, null, "is no catalog of rules/. Delete it, or run code-slop catalog --write-docs.")
+                Violation(it, null, "is no catalog of rules/. Delete it.")
             }
     }
 

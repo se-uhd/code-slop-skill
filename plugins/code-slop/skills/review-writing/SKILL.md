@@ -31,10 +31,10 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
   which rule of code-slop applies it.
 
 The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
-or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that `mise
-where http:code-slop-cli` prints. Without a jar, tell the user. The review then needs `--tropes=<path>` for the catalog
-(step 3), and it applies the deterministic rules by reading the text, with the examples of `rules/writing.toml` as the
-guide.
+or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that
+`mise where http:code-slop-cli` prints. Without a jar, tell the user. The review then needs `--tropes=<path>` for the
+catalog (step 3), and it applies the deterministic rules by reading the text, with the examples of `rules/writing.toml`
+as the guide.
 
 ## Inputs
 

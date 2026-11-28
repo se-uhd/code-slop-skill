@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -36,6 +37,17 @@ class MarkdownCheckTest {
         MarkdownCheck().check(
             CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(files.map { Path.of(it) }), fix)
         )
+
+    @Test
+    fun `a file named by an absolute path through a symbolic link reports its violations`() {
+        val repository = repository("lineLength: 20\nfiles:\n  - path: listed.md\n    source: \"test\"\n")
+        repository.write("listed.md", "a line that is too long\n")
+        val alias = Files.createSymbolicLink(dir.resolve("alias"), repository.root.toRealPath())
+
+        val result = check(repository, files = listOf(alias.resolve("listed.md").toString()))
+
+        assertThat(result.violations.map { "${it.path}:${it.line}" }).containsExactly("listed.md:1")
+    }
 
     @Test
     fun `an unlisted file and a long line outside a code block and a table fail, and an ignored file is left out`() {
@@ -516,6 +528,22 @@ class MarkdownCheckTest {
         val result = MarkdownCheck().check(request)
 
         assertThat(result.violations.map { it.path }).containsExactly("unlisted.md")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "",
+            "files:\n  - glob: \"**\"\n    source: test",
+            "lineLength: 120\nfiles:\n  - glob: \"**\"\n    maxLines: \"200\"\n    source: test",
+            "lineLength: 120\nfiles: ["
+        ]
+    )
+    fun `a malformed limits file is a failure of the check that names the file`(limits: String) {
+        val result = check(repository(limits))
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures).singleElement().asString().startsWith("config/markdown/limits.yml")
     }
 
     companion object {

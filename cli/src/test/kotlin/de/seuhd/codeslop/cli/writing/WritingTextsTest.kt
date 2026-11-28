@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.writing
 
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
 import java.nio.file.Path
 
 /** The writing rules of the hooks for texts outside of the files, and their exemption comments. */
@@ -42,6 +45,27 @@ class WritingTextsTest {
 
         assertThat(findings.blocking.map { it.toString() }).singleElement().asString().startsWith("body:1: uses U+2014")
         assertThat(findings.notes.map { it.message }).anyMatch { "\"gate\"" in it && "(W4:" in it }
+    }
+
+    @Test
+    fun `blocks by the rule ID of a finding, whatever the form of the ID`() {
+        val plugin = work.resolve("plugin")
+        Files.createDirectories(plugin.resolve("rules"))
+        Files.createDirectories(plugin.resolve("hooks"))
+        Files.writeString(
+            plugin.resolve("rules/writing.toml"),
+            "[[rule]]\nid = \"WR1\"\ntitle = \"A dash\"\ndetection = \"deterministic\"\ndetector = \"characters\"\n" +
+                "kinds = [\"post\"]\ncharacters = [\"\\u2014\"]\n"
+        )
+        Files.writeString(plugin.resolve("hooks/texts.toml"), "[post]\nblocking = [\"WR1\"]\n")
+        val resources = Resources(plugin)
+
+        val findings =
+            WritingTexts(Catalog.load(resources), resources)
+                .check(work, Config.EMPTY, SessionText.POST, listOf(Text("body", "A $DASH B\n")))
+
+        assertThat(findings.blocking.map { it.message }).singleElement().asString().contains("WR1")
+        assertThat(findings.notes).isEmpty()
     }
 
     @Test

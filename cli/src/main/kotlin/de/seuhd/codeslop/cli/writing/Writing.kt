@@ -115,6 +115,9 @@ class WritingChecks(
             fixtures.none { it.matches(path) } &&
             !layout.manages(path)
 
+    /** The findings of the deterministic writing rules in [passages], each with the ID of its rule. */
+    fun findings(passages: List<Passage>): List<WritingFinding> = writing.findings(passages)
+
     /**
      * The violations of the deterministic writing rules in [passages], which hold one file or one commit, without the
      * findings whose rule ID and line [exempt] exempts, as an exemption comment does.

@@ -7,6 +7,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
+import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * The one place that turns a path from a configuration or a manifest into a file below the root of a repository. Every
@@ -28,6 +29,20 @@ object RepositoryPaths {
             path.split('/').any { it.isEmpty() || it == "." || it == ".." } -> "has an empty, a '.', or a '..' segment"
             else -> null
         }
+    }
+
+    /**
+     * The path of the file [path] relative to [root]. An absolute path counts by the real paths of its directory and of
+     * the root, so that a path through a symbolic link to a directory of the root names the same file.
+     */
+    fun relative(
+        root: Path,
+        path: Path
+    ): String {
+        if (!path.isAbsolute) return path.normalize().invariantSeparatorsPathString
+        val file = runCatching { path.parent.toRealPath().resolve(path.fileName) }.getOrDefault(path)
+        val base = runCatching { root.toRealPath() }.getOrDefault(root)
+        return base.relativize(file).normalize().invariantSeparatorsPathString
     }
 
     /** The first symbolic link on the way from [root] to the relative [path], relative to the root, or null. */

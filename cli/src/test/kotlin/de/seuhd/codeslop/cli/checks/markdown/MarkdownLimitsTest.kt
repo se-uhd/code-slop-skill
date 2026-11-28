@@ -109,6 +109,16 @@ class MarkdownLimitsTest {
             .hasMessage("An entry of limits.yml has no source.")
     }
 
+    @Test
+    fun `a value of the wrong type fails with the file, the entry, and the key`() {
+        assertThatThrownBy {
+            limits(
+                "lineLength: 120\nfiles:\n  - glob: \"**\"\n    maxLines: \"200\"\n    source: test\n"
+            )
+        }.isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessageContainingAll("limits.yml", "entry 1", "maxLines")
+    }
+
     companion object {
         private const val TEMPLATE_PATH = "doc/adr/template.md"
         private const val ADR_LIMITS =

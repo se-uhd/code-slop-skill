@@ -20,12 +20,12 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
 import java.nio.file.Path
-import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
@@ -83,7 +83,7 @@ class CommentCheck : Check {
                     ?.filter { it.isNotEmpty() && excluded.none { glob -> glob.matches(it) } }
                     .orEmpty()
             } else {
-                requested.map { relative(request.root, it) }
+                requested.map { RepositoryPaths.relative(request.root, it) }
             }
         val violations =
             paths.sorted().flatMap { path ->
@@ -171,11 +171,6 @@ class CommentCheck : Check {
             ?.config
             ?.let(CommentSyntax::from)
             ?: CommentSyntax.NONE
-
-    private fun relative(
-        root: Path,
-        path: Path
-    ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
     private companion object {
         const val CM13 = "CM13"

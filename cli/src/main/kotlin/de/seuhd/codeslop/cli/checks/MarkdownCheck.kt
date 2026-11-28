@@ -115,7 +115,10 @@ class MarkdownCheck : Check {
         val violations =
             limits.check(files) + vocabulary(files, exemptions, words) + prose(files, exemptions, writing) +
                 stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
-        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
+        val requested =
+            (request.target as? CheckTarget.Files)?.paths.orEmpty().map {
+                RepositoryPaths.relative(request.root, it)
+            }
         return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
     }
 
@@ -245,11 +248,6 @@ class MarkdownCheck : Check {
             limits.templateOf(violation.path) in requested ||
             (rule && (limits.includesUnscopedRules(violation.path) || violation.path in ruleIndex?.targets.orEmpty()))
     }
-
-    private fun relative(
-        root: Path,
-        path: Path
-    ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
     private fun markdownFiles(
         root: Path,

@@ -193,7 +193,8 @@ class CatalogCheckTest {
         assertThat(documents["docs/catalog/models.md"]).contains("### M1: A rule", "Model the flow.")
         val stale = violations(documents = documents + ("docs/catalog/comments.md" to "old"))
 
-        assertThat(stale).hasSize(1)
-        assertThat(stale.single()).startsWith("docs/catalog/comments.md: ").contains("--write-docs")
+        assertThat(
+            stale
+        ).singleElement().asString().startsWith("docs/catalog/comments.md: ").doesNotContain("--write-docs")
     }
 }

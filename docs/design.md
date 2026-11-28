@@ -38,8 +38,9 @@ implementation is a public class with a constructor without parameters, listed i
 - `de.seuhd.codeslop.cli.mutation.MutationAdapter`;
 - `de.seuhd.codeslop.cli.writing.WritingDetector`.
 
-Adding one of them adds a class and a line in that file and changes no other code. The consistency check (below)
-fails when a class is missing from its file.
+Adding one of them adds a class and a line in that file and changes no other code. `RegistryTest` fails when a class is
+missing from its file. The consistency check (below) fails for most such classes as well, through the rules and the
+files that the class serves, but not for a detector of a heuristic rule.
 
 ### Consistency check
 
@@ -101,7 +102,7 @@ of the release and its checksum, as `README.md` shows. Everything else reads the
   `PATH`. Dependency verification checks the checksum of the library in `gradle/verification-metadata.xml`.
 
 ```kotlin
-val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{\s*version\s*=\s*["']([^"']+)["']""")
+val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{.*?\bversion\s*=\s*["']([^"']+)["']""")
 val codeSlopVersion =
     file("mise.toml").readLines().firstNotNullOfOrNull { pin.find(it)?.groupValues?.get(1) }
         ?: error("mise.toml pins no version of http:code-slop-cli")
@@ -129,28 +130,29 @@ dependencyResolutionManagement {
 ```
 
 A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
-subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML. A repository
-that needs only the library and makes the models optional reads the pin only when it includes the subproject, as
-`models/README.md` shows, so that a build without the models does not depend on the spelling of the pin. Because of the
-classifier in the pattern of the Ivy repository, a request of IntelliJ for a sources jar asks for a file that the
-release does not have. Without the classifier, the request would return the jar under the name of the sources jar, which
-fails the dependency verification. A consumer with a local Ivy repository of the same layout resolved the jar this way
-on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks for.
-`gradle localRelease` writes such a repository with the three jars to `build/release`, which a consumer passes as
+subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML and the keys in
+any order. A repository that needs only the library and makes the models optional reads the pin only when it includes
+the subproject, as `models/README.md` shows, so that a build without the models does not depend on the spelling of the
+pin. Because of the classifier in the pattern of the Ivy repository, a request of IntelliJ for a sources jar asks for a
+file that the release does not have. Without the classifier, the request would return the jar under the name of the
+sources jar, which fails the dependency verification. A consumer with a local Ivy repository of the same layout resolved
+the jar this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks
+for. `gradle localRelease` writes such a repository with the three jars to `build/release`, which a consumer passes as
 `-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
 jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
 
-`vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
-the configuration `code-slop.toml` to `.claude/code-slop/`, so that the root holds none of these files. `[vendor]` sets
-`skills`, `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation
-tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. A skill that
-reads the files of another skill, such as `review-tests-diff` those of `review-tests`, needs that skill in
-`skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner, which finds Java and the
-jar that `mise.toml` pins in the data directory of mise, so a launcher needs its runner. `vendor --check` compares
-`.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the templates of the plugin,
-because `vendor` does not rewrite them. Next to the launcher and the runner, `vendor` writes a `.gitattributes` that
-keeps their LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a block, and Git for
-Windows checks out with CRLF by default.
+`vendor` writes the skills to `.claude/skills/` (`[vendor] skills-dir`), and one copy of the catalogs, its manifest
+`vendor.tsv` (`[vendor] manifest`, default `.claude/code-slop/vendor.tsv`), and optionally the configuration
+`code-slop.toml` to `.claude/code-slop/`, so that the root holds none of these files. `[vendor]` sets `skills` (default
+`review-tests` and `review-tests-diff`), `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the
+profiles and of the mutation tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path
+leaves the file out. A skill that reads the files of another skill, such as `review-tests-diff` those of `review-tests`,
+needs that skill in `skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner,
+which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a launcher needs its runner.
+`vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the
+templates of the plugin, because `vendor` does not rewrite them. Next to the launcher and the runner, `vendor` writes a
+`.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a
+block, and Git for Windows checks out with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
 extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
@@ -397,13 +399,13 @@ definitions.
   holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell or in a commit
   of the turn blocks the end of the turn. The message says that the baseline only falls and how to restore it, and it
   shows the exemption comment in the form of `[exemptions] after`.
-- `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
-  turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3, and 0 reports
-  the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default `.githooks`,
-  and an empty string turns the note off). The hook reads the configuration
-  that HEAD held at the start of the turn, so that a change takes effect in the turn after its commit, which a reviewer
-  sees, and an agent cannot turn the Stop hook off, or break it, in the turn that it blocks. The Stop hook names a
-  change of the file since then in its message.
+- `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop` set
+  to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3, and 0
+  reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
+  `.githooks`, and an empty string turns the note off). The hook reads the configuration that HEAD held at the start of
+  the turn, so that a change takes effect in the turn after its commit, which a reviewer sees, and an agent cannot turn
+  the Stop hook off, or break it, in the turn that it blocks. The Stop hook names a change of the file since then in its
+  message.
 
 ### End of a turn without a loop
 
