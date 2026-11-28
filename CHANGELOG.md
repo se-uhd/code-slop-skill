@@ -268,3 +268,7 @@ in the README. Every release is also a Git tag.
   repository instead of hashing a file there.
 - A line of the baseline that is no entry, such as one with spaces instead of tabs, is a failure of `scan-tests` and
   of `--check-baseline-against` that names the line, and `--update-baseline` leaves such a baseline as it is.
+- The lexers close a raw string of Kotlin at the last three quotes of a run, such as `"""a """"`, read the raw strings of
+  Swift with any number of `#`, such as `##"a "# b"##`, with their escapes and interpolations, and read the elements
+  of JSX in a `.tsx` or `.jsx` file, with the text, the closing tags, the strings of the attributes, and the expressions
+  in braces. A string that holds `code-slop: allow-file` therefore exempts nothing, and the code after it is scanned.

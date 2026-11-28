@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * TypeScript and JavaScript: `*.test.*` and `*.spec.*` files, files under `__tests__`, and the configuration of
- * Playwright, which sets the retries of the tests.
+ * Playwright, which sets the retries of the tests. A `.tsx` or `.jsx` file can hold JSX elements.
  */
 class TypeScriptLanguage : LanguageAdapter {
     override val id = "typescript"
@@ -25,7 +25,8 @@ class TypeScriptLanguage : LanguageAdapter {
                     StringForm("\""),
                     StringForm("'")
                 ),
-            regexLiterals = true
+            regexLiterals = true,
+            jsx = setOf("tsx", "jsx")
         )
     override val testPatterns =
         listOf(

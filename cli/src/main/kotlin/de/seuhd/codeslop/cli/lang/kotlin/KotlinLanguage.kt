@@ -20,7 +20,13 @@ class KotlinLanguage : LanguageAdapter {
             strings =
                 listOf(
                     StringForm("`", escapes = false, literal = false),
-                    StringForm("\"\"\"", escapes = false, multiLine = true, interpolation = KOTLIN_INTERPOLATION),
+                    StringForm(
+                        "\"\"\"",
+                        escapes = false,
+                        multiLine = true,
+                        interpolation = KOTLIN_INTERPOLATION,
+                        lastOfRun = true
+                    ),
                     StringForm("\"", interpolation = KOTLIN_INTERPOLATION),
                     StringForm("'")
                 )

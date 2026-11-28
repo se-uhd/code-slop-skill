@@ -2,7 +2,10 @@ package de.seuhd.codeslop.cli.lang
 
 /**
  * Blanks out the comments and the contents of the string literals of a source file by the [Syntax] of its language.
- * It does not parse anything else, so a rule that needs the structure of the code matches brackets in the result.
+ * It does not parse anything else, so a rule that needs the structure of the code matches brackets in the result. A
+ * `<` and a name where an expression starts open a JSX element in a file whose extension the syntax lists in `jsx`.
+ * Its text is blanked, the strings of its attributes are string literals, and its expressions in braces are code. A
+ * `<` that opens no valid element, such as the generic `<T,>(x) =>` or text with `>` or `}`, stays a symbol.
  */
 object Lexer {
     class Result(
@@ -13,10 +16,11 @@ object Lexer {
 
     fun lex(
         text: String,
-        syntax: Syntax
+        syntax: Syntax,
+        path: String = ""
     ): Result =
         when (syntax) {
-            is Syntax.CLike -> CLexer(text, syntax).run()
+            is Syntax.CLike -> CLexer(text, syntax, path.substringAfterLast('.', "").lowercase() in syntax.jsx).run()
             Syntax.Shell -> ShellLexer(text).run()
         }
 }
@@ -33,8 +37,24 @@ private abstract class BaseLexer(
 
     var nesting = 0
 
-    private fun blank(range: IntRange) {
-        for (i in range) if (out[i] != '\n') out[i] = ' '
+    /** Blanks the text from [start] to [end], such as the text of a JSX element, which is no string literal. */
+    fun hide(
+        start: Int,
+        end: Int
+    ) {
+        for (i in start until end) if (out[i] != '\n') out[i] = ' '
+    }
+
+    /** Runs [read], and when it fails, undoes what it read and goes on after the first character. */
+    fun attempt(read: () -> Boolean) {
+        val start = pos
+        val counts = comments.size to strings.size
+        if (!read()) {
+            for (i in start until minOf(pos, text.length)) out[i] = text[i]
+            while (comments.size > counts.first) comments.removeLast()
+            while (strings.size > counts.second) strings.removeLast()
+            pos = start + 1
+        }
     }
 
     fun string(
@@ -43,7 +63,7 @@ private abstract class BaseLexer(
         literal: Boolean = true
     ) {
         if (literal && nesting == 0) strings += Span(start, end)
-        blank(start until end)
+        hide(start, end)
     }
 
     fun comment(
@@ -51,7 +71,7 @@ private abstract class BaseLexer(
         end: Int
     ) {
         comments += Span(start, end)
-        blank(start until end)
+        hide(start, end)
     }
 
     fun previousCode(before: Int = pos): Char? = previousOffset(before).let { if (it >= 0) out[it] else null }
@@ -81,7 +101,7 @@ private abstract class BaseLexer(
             if (!form.multiLine && text[i] == '\n') return i
             i += if (form.escapes && text[i] == '\\') 2 else 1
         }
-        return minOf(i, text.length)
+        return minOf(lastOfRun(text, i, form), text.length)
     }
 
     open fun quoted(form: StringForm) {
@@ -96,14 +116,17 @@ private abstract class BaseLexer(
 
 private class CLexer(
     text: String,
-    private val syntax: Syntax.CLike
+    private val syntax: Syntax.CLike,
+    jsx: Boolean
 ) : BaseLexer(text) {
+    private val elements = if (jsx) JsxElements(this) else null
+
     fun run(): Lexer.Result {
         code(null)
         return result()
     }
 
-    private fun code(stop: Char?) {
+    fun code(stop: Char?) {
         val open = OPENING[stop]
         var depth = 0
         while (pos < text.length) {
@@ -119,14 +142,36 @@ private class CLexer(
         val form = syntax.strings.firstOrNull { text.startsWith(it.open, pos) }
         val block = syntax.blockComment
         val level = if (syntax.longBrackets) longBracket(text, pos) else null
+        val hashes = if (syntax.rawHashes) rawHashes(text, pos) else null
         when {
             block != null && text.startsWith(block.first, pos) -> blockComment(block)
             syntax.lineComments.any { text.startsWith(it, pos) } -> commentAt()
-            syntax.regexLiterals && text[pos] == '/' && regexStarts() -> regexLiteral()
+            expressionLiteral() -> Unit
             level != null -> longString(level)
+            hashes != null -> rawString(hashes)
             form != null -> quoted(form)
             else -> pos++
         }
+    }
+
+    private fun rawString(hashes: Int) {
+        val delimiter = "#".repeat(hashes)
+        val quotes = if (text.startsWith("\"\"\"", pos + hashes)) "\"\"\"" else "\""
+        val close = quotes + delimiter
+        val escape = "\\" + delimiter
+        val contentStart = pos + hashes + quotes.length
+        val ends = { text.startsWith(close, pos) || (quotes.length == 1 && text[pos] == '\n') }
+        pos = contentStart
+        while (pos < text.length && !ends()) {
+            when {
+                text.startsWith("$escape(", pos) -> interpolate("$escape(" to ")")
+                text.startsWith(escape, pos) -> pos += escape.length + 1
+                else -> pos++
+            }
+        }
+        val end = minOf(pos, text.length)
+        string(contentStart, end)
+        pos = minOf(end + if (text.startsWith(close, end)) close.length else 0, text.length)
     }
 
     private fun commentAt() {
@@ -162,7 +207,7 @@ private class CLexer(
                 else -> pos++
             }
         }
-        val end = minOf(pos, text.length)
+        val end = minOf(lastOfRun(text, pos, form), text.length)
         string(contentStart, end, form.literal)
         pos = minOf(end + if (text.startsWith(form.close, end)) form.close.length else 0, text.length)
     }
@@ -175,6 +220,21 @@ private class CLexer(
         pos = minOf(pos + 1, text.length)
     }
 
+    private fun expressionLiteral(): Boolean {
+        val element = elements != null && text[pos] == '<'
+        val closingTag = elements != null && text.getOrNull(pos - 1) == '<'
+        val regex = syntax.regexLiterals && text[pos] == '/' && !closingTag
+        val starts = (element || regex) && regexStarts()
+        if (starts && element) elements.read()
+        if (starts && regex) {
+            val start = pos + 1
+            val end = regexEnd(text, start)
+            string(start, end)
+            pos = minOf(end + 1, text.length)
+        }
+        return starts
+    }
+
     private fun regexStarts(): Boolean {
         val previous = previousCode()
         return when {
@@ -182,13 +242,6 @@ private class CLexer(
             previous in POSTFIX && postfix(code, previousOffset(pos)) -> false
             else -> previous in REGEX_AFTER || previousWord() in REGEX_KEYWORDS
         }
-    }
-
-    private fun regexLiteral() {
-        val start = pos + 1
-        val end = regexEnd(text, start)
-        string(start, end)
-        pos = minOf(end + 1, text.length)
     }
 
     private fun blockComment(delimiters: Pair<String, String>) {
@@ -214,6 +267,137 @@ private class CLexer(
         private val OPENING = mapOf('}' to '{', ')' to '(', ']' to '[')
         const val POSTFIX = "!+-"
     }
+}
+
+private class JsxElements(
+    private val lexer: CLexer
+) {
+    private val text = lexer.text
+
+    /** Reads the element at the position of the lexer, or only its `<` when it is none. */
+    fun read() = lexer.attempt(::element)
+
+    private fun element(): Boolean {
+        lexer.pos++
+        val name = if (at('>')) "" else name()
+        var result: Boolean? = if (name == null) false else null
+        while (result == null) {
+            space()
+            result =
+                when {
+                    lexer.pos >= text.length -> false
+                    text.startsWith("/>", lexer.pos) -> true.also { lexer.pos += 2 }
+                    at('>') -> children(name.orEmpty())
+                    name.isNullOrEmpty() -> false
+                    at('{') -> expression().takeIf { !it }
+                    else -> attribute().takeIf { !it }
+                }
+        }
+        return result
+    }
+
+    private fun attribute(): Boolean {
+        val named = name() != null
+        space()
+        val bare = !at('=')
+        if (!bare) lexer.pos++
+        space()
+        return named && (bare || value())
+    }
+
+    private fun value(): Boolean =
+        when {
+            at('"') || at('\'') -> quoted()
+            at('{') -> expression()
+            at('<') -> element()
+            else -> false
+        }
+
+    private fun quoted(): Boolean {
+        val close = text.indexOf(text[lexer.pos], lexer.pos + 1)
+        if (close >= 0) {
+            lexer.string(lexer.pos + 1, close)
+            lexer.pos = close + 1
+        }
+        return close >= 0
+    }
+
+    private fun expression(): Boolean {
+        lexer.pos++
+        lexer.code('}')
+        val closed = at('}')
+        if (closed) lexer.pos++
+        return closed
+    }
+
+    private fun children(name: String): Boolean {
+        lexer.pos++
+        var result: Boolean? = null
+        while (result == null) {
+            val start = lexer.pos
+            while (lexer.pos < text.length && text[lexer.pos] !in BOUNDS) lexer.pos++
+            lexer.hide(start, lexer.pos)
+            result =
+                when {
+                    lexer.pos >= text.length || at('>') || at('}') -> false
+                    text.startsWith("</", lexer.pos) -> closing(name)
+                    at('<') -> element().takeIf { !it }
+                    else -> expression().takeIf { !it }
+                }
+        }
+        return result
+    }
+
+    private fun closing(name: String): Boolean {
+        lexer.pos += 2
+        space()
+        val closed = (name() ?: "") == name
+        space()
+        val ends = at('>')
+        if (ends) lexer.pos++
+        return closed && ends
+    }
+
+    private fun name(): String? {
+        val start = lexer.pos
+        val first = text.getOrNull(start)
+        if (first != null && (first.isLetter() || first in "_$")) {
+            while (lexer.pos < text.length && (text[lexer.pos].isLetterOrDigit() || text[lexer.pos] in NAME)) {
+                lexer.pos++
+            }
+        }
+        return text.substring(start, lexer.pos).ifEmpty { null }
+    }
+
+    private fun space() {
+        while (lexer.pos < text.length && text[lexer.pos].isWhitespace()) lexer.pos++
+    }
+
+    private fun at(c: Char): Boolean = text.getOrNull(lexer.pos) == c
+
+    private companion object {
+        const val NAME = "_$-.:"
+        const val BOUNDS = "<{>}"
+    }
+}
+
+private fun rawHashes(
+    text: String,
+    at: Int
+): Int? {
+    var i = at
+    while (text.getOrNull(i) == '#') i++
+    return (i - at).takeIf { it > 0 && text.getOrNull(i) == '"' }
+}
+
+private fun lastOfRun(
+    text: String,
+    close: Int,
+    form: StringForm
+): Int {
+    var i = close
+    while (form.lastOfRun && text.startsWith(form.close, i + 1)) i++
+    return i
 }
 
 private fun longBracket(

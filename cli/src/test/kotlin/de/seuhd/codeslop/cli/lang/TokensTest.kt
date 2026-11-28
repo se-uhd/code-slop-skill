@@ -53,6 +53,23 @@ class TokensTest {
     }
 
     @Test
+    fun `reads a raw string that ends with a quote or opens with many hashes as one token`() {
+        val kotlin = texts("kotlin", "f(\"\"\"a \"\"\"\", b)")
+        val swift = texts("swift", "f(##\"\"\"\na\n\"\"\"##, ###\"b\"###)")
+
+        assertThat(kotlin).containsExactly("f", "(", "a \"", ",", "b", ")")
+        assertThat(swift).containsExactly("f", "(", "\na\n", ",", "b", ")")
+    }
+
+    @Test
+    fun `reads the attributes of a JSX element as tokens and its text as none`() {
+        val file = SourceFile("view.test.tsx", Languages.byId("typescript")!!, "x(<a href=\"/\">it's</a>)")
+        val tokens = file.tokens.let { tokens -> tokens.indices.map { tokens[it].text } }
+
+        assertThat(tokens).containsExactly("x", "(", "<", "a", "href", "=", "/", ">", "<", "/", "a", ">", ")")
+    }
+
+    @Test
     fun `reads a backtick without its close on the same line as a symbol`() {
         assertThat(texts("kotlin", "val `a = 1\n")).containsExactly("val", "`")
         assertThat(texts("swift", "let `a\nb` = 1")).containsExactly("let", "`", "a", "b", "`", "=", "1")

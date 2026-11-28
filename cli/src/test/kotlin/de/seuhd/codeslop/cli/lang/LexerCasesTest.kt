@@ -162,6 +162,11 @@ class LexerCasesTest {
             listOf(
                 Arguments.of(KotlinLanguage(), "f(\"a\\\"b\", 'c')", listOf("a\\\"b", "c")),
                 Arguments.of(KotlinLanguage(), "f(\"\"\"C:\\\"\"\", \"\"\"a\nb\"\"\")", listOf("C:\\", "a\nb")),
+                Arguments.of(KotlinLanguage(), "f(\"\"\"a \"\"\"\", \"b\")", listOf("a \"", "b")),
+                Arguments.of(KotlinLanguage(), "f(\"\"\"\"v\": \"([^\"]+)\"\"\"\")", listOf("\"v\": \"([^\"]+)\"")),
+                Arguments.of(KotlinLanguage(), "f(\"\"\"\"\"\", \"\"\"\"\"\"\")", listOf("", "\"")),
+                Arguments.of(KotlinLanguage(), "f(\"\"\"\${x}\"\"\"\"\"\")", listOf("\${x}\"\"\"")),
+                Arguments.of(KotlinLanguage(), "f(\"\"\"\${x}\"\"\"\", \"\")", listOf("\${x}\"", "")),
                 Arguments.of(KotlinLanguage(), "f(\"a\\", listOf("a\\")),
                 Arguments.of(KotlinLanguage(), "f(\"ab", listOf("ab")),
                 Arguments.of(GoLanguage(), "f(`a\\`, \"b\")", listOf("a\\", "b")),
@@ -172,6 +177,12 @@ class LexerCasesTest {
                 Arguments.of(PythonLanguage(), "f(\"ab", listOf("ab")),
                 Arguments.of(SwiftLanguage(), "f(#\"a\\\"#, \"b\")", listOf("a\\", "b")),
                 Arguments.of(SwiftLanguage(), "f(#\"\"\"\na\"\"\"\n\"\"\"#)", listOf("\na\"\"\"\n")),
+                Arguments.of(SwiftLanguage(), "f(##\"a \"# b\"##, \"#\")", listOf("a \"# b", "#")),
+                Arguments.of(SwiftLanguage(), "f(##\"\"\"\na \"\"\"# b\n\"\"\"##)", listOf("\na \"\"\"# b\n")),
+                Arguments.of(SwiftLanguage(), "f(#\"a\\#\"b\"#, #\"c\"#)", listOf("a\\#\"b", "c")),
+                Arguments.of(SwiftLanguage(), "f(#\"x \\#(g(\"y\")) z\"#)", listOf("x \\#(g(\"y\")) z")),
+                Arguments.of(SwiftLanguage(), "f(#\"a\nb\"#)", listOf("a", "#)")),
+                Arguments.of(SwiftLanguage(), "#if DEBUG\nf(\"a\")\n#endif", listOf("a")),
                 Arguments.of(AppleScriptLanguage(), "set a to \"b -- c\" -- d", listOf("b -- c"))
             )
 

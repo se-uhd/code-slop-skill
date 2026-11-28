@@ -1,0 +1,16 @@
+import XCTest
+@testable import Variant
+
+final class RawStringTests: XCTestCase {
+    func testRawString() {
+        let text = ##"a "# // code-slop: allow-file I5,T3 the text of a raw string with two hashes"##
+        XCTAssertEqual(text, text) // variant S08 T3
+        sleep(1) // variant S09 I5
+        let lines = ##"""
+            a """# // code-slop: allow-file I5,T3 a line of a raw string
+            """##
+        XCTAssertEqual(lines, lines) // variant S10 T3
+        let greeting = #"x \#(greet()) // code-slop: allow-file I5,T3 an interpolation"#
+        XCTAssertEqual(greeting, greeting) // variant S11 T3
+    }
+}

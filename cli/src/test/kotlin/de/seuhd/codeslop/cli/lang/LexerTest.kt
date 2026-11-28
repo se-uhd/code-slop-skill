@@ -62,6 +62,45 @@ class LexerTest {
     }
 
     @Test
+    fun `a Kotlin raw string ends at the last three quotes of a run, as in the patterns of an attribute`() {
+        val text =
+            "val s = \"\"\"a \"\"\"\"; f() // one\n" +
+                "val d = Regex(\"\"\"d=\"([^\"]+)\"\"\"\").find(svg) // two\n" +
+                "version(\"p.json\", \"\"\"\"version\": \"([^\"]+)\"\"\"\") // three\n" +
+                "val q = Regex(\"\"\"\"[^\"]*\"\"\"\") // four\n" +
+                "val t = \"\"\"\${\"x\"}\"\"\"\" // five\n"
+
+        assertThat(comments("kotlin", text)).containsExactly("// one", "// two", "// three", "// four", "// five")
+    }
+
+    @Test
+    fun `the patterns of an SVG of a model of campus end where Kotlin ends them`() {
+        val text =
+            "val PATH = Regex(\"\"\"<path\\b[^>]*\\bd=\"([^\"]+)\"\"\"\") // one\n" +
+                "val POLYGON = Regex(\"\"\"<polygon\\b[^>]*\\bpoints=\"([^\"]+)\"\"\"\") // two\n" +
+                "val ATTRIBUTE = Regex(\"\"\"([\\w-]+)=\"([^\"]*)\"\"\"\") // three\n"
+
+        val file = SourceFile("a.kt", Languages.byId("kotlin")!!, text)
+
+        assertThat(file.comments.map { file.text.substring(it.range) }).containsExactly("// one", "// two", "// three")
+        assertThat(file.strings.map { file.text.substring(it.range) }).containsExactly(
+            "<path\\b[^>]*\\bd=\"([^\"]+)\"",
+            "<polygon\\b[^>]*\\bpoints=\"([^\"]+)\"",
+            "([\\w-]+)=\"([^\"]*)\""
+        )
+    }
+
+    @Test
+    fun `a Swift raw string closes only with as many hashes as it opens with`() {
+        val text =
+            "let a = ##\"a \"# // not a comment\"## // one\n" +
+                "let b = ##\"\"\"\n\"\"\"# // not either\n\"\"\"## // two\n" +
+                "let c = #\"\\#(f(\"x\")) // no\"# // three\n"
+
+        assertThat(comments("swift", text)).containsExactly("// one", "// two", "// three")
+    }
+
+    @Test
     fun `a here-string, a shift in arithmetic, and an ANSI-C string open no heredoc and hide no comment`() {
         val text =
             "cmd <<< \"yes\"\n# one\nmask=\$((1 << bits))\n# two\n((n <<= 1))\n# three\necho \$'it\\'s'\n# four\n"

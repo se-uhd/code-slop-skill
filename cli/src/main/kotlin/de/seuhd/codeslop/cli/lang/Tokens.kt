@@ -193,7 +193,7 @@ private class Tokenizer(
     private fun string(): Boolean {
         var quotes = 1
         var span: Span? = null
-        while (span == null && quotes <= MAX_QUOTES && quoteAt(pos + quotes - 1)) {
+        while (span == null && quoteAt(pos + quotes - 1)) {
             span = strings[pos + quotes]
             if (span == null) quotes++
         }
@@ -226,7 +226,6 @@ private class Tokenizer(
 
     private companion object {
         const val QUOTES = "\"'`#/"
-        const val MAX_QUOTES = 4
         private val OPERATORS =
             listOf(
                 "===",
