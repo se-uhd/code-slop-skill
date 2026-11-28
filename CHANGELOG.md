@@ -145,6 +145,8 @@ in the README. Every release is also a Git tag.
   `pit-job.sh` runs PIT once more when a minion died.
 - `pit-job.sh` passes `--rerun` to the PIT tasks, so that Gradle runs PIT in the second run after a lost minion
   instead of skipping the task as up to date, and no run takes the result of PIT from the build cache.
+- ADR 011 records the full runs of the six jobs of PIT, as PIT counts them and with only the killed mutants counted
+  as detected, and `docs/measurements.md` lists the equivalent mutants.
 - zizmor checks the workflows online in CI, and `mise.toml` pins shellcheck for the shell checks of actionlint.
 - `check-toolchain-versions.sh` compares each pin of an action with the tag of its release, and checks the Gradle
   calls of the scripts that the workflows run.
