@@ -51,27 +51,46 @@ class Config(
 
         /**
          * Reads the configuration of the repository at [root], or returns [EMPTY] when it has none. Throws
-         * [UnsafePathException] when the file is a symbolic link that leads out of the repository.
+         * [UnsafePathException] when the file is a symbolic link that leads out of the repository, and
+         * [ConfigException] when the repository has more than one of [FILE_NAMES].
          */
         fun load(root: Path): Config {
-            val name = FILE_NAMES.firstOrNull { Files.isRegularFile(root.resolve(it)) } ?: return EMPTY
+            val names = files(root)
+            if (names.size > 1) throw ConfigException(conflict(names))
+            val name = names.firstOrNull() ?: return EMPTY
             val file = RepositoryPaths.resolve(root, name, "The configuration file")
             return Config(Toml.parse(Files.readString(file)), file)
         }
 
+        /** The configuration files of the worktree [root] in the order of [FILE_NAMES], of which one is allowed. */
+        fun files(root: Path): List<String> = FILE_NAMES.filter { Files.isRegularFile(root.resolve(it)) }
+
+        /** Why a repository with the configuration files [names] has no configuration that a command can use. */
+        fun conflict(names: List<String>): String =
+            "The repository has ${names.size} configuration files of code-slop, ${names.joinToString(" and ")}, " +
+                "where one is allowed. Keep the one that holds the configuration, and delete the others."
+
         /**
-         * Reads the configuration that the commit [revision] of the worktree [root] holds, HEAD by default, or returns
-         * [EMPTY] without one, without a commit, or for invalid TOML. The hook reads it, so that an uncommitted change
-         * of the configuration cannot turn off a check. A committed link is followed only to a file of the same commit.
+         * The first of [committedFiles] at [revision], HEAD by default, or [EMPTY]. The hook reads it, so that an
+         * uncommitted change of the configuration cannot turn off a check, and the A2 check compares with each file.
          */
         fun committed(
             root: Path,
             revision: String = "HEAD"
-        ): Config {
-            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "$revision:$it") != null }
-            val text = name?.let { committedPath(root, it, revision) }?.let { Git.run(root, "show", "$revision:$it") }
-            return text?.let { runCatching { Config(Toml.parse(it), root.resolve(name)) }.getOrNull() } ?: EMPTY
-        }
+        ): Config = committedFiles(root, revision).firstOrNull() ?: EMPTY
+
+        /**
+         * The configuration of each of [FILE_NAMES] that the commit [revision] of the worktree [root] holds, or [EMPTY]
+         * for invalid TOML. A committed link is followed only to a file of the same commit.
+         */
+        fun committedFiles(
+            root: Path,
+            revision: String
+        ): List<Config> =
+            FILE_NAMES.filter { Git.run(root, "cat-file", "-e", "$revision:$it") != null }.map { name ->
+                val text = committedPath(root, name, revision)?.let { Git.run(root, "show", "$revision:$it") }
+                text?.let { runCatching { Config(Toml.parse(it), root.resolve(name)) }.getOrNull() } ?: EMPTY
+            }
 
         /**
          * The configuration file of the worktree [root] that differs from the commit [revision], HEAD by default, read
@@ -117,3 +136,8 @@ class Config(
         private const val LINK = "120000"
     }
 }
+
+/** A configuration that no command can use, such as one in two files of a repository. */
+class ConfigException(
+    message: String
+) : IllegalStateException(message)

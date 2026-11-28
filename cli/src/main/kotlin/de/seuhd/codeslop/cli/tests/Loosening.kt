@@ -1,0 +1,153 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
+import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.util.UnsafePathException
+import java.nio.file.Path
+
+/**
+ * A2 for the configuration: what the configuration [current] of the working tree checks less than [base], the
+ * configuration of a base revision. Each change is a rule, a file, or a form of the exemption comment that the scan no
+ * longer checks, or a hook that no longer runs. `scan-tests --check-baseline-against` and the hooks report it.
+ */
+class Loosening(
+    private val base: Config,
+    private val current: Config
+) {
+    /** The changes, each as the end of a sentence that starts with "the configuration", such as `turns off N5`. */
+    fun changes(): List<String> = files() + heuristics() + rules() + exemptions() + listOfNotNull(bash()) + hooks()
+
+    private fun files(): List<String> {
+        val excluded = TestFiles.exclusions(base).map { it.path }.toSet()
+        val included = current.strings(INCLUDE).orEmpty().toSet()
+        return TestFiles.exclusions(current).map { it.path }.filter { it !in excluded }.map {
+            "adds $it to [tests] exclude"
+        } +
+            base
+                .strings(INCLUDE)
+                .orEmpty()
+                .filter { it !in included }
+                .map { "drops $it from [tests] include" }
+    }
+
+    private fun heuristics(): List<String> =
+        listOfNotNull(
+            "sets [tests] heuristics = \"${Scanner.REPORT}\", so the heuristic rules no longer fail".takeIf {
+                (base.string(HEURISTICS) ?: Scanner.BASELINE) == Scanner.BASELINE &&
+                    current.string(HEURISTICS) == Scanner.REPORT
+            }
+        )
+
+    private fun rules(): List<String> {
+        val ids = base.table(RULES).values.keys + current.table(RULES).values.keys
+        return ids.sorted().flatMap { id ->
+            val before = base.table("$RULES.$id")
+            val after = current.table("$RULES.$id")
+            if (before.bool(ENABLED) == false) emptyList() else rule(id, before, after)
+        }
+    }
+
+    private fun rule(
+        id: String,
+        before: Config,
+        after: Config
+    ): List<String> {
+        val table = "[tests.rules.$id]"
+        val excluded = before.strings(EXCLUDE).orEmpty().toSet()
+        val prefixes = after.strings(PREFIXES) ?: Decisions.PREFIXES
+        val dropped = (before.strings(PREFIXES) ?: Decisions.PREFIXES).filter { id == T2B && it !in prefixes }
+        val default = Decisions.MIN_WORDS[id]
+        val words = (before.int(MIN_WORDS) ?: default) to (after.int(MIN_WORDS) ?: default)
+        val raised = default != null && words.let { (old, new) -> old != null && new != null && new > old }
+        return listOfNotNull("turns off $id".takeIf { after.bool(ENABLED) == false }) +
+            after
+                .strings(EXCLUDE)
+                .orEmpty()
+                .filter { it !in excluded }
+                .map { "adds $it to $table exclude" } +
+            dropped.map { "drops $it from $table prefixes" } +
+            listOfNotNull("raises $table min-words from ${words.first} to ${words.second}".takeIf { raised })
+    }
+
+    private fun exemptions(): List<String> {
+        val before = base.strings(AFTER).orEmpty()
+        val after = current.strings(AFTER).orEmpty()
+        return if (before.isNotEmpty() && after.isEmpty()) {
+            listOf("removes [exemptions] after, so a plain exemption comment counts")
+        } else {
+            after.filter { it !in before && (before.isNotEmpty() || plain(it)) }.map {
+                "adds '$it' to [exemptions] after"
+            }
+        }
+    }
+
+    // ADR-005 a first pattern changes the form of the exemption comment, and it loosens it when it also accepts the
+    // plain form, which comes without a prefix
+    private fun plain(pattern: String): Boolean = runCatching { Regex(pattern).matches("") }.getOrDefault(true)
+
+    private fun bash(): String? {
+        val before = base.string(BASH)
+        val after = current.string(BASH)
+        val change = if (after == null) "removes [tests.bats] bash" else "sets [tests.bats] bash to $after"
+        return "$change, so T11 no longer flags [[ ]] and (( )) in the middle of a test".takeIf {
+            before != null && old(before) && (after == null || !old(after))
+        }
+    }
+
+    private fun hooks(): List<String> =
+        listOf("tests", "stop").filter { base.bool("hook.$it") != false && current.bool("hook.$it") == false }.map {
+            "turns off the hook with [hook] $it = false"
+        }
+
+    companion object {
+        const val RULE = "A2"
+
+        /** The word that starts the message of each loosening after the rule, before the name of the revision. */
+        const val AGAINST = "Against"
+        private const val INCLUDE = "tests.include"
+        private const val HEURISTICS = "tests.heuristics"
+        private const val RULES = "tests.rules"
+        private const val ENABLED = "enabled"
+        private const val EXCLUDE = "exclude"
+        private const val PREFIXES = "prefixes"
+        private const val MIN_WORDS = "min-words"
+        private const val AFTER = "exemptions.after"
+        private const val BASH = "tests.bats.bash"
+        private const val T2B = "T2b"
+        private const val FOUR = 4
+
+        private val CHECKED_BASH = KotlinVersion(FOUR, 1)
+
+        private fun old(version: String): Boolean {
+            val parts = version.split('.').map { it.toIntOrNull()?.coerceIn(0, KotlinVersion.MAX_COMPONENT_VALUE) ?: 0 }
+            return KotlinVersion(parts.first(), parts.getOrElse(1) { 0 }) < CHECKED_BASH
+        }
+
+        /**
+         * The A2 violations of the configuration of the worktree [root], or of [current], against each configuration
+         * file of [commit], which [label] names, or against the defaults without a commit. A configuration that cannot
+         * be read, such as one in two files, is a violation of its own, so that a hook blocks on it.
+         */
+        fun violations(
+            root: Path,
+            commit: String?,
+            label: String,
+            current: Config? = null
+        ): List<Violation> {
+            val working =
+                current ?: runCatching { Config.load(root) }.getOrElse { e ->
+                    if (e !is ConfigException && e !is Toml.TomlException && e !is UnsafePathException) throw e
+                    val toml = e is Toml.TomlException
+                    val text = if (toml) "The configuration is not valid TOML: ${e.message}." else e.message
+                    return listOf(Violation(Config.files(root).first(), null, "[$RULE] $text"))
+                }
+            val path = working.source?.let { root.relativize(it).toString() } ?: Config.FILE_NAMES.first()
+            val bases = commit?.let { Config.committedFiles(root, it) }.orEmpty().ifEmpty { listOf(Config.EMPTY) }
+            return bases.flatMap { Loosening(it, working).changes() }.distinct().map {
+                Violation(path, null, "[$RULE] $AGAINST $label, the configuration $it.")
+            }
+        }
+    }
+}

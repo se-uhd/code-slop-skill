@@ -230,8 +230,10 @@ Without `--root`, the root is the worktree that holds the working directory.
 
 A repository configures code-slop in `code-slop.toml` in its root. The command line also looks for `.code-slop.toml`,
 `config/code-slop.toml`, and `.claude/code-slop/code-slop.toml`, in this order, so that a repository can keep the file
-with its other configuration or out of sight. `Config.load` reads the first file that exists. Without a file, every
-check uses its defaults.
+with its other configuration or out of sight. A repository has one of these files: `Config.load` reads it, and a
+second one is an error of every command (exit code 1), so that no file can replace the configuration of another place.
+Without a file, every check uses its defaults. The hooks read the file of a commit, the first in this order when a
+commit holds two, and the baseline guard reports the second file as an A2 violation.
 
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
@@ -287,10 +289,19 @@ line where the detectors of two profiles of a file find it, such as Vitest and `
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
-  allows more than at the revision, which CI runs against the base of a pull request. This baseline guard reads the
+  allows more than at the revision or the configuration checks less than at the revision, which CI runs against the
+  base of a pull request. This baseline guard reads the
   baseline of the revision at the path that the configuration of the revision names, so moving the baseline changes
   nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
   did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
+- The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
+  with each configuration file of the revision, or with the defaults without one, and reports as A2 a rule turned off,
+  a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix dropped from
+  `prefixes` of T2b, a raised `min-words`, `heuristics = "report"`, `[exemptions] after` removed or a new pattern in it,
+  a Bash of 4.1 or later in `[tests.bats] bash` after an older one, and `[hook] tests` or `stop` turned off. A first
+  pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also accepts
+  the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in the same
+  way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go

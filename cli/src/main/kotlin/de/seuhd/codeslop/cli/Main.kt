@@ -12,6 +12,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.glossary.GlossaryCheck
 import de.seuhd.codeslop.cli.glossary.GlossaryCommand
@@ -102,6 +103,9 @@ class Cli(
             CheckResult.EXIT_FAILURE
         } catch (e: Toml.TomlException) {
             terminal.err.println("code-slop $command: the configuration is not valid TOML: ${e.message}")
+            CheckResult.EXIT_FAILURE
+        } catch (e: ConfigException) {
+            terminal.err.println("code-slop $command: ${e.message}")
             CheckResult.EXIT_FAILURE
         }
     }

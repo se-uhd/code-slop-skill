@@ -120,4 +120,42 @@ class BaselineGuardCheckTest {
     fun `has no baseline at a revision outside a Git work tree`() {
         assertThat(guard().at("HEAD")).isNull()
     }
+
+    @Test
+    fun `blocks a working tree with two configuration files and one that is not TOML`() {
+        write("code-slop.toml", "[tests]\n")
+        write("config/code-slop.toml", "[tests]\n")
+
+        val two = guard().check(null, "HEAD")
+        Files.delete(root.resolve("code-slop.toml"))
+        write("config/code-slop.toml", "[tests\n")
+        val broken = guard().check(null, "HEAD")
+
+        assertThat(two.violations).singleElement().satisfies({
+            assertThat(it.path).isEqualTo("code-slop.toml")
+            assertThat(it.message).startsWith("[A2]").contains("code-slop.toml and config/code-slop.toml")
+        })
+        assertThat(broken.violations).singleElement().satisfies({
+            assertThat(it.path).isEqualTo("config/code-slop.toml")
+            assertThat(it.message).startsWith("[A2]").contains("TOML")
+        })
+        assertThat(two.notes + broken.notes).isEmpty()
+    }
+
+    @Test
+    fun `names the commit to restore the configuration from after a loosening`() {
+        write("code-slop.toml", "[hook]\ntests = false\n")
+
+        val result = guard().check(BaselineGuard.State("0123456789abcdef", Baseline.DEFAULT_PATH, null), "HEAD")
+
+        assertThat(result.violations).singleElement().satisfies({
+            assertThat(it.message)
+                .isEqualTo("[A2] Against HEAD, the configuration turns off the hook with [hook] tests = false.")
+        })
+        assertThat(result.notes)
+            .singleElement()
+            .asString()
+            .contains("Restore code-slop.toml as it was at HEAD")
+            .doesNotContain("git checkout")
+    }
 }

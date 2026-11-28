@@ -107,6 +107,26 @@ class ScanTestsCommandTest {
     }
 
     @Test
+    fun `fails when the configuration checks less than in the base revision, and passes the same one`() {
+        repository.write(path, sleeps(1))
+        repository.write("code-slop.toml", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.commit()
+        val off = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to false)))))
+
+        val same = run(Config.load(repository.root), "--check-baseline-against", "HEAD")
+        val loosened = run(off, "--check-baseline-against", "HEAD")
+
+        assertThat(same).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(loosened).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .containsExactlyInAnyOrder(
+                "code-slop.toml: [A2] Against HEAD, the configuration turns off I5.",
+                "code-slop.toml: [A2] Against HEAD, the configuration removes [exemptions] after, so a plain " +
+                    "exemption comment counts."
+            )
+    }
+
+    @Test
     fun `fails on an error that the baseline does not allow`() {
         repository.write(path, sleeps(1))
 

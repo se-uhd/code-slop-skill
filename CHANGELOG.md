@@ -250,3 +250,10 @@ in the README. Every release is also a Git tag.
   two words, as `[writing] exclude` does. A plain glob excludes nothing and fails the scan, and a full scan names each
   excluded path with its reason. `prefixes` of T2b that drop `MAX_` or `MIN_` and a `min-words` above its default need
   the `reason` of their rule table, as `enabled = false` and `exclude` do.
+- `--check-baseline-against` and the baseline guard of the hooks fail when the configuration checks less than at the
+  base revision: a rule turned off, a new glob of `exclude`, a glob dropped from `[tests] include`, a prefix dropped
+  from `prefixes` of T2b, a raised `min-words`, `heuristics = "report"`, `[exemptions] after` removed or given a pattern
+  that also accepts the plain form, a newer Bash in `[tests.bats] bash`, or `[hook] tests` or `stop` turned off.
+- A repository with more than one configuration file, such as `code-slop.toml` next to
+  `.claude/code-slop/code-slop.toml`, is an error of every command instead of a replacement of the other file, and the
+  baseline guard of the hooks reports it as an A2 violation.

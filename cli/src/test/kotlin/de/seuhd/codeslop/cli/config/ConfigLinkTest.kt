@@ -71,6 +71,17 @@ class ConfigLinkTest {
         assertThat(Config.committed(repository.root)).isEqualTo(Config.EMPTY)
     }
 
+    @Test
+    fun `the hook reads the first of two committed configuration files, and the guard compares with each`() {
+        repository.write("code-slop.toml", "[hook]\nstop-blocks = 1\n")
+        repository.write(".claude/code-slop/code-slop.toml", "[hook]\nstop-blocks = 2\nx = [\n")
+        repository.commit()
+
+        assertThat(Config.committed(repository.root).int("hook.stop-blocks")).isEqualTo(1)
+        assertThat(Config.committedFiles(repository.root, "HEAD").map { it.values })
+            .containsExactly(mapOf("hook" to mapOf("stop-blocks" to 1L)), emptyMap<String, Any?>())
+    }
+
     private fun run(
         vararg args: String,
         input: String = ""

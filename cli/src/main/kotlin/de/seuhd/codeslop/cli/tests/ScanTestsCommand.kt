@@ -122,7 +122,9 @@ class ScanTestsCommand(
             val entry = "${raise.count} of ${raise.key.rule} in ${raise.key.path}"
             err.println("${scanner.baselinePath}: allows $entry, $revision ${raise.allowed}.")
         }
-        return if (raised.isEmpty()) CheckResult.EXIT_CLEAN else CheckResult.EXIT_VIOLATIONS
+        val loosened = Loosening.violations(root, commit, revision, config)
+        loosened.forEach { err.println(it) }
+        return if (raised.isEmpty() && loosened.isEmpty()) CheckResult.EXIT_CLEAN else CheckResult.EXIT_VIOLATIONS
     }
 
     private fun updateFollows(paths: List<String>?): Int {
