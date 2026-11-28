@@ -27,6 +27,8 @@ internal object AssertedTexts {
     private val CLOSING = setOf(")", "]", "}")
     private val COMPARISONS = setOf("==", "!=", "===", "!==")
 
+    private const val GO = "go"
+
     const val I1 = "I1"
     const val I1_MIN_WORDS = 3
 
@@ -52,12 +54,17 @@ internal object AssertedTexts {
 
     private fun code(file: SourceFile): List<IntRange> {
         val tokens = file.tokens
+        val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
         val compared =
             tokens.indices
                 .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
                 .flatMap { listOf(left(tokens, it), right(tokens, it)) }
                 .filter { !it.isEmpty() }
-        return (file.calls.flatMap { values(file, it) } + compared).map {
+        val values =
+            file.calls.flatMap { call ->
+                values(file, call, testify?.let { TestifyAssertions.arguments(file, call, it) })
+            }
+        return (values + compared).map {
             tokens[it.first].start until
                 tokens[it.last].end
         }
@@ -88,7 +95,8 @@ internal object AssertedTexts {
 
     private fun values(
         file: SourceFile,
-        call: Call
+        call: Call,
+        asserted: List<IntRange>?
     ): List<IntRange> {
         val name = call.name.substringAfterLast('.')
         val root =
@@ -112,9 +120,9 @@ internal object AssertedTexts {
                 emptyList()
             }
 
-            name.startsWith("assert") || name.startsWith("XCTAssert") ||
+            asserted != null || name.startsWith("assert") || name.startsWith("XCTAssert") ||
                 (call.position == 1 && root in setOf("assert", "require")) -> {
-                function(file, call)
+                function(file, call, asserted)
             }
 
             else -> {
@@ -137,20 +145,15 @@ internal object AssertedTexts {
 
     private fun function(
         file: SourceFile,
-        call: Call
+        call: Call,
+        asserted: List<IntRange>?
     ): List<IntRange> {
         val tokens = file.tokens
-        val arguments =
-            call.arguments.filter {
-                !(
-                    tokens.isWord(it.first, "message") &&
-                        tokens.isSymbol(it.first + 1, "=")
-                )
-            }
-        val skip = if (file.language.id == "go") 1 else 0
+        val arguments = asserted ?: call.arguments.drop(if (file.language.id == GO) 1 else 0)
+        val values = arguments.filter { !(tokens.isWord(it.first, "message") && tokens.isSymbol(it.first + 1, "=")) }
         val count = if (SINGLE.containsMatchIn(call.simpleName)) 1 else 2
         val lambda = call.link.lambda?.let { tokens.inside(it) }
-        return arguments.drop(skip).take(count) + listOfNotNull(lambda)
+        return values.take(count) + listOfNotNull(lambda)
     }
 
     private fun shell(file: SourceFile): List<IntRange> {

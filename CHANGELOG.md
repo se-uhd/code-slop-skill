@@ -306,6 +306,8 @@ in the README. Every release is also a Git tag.
   every language.
 - The testify detectors of Go find an assertion through `assert.New(t)`, `require.New(t)`, and a suite, and T3 finds
   `Nil` of `nil`, `NotNil` of a literal, and a value compared with itself in more assertions.
+- I1 finds a text that a testify assertion compares through `assert.New(t)`, `require.New(t)`, a suite, or the
+  `Require()` of a suite, which it recognizes as T3 does.
 - I5 of Go finds a receive from `time.NewTimer`, `time.NewTicker`, or `time.Tick`, a `select` with one `time.After`,
   `Sleep` after a dot import of `time`, and `time.Sleep` as a function value.
 - T3 of Go finds `if v := f(); v != v` and a negated `reflect.DeepEqual` of a value with itself, and T3c an error check
