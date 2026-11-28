@@ -122,4 +122,23 @@ class GlossaryEdgesTest {
         assertThat(rules.single().let { Triple(it.title, it.section, it.text) })
             .isEqualTo(Triple("Plain", "Words", listOf("Use plain words.", "  More text.")))
     }
+
+    @Test
+    fun `an abbreviation ends no sentence, a term in a longer term is no use, and a lowercase article counts`() {
+        val glossary =
+            Glossary(
+                "GLOSSARY.md",
+                "# G\n\n## A\n\n| Term | Definition | Code | Source |\n|---|---|---|---|\n" +
+                    "| cache | a store that holds the parsed files | | |\n" +
+                    "| check | rule, e.g. CM13, that the build runs on each file | | |\n" +
+                    "| tag | label of a release tag that names one version | | |\n" +
+                    "| release tag | tag of Git that marks a release. Note: The builds read it. | | |\n"
+            )
+
+        assertThat(Definitions.defects(glossary).map { it.kind to it.term })
+            .containsExactly("article" to "cache", "mutual" to "tag / release tag")
+        assertThat(
+            Definitions.statement("one, i.e. two. `Three` More")
+        ).isEqualTo("one, i.e. two. More" to "one, i.e. two.")
+    }
 }

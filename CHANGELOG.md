@@ -131,6 +131,8 @@ in the README. Every release is also a Git tag.
 - A paragraph such as `Note: ...` at the end of a commit message stays prose, and only trailers end the message.
 - An exemption comment in a code block of a Markdown file exempts nothing.
 - `[writing]` refuses an unknown key, a value of the wrong type, and a `max-sentence-words` above 35 without a reason.
+- The definitions of `glossary --check` follow `scan_glossary.py` of ai-slop: the first sentence counts, `e.g.` ends no
+  sentence, a term inside a longer term is no use, and an article in lowercase counts.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.
