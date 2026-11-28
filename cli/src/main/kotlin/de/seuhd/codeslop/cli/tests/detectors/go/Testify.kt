@@ -34,17 +34,23 @@ internal object Testify {
     ): List<IntRange>? {
         val links = call.chain.links
         val root = links.first().name
-        val resolved = file.imports.resolve(root)
-        val packaged = resolved in PACKAGES || (!file.imports.binds(root) && root in NAMES)
-        val held = root in objects.held
         val suite = objects.suites.any { (name, body) -> name == root && call.link.index in body }
-        val owner = links.getOrNull(1)?.takeIf { it.name in OBJECTS && it.called && it.calls.size == 1 }
         return when {
-            call.position == 1 && packaged -> call.arguments.drop(1)
-            call.position == 1 && (held || suite) -> call.arguments
-            call.position == 2 && suite && owner != null && call.chain.arguments(owner).isEmpty() -> call.arguments
+            call.position == 1 && packaged(file, root) -> call.arguments.drop(1)
+            call.position == 1 && (root in objects.held || suite) -> call.arguments
+            call.position == 2 && suite && owner(call) -> call.arguments
             else -> null
         }
+    }
+
+    private fun packaged(
+        file: SourceFile,
+        root: String
+    ): Boolean = file.imports.resolve(root) in PACKAGES || (!file.imports.binds(root) && root in NAMES)
+
+    private fun owner(call: Call): Boolean {
+        val owner = call.chain.links[1]
+        return owner.name in OBJECTS && owner.calls.size == 1 && call.chain.arguments(owner).isEmpty()
     }
 
     fun assertion(
@@ -97,11 +103,10 @@ internal object Testify {
             private fun suiteTypes(file: SourceFile): Set<String> {
                 val tokens = file.tokens
                 return tokens.indices
-                    .filter {
-                        tokens.isWord(it, "type") && tokens.isWord(it + 2, "struct") &&
-                            tokens.isSymbol(it + 3, "{")
-                    }.filter { type ->
-                        val body = tokens.inside(type + 3)
+                    .filter { tokens.isWord(it, "type") && tokens.isWord(it + 2, "struct") }
+                    .filter { type ->
+                        val struct = type + 2
+                        val body = if (tokens.isSymbol(struct + 1, "{")) tokens.inside(struct + 1) else IntRange.EMPTY
                         body.any { index ->
                             tokens.isSymbol(index, ".") && tokens.isWord(index + 1, "Suite") &&
                                 file.imports.resolve(tokens[index - 1].text) == SUITE

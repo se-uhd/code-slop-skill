@@ -114,7 +114,9 @@ internal object GoFunctions {
     }
 
     fun logs(call: Call): Boolean = call.position == call.chain.links.size - 1 && logs(call.chain)
+}
 
+internal object GoIfs {
     /** The opening brace of the body of the `if` or `else if` at [start], past a composite literal in its head. */
     fun ifBody(
         tokens: Tokens,
@@ -142,7 +144,9 @@ internal object GoFunctions {
         val semicolon = tokens.forward(start + 1).takeWhile { it < open }.lastOrNull { tokens.isSymbol(it, ";") }
         return ((semicolon ?: start) + 1) until open
     }
+}
 
+internal object GoTime {
     /** Whether [file] imports the package [path] with a dot, so that its names stand alone, as `Sleep` of `time`. */
     fun dotImported(
         file: SourceFile,
@@ -266,30 +270,24 @@ class GoLogInsteadOfFailure : Detector {
         val bodies = mutableListOf<IntRange?>()
         var index: Int? = start
         while (index != null) {
-            val body = GoFunctions.ifBody(tokens, index)?.let { tokens.pair(it) }
+            val body = GoIfs.ifBody(tokens, index)?.let { tokens.pair(it) }
             bodies += body?.let { tokens.inside(it.first) }
             index = body?.last?.plus(1)?.takeIf { tokens.isWord(it, "else") }
         }
         return bodies
     }
 
-    /** Whether the `if` at [start] checks an error against nil, such as `err != nil`, where a bare return passes. */
     private fun errorCheck(
         file: SourceFile,
         start: Int
     ): Boolean {
         val tokens = file.tokens
-        val open = GoFunctions.ifBody(tokens, start) ?: return false
-        val condition = GoFunctions.condition(tokens, start, open).toList()
-        val name =
-            condition
-                .dropLast(2)
-                .lastOrNull()
-                ?.let { tokens.word(it) }
-                .orEmpty()
-        val operand = condition.dropLast(2).all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
-        return condition.size >= 3 && operand && tokens.isSymbol(condition[condition.size - 2], "!=") &&
-            tokens.isWord(condition.last(), "nil") && ERROR.matches(name)
+        val condition = GoIfs.ifBody(tokens, start)?.let { GoIfs.condition(tokens, start, it).toList() }.orEmpty()
+        val operand = condition.dropLast(2)
+        val name = operand.lastOrNull()?.let { tokens.word(it) }.orEmpty()
+        val selector = operand.all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
+        val nil = condition.takeLast(2).map { tokens[it].text } == listOf("!=", "nil")
+        return operand.isNotEmpty() && selector && nil && ERROR.matches(name)
     }
 
     private fun logOnlyTests(file: SourceFile): List<Finding> {
@@ -347,7 +345,7 @@ class GoSleep : Detector {
         val sleepers = sleepers(tokens)
         return file.calls
             .filter { call ->
-                val name = GoFunctions.time(file, call)
+                val name = GoTime.time(file, call)
                 val channel =
                     call.chain.links
                         .getOrNull(call.position + 1)
@@ -370,25 +368,26 @@ class GoSleep : Detector {
         tokens: Tokens,
         start: Int
     ): Boolean {
-        if (!tokens.isSymbol(start - 1, "<-")) return false
-        if (!tokens.isWord(start - 2, "case")) return true
-        val body = tokens.enclosing(start - 2)?.takeIf { tokens.isSymbol(it, "{") && tokens.isWord(it - 1, "select") }
-        return body != null &&
-            tokens
-                .forward(
-                    body + 1
-                ).takeWhile { it < tokens.partner(body) }
-                .count { tokens.isWord(it, "case", "default") } ==
-            1
+        val select =
+            tokens.enclosing(start - 2)?.takeIf { tokens.isSymbol(it, "{") && tokens.isWord(it - 1, "select") }
+        val cases =
+            select?.let { body ->
+                tokens
+                    .forward(
+                        body + 1
+                    ).takeWhile { it < tokens.partner(body) }
+                    .count { tokens.isWord(it, "case", "default") }
+            }
+        return tokens.isSymbol(start - 1, "<-") && (!tokens.isWord(start - 2, "case") || cases == 1)
     }
 
-    /** The names that hold `time.Sleep` as a value, such as `sleep` of `sleep := time.Sleep`. */
     private fun sleepers(tokens: Tokens): Set<String> =
         tokens.indices
             .filter { tokens.isSymbol(it, ":=") || tokens.isSymbol(it, "=") }
-            .filter { tokens.isWord(it + 1, "time") && tokens.isSymbol(it + 2, ".") && tokens.isWord(it + 3, "Sleep") }
-            .filter { !tokens.isSymbol(it + 4, "(") }
-            .mapNotNull { tokens.word(it - 1) }
+            .filter { assign ->
+                val value = tokens.qualified(assign + 1)
+                value.map { tokens[it].text } == listOf("time", "Sleep") && !tokens.isSymbol(value.last() + 1, "(")
+            }.mapNotNull { tokens.word(it - 1) }
             .toSet()
 }
 
@@ -421,11 +420,6 @@ class GoTimingField :
         return !declared && !passedOn(file, name.substringBefore('.'), match.range.first)
     }
 
-    /**
-     * Whether [root] is a value that the test builds as a composite literal or a zero value in the function around
-     * [offset] and passes to a call, such as a configuration for a constructor, so that the setting reaches the code
-     * through its interface.
-     */
     private fun passedOn(
         file: SourceFile,
         root: String,
@@ -434,24 +428,32 @@ class GoTimingField :
         val tokens = file.tokens
         val index = tokens.indexAt(offset)
         val body = GoFunctions.functions(file).firstOrNull { index in it.body }?.body ?: return false
-        val built =
-            body.any { at ->
-                val literal = if (tokens.isSymbol(at + 2, "&")) at + 3 else at + 2
-                val type = tokens.qualified(literal).lastOrNull()
-                (
-                    tokens.isWord(at, root) && tokens.isSymbol(at + 1, ":=") && type != null &&
-                        tokens.isSymbol(type + 1, "{")
-                ) ||
-                    (tokens.isWord(at, "var") && tokens.isWord(at + 1, root) && !tokens.isSymbol(at + 2, "="))
-            }
-        val passed =
-            body.any { at ->
-                val start = if (tokens.isSymbol(at - 1, "&")) at - 1 else at
-                tokens.isWord(at, root) && (tokens.isSymbol(start - 1, "(") || tokens.isSymbol(start - 1, ",")) &&
-                    (tokens.isSymbol(at + 1, ")") || tokens.isSymbol(at + 1, ","))
-            }
-        return built && passed
+        return built(tokens, body, root) && passed(tokens, body, root)
     }
+
+    private fun built(
+        tokens: Tokens,
+        body: IntRange,
+        root: String
+    ): Boolean =
+        body.any { at ->
+            val literal = (at + 2).let { if (tokens.isSymbol(it, "&")) it + 1 else it }
+            val type = tokens.qualified(literal).lastOrNull()
+            val composite = type != null && tokens.isSymbol(type + 1, "{")
+            (tokens.isWord(at, root) && tokens.isSymbol(at + 1, ":=") && composite) ||
+                (tokens.isWord(at, "var") && tokens.isWord(at + 1, root) && !tokens.isSymbol(at + 2, "="))
+        }
+
+    private fun passed(
+        tokens: Tokens,
+        body: IntRange,
+        root: String
+    ): Boolean =
+        body.any { at ->
+            val start = if (tokens.isSymbol(at - 1, "&")) at - 1 else at
+            tokens.isWord(at, root) && (tokens.isSymbol(start - 1, "(") || tokens.isSymbol(start - 1, ",")) &&
+                (tokens.isSymbol(at + 1, ")") || tokens.isSymbol(at + 1, ","))
+        }
 
     private fun inDeclarationBlock(
         file: SourceFile,
@@ -490,8 +492,8 @@ class GoTrivialComparison : Detector {
         return tokens.indices
             .filter { tokens.isWord(it, "if") }
             .filter { start ->
-                val open = GoFunctions.ifBody(tokens, start)
-                open != null && never(tokens, calls, GoFunctions.condition(tokens, start, open))
+                val open = GoIfs.ifBody(tokens, start)
+                open != null && never(tokens, calls, GoIfs.condition(tokens, start, open))
             }.map { Finding(tokens.line(it), "The condition compares a value with itself, so the check never fails.") }
     }
 

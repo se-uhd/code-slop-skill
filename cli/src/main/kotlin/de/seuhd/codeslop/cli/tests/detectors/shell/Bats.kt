@@ -86,14 +86,10 @@ internal object BatsTests {
         line: Int
     ): List<ShellCommands.Command> {
         val all = commands.commands(line)
-        if (!test.inline) return all
-        val first = all.firstOrNull() ?: return all
-        val open = first.words.indexOf("{")
-        val body =
-            listOfNotNull(
-                first.copy(words = first.words.drop(open + 1)).takeIf { open >= 0 && it.words.isNotEmpty() }
-            ) + all.drop(1)
-        return body.filter { it.words != listOf("}") }
+        val first = all.firstOrNull()
+        val open = first?.words?.indexOf("{") ?: -1
+        val head = first?.copy(words = first.words.drop(open + 1))?.takeIf { open >= 0 && it.words.isNotEmpty() }
+        return if (test.inline) (listOfNotNull(head) + all.drop(1)).filter { it.words != listOf("}") } else all
     }
 
     private class Block(
@@ -239,7 +235,6 @@ class BatsUnreadRun : Detector {
         return BatsTests.tests(file).flatMap { test -> unread(commands, test, readers) }
     }
 
-    /** The lines of the runs of [test] that no later command reads before the next run, in one pass over the test. */
     private fun unread(
         commands: ShellCommands,
         test: BatsTests.Test,

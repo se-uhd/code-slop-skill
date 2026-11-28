@@ -47,17 +47,22 @@ private class LoopFinder(
     private fun braced(index: Int): Loop? {
         val token = tokens[index]
         val swift = language == "swift"
-        val member = tokens.isSymbol(index - 1, ".")
-        val doWhile = (token.isWord("do") && !swift) || (token.isWord("repeat") && swift)
-        val lambda =
-            (token.isWord("repeat") && !member) || (token.isWord("forEach", "forEachIndexed", "onEach") && member)
         return when {
             token.isWord("while") && !doWhileTail(index) -> conditional(index, polling = true, parenthesized = !swift)
             token.isWord("for") -> conditional(index, polling = false, parenthesized = !swift)
-            doWhile -> bodies.body(index + 1)?.let { Loop(index..it.last, !bodies.once(it) && !falseTail(it.last)) }
-            lambda -> lambda(index)
+            token.isWord(if (swift) "repeat" else "do") -> doLoop(index)
+            lambdaLoop(index) -> lambda(index)
             else -> null
         }
+    }
+
+    private fun doLoop(index: Int): Loop? =
+        bodies.body(index + 1)?.let { Loop(index..it.last, !bodies.once(it) && !falseTail(it.last)) }
+
+    private fun lambdaLoop(index: Int): Boolean {
+        val member = tokens.isSymbol(index - 1, ".")
+        return (tokens.isWord(index, "repeat") && !member) ||
+            (tokens.isWord(index, "forEach", "forEachIndexed", "onEach") && member)
     }
 
     private fun conditional(
@@ -228,7 +233,7 @@ private class LoopBodies(
             (!condition && token.text !in GUARDS && tokens.line(previous) != tokens.line(previous + 1))
     }
 
-    /** Whether the shell loop from `do` to `done` in [body] leaves each pass with a `break` that no condition guards. */
+    /** Whether the shell loop from `do` to `done` in [body] ends each pass with a `break` that no condition guards. */
     fun shellOnce(body: IntRange): Boolean {
         if (body.any { tokens.isWord(it, "continue") }) return false
         var depth = 0

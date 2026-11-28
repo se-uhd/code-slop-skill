@@ -17,18 +17,21 @@ internal object Conditions {
     fun value(
         tokens: Tokens,
         range: IntRange
-    ): Boolean? {
-        if (range.isEmpty()) return null
-        if (tokens.isSymbol(range.first, "!")) return value(tokens, (range.first + 1)..range.last)?.not()
-        val comparison = range.filter { tokens.isSymbol(it, "==") || tokens.isSymbol(it, "!=") }.singleOrNull()
-        val left = comparison?.let { range.first until it }
-        val right = comparison?.let { (it + 1)..range.last }
-        return when {
-            range.count() == 1 && tokens.isWord(range.first, "true") -> true
-            range.count() == 1 && tokens.isWord(range.first, "false") -> false
-            comparison == null || left == null || right == null -> null
-            else -> equal(tokens, left, right)?.let { if (tokens.isSymbol(comparison, "==")) it else !it }
+    ): Boolean? =
+        when {
+            range.isEmpty() -> null
+            tokens.isSymbol(range.first, "!") -> value(tokens, (range.first + 1)..range.last)?.not()
+            range.count() == 1 && tokens.isWord(range.first, "true", "false") -> tokens.isWord(range.first, "true")
+            else -> comparison(tokens, range)
         }
+
+    private fun comparison(
+        tokens: Tokens,
+        range: IntRange
+    ): Boolean? {
+        val operator = range.filter { tokens.isSymbol(it, "==") || tokens.isSymbol(it, "!=") }.singleOrNull()
+        val equal = operator?.let { equal(tokens, range.first until it, (it + 1)..range.last) }
+        return equal?.let { if (tokens.isSymbol(operator, "==")) it else !it }
     }
 
     private fun equal(
