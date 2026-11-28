@@ -111,6 +111,7 @@ class ReviewTest {
     @Test
     fun waits() =
         runTest {
+            do { Thread.sleep(500) } while (false) // variant K22 I5
             LockSupport.parkNanos(1_000_000_000) // variant K23 I5
             CountDownLatch(1).await(1, TimeUnit.SECONDS) // variant K24 I5
             withContext(Dispatchers.Default) { delay(1000) } // variant K25 I5
