@@ -235,3 +235,5 @@ in the README. Every release is also a Git tag.
   check after a run on the same line. An indented test ends at its own closing brace.
 - T3 of Bats reads each test in one pass instead of copying the rest of the test for each `run`, so its time grows
   linearly with the length of a test.
+- N2 and T3c of Go take time linear in the length of a file: N2 counts the uses of the names once per file, and T3c
+  groups the calls by their test function in one pass. A Go file of 100,000 lines scans in 2.6 s instead of 21 s.

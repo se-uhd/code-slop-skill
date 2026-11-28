@@ -174,6 +174,11 @@ class GoTestSignature : Detector {
     ): List<Finding> {
         val tokens = file.tokens
         val functions = GoFunctions.functions(file)
+        val uses =
+            tokens.indices
+                .mapNotNull { tokens.word(it) }
+                .groupingBy { it }
+                .eachCount()
         return functions
             .filter { it.name != "TestMain" }
             .mapNotNull { function ->
@@ -182,7 +187,7 @@ class GoTestSignature : Detector {
                     name.startsWith("Test") && name.length > "Test".length && name["Test".length].isLowerCase()
                 val signature =
                     function.parameters.size == 1 && GoFunctions.testingT(file, function.parameters.single())
-                val unused = tokens.indices.count { tokens.isWord(it, name) } == 1
+                val unused = uses[name] == 1
                 when {
                     lowercase -> "go test does not run $name, because a lowercase letter follows Test."
 
@@ -288,31 +293,26 @@ class GoLogInsteadOfFailure : Detector {
 
     private fun logOnlyTests(file: SourceFile): List<Finding> {
         val tokens = file.tokens
-        return GoFunctions.tests(file).filter { it.name != "TestMain" }.mapNotNull { function ->
+        val tests = GoFunctions.tests(file).filter { it.name != "TestMain" }
+        val owner = IntArray(tokens.size) { -1 }
+        tests.forEachIndexed { id, test -> test.body.forEach { owner[it] = id } }
+        val calls = file.calls.filter { owner[it.link.index] >= 0 }.groupBy { owner[it.link.index] }
+        return tests.mapIndexedNotNull { id, function ->
             val name = GoFunctions.parameterName(file, function) ?: "t"
-            val calls = file.calls.filter { it.link.index in function.body }
-            val logs = calls.any { GoFunctions.logs(it) }
+            val inside = calls[id].orEmpty()
+            val logs = inside.any { GoFunctions.logs(it) }
             val fails =
-                calls.any { call ->
-                    (
+                inside.any { call ->
+                    val root =
                         call.chain.links
                             .first()
-                            .name == name && call.simpleName in FAILURES
-                    ) ||
-                        file.imports
-                            .resolve(
-                                call.chain.links
-                                    .first()
-                                    .name
-                            ).startsWith(TESTIFY)
+                            .name
+                    (root == name && call.simpleName in FAILURES) || file.imports.resolve(root).startsWith(TESTIFY)
                 } ||
                     function.body.any {
-                        tokens.isWord(it, name) &&
-                            (tokens.isSymbol(it - 1, "(") || tokens.isSymbol(it - 1, ","))
+                        tokens.isWord(it, name) && (tokens.isSymbol(it - 1, "(") || tokens.isSymbol(it - 1, ","))
                     }
-            if (logs &&
-                !fails
-            ) {
+            if (logs && !fails) {
                 Finding(tokens.line(function.start), "${function.name} logs but never fails, so it cannot catch a bug.")
             } else {
                 null
