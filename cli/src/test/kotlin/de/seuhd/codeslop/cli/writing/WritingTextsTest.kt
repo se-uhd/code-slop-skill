@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.writing
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.hook.Dispatcher
@@ -55,8 +56,8 @@ class WritingTextsTest {
 
         val findings = rules.check(work, avoided, kind, listOf(Text("body", "The hook quietly fails.\n")))
 
-        val blocking = findings.blocking.map { WritingTexts.rule(it) }
-        val notes = findings.notes.map { WritingTexts.rule(it) }
+        val blocking = findings.blocking.map(::rule)
+        val notes = findings.notes.map(::rule)
         if (kind == SessionText.REPLY) {
             assertThat(blocking).isEmpty()
             assertThat(notes).contains("W7", "W4")
@@ -157,7 +158,15 @@ class WritingTextsTest {
             .isEqualTo("deny")
     }
 
+    private fun rule(violation: Violation): String? =
+        RULE
+            .findAll(violation.message)
+            .lastOrNull()
+            ?.groupValues
+            ?.get(1)
+
     private companion object {
         const val DASH = "—"
+        val RULE = Regex("""\((W\d+):""")
     }
 }

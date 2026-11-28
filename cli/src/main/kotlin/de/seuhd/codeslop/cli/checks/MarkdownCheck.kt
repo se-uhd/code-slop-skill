@@ -80,7 +80,10 @@ class MarkdownCheck : Check {
         if (config.string("limits") != null) {
             return CheckResult(failures = listOf("The limits file $limitsPath does not exist."))
         }
-        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
+        val requested =
+            (request.target as? CheckTarget.Files)?.paths.orEmpty().map {
+                RepositoryPaths.relative(request.root, it)
+            }
         val violations = MarkdownWording(request.config, request.root).violations(files(request.root, config))
         return when (request.only) {
             null -> CheckResult(if (requested.isEmpty()) violations else violations.filter { it.path in requested })
