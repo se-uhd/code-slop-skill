@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests.detectors.shell
 
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
@@ -11,11 +12,14 @@ import de.seuhd.codeslop.cli.tests.Severity
 private const val PROFILE = "shell/bats"
 
 internal object BatsTests {
+    /** The lines of a test or a function, and whether its body follows its header on the same line. */
     data class Test(
-        val lines: List<Int>
+        val lines: List<Int>,
+        val inline: Boolean = false
     )
 
     private val function = Regex("""^\s*(?:function\s+([\w:-]+)|([\w:-]+)\s*\(\s*\))\s*\{?\s*$""")
+    private val inlineTest = Regex("""^@test\s.*\{.*}$""")
     private val runVariable = Regex("""\$\{?(?:status|output|lines|stderr)\b""")
     private val prints = setOf("echo", "printf", "true", ":", "log")
 
@@ -29,12 +33,17 @@ internal object BatsTests {
         var open: Block? = null
         file.codeLines.forEachIndexed { index, line ->
             val current = open
+            val trimmed = line.trim()
             when {
+                current == null && inlineTest.matches(trimmed) -> {
+                    blocks += null to Test(listOf(index + 1), inline = true)
+                }
+
                 current == null -> {
                     open = header(line)
                 }
 
-                line.startsWith("}") -> {
+                trimmed.startsWith("}") && indent(line) <= current.indent -> {
                     blocks += current.name to Test(current.lines)
                     open = null
                 }
@@ -47,18 +56,18 @@ internal object BatsTests {
         return blocks
     }
 
+    private fun indent(line: String): Int = line.length - line.trimStart().length
+
     private fun header(line: String): Block? {
         val trimmed = line.trim()
         val declared = function.matchEntire(line)
         return when {
             trimmed.startsWith("@test") && trimmed.endsWith("{") -> {
-                Block(null)
+                Block(null, indent(line))
             }
 
             declared != null && !line.first().isWhitespace() -> {
-                Block(
-                    declared.groupValues[1].ifEmpty { declared.groupValues[2] }
-                )
+                Block(declared.groupValues[1].ifEmpty { declared.groupValues[2] }, 0)
             }
 
             else -> {
@@ -67,8 +76,29 @@ internal object BatsTests {
         }
     }
 
+    /**
+     * The commands of [line] of [test]. In a test on one line, such as `@test "x" { run tool; }`, they are the commands
+     * between its braces.
+     */
+    fun commands(
+        commands: ShellCommands,
+        test: Test,
+        line: Int
+    ): List<ShellCommands.Command> {
+        val all = commands.commands(line)
+        if (!test.inline) return all
+        val first = all.firstOrNull() ?: return all
+        val open = first.words.indexOf("{")
+        val body =
+            listOfNotNull(
+                first.copy(words = first.words.drop(open + 1)).takeIf { open >= 0 && it.words.isNotEmpty() }
+            ) + all.drop(1)
+        return body.filter { it.words != listOf("}") }
+    }
+
     private class Block(
-        val name: String?
+        val name: String?,
+        val indent: Int
     ) {
         val lines = mutableListOf<Int>()
         private var skipDepth = 0
@@ -206,21 +236,40 @@ class BatsUnreadRun : Detector {
         val functions = BatsTests.functions(file)
         val readers =
             functions.filterValues { body -> body.lines.any { reads(commands.commands(it), emptySet()) } }.keys
-        return BatsTests.tests(file).flatMap { test ->
-            test.lines
-                .withIndex()
-                .filter { (_, line) -> runs(commands.commands(line)) }
-                .mapNotNull { (position, line) ->
-                    val rest = test.lines.drop(position + 1).takeWhile { !runs(commands.commands(it)) }
-                    if (rest.none { reads(commands.commands(it), readers) }) Finding(line, MESSAGE) else null
-                }
-        }
+        return BatsTests.tests(file).flatMap { test -> unread(commands, test, readers) }
     }
 
-    private fun runs(commands: List<ShellCommands.Command>): Boolean {
-        val first = commands.firstOrNull() ?: return false
-        val argument = first.arguments.firstOrNull().orEmpty()
-        return first.name == "run" && argument != "!" && !Regex("""^-\d""").matches(argument)
+    /** The lines of the runs of [test] that no later command reads before the next run, in one pass over the test. */
+    private fun unread(
+        commands: ShellCommands,
+        test: BatsTests.Test,
+        readers: Set<String>
+    ): List<Finding> {
+        val findings = mutableListOf<Finding>()
+        var open: Int? = null
+        val after = mutableListOf<ShellCommands.Command>()
+
+        fun close() {
+            open?.takeIf { !reads(after, readers) }?.let { findings += Finding(it, MESSAGE) }
+        }
+        for (line in test.lines) {
+            for (command in BatsTests.commands(commands, test, line)) {
+                if (runs(command)) {
+                    close()
+                    open = line
+                    after.clear()
+                } else {
+                    after += command
+                }
+            }
+        }
+        close()
+        return findings.distinct()
+    }
+
+    private fun runs(command: ShellCommands.Command): Boolean {
+        val argument = command.arguments.firstOrNull().orEmpty()
+        return command.name == "run" && argument != "!" && !Regex("""^-\d""").matches(argument)
     }
 
     private fun reads(
@@ -266,7 +315,45 @@ class BatsSkipWithoutReason : CommandDetector("N5", "A skip without a reason. Pa
     ): Boolean = command.name == "skip" && command.arguments.all { it.trim('"', '\'').isBlank() }
 }
 
-/** I5: `sleep` with any duration, outside a loop that polls for a condition. */
+internal object Sleeps {
+    private val WRAPPERS = setOf("command", "builtin", "exec", "nohup", "env", "(", "{")
+    private val SUBSTITUTION = Regex("""(?:\$\(|`)\s*(?:command\s+|builtin\s+)?(?:/(?:usr/)?bin/)?sleep\s+[^\s)`]""")
+
+    /** Whether [command] sleeps: `sleep` with a duration, by its path or through `command`, or in a substitution. */
+    fun sleeps(command: ShellCommands.Command): Boolean {
+        val words = command.words.dropWhile { it == "!" || ASSIGNMENT.matches(it) }
+        val unwrapped = words.dropWhile { it in WRAPPERS || it.startsWith("-") || ASSIGNMENT.matches(it) }
+        val named = unwrapped.firstOrNull()?.substringAfterLast('/') == "sleep" && unwrapped.size > 1
+        val substituted = command.words.filterNot { it.startsWith("'") }.joinToString(" ")
+        return named || SUBSTITUTION.containsMatchIn(substituted)
+    }
+
+    /**
+     * Whether the command at [offset] runs in the background: it ends with `&`, or it is in a subshell or a group of
+     * braces that ends with `&`, such as `( sleep 1; unlock ) &`.
+     */
+    fun background(
+        file: SourceFile,
+        command: ShellCommands.Command
+    ): Boolean {
+        val tokens = file.tokens
+        val first = tokens.indexAt(command.offset)
+        val groups = sequenceOf(first).filter { tokens.partner(it) > it } + tokens.enclosings(first)
+        return command.operator == "&" ||
+            groups.any { open ->
+                val close = tokens.partner(open)
+                tokens[open].text in setOf("(", "{") && tokens.isSymbol(close + 1, "&") &&
+                    !tokens.isSymbol(close + 2, ">")
+            }
+    }
+
+    private val ASSIGNMENT = Regex("""^[A-Za-z_][A-Za-z0-9_]*=.*""")
+}
+
+/**
+ * I5: `sleep` with any duration, also by its path, through `command`, or in a substitution, outside a loop that polls
+ * for a condition and outside the background.
+ */
 class BatsSleep :
     CommandDetector(
         "I5",
@@ -275,7 +362,70 @@ class BatsSleep :
     override fun matches(
         file: SourceFile,
         command: ShellCommands.Command
-    ): Boolean = command.name == "sleep" && command.arguments.isNotEmpty() && !file.loops.polling(command.offset)
+    ): Boolean = Sleeps.sleeps(command) && !Sleeps.background(file, command) && !file.loops.polling(command.offset)
+}
+
+/**
+ * I5 as a candidate: a sleep in the background, such as `( sleep 1; unlock ) &`, which acts on the code under test
+ * after a delay while the test waits for it. The delay decides whether the code sees the event in time.
+ */
+class BatsDelayedAction :
+    CommandDetector(
+        "I5",
+        "A command runs in the background after a fixed delay, so the outcome depends on the time. Trigger the " +
+            "event when the code waits for it."
+    ) {
+    override val severity = Severity.CANDIDATE
+
+    override fun matches(
+        file: SourceFile,
+        command: ShellCommands.Command
+    ): Boolean = Sleeps.sleeps(command) && Sleeps.background(file, command) && !file.loops.polling(command.offset)
+}
+
+/**
+ * T3: a check that compares a value with itself, such as `[ "$output" = "$output" ]` or
+ * `assert_equal "$status" "$status"`, and holds whatever the command did.
+ */
+class BatsSelfComparison :
+    CommandDetector(
+        "T3",
+        "The check compares a value with itself, so it never fails. Compare with the expected value."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        command: ShellCommands.Command
+    ): Boolean {
+        val negated = command.words.firstOrNull() == "!"
+        val arguments = command.arguments
+        val operands =
+            when (command.name) {
+                "[" -> arguments.takeIf { it.lastOrNull() == "]" }?.dropLast(1)?.takeIf { it.size == 3 }
+                "test" -> arguments.takeIf { it.size == 3 }
+                "[[" -> arguments.takeIf { it.lastOrNull() == "]]" }?.dropLast(1)?.takeIf { it.size == 3 && exact(it) }
+                else -> null
+            }
+        val compared =
+            if (command.name == "assert_equal" && arguments.size == 2) {
+                arguments
+            } else {
+                operands?.takeIf { it[1] in HOLDING }?.let { listOf(it[0], it[2]) }
+            }
+        return !negated && compared != null && normalize(compared[0]) == normalize(compared[1])
+    }
+
+    private fun exact(operands: List<String>): Boolean =
+        operands[1] in setOf("-eq", "-le", "-ge") || operands[2].firstOrNull() in setOf('"', '\'')
+
+    private fun normalize(word: String): String =
+        word
+            .removeSurrounding("\"")
+            .removeSurrounding("'")
+            .replace(Regex("""\$\{(\w+)}""")) { "$" + it.groupValues[1] }
+
+    private companion object {
+        private val HOLDING = setOf("=", "==", "-eq", "-le", "-ge")
+    }
 }
 
 /** F6: `BATS_TEST_RETRIES` runs a failed test again, so a flaky test passes. */

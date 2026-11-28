@@ -226,3 +226,12 @@ in the README. Every release is also a Git tag.
 - I5 of XCTest finds `asyncAfter` whose block only fulfills an expectation that the test waits for, which is a fixed
   wait. A block that acts on the code under test after the delay, such as one that frees a lock, is a candidate of I5
   for the review, and `RunLoop.current.run(mode:before:)` stays no finding, because it returns at its first event.
+- I5 of Bats finds `sleep` by its path, such as `/bin/sleep 1`, through `command`, `builtin`, `exec`, `nohup`, or
+  `env`, in a subshell, and in a command substitution, such as `: "$(sleep 1)"`. A sleep in the background, such as
+  `( sleep 0.5; flock --unlock 9 ) &`, acts on the code under test after a delay, so it is a candidate of I5 for the
+  review instead of an error.
+- T3 of Bats finds a check that compares a value with itself, such as `[ "$output" = "$output" ]` or
+  `assert_equal "$status" "$status"`, a run in a test on one line, such as `@test "x" { run tool; }`, and reads a
+  check after a run on the same line. An indented test ends at its own closing brace.
+- T3 of Bats reads each test in one pass instead of copying the rest of the test for each `run`, so its time grows
+  linearly with the length of a test.
