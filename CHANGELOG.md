@@ -201,6 +201,8 @@ in the README. Every release is also a Git tag.
 - An exemption comment takes the comment markers of its language, and `check-comments` finds the language of a script
   without an extension by the interpreters of the adapters, such as `lua` and `osascript`.
 - The pi extension lets a call run without the hook when Git is not on the `PATH`, instead of throwing a `TypeError`.
+- `--targets` and `--list-unmutated` are modes of the PIT adapter (`MutationMode`), so the command line imports no
+  mutation adapter, and the adapter no class of the command line.
 - `check-commit` accepts one sentence of at most 25 words on 2 lines before the bullets of a body (CO10), and
   `[commit] max-summary-words` and `max-summary-lines` set the limits. The bullets stay required.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.

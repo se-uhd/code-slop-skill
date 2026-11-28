@@ -1,39 +1,48 @@
 package de.seuhd.codeslop.cli.mutation.pit
 
-import de.seuhd.codeslop.cli.Options
-import de.seuhd.codeslop.cli.Terminal
-import de.seuhd.codeslop.cli.UsageException
-import de.seuhd.codeslop.cli.check.CheckResult
-import de.seuhd.codeslop.cli.mutation.MutationAdapter
+import de.seuhd.codeslop.cli.mutation.MutationMode
+import de.seuhd.codeslop.cli.mutation.MutationModeException
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The options `--targets` and `--list-unmutated` of `mutation --tool pit`. `--targets` prints the classes of a change
+ * The modes `--targets` and `--list-unmutated` of `mutation --tool pit`. `--targets` prints the classes of a change
  * that PIT mutates ([PitTargets]): a list for `-PpitTargets`, `none`, or `all` with the reason on stderr.
  * `--list-unmutated` prints the classes of the group without a mutant in the report of a full run, one per line.
  */
 object TargetsCommand {
-    /** The options that take a value. */
-    val OPTIONS = setOf("--since", "--base", "--project", "--include", "--exclude", "--ignore", "--unmutated", "--root")
+    private val OPTIONS =
+        setOf("--since", "--base", "--project", "--include", "--exclude", "--ignore", "--unmutated", "--root")
 
-    /** Prints the decision for the change since `--since` from [report], the full run of [adapter], and returns 0. */
-    fun run(
-        terminal: Terminal,
-        adapter: MutationAdapter,
-        options: Options,
-        report: Path
-    ): Int {
-        val since = options.value("--since") ?: throw UsageException("--targets needs --since <commit of the report>")
-        val root = root(terminal, adapter, options)
-        val base = options.value("--base") ?: "HEAD"
-        val selection = PitTargets.forProject(root, options.value("--project").orEmpty(), list(options, "--ignore"))
-        val parsed = if (Files.isRegularFile(report)) runCatching { adapter.parse(report) }.getOrNull() else null
+    /** The modes, which [PitAdapter] adds to `code-slop mutation`. */
+    val modes: List<MutationMode> = listOf(Targets, Unmutated)
+
+    private object Targets : MutationMode {
+        override val flag = "--targets"
+        override val options = OPTIONS
+
+        override fun run(request: MutationMode.Request) = targets(request)
+    }
+
+    private object Unmutated : MutationMode {
+        override val flag = "--list-unmutated"
+        override val options = OPTIONS
+
+        override fun run(request: MutationMode.Request) = listUnmutated(request)
+    }
+
+    private fun targets(request: MutationMode.Request) {
+        val values = request.values
+        val since = values["--since"] ?: throw MutationModeException("--targets needs --since <commit of the report>")
+        val root = root(request)
+        val base = values["--base"] ?: "HEAD"
+        val selection = PitTargets.forProject(root, values["--project"].orEmpty(), list(values, "--ignore"))
+        val report = request.report
+        val parsed = if (Files.isRegularFile(report)) runCatching { PitAdapter().parse(report) }.getOrNull() else null
         val unmutated =
-            options
-                .value("--unmutated")
-                ?.let { terminal.workingDir.resolve(it) }
+            values["--unmutated"]
+                ?.let { request.workingDir.resolve(it) }
                 ?.takeIf { Files.isRegularFile(it) }
                 ?.let { file ->
                     Files
@@ -47,56 +56,41 @@ object TargetsCommand {
             if (changes != null && !PitTargets.descends(root, since, base)) {
                 PitTargets.Decision.All("the commit of the full run is no ancestor of $base")
             } else {
-                selection.decide(parsed, changes, list(options, "--include"), list(options, "--exclude"), unmutated)
+                selection.decide(parsed, changes, list(values, "--include"), list(values, "--exclude"), unmutated)
             }
         when (decision) {
             is PitTargets.Decision.All -> {
-                terminal.err.println("code-slop: PIT runs over every class of the group, because ${decision.reason}.")
-                terminal.out.println("all")
+                request.err.println("code-slop: PIT runs over every class of the group, because ${decision.reason}.")
+                request.out.println("all")
             }
 
             is PitTargets.Decision.Classes -> {
-                terminal.out.println(decision.classes.joinToString(",").ifEmpty { "none" })
+                request.out.println(decision.classes.joinToString(",").ifEmpty { "none" })
             }
         }
-        return CheckResult.EXIT_CLEAN
     }
 
-    /** Prints the classes of the group without a mutant in [report], the report of a full run, and returns 0. */
-    fun listUnmutated(
-        terminal: Terminal,
-        adapter: MutationAdapter,
-        options: Options,
-        report: Path
-    ): Int {
-        val root = root(terminal, adapter, options)
+    private fun listUnmutated(request: MutationMode.Request) {
+        val root = root(request)
         val parsed =
-            runCatching { adapter.parse(report) }.getOrElse {
-                throw UsageException("$report is no report of ${adapter.tool} that can be read: $it", it)
+            runCatching { PitAdapter().parse(request.report) }.getOrElse {
+                throw MutationModeException("${request.report} is no report of pit that can be read: $it", it)
             }
         PitTargets
-            .forProject(root, options.value("--project").orEmpty())
-            .unmutated(parsed, list(options, "--include"), list(options, "--exclude"))
-            .forEach(terminal.out::println)
-        return CheckResult.EXIT_CLEAN
+            .forProject(root, request.values["--project"].orEmpty())
+            .unmutated(parsed, list(request.values, "--include"), list(request.values, "--exclude"))
+            .forEach(request.out::println)
     }
 
-    private fun root(
-        terminal: Terminal,
-        adapter: MutationAdapter,
-        options: Options
-    ): Path {
-        val root = options.value("--root")?.let { terminal.workingDir.resolve(it) } ?: Git.toplevel(terminal.workingDir)
-        if (adapter !is PitAdapter) throw UsageException("--targets and --list-unmutated read only reports of PIT")
-        return root ?: throw UsageException("--targets and --list-unmutated run in a Git repository, or with --root")
-    }
+    private fun root(request: MutationMode.Request): Path =
+        request.values["--root"]?.let { request.workingDir.resolve(it) } ?: Git.toplevel(request.workingDir)
+            ?: throw MutationModeException("--targets and --list-unmutated run in a Git repository, or with --root")
 
     private fun list(
-        options: Options,
+        values: Map<String, String>,
         name: String
     ): List<String> =
-        options
-            .value(name)
+        values[name]
             ?.split(',')
             ?.filter { it.isNotBlank() }
             .orEmpty()

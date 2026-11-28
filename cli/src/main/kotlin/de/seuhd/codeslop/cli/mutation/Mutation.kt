@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.mutation
 
+import java.io.PrintStream
 import java.nio.file.Path
 import java.util.ServiceLoader
 
@@ -59,7 +60,40 @@ interface MutationAdapter {
     val names: List<String> get() = listOf(tool)
 
     fun parse(report: Path): MutationReport
+
+    /** The modes of `code-slop mutation` that the tool adds besides the summary, such as `--targets` of PIT. */
+    val modes: List<MutationMode> get() = emptyList()
 }
+
+/**
+ * A mode of `code-slop mutation --tool <tool>` that an adapter adds besides the summary, such as the choice of the
+ * classes of a change. The command line runs a mode through this interface, so that it imports no adapter.
+ */
+interface MutationMode {
+    /** The flag that selects the mode, such as `--targets`. */
+    val flag: String
+
+    /** The options of the mode that take a value, such as `--since`. */
+    val options: Set<String>
+
+    /** Runs the mode for [request], which ends with exit code 0. A wrong use throws [MutationModeException]. */
+    fun run(request: Request)
+
+    /** The [report] of a run, the [values] of the [options], and the working directory and streams of the command. */
+    data class Request(
+        val report: Path,
+        val values: Map<String, String>,
+        val workingDir: Path,
+        val out: PrintStream,
+        val err: PrintStream
+    )
+}
+
+/** A wrong use of a [MutationMode], which the command line reports as a wrong use of its options. */
+class MutationModeException(
+    message: String,
+    cause: Throwable? = null
+) : IllegalArgumentException(message, cause)
 
 /** The registry of the mutation adapters. */
 object MutationAdapters {
