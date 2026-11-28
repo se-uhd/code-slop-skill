@@ -207,6 +207,17 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
+    fun `finds a focused test after an import on the same line`() {
+        val text =
+            """
+            import { test } from "node:test"; test.only("first", () => {});
+            import { only } from "./describe.js"; only.skip("x");
+            """.trimIndent()
+
+        assertThat(lines(NodeTestFocusedTest(), text)).containsExactly(1)
+    }
+
+    @Test
     fun `finds an assertion of node test that cannot fail`() {
         val text =
             """

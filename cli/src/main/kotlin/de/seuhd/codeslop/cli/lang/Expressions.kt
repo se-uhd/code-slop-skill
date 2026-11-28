@@ -105,8 +105,23 @@ object Expressions {
             val token = tokens[index]
             token.isSymbol("++") || token.isSymbol("--") || token.isSymbol("=") ||
                 (
-                    token.isSymbol("(") &&
+                    token.isSymbol("(") && called(tokens, index, range) &&
                         !(tokens.getOrNull(index - 1)?.text in PURE_CALLS && tokens.isSymbol(index + 1, ")"))
                 )
         }
+
+    /**
+     * Whether the parenthesis at [open] calls what comes before it in [range], such as `f(x)`, `a[0](x)`, or `f?.(x)`,
+     * rather than group an expression after an operator, such as `(x + 1) * 2`.
+     */
+    private fun called(
+        tokens: Tokens,
+        open: Int,
+        range: IntRange
+    ): Boolean {
+        val before = tokens.getOrNull(open - 1)?.takeIf { open > range.first } ?: return false
+        return before.kind == Token.Kind.WORD || before.text in CALLED_AFTER
+    }
+
+    private val CALLED_AFTER = setOf(")", "]", ">", "?.", "!!")
 }

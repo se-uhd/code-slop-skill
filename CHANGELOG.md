@@ -162,3 +162,5 @@ in the README. Every release is also a Git tag.
   and only in the statement of the assertion, as the other N3 detectors of TypeScript do.
 - T1b of Go knows a variable of a `var (...)` block also after a call on an earlier line of the block, which hid the
   block before.
+- A self-comparison of T3 with grouping parentheses, such as `(x + 1) * 2` on both sides, is trivial, and a pattern
+  detector finds code after an import on the same line, such as `import ...; test.only(...)`.
