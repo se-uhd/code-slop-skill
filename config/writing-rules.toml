@@ -2,13 +2,15 @@
 # writes plugins/code-slop/rules/ai-slop/ from the files of the pinned commit, which Gradle downloads and verifies with
 # the checksums of gradle/verification-metadata.xml, and `gradle check` fails when the copy no longer matches the
 # selected rules of that commit. To update, change version and commit, run
-# `gradle --write-verification-metadata sha256 syncWritingRules`, and review the diff of the copy. docs/design.md
-# describes the sync. Each selected rule has the reason for its selection, which the copy shows.
+# `gradle --write-verification-metadata sha256 syncWritingRules`, keep only its changes to the components of
+# `se-uhd.ai-slop-skill` in the metadata, because it also rewrites the entries of other dependencies, and review the
+# diff of the copy. docs/design.md describes the sync. Each selected rule has the reason for its selection, which the
+# copy shows.
 
 [source]
 repository = "se-uhd/ai-slop-skill"
-version = "2026-11_rev10"
-commit = "561e452560acc4f07586074d6d18032061067d82"
+version = "2026-11_rev11"
+commit = "2f90fa88f209f71ee58fd582a20bfabd13b3ad20"
 target = "plugins/code-slop/rules/ai-slop"
 
 # The format of GLOSSARY.md, which the glossary skill and `code-slop glossary` follow.
