@@ -44,6 +44,10 @@ class CatalogDocs(
                 if (members.isEmpty()) continue
                 appendLine()
                 appendLine("## ${group.string("id")}: ${group.string("title")}")
+                group.string("evidence")?.let {
+                    appendLine()
+                    appendLine(wrap("Evidence of a finding: $it"))
+                }
                 members.forEach { append(rule(it)) }
             }
             val ungrouped = rules.filter { rule -> groups.none { rule.id.startsWith(it.string("id").orEmpty()) } }

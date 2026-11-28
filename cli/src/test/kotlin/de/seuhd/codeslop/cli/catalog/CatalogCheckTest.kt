@@ -129,7 +129,7 @@ class CatalogCheckTest {
     fun `reports a general rule that names a language or a tool in any field`() {
         write(
             "rules/tests.toml",
-            "[[group]]\nid = \"N\"\ntitle = \"Tests of Kotest\"\n" +
+            "[[group]]\nid = \"N\"\ntitle = \"Tests of Kotest\"\nevidence = \"A run of Cypress\"\n" +
                 rule(
                     "N1",
                     "judgment",
@@ -141,6 +141,7 @@ class CatalogCheckTest {
 
         assertThat(violations()).containsExactlyInAnyOrder(
             "rules/tests.toml: the group N names Kotest",
+            "rules/tests.toml: the evidence of the group N names Cypress",
             "rules/tests.toml: N1: the principle names Kotlin",
             "rules/tests.toml: N1: the exemption names Go",
             "rules/comments.toml: CM1: the fix names Jupiter"
