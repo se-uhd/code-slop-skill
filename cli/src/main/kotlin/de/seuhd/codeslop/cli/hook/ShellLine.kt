@@ -462,7 +462,7 @@ internal class ShellWords(
             }
 
             cursor.skip("$((") -> {
-                cursor.pos = closing("((", "))")
+                cursor.pos = closing("(", ")", start = 2)
                 ShellLine.MARK
             }
 
@@ -496,9 +496,10 @@ internal class ShellWords(
 
     private fun closing(
         open: String,
-        close: String
+        close: String,
+        start: Int = 1
     ): Int {
-        var depth = 1
+        var depth = start
         var at = cursor.pos
         while (at < text.length && depth > 0) {
             when {
