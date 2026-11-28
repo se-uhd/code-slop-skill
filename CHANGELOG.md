@@ -207,3 +207,16 @@ in the README. Every release is also a Git tag.
 - I5 finds a sleep in a loop that runs once in every language: a `do` or `repeat` loop with the condition `false`, and
   a body that ends each pass with a `break` or `return` that no condition guards, such as `for { time.Sleep(d); break }`
   in Go or `while true; do sleep 1; break; done` in Bats.
+- The testify detectors of Go find an assertion of the object of `assert.New(t)` or `require.New(t)` and of a suite,
+  also through `Require()` or `Assert()`, and T3 compares its first two arguments there. T3 also finds `Nil` of `nil`,
+  `NotNil` of a literal, and a value compared with itself in `ElementsMatch`, `GreaterOrEqual`, `LessOrEqual`,
+  `Subset`, and `InDelta`.
+- I5 of Go finds a receive from the channel of `time.NewTimer` or `time.NewTicker` and from `time.Tick`, a `select`
+  whose one case receives from `time.After`, `Sleep` after a dot import of `time`, and `time.Sleep` as a function
+  value.
+- T3 of Go finds a condition that never holds after an init statement, such as `if v := f(); v != v`, and the
+  negation of `reflect.DeepEqual`, `errors.Is`, or another comparing function of a value with itself.
+- T3c of Go finds an error check that logs and returns, such as `if err != nil { t.Log(err); return }`, and counts a
+  print to `os.Stderr` or `os.Stdout` as a log, and it leaves out `TestMain`, which has no test to fail.
+- T1b of Go matches a field whose name ends with timeout, wait, delay, or interval in any case, such as `c.timeout`
+  or `c.retryDelay`, with a unit such as `Ms` after it.

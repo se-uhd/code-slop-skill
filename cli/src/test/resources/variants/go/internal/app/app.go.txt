@@ -1,12 +1,19 @@
 package app
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var ErrNotFound = errors.New("the user was not found in the directory")
 
 type Client struct {
-	Timeout     int
-	pollTimeout int
+	Timeout      int
+	pollTimeout  int
+	timeout      time.Duration
+	retryDelay   time.Duration
+	pollInterval time.Duration
+	waiters      []chan struct{}
 }
 
 func Find(name string) error { return ErrNotFound }

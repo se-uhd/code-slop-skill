@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.tests.detectors.go
 
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
+import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
@@ -11,6 +12,7 @@ import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
@@ -29,6 +31,8 @@ internal object GoFunctions {
     )
 
     private val LOGS = setOf("Log", "Logf", "Print", "Printf", "Println", "println", "print")
+    private val PRINTS = setOf("Fprint", "Fprintf", "Fprintln")
+    private val STREAMS = setOf("os . Stderr", "os . Stdout")
 
     private const val TYPE_WORDS = 2
     private const val TYPE_SPACES = 3
@@ -76,24 +80,87 @@ internal object GoFunctions {
                 file.tokens[it.first].text
             }
 
+    /** Whether the statements of [body] only log, with a bare `return` among them where [returns] allows it. */
     fun logsOnly(
         file: SourceFile,
-        body: IntRange
+        body: IntRange,
+        returns: Boolean = false
     ): Boolean {
         val tokens = file.tokens
         val statements =
             generateSequence(body.first) { index -> (Chain.at(tokens, index)?.end ?: index) + 1 }
                 .takeWhile { it <= body.last }
                 .filterNot { tokens.isSymbol(it, ";") }
-                .map { Chain.at(tokens, it) }
                 .toList()
-        return statements.isNotEmpty() && statements.all { it != null && logs(it) }
+        val bare = statements.filter { returns && bareReturn(tokens, it, body.last) }.toSet()
+        val chains = statements.filter { it !in bare }.map { Chain.at(tokens, it) }
+        return chains.isNotEmpty() && chains.all { it != null && logs(it) }
     }
 
-    private fun logs(chain: Chain): Boolean =
-        chain.links.last().let { it.name in LOGS && it.called } && chain.links.size <= 2
+    private fun bareReturn(
+        tokens: Tokens,
+        index: Int,
+        last: Int
+    ): Boolean =
+        tokens.isWord(index, "return") &&
+            (index == last || tokens.line(index + 1) != tokens.line(index) || tokens.isSymbol(index + 1, ";"))
 
-    fun logs(call: Call): Boolean = call.simpleName in LOGS && call.chain.links.size <= 2
+    private fun logs(chain: Chain): Boolean {
+        val last = chain.links.last()
+        val printed =
+            last.name in PRINTS && chain.arguments(last).firstOrNull()?.let { chain.tokens.render(it) } in STREAMS
+        return last.called && (last.name in LOGS || printed) && chain.links.size <= 2
+    }
+
+    fun logs(call: Call): Boolean = call.position == call.chain.links.size - 1 && logs(call.chain)
+
+    /** The opening brace of the body of the `if` or `else if` at [start], past a composite literal in its head. */
+    fun ifBody(
+        tokens: Tokens,
+        start: Int
+    ): Int? = tokens.forward(start + 1).firstOrNull { opensBody(tokens, it) }
+
+    private fun opensBody(
+        tokens: Tokens,
+        open: Int
+    ): Boolean {
+        val next = tokens.group(open).last + 1
+        return tokens.isSymbol(open, "{") &&
+            (
+                next == tokens.size || tokens.line(next) != tokens.line(next - 1) || tokens.isWord(next, "else") ||
+                    tokens.isSymbol(next, "}") || tokens.isSymbol(next, ")")
+            )
+    }
+
+    /** The condition of the `if` at [start] with the body at [open], without an init statement before `;`. */
+    fun condition(
+        tokens: Tokens,
+        start: Int,
+        open: Int
+    ): IntRange {
+        val semicolon = tokens.forward(start + 1).takeWhile { it < open }.lastOrNull { tokens.isSymbol(it, ";") }
+        return ((semicolon ?: start) + 1) until open
+    }
+
+    /** Whether [file] imports the package [path] with a dot, so that its names stand alone, as `Sleep` of `time`. */
+    fun dotImported(
+        file: SourceFile,
+        path: String
+    ): Boolean {
+        val tokens = file.tokens
+        return file.imports.statements.any { tokens.isSymbol(it, ".") && tokens.getOrNull(it + 1)?.text == path }
+    }
+
+    /** The name of the function of the package `time` that [call] calls, such as `Sleep`, also after a dot import. */
+    fun time(
+        file: SourceFile,
+        call: Call
+    ): String? =
+        when {
+            call.position == 1 && call.name.startsWith("time.") -> call.simpleName
+            call.position == 0 && dotImported(file, "time") -> call.simpleName
+            else -> null
+        }
 }
 
 /** N2: go test does not run a function whose name or signature does not match. */
@@ -170,10 +237,13 @@ class GoLogInsteadOfFailure : Detector {
 
     private fun logOnlyIfs(file: SourceFile): List<Finding> {
         val tokens = file.tokens
+        val main = GoFunctions.functions(file).filter { it.name == "TestMain" }.map { it.body }
         return tokens.indices
-            .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") }
+            .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") && main.none { body -> it in body } }
             .filter { start ->
-                branches(file, start).all { it != null && GoFunctions.logsOnly(file, it) }
+                val branches = branches(file, start)
+                val returns = branches.size == 1 && errorCheck(file, start)
+                branches.all { it != null && GoFunctions.logsOnly(file, it, returns) }
             }.map {
                 Finding(
                     tokens.line(it),
@@ -190,28 +260,35 @@ class GoLogInsteadOfFailure : Detector {
         val bodies = mutableListOf<IntRange?>()
         var index: Int? = start
         while (index != null) {
-            val body = tokens.forward(index + 1).firstOrNull { opensBody(tokens, it) }?.let { tokens.pair(it) }
+            val body = GoFunctions.ifBody(tokens, index)?.let { tokens.pair(it) }
             bodies += body?.let { tokens.inside(it.first) }
             index = body?.last?.plus(1)?.takeIf { tokens.isWord(it, "else") }
         }
         return bodies
     }
 
-    private fun opensBody(
-        tokens: Tokens,
-        open: Int
+    /** Whether the `if` at [start] checks an error against nil, such as `err != nil`, where a bare return passes. */
+    private fun errorCheck(
+        file: SourceFile,
+        start: Int
     ): Boolean {
-        val next = tokens.group(open).last + 1
-        return tokens.isSymbol(open, "{") &&
-            (
-                next == tokens.size || tokens.line(next) != tokens.line(next - 1) || tokens.isWord(next, "else") ||
-                    tokens.isSymbol(next, "}") || tokens.isSymbol(next, ")")
-            )
+        val tokens = file.tokens
+        val open = GoFunctions.ifBody(tokens, start) ?: return false
+        val condition = GoFunctions.condition(tokens, start, open).toList()
+        val name =
+            condition
+                .dropLast(2)
+                .lastOrNull()
+                ?.let { tokens.word(it) }
+                .orEmpty()
+        val operand = condition.dropLast(2).all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
+        return condition.size >= 3 && operand && tokens.isSymbol(condition[condition.size - 2], "!=") &&
+            tokens.isWord(condition.last(), "nil") && ERROR.matches(name)
     }
 
     private fun logOnlyTests(file: SourceFile): List<Finding> {
         val tokens = file.tokens
-        return GoFunctions.tests(file).mapNotNull { function ->
+        return GoFunctions.tests(file).filter { it.name != "TestMain" }.mapNotNull { function ->
             val name = GoFunctions.parameterName(file, function) ?: "t"
             val calls = file.calls.filter { it.link.index in function.body }
             val logs = calls.any { GoFunctions.logs(it) }
@@ -246,42 +323,84 @@ class GoLogInsteadOfFailure : Detector {
     private companion object {
         private val FAILURES =
             setOf("Error", "Errorf", "Fatal", "Fatalf", "Fail", "FailNow", "Skip", "Skipf", "SkipNow")
+        private val ERROR = Regex("""^(?:err\w*|\w*Err(?:or)?)$""")
         const val TESTIFY = "github.com/stretchr/testify/"
     }
 }
 
 /**
- * I5: a fixed sleep or a bare `<-time.After(...)` outside a polling loop, in a file that plain `go test` builds.
+ * I5: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`, also as a
+ * function value or after a dot import. It is also a bare receive from `time.After`, `time.Tick`, or the channel of a
+ * new timer, alone or as the one case of a `select`.
  */
-class GoSleep :
-    CallDetector(
-        "I5",
-        PROFILE,
-        "A fixed sleep makes the test slow and flaky. Wait for the event, or poll with a deadline."
-    ) {
+class GoSleep : Detector {
+    override val rule = "I5"
+    override val profile = PROFILE
+
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> = if (GoBuild.excluded(file)) emptyList() else super.detect(file, context)
-
-    override fun matches(
-        file: SourceFile,
-        call: Call
-    ): Boolean {
+    ): List<Finding> {
+        if (GoBuild.excluded(file)) return emptyList()
         val tokens = file.tokens
-        val start = call.chain.start
-        val receive = tokens.isSymbol(start - 1, "<-") && !tokens.isWord(start - 2, "case")
-        val sleeps = call.name == "time.Sleep" || (call.name == "time.After" && receive)
-        return sleeps && !file.loops.polling(tokens[call.link.index].start)
+        val sleepers = sleepers(tokens)
+        return file.calls
+            .filter { call ->
+                val name = GoFunctions.time(file, call)
+                val channel =
+                    call.chain.links
+                        .getOrNull(call.position + 1)
+                        ?.name == "C"
+                val receives =
+                    (name in setOf("After", "Tick") && call.rest.isEmpty()) ||
+                        (name in setOf("NewTimer", "NewTicker") && channel)
+                val value = call.position == 0 && call.simpleName in sleepers
+                (name == "Sleep" || value || (receives && received(tokens, call.chain.start))) &&
+                    !file.loops.polling(tokens[call.link.index].start)
+            }.map {
+                Finding(
+                    it.line,
+                    "A fixed sleep makes the test slow and flaky. Wait for the event, or poll with a deadline."
+                )
+            }.distinct()
     }
+
+    private fun received(
+        tokens: Tokens,
+        start: Int
+    ): Boolean {
+        if (!tokens.isSymbol(start - 1, "<-")) return false
+        if (!tokens.isWord(start - 2, "case")) return true
+        val body = tokens.enclosing(start - 2)?.takeIf { tokens.isSymbol(it, "{") && tokens.isWord(it - 1, "select") }
+        return body != null &&
+            tokens
+                .forward(
+                    body + 1
+                ).takeWhile { it < tokens.partner(body) }
+                .count { tokens.isWord(it, "case", "default") } ==
+            1
+    }
+
+    /** The names that hold `time.Sleep` as a value, such as `sleep` of `sleep := time.Sleep`. */
+    private fun sleepers(tokens: Tokens): Set<String> =
+        tokens.indices
+            .filter { tokens.isSymbol(it, ":=") || tokens.isSymbol(it, "=") }
+            .filter { tokens.isWord(it + 1, "time") && tokens.isSymbol(it + 2, ".") && tokens.isWord(it + 3, "Sleep") }
+            .filter { !tokens.isSymbol(it + 4, "(") }
+            .mapNotNull { tokens.word(it - 1) }
+            .toSet()
 }
 
-/** T1b: the test sets a timing value of the code under test, but not a variable of its own. */
+/**
+ * T1b: the test sets a timing value of the code under test, but not a variable of its own. A timing value is an
+ * unexported field whose name ends with timeout, wait, delay, or interval in any case.
+ */
 class GoTimingField :
     PatternDetector(
         "T1b",
         PROFILE,
-        """^[ \t]*(?:[\w.]*\.http\.Timeout|(?:\w+\.)*[a-z]\w*(?:Timeout|Wait)\w*)[ \t]*=[^=]""",
+        """^[ \t]*(?:[\w.]*\.http\.Timeout|(?:\w+\.)*(?=[a-z])\w*?(?i:timeout|wait|delay|interval)""" +
+            """(?:Ms|MS|Millis|Sec|Secs|Seconds|Duration|Nanos|Ns)?)[ \t]*=[^=]""",
         "The test sets a timing value of the code under test, so deleting it from the production code goes " +
             "unnoticed. Test the default, or inject a clock."
     ) {
@@ -321,14 +440,52 @@ class GoSentinelText :
         "The test compares a sentinel error by its text, so wrapping with %v instead of %w passes. Use errors.Is."
     )
 
-/** T3: a comparison of a value with itself. */
-class GoTrivialComparison :
-    PatternDetector(
-        "T3",
-        PROFILE,
-        """\bif\s+([\w.]+)\s*!=\s*\1\s*\{""",
-        "The condition compares a value with itself, so the check never fails."
-    )
+/**
+ * T3: an `if` whose condition never holds, because it compares a value with itself: `x != x`, also after an init
+ * statement, or the negation of `reflect.DeepEqual(x, x)` and of the other functions that compare two values.
+ */
+class GoTrivialComparison : Detector {
+    override val rule = "T3"
+    override val profile = PROFILE
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Finding> {
+        val tokens = file.tokens
+        val calls = file.calls.groupBy { it.chain.start }
+        return tokens.indices
+            .filter { tokens.isWord(it, "if") }
+            .filter { start ->
+                val open = GoFunctions.ifBody(tokens, start)
+                open != null && never(tokens, calls, GoFunctions.condition(tokens, start, open))
+            }.map { Finding(tokens.line(it), "The condition compares a value with itself, so the check never fails.") }
+    }
+
+    private fun never(
+        tokens: Tokens,
+        calls: Map<Int, List<Call>>,
+        condition: IntRange
+    ): Boolean {
+        if (condition.isEmpty()) return false
+        val unequal =
+            tokens.forward(condition.first).takeWhile { it <= condition.last }.filter { tokens.isSymbol(it, "!=") }
+        val compared = unequal.singleOrNull()
+        val negated = tokens.isSymbol(condition.first, "!")
+        val call = if (negated) calls[condition.first + 1]?.firstOrNull() else null
+        val arguments = call?.takeIf { it.chain.end == condition.last && it.name in EQUALITY }?.arguments.orEmpty()
+        return (
+            compared != null &&
+                Expressions.same(tokens, condition.first until compared, (compared + 1)..condition.last)
+        ) ||
+            (arguments.size == 2 && Expressions.same(tokens, arguments[0], arguments[1]))
+    }
+
+    private companion object {
+        private val EQUALITY =
+            setOf("reflect.DeepEqual", "errors.Is", "bytes.Equal", "slices.Equal", "maps.Equal", "cmp.Equal")
+    }
+}
 
 /** F2: the wall clock. */
 class GoClock :
