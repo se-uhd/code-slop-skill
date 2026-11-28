@@ -1,0 +1,9 @@
+import { describe, expect, test } from "vitest";
+import { total } from "../src/app";
+
+describe("retried", { retry: process.env.CI ? 3 : 0 }, () => { // variant V14 F6
+  test("x", () => { expect(total(1, 2)).toBe(3); });
+});
+describe("not retried", { retry: 0 }, () => {
+  test("y", () => { expect(total(1, 2)).toBe(3); });
+});

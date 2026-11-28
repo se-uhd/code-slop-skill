@@ -269,7 +269,8 @@ The scanner skips the files that Git ignores and the generated files that a lang
 relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**` for Swift, and
 `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript. A directory named `build` or `vendor` deeper in the
 tree, such as a Go package, holds sources and is scanned. Outside a Git working tree, or without Git, the scanner walks
-the files on disk without the generated ones and says so, and a root that does not exist is a failure.
+the files on disk without the generated ones and says so, and a root that does not exist is a failure. A rule gives at
+most one finding per line, also where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason

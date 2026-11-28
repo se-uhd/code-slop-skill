@@ -241,6 +241,14 @@ class ScannerTest {
     }
 
     @Test
+    fun `reports a rule once per line where the detectors of two profiles find it`() {
+        val text = "import { test } from \"node:test\"; test.only(\"first\", () => {});\n"
+        repository.write("package.json", "{ \"devDependencies\": { \"vitest\": \"3.2.4\" } }\n")
+
+        assertThat(scanFile("a.test.ts", text)).containsExactly("N6" to 1)
+    }
+
+    @Test
     fun `accepts a test function with an expression body that declares Unit`() {
         val text =
             "import org.junit.jupiter.api.Test\n\nclass ATest {\n    @Test\n    fun a(): Unit = check(1 < 2)\n\n" +

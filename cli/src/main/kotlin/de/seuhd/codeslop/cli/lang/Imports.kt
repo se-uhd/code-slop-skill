@@ -9,6 +9,7 @@ class Imports(
     tokens: Tokens
 ) {
     private val bindings = mutableMapOf<String, String>()
+    private val namespaces = mutableSetOf<String>()
 
     /** The indexes of the tokens that belong to import statements. */
     val statements = mutableSetOf<Int>()
@@ -30,6 +31,9 @@ class Imports(
 
     /** Whether a name with the first segment [name] is bound by an import. */
     fun binds(name: String): Boolean = name in bindings
+
+    /** Whether [name] is a TypeScript namespace import, such as `vt` of `import * as vt from "vitest"`. */
+    fun namespace(name: String): Boolean = name in namespaces
 
     private fun kotlin(tokens: Tokens) {
         tokens.indices
@@ -99,6 +103,7 @@ class Imports(
             when {
                 token.isSymbol("*") && tokens.isWord(index + 1, "as") -> {
                     bindings[tokens[index + 2].text] = module
+                    namespaces += tokens[index + 2].text
                     index += 2
                 }
 

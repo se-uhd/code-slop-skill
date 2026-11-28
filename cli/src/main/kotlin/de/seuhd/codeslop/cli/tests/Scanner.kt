@@ -139,7 +139,10 @@ class Scanner(
                         ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message)
                     }
                 }.filter { !allowances.covers(it.rule, it.line) }
-        return (invalid + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+        // ADR-005 one finding per rule and line, also where the detectors of two profiles of the file report it
+        return (invalid + findings)
+            .distinctBy { Triple(it.line, it.rule, it.severity) }
+            .sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(

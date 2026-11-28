@@ -110,10 +110,6 @@ object Expressions {
                 )
         }
 
-    /**
-     * Whether the parenthesis at [open] calls what comes before it in [range], such as `f(x)`, `a[0](x)`, or `f?.(x)`,
-     * rather than group an expression after an operator, such as `(x + 1) * 2`.
-     */
     private fun called(
         tokens: Tokens,
         open: Int,

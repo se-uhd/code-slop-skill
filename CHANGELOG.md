@@ -166,3 +166,15 @@ in the README. Every release is also a Git tag.
   detector finds code after an import on the same line, such as `import ...; test.only(...)`.
 - N3 of TypeScript takes time linear in the length of a test: The tokens hold the innermost open bracket of each token
   from one pass, so a Playwright test of 50,000 lines no longer walks back over every statement for each `await`.
+- The TypeScript detectors resolve a test or an assertion through a namespace import, such as `vt.it.only`, a member
+  in brackets, such as `test["only"]`, an optional call, such as `page.waitForTimeout?.(1000)`, and a call whose
+  parenthesis starts the next line. N5 finds a skip of the context of a test without a reason, such as `ctx.skip()`
+  of Vitest, `testInfo.skip()` of Playwright, and `t.skip()` of `node:test`.
+- N3 of TypeScript finds an assertion in the callback of a `map` whose array nobody uses, an unawaited `test.step` of
+  Playwright, and an async function that runs at once and that nobody awaits. N9 finds `.rejects.toBeInstanceOf(Error)`
+  and a regular expression of `.*` in `toThrow`, T3 a comparison of constants, such as `expect(1 + 1).toBe(2)`, and
+  `toMatchObject` with the value itself, and F6 a `retry` of Vitest in one branch and a count from a `const` of the file.
+- The detectors of `node:assert` find an assertion imported by name, such as `strictEqual`, through a namespace import,
+  and through `assert.strict`. N9 finds `assert.throws(fn, Error)`, and N6 and N5 know `suite`.
+- A rule gives at most one finding per line, also where the detectors of two profiles of a file find it, such as Vitest
+  and `node:test` in a repository that declares Vitest.

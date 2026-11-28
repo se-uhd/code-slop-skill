@@ -3,7 +3,9 @@ package de.seuhd.codeslop.cli.lang
 /**
  * A chain of names, calls, and member accesses that starts at a name, such as `assertThat(x).describedAs("y")` or
  * `it.only.each([1])("t", f)`. Each [Link] is one name with its calls in parentheses and its trailing lambda in
- * braces. A line break before `.` continues the chain, and a line break before a bracket ends it.
+ * braces. A line break before `.` continues the chain, and a line break before a bracket ends it, except before a
+ * parenthesis in TypeScript, which has no statement end there. In TypeScript, a member in brackets with a string, such
+ * as `test["only"]`, is a link of its own, and `f?.(x)` calls `f`.
  */
 class Chain(
     val tokens: Tokens,
@@ -44,19 +46,20 @@ class Chain(
             start: Int
         ): Chain? {
             if (tokens.getOrNull(start)?.kind != Token.Kind.WORD) return null
-            val lambdas = tokens.file.language.id in TRAILING_LAMBDAS
+            val syntax = ChainSyntax(tokens.file.language.id)
             val links = mutableListOf<Link>()
             var index = start
-            while (true) {
-                val link = link(tokens, index, lambdas)
+            var member: Int? = null
+            do {
+                val link = link(tokens, index, syntax, member)
                 links += link
-                index = next(tokens, link)
-                while ((tokens.isSymbol(index, "!!") || tokens.isSymbol(index, "!")) && sameLine(tokens, index)) index++
-                if (tokens.isSymbol(index, "[") && sameLine(tokens, index)) index = tokens.partner(index) + 1
-                val dot = tokens.isSymbol(index, ".") || tokens.isSymbol(index, "?.")
-                if (index <= 0 || !dot || tokens.getOrNull(index + 1)?.kind != Token.Kind.WORD) break
-                index++
-            }
+                index = postfix(tokens, maxOf(next(tokens, link), member?.plus(2) ?: 0))
+                val bracket = tokens.isSymbol(index, "[") && sameLine(tokens, index)
+                member = if (bracket && syntax.script) named(tokens, index) else null
+                if (bracket && member == null) index = tokens.partner(index) + 1
+                val dot = member == null && dot(tokens, index)
+                if (dot) index++
+            } while (member != null || dot)
             return Chain(tokens, links, maxOf(index - 1, start))
         }
 
@@ -69,22 +72,21 @@ class Chain(
         private fun link(
             tokens: Tokens,
             nameIndex: Int,
-            lambdas: Boolean
+            syntax: ChainSyntax,
+            member: Int?
         ): Link {
-            var index = nameIndex + 1
-            val typeArguments = typeArguments(tokens, index)
+            var index = if (member == null) nameIndex + 1 else member + 2
+            val typeArguments = if (member == null) typeArguments(tokens, index) else null
             if (typeArguments != null) index = typeArguments.last + 2
             val calls = mutableListOf<Int>()
             var lambda: Int? = null
-            while (sameLine(tokens, index) && tokens.partner(index) > index) {
-                when {
-                    tokens.isSymbol(index, "(") -> calls += index
-                    tokens.isSymbol(index, "{") && lambdas && lambda == null -> lambda = index
-                    else -> break
-                }
-                index = tokens.partner(index) + 1
+            var open = opening(tokens, index, syntax, lambda == null)
+            while (open != null) {
+                if (tokens.isSymbol(open, "(")) calls += open else lambda = open
+                open = opening(tokens, tokens.partner(open) + 1, syntax, lambda == null)
             }
-            return Link(tokens[nameIndex].text, nameIndex, typeArguments, calls, lambda)
+            val name = member ?: nameIndex
+            return Link(tokens[name].text, name, typeArguments, calls, lambda)
         }
 
         private fun next(
@@ -127,15 +129,65 @@ class Chain(
         private fun typeToken(token: Token): Boolean =
             token.kind == Token.Kind.WORD || (token.kind == Token.Kind.SYMBOL && token.text in TYPE_SYMBOLS)
 
-        private fun sameLine(
-            tokens: Tokens,
-            index: Int
-        ): Boolean = index in 1 until tokens.size && tokens.line(index) == tokens.line(index - 1)
-
-        private val TRAILING_LAMBDAS = setOf("kotlin", "swift")
         private val TYPE_SYMBOLS = setOf(".", ",", "?", "*", ":", "<", ">")
     }
 }
+
+private class ChainSyntax(
+    language: String
+) {
+    val script = language == SCRIPT
+    val lambdas = language in TRAILING_LAMBDAS
+}
+
+private fun postfix(
+    tokens: Tokens,
+    from: Int
+): Int {
+    var index = from
+    while ((tokens.isSymbol(index, "!!") || tokens.isSymbol(index, "!")) && sameLine(tokens, index)) index++
+    return index
+}
+
+private fun dot(
+    tokens: Tokens,
+    index: Int
+): Boolean {
+    val dot = tokens.isSymbol(index, ".") || tokens.isSymbol(index, "?.")
+    return index > 0 && dot && tokens.getOrNull(index + 1)?.kind == Token.Kind.WORD
+}
+
+private fun named(
+    tokens: Tokens,
+    open: Int
+): Int? {
+    val string = tokens.getOrNull(open + 1)
+    val name = string?.takeIf { it.kind == Token.Kind.STRING && tokens.partner(open) == open + 2 }
+    return if (name != null && IDENTIFIER.matches(name.text)) open + 1 else null
+}
+
+private fun opening(
+    tokens: Tokens,
+    index: Int,
+    syntax: ChainSyntax,
+    lambda: Boolean
+): Int? {
+    val optional = syntax.script && tokens.isSymbol(index, "?.") && tokens.isSymbol(index + 1, "(")
+    val open = if (optional && sameLine(tokens, index)) index + 1 else index
+    val call = tokens.isSymbol(open, "(")
+    val continues = sameLine(tokens, open) || (syntax.script && call)
+    val bracket = call || (tokens.isSymbol(open, "{") && syntax.lambdas && lambda)
+    return open.takeIf { continues && bracket && tokens.partner(it) > it }
+}
+
+private fun sameLine(
+    tokens: Tokens,
+    index: Int
+): Boolean = index in 1 until tokens.size && tokens.line(index) == tokens.line(index - 1)
+
+private const val SCRIPT = "typescript"
+private val IDENTIFIER = Regex("""^[A-Za-z_$][\w$]*$""")
+private val TRAILING_LAMBDAS = setOf("kotlin", "swift")
 
 /**
  * A call in a source file: a link of a chain with its calls, and the qualified name of the chain up to that link. The

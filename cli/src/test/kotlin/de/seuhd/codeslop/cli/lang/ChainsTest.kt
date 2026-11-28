@@ -25,6 +25,32 @@ class ChainsTest {
     }
 
     @Test
+    fun `reads a member in brackets with a string and an optional call as links in TypeScript`() {
+        val typescript =
+            calls("typescript", "test[\"only\"](\"t\", f)\npage?.waitForTimeout?.(1)\nx[\"a-b\"](1)\ny[k](2)")
+        val kotlin = calls("kotlin", "val v = map[\"only\"](1)")
+
+        assertThat(typescript).containsExactly("test.only", "page.waitForTimeout")
+        assertThat(kotlin).isEmpty()
+    }
+
+    @Test
+    fun `continues a call on the next line in TypeScript, but not in Kotlin`() {
+        val typescript = calls("typescript", "expect\n  (x).toBe(x)")
+        val kotlin = calls("kotlin", "val f = g\n(x).toString()")
+
+        assertThat(typescript).containsExactly("expect", "expect.toBe")
+        assertThat(kotlin).isEmpty()
+    }
+
+    @Test
+    fun `follows a chain past a member in brackets`() {
+        val calls = calls("typescript", "test[\"skip\"].each([1])(\"t\", f)")
+
+        assertThat(calls).containsExactly("test.skip.each")
+    }
+
+    @Test
     fun `follows a chain over the trailing lambdas of its calls`() {
         val calls = calls("kotlin", "val xs = listOf(1).map { it * 2 }.filter { it > 2 }")
 

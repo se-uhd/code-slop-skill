@@ -4,8 +4,11 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
@@ -56,7 +59,7 @@ private val PLAYWRIGHT_MATCHERS =
 
 class VitestFocusedTest : FocusedTest(VITEST)
 
-class VitestSkippedTest : SkippedTest(VITEST)
+class VitestSkippedTest : SkippedTest(VITEST, contextPosition = 0)
 
 class VitestThrowWithoutType : ThrowWithoutType(VITEST)
 
@@ -72,18 +75,12 @@ class VitestTrivialExpect : TrivialExpect(VITEST)
 
 class VitestWeakExpect : WeakExpect(VITEST)
 
-/** F6: the option `retry` of a test, a suite, or the configuration runs a failed test again. */
-class VitestRetry :
-    PatternDetector(
-        "F6",
-        VITEST,
-        """\bretry\s*:\s*[1-9]""",
-        "A retry hides a flaky test. Fix the cause of the flakiness."
-    )
+/** F6: the option `retry` of a test, a suite, or the configuration runs a failed test again, also only in CI. */
+class VitestRetry : RetryOption(VITEST, "retry")
 
 class JestFocusedTest : FocusedTest(JEST)
 
-class JestSkippedTest : SkippedTest(JEST)
+class JestSkippedTest : SkippedTest(JEST, contextPosition = null)
 
 class JestThrowWithoutType : ThrowWithoutType(JEST)
 
@@ -104,33 +101,50 @@ class JestRetry :
 
 class PlaywrightFocusedTest : FocusedTest(PLAYWRIGHT)
 
-class PlaywrightSkippedTest : SkippedTest(PLAYWRIGHT)
+class PlaywrightSkippedTest : SkippedTest(PLAYWRIGHT, contextPosition = 1)
 
 class PlaywrightExpectWithoutMatcher : ExpectWithoutMatcher(PLAYWRIGHT)
 
-class PlaywrightAsyncWithoutAwait : AsyncWithoutAwait(PLAYWRIGHT, PLAYWRIGHT_MATCHERS)
+class PlaywrightAsyncWithoutAwait : AsyncWithoutAwait(PLAYWRIGHT, PLAYWRIGHT_MATCHERS, steps = true)
 
 class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
 /** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the Playwright template. */
-class PlaywrightRetry : Detector {
+class PlaywrightRetry : RetryOption(PLAYWRIGHT, "retries")
+
+/**
+ * F6: the option [key] with a count above 0 in its value, also in only one branch, such as `process.env.CI ? 2 : 0`. A
+ * name in the value counts with the number of its `const` in the file, such as `RETRIES` of `const RETRIES = 2`.
+ */
+abstract class RetryOption(
+    final override val profile: String,
+    private val key: String
+) : Detector {
     override val rule = "F6"
-    override val profile = PLAYWRIGHT
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
         val tokens = file.tokens
+        val constants =
+            tokens.indices
+                .filter { tokens.isWord(it - 1, "const") && tokens.isSymbol(it + 1, "=") }
+                .filter { tokens.getOrNull(it + 2)?.kind == Token.Kind.NUMBER && !tokens.isSymbol(it + 3, ".") }
+                .associate { tokens[it].text to tokens[it + 2].text }
         return tokens.indices
-            .filter { tokens.isWord(it, "retries") && tokens.isSymbol(it + 1, ":") }
+            .filter { tokens.isWord(it, key) && tokens.isSymbol(it + 1, ":") }
             .filter { start ->
                 tokens
                     .forward(start + 2)
                     .takeWhile { !tokens.isSymbol(it, ",") && !tokens.isSymbol(it, "}") }
-                    .any { tokens[it].kind == Token.Kind.NUMBER && (tokens[it].text.toDoubleOrNull() ?: 0.0) > 0 }
+                    .any { index ->
+                        val token = tokens[index]
+                        val number = if (token.kind == Token.Kind.NUMBER) token.text else constants[tokens.word(index)]
+                        (number?.toDoubleOrNull() ?: 0.0) > 0 && !tokens.isSymbol(index - 1, ".")
+                    }
             }.map { Finding(tokens.line(it), "A retry hides a flaky test. Fix the cause of the flakiness.") }
     }
 }
@@ -153,48 +167,78 @@ class NodeTestFocusedTest :
     PatternDetector(
         "N6",
         NODE_TEST,
-        """\b(?:test|it|describe)\.only\s*\(|\bonly\s*:\s*true""",
+        """\b(?:test|it|describe|suite)\.only\s*\(|\bonly\s*:\s*true""",
         "A focused test turns off the other tests under --test-only. Remove it."
     )
 
-class NodeTestSkippedTest :
-    PatternDetector(
-        "N5",
-        NODE_TEST,
-        """\b(?:test|it|describe)\.(?:skip|todo)\s*\(|\bskip\s*:\s*true""",
-        "A skipped test. Fix it, or delete it."
-    )
-
-/** N9: `assert.throws` or `assert.rejects` without a matcher, or with a message in its place. */
-class NodeTestAnyError : Detector {
-    override val rule = "N9"
+/** N5: a test that is skipped or a todo by a method or an option, or that calls `t.skip()` without a reason. */
+class NodeTestSkippedTest : Detector {
+    override val rule = "N5"
     override val profile = NODE_TEST
+
+    private val pattern = Regex("""\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(|\bskip\s*:\s*true""")
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
-        Regex("""\bassert\.(?:throws|rejects)\s*\(""")
-            .findAll(file.code)
-            .filter { anyError(file, file.tokens.indexAt(it.range.last)) }
-            .map { Finding(file.lineOf(it.range.first), MESSAGE) }
-            .toList()
+    ): List<Finding> {
+        val marked = pattern.findAll(file.code).map { file.lineOf(it.range.first) }.toList()
+        val skipped = Script.contextSkips(file, 0).map { file.tokens.line(it.start) }
+        return (marked + skipped).distinct().sorted().map { Finding(it, "A skipped test. Fix it, or delete it.") }
+    }
+}
 
-    private fun anyError(
+internal object NodeAssert {
+    private val MODULES = setOf("assert", "assert/strict")
+
+    fun method(
         file: SourceFile,
-        open: Int
+        call: Call
+    ): String? {
+        val links =
+            call.chain.links
+                .take(call.position + 1)
+                .map { it.name }
+        val resolved = file.imports.resolve(links.first())
+        val module = resolved.substringBeforeLast('.', resolved)
+        val member = resolved.substringAfterLast('.', "")
+        val bound = file.imports.binds(links.first())
+        val target =
+            resolved in MODULES || (module in MODULES && member in setOf("default", "strict")) ||
+                (!bound && links.first() == "assert")
+        val rest = links.drop(1).filter { it != "strict" }
+        return when {
+            target && rest.isEmpty() -> "ok"
+            target && rest.size == 1 -> rest.single()
+            bound && module in MODULES && links.size == 1 -> member
+            else -> null
+        }
+    }
+}
+
+/** N9: `assert.throws` or `assert.rejects` without a matcher, with a message in its place, or with `Error`. */
+class NodeTestAnyError :
+    CallDetector(
+        "N9",
+        NODE_TEST,
+        "The assertion passes for any error, because it has no matcher, only a message, or the class Error. Pass " +
+            "the error class, a regular expression, or a validation function."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        call: Call
     ): Boolean {
         val tokens = file.tokens
-        val arguments = tokens.pair(open)?.let { tokens.arguments(open) } ?: return false
-        val second = arguments.getOrNull(1)?.let { file.code[tokens[it.first].start] }
-        return arguments.size < 2 || second in QUOTES
+        val arguments = call.arguments
+        val second = arguments.getOrNull(1)
+        val message = second?.let { file.code[tokens[it.first].start] } in QUOTES
+        val error = second?.let { it.count() == 1 && tokens.isWord(it.first, "Error") } == true
+        return NodeAssert.method(file, call) in setOf("throws", "rejects") && call.link.calls.size == 1 &&
+            (arguments.size < 2 || message || error)
     }
 
     private companion object {
         private val QUOTES = setOf('\'', '"', '`')
-        const val MESSAGE =
-            "The assertion passes for any error, because it has no matcher or only a message. Pass the error " +
-                "class, a regular expression, or a validation function."
     }
 }
 
@@ -210,14 +254,11 @@ class NodeTestTrivialAssertion :
     ): Boolean {
         val tokens = file.tokens
         val arguments = call.arguments
-        return call.chain.links
-            .first()
-            .name == "assert" && call.position <= 1 &&
-            when (if (call.position == 0) "ok" else call.simpleName) {
-                "ok" -> arguments.firstOrNull()?.let { Expressions.constant(tokens, it) } == true
-                in COMPARISONS -> arguments.size >= 2 && Expressions.same(tokens, arguments[0], arguments[1])
-                else -> false
-            }
+        return when (NodeAssert.method(file, call)) {
+            "ok" -> arguments.firstOrNull()?.let { Expressions.constant(tokens, it) } == true
+            in COMPARISONS -> arguments.size >= 2 && Expressions.pair(tokens, arguments[0], arguments[1])
+            else -> false
+        }
     }
 
     private companion object {
@@ -253,16 +294,17 @@ class NodeTestCallCounts :
 
 /** N3: `assert.rejects` or `assert.doesNotReject` returns a promise, which fails the test only when it is awaited. */
 class NodeTestAsyncWithoutAwait :
-    PatternDetector(
+    CallDetector(
         "N3",
         NODE_TEST,
-        """\bassert\.(?:rejects|doesNotReject)\s*\(""",
         "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
     ) {
-    override fun accept(
+    override fun matches(
         file: SourceFile,
-        match: MatchResult
-    ): Boolean = !Script.awaited(file.tokens, file.tokens.indexAt(match.range.first))
+        call: Call
+    ): Boolean =
+        NodeAssert.method(file, call) in setOf("rejects", "doesNotReject") &&
+            !Script.awaited(file.tokens, call.chain.start)
 }
 
 class NodeClock :
