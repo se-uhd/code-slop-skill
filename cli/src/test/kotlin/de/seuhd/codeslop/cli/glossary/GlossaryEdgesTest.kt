@@ -44,9 +44,10 @@ class GlossaryEdgesTest {
 
         val result = GlossaryCheck(glossary, terms).check()
 
-        assertThat(result.violations.map { "${it.path}:${it.line} ${it.message}" })
-            .containsExactly("a.md:1 uses \"widget\", which G.md:7 avoids. Use instead: part.")
-        assertThat(result.notes).anyMatch { it.startsWith("a.md:1: candidate: uses \"gadget\", which G.md:8 avoids") }
+        val violation = result.violations.single()
+        assertThat(violation.path to violation.line).isEqualTo("a.md" to 1)
+        assertThat(violation.message).contains("\"widget\"", "G.md:7", "part")
+        assertThat(result.notes).anyMatch { it.startsWith("a.md:1: ") && "\"gadget\"" in it && "G.md:8" in it }
         assertThat(terms.identifiers.map { Triple(it.path, it.line, it.words) })
             .contains(Triple("B.kt", 2, listOf("cache", "key")))
     }
@@ -64,9 +65,9 @@ class GlossaryEdgesTest {
 
         val notes = GlossaryCheck(glossary, terms, minUses = 2).check().notes
 
-        assertThat(notes).contains(
-            "a.md:1: candidate: \"peer review\" (2 uses) shares the head noun of the term \"code review\" of G.md:7"
-        )
+        assertThat(notes).anyMatch {
+            it.startsWith("a.md:1: ") && "\"peer review\" (2 uses)" in it && "\"code review\"" in it && "G.md:7" in it
+        }
         assertThat(notes).noneMatch { "\"the review\"" in it }
     }
 

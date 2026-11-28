@@ -9,9 +9,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A class of a JVM build: its binary [name], such as `a.B$C`, the [source] file that it comes from relative to the root
- * of the sources, such as `a/B.kt`, whether one of its methods is a JUnit [test], and whether code of another file can
- * use it ([shared]).
+ * A class of a JVM build: its binary [name], such as `a.B$C`, and the [source] file that it comes from relative to the
+ * root of the sources, such as `a/B.kt`. [test] says whether one of its methods is a JUnit test, and [shared] whether
+ * code of another file can use it.
  */
 data class CompiledClass(
     val name: String,

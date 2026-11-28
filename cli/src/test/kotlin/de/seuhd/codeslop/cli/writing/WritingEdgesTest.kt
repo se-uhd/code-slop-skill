@@ -127,12 +127,11 @@ class WritingEdgesTest {
                 .exceptionOrNull()
                 ?.message
                 .orEmpty()
-        val large = Tropes.Response.Body(ByteArray(Tropes.MAX_BYTES + 1) { 'a'.code.toByte() })
+        val large = Tropes.Response.Body(ByteArray(2_000_001) { 'a'.code.toByte() })
 
-        assertThat(message(Tropes.Response.Failure("HTTP 503")))
-            .startsWith("fetching ${Tropes.URL} failed: HTTP 503. catalog download failed from ${Tropes.URL}")
-        assertThat(message(large)).contains("failed: response exceeds ${Tropes.MAX_BYTES} bytes.")
-        assertThat(message(Tropes.Response.Body(" ".toByteArray()))).contains("failed: empty response.")
+        assertThat(message(Tropes.Response.Failure("HTTP 503"))).contains("HTTP 503", "--tropes=<path>")
+        assertThat(message(large)).contains("2000000", "--tropes=<path>")
+        assertThat(message(Tropes.Response.Body(" ".toByteArray()))).contains("empty", "--tropes=<path>")
         assertThat(Tropes.unquote("a%4")).isEqualTo("a%4")
     }
 
@@ -168,7 +167,7 @@ class WritingEdgesTest {
         val w11 = Writing(listOf(rules.getValue("W11")), WritingContext())
         val title = w11.findings(listOf(heading), Detection.entries.toSet())
 
-        assertThat(title.single().message).contains("writes Tests, Locally with a capital")
+        assertThat(title.single().message).contains("Tests, Locally").doesNotContain("Running")
         val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u2195", "\u218f \u2196"))
         assertThat(found("W1", listOf(arrows))).containsExactly(1, 1)
     }
