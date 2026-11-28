@@ -184,9 +184,10 @@ since that report can affect, which `mutation --tool pit --targets` chooses (`sc
 
 ## Interface of the checks
 
-The checks of commit messages (`check-commit`), Markdown files (`check-markdown`), and comments (`check-comments`)
-implement the interface `Check` in `cli/src/main/kotlin/de/seuhd/codeslop/cli/check/Check.kt`. The command line runs
-each check as a subcommand of the same name, and the hook dispatcher calls it after a tool call of an agent.
+The checks of commit messages (`check-commit`), Markdown files (`check-markdown`), comments (`check-comments`), and the
+messages of the code (`check-messages`) implement the interface `Check` in
+`cli/src/main/kotlin/de/seuhd/codeslop/cli/check/Check.kt`. The command line runs each check as a subcommand of the same
+name, and the hook dispatcher calls it after a tool call of an agent.
 
 ```kotlin
 interface Check {
@@ -216,15 +217,16 @@ The exit codes are those of a hook of Claude Code, which the hooks of the four r
 when the target is clean, 2 when it has violations, which blocks the agent, and 1 when the check failed. The command
 line prints the violations and failures on stderr and the notes on stdout.
 
-`Checks` in `cli/.../checks/Checks.kt` registers the three checks, whose implementations `CommitCheck.kt`,
-`MarkdownCheck.kt`, and `CommentCheck.kt` are in that package, next to the files that they use.
+`Checks` in `cli/.../checks/Checks.kt` registers the four checks, whose implementations `CommitCheck.kt`,
+`MarkdownCheck.kt`, `CommentCheck.kt`, and `MessageCheck.kt` are in that package, next to the files that they use.
 
 ### Command line of the checks
 
 ```text
 code-slop check-commit   [--root <dir>] [--config <file>] (--range <range> | --message-file <file>)
-code-slop check-markdown [--root <dir>] [--config <file>] [--fix] [<file>...]
-code-slop check-comments [--root <dir>] [--config <file>] [<file>...]
+code-slop check-markdown [--root <dir>] [--config <file>] [--fix] [--only rule-index] [<file>...]
+code-slop check-comments [--root <dir>] [--config <file>] [--drafts] [<file>...]
+code-slop check-messages [--root <dir>] [--config <file>] [<file>...]
 ```
 
 Without `--root`, the root is the worktree that holds the working directory.
@@ -544,7 +546,7 @@ config, kind, texts)` returns the blocking findings, the notes, and the failures
 kind. The writing rules implement it as a service of `java.util.ServiceLoader` in
 `META-INF/services/de.seuhd.codeslop.cli.hook.TextRules`, so that the hooks do not depend on their package, and
 `code-slop check-text --kind <kind> [<file>...]` runs the same implementation on the command line. Without a service,
-`TextRules.bundled` finds nothing, which is the state until the branch `writing-rules` is merged.
+`TextRules.bundled` finds nothing.
 
 | Kind of text | Kinds of the writing catalog | Avoided words | First person |
 | --- | --- | --- | --- |

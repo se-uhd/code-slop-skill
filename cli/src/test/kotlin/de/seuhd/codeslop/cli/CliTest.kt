@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli
 
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.checks.Checks
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.Events
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
@@ -80,6 +82,15 @@ class CliTest {
     fun `fails with the usage without a command`() {
         assertThat(run()).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).startsWith("Usage:")
+    }
+
+    @Test
+    fun `names every check and every place of the configuration in the usage`() {
+        run()
+
+        val commands = err.toString().lines().map { it.trim().substringBefore(' ') }
+        assertThat(commands).containsAll(Checks.all.map { it.name })
+        assertThat(err.toString().replace(Regex("\\s+"), " ")).contains(Config.FILE_NAMES)
     }
 
     @Test

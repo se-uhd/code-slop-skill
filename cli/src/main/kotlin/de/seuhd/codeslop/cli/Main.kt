@@ -138,6 +138,7 @@ class Cli(
               check-commit [--range <range> | --message-file <file>]  check commit messages
               check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
               check-comments [--drafts] [<file>...]                    check the comments of code files
+              check-messages [<file>...]                               check the messages of code files
               scan-tests [<file>...]                                   scan test files against the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
@@ -157,7 +158,8 @@ class Cli(
 
             Options of the checks, scan-tests, and vendor:
               --root <dir>     the root of the repository (default: the worktree of the working directory)
-              --config <file>  the configuration (default: code-slop.toml in the root)
+              --config <file>  the configuration (default: the first of code-slop.toml, .code-slop.toml,
+                               config/code-slop.toml, and .claude/code-slop/code-slop.toml in the root)
             """.trimIndent()
     }
 }

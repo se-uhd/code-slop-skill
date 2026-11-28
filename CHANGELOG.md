@@ -116,6 +116,11 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- `review-comments`, `review-writing`, and `glossary` find the catalog that `vendor` writes to
+  `.claude/code-slop/catalog/`, and every skill takes a directory in `CODE_SLOP_JAR`.
+- `vendor` reads, writes, and deletes every path through `RepositoryPaths`, also one that no check of the configuration
+  saw, and the usage of the command line names `check-messages` and every place of the configuration.
+- `scripts/check-models.sh` names the missing jar of TLC also when `mise where` fails.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.
