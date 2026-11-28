@@ -21,14 +21,15 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.AssertjWeakAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5BroadException
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5CatchesAssertionError
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5DisabledWithoutReason
+de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5RejectedTest
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5Retry
-de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TestReturnsValue
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TrivialAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmClock
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmConstraintConstant
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmFileWrite
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmReflection
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatching
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatchingAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSleep
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSourceText
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoInteractions

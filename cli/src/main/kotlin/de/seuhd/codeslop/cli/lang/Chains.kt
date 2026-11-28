@@ -276,13 +276,14 @@ class Call(
                 (receiver > 0 && tokens.isWord(receiver - 1, "func"))
         }
 
-        /** The calls of [file], in the order of the code. */
+        /** The calls of [file], in the order of the code. In Kotlin, `await` is a name, such as of Awaitility. */
         fun of(file: SourceFile): List<Call> {
             val tokens = file.tokens
+            val keywords = if (file.language.id == "kotlin") KEYWORDS - "await" else KEYWORDS
             return tokens.indices
                 .filter { index ->
                     tokens[index].kind == Token.Kind.WORD && Chain.starts(tokens, index) &&
-                        tokens[index].text !in KEYWORDS && !declared(tokens, index)
+                        tokens[index].text !in keywords && !declared(tokens, index)
                 }.mapNotNull { Chain.at(tokens, it) }
                 .flatMap { chain ->
                     chain.links.indices.filter { chain.links[it].called }.map { position ->

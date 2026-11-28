@@ -186,18 +186,18 @@ class KotlinDetectorsTest {
             fun broken(
             """.trimIndent()
 
-        assertThat(lines(Junit5TestReturnsValue(), text)).containsExactly(2, 7, 22)
+        assertThat(lines(Junit5RejectedTest(), text)).containsExactly(2, 7, 22)
     }
 
     @Test
     fun `ignores a test annotation that no function follows`() {
-        assertThat(lines(Junit5TestReturnsValue(), "class A {\n    @Test\n}\n")).isEmpty()
+        assertThat(lines(Junit5RejectedTest(), "class A {\n    @Test\n}\n")).isEmpty()
     }
 
     @Test
     fun `reads a return type at the end of the file`() {
-        assertThat(lines(Junit5TestReturnsValue(), "@Test\nfun pending(): Int")).containsExactly(2)
-        assertThat(lines(Junit5TestReturnsValue(), "@Test\nfun pending(): Unit")).isEmpty()
+        assertThat(lines(Junit5RejectedTest(), "@Test\nfun pending(): Int")).containsExactly(2)
+        assertThat(lines(Junit5RejectedTest(), "@Test\nfun pending(): Unit")).isEmpty()
     }
 
     @Test
@@ -210,7 +210,7 @@ class KotlinDetectorsTest {
             @Test @Tag("slow") fun waits() = assertThat(cart.await()).isTrue()
             """.trimIndent()
 
-        assertThat(lines(Junit5TestReturnsValue(), text)).containsExactly(3, 4)
+        assertThat(lines(Junit5RejectedTest(), text)).containsExactly(3, 4)
     }
 
     @Test

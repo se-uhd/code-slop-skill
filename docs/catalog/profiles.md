@@ -532,6 +532,7 @@ val order = Order(createdAt = Instant.parse("2026-11-27T10:00:00Z"))
 Bad:
 
 ```kotlin
+runCatching { assertThat(service.count()).isEqualTo(1) }
 runCatching { service.order(1) }
 ```
 
@@ -539,6 +540,7 @@ Good:
 
 ```kotlin
 service.order(1)
+assertThat(service.count()).isEqualTo(1)
 ```
 
 ### T7

@@ -4,6 +4,10 @@ import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosing
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
@@ -52,18 +56,61 @@ internal object Assertj {
             "inUnicode"
         )
 
+    private val SCOPES = setOf("also", "let", "run", "apply")
+    private val NO_CHECKS = setOf("takeIf", "takeUnless", "toString", "hashCode")
+    private val BDD = setOf("org.assertj.core.api.BDDAssertions.then", "BDDAssertions.then")
+    private val KEEPS_SUBJECT =
+        Regex("^(?:is|has|contains|does|starts|ends|matches|satisfies)[A-Z]\\w*|^(?:as|describedAs)$")
+
+    /** The entries of the assertions of AssertJ: `assertThat...(x)`, also of soft assertions, and BDD `then(x)`. */
     fun entries(file: SourceFile): List<Call> =
-        file.calls.filter { it.name.substringAfterLast('.').startsWith("assertThat") && it.link.called }
+        file.calls.filter {
+            (it.name.substringAfterLast('.').startsWith("assertThat") || it.name in BDD) && it.link.called
+        }
+
+    /** Whether the entry is `assertThat`, or `then` of the BDD style, which takes the value that the checks compare. */
+    fun comparesValue(entry: Call): Boolean = entry.name.substringAfterLast('.') == "assertThat" || entry.name in BDD
 
     fun check(entry: Call): Chain.Link? = checks(entry).firstOrNull()
 
+    /**
+     * The links after [entry] that may check, without the configuration and without the functions of Kotlin that pass
+     * the assertion on, such as `also { println(it) }`. A scope function counts when its lambda calls a check.
+     */
     fun checks(entry: Call): List<Chain.Link> =
-        entry.rest.filter { (it.called || PROPERTY.matches(it.name)) && it.name !in CONFIGURATION }
+        entry.rest.filter { link ->
+            val called = link.called || PROPERTY.matches(link.name)
+            val scope = link.name in SCOPES
+            called && link.name !in CONFIGURATION && link.name !in NO_CHECKS && (!scope || checksIn(entry.chain, link))
+        }
+
+    private fun checksIn(
+        chain: Chain,
+        link: Chain.Link
+    ): Boolean {
+        val tokens = chain.tokens
+        val body = (link.lambda ?: link.calls.lastOrNull())?.let { tokens.inside(it) } ?: return false
+        val receiver = link.name == "run" || link.name == "apply"
+        return body.any { index ->
+            val word = tokens.word(index) != null && tokens.isSymbol(index + 1, "(")
+            val member = tokens.isSymbol(index - 1, ".")
+            word && if (receiver) !member else member && tokens.isWord(index - 2, "it")
+        }
+    }
+
+    /** The links of [entry] that compare its value, while each link before keeps the value as its subject. */
+    fun comparisons(entry: Call): List<Chain.Link> =
+        entry.rest
+            .takeWhile { KEEPS_SUBJECT.matches(it.name) || (it.name in CONFIGURATION && it.name.startsWith("using")) }
+            .filter { it.name in setOf("isEqualTo", "isSameAs") }
 
     private val PROPERTY = Regex("^(?:is|has|does)[A-Z]\\w*")
 }
 
-/** N4: an assertion builder without a terminal call checks nothing. */
+/**
+ * N4: an assertion builder without a terminal call checks nothing, also when a function of Kotlin such as `also`
+ * passes it on without a check. An assertion in an argument or in a variable that the test uses again is no finding.
+ */
 class AssertjAssertionWithoutCheck : Detector {
     override val rule = "N4"
     override val profile = PROFILE
@@ -75,10 +122,27 @@ class AssertjAssertionWithoutCheck : Detector {
         Assertj
             .entries(file)
             .filter { Assertj.check(it) == null && !(it.position == 0 && Kotlin.returned(file.tokens, it.chain.start)) }
+            .filter { !(it.position == 0 && passedOn(file, it)) }
             .map { Finding(it.line, "The assertion has no check, such as isEqualTo, so it passes.") }
+
+    private fun passedOn(
+        file: SourceFile,
+        entry: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val start = entry.chain.start
+        val argument = tokens.enclosing(start)?.let { tokens.isSymbol(it, "(") && tokens.word(it - 1) != null } == true
+        val variable =
+            tokens.word(start - 2)?.takeIf { tokens.isSymbol(start - 1, "=") && tokens.isWord(start - 3, "val", "var") }
+        val used = variable != null && (entry.chain.end + 1 until tokens.size).any { tokens.isWord(it, variable) }
+        return argument || used
+    }
 }
 
-/** T3: an assertion that compares a value with itself or checks a literal. */
+/**
+ * T3: an assertion that compares a value with itself in any comparison of its chain that still checks that value, or
+ * that checks a constant, such as `assertThat(1 + 1).isEqualTo(2)`.
+ */
 class AssertjTrivialAssertion : Detector {
     override val rule = "T3"
     override val profile = PROFILE
@@ -90,18 +154,17 @@ class AssertjTrivialAssertion : Detector {
         val tokens = file.tokens
         return Assertj
             .entries(file)
-            .filter { it.name.substringAfterLast('.') == "assertThat" }
+            .filter { Assertj.comparesValue(it) }
             .filter { entry ->
                 val actual = entry.arguments.singleOrNull() ?: return@filter false
                 val check = Assertj.check(entry) ?: return@filter false
-                val expected =
-                    check.calls
-                        .firstOrNull()
-                        ?.let { tokens.arguments(it) }
-                        .orEmpty()
-                val compared = check.name in setOf("isEqualTo", "isSameAs") && expected.size == 1
-                (compared && Expressions.pair(tokens, actual, expected.single())) ||
-                    (Expressions.literal(tokens, actual) && expected.all { Expressions.literal(tokens, it) })
+                val expected = arguments(tokens, check)
+                val compared =
+                    Assertj.comparisons(entry).any { comparison ->
+                        arguments(tokens, comparison).singleOrNull()?.let { Expressions.pair(tokens, actual, it) } ==
+                            true
+                    }
+                compared || (Expressions.constant(tokens, actual) && expected.all { Expressions.constant(tokens, it) })
             }.map {
                 Finding(
                     it.line,
@@ -109,9 +172,22 @@ class AssertjTrivialAssertion : Detector {
                 )
             }
     }
+
+    private fun arguments(
+        tokens: Tokens,
+        link: Chain.Link
+    ): List<IntRange> =
+        link.calls
+            .firstOrNull()
+            ?.let { tokens.arguments(it) }
+            .orEmpty()
 }
 
-/** N9: an expected exception so broad that the test passes for the wrong failure. */
+/**
+ * N9: an expected exception so broad that the test passes for the wrong failure: a broad type in `isInstanceOf`,
+ * `isInstanceOfAny`, or `assertThatExceptionOfType`, `assertThatException()`, and a throwable of `catchThrowable`
+ * that the test only checks for null.
+ */
 class AssertjBroadException : Detector {
     override val rule = "N9"
     override val profile = PROFILE
@@ -124,13 +200,17 @@ class AssertjBroadException : Detector {
         return Assertj
             .entries(file)
             .filter { entry ->
+                val checks = Assertj.checks(entry)
                 val types =
-                    Assertj
-                        .checks(
-                            entry
-                        ).filter { it.name in setOf("isInstanceOf", "isExactlyInstanceOf") }
-                        .mapNotNull {
-                            it.calls.firstOrNull()?.let { open -> tokens.arguments(open).firstOrNull() }
+                    checks
+                        .filter { it.name in setOf("isInstanceOf", "isExactlyInstanceOf", "isInstanceOfAny") }
+                        .flatMap { link ->
+                            val arguments =
+                                link.calls
+                                    .firstOrNull()
+                                    ?.let { open -> tokens.arguments(open) }
+                                    .orEmpty()
+                            if (link.name == "isInstanceOfAny") arguments else arguments.take(1)
                         } +
                         listOfNotNull(
                             entry.arguments.firstOrNull().takeIf {
@@ -138,13 +218,18 @@ class AssertjBroadException : Detector {
                                     "assertThatExceptionOfType"
                             }
                         )
-                types.any { argument ->
-                    Expressions.classLiteral(tokens, argument)?.let { Expressions.broad(tokens, it) } == true
-                }
+                val caught = entry.arguments.singleOrNull()?.let { tokens.word(it.first) } in CATCHES
+                val nonNull = checks.isNotEmpty() && checks.all { it.name == "isNotNull" }
+                entry.simpleName in ANY || (caught && nonNull) ||
+                    types.any { argument ->
+                        Expressions.classLiteral(tokens, argument)?.let { Expressions.broad(tokens, it) } == true
+                    }
             }.map { Finding(it.line, MESSAGE) }
     }
 
     private companion object {
+        private val ANY = setOf("assertThatException", "assertThatRuntimeException")
+        private val CATCHES = setOf("catchThrowable", "catchException", "catchRuntimeException")
         const val MESSAGE =
             "The expected exception is so broad that the test passes for the wrong failure. Expect the exact type."
     }

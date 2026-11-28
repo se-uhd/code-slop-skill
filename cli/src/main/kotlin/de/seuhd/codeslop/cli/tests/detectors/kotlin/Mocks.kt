@@ -50,15 +50,17 @@ class MockkInteractions : CallDetector("I2", "kotlin/mockk", MESSAGE) {
 }
 
 /**
- * N4: `verify(mock)` of Mockito without the call that it verifies checks nothing. A method named `verify` of another
- * object, such as `service.verify(code)`, is no verification of Mockito.
+ * N4: `verify(mock)` of Mockito without the call that it verifies checks nothing, also as `Mockito.verify(mock)`. A
+ * method named `verify` of another object, such as `service.verify(code)`, is no verification of Mockito.
  */
 class MockitoVerifyWithoutCall :
     CallDetector("N4", "kotlin/mockito", "verify without its call checks nothing. Add the call.") {
     override fun matches(
         file: SourceFile,
         call: Call
-    ): Boolean =
-        call.position == 0 && call.simpleName == "verify" && call.link.lambda == null && call.rest.isEmpty() &&
-            (call.name == "verify" || call.name.startsWith("org.mockito."))
+    ): Boolean {
+        val qualified = call.position >= 1 && (call.name.startsWith("org.mockito.") || call.name == "Mockito.verify")
+        val plain = call.position == 0 && (call.name == "verify" || call.name.startsWith("org.mockito."))
+        return call.simpleName == "verify" && call.link.lambda == null && call.rest.isEmpty() && (plain || qualified)
+    }
 }

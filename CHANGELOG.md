@@ -182,3 +182,17 @@ in the README. Every release is also a Git tag.
   whose callback only resolves the wait, such as the `resolve` of a promise or `done`, stays an error, and one whose
   callback acts on the code under test, such as a change that the code waits for, is a candidate of the new detector
   `NodeTimer` for the review. I5 also finds `promisify(setTimeout)` and `scheduler.wait` of `timers/promises`.
+- N1 of JUnit finds a private test, a test of an inner class without `@Nested`, and a test in an annotation group such
+  as `@[Test]`. N5 finds an assumption with a constant that always skips, `Assumptions.abort()`, and a
+  `TestAbortedException` without a reason, and N8 a catch of `AssertionFailedError` from any import and, in the new
+  detector `JvmRunCatchingAssertion`, `runCatching` around an assertion whose result nobody reads.
+- N9 of Kotlin finds `assertThatException()`, `isInstanceOfAny` with a broad type, a `catchThrowable` that the test
+  only checks for null, and `assertTrue(runCatching { }.isFailure)`. T3 finds a self-comparison after another check of
+  AssertJ, a constant, such as `assertThat(1 + 1).isEqualTo(2)`, named arguments, a literal in `assertNotNull`, and the
+  BDD `then` of AssertJ. N4 finds `also` without a check, `then` without a check, and `Mockito.verify` without its call,
+  and it no longer reports an assertion that goes on to `with`, `run`, `apply`, or a variable that the test uses again.
+- I5 of Kotlin finds `LockSupport.parkNanos`, a wait on a latch that nobody else can count down, a reference
+  `Thread::sleep`, the poll delay of Awaitility, and a delay in `withContext`, `launch`, or `async` on a dispatcher of
+  threads or in a named block of `runBlocking`. I3 finds `FieldUtils` and the suppression of `INVISIBLE_MEMBER`, I6 a
+  source path below `..`, after `user.dir`, or after a variable that holds the working directory, and T2b
+  `Owner::NAME`, `it` of `let` and `also`, a qualified `with`, an extension of the owner, and a context receiver.

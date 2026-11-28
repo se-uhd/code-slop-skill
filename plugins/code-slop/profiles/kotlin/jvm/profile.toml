@@ -50,10 +50,12 @@ val order = Order(createdAt = Instant.parse("2026-11-27T10:00:00Z"))
 [[rule]]
 id = "N8"
 bad = '''
+runCatching { assertThat(service.count()).isEqualTo(1) }
 runCatching { service.order(1) }
 '''
 good = '''
 service.order(1)
+assertThat(service.count()).isEqualTo(1)
 '''
 
 [[rule]]
