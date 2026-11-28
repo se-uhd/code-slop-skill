@@ -71,6 +71,20 @@ class ScanContextTest {
     }
 
     @Test
+    fun `reads a byte that is no UTF-8 as the replacement character and tells a link and a missing file`() {
+        Files.write(work.resolve("latin1.txt"), byteArrayOf('G'.code.toByte(), 0xfc.toByte(), 'n'.code.toByte()))
+        write("a.txt", "a")
+        Files.createSymbolicLink(work.resolve("link.txt"), work.resolve("a.txt"))
+        Files.createSymbolicLink(work.resolve("loose.txt"), work.resolve("gone.txt"))
+
+        assertThat(context().read("latin1.txt")).isEqualTo("G\uFFFDn")
+        assertThat(listOf("a.txt", "link.txt", "loose.txt", "gone.txt").map { context().link(it) })
+            .containsExactly(false, true, true, false)
+        assertThat(listOf("a.txt", "link.txt", "loose.txt", "gone.txt").map { context().exists(it) })
+            .containsExactly(true, true, true, false)
+    }
+
+    @Test
     fun `collects the production files of a language and the phrases of their literals`() {
         write("src/main/kotlin/Cart.kt", "val text = \"The cart holds \$n items\"\nval word = \"total\"\n")
         write("src/test/kotlin/CartTest.kt", "val text = \"the test file\"\n")

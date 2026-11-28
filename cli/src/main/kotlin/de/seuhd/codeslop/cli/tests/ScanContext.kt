@@ -9,6 +9,7 @@ import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
@@ -100,12 +101,21 @@ class ScanContext(
         return marked || profile.everyFile || profile.id in declaredProfiles
     }
 
-    /** The text of [path] relative to the root, or null when it cannot be read. */
+    /**
+     * The text of [path] relative to the root, or null when it cannot be read. A byte that is no UTF-8 becomes the
+     * replacement character, so that a file in another encoding is still scanned.
+     */
     fun read(path: String): String? {
         val file = root.resolve(path)
         val readable = Files.isRegularFile(file) && Files.size(file) <= MAX_FILE_SIZE
-        return if (readable) runCatching { Files.readString(file) }.getOrNull() else null
+        return if (readable) runCatching { String(Files.readAllBytes(file), Charsets.UTF_8) }.getOrNull() else null
     }
+
+    /** Whether [path] relative to the root is a symbolic link, which the scan skips. */
+    fun link(path: String): Boolean = Files.isSymbolicLink(root.resolve(path))
+
+    /** Whether [path] relative to the root exists, also as a symbolic link that leads nowhere. */
+    fun exists(path: String): Boolean = Files.exists(root.resolve(path), LinkOption.NOFOLLOW_LINKS)
 
     /** The production files of the language [language]. */
     fun production(language: String): List<SourceFile> =

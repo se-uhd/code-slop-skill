@@ -63,12 +63,11 @@ class Scanner(
         val findings = mutableListOf<ScanFinding>()
         val failures = mutableListOf<String>()
         val baseline = given ?: readBaseline(failures)
-        for (path in testFiles(paths)) {
-            val text = context.read(path)
-            if (text == null) {
-                failures += "$path: cannot read the file"
-            } else if (!generated(text)) {
-                findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
+        val listed = testFiles(paths)
+        val links = listed.filter(context::link)
+        for (path in listed - links.toSet()) {
+            read(path, paths != null, failures)?.takeIf { !generated(it) }?.let {
+                findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, it))
             }
         }
         if (heuristics != BASELINE && heuristics != REPORT) {
@@ -102,10 +101,20 @@ class Scanner(
             failures,
             reported.sortedWith(order),
             ExemptionExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
+                links.map { "$it is a symbolic link, which the scan skips." } +
                 decisions.notes.takeIf { full }.orEmpty(),
             decisions.violations
         )
     }
+
+    private fun read(
+        path: String,
+        named: Boolean,
+        failures: MutableList<String>
+    ): String? =
+        context.read(path).also { text ->
+            if (text == null && (named || context.exists(path))) failures += "$path: cannot read the file"
+        }
 
     private fun reportsOnly(rule: String): Boolean =
         heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC

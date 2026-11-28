@@ -73,7 +73,7 @@ class Weakening(
         runCatching { RepositoryPaths.resolve(root, path, "the changed file") }
             .getOrNull()
             ?.takeIf { Files.isRegularFile(it) }
-            ?.let(Files::readString)
+            ?.let { String(Files.readAllBytes(it), Charsets.UTF_8) }
 
     companion object {
         const val RULE = "A2"

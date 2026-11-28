@@ -257,3 +257,7 @@ in the README. Every release is also a Git tag.
 - A repository with more than one configuration file, such as `code-slop.toml` next to
   `.claude/code-slop/code-slop.toml`, is an error of every command instead of a replacement of the other file, and the
   baseline guard of the hooks reports it as an A2 violation.
+- `scan-tests` reads a test file with a byte that is no UTF-8, such as one in ISO-8859-1, with the replacement
+  character instead of failing, and so does the A2 check of the hooks. It skips a test file that is a symbolic link
+  with a note, and a full scan skips a test file that the working tree no longer has. The hooks block on a test file
+  that the scan cannot read instead of only telling the user.

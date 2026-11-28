@@ -401,6 +401,27 @@ class ScannerTest {
     }
 
     @Test
+    fun `skips a test file that is a symbolic link with a note, and one that a full scan finds deleted`() {
+        val link = "src/test/kotlin/LinkTest.kt"
+        val deleted = "src/test/kotlin/DeletedTest.kt"
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+        repository.write(deleted, "fun b() {\n    Thread.sleep(1)\n}\n")
+        Files.createSymbolicLink(repository.root.resolve(link), repository.root.resolve(path))
+        repository.commit()
+        Files.delete(repository.root.resolve(deleted))
+
+        val full = Scanner(repository.root, Config.EMPTY).scan(null)
+        val named = Scanner(repository.root, Config.EMPTY).scan(listOf(link, deleted))
+
+        assertThat(full.errors.map { it.path }).containsExactly(path)
+        assertThat(full.failures).isEmpty()
+        assertThat(full.notes).anyMatch { link in it && "symbolic link" in it }
+        assertThat(named.errors).isEmpty()
+        assertThat(named.failures).singleElement().asString().startsWith(deleted)
+        assertThat(named.notes).anyMatch { link in it }
+    }
+
+    @Test
     fun `reports prose in an assertion as a candidate`() {
         val prose = "the cart holds three items and no more"
         val result = scan("fun a() {\n    assertThat(text()).isEqualTo(\"$prose\")\n}\n")

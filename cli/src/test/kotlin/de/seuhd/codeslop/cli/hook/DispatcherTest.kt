@@ -218,6 +218,22 @@ class DispatcherTest {
     }
 
     @Test
+    fun `blocks after the edit and at the end of a turn when it cannot read a touched test file`() {
+        val large = "src/test/kotlin/LargeTest.kt"
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(large, "class LargeTest\n" + "// x\n".repeat(LARGE_LINES))
+
+        val edit = dispatcher.handle(Events.edit("claude", repository.root, large))
+        val output = dispatcher.handle(Events.parse("claude", "stop", repository.root))
+
+        assertThat(edit.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(edit.stderr).contains("$large: cannot read the file")
+        assertThat(decision(output)).isEqualTo("block")
+        assertThat(output.stdout).contains("$large: cannot read the file")
+    }
+
+    @Test
     fun `lets a turn end without output when the touched tests are clean`() {
         repository.write("README.md", "x\n")
         repository.commit()
@@ -389,5 +405,6 @@ class DispatcherTest {
 
     private companion object {
         const val DAYS = 31L
+        const val LARGE_LINES = 500_001
     }
 }
