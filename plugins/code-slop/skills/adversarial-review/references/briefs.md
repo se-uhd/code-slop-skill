@@ -1,7 +1,8 @@
 # Briefs of the adversarial review
 
-Fill in each part in angle brackets, and give the brief to the subagent as it is. A subagent knows only its brief, so
-the brief names every path and repeats the rules of the review word for word.
+Fill in each part in angle brackets, and give the brief to the subagent as it is, a reviewer with the examples of
+findings below it. A subagent knows only its brief, so the brief names every path and repeats the rules of the review
+word for word.
 
 ## Brief of a reviewer
 
@@ -20,8 +21,11 @@ Context
 - Results of the deterministic checks: <scratch>/checks.txt. Do not report what it already reports.
 - Checklist: the group <ID> of <catalog>/rules/review.toml and its rules. <The profiles of the languages in scope>
   say what the rules leave to a language.
+- Environment: <scratch>/env.sh, which sets the PATH, TMPDIR, and what else the tools need in a copy. Source it in
+  every shell.
 - Scratch directory: <scratch>/<area>/. Clone <scratch>/base into it for an experiment that changes or builds code,
-  and run only what the experiment needs, such as one test instead of the whole build.
+  and run only what the experiment needs, such as one test instead of the whole build. Keep the reproductions there,
+  because the disproving pass reruns them.
 
 Rules
 <the six rules of the review, word for word>
@@ -40,7 +44,7 @@ Severity
 - minor: a wrong result in a contrived case, or a cost for a reader that slows a change without causing a wrong one.
 
 Output
-Write your result to <scratch>/findings-<area>.md and return the same text, with these sections:
+Return your result as your final message, with these sections:
 1. Findings, the most severe first, each in this form:
    ### <area>-<n>. <the defect in one sentence>
    - Severity: critical, major, or minor
@@ -52,6 +56,8 @@ Write your result to <scratch>/findings-<area>.md and return the same text, with
 2. Questions: at most five, each with its place and the intention that it asks about.
 3. What held up: one line for each attempt that did not break the code.
 4. Not read: the parts of the scope that you did not read.
+5. For a diff only, Outside the diff: one line for each defect outside the changed lines and the code that depends on
+   them.
 ```
 
 ## Examples of findings
@@ -90,17 +96,19 @@ finding. Keep a finding only when you reproduce it yourself and none of the reas
 write these findings, so do not assume that they are right.
 
 Context
-<the items of the context of a reviewer, without the checklist>, and <catalog>/rules/review.toml for the rule IDs.
+<the items of the context of a reviewer, without the checklist and with the scratch directory
+<scratch>/disprove-<n>/>, and <catalog>/rules/review.toml for the rule IDs.
 
 Rules
 <the six rules of the review, word for word>
 
 Findings
-<the batch, word for word>
+<the batch, word for word, or the path of the file in the scratch directory that holds it>
 
 For each finding:
 1. Rerun its reproduction in a new clone of <scratch>/base under <scratch>/disprove-<n>/, and compare the output
-   with its evidence. For a finding of lines and their cost, read the lines and check that the cost follows from them.
+   with its evidence. Write your own reproduction when the finding has none that runs. For a finding of lines and
+   their cost, read the lines and check that the cost follows from them.
 2. Look for a reason that refutes it: No input reaches the code; an earlier check, a type, or the caller excludes the
    input; a document or a decision record states the behavior as intended; checks.txt already reports it; the
    expected behavior comes from taste and not from a requirement; the cost for a reader is not concrete; or the fix
@@ -108,8 +116,9 @@ For each finding:
 3. Check the severity against this scale: <the severity scale of the brief of a reviewer>.
 
 Output
-One section per finding:
-### <ID>: confirmed, refuted, or confirmed as <severity>
-- Reason: one or two sentences
+Return one section per finding as your final message:
+### <ID>: confirmed, confirmed as <severity>, confirmed in part, or refuted
+- Reason: one or two sentences, and for "confirmed in part" the part that holds
+- Fix: "as proposed", or the fix that your reproduction showed to work
 - Reproduction: the commands that you ran and their output
 ```

@@ -60,10 +60,11 @@ fails when a class is missing from its file.
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
   adapter, after the `header` of the profile, so that the scanner selects the profiles as in a repository. The bad
   example gives a finding of the detector and the good example none;
-- no field of a general rule and no title of a group names a language, a framework, or a tool. The names are the IDs
-  and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
-  a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
-  with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its spelling;
+- no field of a general rule, and no field of a group besides its ID, names a language, a framework, or a tool. The
+  names are the IDs and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of
+  the profiles, and a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between
+  its parts, and with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its
+  spelling;
 - no line of a catalog or a profile uses a word of `[vocabulary.avoid]` of the repository (see Avoided words), except
   in `rules/writing.toml`, which lists the words that its rules detect;
 - every rule of `rules/writing.toml` names known kinds of text and a bad and a good example of each, and every rule

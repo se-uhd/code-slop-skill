@@ -16,11 +16,14 @@ design, and the hard constraints that the review followed.
 | --- | --- | --- | --- | --- |
 | the ID and the title of the group | the counts of the confirmed findings | | | the count of the refuted ones |
 
+Count each finding once, under the area of its rule. The finding names the other areas that found it.
+
 ## 3. Findings
 
 The confirmed findings, the most severe first and then by area. Each one has the form of the brief of a reviewer, a
 number of the report (`F1`, `F2`, and so on) in place of the number of the reviewer, the areas that found it, and the
-verdict of the disproving pass with its reproduction.
+verdict of the disproving pass. Quote the commands and the output of each reproduction, because the scratch directory
+is gone when the user reads the report.
 
 ## 4. Deterministic checks
 
@@ -37,6 +40,9 @@ The questions of the reviewers, each with its place.
 
 ## 7. Coverage
 
-What held up, in one line per attempt, and the parts that the reviewers did not read. For a diff, a last section
-"Outside the diff" lists the findings outside the changed lines and the code that depends on them, one line each, for
+What held up, in one line per attempt, and the parts that the reviewers did not read.
+
+## 8. Outside the diff
+
+Only for a diff: the defects outside the changed lines and the code that depends on them, one line each, for
 `/code-slop:adversarial-review`.

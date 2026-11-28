@@ -42,7 +42,8 @@ or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slo
 A subagent knows only its brief, so every brief repeats these rules.
 
 1. **Read-only.** Do not edit, commit, check out, stash, fetch, or add a worktree in the repository, and do not run its
-   build there, because a build writes its output. Write only the report and the files of the scratch directory.
+   build there, because a build writes its output. Outside the repository, write only the report, the files of the
+   scratch directory, and the caches of the build tools, and set `TMPDIR` to a folder of the scratch directory.
 2. **No effect outside the machine.** Do not push, post, comment, approve, deploy, or send a message, do not change
    anything on another system, and do not call a production system. A network access only reads, such as a pull
    request, its commits, or the dependencies of a build. A reproduction runs in a scratch copy, with local fakes in
@@ -57,8 +58,10 @@ A subagent knows only its brief, so every brief repeats these rules.
    repository and in every scratch copy, such as "run the tests only in the container" or "never run X". The review
    follows a constraint that forbids or restricts an action, and only such a constraint (rule 4). The checks of
    code-slop only read files and run no code of the repository, so they run unless a constraint names code-slop.
-6. **Shared machine.** Never stop or kill a process that the review did not start, such as a shared daemon of a build
-   tool, and remove the scratch directory at the end.
+6. **Shared machine.** Never stop, kill, or delete what the review did not create, such as a shared daemon of a build
+   tool or a temporary file of another program. A subagent keeps its files in the scratch directory for the
+   disproving pass and removes nothing of it. At the end, the session removes the scratch directory and the
+   processes, containers, and images that the review started or built.
 
 ## Workflow
 
@@ -81,34 +84,48 @@ A subagent knows only its brief, so every brief repeats these rules.
    of `git -C "$root" ls-files --others --exclude-standard` except secret files, and commit them in the copy, so that
    the clones of the reviewers have them.
 
-3. **Deterministic checks.** Run these commands in the copy with `--root "$scratch/base"`, and write each command, its
-   exit code, and its output to `<scratch>/checks.txt`. A check that the configuration of the repository does not
-   switch on says so and finds nothing.
+   Check that Git and the tools that the repository pins run in the copy, because code-slop reads the files without
+   Git when Git fails there. A tool manager can refuse the configuration of a copy, such as the shims of mise for an
+   untrusted `mise.toml`. Then put the pinned tools on the `PATH` without the shims instead of trusting the copy, and
+   write this setup, with `TMPDIR`, to `<scratch>/env.sh` for the subagents. A constraint that names a task of the
+   tool manager, such as `mise run check`, then means the commands of the task, run as the task runs them, such as in
+   its container.
+
+3. **Deterministic checks.** Run these commands with the copy as the working directory and with
+   `--root "$scratch/base"`, and write each command, its exit code, and its output to `<scratch>/checks.txt`. Some
+   checks print nothing when the configuration of the repository does not switch them on, so record from the
+   configuration which checks it switches on.
    - `scan-tests --candidates`, `check-markdown` (never with `--fix`), `check-comments`, and `check-messages`;
    - `vendor --check` when `.claude/code-slop/vendor.tsv` exists, and `catalog --check` in a checkout of code-slop.
 
    The report lists these results, so no reviewer reports them again. Exit code 1 means that a check could not run.
 
 4. **Reviewers.** Start one reviewer per group of `rules/review.toml`, six in all, at the same time, each with its
-   brief from `references/briefs.md`. In Claude Code, start each with the Agent tool, and in Codex with spawn_agent.
-   Give a reviewer its brief and nothing else, and never the findings of another reviewer, which would steer its
-   search to the same places. Each one writes `<scratch>/findings-<area>.md` and returns the same text. In pi, follow
+   brief and the examples of `references/briefs.md`. When the client limits the subagents, start the others as soon as
+   a reviewer ends. In Claude Code, start each with the Agent tool, and in Codex with spawn_agent. Give a reviewer its
+   brief and the examples and nothing else, and never the findings of another reviewer, which would steer its search
+   to the same places. Each one returns its findings as its final message, because Claude Code does not let a
+   subagent write a file of findings, and the session saves them as `<scratch>/findings-<area>.txt`. In pi, follow
    "Without subagents" below.
 
-5. **Merge.** Merge findings with the same cause at the same place into one, which keeps every area that found it.
-   Remove a finding that `checks.txt` already reports. A finding without the evidence that its group names becomes a
-   question of the report.
+5. **Merge.** Merge the findings as the reviewers return them. Findings with the same cause at the same place become
+   one, with the rule of the first area and the names of the others. A cause with effects at different places gives
+   one finding per effect, each naming the shared cause and fix. Remove a finding that `checks.txt` already reports.
+   A finding without the evidence that its group names becomes a question of the report.
 
-6. **Disproving pass.** Give the findings, in batches of at most eight, to new subagents with the disproving brief of
-   `references/briefs.md`, because a reviewer tends to defend its own findings. Each disprover reruns every reproduction
-   in its own clone of `<scratch>/base` and returns for each finding "confirmed", "refuted" with the reason, or
-   "confirmed as <severity>" with the reason. Keep the confirmed findings with the severity of the disprover.
+6. **Disproving pass.** Give the merged findings, in batches of at most eight, to new subagents with the disproving
+   brief of `references/briefs.md`, because a reviewer tends to defend its own findings. Start a batch as soon as it
+   is full, and the last one when every reviewer has returned. A long batch goes into a file of the scratch directory
+   that the brief names. Each disprover reruns every reproduction in its own clone of `<scratch>/base` and returns a
+   verdict for each finding. Keep the confirmed findings, with the severity, the fix, and the part that the disprover
+   confirmed.
 
 7. **Report.** Write the report with `references/report-template.md` to `build/code-slop/adversarial-review.md` below
-   the root, or to the path that the user names, and create its directory. Do not commit it. If Git does not ignore
-   the path, tell the user that the report is an untracked file.
+   the root, or to the path that the user names, and create its directory. Quote the commands and the output of each
+   reproduction, because step 8 removes the scratch directory. Do not commit the report. If Git does not ignore the
+   path, tell the user that the report is an untracked file.
 
-8. **Answer.** Remove the scratch directory. Tell the user the path of the report, the count of findings per severity
+8. **Answer.** Remove what rule 6 names. Tell the user the path of the report, the count of findings per severity
    and area, each critical and major finding in one line, the run time, and the number of subagents.
 
 ## Without subagents
@@ -118,8 +135,8 @@ pi has no subagents, so the session takes the role of each reviewer in turn, and
 - Review the areas one after another, in the order of `rules/review.toml`. Before each area, read its brief as your
   only instructions, and start again from the code, not from the notes of an earlier area.
 - Do not open the findings file of another area before the disproving pass, and do not skip a place because another
-  area already looked at it. Step 5 merges the findings.
-- End each area by writing `<scratch>/findings-<area>.md`, and do not change it afterwards.
+  area already looked at it. Step 5 merges the findings after the last area.
+- End each area by writing `<scratch>/findings-<area>.txt`, and do not change it afterwards.
 - In the disproving pass, treat each finding as the claim of someone else: Rerun its reproduction in a new clone of
   `<scratch>/base`, and refute it when the output differs from its evidence.
 - State in the scope of the report that the areas ran one after another in one session.
