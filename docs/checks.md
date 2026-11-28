@@ -151,7 +151,7 @@ words is a problem of the configuration. Inside a file, an exemption comment sta
 `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
 wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
 in straight double quotes are no prose of the writer, also when they span lines of a paragraph. In a comment or a Markdown file, an
-exemption comment with the ID of a writing rule exempts its lines, as `[exemptions]` describes.
+exemption comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
@@ -192,7 +192,10 @@ with 1 when the download fails or the body holds no catalog. The build never run
 ## `[exemptions]`
 
 The exemption comment `code-slop: allow <ID>[,<ID>...] <reason>` exempts the lines that `docs/design.md` describes from
-the rules that the comment names, and `allow-file` exempts the whole file. It needs known rule IDs and a reason of at
+the rules that the comment names, and `allow-file` exempts the whole file. In `check-comments`, it covers its own line
+after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right below
+it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers its own
+line, or the next statement and the block that the statement opens. It needs known rule IDs and a reason of at
 least two words, and it starts the text of its comment line. The catalog gives the comment rules CM1 to CM3 exemptions
 of their own, so an exemption comment exempts none of them. In `check-comments`, a line that holds only a valid
 exemption comment or a `code-slop: follows` marker does not count as comment text, and the rest of its comment still

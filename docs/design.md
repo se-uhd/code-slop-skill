@@ -248,7 +248,9 @@ out a word inside a longer phrase that the line also uses. Code spans, link targ
 - `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9).
   `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments.
 - `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
-  with the exemption comments that `tests/Allowances.kt` reads for the test scanner. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
+  with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an exemption comment covers its own
+  line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
+  below it without its body. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
 - `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions,
   besides `rules/writing.toml`, which lists the words that its rules detect.
 - W4 of `rules/writing.toml` applies it to commit messages, messages, and the texts of a session.
@@ -335,8 +337,10 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`. The words of a rule go through `AvoidedWords`, the
 mechanism of `[vocabulary.avoid]`, and a word that the repository also avoids gives way to the entry of the repository,
-which names its replacement. In a comment or a Markdown file, an exemption comment with the ID of a writing rule exempts
-its lines, as for MD9 and CM13. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
+which names its replacement. An exemption
+comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and for CM13 in a
+comment, and in `check-messages` its line or the next statement and the block that the statement opens, as for the
+test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
 decided which rules are deterministic.
 
 `code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
