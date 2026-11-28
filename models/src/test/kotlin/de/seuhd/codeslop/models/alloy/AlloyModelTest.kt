@@ -17,7 +17,8 @@ class AlloyModelTest {
         one sig RED, GREEN extends Color {}
         sig Instant {}
         sig Lamp {
-            on: one Bool, color: one Color, started: lone Instant, history: seq Instant, next: set Lamp, parts: some Instant
+            on: one Bool, color: one Color, started: lone Instant,
+            history: seq Instant, next: set Lamp, parts: some Instant
         }
         fun lampNameMaxLength: Int { 40 }
         fun lampNamePattern: String { "[a-z]+" }

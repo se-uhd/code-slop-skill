@@ -11,6 +11,13 @@ class WritingRulesSyncTest {
     @TempDir
     private lateinit var dir: Path
 
+    private val longCell =
+        "a cell of a row of a table that is longer than the width of a line of the wrap of the copy, " +
+            "which keeps the row"
+    private val longItem =
+        "a nested item that is long enough to need a second line, because the copy wraps each item " +
+            "at the width of a line of the copy"
+
     private val layer =
         """
         # Writing rules: a layer
@@ -25,10 +32,10 @@ class WritingRulesSyncTest {
         | Restricted | Instead |
         |---|---|
         | utilize | use |
-        | a cell of a row of a table that is longer than the width of a line of the wrap of the copy, which keeps the row | x |
+        | $longCell | x |
 
           - a nested item of the rule
-          - a nested item that is long enough to need a second line, because the copy wraps each item at the width of a line of the copy
+          - $longItem
 
         **A paragraph without an ID** belongs to the rule above.
 

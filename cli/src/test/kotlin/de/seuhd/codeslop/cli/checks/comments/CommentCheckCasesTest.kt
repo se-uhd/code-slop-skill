@@ -292,6 +292,7 @@ class CommentCheckCasesTest {
             "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
                 "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\ndirective-exempts-group = true\n"
         const val MATTERMOST =
-            "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\ncount-blank-doc-lines = true\n"
+            "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\n" +
+                "count-blank-doc-lines = true\n"
     }
 }

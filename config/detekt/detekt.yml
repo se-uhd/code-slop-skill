@@ -10,6 +10,11 @@ code-slop-comments:
     internal: true
 style:
   active: true
+  # The limit of 120 characters holds for the lines of strings as well. With excludeRawStrings, detekt leaves out every
+  # line inside a string, and so does ktlint.
+  MaxLineLength:
+    active: true
+    excludeRawStrings: false
   UseIfInsteadOfWhen:
     active: true
   ForbiddenComment:

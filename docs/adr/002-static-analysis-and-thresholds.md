@@ -31,7 +31,9 @@ campus-coffee-consumption). The tool that checks their tests must meet the same 
 The second option, because a threshold without a measurement on this code cannot be checked.
 
 * The Kotlin compiler fails on a warning in every compilation and in every Gradle script.
-* ktlint checks every Kotlin file and Gradle script in the official style with lines of at most 120 characters.
+* ktlint checks every Kotlin file and Gradle script in the official style with lines of at most 120 characters. ktlint
+  and the default of detekt leave out the lines inside a string, so `MaxLineLength` of detekt sets
+  `excludeRawStrings: false`, and the limit holds for strings as well.
 * detekt applies its default rules and `config/detekt/detekt.yml` to `src/main` and `src/test` of each subproject and,
   in `detektBuildLogic`, to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the rules of
   `config/detekt/type-resolution.yml` with type resolution. No baseline of detekt accepts an existing finding.

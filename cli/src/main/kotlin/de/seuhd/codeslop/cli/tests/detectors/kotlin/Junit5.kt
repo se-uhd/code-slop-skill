@@ -116,7 +116,8 @@ class Junit5CatchesAssertionError : Detector {
     private companion object {
         private val CAUGHT = setOf("Throwable", "AssertionError", "Error", "org.opentest4j.AssertionFailedError")
         const val MESSAGE =
-            "The catch also swallows the AssertionError of a failed assertion. Catch the exception that the code throws."
+            "The catch also swallows the AssertionError of a failed assertion. " +
+                "Catch the exception that the code throws."
     }
 }
 

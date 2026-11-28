@@ -68,7 +68,8 @@ class AdrStructure(
                 settings.statusMessage
                     ?: "the status is one of ${statuses.joinToString("/")} from ${settings.template}, and " +
                     "$SUPERSEDED_STATUS takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', $AMENDED_BY " +
-                    "[ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it. Each link names an existing ADR."
+                    "[ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it. " +
+                    "Each link names an existing ADR."
         }
         if (firstLine(prose, "### Date")?.let(::isDate) != true) violations += "the date is YYYY-MM-DD."
         if (body(prose, "### Involved").none(::isBullet)) violations += "Involved lists a person."
