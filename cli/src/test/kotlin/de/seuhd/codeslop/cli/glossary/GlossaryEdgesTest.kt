@@ -35,7 +35,7 @@ class GlossaryEdgesTest {
         val glossary =
             Glossary(
                 "G.md",
-                "# G\n\n## Avoid\n\n| Avoid | Use instead | Scope |\n|---|---|---|\n| widget | part | Everywhere |\n" +
+                "# G\n\n## Avoid\n\n| Avoid | Use instead | Scope |\n|---|---|---|\n| widget | part | Retired |\n" +
                     "| gadget | tool | For the screen |\n"
             )
         val terms = Terms(Config.EMPTY)

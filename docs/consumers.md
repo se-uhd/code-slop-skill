@@ -69,6 +69,24 @@ checksum in `mise.toml` before each run, and `vendor --check` compares the jar t
 checksum of the pin, so a stale jar fails CI with the command that reinstalls it. A checksum never changes without a
 new version ([release.md](release.md)).
 
+## Take the avoided words from the glossary
+
+A repository with a glossary in the format of ai-slop can name it in `code-slop.toml`, so that the checks refuse the
+words of its table of vocabulary to avoid whose scope starts with `Retired` ([checks.md](checks.md)):
+
+```toml
+[vocabulary]
+glossary = "GLOSSARY.md"
+```
+
+The table itself quotes these words, so MD9 refuses its rows as well. Put an exemption comment on the line above the
+table, which covers the table up to the next blank line:
+
+```markdown
+<!-- code-slop: allow MD9 the table lists the words that the repository avoids -->
+| Avoid | Use instead | Scope and reason |
+```
+
 ## Verify the jars of the release strictly
 
 Gradle checks the jars of the release against the checksums in `gradle/verification-metadata.xml`. Pass

@@ -112,7 +112,12 @@ are not prose, so a quoted name stays in a code span. The message names the text
 | --- | --- | --- |
 | `avoid` | none | the table of the avoided words and phrases, each with the text to use instead |
 | `glossary` | none | the glossary whose table of vocabulary to avoid joins `avoid` |
-| `glossary-scope` | `^(?:Retired\|Everywhere\|In every sense)\b` | the pattern of the scope of a row that avoids its words in every sense |
+| `glossary-scope` | `^Retired\b` | the pattern of the scope of a row that avoids its words in every sense |
+
+The format of a glossary in `rules/ai-slop/glossary-format.md` names the sense of an avoided word in the column Scope
+and reason, and it has no value for a word that is avoided in every sense. code-slop takes `Retired` for it, the word
+that ai-slop uses for such vocabulary: `scan_glossary.py` of ai-slop reads a table headed Retired as vocabulary to
+avoid, and its review skills call these words retired vocabulary.
 
 Only an exemption comment exempts a use, in the form of `[exemptions]`: `code-slop: allow CM13 <reason>` in a comment,
 and `<!-- code-slop: allow MD9 <reason> -->` in a Markdown file. In Markdown, the comment covers its own line, or, on a

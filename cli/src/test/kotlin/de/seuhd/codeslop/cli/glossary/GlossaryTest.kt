@@ -36,8 +36,8 @@ class GlossaryTest {
         | artifact, *package* (a noun) | bundle | Retired. One name for the archive. |
         | dev build or "test-build" | test build | For a build from uncommitted changes. |
         | Tag | release tag | With a capital T. |
-        | bundle | archive | Everywhere. A defect of the glossary. |
-        | a \| b | c | Everywhere. |
+        | bundle | archive | Retired. A defect of the glossary. |
+        | a \| b | c | Retired. |
         """.trimIndent()
 
     private val glossary = Glossary("GLOSSARY.md", text)

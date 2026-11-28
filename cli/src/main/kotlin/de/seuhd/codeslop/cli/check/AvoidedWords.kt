@@ -82,8 +82,8 @@ class AvoidedWords(
             return AvoidedWords(words + own.avoided)
         }
 
-        /** The scope of a row of the glossary that avoids its words in every sense. */
-        const val GLOSSARY_SCOPE = """^(?:Retired|Everywhere|In every sense)\b"""
+        /** The scope of a glossary row that avoids its words in every sense: the retired vocabulary of ai-slop. */
+        const val GLOSSARY_SCOPE = """^Retired\b"""
 
         private fun pattern(word: String): Regex {
             val parts = word.trim().split(Regex("""\s+"""))
