@@ -1,4 +1,4 @@
-# Measurements of the test scanner
+# Measurements of the test scanner and the writing rules
 
 `code-slop scan-tests --candidates` ran read-only over clones of the main checkouts of the five repositories that use
 code-slop, on 2026-11-27, with the defaults and without a configuration file. The clone of mattermost-plugins leaves out
@@ -129,3 +129,123 @@ A rule that the configuration turns off or narrows needs such a `reason`, and a 
 
 The call orders of campus that ADR 020 requires take `code-slop: allow-file I2 ADR-020 requires the lock order` in
 each of the test files.
+
+## Writing rules
+
+`code-slop writing --candidates --range HEAD --max-count 200` ran read-only over the main checkouts of the five
+repositories and over this repository on 2026-11-27, with the defaults and without `[writing]`, so every kind of text
+counted: the comments and the messages of every language, the Markdown files, and the last 200 commits without merges
+(121 of coffee-kitty, 150 of pi-mail, and 105 of seuhd-infra). mattermost-plugins left out
+`coffeekitty/server/knowledge/` and `coffeekitty/spec/`, and pi-mail left out `local/`, through `[writing] exclude`. The
+commits were coffee-kitty b8fb740, campus-coffee-consumption 80944ccf, mattermost-plugins dd58a65, pi-mail dafe4b7, and
+seuhd-infra 9387f27. A false positive is a finding on text that the rule does not mean, such as a key symbol for W1. A
+finding in a copy of another text is a copy, which a repository excludes with `[writing] exclude`. The deterministic
+rules without a column have no finding in any repository.
+
+| Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | code-slop | False positives |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| W3 sentence of more than 35 words | 11 | 286 | 218 | 35 | 12 | 0 (59 rewritten) | 0 in a sample of 30 |
+| W4 avoided words in commits and messages | 0 | 0 | 0 | 0 | 0 | 29 commits | 0 |
+| W7 magic adverb | 0 | 0 | 0 | 0 | 1 commit | 0 | 0 |
+| W9 advertising | 0 | 0 | 0 | 2 copy | 0 | 0 | 0 |
+| W10 heading as a question clause | 1 | 8 | 2 | 2 | 0 | 0 (3 rewritten) | 0 |
+| W11 heading in title case | 0 | 8 | 0 | 0 | 0 | 0 | 0 |
+| W14 ornate noun | 0 | 0 | 0 | 1 copy | 0 | 0 | 0 |
+| W17 `serves as` | 0 | 1 | 0 | 1 copy | 1 | 0 | 0 |
+| W18 inflated verb | 0 | 0 | 0 | 1 copy | 0 | 0 (1 rewritten) | 0 |
+| W19 lead-in | 0 | 0 | 0 | 1 copy | 0 | 0 | 0 |
+| W22 figurative jargon | 0 | 1 | 0 | 1 copy | 0 | 0 | 0 |
+| W23 stock phrase of ai-slop | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+
+W1, W2, W5, W6, W8, W12, W13, W15, W16, W20, and W21 have no finding after the tuning below. The copy is
+`pi-extension/writing-rules.md` of pi-mail, which `/ai-slop:init` generated from the rules of ai-slop and the trope
+catalog, and which names the words that it avoids. The 29 commits of this repository use the figurative names that
+the commits of the branch `wording` replaced, and CI checks only the commits of a pull request.
+
+The heuristic rules gave these candidates, which only the review skills judge:
+
+| Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | code-slop |
+| --- | --- | --- | --- | --- | --- | --- |
+| W30 negative parallelism | 0 | 0 | 1 | 1 | 0 | 0 |
+| W31 fragments | 0 | 0 | 5 | 1 | 0 | 0 |
+| W33 intensifiers | 0 | 12 | 0 | 1 | 0 | 2 |
+| W34 counting | 0 | 7 | 6 | 5 | 1 | 4 |
+| W35 vague authority | 0 | 1 | 0 | 0 | 0 | 0 |
+| W38 ordinal openings | 0 | 0 | 0 | 1 | 0 | 0 |
+| W40 same openings | 22 | 18 | 26 | 9 | 0 | 27 |
+| W41 bold first words | 0 | 45 | 5 | 10 | 1 | 4 |
+| W43 false ranges | 0 | 0 | 0 | 0 | 2 | 0 |
+| W45 hyphen as a dash | 0 | 0 | 0 | 2 | 0 | 0 |
+
+### Tuning of the writing rules
+
+Each change below removed false positives of the first run, and no deterministic rule had to move to the heuristic
+class:
+
+- W1 took the whole range of arrows, so the shift key of pi-mail (U+21E7) counted. It takes the plain and the double
+  arrows now. A code span or a quotation that a line opens and the next line closes hid nothing before, which exposed
+  six ellipses in code spans of campus. Both now count as one word on the line that opens them.
+- W1 and W12 found the bad examples of the Vale fixtures of campus and of a test fixture of pi-mail. Directories of
+  test data, such as `fixtures` and `testdata`, keep their wording now.
+- W3 joined two sentences when the second started in lowercase, such as with a command or a package name, and a
+  finding in a doc comment named the line of `/**`. A sentence now ends at every mark before a space, except after
+  `e.g.`, `i.e.`, `etc.`, `vs.`, and `cf.`, and the finding names the line of the sentence.
+- W5 found the `I` of a quotation that a Go comment wraps over two lines, which the change of W1 fixed too.
+- W10 found the question titles of the decision records of campus and of this repository. A direct question and the
+  title of a document stay now.
+- W11 took the ID of a requirement of coffee-kitty, as in `FR-10 Raise Kitty Balance`, for the first word, and a
+  product name for title case. It now skips the IDs, counts a word as a proper noun when any Markdown file of the
+  repository writes it with a capital in the middle of a sentence, and needs every other word in capitals. A part in
+  parentheses, as in `Spelling (American vs. British)`, and the title of a document, such as `AI Slop Review` or the
+  name of a requirement of coffee-kitty, keep their capitals.
+- W17 found `can serve as` of pi-mail, which replaces no copula. It takes `serves as` and `stands as` only.
+- W18 leaves out `harness`, because a test harness is an established term, and the bare `leverage`, which is also a
+  noun. W22 leaves out `gate`, `drift`, and `lands`, which have literal senses in the consumers, and a repository adds
+  them to `[vocabulary.avoid]` as this repository does.
+
+### Glossary check
+
+`code-slop glossary --check` ran over the four repositories with a glossary, with the records of the scope paragraph
+of campus (`CHANGELOG.md`, `doc/20*.md`, and `doc/adr/*`) left out:
+
+| Repository | Violations | Uses in one sense | Identifiers | Head nouns | Without an entry | Definitions |
+| --- | --- | --- | --- | --- | --- | --- |
+| coffee-kitty | 0 | 343 | 127 | 75 | 100 | 1 |
+| campus-coffee-consumption | 1 | 971 | 469 | 275 | 100 | 10 |
+| mattermost-plugins | 1 | 359 | 105 | 748 | 100 | 3 |
+| pi-mail | 0 | 182 | 9 | 245 | 100 | 2 |
+
+The violation of campus is `stream membership` in a test comment, which its glossary retires in every sense, and the one
+of mattermost-plugins is `approval`, a term of the glossary that its table of vocabulary to avoid also lists. The first
+run had three more in campus: `event store` matched the verb in `an event stores`. A word of the glossary now matches as
+a whole word, as every avoided word does. `system` of campus, which the glossary avoids only in lowercase, no longer
+counts as the term `SYSTEM`. The candidates are many, so the check lists the five most used phrases per term and the
+hundred most used compounds without an entry.
+
+### Texts of a session
+
+The hooks of the branch `text-hooks` check the texts of a session too, which the catalog names as the kinds `post`,
+`brief`, `report`, and `reply`. `code-slop writing --as <kind> --candidates` read the texts that the measurement of
+that branch collected, with the configuration of this repository: 196 descriptions of pull requests of coffee-kitty
+and campus as posts, 198 briefs, 595 replies, and 32 Markdown files that a session wrote as documents.
+
+| Rule | Posts | Briefs | Replies | Written files | False positives |
+| --- | --- | --- | --- | --- | --- |
+| W1 typed characters | 24 | 10 | 20 | 4 | 0; the arrows of a statechart that a text talks about are justified |
+| W6 announcement | 10 | | | | 0 after the tuning below |
+| W10 heading as a question clause | 7 | 2 | 6 | 2 | 0 |
+| W12 `lives in` | 0 | 1 | 1 | 0 | 0 |
+| W17 `serves as` | 0 | 0 | 2 | 0 | 0 |
+| W4 avoided words, candidates | 37 | 89 | 74 | | names of branches and checks of other projects |
+
+The first run of that branch found false positives of three rules, which this branch now handles:
+
+- W6 matched `This PR replaces #162`, `This PR supersedes`, and `This PR is its own test`. It now leaves out a
+  sentence that relates the change to another one and the forms of to be and to have, and its ten remaining findings in
+  posts all announce the change, as in `This PR moves`.
+- W4 matched the rows of tables that list the avoided words, and the noun in `the surface that students see`. A table
+  whose first header is Avoid quotes its words now. W4 gives candidates in posts, briefs, reports, and replies,
+  because these texts use such nouns and name the branches and checks of other projects, such as the branch `gates`,
+  which keep their names (`candidate-kinds` of the rule).
+- W11 matched `Spelling (American vs. British)`. A part in parentheses no longer counts, and W11 gives candidates in
+  the texts of a session, which have no Markdown files around them that show the proper nouns.

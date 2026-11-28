@@ -14,8 +14,8 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   own with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.
 - `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the check of
   the coverage minimums, CPD, `scanTests` (the test scanner over the tests of the repository), `checkMarkdown`,
-  `checkComments`, `catalogCheck`, and `checkModels` (TLC). Run it before every commit. `gradle ktlintFormat` applies
-  the fixes of ktlint.
+  `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run it before every
+  commit. `gradle ktlintFormat` applies the fixes of ktlint.
 - CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011), each night over every class
   and for a change over the classes that it can affect (`scripts/pit-job.sh`), the check of the workflows,
   `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh`
@@ -37,6 +37,8 @@ The general rules stay apart from their implementations (ADR 004):
 - A new detector needs its profile entry with both examples, which `ProfileExamplesTest` runs through the scanner. A
   new language adapter names its `names` and an `exampleTestPath`.
 - A new mutation tool needs `plugins/code-slop/mutation/<tool>/README.md` and its adapter.
+- `plugins/code-slop/rules/ai-slop/` is a copy of the rules of ai-slop-skill. Change the selection in
+  `config/writing-rules.toml` and run `gradle syncWritingRules`, and never edit the copy (ADR 014).
 
 ## Conventions
 

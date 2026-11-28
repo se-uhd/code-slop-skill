@@ -15,8 +15,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Scans test files with the detectors of the profiles that apply to each file, applies the exemptions and the
- * baseline, and splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, the findings of
+ * Scans test files with the detectors of the profiles that apply to each file, and applies the exemptions and the
+ * baseline. It splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, the findings of
  * the heuristic rules that it only reports.
  */
 class Scanner(

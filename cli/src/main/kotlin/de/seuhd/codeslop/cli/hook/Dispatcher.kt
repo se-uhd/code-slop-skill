@@ -15,12 +15,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Dispatches a hook event of Claude Code, Codex, or pi to the checks: a commit to the commit check and the test
- * scanner; an edited file to the Markdown check, which first writes what it generates, to the test scanner, or to the
- * comment check; and the end of a turn to the test scanner over the test files that the session touched (ADR 010). A
- * prompt of the user records the baseline of the worktree of the turn (ADR 012) and the HEAD of each worktree, so that
- * a command that names `git commit` counts as a commit only when HEAD moved. The dispatcher acts only in the worktrees
- * of the repository of [project], or in any repository when [project] is null.
+ * Dispatches a hook event of Claude Code, Codex, or pi to the checks. A commit goes to the commit check and the test
+ * scanner. An edited file goes to the Markdown check, which first writes what it generates, the test scanner, or the
+ * checks of comments and messages. The end of a turn goes to the test scanner over the test files that the session
+ * touched (ADR 010). A prompt of the user records the baseline of the worktree of the turn (ADR 012) and the HEAD of
+ * each worktree. A command that names `git commit` then counts as a commit only when HEAD moved. The dispatcher acts
+ * only in the worktrees of the repository of [project], or in any repository when [project] is null.
  */
 class Dispatcher(
     project: Path?,
@@ -126,7 +126,8 @@ class Dispatcher(
         return listOf(
             Triple("markdown", Checks.markdown, markdown),
             Triple("tests", tests, tested),
-            Triple("comments", Checks.comments, code)
+            Triple("comments", Checks.comments, code),
+            Triple("messages", Checks.messages, code)
         ).filter { (key, _, paths) -> paths.isNotEmpty() && config.hookEnabled(key) }
             .fold(CheckResult()) { sum, (key, check, paths) ->
                 val target = CheckTarget.Files(paths.map { Path.of(it) })

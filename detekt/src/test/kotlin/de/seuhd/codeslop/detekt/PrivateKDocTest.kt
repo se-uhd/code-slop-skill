@@ -34,4 +34,17 @@ class PrivateKDocTest {
 
         assertEquals(emptyList<String>(), rule.reportedNames(code))
     }
+
+    @Test
+    fun `PrivateKDoc reports a KDoc on an internal declaration when internal is true`() {
+        val code = "/** A function. */\ninternal fun f() = 1\n\n/** A class. */\nclass Visible\n"
+        val strict = PrivateKDoc(RuleConfig(mapOf("internal" to true)))
+
+        assertEquals(listOf("f"), strict.reportedNames(code))
+        assertEquals(
+            listOf("The internal f has KDoc."),
+            strict.lintSource(code).map { it.message.substringBefore(" Delete") }
+        )
+        assertEquals(emptyList<String>(), rule.reportedNames(code))
+    }
 }

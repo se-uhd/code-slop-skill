@@ -45,6 +45,17 @@ refuse them (`docs/checks.md`).
 | violation | breach of a rule that a check reports as `path:line: message` | `Violation` | `docs/design.md`, Interface of the checks |
 | vendored copy | copy of the skills, catalogs, and launchers that `vendor` writes into a repository without the plugin, with the hash of each file in a manifest | `Vendor`, `vendor.tsv` | `docs/adr/001-one-jar-for-the-hooks-and-checks.md` |
 
+## Writing
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| kind of text | class of the prose of a repository that one check reads and one subset of the writing rules covers: a comment, a commit message, a Markdown document, a message, or a text of a session: a post, such as the description of a pull request, a brief, a report, or a reply | `TextKind`, `[writing] kinds` | `docs/checks.md`, `[writing]` |
+| message | string literal of the code outside the tests that a program prints, logs, or throws, as a call of the comment profile of its language or of `[messages] calls` shows | `Sources.messages`, `check-messages` | `docs/checks.md`, `[messages]` |
+| writing rule | general rule of `rules/writing.toml` for the prose of one or more kinds of text. Note: The rules of `rules/ai-slop/` are rules of ai-slop that the review skills apply, not writing rules of code-slop. | `WritingRule` | `docs/adr/014-writing-rules-from-ai-slop.md` |
+| writing detector | implementation of one kind of detection for the writing rules that name it, such as a list of words or a set of characters | `WritingDetector`, `detector` in `rules/writing.toml` | `docs/design.md`, Writing rules |
+| passage | piece of prose of one kind of text that a writing detector reads, such as a comment group, a block of a Markdown file, or a bullet of a commit message | `Passage`, `Sources` | `docs/design.md`, Writing rules |
+| trope catalog | list of the AI writing tropes of tropes.fyi with a status each, which the review skills fetch live and never copy | `Tropes`, `code-slop tropes`, `rules/tropes-in-code.md` | `docs/adr/014-writing-rules-from-ai-slop.md` |
+
 ## Git
 
 | Term | Definition | Code | Source |

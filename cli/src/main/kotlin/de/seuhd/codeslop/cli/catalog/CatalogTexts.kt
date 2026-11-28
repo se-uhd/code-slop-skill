@@ -64,7 +64,7 @@ internal class CatalogTexts(
         listOf("rules", "profiles").flatMap { directory ->
             resources
                 .list(directory)
-                .filterKeys { it.endsWith(".toml") }
+                .filterKeys { it.endsWith(".toml") && !(directory == "rules" && it == WORD_LISTS) }
                 .flatMap { (name, text) ->
                     text.lines().withIndex().flatMap { (index, line) ->
                         words.find(line).map {
@@ -86,7 +86,22 @@ internal class CatalogTexts(
         }
 
     private companion object {
-        private val UNCHECKED_FIELDS = setOf("id", "detection", "references", "baseline", "checked-by")
+        private val UNCHECKED_FIELDS =
+            setOf(
+                "id",
+                "detection",
+                "references",
+                "baseline",
+                "checked-by",
+                "detector",
+                "kinds",
+                "patterns",
+                "scope",
+                "characters",
+                "ranges",
+                "trope"
+            )
+        private const val WORD_LISTS = "writing.toml"
 
         private val REFERENCE_ID = Regex("[a-z0-9][a-z0-9-]*")
     }

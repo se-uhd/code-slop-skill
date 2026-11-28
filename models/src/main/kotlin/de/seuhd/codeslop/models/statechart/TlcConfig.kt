@@ -53,8 +53,8 @@ class TlcConfig(
 
         /**
          * Parses a TLC configuration file without its TLA+ comments. The command does not support a PROPERTY, which
-         * needs the check of a temporal formula, or a CONSTRAINT, with which TLC leaves out the steps from the states
-         * at the bound, so these states would count as deadlocks.
+         * needs the check of a temporal formula. It does not support a CONSTRAINT either, with which TLC leaves out the
+         * steps from the states at the bound, so these states would count as deadlocks.
          *
          * @param text the content of the file
          * @return the INVARIANTs and the other tokens of the file

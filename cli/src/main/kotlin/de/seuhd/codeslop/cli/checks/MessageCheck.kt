@@ -1,0 +1,90 @@
+package de.seuhd.codeslop.cli.checks
+
+import de.seuhd.codeslop.cli.check.Check
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.writing.Sources
+import de.seuhd.codeslop.cli.writing.TextKind
+import de.seuhd.codeslop.cli.writing.WritingChecks
+import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readText
+
+/**
+ * Checks the messages that the code prints or logs against the deterministic writing rules, in a repository whose
+ * `[writing] kinds` names `message`. A message is a string literal in a call that the comment profile of its language
+ * names in `[messages] calls`, or that `[messages] calls` of `code-slop.toml` adds, such as the constructor of a
+ * violation. The languages are those of `[messages] languages`, or of `[comments] languages`, and test files have no
+ * messages.
+ */
+class MessageCheck : Check {
+    override val name = "check-messages"
+
+    override fun check(request: CheckRequest): CheckResult {
+        val writing = WritingChecks(request.config, request.root)
+        val table = request.config.table("messages")
+        val languages =
+            (table.strings("languages") ?: request.config.strings("comments.languages")).orEmpty().mapNotNull {
+                Languages.byId(it)
+            }
+        return when {
+            writing.problems.isNotEmpty() -> CheckResult(failures = writing.problems)
+            TextKind.MESSAGE !in writing.kinds -> CheckResult()
+            languages.isEmpty() -> CheckResult(notes = listOf(NOTHING))
+            else -> check(request, writing, table.strings("calls").orEmpty().map(::Regex), languages)
+        }
+    }
+
+    private fun check(
+        request: CheckRequest,
+        writing: WritingChecks,
+        calls: List<Regex>,
+        languages: List<LanguageAdapter>
+    ): CheckResult {
+        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty()
+        val paths =
+            if (requested.isEmpty()) {
+                Git.paths(request.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
+            } else {
+                requested.map {
+                    (
+                        if (it.isAbsolute) {
+                            request.root.relativize(
+                                it
+                            )
+                        } else {
+                            it
+                        }
+                    ).normalize().invariantSeparatorsPathString
+                }
+            }
+        val violations =
+            paths.sorted().flatMap { path ->
+                val language = Languages.of(path, languages)
+                val file = request.root.resolve(path)
+                if (language != null && message(path, language, writing) && file.isRegularFile()) {
+                    writing.violations(Sources.messages(SourceFile(path, language, file.readText()), calls))
+                } else {
+                    emptyList()
+                }
+            }
+        return CheckResult(violations)
+    }
+
+    private fun message(
+        path: String,
+        language: LanguageAdapter,
+        writing: WritingChecks
+    ): Boolean = language.testPatterns.none { it.containsMatchIn(path) } && writing.applies(TextKind.MESSAGE, path)
+
+    private companion object {
+        const val NOTHING =
+            "check-messages checks nothing, because code-slop.toml names no languages in [messages] languages or " +
+                "[comments] languages."
+    }
+}

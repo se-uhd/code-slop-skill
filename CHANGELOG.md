@@ -7,6 +7,18 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
+- The writing rules W1 to W46 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
+  of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
+- `check-messages` checks the messages of the code, and the checks of comments, Markdown files, and commit messages
+  apply the writing rules of their kind.
+- `gradle syncWritingRules` copies the selected rules of ai-slop-skill at a pinned version into `rules/ai-slop/`, and
+  `writingRulesCheck` fails when the copy no longer matches that version.
+- `code-slop writing` reports the writing rules with candidates, `code-slop glossary` lists and checks the terms of a
+  repository, and `code-slop tropes` fetches the trope catalog of tropes.fyi.
+- The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
+- `[vocabulary] glossary` adds the rows of a glossary that avoid a word in every sense to the avoided words.
+- The kinds `post`, `brief`, `report`, and `reply` of the texts of a session, `candidate-kinds` of a writing rule, and
+  `code-slop writing --as <kind>`, which reads files as texts of a kind.
 - The repository has a Gradle build with the subprojects `cli` (artifact `code-slop-cli`) and `models` (artifact
   `code-slop-models`), and a `mise.toml` that pins Java, Gradle, and TLC.
 - The manifests of the Claude Code plugin and of the pi package, and the MIT license.
@@ -91,6 +103,10 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
+- `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
+  sets. The default `false` keeps the rule as the consumers run it.
+- The generated catalog documents keep each code span on one line, where a check sees it whole.
 - `[tests] heuristics = "baseline"` and the field `baseline` of a catalog rule replace their earlier figurative names,
   without an alias, since no release had them.
 - The messages of `LineComment` and `PrivateKDoc`, of the runner, and of some detectors say the same in plainer words.

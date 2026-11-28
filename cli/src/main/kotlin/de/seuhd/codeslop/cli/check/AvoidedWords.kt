@@ -1,6 +1,11 @@
 package de.seuhd.codeslop.cli.check
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.glossary.Glossary
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readText
 
 /**
  * The words that a repository avoids in its prose, from the table `[vocabulary.avoid]` of `code-slop.toml`, each with
@@ -11,6 +16,9 @@ import de.seuhd.codeslop.cli.config.Config
 class AvoidedWords(
     avoid: Map<String, String>
 ) {
+    /** The avoided words with the text to use instead of each. */
+    val avoided: Map<String, String> = avoid
+
     /** An avoided [word] that a text uses, and the text to use [instead]. */
     data class Use(
         val word: String,
@@ -40,6 +48,7 @@ class AvoidedWords(
         private val CODE = Regex("`+[^`]*`+")
         private val LINK_TARGET = Regex("""]\([^)]*\)""")
         private val URL = Regex("""\bhttps?://\S+""")
+        private const val GLOSSARY_KEY = "[vocabulary] glossary"
         private const val WORD_CHARACTER = """[\p{L}\p{N}_]"""
 
         /** The avoided words of the repository with [config]. */
@@ -49,6 +58,32 @@ class AvoidedWords(
                     it.key.toString() to it.value.toString()
                 }
             )
+
+        /**
+         * The words of [from], and the rows of the glossary of `[vocabulary] glossary` below [root] with a scope that
+         * matches `[vocabulary] glossary-scope`, which avoid a word in every sense. A term is never avoided.
+         */
+        fun forRepository(
+            config: Config,
+            root: Path?
+        ): AvoidedWords {
+            val own = from(config)
+            val path = config.string("vocabulary.glossary")
+            val file = if (root == null || path == null) null else RepositoryPaths.resolve(root, path, GLOSSARY_KEY)
+            if (path == null || file == null || !file.isRegularFile()) return own
+            val glossary = Glossary(path, file.readText())
+            val scope = Regex(config.string("vocabulary.glossary-scope") ?: GLOSSARY_SCOPE)
+            val words =
+                glossary.avoided
+                    .filter { scope.containsMatchIn(it.scope) && !Glossary.CASE.containsMatchIn(it.scope) }
+                    .flatMap { row -> row.words.map { it to row.instead } }
+                    .filter { (word, _) -> word.lowercase() !in glossary.terms }
+                    .toMap()
+            return AvoidedWords(words + own.avoided)
+        }
+
+        /** The scope of a row of the glossary that avoids its words in every sense. */
+        const val GLOSSARY_SCOPE = """^(?:Retired|Everywhere|In every sense)\b"""
 
         private fun pattern(word: String): Regex {
             val parts = word.trim().split(Regex("""\s+"""))

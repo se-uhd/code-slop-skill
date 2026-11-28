@@ -1,0 +1,140 @@
+package de.seuhd.codeslop.cli.writing
+
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.Detection
+import de.seuhd.codeslop.cli.catalog.Resources
+import de.seuhd.codeslop.cli.check.AvoidedWords
+import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.vendor.Layout
+import java.nio.file.Path
+
+/**
+ * What the detectors know of the repository: the words that it and its glossary avoid, and a maximum length of a
+ * sentence that `[writing] max-sentence-words` sets instead of the one of the rule.
+ */
+data class WritingContext(
+    val vocabulary: AvoidedWords = AvoidedWords(emptyMap()),
+    val maxSentenceWords: Int? = null,
+    /** The words that the Markdown files of the repository write with a capital in the middle of a sentence. */
+    val properNouns: Set<String> = emptySet()
+)
+
+/** The rules of the writing catalog, applied by their detectors to the passages of one file or one commit. */
+class Writing(
+    private val rules: List<WritingRule>,
+    private val context: WritingContext = WritingContext(),
+    private val detectors: List<WritingDetector> = WritingDetectors.all
+) {
+    /**
+     * The findings in [passages] of the rules of a class of [detections] whose kinds include a passage. A finding in a
+     * candidate kind of its rule counts only with [Detection.HEURISTIC].
+     */
+    fun findings(
+        passages: List<Passage>,
+        detections: Set<Detection> = setOf(Detection.DETERMINISTIC),
+        properNouns: Set<String> = emptySet()
+    ): List<WritingFinding> {
+        val context = if (properNouns.isEmpty()) context else context.copy(properNouns = properNouns)
+        val kinds = passages.map { it.kind }.toSet()
+        return rules
+            .filter { it.detection in detections && it.kinds.any(kinds::contains) }
+            .flatMap { rule ->
+                val detector = detectors.firstOrNull { it.name == rule.detector }
+                detector?.find(rule, passages.filter { it.kind in rule.kinds }, context).orEmpty()
+            }.filter { !it.candidate || Detection.HEURISTIC in detections }
+            .distinct()
+            .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
+    }
+}
+
+/**
+ * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`:
+ * `kinds` opts in per kind of text, `exclude` keeps files out, `max-sentence-words` sets the length of a sentence, and
+ * `[writing.rules.<ID>]` turns a rule off with `enabled = false` and a `reason` of at least two words. The files that
+ * `vendor` manages are copies, and test data is data, so both keep their wording.
+ */
+class WritingChecks(
+    config: Config,
+    root: Path?,
+    catalog: Catalog = Catalog.bundled
+) {
+    private val table = config.table("writing")
+    val kinds: Set<TextKind> =
+        table
+            .strings("kinds")
+            .orEmpty()
+            .mapNotNull(TextKind::of)
+            .toSet()
+    private val exclude = (table.strings("exclude").orEmpty() + FIXTURES).map(::Glob)
+    private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
+    private val rules = WritingRule.of(catalog)
+    private val disabled: Map<String, Config> =
+        table.table("rules").values.keys.associateWith { table.table("rules").table(it) }.filterValues {
+            it.bool("enabled") == false
+        }
+
+    /** The problems of the configuration: an unknown kind, an unknown rule, or a rule turned off without a reason. */
+    val problems: List<String> =
+        table.strings("kinds").orEmpty().filter { TextKind.of(it) == null }.map {
+            "[writing] kinds names \"$it\", which is none of ${TextKind.entries.joinToString(
+                ", "
+            ) { kind -> kind.key }}."
+        } +
+            table.table("rules").values.keys.filter { id -> rules.none { it.id == id } }.map {
+                "[writing.rules.$it] names no rule of the writing catalog."
+            } +
+            disabled
+                .filterValues {
+                    (
+                        it
+                            .string("reason")
+                            ?.trim()
+                            ?.split(Regex("\\s+"))
+                            ?.size ?: 0
+                    ) < MIN_REASON_WORDS
+                }.keys
+                .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." }
+
+    private val writing =
+        Writing(
+            rules.filter { it.id !in disabled },
+            WritingContext(AvoidedWords.forRepository(config, root), table.int("max-sentence-words"))
+        )
+
+    /** Whether the check of [kind] applies the writing rules to the file at [path]. */
+    fun applies(
+        kind: TextKind,
+        path: String
+    ): Boolean = kind in kinds && exclude.none { it.matches(path) } && !layout.manages(path)
+
+    /**
+     * The violations of the deterministic writing rules in [passages], which hold one file or one commit, without the
+     * findings whose rule ID and line [exempt] exempts, as an exemption comment does.
+     */
+    fun violations(
+        passages: List<Passage>,
+        withLine: Boolean = true,
+        properNouns: Set<String> = emptySet(),
+        exempt: (String, Int) -> Boolean = { _, _ -> false }
+    ): List<Violation> =
+        writing.findings(passages, properNouns = properNouns).filterNot { exempt(it.rule, it.line) }.map {
+            if (withLine) {
+                Violation(
+                    it.path,
+                    it.line,
+                    it.message
+                )
+            } else {
+                Violation(it.path, null, "line ${it.line} ${it.message}")
+            }
+        }
+
+    companion object {
+        private const val MIN_REASON_WORDS = 2
+
+        /** The directories of test data, whose text is data and keeps its wording. */
+        val FIXTURES = listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**")
+    }
+}

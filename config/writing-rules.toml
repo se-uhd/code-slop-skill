@@ -1,0 +1,378 @@
+# The writing rules that code-slop takes from ai-slop-skill, which stays their one source. `gradle syncWritingRules`
+# writes plugins/code-slop/rules/ai-slop/ from the files of the pinned commit, which Gradle downloads and verifies with
+# the checksums of gradle/verification-metadata.xml, and `gradle check` fails when the copy no longer matches the
+# selected rules of that commit. To update, change version and commit, run
+# `gradle --write-verification-metadata sha256 syncWritingRules`, and review the diff of the copy. docs/design.md
+# describes the sync. Each selected rule has the reason for its selection, which the copy shows.
+
+[source]
+repository = "se-uhd/ai-slop-skill"
+version = "2026-11_rev10"
+commit = "561e452560acc4f07586074d6d18032061067d82"
+target = "plugins/code-slop/rules/ai-slop"
+
+# The format of GLOSSARY.md, which the glossary skill and `code-slop glossary` follow.
+[[copy]]
+file = "plugins/ai-slop/shared/glossary-format.md"
+
+# The subset for the text that a reader of the code meets in the editor, the terminal, or the log of Git. The STE
+# layer applies to it, because these texts are short and read in passing.
+[[subset]]
+name = "ste"
+title = "Writing rules for code comments, CLI and log messages, and commit messages"
+scope = """
+These rules apply to code comments, doc comments, the messages that a program prints or logs, and commit messages. \
+They are the general rules of ai-slop that matter in such short texts, and the rules of its STE layer, which keep \
+the sentences short and plain. The review skills of code-slop apply them with judgment, and the checks of code-slop \
+enforce the deterministic rules of `rules/writing.toml` in a repository that opts in.\
+"""
+layers = ["plugins/ai-slop/shared/rules-general.md", "plugins/ai-slop/shared/rules-ste.md"]
+
+[[subset.rule]]
+id = "G.context-first"
+reason = "Every other rule is a diagnostic, and a comment that states what the code cannot stays."
+
+[[subset.rule]]
+id = "G.american-english"
+reason = "Identifiers, comments, and messages of one repository use one spelling."
+
+[[subset.rule]]
+id = "G.restricted-words"
+reason = "Inflated verbs such as `utilize` are the most frequent filler in comments and commit messages."
+
+[[subset.rule]]
+id = "G.catalog-precedence"
+reason = "The review skills apply the trope catalog of tropes.fyi, and these rules win where the two disagree."
+
+[[subset.rule]]
+id = "G.phrases-to-avoid"
+reason = "Stock phrases such as `need not` read as filler in a comment as much as in a document."
+
+[[subset.rule]]
+id = "G.one-term"
+reason = "A comment, a message, and an identifier that name one concept with two terms make a reader search twice."
+
+[[subset.rule]]
+id = "G.anchor-pronouns"
+reason = "A comment that starts with `It` or `This` often points at a line that the reader cannot see."
+
+[[subset.rule]]
+id = "G.em-dash-glyphs"
+reason = "A typed em dash in source code is a tell of generated text, and a check finds every one."
+
+[[subset.rule]]
+id = "G.sentence-padding"
+reason = "Comments and messages are read in passing, so a phrase such as `in order to` costs the most there."
+
+[[subset.rule]]
+id = "G.be-concrete"
+reason = "A comment or a message that says `handles the edge cases` tells the reader nothing that the code does not."
+
+[[subset.rule]]
+id = "G.hedge-from-evidence"
+reason = "A comment that says `might` or `should` without a reason leaves the reader unsure what the code guarantees."
+
+[[subset.rule]]
+id = "G.plain-language"
+reason = "The four rules below it name the habits that make code text read as generated."
+
+[[subset.rule]]
+id = "G.no-coinages"
+reason = "Code text invents compounds and turns verbs into nouns, such as `a write`, more than any other text."
+
+[[subset.rule]]
+id = "G.plain-words"
+reason = "Insider words such as `surface` or `land` replace a plain verb that every reader of the code knows."
+
+[[subset.rule]]
+id = "G.no-figurative-language"
+reason = "Comments personify code, as in `the parser wants`, where the plain form names what the code does."
+
+[[subset.rule]]
+id = "G.noun-stacks"
+reason = "Identifiers turn into noun chains in prose, which a commit message or a comment then repeats."
+
+[[subset.rule]]
+id = "T.short-sentences"
+reason = "A sentence of a comment or a message has one point, and a check fails a sentence of more than 35 words."
+
+[[subset.rule]]
+id = "T.active-voice"
+reason = "A comment or a message that names the actor says which code, user, or tool does what."
+
+[[subset.rule]]
+id = "T.verbs-not-nouns"
+reason = "A message such as `validation of the input failed` hides which input and which check."
+
+[[subset.rule]]
+id = "T.keep-articles"
+reason = "Comments and commit messages drop articles more than any other text, and STE names both."
+
+[[subset.rule]]
+id = "T.one-meaning"
+reason = "Words such as `run`, `check`, and `test` take several meanings in one repository."
+
+[[subset.rule]]
+id = "T.quotations"
+reason = "A comment or a commit message quotes output, which stays as the program printed it."
+
+[[subset.rule]]
+id = "T.literals"
+reason = "Identifiers, commands, and paths in code text stay exactly as the code spells them."
+
+[[subset.rule]]
+id = "T.keep-original"
+reason = "A review of existing comments keeps a sentence that a rewrite would make less precise."
+
+# The subset for the documents of a repository, which readers read from the start to the end.
+[[subset]]
+name = "general"
+title = "Writing rules for Markdown documents, decision records, and READMEs"
+scope = """
+These rules apply to the Markdown documents of a repository: the README, the decision records, the design notes, the \
+changelog, the guides, and the instructions for agents. They are the general layer of ai-slop without its rules for \
+research articles, LaTeX, and the Economist guide, which code-slop leaves out. The review skills of code-slop apply \
+them with judgment, and the checks of code-slop enforce the deterministic rules of `rules/writing.toml` in a \
+repository that opts in.\
+"""
+layers = ["plugins/ai-slop/shared/rules-general.md"]
+
+[[subset.rule]]
+id = "G.context-first"
+reason = "Every other rule is a diagnostic, and a passage that already works stays."
+
+[[subset.rule]]
+id = "G.american-english"
+reason = "The documents of one repository use one spelling."
+
+[[subset.rule]]
+id = "G.data-singular"
+reason = "The documents of one repository treat `data` as one form."
+
+[[subset.rule]]
+id = "G.such-as"
+reason = "Documents introduce examples often, and `such as` marks them in the register of a document."
+
+[[subset.rule]]
+id = "G.restricted-words"
+reason = "Inflated words are the most frequent tell of a generated README."
+
+[[subset.rule]]
+id = "G.consequence-connectives"
+reason = "Design notes and decision records argue, and one connective for every consequence flattens the argument."
+
+[[subset.rule]]
+id = "G.catalog-precedence"
+reason = "The review skills apply the trope catalog of tropes.fyi, and these rules win where the two disagree."
+
+[[subset.rule]]
+id = "G.phrases-to-avoid"
+reason = "Stock phrases read as filler in a document."
+
+[[subset.rule]]
+id = "G.one-term"
+reason = "A README and a decision record that name one concept with two terms confuse a new contributor."
+
+[[subset.rule]]
+id = "G.define-once"
+reason = "A design document defines its terms once, and the glossary of the repository holds them."
+
+[[subset.rule]]
+id = "G.distinct-synonyms"
+reason = "Two concepts of the code that the documents name alike need the distinction stated."
+
+[[subset.rule]]
+id = "G.definition-form"
+reason = "The glossary of a repository defines each term in the form of ISO 704."
+
+[[subset.rule]]
+id = "G.anchor-pronouns"
+reason = "A paragraph of a document that starts with This often points at a passage far above."
+
+[[subset.rule]]
+id = "G.bare-quantifiers"
+reason = "Decision records compare options, and a bare `Both` or `Neither` leaves the reader to supply the option."
+
+[[subset.rule]]
+id = "G.summarizing-nouns"
+reason = "A document that says `these tools` after a passage that names none refers to nothing."
+
+[[subset.rule]]
+id = "G.definite-article"
+reason = "A document that introduces a component with `the` reads as if the reader knew it."
+
+[[subset.rule]]
+id = "G.stand-ins"
+reason = "`The former` and `the latter` make a reader of a long document search for the referent."
+
+[[subset.rule]]
+id = "G.active-voice"
+reason = "A design document that names the actor says which component does what."
+
+[[subset.rule]]
+id = "G.consistent-tense"
+reason = "A decision record that changes tense blurs what was decided and what holds now."
+
+[[subset.rule]]
+id = "G.participial-openings"
+reason = "A run of `-ing` openings in a guide hides who acts."
+
+[[subset.rule]]
+id = "G.keep-that"
+reason = "Documents are formal prose, where a dropped `that` makes a reader parse a clause twice."
+
+[[subset.rule]]
+id = "G.whose-on-things"
+reason = "`Whose` clauses on files and settings are a frequent form in generated documentation."
+
+[[subset.rule]]
+id = "G.possessive-on-things"
+reason = "`The repository's files` and `the config's keys` read as ownership where an of-phrase names the relation."
+
+[[subset.rule]]
+id = "G.no-plus-noun"
+reason = "A document that says `no explicit support` leaves open whether the support exists."
+
+[[subset.rule]]
+id = "G.em-dashes"
+reason = "Dashes as pauses are the most visible tell of a generated document."
+
+[[subset.rule]]
+id = "G.em-dash-glyphs"
+reason = "A typed em dash in a Markdown file is a tell of generated text, and a check finds every one."
+
+[[subset.rule]]
+id = "G.colons"
+reason = "A colon in every other sentence is the form that a dash takes when dashes are restricted."
+
+[[subset.rule]]
+id = "G.introducer-colon"
+reason = "Documents introduce lists often, and the colon tells the reader that the list completes the sentence."
+
+[[subset.rule]]
+id = "G.semicolons"
+reason = "A semicolon between two clauses of a document is mostly a period that the writer avoided."
+
+[[subset.rule]]
+id = "G.connectives"
+reason = "`Such as` and `that is` name the relation that a dash or a colon leaves to the reader."
+
+[[subset.rule]]
+id = "G.pause-mark-count"
+reason = "Dashes, colons, and semicolons together show whether a document pauses in every sentence."
+
+[[subset.rule]]
+id = "G.sentence-length"
+reason = "Sentences of the same length in a row make a guide monotonous."
+
+[[subset.rule]]
+id = "G.compound-hyphens"
+reason = "Technical documents stack nouns before nouns, and a hyphen there is mostly noise."
+
+[[subset.rule]]
+id = "G.oxford-comma"
+reason = "Documents list options and steps, and the comma before `and` keeps the last two apart."
+
+[[subset.rule]]
+id = "G.connected-prose"
+reason = "A design document argues from one paragraph to the next, which a list of claims does not."
+
+[[subset.rule]]
+id = "G.no-formulaic-openings"
+reason = "A section of a README that opens with `In today's` or with an announcement delays its point."
+
+[[subset.rule]]
+id = "G.no-formulaic-closings"
+reason = "A paragraph of a document that ends with `Overall` repeats what the reader just read."
+
+[[subset.rule]]
+id = "G.paragraph-length"
+reason = "Generated documents cut paragraphs into one-sentence fragments for emphasis."
+
+[[subset.rule]]
+id = "G.no-rule-of-three"
+reason = "A README that lists three adjectives for every feature lists them for the rhythm, not for the reader."
+
+[[subset.rule]]
+id = "G.no-announced-counts"
+reason = "Documents announce the number of reasons or steps where the reader tracks no count."
+
+[[subset.rule]]
+id = "G.short-enumerations"
+reason = "A guide that lists every case in a sentence hides the cases that matter."
+
+[[subset.rule]]
+id = "G.no-list-cramming"
+reason = "A decision record that packs its consequences into one sentence loses the relations between them."
+
+[[subset.rule]]
+id = "G.no-prose-listicle"
+reason = "Paragraphs that open with `The first` and `The second` are a list in disguise."
+
+[[subset.rule]]
+id = "G.parenthetical-lists"
+reason = "A list in parentheses in a guide leaves open whether it is complete."
+
+[[subset.rule]]
+id = "G.one-example-signal"
+reason = "A document that mixes `e.g.` and `etc.` signals the same thing twice."
+
+[[subset.rule]]
+id = "G.no-excess-bold"
+reason = "Bold in running text and on the first words of each bullet is a tell of generated documentation."
+
+[[subset.rule]]
+id = "G.refer-back"
+reason = "A README, a design note, and the instructions for agents repeat each other unless each points to one place."
+
+[[subset.rule]]
+id = "G.sentence-padding"
+reason = "Documents that an agent writes spend words on lead-ins such as `it is important to note`."
+
+[[subset.rule]]
+id = "G.paragraph-padding"
+reason = "A section that announces what it then does costs a sentence that the reader skips."
+
+[[subset.rule]]
+id = "G.reformulate"
+reason = "A review of a document rewrites a flagged sentence and keeps its content."
+
+[[subset.rule]]
+id = "G.match-voice"
+reason = "A change to a document keeps the register of the rest of it."
+
+[[subset.rule]]
+id = "G.be-concrete"
+reason = "A document that names `a number of aspects` says less than one that names them."
+
+[[subset.rule]]
+id = "G.hedge-from-evidence"
+reason = "A decision record that hedges every consequence states no consequence."
+
+[[subset.rule]]
+id = "G.take-positions"
+reason = "A decision record decides, and artificial balance hides the decision."
+
+[[subset.rule]]
+id = "G.no-metacommentary"
+reason = "Asides such as `more on this below` address the reader instead of stating the point."
+
+[[subset.rule]]
+id = "G.plain-language"
+reason = "The four rules below it name the habits that make a document read as generated."
+
+[[subset.rule]]
+id = "G.no-coinages"
+reason = "Documents of code invent compounds and labels that no reader knows."
+
+[[subset.rule]]
+id = "G.plain-words"
+reason = "Insider words such as `surface` or `land` replace a plain verb that every reader knows."
+
+[[subset.rule]]
+id = "G.no-figurative-language"
+reason = "Idioms and personified code replace the relation that a reader of a document needs."
+
+[[subset.rule]]
+id = "G.noun-stacks"
+reason = "Technical documents assemble noun chains that the reader has to take apart."

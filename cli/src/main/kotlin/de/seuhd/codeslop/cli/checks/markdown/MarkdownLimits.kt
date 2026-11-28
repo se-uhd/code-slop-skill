@@ -217,9 +217,9 @@ class MarkdownLimits(
 }
 
 /**
- * The settings of `[markdown]` that keep the behavior of a repository whose old check differed from the defaults: a
- * blank line that ends a bullet of the changelog, the bullet markers of an ADR, the message of an invalid status, the
- * lines before the first heading as a section, and long lines of a single word, such as a link, that no wrap shortens.
+ * The settings of `[markdown]` that keep the behavior of a repository whose old check differed from the defaults. They
+ * cover a blank line that ends a bullet of the changelog, the bullet markers of an ADR, and the message of an invalid
+ * status. They also cover the lines before the first heading as a section, and long lines of a single word.
  */
 data class Compatibility(
     val blankLineEndsBullet: Boolean = false,

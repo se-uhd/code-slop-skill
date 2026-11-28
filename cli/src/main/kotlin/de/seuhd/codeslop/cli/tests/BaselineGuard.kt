@@ -62,8 +62,8 @@ class BaselineGuard(
     }
 
     /**
-     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`, with notes that
-     * say how to restore the baseline and how to fix each error or allow it in the comment form of the repository.
+     * What the working tree lets the baseline allow beyond [base], which [label] names, such as `HEAD`. The notes say
+     * how to restore the baseline and how to fix each error or allow it in the comment form of the repository.
      * Without [base], as in a repository without a commit, nothing came before.
      */
     fun check(

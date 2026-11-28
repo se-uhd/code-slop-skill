@@ -122,9 +122,9 @@ private class ClassDiagram(
 )
 
 /**
- * Returns the PlantUML class diagram of the model [name]. A class sig becomes a class, an abstract sig with one sigs an
- * enum, another abstract sig an abstract class with an arrow from each sig that extends it, a field to a value sig or
- * an enum an attribute, and a field to a class sig an arrow. A legend lists the facts and whether each assertion holds.
+ * Returns the PlantUML class diagram of the model [name], with the facts and the status of each assertion. A class sig
+ * becomes a class, an abstract sig with one sigs an enum, and another abstract sig an abstract class with an arrow from
+ * each sig that extends it. A field to a value sig or an enum becomes an attribute, and one to a class sig an arrow.
  *
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model

@@ -51,3 +51,15 @@ quietly = "the fact, or nothing"
 "keeping it honest" = "the fact, or nothing"
 "work tree" = "working tree for the checked-out files, or worktree for a checkout that git worktree manages"
 "→" = "to or becomes in prose, and -> in code"
+
+# The kinds of text whose deterministic writing rules of plugins/code-slop/rules/writing.toml fail the checks
+# (docs/checks.md). The copies of the rules of ai-slop quote the words and the characters that they replace, and the
+# checks leave out test data without a configuration.
+[writing]
+kinds = ["comment", "commit", "doc", "message"]
+exclude = ["plugins/code-slop/rules/ai-slop/**"]
+
+# The constructors of code-slop whose string arguments are messages that a user reads, besides the calls of the
+# profiles.
+[messages]
+calls = ["Violation", "CheckResult", "UsageException", "UnsafePathException", "HookOutput"]

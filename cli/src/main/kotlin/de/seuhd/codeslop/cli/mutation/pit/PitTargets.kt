@@ -15,9 +15,9 @@ data class Change(
 
 /**
  * Chooses the classes of the subproject [project] that PIT mutates after a change, from the report of the full run and
- * the classes of the change ([main], [tests]): the classes of each changed main file, and those in which a changed or
- * deleted test killed a mutant. A change outside the sources, unless [ignored], needs the full run, and so does a
- * changed test file that holds a class that other tests can use (ADR 011).
+ * the classes of the change ([main], [tests]). They are the classes of each changed main file, and those in which a
+ * changed or deleted test killed a mutant. A change outside the sources, unless [ignored], needs the full run, and so
+ * does a changed test file that holds a class that other tests can use (ADR 011).
  */
 class PitTargets(
     private val project: String,

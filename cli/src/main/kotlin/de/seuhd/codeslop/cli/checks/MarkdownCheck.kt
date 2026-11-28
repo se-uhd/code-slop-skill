@@ -18,6 +18,10 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.writing.Sources
+import de.seuhd.codeslop.cli.writing.TextKind
+import de.seuhd.codeslop.cli.writing.WritingChecks
+import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -29,16 +33,17 @@ import kotlin.io.path.readText
  * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
  * `[markdown]`, and checks that the lists of the rule files match their front matter. Without a limits file, a
  * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these lists
- * first. With files, it reports the violations of these files and of the files with limits that depend on them. A line
- * that uses a word of `[vocabulary.avoid]` outside the front matter and the code blocks fails as well, unless an
- * exemption comment `<!-- code-slop: allow MD9 <reason> -->` covers it (MD9).
+ * first. With files, it reports the violations of these files and of the files with limits that depend on them. MD9
+ * refuses the words of `AvoidedWords.forRepository` outside the front matter and the code blocks, and the writing
+ * rules of `[writing] kinds` apply too, each outside the lines of `<!-- code-slop: allow <ID> <reason> -->`.
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"
 
     override fun check(request: CheckRequest): CheckResult =
         try {
-            checkFiles(request)
+            val problems = WritingChecks(request.config, request.root).problems
+            if (problems.isEmpty()) checkFiles(request) else CheckResult(failures = problems)
         } catch (e: IllegalArgumentException) {
             CheckResult(failures = listOf(e.message ?: e.toString()))
         } catch (e: IllegalStateException) {
@@ -92,8 +97,23 @@ class MarkdownCheck : Check {
                 config.string("files") == "tree",
                 config.strings("tree-exclude") ?: TREE_EXCLUDE
             ).associateWith { MarkdownLines.split(request.root.resolve(it).readText()) }
+        val words = AvoidedWords.forRepository(request.config, request.root)
+        val writing = WritingChecks(request.config, request.root)
+        val exemptions =
+            if (words.isEmpty && TextKind.DOC !in writing.kinds) {
+                emptyMap()
+            } else {
+                val exemptionComment =
+                    ExemptionComment.from(
+                        request.config,
+                        Catalog.bundled.rules
+                            .map { it.id }
+                            .toSet()
+                    )
+                files.mapValues { (_, lines) -> MarkdownExemptions(lines, exemptionComment) }
+            }
         val violations =
-            limits.check(files) + vocabulary(files, request.config) +
+            limits.check(files) + vocabulary(files, exemptions, words) + prose(files, exemptions, writing) +
                 stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
         val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty().map { relative(request.root, it) }
         return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
@@ -101,21 +121,13 @@ class MarkdownCheck : Check {
 
     private fun vocabulary(
         files: Map<String, List<String>>,
-        config: Config
-    ): List<Violation> {
-        val words = AvoidedWords.from(config)
-        if (words.isEmpty) return emptyList()
-        val exemptionComment =
-            ExemptionComment.from(
-                config,
-                Catalog.bundled.rules
-                    .map { it.id }
-                    .toSet()
-            )
-        return files.toSortedMap().flatMap { (path, lines) ->
-            val exemptions = MarkdownExemptions(lines, exemptionComment)
-            exemptions.invalid.map { (index, message) -> Violation(path, index + 1, message) } +
-                MarkdownLines(lines).text().filterNot { exemptions.covers(MD9, it.first) }.flatMap { (index, line) ->
+        exemptions: Map<String, MarkdownExemptions>,
+        words: AvoidedWords
+    ): List<Violation> =
+        exemptions.toSortedMap().flatMap { (path, exemption) ->
+            val text = MarkdownLines(files.getValue(path)).text().filterNot { exemption.covers(MD9, it.first) }
+            exemption.invalid.map { (index, message) -> Violation(path, index + 1, message) } +
+                text.flatMap { (index, line) ->
                     words.find(line).map {
                         Violation(
                             path,
@@ -124,6 +136,20 @@ class MarkdownCheck : Check {
                         )
                     }
                 }
+        }
+
+    private fun prose(
+        files: Map<String, List<String>>,
+        exemptions: Map<String, MarkdownExemptions>,
+        writing: WritingChecks
+    ): List<Violation> {
+        if (TextKind.DOC !in writing.kinds) return emptyList()
+        val documents = files.toSortedMap().mapValues { (path, lines) -> Sources.markdown(path, lines) }
+        val properNouns = TitleCaseDetector.properNouns(documents.values.flatten())
+        return documents.filterKeys { writing.applies(TextKind.DOC, it) }.flatMap { (path, passages) ->
+            writing.violations(passages, properNouns = properNouns) { rule, line ->
+                exemptions.getValue(path).covers(rule, line - 1)
+            }
         }
     }
 

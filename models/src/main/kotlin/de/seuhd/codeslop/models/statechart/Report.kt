@@ -1,8 +1,8 @@
 package de.seuhd.codeslop.models.statechart
 
 /**
- * Writes the report of a model: the size of the model and of the chart, whether each rule holds, the shortest path to
- * each broken rule in the words of the chart, and the steps that the chart does not draw.
+ * Writes the report of a model: the size of the model and of the chart, and whether each rule holds. It also writes
+ * the shortest path to each broken rule in the words of the chart, and the steps that the chart does not draw.
  *
  * @param name the name of the model
  * @param view the words of the chart

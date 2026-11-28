@@ -8,12 +8,31 @@ base {
     archivesName.set("code-slop-cli")
 }
 
+// ADR-014 the files of ai-slop-skill that config/writing-rules.toml names, at its pinned commit
+val writingRulesConfig = rootProject.layout.projectDirectory.file("config/writing-rules.toml")
+val writingRulesText = providers.fileContents(writingRulesConfig).asText
+val aiSlopCommit =
+    writingRulesText.map { text ->
+        Regex("""(?m)^commit = "([0-9a-f]{40})"""").find(text)?.groupValues?.get(1)
+            ?: error("config/writing-rules.toml pins no commit")
+    }
+val aiSlopFiles =
+    writingRulesText.map { text ->
+        Regex(""""plugins/ai-slop/shared/([a-z-]+)\.md"""").findAll(text).map { it.groupValues[1] }.toSet()
+    }
+val aiSlop =
+    configurations.create("aiSlop") {
+        isCanBeConsumed = false
+        isTransitive = false
+    }
+
 dependencies {
     implementation(libs.snakeyaml)
+    aiSlopFiles.get().forEach { aiSlop("se-uhd.ai-slop-skill:$it:${aiSlopCommit.get()}@md") }
 }
 
-// ADR-009 the jar holds the Kotlin standard library and snakeyaml under a package of its own, so that `java -jar` needs
-// only a JDK and a consumer cannot get a second snakeyaml on the classpath of the CLI
+// ADR-009 the jar holds the Kotlin standard library and snakeyaml under a package of its own. Then `java -jar` needs
+// only a JDK, and a consumer cannot get a second snakeyaml on the classpath of the CLI
 tasks.shadowJar {
     archiveClassifier.set("")
     manifest {
@@ -77,6 +96,18 @@ val checkComments =
     }
 tasks.named("check") { dependsOn(checkComments) }
 
+// ADR-014 the messages of the command line pass the writing rules that config/code-slop.toml opts in to
+val checkMessages =
+    tasks.register<JavaExec>("checkMessages") {
+        group = "verification"
+        description = "Checks the messages of the code of the repository with code-slop check-messages."
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("de.seuhd.codeslop.cli.MainKt")
+        workingDir = rootProject.projectDir
+        args("check-messages", "--root", rootProject.projectDir.absolutePath)
+    }
+tasks.named("check") { dependsOn(checkMessages) }
+
 // ADR-004 the layers of the catalog stay apart, and the generated catalog documents are current
 val catalogCheck =
     tasks.register<JavaExec>("catalogCheck") {
@@ -94,6 +125,53 @@ tasks.register<JavaExec>("catalogDocs") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("de.seuhd.codeslop.cli.MainKt")
     args("catalog", "--write-docs", "--root", rootProject.projectDir.absolutePath)
+}
+
+// ADR-014 the files of ai-slop at their paths in its repository, for the sync of the writing rules and its check
+val aiSlopSource =
+    tasks.register<Sync>("aiSlopSource") {
+        from(aiSlop)
+        into(layout.buildDirectory.dir("ai-slop/plugins/ai-slop/shared"))
+        rename { name -> name.replace(Regex("-[0-9a-f]{40}\\.md$"), ".md") }
+    }
+
+val writingRulesCheck =
+    tasks.register<JavaExec>("writingRulesCheck") {
+        group = "verification"
+        description = "Checks plugins/code-slop/rules/ai-slop/ against the selection of config/writing-rules.toml."
+        dependsOn(aiSlopSource)
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("de.seuhd.codeslop.cli.MainKt")
+        args(
+            "writing-rules",
+            "--check",
+            "--root",
+            rootProject.projectDir.absolutePath,
+            "--source",
+            layout.buildDirectory
+                .dir("ai-slop")
+                .get()
+                .asFile.absolutePath
+        )
+    }
+tasks.named("check") { dependsOn(writingRulesCheck) }
+
+tasks.register<JavaExec>("syncWritingRules") {
+    group = "documentation"
+    description = "Writes plugins/code-slop/rules/ai-slop/ from the rules that config/writing-rules.toml selects."
+    dependsOn(aiSlopSource)
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("de.seuhd.codeslop.cli.MainKt")
+    args(
+        "writing-rules",
+        "--root",
+        rootProject.projectDir.absolutePath,
+        "--source",
+        layout.buildDirectory
+            .dir("ai-slop")
+            .get()
+            .asFile.absolutePath
+    )
 }
 
 // ADR-003 TLC checks the model of the Stop hook in check

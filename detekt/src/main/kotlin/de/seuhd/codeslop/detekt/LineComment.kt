@@ -17,9 +17,9 @@ import kotlin.io.path.name
 
 /**
  * Reports each comment that is not a KDoc, unless it is a pointer `// ADR-NNN <text>` to a decision, with the number of
- * an ADR of the folder `adrDirectory`, or `// External: <link> <reason>` of at most three lines, for a constraint of a
- * library or platform that the code cannot change. Comments on consecutive lines count as one comment (rules CM1 and
- * CM2). An exemption comment of the test scanner is written inside such a pointer, as in
+ * an ADR of the folder `adrDirectory`. `// External: <link> <reason>` of at most three lines passes too, for a
+ * constraint of a library or platform that the code cannot change. Comments on consecutive lines count as one comment
+ * (rules CM1 and CM2). An exemption comment of the test scanner is written inside such a pointer, as in
  * `// ADR-024 code-slop: allow N5 <reason>`, so this rule needs no exception for it.
  */
 class LineComment(

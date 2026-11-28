@@ -13,12 +13,16 @@ one command line runs the checks of commit messages, Markdown files, and comment
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
   - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
     agent edited have findings, at most three times after a prompt;
-  - `check-commit`, `check-markdown`, and `check-comments` check commit messages, Markdown files, and comments;
+  - `check-commit`, `check-markdown`, `check-comments`, and `check-messages` check commit messages, Markdown files,
+    comments, and the messages of the code;
+  - `writing`, `glossary`, and `tropes` serve the review skills of the writing;
   - `mutation` reads the reports of PIT, Stryker, Gremlins, and a shell sampler;
   - `vendor` copies the skills and launchers into a repository that does not install the plugin.
 - `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams
   ([models/README.md](models/README.md)), with the rules for models in `plugins/code-slop/rules/models.toml`.
 - The review skills `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
+- The writing rules (below), with the review skills `/code-slop:review-writing` and `/code-slop:review-comments`, and
+  `/code-slop:glossary`, which builds and checks `GLOSSARY.md`.
 - The skills `/code-slop:statechart`, which models a flow in TLA+ and draws it as a statechart, and
   `/code-slop:domain-model`, which models the stored classes in Alloy and draws them as a class diagram.
 
@@ -73,6 +77,24 @@ exclude = ["models/**"]
 A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the
 existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in
 five repositories.
+
+## Writing rules
+
+`plugins/code-slop/rules/writing.toml` holds the rules of code-slop for the prose of a repository: comments, the
+messages of the code, commit messages, Markdown documents, and descriptions of pull requests. Most follow a trope of
+the AI trope catalog of [tropes.fyi](https://tropes.fyi) by [ossama.is](https://ossama.is), which the review skills
+fetch live and never bundle. `plugins/code-slop/rules/ai-slop/` is a generated copy of the rules of
+[ai-slop-skill](https://github.com/se-uhd/ai-slop-skill) at a pinned version, which the review skills apply with
+judgment. The writing rules are generated from se-uhd/ai-slop-skill; its author licenses that content to this
+repository under MIT. A repository opts in per kind of text:
+
+```toml
+[writing]
+kinds = ["comment", "commit", "doc", "message"]
+```
+
+Then the checks of these kinds fail on the deterministic writing rules, as [docs/checks.md](docs/checks.md) describes.
+[docs/catalog/writing.md](docs/catalog/writing.md) lists the rules.
 
 ## Connect a JVM application to its models
 

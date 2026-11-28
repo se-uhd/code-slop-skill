@@ -24,8 +24,8 @@ fun Tokens.backward(from: Int): Sequence<Int> =
     generateSequence(from.takeIf { it in indices }) { index -> (group(index).first - 1).takeIf { it >= 0 } }
 
 /**
- * The index of the innermost bracket that is open before the token at [index], or null when none is, or when a closing
- * bracket without a partner comes first, so that the brackets before it are unknown.
+ * The index of the innermost bracket that is open before the token at [index], or null when none is. It is also null
+ * when a closing bracket without a partner comes first, so that the brackets before it are unknown.
  */
 fun Tokens.enclosing(index: Int): Int? =
     backward(index - 1)

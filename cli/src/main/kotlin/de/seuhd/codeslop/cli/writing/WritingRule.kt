@@ -1,0 +1,122 @@
+package de.seuhd.codeslop.cli.writing
+
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.CatalogRule
+import de.seuhd.codeslop.cli.catalog.Detection
+import de.seuhd.codeslop.cli.config.Config
+import java.util.ServiceLoader
+
+/**
+ * A rule of the catalog `rules/writing.toml`: the kinds of text that it applies to, the [detector] that finds its
+ * cases, and the data of that detector, such as a list of words or of patterns.
+ */
+class WritingRule(
+    private val rule: CatalogRule
+) {
+    val id: String get() = rule.id
+    val title: String get() = rule.title
+    val detection: Detection? get() = rule.detection
+    private val config: Config get() = rule.config
+
+    val detector: String? = config.string("detector")
+    val kinds: Set<TextKind> =
+        config
+            .strings("kinds")
+            .orEmpty()
+            .mapNotNull(TextKind::of)
+            .toSet()
+
+    private val candidateKinds: Set<TextKind> =
+        config
+            .strings("candidate-kinds")
+            .orEmpty()
+            .mapNotNull(TextKind::of)
+            .toSet()
+
+    /** The names of [kinds] that name no kind of text, which the catalog check reports. */
+    val unknownKinds: List<String> = config.strings("kinds").orEmpty().filter { TextKind.of(it) == null }
+
+    /** The words of a rule of the detector `words`, each with the text to use instead. */
+    val words: Map<String, String> =
+        (config.value("words") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }
+    val patterns: List<Regex> = config.strings("patterns").orEmpty().map(::Regex)
+    val scope: String = config.string("scope") ?: "line"
+    val characters: Set<Int> =
+        config
+            .strings("characters")
+            .orEmpty()
+            .flatMap { text -> text.codePoints().toArray().asList() }
+            .toSet()
+    val ranges: List<IntRange> =
+        config.strings("ranges").orEmpty().map { range ->
+            val (from, to) = (range.split('-') + range).take(2).map { it.toInt(HEX) }
+            from..to
+        }
+    val maxWords: Int? = config.int("max-words")
+    val minRun: Int = config.int("min-run") ?: 2
+
+    /** The examples of the rule, each with its kind of text and a bad and a good text. */
+    val examples: List<Example> =
+        (config.value("examples") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map {
+            Example(it["kind"].toString(), it["bad"]?.toString(), it["good"]?.toString())
+        }
+
+    /** An example of a rule: a [bad] text that the detector finds and a [good] text that it does not. */
+    data class Example(
+        val kind: String,
+        val bad: String?,
+        val good: String?
+    )
+
+    /** A finding of this rule at [line] of [passage]. */
+    fun finding(
+        passage: Passage,
+        line: Int,
+        message: String
+    ): WritingFinding =
+        WritingFinding(
+            id,
+            passage.path,
+            line,
+            "$message ($id: $title)",
+            candidate = detection == Detection.HEURISTIC || passage.kind in candidateKinds
+        )
+
+    companion object {
+        const val CATALOG = "writing"
+        private const val HEX = 16
+
+        /** The kinds of the examples that show [kind]: its own, and for a text of a session a post or a document. */
+        fun exampleKinds(kind: TextKind): Set<String> =
+            if (kind.session) setOf(kind.key, TextKind.POST.key, TextKind.DOC.key) else setOf(kind.key)
+
+        /** The rules of the writing catalog in [catalog]. */
+        fun of(catalog: Catalog): List<WritingRule> = catalog.rules.filter { it.catalog == CATALOG }.map(::WritingRule)
+    }
+}
+
+/**
+ * A detector of the rules of `rules/writing.toml` that name it in their field `detector`, such as `words` for the
+ * rules with a list of words. Each detector is a service in `META-INF/services`, so a new kind of detection adds a
+ * class and a line there and changes no other code.
+ */
+interface WritingDetector {
+    /** The name that a rule gives in its field `detector`. */
+    val name: String
+
+    /** The cases of [rule] in [passages], which hold the passages of one file or one commit in their order. */
+    fun find(
+        rule: WritingRule,
+        passages: List<Passage>,
+        context: WritingContext
+    ): List<WritingFinding>
+}
+
+/** The registry of the detectors of the writing rules. */
+object WritingDetectors {
+    val all: List<WritingDetector> by lazy {
+        ServiceLoader.load(WritingDetector::class.java, WritingDetector::class.java.classLoader).toList()
+    }
+
+    fun byName(name: String?): WritingDetector? = all.firstOrNull { it.name == name }
+}

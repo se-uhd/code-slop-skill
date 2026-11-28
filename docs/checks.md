@@ -1,9 +1,9 @@
-# The checks of commit messages, Markdown files, and comments
+# The checks of commit messages, Markdown files, comments, and messages
 
 `check-commit`, `check-markdown`, and `check-comments` replace the checks that coffee-kitty, campus-coffee-consumption,
-mattermost-plugins, and pi-mail kept in Bash, Kotlin, Go, and Node. Each check reads its table of `code-slop.toml`,
-and without the table it uses the defaults below. The general rules are in `plugins/code-slop/rules/commits.toml`,
-`markdown.toml`, and `comments.toml`.
+mattermost-plugins, and pi-mail kept in Bash, Kotlin, Go, and Node, and `check-messages` checks the messages of the
+code. Each check reads its table of `code-slop.toml`, and without the table it uses the defaults below. The general
+rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.toml`, and `writing.toml`.
 
 ## `[commit]`
 
@@ -111,11 +111,75 @@ are not prose, so a quoted name stays in a code span. The message names the text
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `avoid` | none | the table of the avoided words and phrases, each with the text to use instead |
+| `glossary` | none | the glossary whose table of vocabulary to avoid joins `avoid` |
+| `glossary-scope` | `^(?:Retired\|Everywhere\|In every sense)\b` | the pattern of the scope of a row that avoids its words in every sense |
 
 Only an exemption comment exempts a use, in the form of `[exemptions]`: `code-slop: allow CM13 <reason>` in a comment,
 and `<!-- code-slop: allow MD9 <reason> -->` in a Markdown file. In Markdown, the comment covers its own line, or, on a
 line of its own, the lines up to the next blank line, and `allow-file` covers the file. `check-markdown` reports an
 exemption comment that exempts nothing, such as one without a reason.
+
+A row of the glossary joins the avoided words only when its scope matches `glossary-scope` and names no spelling of
+capitals, because a row of another scope avoids a word in one sense, which only a review judges. A word that is also a
+term of the glossary never joins. The table of vocabulary to avoid in the glossary quotes its words, so it takes the
+exemption comment `<!-- code-slop: allow MD9 <reason> -->` on the line above it. W4 of `rules/writing.toml` applies the
+same words to commit messages, messages, and the texts of a session when `[writing] kinds` names these kinds.
+
+## `[writing]`
+
+The writing rules of `plugins/code-slop/rules/writing.toml` apply to the kinds of text that `kinds` names. A
+deterministic rule fails the check of its kind of text, and a heuristic rule only gives candidates to
+`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment`,
+`check-markdown` those of `doc`, `check-commit` those of `commit`, and `check-messages` those of `message`. Without the
+table, nothing of it fails.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
+| `exclude` | none | globs of files that keep their wording, such as copies of third-party text |
+| `max-sentence-words` | 35 | the words of a sentence of W3 |
+| `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
+
+The copies that `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or
+`test/resources` keep their wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
+in straight double quotes are no prose of the writer, also when they span lines. In a comment or a Markdown file, an
+exemption comment with the ID of a writing rule exempts its lines, as `[exemptions]` describes.
+
+The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
+check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
+`candidate-reason` says why. `code-slop writing --as <kind> <file>...` reads files as texts of a kind, such as the
+description of a pull request as a post.
+
+## `[messages]`
+
+`check-messages` reads the messages of the source files of `languages`, or of `[comments] languages`, outside the
+tests. A message is a string literal in the arguments or the trailing lambda of a call that the table `[messages]` of
+the comment profile of its language names, such as `println` or `error` in Kotlin, or a string after a command such as
+`echo` in a shell script. `calls` adds the patterns of the calls of a repository, such as the constructor of a
+violation, whose simple or qualified name a pattern matches in full.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `languages` | `[comments] languages` | the languages whose messages the check reads |
+| `calls` | none | patterns of further calls whose string literals are messages |
+
+## Writing report, glossary, and tropes
+
+`code-slop writing [--kinds <kinds>] [--range <range>] [--max-count <n>] [--candidates] [<file>...]` prints the
+findings of every writing rule in the comments and messages of every language, the Markdown files, and the commits of a
+range, whatever `[writing] kinds` names. A line that ends with `[candidate]` comes from a heuristic rule. The review
+skills and the measurements of `docs/measurements.md` use it.
+
+`code-slop glossary [--check] [--glossary <file>] [--exclude <globs>] [--min-uses <n>]` reads the comments, the
+Markdown files, the string literals with prose, and the identifiers of a repository through the language adapters.
+Without `--check`, it prints a table of the terms of the glossary and the compounds of the identifiers that the prose
+uses. With `--check`, it fails on an avoided word that is also a term and on a use of a word that a row avoids in every
+sense, and it prints the candidates of the review, as `GlossaryCheck` describes them. `[glossary] exclude` keeps
+records and data out.
+
+`code-slop tropes` prints the trope catalog of tropes.fyi, which it fetches and checks as `fetch_tropes.py` of
+ai-slop does, and it prints the size, the count of trope headings, and the start of the SHA-256 on stderr. It exits
+with 1 when the download fails or the body holds no catalog. The build never runs it.
 
 ## `[exemptions]`
 

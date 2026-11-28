@@ -6,8 +6,8 @@ import java.security.MessageDigest
 
 /**
  * Decides whether the Stop hook blocks the end of a turn, and keeps it from blocking forever. It blocks while the
- * tests that the session edited have findings, with three limits: a Stop event without `stop_hook_active` starts a new
- * count, a repeated block needs findings that differ from the previous block, and at most [maxBlocks] blocks follow a
+ * tests that the session edited have findings, with three limits. A Stop event without `stop_hook_active` starts a new
+ * count, and a repeated block needs findings that differ from the previous block. At most [maxBlocks] blocks follow a
  * prompt of the user, none with a limit of 0 or less. ADR 003 gives the protocol, and `StopHook.tla` checks it. The
  * block shows the exemption comment in the form [exemption] that the repository requires.
  */

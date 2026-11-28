@@ -11,10 +11,10 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * What the hook keeps about one session in the state directory of a repository: the files that the edit tools of the
- * session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files; the HEAD of each
- * worktree that the session saw last; and the baseline at the start of the turn (ADR 012). A lock on one file of the
- * state directory orders the hooks of parallel calls.
+ * What the hook keeps about one session in the state directory of a repository. It keeps the files that the edit tools
+ * of the session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files. It also keeps
+ * the HEAD of each worktree that the session saw last, and the baseline at the start of the turn (ADR 012). A lock on
+ * one file of the state directory orders the hooks of parallel calls.
  */
 class Session(
     private val dir: Path,

@@ -8,6 +8,7 @@ package de.seuhd.codeslop.cli.checks.comments
  * @property trailing whether code comes before the comment on its first line
  * @property directives whether each of [lines] comes from a directive of a tool
  * @property exemptions whether each of [lines] holds only an exemption comment or a follows marker of code-slop
+ * @property textLine the line of the first of [lines], after the opening line of a block comment without text
  */
 data class CommentGroup(
     val line: Int,
@@ -16,7 +17,8 @@ data class CommentGroup(
     val lines: List<String>,
     val trailing: Boolean,
     val directives: List<Boolean>,
-    val exemptions: List<Boolean> = lines.map { false }
+    val exemptions: List<Boolean> = lines.map { false },
+    val textLine: Int = line
 ) {
     /** Whether the first comment is a directive of a tool. */
     val directive: Boolean get() = directives.firstOrNull() == true

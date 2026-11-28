@@ -7,9 +7,9 @@ import java.nio.file.Path
 
 /**
  * The lists of the rule files of an agent, such as in `CLAUDE.md` and `AGENTS.md`, generated from the front matter
- * (`description` and `paths`) of each rule file, between the marker lines of the settings, [BEGIN] and [END] by
- * default. A list target gets one bullet per rule, wrapped at the line length, and a table target gets a table with
- * the paths.
+ * (`description` and `paths`) of each rule file. A list stands between the marker lines of the settings, [BEGIN] and
+ * [END] by default. A list target gets one bullet per rule, wrapped at the line length, and a table target gets a table
+ * with the paths.
  */
 class RuleIndex(
     rules: Map<String, List<String>>,

@@ -16,6 +16,7 @@ places:
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
+| Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
@@ -34,7 +35,8 @@ implementation is a public class with a constructor without parameters, listed i
 
 - `de.seuhd.codeslop.cli.lang.LanguageAdapter`;
 - `de.seuhd.codeslop.cli.tests.Detector`;
-- `de.seuhd.codeslop.cli.mutation.MutationAdapter`.
+- `de.seuhd.codeslop.cli.mutation.MutationAdapter`;
+- `de.seuhd.codeslop.cli.writing.WritingDetector`.
 
 Adding one of them adds a class and a line in that file and changes no other code. The consistency check (below)
 fails when a class is missing from its file.
@@ -62,7 +64,10 @@ fails when a class is missing from its file.
   and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of the profiles, and
   a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between its parts, and
   with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its spelling;
-- no line of a catalog or a profile uses a word of `[vocabulary.avoid]` of the repository (see Avoided words);
+- no line of a catalog or a profile uses a word of `[vocabulary.avoid]` of the repository (see Avoided words), except
+  in `rules/writing.toml`, which lists the words that its rules detect;
+- every rule of `rules/writing.toml` names known kinds of text and a bad and a good example of each, and every rule
+  besides a judgment rule names a writing detector of the registry, which in turn serves a rule;
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
 
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
@@ -244,12 +249,15 @@ out a word inside a longer phrase that the line also uses. Code spans, link targ
   `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments.
 - `check-comments` applies it to each comment line outside a directive of a tool (CM13), with the exemption comments
   that `tests/Allowances.kt` reads for the test scanner. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
-- `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions.
+- `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions,
+  besides `rules/writing.toml`, which lists the words that its rules detect.
+- W4 of `rules/writing.toml` applies it to commit messages, messages, and the texts of a session.
 
 `ExemptionComment` parses every exemption, so the form of `[exemptions] after` applies to the avoided words as well,
-and no other key exempts a file or a line. A further check, such as one of the messages of a program or of the terms of
-`GLOSSARY.md`, takes an `AvoidedWords` from `AvoidedWords.from(config)`, calls `find` on each line of its text, and
-skips the lines that an exemption comment covers.
+and no other key exempts a file or a line. `AvoidedWords.forRepository(config, root)` adds the rows of the glossary of
+`[vocabulary] glossary` that avoid a word in every sense, and the checks of the repository take their words from it.
+A further check, such as one of the messages of a program, takes an `AvoidedWords` from it, calls `find` on each line
+of its text, and skips the lines that an exemption comment covers.
 
 ## Test scanner
 
@@ -297,6 +305,47 @@ fail a scan nor count against the baseline, and the Stop hook blocks only on the
 that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than
 4.1, which ignores such a failed check.
 
+## Writing rules
+
+The writing rules check the prose of a repository by its kind of text: comments, the messages of the code, commit
+messages, Markdown documents, and the texts of a session, such as the description of a pull request, which only the
+review skills and the hooks of these texts read. They have three parts (ADR 014):
+
+- `plugins/code-slop/rules/ai-slop/` is a copy of rules of ai-slop-skill, its one source, which `gradle
+  syncWritingRules` generates. `config/writing-rules.toml` pins the version and the commit, and selects the rules by
+  their IDs, with a reason each: `ste.md` for comments, messages, and commit messages, `general.md` for Markdown
+  documents, and `glossary-format.md` whole. Gradle downloads the files of the commit from
+  `raw.githubusercontent.com` through an Ivy repository, and dependency verification checks their checksums.
+  `writingRulesCheck`, which `gradle check` runs, renders the copy again and fails when the files differ. The copy has
+  no other license than the repository, because the author of ai-slop licenses its rules to code-slop under MIT.
+- `plugins/code-slop/rules/writing.toml` holds the rules W1 to W46 of code-slop in its own words. Each names its
+  `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
+  such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
+  `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
+  `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, with `candidate-reason`.
+  `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
+  to judgment.
+- The detectors of `cli/.../writing/detectors/` read passages: a comment group, a block of a Markdown file, the
+  subject or a bullet of a commit message, or a message. `Sources` makes them from the comment extractor, the lines of
+  `MarkdownLines`, a commit message, and the string literals of the message calls of the comment profiles.
+
+`WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
+`WritingReport` applies all of them for `code-slop writing`. The words of a rule go through `AvoidedWords`, the
+mechanism of `[vocabulary.avoid]`, and a word that the repository also avoids gives way to the entry of the repository,
+which names its replacement. In a comment or a Markdown file, an exemption comment with the ID of a writing rule exempts
+its lines, as for MD9 and CM13. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
+decided which rules are deterministic.
+
+`code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
+starts with a title and holds at least five trope headings, at most 2 MB, and the size, the heading count, and the
+hash on stderr. The review skills stop when it fails, unless `--tropes=<path>` names local files. The build never
+reads the catalog, and no deterministic rule copies its text.
+
+`code-slop glossary` reads a glossary in the format of `rules/ai-slop/glossary-format.md` (`Glossary`) and the text
+of a repository (`Terms`), with identifiers split at camelCase, snake_case, and kebab-case. `GlossaryCheck` follows
+the method of the repository glossary of ai-slop. The skill `glossary` judges its candidates and writes the
+definitions.
+
 ## Hook dispatcher
 
 `code-slop hook [--root <dir>]` reads one event on stdin and acts only in the worktrees of the repository at `--root`.
@@ -318,8 +367,8 @@ that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a 
   error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
   it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
-  `scan-tests`, and an edited file of a language with an adapter to `check-comments`. A file that Git ignores is
-  skipped.
+  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`. A file
+  that Git ignores is skipped.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.
