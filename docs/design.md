@@ -271,8 +271,8 @@ relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `
 tree, such as a Go package, holds sources and is scanned. It also skips a test file that marks itself as generated, with
 the comment `Code generated ... DO NOT EDIT.` of Go before its code or with `@generated` in a comment of its first ten
 lines, since nobody can fix a finding there. Outside a Git working tree, or without Git, the scanner walks the files on
-disk without the generated ones and says so, and a root that does not exist is a failure. A rule gives at most one
-finding per line, also where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
+disk without the generated ones and says so, and a root that does not exist is a failure. A rule gives one finding per
+line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
   statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason

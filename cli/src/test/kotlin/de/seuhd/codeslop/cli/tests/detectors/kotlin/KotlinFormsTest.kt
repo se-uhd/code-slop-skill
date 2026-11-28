@@ -186,9 +186,11 @@ class KotlinFormsTest {
             Mockito.verify(store).save(order)
             org.mockito.Mockito.verify(store)
             audit.verify(store)
+            verify(totp, never()).verify(any(), any())
             """.trimIndent()
+        val imports = "import org.mockito.kotlin.verify\n"
 
-        assertThat(lines(MockitoVerifyWithoutCall(), text)).containsExactly(1, 3)
+        assertThat(lines(MockitoVerifyWithoutCall(), imports + text).map { it - 1 }).containsExactly(1, 3)
     }
 
     @Test

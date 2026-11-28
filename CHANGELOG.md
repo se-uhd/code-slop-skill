@@ -176,8 +176,8 @@ in the README. Every release is also a Git tag.
   `toMatchObject` with the value itself, and F6 a `retry` of Vitest in one branch and a count from a `const` of the file.
 - The detectors of `node:assert` find an assertion imported by name, such as `strictEqual`, through a namespace import,
   and through `assert.strict`. N9 finds `assert.throws(fn, Error)`, and N6 and N5 know `suite`.
-- A rule gives at most one finding per line, also where the detectors of two profiles of a file find it, such as Vitest
-  and `node:test` in a repository that declares Vitest.
+- A rule gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and
+  `node:test` in a repository that declares Vitest, and each finding of one detector, such as two texts of I1.
 - I5 of Node tells a timer that ends the wait of the test from one that acts on the code under test: A `setTimeout`
   whose callback only resolves the wait, such as the `resolve` of a promise or `done`, stays an error, and one whose
   callback acts on the code under test, such as a change that the code waits for, is a candidate of the new detector

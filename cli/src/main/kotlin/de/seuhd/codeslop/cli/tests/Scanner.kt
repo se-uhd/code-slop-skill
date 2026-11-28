@@ -130,19 +130,21 @@ class Scanner(
     private fun scanFile(file: SourceFile): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment)
         val invalid = allowances.invalid.map { ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
+        val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
         val findings =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
                 .flatMap { detector ->
-                    detector.detect(file, context).map {
-                        ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message)
-                    }
+                    // ADR-005 a rule that the detectors of two profiles find on a line counts once there
+                    detector
+                        .detect(file, context)
+                        .filter {
+                            reported.getOrPut(Triple(it.line, detector.rule, detector.severity)) { detector } ==
+                                detector
+                        }.map { ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message) }
                 }.filter { !allowances.covers(it.rule, it.line) }
-        // ADR-005 one finding per rule and line, also where the detectors of two profiles of the file report it
-        return (invalid + findings)
-            .distinctBy { Triple(it.line, it.rule, it.severity) }
-            .sortedWith(compareBy({ it.line }, { it.rule }))
+        return (invalid + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(

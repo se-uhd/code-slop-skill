@@ -59,7 +59,12 @@ class MockitoVerifyWithoutCall :
         file: SourceFile,
         call: Call
     ): Boolean {
-        val qualified = call.position >= 1 && (call.name.startsWith("org.mockito.") || call.name == "Mockito.verify")
+        val path =
+            call.position >= 1 &&
+                call.chain.links
+                    .take(call.position)
+                    .none { it.called }
+        val qualified = path && (call.name.startsWith("org.mockito.") || call.name == "Mockito.verify")
         val plain = call.position == 0 && (call.name == "verify" || call.name.startsWith("org.mockito."))
         return call.simpleName == "verify" && call.link.lambda == null && call.rest.isEmpty() && (plain || qualified)
     }

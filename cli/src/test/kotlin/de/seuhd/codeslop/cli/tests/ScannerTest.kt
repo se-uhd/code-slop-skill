@@ -265,6 +265,20 @@ class ScannerTest {
     }
 
     @Test
+    fun `keeps each finding of one detector on a line`() {
+        repository.write(
+            "src/app.ts",
+            "export const a = \"The amount must not be negative\";\nexport const b = \"The cart holds too many items\";\n"
+        )
+        val text =
+            "import { expect, test } from \"vitest\";\n" +
+                "test(\"a\", () => { expect(a).toBe(\"The amount must not be negative\"); " +
+                "expect(b).toBe(\"The cart holds too many items\"); });\n"
+
+        assertThat(scanFile("b.test.ts", text)).containsExactly("I1" to 2, "I1" to 2)
+    }
+
+    @Test
     fun `accepts a test function with an expression body that declares Unit`() {
         val text =
             "import org.junit.jupiter.api.Test\n\nclass ATest {\n    @Test\n    fun a(): Unit = check(1 < 2)\n\n" +
