@@ -120,6 +120,8 @@ in the README. Every release is also a Git tag.
   mutant, and each class of the job has a mutant or stands in the list of `mutation --tool pit --list-unmutated`.
 - A pull request restores only a report of PIT that a run on `main` wrote, and installs the tools of mise without a
   cache.
+- PIT counts a mutant as detected by a timeout after 3 times the normal time of its test plus 4 seconds, and
+  `pit-job.sh` runs PIT once more when a minion died.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

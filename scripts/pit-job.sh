@@ -14,6 +14,9 @@
 #   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
 #   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job, without
 #   the full matrix.
+#
+# PIT counts the mutant of a minion that died as detected. When a run passes and PIT lost a minion, the script runs it
+# once more, and fails when PIT loses a minion again.
 set -euo pipefail
 # The arrays expand as ${name[@]+"${name[@]}"}, because bash 3.2 of macOS treats an empty array as unset.
 
@@ -44,14 +47,32 @@ jobProperties=()
 [ -z "$included" ] || jobProperties+=("-PpitTargets=$included")
 [ -z "$left" ] || jobProperties+=("-PpitExcluded=$left")
 
+pit() {
+    local log attempt
+    log=$(mktemp)
+    for attempt in 1 2; do
+        if ! gradle "$@" ${gradleArgs[@]+"${gradleArgs[@]}"} 2>&1 | tee "$log"; then
+            rm -f "$log"
+            return 1
+        fi
+        if ! grep -q 'Minion did not start or died' "$log"; then
+            rm -f "$log"
+            return 0
+        fi
+        echo "PIT lost a minion in run $attempt and counted its mutant as detected."
+    done
+    rm -f "$log"
+    echo "pit-job.sh: PIT lost a minion in both runs, so its mutation score is not reliable" >&2
+    return 1
+}
+
 code_slop() {
     local jars=(cli/build/libs/code-slop-cli-*.jar)
     java -jar "${jars[0]}" "$@"
 }
 
 if [ "$mode" = full ]; then
-    gradle :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true \
-        ${gradleArgs[@]+"${gradleArgs[@]}"}
+    pit :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true
     rm -rf "$reports"
     mkdir -p "$reports"
     for project in "${projects[@]}"; do
@@ -70,7 +91,7 @@ fi
 
 if [ ! -s "$reports/commit" ]; then
     echo "No report of a full run, so PIT runs over every class of the job."
-    gradle "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
+    pit "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
     exit 0
 fi
 
@@ -92,11 +113,11 @@ for project in "${projects[@]}"; do
             echo "The change since $commit affects no class of $project in this job."
             ;;
         all)
-            gradle ":$project:pitest" ${jobProperties[@]+"${jobProperties[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
+            pit ":$project:pitest" ${jobProperties[@]+"${jobProperties[@]}"}
             ;;
         *)
             echo "PIT over $(tr ',' '\n' <<< "$targets" | wc -l | tr -d ' ') classes of $project that the change affects."
-            gradle ":$project:pitest" "-PpitTargets=$targets" ${gradleArgs[@]+"${gradleArgs[@]}"}
+            pit ":$project:pitest" "-PpitTargets=$targets"
             ;;
     esac
 done

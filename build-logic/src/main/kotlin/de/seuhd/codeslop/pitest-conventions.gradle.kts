@@ -9,8 +9,8 @@ plugins {
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")
-val timeoutMillis = 2000
-val slowerByFactor = "1.25"
+val timeoutMillis = 4000
+val slowerByFactor = "3"
 
 configure<PitestPluginExtension> {
     pitestVersion.set(libs.findVersion("pitest-tool").get().requiredVersion)
@@ -33,7 +33,8 @@ configure<PitestPluginExtension> {
     // ADR-007 the test of the launcher starts a JVM for each case, and the test of the guide compiles its examples with
     // the classpath of Gradle, which the minions of PIT do not have
     excludedTestClasses.set(listOf("de.seuhd.codeslop.cli.hook.LauncherTest", "de.seuhd.codeslop.models.GuideTest"))
-    // ADR-007 a mutant that makes a lexer or a parser loop forever counts as killed once its test runs 2 seconds longer
+    // ADR-011 a test may take 3 times its normal time plus 4 seconds before its mutant counts as timed out. A busy
+    // machine slows a test down by less, and a lexer or a parser that loops forever still ends (ADR 007)
     timeoutConstInMillis.set(timeoutMillis)
     timeoutFactor.set(slowerByFactor.toBigDecimal())
     outputFormats.set(listOf("HTML", "XML"))
