@@ -197,7 +197,7 @@ in the README. Every release is also a Git tag.
   source path below `..`, after `user.dir`, or after a variable that holds the working directory, and T2b
   `Owner::NAME`, `it` of `let` and `also`, a qualified `with`, an extension of the owner, and a context receiver.
 - A full scan reads the production phrases of I1 and I1b and the constants of T2b into one index per scan, and compares
-  an asserted text only with the phrases that share its rarest run of letters and digits, so its time grows linearly
-  with the size of the repository.
+  an asserted text only with the phrases that share its rarest run of letters and digits. T2b looks up the constants
+  by their name, so the time of a full scan grows linearly with the size of the repository.
 - The scanner skips a test file that marks itself as generated, with `Code generated ... DO NOT EDIT.` before its code
   or `@generated` in a comment of its first ten lines.

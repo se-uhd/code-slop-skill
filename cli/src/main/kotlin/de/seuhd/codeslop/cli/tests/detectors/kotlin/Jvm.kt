@@ -351,9 +351,13 @@ class JvmConstraintConstant : Detector {
             .filter { tokens[it].kind == Token.Kind.WORD && it !in file.imports.statements && Chain.starts(tokens, it) }
             .mapNotNull { start ->
                 tokens.qualified(start).firstNotNullOfOrNull { end ->
-                    scope.reference(start, end).takeIf { reference -> constants.any { reference.matches(it) } }?.let {
-                        Finding(tokens.line(end), message(it.name))
-                    }
+                    scope
+                        .reference(start, end)
+                        .takeIf { reference ->
+                            constants[reference.name].orEmpty().any { reference.matches(it) }
+                        }?.let {
+                            Finding(tokens.line(end), message(it.name))
+                        }
                 }
             }.distinct()
     }
@@ -542,14 +546,19 @@ internal object Constants {
 
     private val DECLARATIONS = setOf("class", "object", "interface")
 
+    /** The constants of the production code whose names start with one of [prefixes], by name, once per scan. */
     fun of(
         context: ScanContext,
         prefixes: List<String>
-    ): Set<Constant> =
-        context
-            .shared("kotlin-constants") { context.production("kotlin").flatMap { constants(it) } }
-            .filter { constant -> prefixes.any { constant.name.startsWith(it) } }
-            .toSet()
+    ): Map<String, List<Constant>> =
+        context.shared("kotlin-constants:${prefixes.joinToString(",")}") {
+            context
+                .production("kotlin")
+                .flatMap { constants(it) }
+                .filter { constant -> prefixes.any { constant.name.startsWith(it) } }
+                .distinct()
+                .groupBy { it.name }
+        }
 
     fun packageOf(file: SourceFile): String {
         val tokens = file.tokens

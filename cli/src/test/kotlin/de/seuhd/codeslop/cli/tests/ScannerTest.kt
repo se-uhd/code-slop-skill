@@ -268,7 +268,8 @@ class ScannerTest {
     fun `keeps each finding of one detector on a line`() {
         repository.write(
             "src/app.ts",
-            "export const a = \"The amount must not be negative\";\nexport const b = \"The cart holds too many items\";\n"
+            "export const a = \"The amount must not be negative\";\n" +
+                "export const b = \"The cart holds too many items\";\n"
         )
         val text =
             "import { expect, test } from \"vitest\";\n" +
