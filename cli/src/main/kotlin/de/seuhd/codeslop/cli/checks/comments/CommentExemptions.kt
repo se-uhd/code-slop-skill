@@ -17,12 +17,9 @@ class CommentExemptions(
     private val allowed = mutableListOf<Pair<Set<String>, IntRange>>()
 
     init {
-        for (span in file.comments) {
-            for ((index, found) in exemptionComment.find(file.text.substring(span.range))) {
-                if (found is ExemptionComment.Allow) {
-                    val line = file.lineOf(span.start) + index
-                    allowed += found.rules to if (found.file) 1..file.lines.size else covered(line)
-                }
+        for ((line, found) in exemptionComment.directives(file)) {
+            if (found is ExemptionComment.Allow) {
+                allowed += found.rules to if (found.file) 1..file.lines.size else covered(line)
             }
         }
     }

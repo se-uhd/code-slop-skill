@@ -157,18 +157,10 @@ class CommentCheck : Check {
             when {
                 byExtension != null -> byExtension
                 path.substringAfterLast('/').contains('.') -> null
-                else -> shebang(file.toFile().useLines { it.firstOrNull() }.orEmpty())
+                else -> Languages.ofShebang(file.toFile().useLines { it.firstOrNull() }.orEmpty())
             }
         return language?.takeIf { it.id in policy.languages.orEmpty() }
     }
-
-    private fun shebang(line: String): LanguageAdapter? =
-        when {
-            !line.startsWith("#!") -> null
-            PYTHON.containsMatchIn(line) -> Languages.byId("python")
-            SHELL.containsMatchIn(line) -> Languages.byId("shell")
-            else -> null
-        }
 
     private fun syntax(language: String): CommentSyntax =
         Profile.bundled
@@ -181,7 +173,5 @@ class CommentCheck : Check {
         const val CM13 = "CM13"
         const val NO_LANGUAGES =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages."
-        private val PYTHON = Regex("""\bpython""")
-        private val SHELL = Regex("""\b(sh|bash|zsh)\b""")
     }
 }

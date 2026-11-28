@@ -31,14 +31,11 @@ class Allowances(
     val invalid = mutableListOf<Finding>()
 
     init {
-        for (span in file.comments) {
-            for ((index, found) in exemptionComment.find(file.text.substring(span.range))) {
-                val line = file.lineOf(span.start) + index
-                if (found is ExemptionComment.Invalid) invalid += Finding(line, found.message)
-                if (found is ExemptionComment.Allow) {
-                    val lines = if (found.file) 1..file.lines.size else covered(line)
-                    allowances += Allowance(line, found.rules, lines)
-                }
+        for ((line, found) in exemptionComment.directives(file)) {
+            if (found is ExemptionComment.Invalid) invalid += Finding(line, found.message)
+            if (found is ExemptionComment.Allow) {
+                val lines = if (found.file) 1..file.lines.size else covered(line)
+                allowances += Allowance(line, found.rules, lines)
             }
         }
     }

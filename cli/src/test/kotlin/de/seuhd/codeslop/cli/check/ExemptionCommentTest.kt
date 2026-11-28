@@ -2,6 +2,9 @@ package de.seuhd.codeslop.cli.check
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.StringForm
+import de.seuhd.codeslop.cli.lang.Syntax
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -49,9 +52,22 @@ class ExemptionCommentTest {
 
     @Test
     fun `the lines of a comment lose their markers before the exemption comment is read`() {
-        val found = bare.find("/**\n * One line.\n * code-slop: allow-file CM2 the license text stays verbatim */")
+        val comment = "/**\n * One line.\n * code-slop: allow-file CM2 the license text stays verbatim */"
+        val found = bare.find(comment, Languages.byId("kotlin")!!.syntax)
 
         assertThat(found.map { it.index to (it.value as ExemptionComment.Allow).file }).containsExactly(2 to true)
+    }
+
+    @Test
+    fun `the markers of a comment are those of its language, also one that no bundled language uses`() {
+        val percent = Syntax.CLike(listOf("%"), null, nestedBlockComments = false, strings = listOf(StringForm("\"")))
+
+        val found = bare.find("%% code-slop: allow N5 the record states the reason", percent)
+        val other = bare.find("; code-slop: allow N5 the record states the reason", percent)
+
+        assertThat(found.map { it.index to (it.value as ExemptionComment.Allow).rules })
+            .containsExactly(0 to setOf("N5"))
+        assertThat(other.map { it.value }).allMatch { it is ExemptionComment.Invalid }.hasSize(1)
     }
 
     @Test

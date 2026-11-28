@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.check
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * The exemption comments of a repository: `code-slop: allow <ID>[,<ID>...] <reason>` exempts its line from the rules
@@ -50,12 +52,28 @@ class ExemptionComment(
         }
     }
 
-    /** The directives of [comment], a comment with its markers, by the index of their line in the comment. */
-    fun find(comment: String): List<IndexedValue<Directive>> =
-        comment
+    /**
+     * The directives of [comment], a comment with its markers, by the index of their line in the comment. The markers
+     * are those of [syntax], such as `//` and the block comments of a language with C-like comments.
+     */
+    fun find(
+        comment: String,
+        syntax: Syntax
+    ): List<IndexedValue<Directive>> {
+        val marker = markers(syntax)
+        return comment
             .split('\n')
             .withIndex()
-            .mapNotNull { (index, line) -> parse(MARKER.replaceFirst(line, ""))?.let { IndexedValue(index, it) } }
+            .mapNotNull { (index, line) -> parse(marker.replaceFirst(line, ""))?.let { IndexedValue(index, it) } }
+    }
+
+    /** The directives in the comments of [file], each with its line, counted from 1. */
+    fun directives(file: SourceFile): List<Pair<Int, Directive>> =
+        file.comments.flatMap { span ->
+            find(file.text.substring(span.range), file.language.syntax).map { (index, directive) ->
+                file.lineOf(span.start) + index to directive
+            }
+        }
 
     private val example: String =
         after
@@ -111,14 +129,13 @@ class ExemptionComment(
 
     companion object {
         private const val MARK = "code-slop:"
+        private const val SHELL_COMMENT = "#"
         private const val MIN_REASON_WORDS = 2
         private const val NO_REASON = "The exemption comment needs a reason: code-slop: allow <ID> <reason>."
         private val DIRECTIVE = Regex("""code-slop:\s*(allow-file|allow|follows)\b\s*(.*)""")
         private val IDS = Regex("""^[A-Za-z]+\d+[a-z]?(?:\s*,\s*[A-Za-z]+\d+[a-z]?)*""")
         private val FOLLOWS = Regex("""^\S+#\S""")
         private val WORD = Regex("[A-Za-z]{2,}")
-
-        private val MARKER = Regex("""^\s*(?:/\*+|//+|\*+|#+|--+(?:\[=*\[)?|\(\*+)?\s*""")
 
         private fun example(pattern: String): String =
             pattern
@@ -127,6 +144,22 @@ class ExemptionComment(
                 .replace("\\S+", "<link>")
                 .replace("s?", "s")
                 .replace("\\", "")
+
+        private fun markers(syntax: Syntax): Regex {
+            val lines = if (syntax is Syntax.CLike) syntax.lineComments else listOf(SHELL_COMMENT)
+            val open = (syntax as? Syntax.CLike)?.blockComment?.first
+            val long = if ((syntax as? Syntax.CLike)?.longBrackets == true) """(?:\[=*\[)?""" else ""
+            // ADR-005 a marker counts repeated, as in a doc comment, and a block comment continues with its last mark
+            val alternatives =
+                lines.map { repeated(it) + long } +
+                    listOfNotNull(open?.let(::repeated), open?.let { literal(it.last().toString()) + "+" })
+            return Regex("""^\s*(?:${alternatives.joinToString("|")})?\s*""")
+        }
+
+        private fun repeated(marker: String): String = literal(marker) + literal(marker.last().toString()) + "*"
+
+        private fun literal(text: String): String =
+            text.toCharArray().joinToString("") { if (it.isLetterOrDigit()) "$it" else "\\$it" }
 
         /** The exemption comments of the repository with [config] and the known rule IDs [knownRules]. */
         fun from(
