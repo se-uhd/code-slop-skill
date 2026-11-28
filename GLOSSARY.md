@@ -54,7 +54,7 @@ refuse them (`docs/checks.md`).
 | writing rule | general rule of `rules/writing.toml` for the prose of one or more kinds of text. Note: The rules of `rules/ai-slop/` are rules of ai-slop that the review skills apply, not writing rules of code-slop. | `WritingRule` | `docs/adr/014-writing-rules-from-ai-slop.md` |
 | writing detector | implementation of one kind of detection for the writing rules that name it, such as a list of words or a set of characters | `WritingDetector`, `detector` in `rules/writing.toml` | `docs/design.md`, Writing rules |
 | passage | piece of prose of one kind of text that a writing detector reads, such as a comment group, a block of a Markdown file, or a bullet of a commit message | `Passage`, `Sources` | `docs/design.md`, Writing rules |
-| trope catalog | list of the AI writing tropes of tropes.fyi with a status each, which the review skills fetch live and never copy | `Tropes`, `code-slop tropes`, `rules/tropes-in-code.md` | `docs/adr/014-writing-rules-from-ai-slop.md` |
+| trope catalog | list of the AI writing tropes of tropes.fyi with a status each, which the review skills fetch live and never copy | `Tropes`, `TropesText`, `TropesCommand`, `code-slop tropes`, `rules/tropes-in-code.md` | `docs/adr/014-writing-rules-from-ai-slop.md` |
 
 ## Git
 

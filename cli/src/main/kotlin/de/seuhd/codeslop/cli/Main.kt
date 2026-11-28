@@ -31,7 +31,7 @@ import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
 import de.seuhd.codeslop.cli.writing.TextKind
-import de.seuhd.codeslop.cli.writing.Tropes
+import de.seuhd.codeslop.cli.writing.TropesCommand
 import de.seuhd.codeslop.cli.writing.WritingReport
 import de.seuhd.codeslop.cli.writing.WritingRulesSync
 import java.io.InputStream
@@ -153,7 +153,7 @@ class Cli(
                 [--max-count <n>] [--candidates] [--as <kind>]
               glossary [--check] [--glossary <file>] [--exclude <globs>] list the terms of a repository, or check them
                 [--min-uses <n>]
-              tropes                                                   fetch the trope catalog of tropes.fyi
+              tropes [--file <file>...]                                fetch the trope catalog, or check local copies
               writing-rules [--check] --source <dir> [--root <dir>]    copy the writing rules of ai-slop, or check them
               --version                                                print the version
 
@@ -175,7 +175,7 @@ private object Commands {
             "writing-rules" to ::writingRules,
             "writing" to ::writing,
             "glossary" to ::glossary,
-            "tropes" to ::tropes,
+            "tropes" to { terminal, args -> TropesCommand().run(terminal, args) },
             "check-text" to CheckTextCommand::run
         )
 
@@ -330,24 +330,6 @@ private object Commands {
                 .orEmpty()
         val command = GlossaryCommand(root, terminal.config(options, root))
         return terminal.report(command.run(options.flag("--check"), options.value("--glossary"), exclude, minUses))
-    }
-
-    fun tropes(
-        terminal: Terminal,
-        args: List<String>
-    ): Int {
-        if (args.isNotEmpty()) throw UsageException("takes no arguments")
-        return Tropes().fetch().fold(
-            onSuccess = { catalog ->
-                terminal.out.print(catalog)
-                terminal.err.println(Tropes.describe(catalog))
-                CheckResult.EXIT_CLEAN
-            },
-            onFailure = { error ->
-                terminal.err.println("error: ${error.message}")
-                CheckResult.EXIT_FAILURE
-            }
-        )
     }
 
     fun writingRules(
