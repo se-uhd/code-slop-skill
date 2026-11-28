@@ -16,6 +16,10 @@ in the README. Every release is also a Git tag.
 - `code-slop writing` reports the writing rules with candidates, `code-slop glossary` lists and checks the terms of a
   repository, and `code-slop tropes` fetches the trope catalog of tropes.fyi.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
+- The skills `/code-slop:adversarial-review` and `/code-slop:adversarial-review-diff` review a repository or a change
+  with one reviewer per area of `rules/review.toml` and a pass that tries to disprove each finding.
+- `vendor` refuses a list of skills that names a skill without the skill that it reads, such as `review-tests-diff`
+  without `review-tests`.
 - `[vocabulary] glossary` adds the rows of a glossary whose scope starts with `Retired`, the word of ai-slop for
   retired vocabulary, to the avoided words.
 - `[writing] exclude` leaves out vendored or generated text only with a reason per path, and `code-slop writing` names
@@ -150,6 +154,23 @@ in the README. Every release is also a Git tag.
   the words of its own table.
 - `writing-rules` accepts only a version label of ai-slop, and `code-slop tropes` names a failure of DNS, TLS, or the
   connection.
+- `review-comments`, `review-writing`, and `glossary` find the catalog that `vendor` writes to
+  `.claude/code-slop/catalog/`, and every skill takes a directory in `CODE_SLOP_JAR`.
+- `vendor` reads, writes, and deletes every path through `RepositoryPaths`, also one that no check of the configuration
+  saw, and the usage of the command line names `check-messages` and every place of the configuration.
+- `scripts/check-models.sh` names the missing jar of TLC also when `mise where` fails.
+- T6c hashes the expression body of a function, and it refuses a followed file outside the repository.
+- The Stop hook keeps a file that a parallel tool call touches during its scan, asks Git once for the ignored files,
+  and shares the limit `stop-blocks` with the hooks of the texts through one function.
+- `scan-tests --update-follows` replaces a file through a temporary file, and the baseline guard follows a committed
+  link of the configuration.
+- `check-markdown` and `check-comments` find a file that an absolute path names through a symbolic link, and a check
+  refuses an unknown option, a named file that does not exist, and a malformed limits file with its key.
+- An I/O error ends a command with one line, `tropes` stops a body that stalls, and `vendor` completes an update that
+  stopped before the manifest.
+- `code-slop writing` applies the exemption comments, the hooks block by the rule ID of a finding, and a misplaced
+  exemption comment shows the form of the repository.
+- `scripts/update-consumer.py` and the pin of the design read the keys of `http:code-slop-cli` in any order.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `check-markdown` leaves the copies that `vendor` manages out of MD9, so a repository with its own avoided words or
   `[exemptions] after` gets no finding in a copy.

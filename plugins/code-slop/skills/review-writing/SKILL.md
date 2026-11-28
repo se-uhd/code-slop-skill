@@ -17,8 +17,8 @@ report.
 ## Client and paths
 
 The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of this `SKILL.md`. The catalog is in the
-first of these directories that exists: `<skill-dir>/catalog/` (a copy that `code-slop vendor` wrote) or
-`<skill-dir>/../../` (the plugin). Resolve the files below relative to it:
+first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop vendor` wrote) and `<skill-dir>/../../`
+(the plugin) that contains `rules/writing.toml`. Resolve the files below relative to it:
 
 - `rules/writing.toml` holds the writing rules of code-slop, W1 to W47. Each rule names its kinds of text, its
   detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind.
@@ -30,10 +30,11 @@ first of these directories that exists: `<skill-dir>/catalog/` (a copy that `cod
 - `rules/tropes-in-code.md` says for each trope of the catalog where it shows up in a repository and
   which rule of code-slop applies it.
 
-The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is `$CODE_SLOP_JAR`, or the
-`code-slop-cli-*.jar` in the directory that `mise where http:code-slop-cli` prints. Without a jar, tell the user. The
-review then needs `--tropes=<path>` for the catalog (step 3), and it applies the deterministic rules by reading the
-text, with the examples of `rules/writing.toml` as the guide.
+The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
+or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that
+`mise where http:code-slop-cli` prints. Without a jar, tell the user. The review then needs `--tropes=<path>` for the
+catalog (step 3), and it applies the deterministic rules by reading the text, with the examples of `rules/writing.toml`
+as the guide.
 
 ## Inputs
 

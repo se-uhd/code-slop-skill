@@ -50,6 +50,6 @@ class GitCommandsTest {
         repository.commit()
         repository.write("untracked.txt", "a")
 
-        assertThat(Git.trackedFiles(repository.root)).containsExactly("a.txt", "b/c.txt")
+        assertThat(Git.paths(repository.root, "ls-files", "-z")).containsExactly("a.txt", "b/c.txt")
     }
 }

@@ -50,23 +50,24 @@ class WritingTexts(
             texts
                 .flatMap { text ->
                     val passages = passages(kind, text)
-                    checks.violations(passages) + vocabulary(root, config, rules, passages)
+                    checks.findings(passages) + vocabulary(root, config, rules, passages)
                 }.distinct()
-                .filterNot { violation ->
-                    val rule = rule(violation)
-                    rule in everywhere ||
-                        (rule != null && exemptions[violation.path]?.covers(rule, (violation.line ?: 1) - 1) == true)
+                .filterNot { finding ->
+                    finding.rule in everywhere ||
+                        exemptions[finding.path]?.covers(finding.rule, finding.line - 1) == true
                 }
-        val (block, notes) = found.partition { rule(it) in blocking[kind.key].orEmpty() }
-        return TextFindings(block, notes)
+        val (block, notes) = found.partition { it.rule in blocking[kind.key].orEmpty() }
+        return TextFindings(block.map(::violation), notes.map(::violation))
     }
+
+    private fun violation(finding: WritingFinding) = Violation(finding.path, finding.line, finding.message)
 
     private fun vocabulary(
         root: Path,
         config: Config,
         rules: List<WritingRule>,
         passages: List<Passage>
-    ): List<Violation> {
+    ): List<WritingFinding> {
         val rule =
             rules.firstOrNull { it.detector == "vocabulary" }?.takeIf {
                 config.bool("writing.rules.${it.id}.enabled") != false
@@ -76,9 +77,7 @@ class WritingTexts(
         return if (rule == null || detector == null) {
             emptyList()
         } else {
-            detector.find(rule, passages.filter { it.kind in rule.kinds }, context).map {
-                Violation(it.path, it.line, it.message)
-            }
+            detector.find(rule, passages.filter { it.kind in rule.kinds }, context)
         }
     }
 
@@ -97,7 +96,6 @@ class WritingTexts(
 
     companion object {
         private val COMMENT = Regex("""<!--(.*?)-->""")
-        private val RULE = Regex("""\((W\d+):""")
 
         /** The passages of [text] in the kind of [kind]: Markdown blocks, or one line for a title. */
         fun passages(
@@ -113,13 +111,5 @@ class WritingTexts(
                 }
             return blocks.map { it.copy(kind = textKind) }
         }
-
-        /** The ID of the writing rule that [violation] names at its end, such as `W1`. */
-        fun rule(violation: Violation): String? =
-            RULE
-                .findAll(violation.message)
-                .lastOrNull()
-                ?.groupValues
-                ?.get(1)
     }
 }

@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli
 
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.checks.Checks
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.Events
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
@@ -80,6 +82,15 @@ class CliTest {
     fun `fails with the usage without a command`() {
         assertThat(run()).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).startsWith("Usage:")
+    }
+
+    @Test
+    fun `names every check and every place of the configuration in the usage`() {
+        run()
+
+        val commands = err.toString().lines().map { it.trim().substringBefore(' ') }
+        assertThat(commands).containsAll(Checks.all.map { it.name })
+        assertThat(err.toString().replace(Regex("\\s+"), " ")).contains(Config.FILE_NAMES)
     }
 
     @Test
@@ -288,5 +299,39 @@ class CliTest {
         assertThat(work.resolve("docs/catalog/profiles.md")).isRegularFile()
         assertThat(check).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).doesNotContain("docs/catalog/")
+    }
+
+    @Test
+    fun `names the file of an I-O error in one line with exit code 1, and reads a text file as stdin`() {
+        Files.write(work.resolve("latin1.md"), byteArrayOf(0x43, 0x61, 0x66, 0xE9.toByte(), 0x0A))
+
+        val codes =
+            listOf(
+                run("check-markdown", "--root", work.resolve("missing").toString()),
+                run("scan-tests", "--root", work.toString(), "--config", "missing.toml"),
+                run("check-text", "--kind", "post", "--root", work.toString(), "missing.md")
+            )
+        val latin1 = run("check-text", "--kind", "post", "--root", work.toString(), "latin1.md")
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(latin1).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .hasSize(3)
+            .allMatch { it.startsWith("code-slop ") && "missing" in it }
+    }
+
+    @Test
+    fun `a check refuses an unknown option and a named file that does not exist`() {
+        val root = Repository(work).root.toString()
+
+        val codes =
+            listOf(
+                run("check-markdown", "--fixx", "--root", root),
+                run("check-markdown", "--root", root, "nosuch.md"),
+                run("check-comments", "--root", root, "nosuch.kt")
+            )
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("--fixx", "nosuch.md", "nosuch.kt")
     }
 }

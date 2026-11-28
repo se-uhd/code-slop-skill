@@ -85,6 +85,18 @@ class CatalogDocsTest {
     }
 
     @Test
+    fun `states the evidence of a group under its heading`() {
+        val area = "[[group]]\nid = \"R\"\ntitle = \"Area\"\nevidence = \"A failing run\"\n"
+        val rule = "[[rule]]\nid = \"R1\"\ntitle = \"Third\"\ndetection = \"judgment\"\n"
+        write("rules/review.toml", area + rules + rule)
+
+        val document = render().getValue("docs/catalog/review.md")
+
+        assertThat(document).contains("## R: Area\n\nEvidence of a finding: A failing run\n")
+        assertThat(document).contains("## T: Group of T\n\n### T1: First")
+    }
+
+    @Test
     fun `links the known references of a rule and names an unknown one, which the catalog check refuses`() {
         write("rules/tests.toml", rules)
         write(

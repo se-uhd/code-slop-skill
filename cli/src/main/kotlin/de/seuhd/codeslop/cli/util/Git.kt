@@ -17,6 +17,13 @@ object Git {
         dir: Path,
         vararg args: String,
         timeout: Duration = TIMEOUT
+    ): String? = run(dir, args.toList(), timeout, input = null)
+
+    private fun run(
+        dir: Path,
+        args: List<String>,
+        timeout: Duration,
+        input: String?
     ): String? {
         if (!Files.isDirectory(dir)) return null
         val output = Files.createTempFile("code-slop-git", ".out")
@@ -28,7 +35,7 @@ object Git {
                         .redirectOutput(output.toFile())
                         .start()
                 }.getOrNull()
-            process?.outputStream?.close()
+            runCatching { process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } } }
             val finished = process?.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS) == true
             if (!finished) process?.destroyForcibly()
             String(Files.readAllBytes(output)).trimEnd('\n').takeIf { finished && process.exitValue() == 0 }
@@ -50,6 +57,21 @@ object Git {
         relative: String
     ): Boolean = run(root, "check-ignore", "-q", "--", relative) != null
 
+    /** The paths among [relative], relative to the worktree [root], that Git ignores, with one Git process for all. */
+    fun ignored(
+        root: Path,
+        relative: Collection<String>
+    ): Set<String> {
+        if (relative.isEmpty()) return emptySet()
+        val input = relative.joinToString("\u0000", postfix = "\u0000")
+        val output = run(root, listOf("check-ignore", "--stdin", "-z"), TIMEOUT, input)
+        return output
+            ?.split('\u0000')
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            .orEmpty()
+    }
+
     /**
      * The paths that `git -C dir args` prints, where [args] include `-z`. Without `-z`, Git puts a path with a
      * non-ASCII character, a quote, a backslash, or a control character in C quotes, which no caller can match.
@@ -58,9 +80,6 @@ object Git {
         dir: Path,
         vararg args: String
     ): List<String>? = run(dir, *args)?.split('\u0000')?.filter { it.isNotEmpty() }
-
-    /** The files that Git tracks in the worktree [root], relative to the root. */
-    fun trackedFiles(root: Path): List<String> = paths(root, "ls-files", "-z").orEmpty()
 
     /** The commit at HEAD of each worktree of the repository of [dir], by the real path of the root of the worktree. */
     fun worktreeHeads(dir: Path): Map<String, String> {

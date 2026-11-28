@@ -88,7 +88,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
-| `max-doc-lines`, `max-package-lines` | 5, 5 | the lines of a doc comment and of a package comment (CM3) |
+| `max-doc-lines`, `max-package-lines` | 5, and the value of `max-doc-lines` | the lines of a doc comment and of a package comment (CM3) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |

@@ -8,15 +8,19 @@ import java.security.MessageDigest
 import kotlin.io.path.invariantSeparatorsPathString
 
 internal class Copies(
-    private val root: Path
+    root: Path
 ) {
-    fun exists(path: String): Boolean = Files.exists(root.resolve(path), LinkOption.NOFOLLOW_LINKS)
+    private val root: Path = runCatching { root.toRealPath() }.getOrDefault(root)
 
-    fun isFile(path: String): Boolean = Files.isRegularFile(root.resolve(path), LinkOption.NOFOLLOW_LINKS)
+    private fun file(path: String): Path = RepositoryPaths.resolve(root, path, "the vendored path")
 
-    fun hash(path: String): String = sha256(Files.readAllBytes(root.resolve(path)))
+    fun exists(path: String): Boolean = Files.exists(file(path), LinkOption.NOFOLLOW_LINKS)
 
-    fun isExecutable(path: String): Boolean = Files.isExecutable(root.resolve(path))
+    fun isFile(path: String): Boolean = Files.isRegularFile(file(path), LinkOption.NOFOLLOW_LINKS)
+
+    fun hash(path: String): String = sha256(Files.readAllBytes(file(path)))
+
+    fun isExecutable(path: String): Boolean = Files.isExecutable(file(path))
 
     fun isCurrent(
         path: String,
@@ -26,10 +30,10 @@ internal class Copies(
     fun write(
         path: String,
         text: String
-    ) = RepositoryPaths.write(root.resolve(path), text, if (isScript(path)) EXECUTABLE else null)
+    ) = RepositoryPaths.write(file(path), text, if (isScript(path)) EXECUTABLE else null)
 
     fun delete(path: String) {
-        val file = root.resolve(path)
+        val file = file(path)
         Files.delete(file)
         var dir = file.parent
         while (dir != root && Files.list(dir).use { !it.findAny().isPresent }) {
@@ -39,7 +43,7 @@ internal class Copies(
     }
 
     fun list(dir: String): List<String> {
-        val start = root.resolve(dir)
+        val start = file(dir)
         if (!Files.isDirectory(start, LinkOption.NOFOLLOW_LINKS)) return emptyList()
         return Files.walk(start).use { paths ->
             paths

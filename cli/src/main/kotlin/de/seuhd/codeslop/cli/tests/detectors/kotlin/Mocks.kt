@@ -2,17 +2,12 @@ package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.CallDetector
+import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
 private const val MESSAGE =
     "Call counts and call order break on a refactoring that keeps the behavior. Assert the outcome, or allow it " +
         "when the interaction is the requirement."
-
-internal fun plainCount(
-    tokens: Tokens,
-    range: IntRange?
-): Boolean = range != null && range.count() == 1 && tokens[range.first].text in setOf("0", "1")
 
 /**
  * I2: call counts and call order with Mockito. A check that nothing happened, such as `never()`, `times(0)`, or

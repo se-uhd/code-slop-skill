@@ -24,7 +24,9 @@ object CheckTextCommand {
             if (options.positional.isEmpty()) {
                 listOf(Text("stdin", terminal.input.readBytes().toString(Charsets.UTF_8)))
             } else {
-                options.positional.map { Text(it, Files.readString(terminal.workingDir.resolve(it))) }
+                options.positional.map {
+                    Text(it, Files.readAllBytes(terminal.workingDir.resolve(it)).toString(Charsets.UTF_8))
+                }
             }
         val findings = TextRules.bundled.check(root, terminal.config(options, root), kind, texts)
         return terminal.report(

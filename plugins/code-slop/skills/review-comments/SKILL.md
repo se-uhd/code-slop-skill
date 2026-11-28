@@ -16,8 +16,8 @@ a type, a test, a check, or a decision record. The review is read-only and write
 ## Client and paths
 
 The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of this `SKILL.md`. The catalog is in the
-first of these directories that exists: `<skill-dir>/catalog/` (a copy that `code-slop vendor` wrote) or
-`<skill-dir>/../../` (the plugin).
+first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop vendor` wrote) and `<skill-dir>/../../`
+(the plugin) that contains `rules/comments.toml`.
 
 - `rules/comments.toml` holds the general rules CM1 to CM13, each with its principle, rationale, detection class, fix,
   and exemption.
@@ -29,10 +29,11 @@ first of these directories that exists: `<skill-dir>/catalog/` (a copy that `cod
 - `rules/tropes-in-code.md` says where each trope of the catalog of tropes.fyi shows up in code
   text and which writing rule applies it.
 
-The check is `code-slop check-comments`. Run it as `java -jar "$JAR" check-comments`, where `$JAR` is
-`$CODE_SLOP_JAR`, or the `code-slop-cli-*.jar` in the directory that `mise where http:code-slop-cli` prints. Without a
-jar, tell the user and apply the deterministic rules by reading the code, with the examples of the profiles as the
-guide. The review then needs `--tropes=<path>` for the trope catalog (step 2).
+The check is `code-slop check-comments`. Run it as `java -jar "$JAR" check-comments`, where `$JAR` is the file in
+`$CODE_SLOP_JAR`, or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the
+directory that `mise where http:code-slop-cli` prints. Without a jar, tell the user and apply the deterministic rules by
+reading the code, with the examples of the profiles as the guide. The review then needs `--tropes=<path>` for the trope
+catalog (step 2).
 
 ## Inputs
 

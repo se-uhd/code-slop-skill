@@ -17,8 +17,8 @@ revising the files. Preserve the distinctions that matter to the project and the
 ## Client and paths
 
 The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of this `SKILL.md`. The catalog is in the
-first of these directories that exists: `<skill-dir>/catalog/` (a copy that `code-slop vendor` wrote) or
-`<skill-dir>/../../` (the plugin).
+first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop vendor` wrote) and `<skill-dir>/../../`
+(the plugin) that contains `rules/ai-slop/glossary-format.md`.
 
 - `rules/ai-slop/glossary-format.md` defines the format of the glossary and the deficient definitions after ISO 704.
   Where it names the scripts of ai-slop, use the commands below instead.
@@ -26,9 +26,10 @@ first of these directories that exists: `<skill-dir>/catalog/` (a copy that `cod
   `G.definition-form`, `G.no-coinages`, and `G.context-first`. With `--ste`, also read `rules/ai-slop/ste.md`, whose
   `T.one-meaning` applies.
 
-The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is `$CODE_SLOP_JAR`, or the
-`code-slop-cli-*.jar` in the directory that `mise where http:code-slop-cli` prints. Without a jar, tell the user, and
-read the files with `git grep` instead of the commands.
+The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
+or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that
+`mise where http:code-slop-cli` prints. Without a jar, tell the user, and read the files with `git grep` instead of the
+commands.
 
 - `glossary` prints a table of terms: the terms of the glossary and the compounds of the identifiers, such as
   `exemption comment` for `ExemptionComment`, with their uses in prose, their identifiers, their files, their status

@@ -10,7 +10,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
-import de.seuhd.codeslop.cli.tests.detectors.kotlin.plainCount
+import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
 /** N6: a focused test turns off every other test of the file, also in `.only.each` and `describe.serial.only`. */
 abstract class FocusedTest(

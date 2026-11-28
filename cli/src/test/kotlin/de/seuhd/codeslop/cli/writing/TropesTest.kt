@@ -8,7 +8,10 @@ import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.URLEncoder
 import java.net.UnknownHostException
+import java.time.Duration
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
 class TropesTest {
@@ -95,5 +98,35 @@ class TropesTest {
         assertThat(tls).contains("TLS", "bad")
         assertThat(setOf(connection, dns, tls)).hasSize(3)
         assertThat(requestFailure(IOException("disk"))).contains("IOException", "disk")
+    }
+
+    @Test
+    fun `the timeout covers a body that stalls after the headers`() {
+        val release = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/stalled") { exchange ->
+            exchange.sendResponseHeaders(HTTP_OK, STALLED_LENGTH)
+            exchange.responseBody.write("# Tropes\n".toByteArray())
+            exchange.responseBody.flush()
+            release.await(STALL_SECONDS, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val start = System.nanoTime()
+            val response = Tropes.http("http://127.0.0.1:${server.address.port}/stalled")
+
+            assertThat((response as Tropes.Response.Failure).reason).contains("timed out")
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(STALL_SECONDS))
+        } finally {
+            release.countDown()
+            server.stop(0)
+        }
+    }
+
+    private companion object {
+        const val HTTP_OK = 200
+        const val STALLED_LENGTH = 100_000L
+        const val STALL_SECONDS = 60L
     }
 }

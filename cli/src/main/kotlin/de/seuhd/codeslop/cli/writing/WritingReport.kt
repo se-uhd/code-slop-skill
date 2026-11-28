@@ -8,11 +8,13 @@ import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownExemptions
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.vendor.Layout
@@ -25,7 +27,8 @@ import kotlin.io.path.readText
  * The findings of every writing rule in the text of a repository, for the review skills and for a measurement. The
  * text is the comments and the messages of every language, the Markdown files, and the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
- * `[writing] exclude`, the copies of `vendor`, and the generated files of the language adapters stay out.
+ * `[writing] exclude`, the copies of `vendor`, and the generated files of the language adapters stay out. As in the
+ * checks, an exemption comment with the ID of a rule exempts its lines of a comment or a Markdown file.
  */
 class WritingReport(
     private val root: Path,
@@ -39,6 +42,7 @@ class WritingReport(
     val exclusions: List<WritingExclusion> = WritingExclusion.of(table)
     private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
     private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
+    private val exemptionComment by lazy { ExemptionComment.from(config, catalog.rules.map { it.id }.toSet()) }
     private val writing by lazy {
         Writing(
             WritingRule.of(catalog),
@@ -63,13 +67,20 @@ class WritingReport(
                 .ifEmpty {
                     Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
                 }.filter { path -> !excluded(path) && !layout.manages(path) && !generated(path) }
-        val passages =
-            files.sorted().associateWith { path ->
+        val scopes =
+            files.sorted().flatMap { path ->
                 val file = root.resolve(path)
-                if (file.isRegularFile()) passages(path, file.readText(), kinds) else emptyList()
+                if (file.isRegularFile()) scopes(path, file.readText(), kinds) else emptyList()
             }
-        val properNouns = TitleCaseDetector.properNouns(passages.values.flatten().filter { it.kind == TextKind.DOC })
-        val ofFiles = passages.values.flatMap { writing.findings(it, detections, properNouns) }
+        val documents = scopes.flatMap { it.passages }.filter { it.kind == TextKind.DOC }
+        val properNouns = TitleCaseDetector.properNouns(documents)
+        val ofFiles =
+            scopes
+                .flatMap { scope ->
+                    writing.findings(scope.passages, detections, properNouns).filterNot {
+                        scope.exempt(it.rule, it.line)
+                    }
+                }.sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
         val ofCommits =
             if (range == null || TextKind.COMMIT !in kinds) {
                 emptyList()
@@ -110,15 +121,26 @@ class WritingReport(
     /** Whether a review judges [finding], as a finding of a heuristic rule or of a candidate kind of its rule. */
     fun candidate(finding: WritingFinding): Boolean = finding.candidate
 
-    private fun passages(
+    private class Scope(
+        val passages: List<Passage>,
+        val exempt: (String, Int) -> Boolean = { _, _ -> false }
+    )
+
+    private fun scopes(
         path: String,
         text: String,
         kinds: Set<TextKind>
-    ): List<Passage> {
+    ): List<Scope> {
         val language = Languages.of(path)
         return when {
             path.lowercase().endsWith(".md") -> {
-                if (TextKind.DOC in kinds) Sources.markdown(path, MarkdownLines.split(text)) else emptyList()
+                if (TextKind.DOC in kinds) {
+                    val lines = MarkdownLines.split(text)
+                    val exemptions = MarkdownExemptions(lines, exemptionComment)
+                    listOf(Scope(Sources.markdown(path, lines)) { rule, line -> exemptions.covers(rule, line - 1) })
+                } else {
+                    emptyList()
+                }
             }
 
             language == null -> {
@@ -128,15 +150,16 @@ class WritingReport(
             else -> {
                 val file = SourceFile(path, language, text)
                 val comments =
-                    if (TextKind.COMMENT in
-                        kinds
-                    ) {
-                        Sources.comments(path, extractor(language).groups(file))
+                    if (TextKind.COMMENT in kinds) {
+                        val allowances = Allowances(file, exemptionComment)
+                        listOf(Scope(Sources.comments(path, extractor(language).groups(file)), allowances::covers))
                     } else {
                         emptyList()
                     }
                 val test = language.testPatterns.any { it.containsMatchIn(path) }
-                comments + if (TextKind.MESSAGE in kinds && !test) Sources.messages(file, extraCalls) else emptyList()
+                val messages =
+                    if (TextKind.MESSAGE in kinds && !test) Sources.messages(file, extraCalls) else emptyList()
+                comments + Scope(messages)
             }
         }
     }
@@ -146,16 +169,7 @@ class WritingReport(
             Profile.bundled.firstOrNull { it.id == "${language.id}/comments" }?.config?.let(
                 CommentSyntax::from
             )
-        return CommentExtractor(
-            syntax ?: CommentSyntax.NONE,
-            ExemptionComment.from(
-                config,
-                catalog.rules
-                    .map {
-                        it.id
-                    }.toSet()
-            )
-        )
+        return CommentExtractor(syntax ?: CommentSyntax.NONE, exemptionComment)
     }
 
     private fun excluded(path: String): Boolean =

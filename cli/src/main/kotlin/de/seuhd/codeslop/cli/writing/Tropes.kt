@@ -16,6 +16,9 @@ import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLException
 
 /**
@@ -196,7 +199,7 @@ class Tropes(
                 .decode(ByteBuffer.wrap(bytes))
                 .toString()
 
-        /** Fetches [url] over HTTPS with [USER_AGENT] and a timeout of ten seconds. */
+        /** Fetches [url] over HTTPS with [USER_AGENT] and a timeout of ten seconds for the headers and the body. */
         fun http(url: String): Response =
             try {
                 val client =
@@ -213,12 +216,21 @@ class Tropes(
                         .timeout(Duration.ofSeconds(TIMEOUT_SECONDS))
                         .GET()
                         .build()
-                val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+                val body = HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_BYTES + 1L)
+                val future = client.sendAsync(request, body)
+                val response =
+                    try {
+                        future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    } catch (_: TimeoutException) {
+                        future.cancel(true)
+                        throw HttpTimeoutException("the body did not arrive in time")
+                    } catch (e: ExecutionException) {
+                        throw e.cause ?: e
+                    }
                 if (response.statusCode() !in SUCCESS) {
-                    response.body().close()
                     Response.Failure("HTTP ${response.statusCode()}")
                 } else {
-                    Response.Body(response.body().use { it.readNBytes(MAX_BYTES + 1) })
+                    Response.Body(response.body())
                 }
             } catch (e: HttpConnectTimeoutException) {
                 Response.Failure("request timed out (timeout: $TIMEOUT_SECONDS seconds): ${e.message}")

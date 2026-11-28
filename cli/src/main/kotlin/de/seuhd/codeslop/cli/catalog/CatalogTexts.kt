@@ -42,9 +42,15 @@ internal class CatalogTexts(
             catalog.rules.map { it.catalog }.distinct().flatMap { name ->
                 val source = Config(Toml.parse(resources.list("rules")["$name.toml"].orEmpty()))
                 source.tables("group").flatMap { group ->
-                    vocabulary.find(group.string("title").orEmpty()).map {
-                        Violation("rules/$name.toml", null, "the group ${group.string("id")} names $it")
-                    }
+                    group.values
+                        .filterKeys { it != "id" }
+                        .flatMap { (field, value) -> texts(value).map { field to it } }
+                        .flatMap { (field, text) ->
+                            val place = if (field == "title") "" else "the $field of "
+                            vocabulary.find(text).map {
+                                Violation("rules/$name.toml", null, "${place}the group ${group.string("id")} names $it")
+                            }
+                        }
                 }
             }
         return groups +

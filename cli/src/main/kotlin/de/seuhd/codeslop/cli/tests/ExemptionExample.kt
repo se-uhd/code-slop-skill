@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.Syntax
@@ -11,13 +12,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 class ExemptionExample(
     config: Config
 ) {
-    private val prefix =
-        config
-            .strings("exemptions.after")
-            .orEmpty()
-            .firstOrNull()
-            ?.let(::example)
-            .orEmpty()
+    private val exemptionComment = ExemptionComment.from(config, emptySet())
 
     /** One line per comment marker of the files of [errors], each with the rule of its first error. */
     fun lines(errors: List<ScanFinding>): List<String> =
@@ -27,16 +22,8 @@ class ExemptionExample(
         }
 
     /** The exemption comment for [rule] without the comment marker, such as `ADR-NNN code-slop: allow I5 <reason>`. */
-    fun directive(rule: String = "<ID>"): String = "${prefix}code-slop: allow $rule <reason>"
+    fun directive(rule: String = "<ID>"): String = exemptionComment.directive(rule)
 
     private fun marker(path: String): String =
         (Languages.of(path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"
-
-    private fun example(pattern: String): String =
-        pattern
-            .replace(Regex("""\\d\{(\d+)}""")) { "N".repeat(it.groupValues[1].toInt()) }
-            .replace("\\d+", "N")
-            .replace("\\S+", "<link>")
-            .replace("s?", "s")
-            .replace("\\", "")
 }

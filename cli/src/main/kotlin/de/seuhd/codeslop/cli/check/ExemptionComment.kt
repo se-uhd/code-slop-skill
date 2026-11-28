@@ -57,15 +57,27 @@ class ExemptionComment(
             .withIndex()
             .mapNotNull { (index, line) -> parse(MARKER.replaceFirst(line, ""))?.let { IndexedValue(index, it) } }
 
+    private val example: String =
+        after
+            .firstOrNull()
+            ?.pattern
+            ?.let(::example)
+            .orEmpty()
+
+    /**
+     * The exemption comment for [rule] without the comment marker, in the form of `[exemptions] after`, such as
+     * `ADR-NNN code-slop: allow I5 <reason>`.
+     */
+    fun directive(rule: String = "<ID>"): String = "${example}code-slop: allow $rule <reason>"
+
     private fun placed(prefix: String): Boolean =
         if (after.isEmpty()) prefix.isBlank() else after.any { it.matchEntire(prefix) != null }
 
     private fun misplaced(): String =
         if (after.isEmpty()) {
-            "An exemption comment starts its line: code-slop: allow <ID> <reason>."
+            "An exemption comment starts its line: ${directive()}."
         } else {
-            "An exemption comment follows a form of [exemptions] after in code-slop.toml, as in " +
-                "'ADR-NNN code-slop: allow <ID> <reason>'."
+            "An exemption comment follows a form of [exemptions] after in code-slop.toml, as in '${directive()}'."
         }
 
     private fun allow(
@@ -107,6 +119,14 @@ class ExemptionComment(
         private val WORD = Regex("[A-Za-z]{2,}")
 
         private val MARKER = Regex("""^\s*(?:/\*+|//+|\*+|#+|--+(?:\[=*\[)?|\(\*+)?\s*""")
+
+        private fun example(pattern: String): String =
+            pattern
+                .replace(Regex("""\\d\{(\d+)}""")) { "N".repeat(it.groupValues[1].toInt()) }
+                .replace("\\d+", "N")
+                .replace("\\S+", "<link>")
+                .replace("s?", "s")
+                .replace("\\", "")
 
         /** The exemption comments of the repository with [config] and the known rule IDs [knownRules]. */
         fun from(

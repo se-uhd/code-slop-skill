@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.config.Config
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -94,10 +95,13 @@ class StopGuard(
     companion object {
         const val DEFAULT_MAX_BLOCKS = 3
 
+        /** The limit of `[hook] stop-blocks`, which the Stop hook and the hooks of the texts share (ADR 003). */
+        fun maxBlocks(config: Config): Int = config.int("hook.stop-blocks") ?: DEFAULT_MAX_BLOCKS
+
         /** The state file of the session [sessionId] in the common Git directory [commonDir] of a repository. */
         fun stateFile(
             commonDir: Path,
             sessionId: String?
-        ): Path = Session.stateDir(commonDir).resolve("stop-${Session.name(sessionId)}")
+        ): Path = Session.stateDir(commonDir).resolve("${Session.STOP_PREFIX}${Session.name(sessionId)}")
     }
 }

@@ -10,7 +10,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 version=$(sed -n 's/^"http:tla2tools" = { version = "\([^"]*\)".*/\1/p' "$root/mise.toml")
 jar=${TLA2TOOLS:-}
 if [ -z "$jar" ] && command -v mise >/dev/null 2>&1; then
-    jar=$(cd "$root" && mise where http:tla2tools 2>/dev/null)/tla2tools.jar
+    dir=$(cd "$root" && mise where http:tla2tools 2>/dev/null) || dir=
+    [ -z "$dir" ] || jar=$dir/tla2tools.jar
 fi
 [ -f "$jar" ] || jar=${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/http-tla2tools/$version/tla2tools.jar
 [ -f "$jar" ] || {

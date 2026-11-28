@@ -279,4 +279,31 @@ class WritingChecksTest {
         assertThat(deterministic.map { it.rule }).containsExactly("W18")
         assertThat(report.exclusions).containsExactly(WritingExclusion("copy/**", "a copy of a text"))
     }
+
+    @Test
+    fun `the report leaves out the lines that an exemption comment exempts, as the checks do`() {
+        val repository = GitRepository.init(dir.resolve("exempted"))
+        repository.write(
+            "src/Main.kt",
+            "// code-slop: allow W18 the comment quotes the old name\n// Utilizes the cache\nfun main() = 1\n"
+        )
+        repository.write(
+            "README.md",
+            "# Title\n\n<!-- code-slop: allow W1 the dash quotes the log -->\nThe build \u2014 a copy.\n"
+        )
+        val toml = "[comments]\nlanguages = ['kotlin']\nrules = []\n[writing]\nkinds = ['comment']\n"
+
+        val check = CommentCheck().check(CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList())))
+        val report =
+            WritingReport(repository.root, config(toml)).findings(
+                setOf(TextKind.COMMENT, TextKind.DOC),
+                listOf("src/Main.kt", "README.md"),
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(check.violations).isEmpty()
+        assertThat(report).isEmpty()
+    }
 }

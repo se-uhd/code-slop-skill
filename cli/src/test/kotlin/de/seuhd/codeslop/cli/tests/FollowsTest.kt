@@ -49,6 +49,20 @@ class FollowsTest {
     }
 
     @Test
+    fun `replaces a test file through a new file, so that a failed write leaves the old text`(
+        @TempDir outside: Path
+    ) {
+        repository.write("src/main/kotlin/Cart.kt", "fun total(): Int {\n    return 1\n}\n")
+        val file = repository.write(test, "// code-slop: follows src/main/kotlin/Cart.kt#total\nval a = 1\n")
+        val old = Files.createLink(outside.resolve("port.test.ts"), file)
+
+        updateFollows()
+
+        assertThat(Files.readString(file)).contains("sha256:")
+        assertThat(Files.readString(old)).doesNotContain("sha256:")
+    }
+
+    @Test
     fun `fails when the followed function does not exist`() {
         repository.write("Sources/main.swift", "func other() {\n}\n")
         repository.write(test, "// code-slop: follows Sources/main.swift#\"apply(_ update:\" sha256:000000000000\n")
@@ -77,5 +91,20 @@ class FollowsTest {
                 "// code-slop: follows src/main/kotlin/Cart.kt#missing\nval a = 1\n"
         )
         assertThat(Regex("-?\\d+").find(printed)?.value).isEqualTo("1")
+    }
+
+    @Test
+    fun `refuses a followed file outside the root and records no hash of it`(
+        @TempDir outside: Path
+    ) {
+        Files.writeString(outside.resolve("Private.kt"), "fun token(): String {\n    return \"secret\"\n}\n")
+        val text = "// code-slop: follows ${outside.resolve("Private.kt")}#token\nval a = 1\n"
+        repository.write(test, text)
+
+        val messages = Scanner(repository.root, Config.EMPTY).scan(listOf(test)).errors.map { it.message }
+        updateFollows()
+
+        assertThat(messages).singleElement().asString().startsWith("code-slop: follows")
+        assertThat(repository.root.resolve(test)).hasContent(text.trimEnd())
     }
 }

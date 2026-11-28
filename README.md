@@ -22,6 +22,9 @@ one command line runs the checks of commit messages, Markdown files, and comment
 - `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams
   ([models/README.md](models/README.md)), with the rules for models in `plugins/code-slop/rules/models.toml`.
 - The review skills `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
+- The skills `/code-slop:adversarial-review` for a repository and `/code-slop:adversarial-review-diff` for a change,
+  which try to break the code in the areas of `plugins/code-slop/rules/review.toml`, such as functional correctness
+  and security, with one independent reviewer per area, and report only the findings with evidence.
 - The writing rules (below), with the review skills `/code-slop:review-writing` and `/code-slop:review-comments`, and
   `/code-slop:glossary`, which builds and checks `GLOSSARY.md`.
 - The skills `/code-slop:statechart`, which models a flow in TLA+ and draws it as a statechart, and
@@ -57,13 +60,14 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 "http:code-slop-cli" = { version = "2026-11", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
 ```
 
-Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills, the launcher
-`.claude/hooks/code-slop-hook.sh`, and the pi extension into the repository, with one shared copy of the catalogs and
-the manifest of hashes in `.claude/code-slop/`. `vendor --check` in CI fails when a vendored file was edited, deleted,
-renamed, or added, or comes from another version, as [docs/consumers.md](docs/consumers.md) shows. The launcher starts
-the JVM only for an event that a check needs. Register it in `.claude/settings.json` and `.codex/hooks.json` as
-`plugins/code-slop/hooks/claude-settings.json` and `codex-hooks.json` show. A Gradle build resolves the same jar from
-the release, as [docs/design.md](docs/design.md) describes.
+Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills `review-tests` and
+`review-tests-diff`, or those of `[vendor] skills`, the launcher `.claude/hooks/code-slop-hook.sh`, and the pi extension
+into the repository, with one shared copy of the catalogs and the manifest of hashes in `.claude/code-slop/`.
+`vendor --check` in CI fails when a vendored file was edited, deleted, renamed, or added, or comes from another version,
+as [docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM only for an event that a check needs.
+Register it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
+`codex-hooks.json` show. A Gradle build resolves the same jar from the release, as [docs/design.md](docs/design.md)
+describes.
 
 `code-slop.toml` in the root, or `.claude/code-slop/code-slop.toml`, configures the checks. For the test scanner:
 

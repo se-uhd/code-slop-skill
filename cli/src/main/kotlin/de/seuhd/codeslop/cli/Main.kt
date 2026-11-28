@@ -34,9 +34,12 @@ import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.Tropes
 import de.seuhd.codeslop.cli.writing.WritingReport
 import de.seuhd.codeslop.cli.writing.WritingRulesSync
+import java.io.IOException
 import java.io.InputStream
 import java.io.PrintStream
+import java.nio.file.FileSystemException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.system.exitProcess
@@ -103,8 +106,18 @@ class Cli(
         } catch (e: Toml.TomlException) {
             terminal.err.println("code-slop $command: the configuration is not valid TOML: ${e.message}")
             CheckResult.EXIT_FAILURE
+        } catch (e: IOException) {
+            terminal.err.println("code-slop $command: ${describe(e)}")
+            CheckResult.EXIT_FAILURE
         }
     }
+
+    private fun describe(e: IOException): String =
+        when (e) {
+            is NoSuchFileException -> "${e.file}: no such file or directory"
+            is FileSystemException -> "${e.file}: ${e.reason ?: e.javaClass.simpleName}"
+            else -> e.message ?: e.javaClass.simpleName
+        }
 
     private fun hook(args: List<String>): Int {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--session"))
@@ -138,6 +151,7 @@ class Cli(
               check-commit [--range <range> | --message-file <file>]  check commit messages
               check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
               check-comments [--drafts] [<file>...]                    check the comments of code files
+              check-messages [<file>...]                               check the messages of code files
               scan-tests [<file>...]                                   scan test files against the test catalog
                 [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
                 [--update-follows] [--list]
@@ -159,7 +173,8 @@ class Cli(
 
             Options of the checks, scan-tests, and vendor:
               --root <dir>     the root of the repository (default: the worktree of the working directory)
-              --config <file>  the configuration (default: code-slop.toml in the root)
+              --config <file>  the configuration (default: the first of code-slop.toml, .code-slop.toml,
+                               config/code-slop.toml, and .claude/code-slop/code-slop.toml in the root)
             """.trimIndent()
     }
 }
@@ -184,8 +199,17 @@ private object Commands {
         name: String,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--root", "--config", "--range", "--message-file", "--only"))
+        val options =
+            Options.parse(
+                args,
+                valued = setOf("--root", "--config", "--range", "--message-file", "--only"),
+                known = setOf("--fix", "--drafts")
+            )
         val root = terminal.root(options)
+        val missing = options.positional.filterNot { Files.exists(root.resolve(it)) }
+        if (missing.isNotEmpty()) {
+            return terminal.report(CheckResult(failures = missing.map { "$it: cannot read the file" }))
+        }
         val range = options.value("--range")
         val messageFile = options.value("--message-file")
         val target =
@@ -206,11 +230,6 @@ private object Commands {
         return terminal.report(Checks.byName(name)!!.check(request))
     }
 
-    /**
-     * The writing rules of the hooks for texts that no file of the repository holds: each file, or the standard input
-     * without one, is one text of the kind of `--kind`. The blocking findings go to stderr with exit code 2, and the
-     * notes to stdout.
-     */
     fun scanTests(
         terminal: Terminal,
         args: List<String>

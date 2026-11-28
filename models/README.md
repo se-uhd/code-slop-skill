@@ -64,7 +64,7 @@ from the release:
 ```kotlin
 if (providers.gradleProperty("models").isPresent) {
     include("models")
-    val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{\s*version\s*=\s*["']([^"']+)["']""")
+    val pin = Regex("""^["']http:code-slop-cli["']\s*=\s*\{.*?\bversion\s*=\s*["']([^"']+)["']""")
     val codeSlopVersion =
         file("mise.toml").readLines().firstNotNullOfOrNull { pin.find(it)?.groupValues?.get(1) }
             ?: error("mise.toml pins no version of http:code-slop-cli")

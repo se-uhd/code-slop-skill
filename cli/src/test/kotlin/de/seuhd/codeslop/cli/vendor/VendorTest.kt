@@ -185,6 +185,34 @@ class VendorTest {
     }
 
     @Test
+    fun `copies the adversarial reviews of the bundled plugin with the files that they read`() {
+        val skills = config("skills" to listOf("adversarial-review", "adversarial-review-diff"))
+        val files = Vendor(repository.root, skills, Resources.bundled(), "1").files()
+
+        assertThat(files.keys).contains(
+            ".claude/skills/adversarial-review/SKILL.md",
+            ".claude/skills/adversarial-review/references/briefs.md",
+            ".claude/skills/adversarial-review/references/report-template.md",
+            ".claude/skills/adversarial-review-diff/SKILL.md",
+            ".claude/code-slop/catalog/rules/review.toml"
+        )
+        assertThat(files.keys).noneMatch { it.startsWith(".claude/skills/review-tests") }
+    }
+
+    @Test
+    fun `refuses a skill when the list leaves out a skill that it reads`() {
+        write("skills/review-tests-diff/SKILL.md", "Use `<skill-dir>/../review-tests/references/report-template.md`.\n")
+
+        val alone = vendor(config = config("skills" to listOf("review-tests-diff"))).write()
+        val both = vendor(config = config("skills" to listOf("review-tests", "review-tests-diff"))).write()
+
+        assertThat(alone.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(alone.failures).singleElement().matches { "\"review-tests-diff\"" in it && "\"review-tests\"" in it }
+        assertThat(both.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(file(".claude/skills/review-tests/SKILL.md")).exists()
+    }
+
+    @Test
     fun `refuses manifest lines that leave the root or name a file that vendor does not write`() {
         vendor().write()
         val sibling = Files.writeString(outside.resolve("marker.txt"), "outside\n")
@@ -424,5 +452,17 @@ class VendorTest {
                 }.map { it.substringBeforeLast('/').substringAfterLast('/') }
 
         assertThat(tools).containsExactlyInAnyOrder("pit", "stryker", "gremlins", "shell-sampler")
+    }
+
+    @Test
+    fun `completes an update that stopped after the copies and before the manifest`() {
+        vendor().write()
+        write("skills/review-tests/SKILL.md", "# review, version 2\n")
+        repository.write(".claude/skills/review-tests/SKILL.md", "# review, version 2\n")
+
+        val write = vendor("2").write()
+
+        assertThat(write.violations).isEmpty()
+        assertThat(vendor("2").check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 }

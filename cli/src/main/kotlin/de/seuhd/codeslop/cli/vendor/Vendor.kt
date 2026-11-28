@@ -34,6 +34,7 @@ class Vendor(
     /**
      * Writes the files and the manifest, deletes the files of the previous manifest that this version drops, and names
      * each file that it writes or deletes. It refuses to replace an edited copy or, without `force`, a foreign file.
+     * A copy that holds the text of this version is no edit, as after a run that stopped before the manifest.
      */
     fun write(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
@@ -99,7 +100,8 @@ class Vendor(
         if (manifest.problems.isNotEmpty() || links.isNotEmpty()) return manifest.problems + links
         val edited =
             manifest.hashes.filter { (path, hash) ->
-                copies.exists(path) && !(copies.isFile(path) && copies.hash(path) == hash)
+                val current = files[path]?.let(Copies::sha256)
+                copies.exists(path) && !(copies.isFile(path) && copies.hash(path).let { it == hash || it == current })
             }
         val foreign =
             files.filter { (path, text) ->

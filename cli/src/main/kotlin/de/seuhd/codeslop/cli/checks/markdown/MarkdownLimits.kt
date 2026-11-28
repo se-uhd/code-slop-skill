@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.checks.markdown
 
 import de.seuhd.codeslop.cli.check.Violation
 import org.yaml.snakeyaml.Yaml
+import org.yaml.snakeyaml.error.YAMLException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.TimeZone
@@ -132,45 +133,70 @@ class MarkdownLimits(
          * with `maxBulletLines` and `lastReleaseBeforeCap`.
          *
          * @param text the YAML of the limits file
+         * @throws IllegalArgumentException for a file that is no YAML, or a key that is missing or has the wrong type
          */
-        @Suppress("UNCHECKED_CAST")
         fun parse(
             text: String,
             name: String,
             maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE,
             compatibility: Compatibility = Compatibility()
         ): MarkdownLimits {
-            val root = Yaml().load<Map<String, Any?>>(text)
+            val root = requireNotNull(load(text, name) as? Map<*, *>) { "$name has neither lineLength nor files." }
+            val files = requireNotNull(root.typed<List<*>>("files", name)) { "$name has no files." }
             val entries =
-                (root["files"] as List<Map<String, Any?>>).map {
+                files.mapIndexed { index, value ->
+                    val where = "$name, entry ${index + 1} of files"
+                    val entry = requireNotNull(value as? Map<*, *>) { "$where is not a mapping." }
                     MarkdownEntry(
-                        path = it["path"] as String?,
-                        glob = it["glob"] as String?,
-                        maxLines = it["maxLines"] as Int?,
-                        maxSectionLines = it["maxSectionLines"] as Int?,
-                        includeUnscopedRules = it["includeUnscopedRules"] as Boolean? ?: false,
+                        path = entry.typed("path", where),
+                        glob = entry.typed("glob", where),
+                        maxLines = entry.typed("maxLines", where),
+                        maxSectionLines = entry.typed("maxSectionLines", where),
+                        includeUnscopedRules = entry.typed("includeUnscopedRules", where) ?: false,
                         changelog =
-                            changelog(it["changelog"], it["maxBulletLines"] as Int?)?.copy(
+                            changelog(entry["changelog"], entry.typed("maxBulletLines", where), where)?.copy(
                                 blankLineEndsBullet = compatibility.blankLineEndsBullet
                             ),
                         adr =
-                            (it["adr"] as Map<String, Any?>?)?.let(::adr)?.let { adr ->
+                            entry.typed<Map<*, *>>("adr", where)?.let { adr(it, "$where, adr") }?.let { adr ->
                                 adr.copy(
                                     bullets = compatibility.adrBullets ?: adr.bullets,
                                     statusMessage = compatibility.adrStatusMessage
                                 )
                             },
-                        source = it["source"] as String? ?: error("An entry of $name has no source."),
-                        maxLinesTogether = it["maxLinesTogether"] as Int?,
-                        lineLength = it["lineLength"] != false
+                        source = entry.typed<String>("source", where) ?: error("An entry of $name has no source."),
+                        maxLinesTogether = entry.typed("maxLinesTogether", where),
+                        lineLength = entry["lineLength"] != false
                     )
                 }
-            return MarkdownLimits(root["lineLength"] as Int, entries, name, maxLinesAdvice, compatibility)
+            val lineLength = requireNotNull(root.typed<Int>("lineLength", name)) { "$name has no lineLength." }
+            return MarkdownLimits(lineLength, entries, name, maxLinesAdvice, compatibility)
         }
+
+        private fun load(
+            text: String,
+            name: String
+        ): Any? =
+            try {
+                Yaml().load<Any?>(text)
+            } catch (e: YAMLException) {
+                throw IllegalArgumentException("$name is not valid YAML: ${e.message?.lineSequence()?.first()}", e)
+            }
+
+        private inline fun <reified T> Map<*, *>.typed(
+            key: String,
+            where: String
+        ): T? =
+            when (val value = this[key]) {
+                null -> null
+                is T -> value
+                else -> throw IllegalArgumentException("$where: $key is \"$value\", a value of the wrong type.")
+            }
 
         private fun changelog(
             value: Any?,
-            maxBulletLines: Int?
+            maxBulletLines: Int?,
+            where: String
         ): ChangelogSettings? =
             when (value) {
                 true -> {
@@ -179,15 +205,15 @@ class MarkdownLimits(
 
                 is Map<*, *> -> {
                     ChangelogSettings(
-                        maxBulletLines = value["maxBulletLines"] as Int? ?: 0,
+                        maxBulletLines = value.typed("maxBulletLines", "$where, changelog") ?: 0,
                         lastReleaseBeforeCap = text(value["lastReleaseBeforeCap"]),
                         sections =
-                            (value["sections"] as List<*>?)?.map { it.toString() }
+                            value.typed<List<*>>("sections", "$where, changelog")?.map { it.toString() }
                                 ?: ChangelogSettings.KEEP_A_CHANGELOG,
                         anyOrder = value["sectionOrder"] == "any",
                         recordDate = text(value["recordDate"]),
                         versionText = value["versionText"] == true,
-                        maxBulletSentences = value["maxBulletSentences"] as Int?,
+                        maxBulletSentences = value.typed("maxBulletSentences", "$where, changelog"),
                         sentencesAfter = text(value["sentencesAfter"]),
                         sentencesInFirstLine = value["sentencesInFirstLine"] == true
                     )
@@ -205,14 +231,26 @@ class MarkdownLimits(
                 else -> value.toString()
             }
 
-        @Suppress("UNCHECKED_CAST")
-        private fun adr(value: Map<String, Any?>): AdrSettings =
+        private fun adr(
+            value: Map<*, *>,
+            where: String
+        ): AdrSettings =
             AdrSettings(
-                template = value["template"] as String,
-                minOptions = value["minOptions"] as Int,
-                maxOptions = value["maxOptions"] as Int?,
-                maxSectionLines = (value["maxSectionLines"] as Map<String, Int>?).orEmpty()
+                template = value.typed("template", where) ?: throw IllegalArgumentException("$where has no template."),
+                minOptions =
+                    value.typed("minOptions", where) ?: throw IllegalArgumentException("$where has no minOptions."),
+                maxOptions = value.typed("maxOptions", where),
+                maxSectionLines = sections(value.typed("maxSectionLines", where), "$where, maxSectionLines")
             )
+
+        private fun sections(
+            value: Map<*, *>?,
+            where: String
+        ): Map<String, Int> =
+            value.orEmpty().entries.associate { (section, lines) ->
+                val limit = lines as? Int ?: throw IllegalArgumentException("$where: $section is \"$lines\".")
+                section.toString() to limit
+            }
     }
 }
 
