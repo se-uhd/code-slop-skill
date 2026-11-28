@@ -195,6 +195,24 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `passes the call of a tool that pi does not build in to the launcher, which may post a text`() {
+        val calls = listOf(toolCall("mcp__chat__post_message", "{\"text\":\"x\"}"), toolCall("grep", "{}"))
+        val run = run(*calls.toTypedArray(), environment = mapOf("FAKE_PRE" to pre("deny")))
+
+        assertThat(run.events.map { it["tool_name"] }).containsExactly("mcp__chat__post_message")
+        assertThat(run.results.map { (it["result"] as? Map<*, *>)?.get("block") }).containsExactly(true, null)
+    }
+
+    @Test
+    fun `shows the user the message of the hook before a call, such as about a text that went through`() {
+        val message = """{"systemMessage":"code-slop: a report went through"}"""
+
+        val notes = run(toolCall(), environment = mapOf("FAKE_PRE" to message)).results.single()["notes"] as List<*>
+
+        assertThat(notes).containsExactly("warning: code-slop: a report went through")
+    }
+
+    @Test
     fun `passes a brief of a subagent tool to the launcher with --session and no other call`() {
         val agent = run(toolCall("Agent", "{\"prompt\":\"Fix it\",\"description\":\"x\"}"), toolCall("read", "{}"))
 

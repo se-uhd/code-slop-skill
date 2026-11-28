@@ -43,40 +43,50 @@ class Dispatcher(
     private fun beforeTool(event: HookEvent): HookOutput {
         val root = worktrees.of(event.cwd)
         val session = root?.let { worktrees.session(it, event.sessionId) }
-        val config =
-            if (root == null ||
-                session == null
-            ) {
-                Config.EMPTY
-            } else {
-                Config.committed(root, session.read().start(root))
-            }
-        val posts = if (config.bool("hook.posts") == true) posts(event, config) else emptyList()
+        val config = if (root == null || session == null) Config.EMPTY else session.read().config(root)
+        val posts = if (config.bool("hook.posts") == true) posts(event, config) else Found()
         if (root == null || session == null || posts.isEmpty()) return HookOutput(CheckResult.EXIT_CLEAN)
-        val findings = texts.check(root, config, SessionText.POST, posts)
+        val findings =
+            if (posts.texts.isEmpty()) {
+                TextFindings()
+            } else {
+                texts.check(
+                    root,
+                    config,
+                    SessionText.POST,
+                    posts.texts
+                )
+            }
         val guard = TextGuard(session, StopGuard.maxBlocks(config), ExemptionExample(config).directive())
-        return HookOutput.beforeTool(guard.decide(SessionText.POST, posts, findings, event.canAsk, event.toolUseId))
+        val hashed =
+            posts.texts +
+                if (posts.unreadable.isEmpty()) emptyList() else listOf(Text("command", event.command.orEmpty()))
+        val decision =
+            guard.decide(SessionText.POST, hashed, findings, event.client, event.toolUseId, posts.unreadable)
+        return HookOutput.beforeTool(decision)
     }
 
     private fun posts(
         event: HookEvent,
         config: Config
-    ): List<Text> =
+    ): Found =
         if (event.tool in SHELLS) {
-            event.command?.let { Posts.ofCommand(it, event.cwd) }.orEmpty()
+            event.command?.let { Posts.ofCommand(it, event.cwd) } ?: Found()
         } else {
-            Posts.ofTool(event, PostTool.of(config))
+            Found(Posts.ofTool(event, PostTool.of(config)))
         }
 
     private fun prompt(event: HookEvent): HookOutput {
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
             val baseline = runCatching { BaselineGuard(root, Config.committed(root)).working() }.getOrNull()
+            val heads = Git.worktreeHeads(root)
             worktrees.session(root, event.sessionId).update { record ->
-                record.copy(
-                    heads = Git.worktreeHeads(root),
+                record.started(root, heads).copy(
+                    heads = heads,
                     baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
-                    refusals = record.refusals - SessionText.POST.key
+                    refusals = record.refusals - SessionText.POST.key,
+                    decisions = emptyMap()
                 )
             }
         }
@@ -102,7 +112,7 @@ class Dispatcher(
                         worktrees.session(root, event.sessionId).update { record ->
                             record.copy(touched = (record.touched + existing.map { it.toString() }).distinct())
                         }
-                    val config = Config.committed(root, record.start(root))
+                    val config = record.config(root)
                     sum + edits(root, config, existing, worktrees.named(root, files))
                 }
             }
@@ -127,7 +137,7 @@ class Dispatcher(
         sessionId: String?
     ): CheckResult {
         // ADR-012 the configuration that HEAD held at the start of the turn
-        val config = Config.committed(root, worktrees.session(root, sessionId).read().start(root))
+        val config = worktrees.session(root, sessionId).read().config(root)
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()

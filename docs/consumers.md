@@ -112,7 +112,7 @@ group except `de.seuhd.codeslop`, so the build fails until the entry exists.
 ## Switch on the hooks of the texts
 
 Each hook of the texts is off until `code-slop.toml` of the repository switches it on, and the hooks read the
-configuration that HEAD holds, so a switch takes effect in the turn after its commit.
+configuration that HEAD held at the last prompt of the user, so a switch takes effect in the turn after its commit.
 [design.md](design.md#hooks-of-the-texts) describes the parts.
 
 ```toml
@@ -124,7 +124,8 @@ kinds = ["comment", "commit", "doc", "message"]
 # The Stop hook blocks the end of a turn while a file that the turn edited has findings of check-markdown or
 # check-comments, under the limit stop-blocks.
 stop-texts = true
-# A pull request, a merge request, an issue, or a comment that gh, glab, or git push -o is about to post.
+# A pull request, a merge request, an issue, or a comment that gh, glab, git push -o, or a call of the API of GitHub
+# or GitLab is about to post.
 posts = true
 # The tools of MCP servers that post a text, with the input fields that hold it.
 post-tools = [{ name = "mcp__chat__post_message", fields = ["text"] }]
@@ -142,7 +143,8 @@ The registrations follow the parts. `vendor --check` needs `PreToolUse` of `clau
 `codex-hooks.json` only with `posts = true`, and the handlers of Codex with `--session` only when `[session]` switches
 a part on. Claude Code runs the parts of `[session]` from the hooks of the plugin, so a repository adds nothing to
 `.claude/settings.json` for them. A tool of `post-tools` also needs a `PreToolUse` group with a matcher for the tool,
-such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`.
+such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`, and `vendor --check`
+fails without it. In pi, `name` matches the name under which the extension of the MCP server registers the tool.
 
 Coffee Kitty sets none of `stop-texts`, `posts`, and `[session]`, and keeps the commit check that it has, so the agent
 of a student gets feedback after an edit and nothing new blocks (K1 of the architecture).

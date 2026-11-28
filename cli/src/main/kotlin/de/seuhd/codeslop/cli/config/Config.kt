@@ -89,8 +89,28 @@ class Config(
         ): List<Config> =
             FILE_NAMES.filter { Git.run(root, "cat-file", "-e", "$revision:$it") != null }.map { name ->
                 val text = committedPath(root, name, revision)?.let { Git.run(root, "show", "$revision:$it") }
-                text?.let { runCatching { Config(Toml.parse(it), root.resolve(name)) }.getOrNull() } ?: EMPTY
+                text?.let { parse(root, name, it) } ?: EMPTY
             }
+
+        /**
+         * The name and the text of the configuration file that the commit [revision] of the worktree [root] holds, as
+         * [committed] reads it, or null without one.
+         */
+        fun committedFile(
+            root: Path,
+            revision: String = "HEAD"
+        ): Pair<String, String>? {
+            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "$revision:$it") != null }
+            val text = name?.let { committedPath(root, it, revision) }?.let { Git.run(root, "show", "$revision:$it") }
+            return if (name != null && text != null) name to text else null
+        }
+
+        /** The configuration of the TOML [text] of the file [name] in [root], or [EMPTY] for invalid TOML. */
+        fun parse(
+            root: Path,
+            name: String,
+            text: String
+        ): Config = runCatching { Config(Toml.parse(text), root.resolve(name)) }.getOrNull() ?: EMPTY
 
         /**
          * The configuration file of the worktree [root] that differs from the commit [revision], HEAD by default, read

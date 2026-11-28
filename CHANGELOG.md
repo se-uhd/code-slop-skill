@@ -53,9 +53,21 @@ in the README. Every release is also a Git tag.
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - With `[hook] posts`, the hook refuses a pull request, merge request, issue, or comment of `gh`, `glab`, or `git push
   -o` before it runs while its text has findings, and asks the user when the agent sends the same text again.
+- The hook of the posts also checks the calls of `gh api`, `glab api`, and `curl` to the API of GitHub or GitLab.
+- pi checks the tools of `[[hook.post-tools]]` too, and `vendor --check` needs a matcher for each of them in the
+  hooks of Claude Code and Codex.
+- It reads the commands of loops, conditions, substitutions, wrappers such as `timeout`, and `bash -c`, and it refuses
+  a post whose text it cannot read, such as a body from a variable.
 - With `[hook] stop-texts`, the Stop hook also blocks while an edited Markdown file or comment has findings.
 - With `[session]`, the hooks of the plugin refuse a brief or a report of a subagent once and note the findings of a
   reply at the next prompt. All parts are off by default, and a reply never blocks.
+- Every hook reads the configuration that HEAD held at the last prompt from the session record, `[session]` included,
+  so that no edit, untracked file, or commit in the turn turns a check off.
+- The user gets a `systemMessage` when a report or a text goes through with findings that the hook refused before, and
+  a refusal says what Claude Code, `claude -p`, Codex, and pi do with the identical text.
+- The session record keeps the hash of every refused text, quotes of at most four words of a reply, and no decision
+  after the next prompt, which also deletes old records in a repository with only the hooks of the plugin.
+- An `allow-file` comment in a code block or a code span of a post exempts nothing.
 - `check-text` checks a post, a brief, a report, or a reply with the writing rules of the hooks.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.
@@ -70,6 +82,7 @@ in the README. Every release is also a Git tag.
   pinned Java and jar, also without mise on the `PATH`, and skips with a note when they are missing or stale.
 - `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins, and
   when the hook registrations of Claude Code or Codex miss an event of the launcher, with the snippet to add.
+- `vendor --check` counts a group with the matcher `*` or an empty matcher as a group that reaches every tool.
 - The hook launcher runs the jar through the runner, so the hooks find Java and the jar without mise as well.
 - `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
   `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.

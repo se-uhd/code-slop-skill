@@ -3,9 +3,11 @@
  * run. It passes an event of the form of Claude Code to the launcher code-slop-hook.sh, as .claude/settings.json and
  * .codex/hooks.json do for Claude Code and Codex, with "client": "pi".
  *
- * - Before a bash or powershell call, the hook checks a text that the command posts. A refusal
- *   ({"permissionDecision": "deny"}) blocks the call with its reason. A question ("ask") goes to the user with
- *   ctx.ui.confirm, and without a UI the call runs with the reason as a note.
+ * - Before a bash or powershell call, the hook checks a text that the command posts. Before a call of any other tool
+ *   that is not built into pi, it checks the text of a tool of [[hook.post-tools]], whose name matches the name of the
+ *   tool in pi. A refusal ({"permissionDecision": "deny"}) blocks the call with its reason. A question ("ask") goes to
+ *   the user with ctx.ui.confirm, and without a UI the call runs with the reason as a note. A systemMessage, such as
+ *   about a text that went through with findings, goes to the user with ctx.ui.notify.
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error.
  *   Notes (additionalContext on stdout) are appended without the mark, as is the note of the hook before the call.
  * - Before pi ends a run, a block of the hook ({"decision": "block"}) adds its reason as a message and continues the
@@ -28,8 +30,8 @@ const LAUNCHERS = [".claude/hooks/code-slop-hook.sh", "plugins/code-slop/hooks/c
 // The limit of a run of the launcher, the same as the timeout of 120 seconds in .codex/hooks.json.
 const TIMEOUT_MS = Number(process.env.CODE_SLOP_HOOK_TIMEOUT_MS) || 120_000;
 const TOOLS = new Set(["bash", "powershell", "edit", "write"]);
-// The tools whose call can post a text, and the subagent tools whose call hands a brief to a subagent.
-const SHELLS = new Set(["bash", "powershell"]);
+// The tools of pi that post no text, and the subagent tools whose call hands a brief to a subagent.
+const BUILT_IN = new Set(["read", "edit", "write", "grep", "find", "ls"]);
 const BRIEFS = new Set(["Agent", "steer_subagent", "subagent"]);
 
 interface HookResult {
@@ -149,7 +151,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("tool_call", async (event, ctx) => {
 		const brief = BRIEFS.has(event.toolName);
-		if (!SHELLS.has(event.toolName) && !brief) return undefined;
+		if (BUILT_IN.has(event.toolName)) return undefined;
 		const hookEvent = {
 			hook_event_name: "PreToolUse",
 			session_id: ctx.sessionManager.getSessionId(),
@@ -158,7 +160,10 @@ export default function (pi: ExtensionAPI) {
 			tool_use_id: event.toolCallId,
 			cwd: ctx.cwd,
 		};
-		const output = hookOutput(await runHook(hookEvent, ctx.cwd, ctx.signal, brief ? ["--session"] : []));
+		const result = await runHook(hookEvent, ctx.cwd, ctx.signal, brief ? ["--session"] : []);
+		const output = hookOutput(result);
+		const message = json(result.stdout)?.systemMessage;
+		if (typeof message === "string" && ctx.hasUI) ctx.ui.notify(message, "warning");
 		const reason = typeof output?.permissionDecisionReason === "string" ? output.permissionDecisionReason : "";
 		if (output?.permissionDecision === "deny") return { block: true, reason };
 		if (output?.permissionDecision === "ask") {

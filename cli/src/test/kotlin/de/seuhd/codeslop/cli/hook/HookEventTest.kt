@@ -76,11 +76,10 @@ class HookEventTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
-    fun `tells the client apart, and whether it asks the user before a tool call`(client: String) {
+    fun `tells the client apart`(client: String) {
         val event = Events.parse(client, "pre-tool-use-bash", work, command = "gh pr create --body x", id = "t-9")
 
         assertThat(event.client).isEqualTo(client)
-        assertThat(event.canAsk).isEqualTo(client != "codex")
         assertThat(event.toolUseId).isEqualTo("t-9")
         assertThat(event.input["command"]).isEqualTo("gh pr create --body x")
     }

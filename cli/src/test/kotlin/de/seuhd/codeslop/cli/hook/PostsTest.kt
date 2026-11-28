@@ -13,7 +13,9 @@ class PostsTest {
     @TempDir
     lateinit var work: Path
 
-    private fun posts(command: String): List<Text> = Posts.ofCommand(command, work)
+    private fun found(command: String): Found = Posts.ofCommand(command, work)
+
+    private fun posts(command: String): List<Text> = found(command).texts
 
     private fun bodies(command: String): List<String> = posts(command).map { it.body }
 
@@ -88,24 +90,28 @@ class PostsTest {
         Files.writeString(work.resolve("docs/body.md"), "From the file.\n")
         val marker = work.resolve("ran")
 
-        val texts = bodies("cd docs; gh pr create -F body.md --title \"\$(touch $marker)\"")
+        val found = found("cd docs; gh pr create -F body.md --title \"\$(touch $marker)\"")
 
-        assertThat(texts).containsExactly("From the file.\n", ShellLine.UNKNOWN)
+        assertThat(found.texts.map { it.body }).containsExactly("From the file.\n")
+        assertThat(found.unreadable).singleElement().asString().startsWith("gh pr create --title:")
         assertThat(marker).doesNotExist()
     }
 
     @Test
-    fun `reads a file of a cat substitution and leaves out a missing body file`() {
+    fun `reads a file of a cat substitution and cannot read a missing body file`() {
         Files.writeString(work.resolve("notes.md"), "Notes.\n")
 
+        val missing = found("gh pr create --body-file missing.md")
+
         assertThat(bodies("gh pr comment 1 --body \"\$(cat notes.md)\"")).containsExactly("Notes.")
-        assertThat(posts("gh pr create --body-file missing.md")).isEmpty()
+        assertThat(missing.texts).isEmpty()
+        assertThat(missing.unreadable).singleElement().asString().startsWith("gh pr create --body-file:")
     }
 
     @Test
     fun `keeps the escapes of quotes and replaces each expansion that only a shell knows`() {
         val texts =
-            bodies("gh pr comment 1 --body \"Say \\\"hi\\\" to \$USER and \${HOME} on \$(date)\" --title \$'a\\tb'")
+            bodies("gh pr create --body \"Say \\\"hi\\\" to \$USER and \${HOME} on \$(date)\" --title \$'a\\tb'")
 
         assertThat(texts).containsExactly("Say \"hi\" to X and X on X", "a\tb")
     }
@@ -149,6 +155,35 @@ class PostsTest {
     )
     fun `finds no post in a command that posts nothing`(command: String) {
         assertThat(posts(command)).isEmpty()
+    }
+
+    @Test
+    fun `reads a file that the line writes before it posts, and no text of a file that it appends to or rewrites`() {
+        listOf("g.md", "h.md", "f.md").forEach { Files.writeString(work.resolve(it), "Old.\n") }
+        val written = "printf '%s' 'One.' > a.md; printf '%s' 'Two.' &> b.md; printf x >&2; gh pr comment 1 -F a.md"
+        val unknown =
+            listOf(
+                "printf x >> c.md; gh pr comment 1 -F c.md",
+                "printf x > d.md; printf y > d.md; gh pr comment 1 -F d.md",
+                "printf x | tee -a e.md; gh pr comment 1 -F e.md",
+                "printf x | tee --append e.md; gh pr comment 1 -F e.md",
+                "cat f.md > f.md; gh pr comment 1 -F f.md",
+                "make-notes 2> h.md; gh pr comment 1 -F h.md",
+                "make-notes > i.md; gh pr comment 1 -F i.md"
+            )
+
+        assertThat(
+            bodies("$written; gh pr comment 2 -F b.md; gh pr comment 3 -F g.md")
+        ).containsExactly("One.", "Two.", "Old.\n")
+        assertThat(unknown.map { found(it).unreadable }).allMatch { it.size == 1 }
+    }
+
+    @Test
+    fun `reads a group of short options as gh does, where an option before the text takes a value`() {
+        assertThat(bodies("gh pr create -Ro/r -b 'Body.'")).containsExactly("Body.")
+        assertThat(bodies("gh pr create -tbB -b Body")).containsExactly("bB", "Body")
+        assertThat(bodies("gh pr create -Rb -t T")).containsExactly("T")
+        assertThat(bodies("gh pr comment 1 --body= --repo o/r")).containsExactly("")
     }
 
     @Test

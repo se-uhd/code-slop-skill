@@ -19,7 +19,8 @@ import java.nio.file.Path
  * The writing rules for the texts that the hooks check outside of the files of a repository (`TextRules`). Each text
  * gets the rules of its kind, such as `post` or `brief`, and the words that the repository avoids (W4) as notes. The
  * rules that refuse a text of a kind are those of `hooks/texts.toml` of the plugin, and every other finding is a note.
- * An exemption comment in an HTML comment exempts a line or a block, and `allow-file` every text of the call.
+ * An exemption comment in an HTML comment exempts a line or a block, and `allow-file` outside of code every text of
+ * the call.
  */
 class WritingTexts(
     private val catalog: Catalog = Catalog.bundled,
@@ -43,9 +44,17 @@ class WritingTexts(
         val exemptions =
             texts.filter { it.markdown }.associate {
                 it.label to
-                    MarkdownExemptions(it.body.lines(), exemptionComment)
+                    MarkdownExemptions(outsideCode(it.body), exemptionComment)
             }
-        val everywhere = texts.filter { it.markdown }.flatMap { allowedFiles(it.body, exemptionComment) }.toSet()
+        val everywhere =
+            texts
+                .filter { it.markdown }
+                .flatMap {
+                    allowedFiles(
+                        outsideCode(it.body),
+                        exemptionComment
+                    )
+                }.toSet()
         val found =
             texts
                 .flatMap { text ->
@@ -82,11 +91,11 @@ class WritingTexts(
     }
 
     private fun allowedFiles(
-        body: String,
+        lines: List<String>,
         exemptionComment: ExemptionComment
     ): List<String> =
         COMMENT
-            .findAll(body)
+            .findAll(lines.joinToString("\n") { it.replace(CODE_SPAN, "") })
             .flatMap { comment ->
                 (exemptionComment.parse(comment.groupValues[1].trim()) as? ExemptionComment.Allow)
                     ?.takeIf { it.file }
@@ -94,8 +103,16 @@ class WritingTexts(
                     .orEmpty()
             }.toList()
 
+    private fun outsideCode(body: String): List<String> {
+        val lines = MarkdownLines.split(body)
+        val prose = MarkdownLines(lines).text().toMap()
+        return lines.indices.map { prose[it] ?: CODE_LINE }
+    }
+
     companion object {
+        private const val CODE_LINE = "\u0000"
         private val COMMENT = Regex("""<!--(.*?)-->""")
+        private val CODE_SPAN = Regex("""`[^`]*`""")
 
         /** The passages of [text] in the kind of [kind]: Markdown blocks, or one line for a title. */
         fun passages(

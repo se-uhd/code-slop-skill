@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import java.nio.channels.FileChannel
@@ -13,9 +14,9 @@ import java.time.Instant
 /**
  * What the hook keeps about one session in the state directory of a repository. It keeps the files that the edit tools
  * of the session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files. It also keeps
- * the HEAD of each worktree that the session saw last and the baseline at the start of the turn (ADR 012). For the
- * hooks of the texts, it keeps the texts that they refused and the findings in the last reply. A lock on one file of
- * the state directory orders the hooks of parallel calls.
+ * the HEAD of each worktree that the session saw last, the baseline, and the configuration at the start of the turn
+ * (ADR 012). For the hooks of the texts, it keeps the texts that they refused and the findings in the last reply. A
+ * lock on one file of the state directory orders the hooks of parallel calls.
  */
 class Session(
     private val dir: Path,
@@ -28,18 +29,66 @@ class Session(
         val heads: Map<String, String> = emptyMap(),
         /** The baseline of the worktree of the turn by its root, as the turn found it. */
         val baselines: Map<String, BaselineGuard.State> = emptyMap(),
-        /** The hashes of the texts that the hook refused before a tool call, the newest last. */
+        /** The hash of every text that the hook refused before a tool call in the session, the newest last. */
         val refused: List<String> = emptyList(),
         /** The refusals before a tool call since the last prompt of the user, by the key of the kind of text. */
         val refusals: Map<String, Int> = emptyMap(),
-        /** The output of the hook before each tool call by its `tool_use_id`, so that two hooks of one call agree. */
+        /** The outcome of each call by its `tool_use_id` and texts until the next prompt, for the hooks of one call. */
         val decisions: Map<String, String> = emptyMap(),
-        /** The findings of the writing rules in the last reply of the agent, which the next prompt gets as a note. */
-        val reply: List<String> = emptyList()
+        /** The line and the message of each finding in the last reply, which the next prompt gets as a note. */
+        val reply: List<String> = emptyList(),
+        /** The commit at HEAD of each worktree by its root at the last prompt of the user, which starts the turn. */
+        val starts: Map<String, String> = emptyMap(),
+        /** The configuration file of HEAD at the last prompt by the root of its worktree, without a name for none. */
+        val configs: Map<String, Committed> = emptyMap(),
+        /** The parts that the configuration of the start of the turn switches on, which the launcher reads. */
+        val checks: List<String> = emptyList()
     ) {
         /** The commit at HEAD of the worktree [root] at the start of the turn, or HEAD without a record of it. */
-        fun start(root: Path): String = baselines[root.toString()]?.commit ?: "HEAD"
+        fun start(root: Path): String = starts[root.toString()] ?: baselines[root.toString()]?.commit ?: "HEAD"
+
+        /**
+         * The configuration of the worktree [root] in the turn, which is the one of HEAD at the last prompt, so that no
+         * change in the turn affects it. Without a record of the prompt, it is the one of HEAD (docs/design.md).
+         */
+        fun config(root: Path): Config {
+            val committed = configs[root.toString()]
+            return when {
+                committed == null -> Config.committed(root, start(root))
+                committed.name == null || committed.text == null -> Config.EMPTY
+                else -> Config.parse(root, committed.name, committed.text)
+            }
+        }
+
+        /**
+         * This record at the start of a turn in the worktree [root], whose worktrees have the commits [heads] at HEAD:
+         * the commits, the configuration [file] of HEAD of [root], and the parts that it switches on.
+         */
+        fun started(
+            root: Path,
+            heads: Map<String, String>,
+            file: Pair<String, String>? = Config.committedFile(root)
+        ): Record {
+            val config = file?.let { (name, text) -> Config.parse(root, name, text) } ?: Config.EMPTY
+            val posts = config.bool("hook.posts") == true
+            val parts =
+                listOfNotNull(
+                    "posts".takeIf { posts },
+                    "post-tools".takeIf { posts && PostTool.of(config).isNotEmpty() }
+                ) + SESSION_PARTS.filter { config.bool("session.$it") == true }
+            return copy(
+                starts = heads,
+                configs = configs + (root.toString() to Committed(file?.first, file?.second)),
+                checks = parts
+            )
+        }
     }
+
+    /** The configuration file of a commit: its [name] and its [text], or neither when the commit has none. */
+    data class Committed(
+        val name: String?,
+        val text: String?
+    )
 
     private val file = dir.resolve("$RECORD_PREFIX${name(sessionId)}.json")
     private val lock = dir.resolve("lock")
@@ -72,7 +121,10 @@ class Session(
             "refused" to record.refused,
             "refusals" to record.refusals,
             "decisions" to record.decisions,
-            "reply" to record.reply
+            "reply" to record.reply,
+            "starts" to record.starts,
+            "configs" to record.configs.mapValues { (_, file) -> mapOf("name" to file.name, "text" to file.text) },
+            "checks" to record.checks
         )
 
     private fun load(): Record {
@@ -96,7 +148,22 @@ class Session(
                 .mapNotNull { (id, output) ->
                     (output as? String)?.let { id.toString() to it }
                 }.toMap(),
-            strings(values["reply"])
+            strings(values["reply"]),
+            (values["starts"] as? Map<*, *>)
+                .orEmpty()
+                .entries
+                .mapNotNull { (root, commit) -> (commit as? String)?.let { root.toString() to it } }
+                .toMap(),
+            (values["configs"] as? Map<*, *>)
+                .orEmpty()
+                .entries
+                .mapNotNull { (root, file) ->
+                    (file as? Map<*, *>)?.let {
+                        root.toString() to
+                            Committed(it["name"] as? String, it["text"] as? String)
+                    }
+                }.toMap(),
+            strings(values["checks"])
         )
     }
 
@@ -144,6 +211,9 @@ class Session(
         /** The session ID [sessionId] reduced to characters that are safe in a file name, or `default`. */
         fun name(sessionId: String?): String =
             sessionId?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(MAX_SESSION_LENGTH) ?: "default"
+
+        /** The parts of `[session]` of `code-slop.toml`, each off by default. */
+        val SESSION_PARTS = listOf("briefs", "reports", "replies")
 
         private const val MAX_SESSION_LENGTH = 80
         private val MAX_AGE: Duration = Duration.ofDays(30)

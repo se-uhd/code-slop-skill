@@ -150,9 +150,10 @@ leaves the file out. A skill that reads the files of another skill, such as `rev
 needs that skill in `skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner,
 which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a launcher needs its runner.
 `vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the
-templates of the plugin, because `vendor` does not rewrite them. Next to the launcher and the runner, `vendor` writes a
-`.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a
-block, and Git for Windows checks out with CRLF by default.
+templates of the plugin, because `vendor` does not rewrite them. A group of an event has to reach at least the tools of
+the group of the template, and a matcher `*`, an empty one, or none reaches every tool. Next to the launcher and the
+runner, `vendor` writes a `.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code
+2, which Codex reads as a block, and Git for Windows checks out with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
 extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
@@ -447,13 +448,17 @@ definitions.
   holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell or in a commit
   of the turn blocks the end of the turn. The message says that the baseline only falls and how to restore it, and it
   shows the exemption comment in the form of `[exemptions] after`.
-- `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop` set
-  to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3, and 0
-  reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
-  `.githooks`, and an empty string turns the note off). The hook reads the configuration that HEAD held at the start of
-  the turn, so that a change takes effect in the turn after its commit, which a reviewer sees, and an agent cannot turn
-  the Stop hook off, or break it, in the turn that it blocks. The Stop hook names a change of the file since then in its
-  message.
+-  `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop`
+  set to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3,
+  and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
+  `.githooks`, and an empty string turns the note off). At each prompt of the user, the hook records the configuration
+  file of HEAD in the session record, and every hook of the turn reads that record until the next prompt, `[session]`
+  included. A change takes effect in the turn after its commit, which a reviewer sees, also when it makes the checks
+  stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a check off, or break it, in
+  the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook names a change of the file
+  since the prompt in its message. Codex 0.172 keeps the continuation prompt of a blocked Stop hook as an item of the
+  kind `HookPrompt`, apart from the messages of the user, as its binary shows, so it most likely sends no
+  `UserPromptSubmit` for it and keeps the record of the turn. No live run has confirmed this yet.
 
 ### End of a turn without a loop
 
@@ -472,7 +477,9 @@ The guard keeps the count and a hash of the errors per session in `<common-dir>/
 it lets a turn end, so that a run that goes on without a prompt, such as after the block of another Stop hook or when
 another extension of pi continues it, continues the count. Each block either changes the errors or counts toward the
 limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
-`cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3.
+`cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3 at the start of the
+turn, while the agent commits any of these limits in the turn: the guard ends a turn with new findings only at the
+limit of the session record.
 
 ## Hooks of the texts
 
@@ -515,18 +522,56 @@ Coffee Kitty switches on only the feedback after an edit and keeps its commit ch
 Before a tool call, the dispatcher of a repository with `[hook] posts` finds the texts that the call posts (`Posts`).
 It parses a shell command and never runs it:
 
-- `gh pr create|edit|comment|review` and `gh issue create|edit|comment`, with the title of `--title` or `-t` and the
-  body of `--body` or `-b`, or of the file of `--body-file` or `-F`, which the hook reads;
-- `git push` with `-o merge_request.title=...` or `-o merge_request.description=...`, also as `--push-option`;
-- `glab mr|issue create|update|note`, with `--title`, `--description`, and `--message`.
+- `gh pr create|edit|comment|review|close|reopen` and `gh issue create|edit|comment|close|reopen`, with the title of
+  `--title` or `-t`, the body of `--body` or `-b`, or of the file of `--body-file` or `-F`, which the hook reads, and
+  the comment of `--comment` or `-c`;
+- `git push` with `-o merge_request.title=...` or `-o merge_request.description=...`, also as `--push-option` and as
+  `git -c push.pushOption=...`;
+- `glab mr|issue create|update|note|comment`, with `--title`, `--description`, and `--message`;
+- `gh api` and `glab api` with the method POST, PATCH, or PUT, which a call with fields gets without `-X`, to an
+  endpoint of issues, pull requests, merge requests, reviews, comments, replies, notes, or discussions, with the fields
+  `title`, `body`, and `description` of `-f`, of `-F`, also from a file with `@`, and of the JSON of `--input`, also
+  nested as in `comments[][body]`; and `graphql` with a mutation, with the strings of its arguments `body`, `title`,
+  and `description` and the variables that they name (`ApiPosts`);
+- `curl` to `api.github.com`, `/api/v3/`, `/api/v4/`, or `/api/graphql` with the same rules for the body of `-d`, the
+  other `--data` options, `--json`, `-F`, `--form-string`, `-T`, and the query string, as JSON or as a form.
 
-`ShellLine` removes the quotes, keeps the escapes of double quotes and of ANSI-C quotes, and gives a command its
-standard input from a heredoc, a here-string, a redirection from a file, or a pipe. A command substitution of `cat`,
-`echo`, or `printf '%s'` gives what these commands print, so that `--body "$(cat <<'EOF' ... EOF)"` and
-`--body-file - <<'EOF'` give the body. Every other expansion becomes the word `X`. A command after `cd <dir>` reads
-its body file relative to that directory. An MCP tool posts the text of the input fields that `[[hook.post-tools]]`
-names, with `name`, a regular expression that matches the whole tool name in any case, and `fields` (default
-`["text"]`). Its registration needs a matcher for the tool as well.
+The hook leaves out the texts of a merge commit (`gh pr merge --subject|--body`), release notes (`gh release`,
+`glab release`), and the API of other objects, such as wikis, gists, and repositories, and it reads no other HTTP
+client, such as `wget`, and no URL from a variable that the line does not set.
+
+`ShellLine` splits a line into its simple commands, also those of a subshell, a group, a loop, a condition, a command
+substitution, and a process substitution. It removes the quotes, keeps the escapes of double quotes and of ANSI-C
+quotes, and gives a command its standard input from a heredoc, a here-string, a redirection from a file, or a pipe. A
+command substitution of `cat`, `echo`, or `printf '%s'` gives what these commands print, so that
+`--body "$(cat <<'EOF' ... EOF)"` and `--body-file - <<'EOF'` give the body, and a file that the line writes before
+it posts, with a redirection or `tee`, holds what the line writes into it. Every other expansion becomes the word `X`.
+A command after `cd <dir>` reads its body file relative to that directory. `ShellCommands` then removes the reserved
+words of compound commands, such as `if`, `do`, `!`, and `{`, and wrappers such as `env`, `command`, `exec`, `time`,
+`nohup`, `timeout`, `nice`, and `stdbuf`, gives `xargs` the words of its standard input, and parses the string of
+`bash -c`, `sh -c`, `zsh -c`, and `eval` as a line of its own. A posting tool among the arguments of another command,
+as in `sudo gh pr comment`, counts as a command of its own. `Flags` reads the options the way pflag, the parser of gh
+and glab, reads them, also in a group of short options such as `-db <body>`.
+
+The check fails closed. When the hook cannot read a text, it refuses the call and asks for a plain form, such as
+`gh pr comment <n> --body-file <file>`: for a title or a body that is only an expansion, a body file that does not
+exist before the call or that the line writes with another command, and a standard input that it does not know. In a
+line that names a posting tool, it also refuses what the parser cannot follow: a function or an alias that the line
+defines, a `case` statement, a command whose name comes from an expansion, and a string of `eval` or `sh -c` that
+comes from one. Such a refusal is a blocking finding of `TextGuard` below, with the command in the hash, so the
+identical command again goes to the user, or runs with a note in Codex.
+
+The parser does not follow a script file that a line runs (`bash script.sh`, `source`), a command on another host
+(`ssh`), `watch`, an alias or a function of the profile of the shell, which the line does not show, or a program in
+another language that posts.
+
+An MCP tool posts the text of the input fields that `[[hook.post-tools]]` names, with `name`, a regular expression
+that matches the whole tool name in any case, and `fields` (default `["text"]`). Its registration needs a matcher for
+the tool as well: `vendor --check` fails when `.claude/settings.json` or `.codex/hooks.json` has no `PreToolUse` group
+whose matcher reaches each `name`, which the same name, a list of names with it, `*`, or a pattern that matches a
+literal name does. The pi extension passes the call of every tool that pi does not build in to the launcher, which
+starts the CLI only where the configuration of the turn has `post-tools`, so `name` matches the name of the tool in
+pi.
 
 `TextGuard` decides on the texts of one call:
 
@@ -537,31 +582,40 @@ names, with `name`, a regular expression that matches the whole tool name in any
   `"ask"` and shows the user its permission prompt. In `claude -p`, nobody can answer the prompt, so Claude Code
   denies the call and gives the reason to the model. The pi extension asks with `ctx.ui.confirm`, and without a UI
   lets the call run with the reason as a note. Codex 0.172 treats `"ask"` as a failed hook and runs the call without a
-  word, so Codex gets `additionalContext` with the findings instead.
-- The hooks of one call get the same decision by `tool_use_id`, because Claude Code runs one handler for each `if` that
-  matches the command.
+  word, so Codex gets `additionalContext` with the findings instead, and the user gets them as `systemMessage`. The
+  refusal and the question say what the client does with the identical text, so that the agent of `claude -p`
+  rewrites the text or adds the exemption comment instead of waiting for a question that never comes.
+- The hooks of one call get the same decision by `tool_use_id` and the hash of the texts, because a client may run
+  several handlers for one call, such as those of the repository and of the plugin. A later call that reuses the ID,
+  as a model provider of pi may, gets a decision of its own.
 - An HTML comment `<!-- code-slop: allow <ID> <reason> -->` in a Markdown body exempts its line, or, on a line of its
   own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
-  `ExemptionComment`).
+  `ExemptionComment`). A comment in a code block or a code span exempts nothing, since it shows the syntax.
 - A hook that times out lets the call run, which is the default of the three clients, and no registration sets
   `onFailure`. The pi extension gives up after `CODE_SLOP_HOOK_TIMEOUT_MS` (120 s).
 
-`cli/src/test/tla/TextGuard.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3: the hook refuses at
-most `stop-blocks` times between two prompts of the user, never refuses a text that it refused before, and every
-attempt to send a text ends with the call running or the user deciding, whatever texts the agent sends.
+`cli/src/test/tla/TextGuard.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3: the hook refuses at most
+`stop-blocks` times between two prompts of the user, never refuses a text that it refused before in the session, since
+the record keeps every hash of the session, never lets a text through unchecked in a turn in which it refused one, also
+after the agent commits a configuration that switches the check off, and every attempt to send a text ends with the call
+running or the user deciding, whatever texts the agent sends.
 
-Claude Code registers `PreToolUse` with the matcher `Bash` and one handler for each of `"if": "Bash(gh pr *)"`,
-`Bash(gh issue *)`, `Bash(glab *)`, and `Bash(git push *)`, so that the hook starts only for these commands. Codex
-has no `if`, so its launcher runs for each shell command and exits without the JVM unless the command names `gh`,
-`glab`, or `git push`. `vendor --check` needs these registrations only with `[hook] posts = true`.
+Claude Code registers `PreToolUse` with the matcher `Bash` and one handler without `if`, because a pattern such as
+`Bash(gh pr *)` matches only the start of a command and misses `timeout 60 gh pr comment` and a loop. Codex runs its
+handler for each shell command as well. The launcher exits without the JVM unless the command, read without the quotes
+and backslashes of the shell, names `gh` or `glab`, `merge_request.` or `pushOption`, the API of GitHub or GitLab, or
+the verb of a post after any name, such as `$GH pr comment`, so that a line without a posting tool costs a few
+milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true`.
 
 ### Briefs, reports, and replies
 
 `code-slop hook --session` runs the parts of `[session]` (`SessionHook`) and nothing else, so that it never repeats a
 check of the hooks of the repository. The plugin registers it for Claude Code in `plugins/code-slop/hooks/hooks.json`
 with `${CLAUDE_PLUGIN_ROOT}`. The launcher with `--session` takes the repository from `CLAUDE_PROJECT_DIR` or the
-working directory, and exits 0 without output and without the JVM unless a configuration file of the repository sets
-`briefs`, `reports`, or `replies` to true. The runner then finds the jar that `mise.toml` of that repository pins,
+working directory, and exits 0 without output and without the JVM unless the session record of the turn lists `briefs`,
+`reports`, or `replies` in `checks`, which the CLI writes at each prompt. At a prompt, and without a record of the
+session, the launcher reads the configuration file of HEAD instead, and it never reads the one of the working tree,
+which the agent may have changed in the turn. The runner then finds the jar that `mise.toml` of that repository pins,
 through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed), so its template
 `codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when `[session]` switches a
 part on. The vendored pi extension runs the launcher with `--session` for these events.
@@ -575,19 +629,27 @@ What the clients carry, from the events of `cli/src/test/resources/events/`, rec
 | Reply | `last_assistant_message` of `Stop` | `last_assistant_message` of `Stop` | the last assistant message of `message_end` |
 
 - A brief, and the report of `SubagentHandback`, go through the `TextGuard` of the posts, but the identical text passes
-  the second time with a note instead of a question, because the user did not write it.
+  the second time with a note instead of a question, because the user did not write it. The user gets the findings
+  of such a text as `systemMessage`.
 - The report of `SubagentStop` goes to a Stop guard of its own for each subagent, with the state
-  `stop-<session>-<agent>`, the limit `stop-blocks`, and `stop_hook_active` of the event. Its block
-  `{"decision": "block", "reason": ...}` makes the subagent rewrite the report. The `SubagentStop` of Claude Code
-  carries no `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
+  `stop-<session>-<agent>`, the limit `stop-blocks`, and `stop_hook_active` of the event. Its block `{"decision":
+  "block", "reason": ...}` makes the subagent rewrite the report. At the limit, the report goes through, and the user
+  gets the remaining findings as `systemMessage`, as at the end of a turn. The `SubagentStop` of Claude Code carries no
+  `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
 - At `Stop`, the hook records the deterministic findings in the reply in the session record and prints nothing, so a
   reply never blocks. At the next `UserPromptSubmit`, it adds them once as `additionalContext`, written as facts, as
   the documentation of Claude Code advises for additional context: "code-slop: The previous reply has 3 findings of the
-  writing rules of this repository:", followed by one line for each finding with its count. pi gets the same text as
+  writing rules of this repository:", followed by one line for each finding with its lines. pi gets the same text as
   a message of `before_agent_start`.
 
-The session record keeps for these parts the hashes of the refused texts (`refused`), the refusals of each kind since
-the last prompt (`refusals`), the decision of each call (`decisions`), and the findings in the last reply (`reply`).
+The session record keeps for these parts the hash of every text that the hooks refused in the session (`refused`), the
+refusals of each kind since the last prompt (`refusals`), the outcome of each call until the next prompt
+(`decisions`), and the line and the message of each finding in the last reply (`reply`), in which a quote of more than
+four words, such as a heading, becomes its count of words. It keeps no text of a post, a brief, or a report. Each
+prompt deletes the records and the states of the Stop guard that nobody changed for 30 days, also in a repository
+with only the hooks of the plugin.
+For every hook, it keeps the commit at HEAD of each worktree (`starts`), the configuration file of HEAD (`configs`),
+and the parts that it switches on (`checks`) from the last prompt.
 
 ### Rules of each kind of text
 

@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.util.Git
@@ -29,10 +30,16 @@ class LauncherTest {
         event: String,
         environment: Map<String, String?> = emptyMap(),
         args: List<String> = emptyList(),
-        config: String? = null
+        config: String? = null,
+        working: String? = null,
+        record: String? = null
     ): Pair<Int, String> {
         val repository = Repository(Files.createTempDirectory(work, "repo"))
+        repository.write("README.md", "x\n")
         config?.let { repository.write("code-slop.toml", it) }
+        repository.commit()
+        working?.let { repository.write("code-slop.toml", it) }
+        record?.let { repository.write(".git/code-slop/session-s.json", it) }
         val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
         Files.createDirectories(copy.parent)
         Files.copy(launcher, copy)
@@ -112,13 +119,52 @@ class LauncherTest {
         strings = [
             """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh pr create --body x"}}""",
             """{"hook_event_name":"PreToolUse","tool_name":"bash","tool_input":{"command":"cd a; x/gh issue edit"}}""",
-            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git -C a push -o x"}}""",
-            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"glab mr note 1 -m x"}}""",
-            """{"hook_event_name":"PreToolUse","tool_name":"mcp__chat__post","tool_input":{"text":"x"}}"""
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"glab mr note 1 -m x"}}"""
         ]
     )
     fun `passes a call before a tool that posts a text`(event: String) {
         assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    private fun shell(command: String): String =
+        Json.write(
+            mapOf(
+                "hook_event_name" to "PreToolUse",
+                "tool_name" to "Bash",
+                "tool_input" to mapOf("command" to command)
+            )
+        )
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git push -o ci.skip origin main",
+            "grep -rn github.com ghq",
+            "GH_TOKEN=x make release",
+            "curl -s https://example.com/x.json"
+        ]
+    )
+    fun `skips a shell command that names no tool that posts`(command: String) {
+        assertThat(run(shell(command))).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "timeout 60 gh pr comment 1 --body x",
+            "\"gh\" pr create",
+            "g\\h pr create",
+            "gh\tpr create",
+            "gh \\\n  pr create",
+            "x=1; \$GH pr comment 1",
+            "git -c push.pushOption=merge_request.title=x push",
+            "git -C a push -o merge_request.title=x",
+            "curl -X POST https://api.github.com/repos/o/r/issues",
+            "cat x | xargs glab mr note 1 -m"
+        ]
+    )
+    fun `passes a shell command that posts a text in each form`(command: String) {
+        assertThat(run(shell(command)).second).startsWith("code-slop:")
     }
 
     @ParameterizedTest
@@ -141,6 +187,68 @@ class LauncherTest {
 
         assertThat(run(stop, args = listOf("--session"), config = config).second).startsWith("code-slop:")
         assertThat(run(edit, args = listOf("--session"), config = config)).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "[session]\nreplies = true\n",
+            "[ \"session\" ]\n\"briefs\" = true\n",
+            "session.reports = true\n",
+            "session = { briefs = true }\n"
+        ]
+    )
+    fun `passes an event of the session with --session where HEAD switches a part on`(config: String) {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+
+        assertThat(run(stop, args = listOf("--session"), config = config).second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `skips an event of the session for a part that only the working tree switches on`() {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+
+        val result = run(stop, args = listOf("--session"), working = "[session]\nreplies = true\n")
+
+        assertThat(result).isEqualTo(0 to "")
+    }
+
+    @Test
+    fun `keeps the parts of the record of the turn after HEAD switches them off`() {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+        val record = """{"checks":["replies"]}"""
+
+        val result = run(stop, args = listOf("--session"), config = "[session]\nreplies = false\n", record = record)
+
+        assertThat(result.second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `skips an event of the session in a turn whose record switches no part on, and reads HEAD at a prompt`() {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+        val prompt = """{"hook_event_name":"UserPromptSubmit","session_id":"s"}"""
+        val config = "[session]\nreplies = true\n"
+        val record = """{"checks":[]}"""
+
+        val atStop = run(stop, args = listOf("--session"), config = config, record = record)
+        val atPrompt = run(prompt, args = listOf("--session"), config = config, record = record)
+
+        assertThat(atStop).isEqualTo(0 to "")
+        assertThat(atPrompt.second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `passes the call of another tool only where the turn switches post-tools on`() {
+        val call = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"mcp__chat__post","tool_input":{}}"""
+        val tools = "[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__post\" }]\n"
+
+        val committed = run(call, config = tools)
+        val recordedOff = run(call, config = tools, record = """{"checks":["posts"]}""")
+        val recordedOn = run(call, config = "[hook]\nposts = true\n", record = """{"checks":["posts","post-tools"]}""")
+        val none = run(call)
+
+        assertThat(listOf(committed, recordedOn).map { it.second }).allMatch { it.startsWith("code-slop:") }
+        assertThat(listOf(recordedOff, none)).containsOnly(0 to "")
     }
 
     @Test

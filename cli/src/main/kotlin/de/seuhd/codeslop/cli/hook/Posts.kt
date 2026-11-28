@@ -20,28 +20,66 @@ data class PostTool(
 }
 
 /**
+ * The texts that a tool call posts, and the reasons why code-slop cannot read some of them, such as a body from a
+ * variable or a missing file.
+ */
+data class Found(
+    val texts: List<Text> = emptyList(),
+    val unreadable: List<String> = emptyList()
+) {
+    operator fun plus(other: Found): Found = Found(texts + other.texts, unreadable + other.unreadable)
+
+    fun isEmpty(): Boolean = texts.isEmpty() && unreadable.isEmpty()
+
+    companion object {
+        /**
+         * The text [value] of the option [label], or the reason why code-slop cannot read it. [value] is null when
+         * code-slop cannot read its [source], and an expansion when only the shell knows it.
+         */
+        fun of(
+            label: String,
+            value: String?,
+            markdown: Boolean = true,
+            source: String = "its text"
+        ): Found =
+            when {
+                value == null -> Found(unreadable = listOf("$label: code-slop cannot read $source"))
+                ShellLine.unknown(value) -> Found(unreadable = listOf("$label: the text comes from an expansion"))
+                else -> Found(listOf(Text(label, ShellLine.shown(value), markdown)))
+            }
+    }
+}
+
+/**
  * Finds the texts that a tool call posts, from the command of a shell call or the input of an MCP tool. A shell
- * command is parsed and never run: `gh pr` and `gh issue` with `create`, `edit`, `comment`, and `review`, `git push`
- * with `-o merge_request.title=` or `merge_request.description=`, and `glab mr` and `glab issue` with `create`,
- * `update`, and `note`. A body comes from its option, from the file of `--body-file` or `-F`, which the hook reads,
- * or from the standard input of the command, such as a heredoc.
+ * command is parsed and never run (`ShellCommands`). It posts with gh and glab, with `git push` and the options of a
+ * merge request, and with a call of the API of GitHub or GitLab. A text that code-slop cannot read, and a line with a
+ * posting tool that the parser cannot follow, give the reasons in [Found.unreadable] (docs/design.md, posts).
  */
 object Posts {
     /** The texts that [command] posts when it runs in [cwd]. */
     fun ofCommand(
         command: String,
         cwd: Path
-    ): List<Text> {
+    ): Found {
         var directory = cwd
-        val commands = ShellLine(command) { read(directory, it) }.commands()
-        return commands.flatMap { line ->
-            if (line.name == "cd") {
-                line.arguments.firstOrNull()?.let { directory = resolve(directory, it) ?: directory }
-                emptyList()
-            } else {
-                posts(line, directory)
+        val line = ShellCommands.of(command) { read(directory, it) }
+        val mentioned = mentions(command)
+        val found =
+            line.commands.fold(Found()) { found, run ->
+                if (run.name == "cd") {
+                    run.arguments.firstOrNull()?.let { directory = resolve(directory, it) ?: directory }
+                    found
+                } else {
+                    found + posts(run, mentioned)
+                }
             }
-        }
+        val unresolved =
+            line.unresolved
+                .distinct()
+                .takeIf { mentioned }
+                .orEmpty()
+        return found + Found(unreadable = unresolved.map { "code-slop cannot follow this line, because $it" })
     }
 
     /** The texts in the input fields of a call of a tool of [tools] that posts. */
@@ -53,6 +91,9 @@ object Posts {
             tool.fields.mapNotNull { field -> text(event.input[field])?.let { Text("${event.tool} $field", it) } }
         }
 
+    /** Whether [line] names a tool or an option that posts a text, also inside quotes or after a backslash. */
+    fun mentions(line: String): Boolean = MENTION.containsMatchIn(line.replace(QUOTING, ""))
+
     private fun text(value: Any?): String? =
         when (value) {
             is String -> value
@@ -61,101 +102,98 @@ object Posts {
         }
 
     private fun posts(
-        command: ShellLine.Command,
-        directory: Path
-    ): List<Text> {
-        val args = command.arguments
-        return when (command.name) {
-            "gh" -> gh(args, command.stdin, directory)
-            "glab" -> glab(args)
-            "git" -> push(args)
-            else -> emptyList()
+        run: ShellLine.Command,
+        mentioned: Boolean
+    ): Found =
+        when (run.name) {
+            "gh" -> options(run, "gh", GH)
+            "glab" -> options(run, "glab", GLAB)
+            "git" -> push(run, mentioned)
+            "curl" -> ApiPosts.curl(run, mentioned)
+            else -> if (ShellLine.MARK in run.name) guessed(run, mentioned) else Found()
         }
-    }
 
-    private fun gh(
-        args: List<String>,
-        stdin: String?,
-        directory: Path
-    ): List<Text> {
-        val (noun, verb) = (args + listOf("", "")).let { it[0] to it[1] }
-        val verbs =
-            if (noun == "pr") {
-                GH_PR_VERBS
-            } else if (noun == "issue") {
-                GH_ISSUE_VERBS
-            } else {
-                emptySet()
+    private fun guessed(
+        run: ShellLine.Command,
+        mentioned: Boolean
+    ): Found {
+        val posts =
+            ShellCommands.TOOLS.any { tool ->
+                !posts(run.copy(words = listOf(tool) + run.arguments), mentioned).isEmpty()
             }
-        if (verb !in verbs) return emptyList()
-        val name = "gh $noun $verb"
-        return options(args.drop(2), GH_OPTIONS).mapNotNull { (option, value) ->
-            when (option) {
-                "title" -> {
-                    Text("$name --title", value, markdown = false)
-                }
-
-                "body" -> {
-                    Text("$name --body", value)
-                }
-
-                else -> {
-                    val text = if (value == "-" || value == "/dev/stdin") stdin else read(directory, value)
-                    text?.let { Text("$name --body-file", it) }
-                }
-            }
-        }
-    }
-
-    private fun glab(args: List<String>): List<Text> {
-        val (noun, verb) = (args + listOf("", "")).let { it[0] to it[1] }
-        if (noun !in setOf("mr", "issue") || verb !in GLAB_VERBS) return emptyList()
-        return options(args.drop(2), GLAB_OPTIONS).map { (option, value) ->
-            Text("glab $noun $verb --$option", value, markdown = option != "title")
-        }
-    }
-
-    private fun push(args: List<String>): List<Text> {
-        var index = 0
-        while (index < args.size && args[index].startsWith("-")) index += if (args[index] in GIT_VALUED) 2 else 1
-        if (args.getOrNull(index) != "push") return emptyList()
-        return options(args.drop(index + 1), PUSH_OPTIONS).mapNotNull { (_, value) ->
-            val key = value.substringBefore('=')
-            if (key in MERGE_REQUEST && '=' in value) {
-                Text("git push -o $key", value.substringAfter('='), markdown = key.endsWith("description"))
-            } else {
-                null
-            }
+        val name = ShellLine.shown(run.words.first())
+        return if (posts) {
+            Found(
+                unreadable = listOf("$name: the name of the command comes from an expansion")
+            )
+        } else {
+            Found()
         }
     }
 
     private fun options(
-        args: List<String>,
-        names: Map<String, String>
-    ): List<Pair<String, String>> {
-        val found = mutableListOf<Pair<String, String>>()
-        var index = 0
-        while (index < args.size && args[index] != "--") {
-            val arg = args[index]
-            val long = arg.startsWith("--") && '=' in arg
-            val short = !arg.startsWith("--") && arg.length > 2 && arg.startsWith("-") && arg.take(2) in names
-            when {
-                arg in names && index + 1 < args.size -> {
-                    found += names.getValue(arg) to args[index + 1]
-                    index++
+        run: ShellLine.Command,
+        tool: String,
+        commands: Map<String, Map<String, Verb>>
+    ): Found {
+        val args = run.arguments
+        val words = HEAD.parse(args).positional
+        val noun = words.getOrNull(0)
+        val verb = words.getOrNull(1)
+        val spec = commands[noun]?.get(verb)
+        if (noun == "api") return ApiPosts.api(run, tool)
+        return Flags(
+            spec?.options.orEmpty(),
+            spec?.valued.orEmpty()
+        ).parse(args).options.fold(Found()) { found, (option, value) ->
+            val label = "$tool $noun $verb $option"
+            found +
+                when (option) {
+                    "--title" -> Found.of(label, value, markdown = false)
+                    "--body-file" -> Found.of(label, run.file(value), source = run.source(value))
+                    else -> Found.of(label, value)
                 }
-
-                long && arg.substringBefore('=') in names -> {
-                    found += names.getValue(arg.substringBefore('=')) to arg.substringAfter('=')
-                }
-
-                short -> {
-                    found += names.getValue(arg.take(2)) to arg.drop(2).removePrefix("=")
-                }
-            }
-            index++
         }
-        return found
+    }
+
+    private fun push(
+        run: ShellLine.Command,
+        mentioned: Boolean
+    ): Found {
+        val args = run.arguments
+        var index = 0
+        val configured = mutableListOf<String>()
+        while (index < args.size && args[index].startsWith("-")) {
+            if (args[index] == "-c") args.getOrNull(index + 1)?.let { configured += it }
+            index += if (args[index] in GIT_VALUED) 2 else 1
+        }
+        if (args.getOrNull(index) != "push") return Found()
+        val pushOptions =
+            configured
+                .filter {
+                    it
+                        .substringBefore(
+                            '='
+                        ).equals(PUSH_OPTION, ignoreCase = true)
+                }.map { it.substringAfter('=') } +
+                PUSH.parse(args.drop(index + 1)).options.map { it.second }
+        return pushOptions.fold(Found()) { found, option ->
+            val key = option.substringBefore('=')
+            found +
+                when {
+                    key in MERGE_REQUEST && '=' in option -> {
+                        Found.of("git push -o $key", option.substringAfter('='), markdown = key.endsWith("description"))
+                    }
+
+                    ShellLine.MARK in key && mentioned -> {
+                        Found(unreadable = listOf("git push -o: the push option comes from an expansion"))
+                    }
+
+                    else -> {
+                        Found()
+                    }
+                }
+        }
     }
 
     private fun read(
@@ -177,29 +215,62 @@ object Posts {
         return runCatching { directory.resolve(expanded).normalize() }.getOrNull()
     }
 
+    private data class Verb(
+        val options: Map<String, String>,
+        val valued: String
+    )
+
     private const val MAX_FILE = 1L shl 20
-    private val GH_PR_VERBS = setOf("create", "edit", "comment", "review")
-    private val GH_ISSUE_VERBS = setOf("create", "edit", "comment")
-    private val GLAB_VERBS = setOf("create", "update", "note")
-    private val GH_OPTIONS =
-        mapOf(
-            "--title" to "title",
-            "-t" to "title",
-            "--body" to "body",
-            "-b" to "body",
-            "--body-file" to "body-file",
-            "-F" to "body-file"
+    private const val PUSH_OPTION = "push.pushOption"
+    private val QUOTING = Regex("""[\\'"]""")
+    private val MENTION =
+        Regex(
+            """(?<![\w.-])(gh|glab)(?![\w-])|merge_request\.|pushoption|api\.github\.com|/api/v[34]/|/api/graphql""",
+            RegexOption.IGNORE_CASE
         )
-    private val GLAB_OPTIONS =
+    private val HEAD = Flags(emptyMap(), "R", setOf("--repo", "--hostname"))
+    private val TITLE = mapOf("--title" to "--title", "-t" to "--title")
+    private val BODY =
         mapOf(
-            "--title" to "title",
-            "-t" to "title",
-            "--description" to "description",
-            "-d" to "description",
-            "--message" to "message",
-            "-m" to "message"
+            "--body" to "--body",
+            "-b" to "--body",
+            "--body-file" to "--body-file",
+            "-F" to "--body-file"
         )
-    private val PUSH_OPTIONS = mapOf("-o" to "option", "--push-option" to "option")
-    private val GIT_VALUED = setOf("-C", "-c", "--git-dir", "--work-tree", "--namespace")
+    private val COMMENT = mapOf("--comment" to "--comment", "-c" to "--comment")
+    private val GH =
+        mapOf(
+            "pr" to
+                mapOf(
+                    "create" to Verb(TITLE + BODY, "aBbFHlmpRrTt"),
+                    "edit" to Verb(TITLE + BODY, "BbFmRt"),
+                    "comment" to Verb(BODY, "bFR"),
+                    "review" to Verb(BODY, "bFR"),
+                    "close" to Verb(COMMENT, "cR"),
+                    "reopen" to Verb(COMMENT, "cR")
+                ),
+            "issue" to
+                mapOf(
+                    "create" to Verb(TITLE + BODY, "abFlmpRTt"),
+                    "edit" to Verb(TITLE + BODY, "bFmRt"),
+                    "comment" to Verb(BODY, "bFR"),
+                    "close" to Verb(COMMENT, "cRr"),
+                    "reopen" to Verb(COMMENT, "cR")
+                )
+        )
+    private val GLAB_TEXTS = TITLE + mapOf("--description" to "--description", "-d" to "--description")
+    private val GLAB_NOTE = mapOf("--message" to "--message", "-m" to "--message")
+    private val GLAB =
+        listOf("mr", "issue").associateWith {
+            mapOf(
+                "create" to Verb(GLAB_TEXTS, "abdlmRst"),
+                "update" to Verb(GLAB_TEXTS, "abdlmRst"),
+                "note" to Verb(GLAB_NOTE, "mR"),
+                "comment" to Verb(GLAB_NOTE, "mR")
+            )
+        }
+    private val PUSH =
+        Flags(mapOf("-o" to "-o", "--push-option" to "-o"), "", setOf("--repo", "--receive-pack", "--exec"))
+    private val GIT_VALUED = setOf("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env")
     private val MERGE_REQUEST = setOf("merge_request.title", "merge_request.description")
 }

@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 
 /**
  * The hooks of the texts with the recorded events of the three clients. The cases are the posts before a tool call,
@@ -38,8 +39,13 @@ class TextHooksTest {
 
     private fun dispatcher(session: Boolean = false) = Dispatcher(repository.root, texts = rules, session = session)
 
-    private fun configure(text: String) {
-        repository.write("code-slop.toml", text)
+    private fun configure(text: String) = configureAt("code-slop.toml", text)
+
+    private fun configureAt(
+        path: String,
+        text: String
+    ) {
+        repository.write(path, text)
         repository.commit()
     }
 
@@ -47,6 +53,9 @@ class TextHooksTest {
 
     private fun decision(hook: HookOutput): String? =
         (output(hook)["hookSpecificOutput"] as Map<*, *>)["permissionDecision"] as String?
+
+    private fun reason(hook: HookOutput): String =
+        (output(hook)["hookSpecificOutput"] as Map<*, *>)["permissionDecisionReason"].toString()
 
     private fun context(hook: HookOutput): String =
         (output(hook)["hookSpecificOutput"] as Map<*, *>)["additionalContext"].toString()
@@ -120,6 +129,47 @@ class TextHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `refuses a post behind a wrapper or in a loop with the findings of its text`(client: String) {
+        configure("[hook]\nposts = true\n")
+        val commands =
+            listOf(
+                "timeout 60 gh pr comment 1 --body 'A $DASH B'",
+                "for n in 1; do gh pr comment \"\$n\" --body 'C $DASH D'; done",
+                "bash -c \"gh issue comment 3 --body 'E $DASH F'\""
+            )
+
+        val hooks =
+            commands.mapIndexed { index, command ->
+                dispatcher().handle(
+                    Events.parse(client, "pre-tool-use-bash", repository.root, command = command, id = "w-$index")
+                )
+            }
+
+        assertThat(hooks.map(::decision)).containsOnly("deny")
+        assertThat(hooks.map(::reason)).allMatch { it.contains("(W1)") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `refuses a post whose text it cannot read once, and asks or notes for the identical command`(client: String) {
+        configure("[hook]\nposts = true\n")
+        val command = "gh pr comment 1 --body \"\$BODY\""
+        val post = { id: String ->
+            Events.parse(client, "pre-tool-use-bash", repository.root, command = command, id = id)
+        }
+
+        val first = dispatcher().handle(post("u-1"))
+        val again = dispatcher().handle(post("u-2"))
+        val other = dispatcher().handle(post("u-3").copy(command = "gh pr comment 2 --body \"\$OTHER\""))
+
+        assertThat(decision(first)).isEqualTo("deny")
+        assertThat(reason(first)).contains("gh pr comment --body", "--body-file <file>")
+        assertThat(decision(again)).isEqualTo(if (client == "codex") null else "ask")
+        assertThat(decision(other)).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `checks no post in a repository that does not switch the posts on, and keeps no record`(client: String) {
         configure("[hook]\nstop-blocks = 3\n")
 
@@ -182,11 +232,125 @@ class TextHooksTest {
         val malformed = listOf(wrongTypes, text.dropLast(2), "\"$name\"")
 
         val hooks =
-            malformed.map { json ->
-                HookEvent.parse(json, repository.root)?.let { dispatcher(session = true).handle(it) }
+            malformed.mapNotNull { json -> HookEvent.parse(json, repository.root) }.map {
+                dispatcher(session = true).handle(it)
             }
 
-        assertThat(hooks).allMatch { it == null || it == HookOutput(CheckResult.EXIT_CLEAN) }
+        assertThat(hooks).allMatch { it == HookOutput(CheckResult.EXIT_CLEAN) }
+    }
+
+    @Test
+    fun `checks a brief with the rules of briefs and a report with those of reports`() {
+        configure("[session]\nbriefs = true\nreports = true\n")
+        val reportsOnly =
+            TextRules { root, config, kind, texts ->
+                if (kind == SessionText.REPORT) rules.check(root, config, kind, texts) else TextFindings()
+            }
+        val session = Dispatcher(repository.root, texts = reportsOnly, session = true)
+        val handle = { name: String, id: String ->
+            session.handle(Events.parse("claude", name, repository.root, text = "Done $DASH all.", id = id))
+        }
+
+        val brief = handle("pre-tool-use-agent", "a")
+        val report = handle("pre-tool-use-subagent-handback", "b")
+
+        assertThat(listOf(brief, report).map { "\"deny\"" in it.stdout }).containsExactly(false, true)
+    }
+
+    @Test
+    fun `counts the blocks of each Codex subagent on its own`() {
+        configure("[session]\nreports = true\n")
+        val stop = { agent: String, text: String, active: Boolean ->
+            val json =
+                Events
+                    .text("codex", "subagent-stop", repository.root, text = text, active = active)
+                    .replace(RECORDED_CODEX_AGENT, agent)
+            dispatcher(session = true).handle(HookEvent.parse(json, repository.root)!!)
+        }
+
+        val first = stop("agent-a", "Done $DASH all.", false)
+        val other = stop("agent-b", "Done.\nNow $DASH all.", false)
+        val again = stop("agent-a", "Done $DASH all.", true)
+
+        assertThat(listOf(first, other).map { output(it)["decision"] }).containsOnly("block")
+        assertThat(output(again).keys).containsExactly("systemMessage")
+    }
+
+    private fun brief(id: String): HookOutput =
+        dispatcher(session = true).handle(
+            Events.parse("claude", "pre-tool-use-agent", repository.root, text = "Fix $id $DASH now.", id = id)
+        )
+
+    private fun prompt(client: String = "claude"): HookOutput =
+        dispatcher(session = true).handle(Events.parse(client, "user-prompt-submit", repository.root))
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "code-slop.toml"])
+    fun `keeps the briefs on for the turn and the next one when the working tree switches them off`(untracked: String) {
+        configureAt("config/code-slop.toml", "[session]\nbriefs = true\n")
+        prompt()
+
+        val first = brief("a")
+        repository.write(untracked.ifEmpty { "config/code-slop.toml" }, "")
+        val second = brief("b")
+        prompt()
+        val next = brief("c")
+
+        assertThat(listOf(first, second, next).map(::decision)).containsOnly("deny")
+    }
+
+    @Test
+    fun `keeps the briefs on for the turn of a commit that switches them off, and off from the next prompt`() {
+        configureAt("config/code-slop.toml", "[session]\nbriefs = true\n")
+        prompt()
+
+        val first = brief("a")
+        configureAt("config/code-slop.toml", "[session]\nbriefs = false\n")
+        val second = brief("b")
+        prompt()
+        val next = brief("c")
+
+        assertThat(listOf(first, second).map(::decision)).containsOnly("deny")
+        assertThat(next).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `records the parts of the start of the turn for the launcher at the prompt`() {
+        configure("[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__.*\" }]\n[session]\nreplies = true\n")
+
+        prompt()
+        val record = Worktrees(repository.root).session(repository.root, "s-claude").read()
+
+        assertThat(record.checks).containsExactly("posts", "post-tools", "replies")
+        assertThat(record.config(repository.root).bool("session.replies")).isTrue()
+    }
+
+    @Test
+    fun `keeps blocking the report of a Codex subagent after a commit in the turn that switches the reports off`() {
+        configure("[session]\nreports = true\n")
+        val stop = { text: String, active: Boolean ->
+            val event = Events.parse("codex", "subagent-stop", repository.root, text = text, active = active)
+            dispatcher(session = true).handle(event)
+        }
+        prompt("codex")
+
+        val first = stop("Done $DASH all.", false)
+        configure("[session]\nreports = false\n")
+        val second = stop("Done.\nNow $DASH all.", true)
+
+        assertThat(listOf(first, second).map { output(it)["decision"] }).containsOnly("block")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `keeps refusing a post after a commit in the turn that switches the posts off`(client: String) {
+        configure("[hook]\nposts = true\n")
+        dispatcher().handle(Events.parse(client, "user-prompt-submit", repository.root))
+        configure("[hook]\nposts = false\n")
+
+        val hook = dispatcher().handle(post(client, "A $DASH B"))
+
+        assertThat(decision(hook)).isEqualTo("deny")
     }
 
     @Test
@@ -227,8 +391,58 @@ class TextHooksTest {
 
         assertThat(output(first)["decision"]).isEqualTo("block")
         assertThat(output(first)["reason"].toString()).contains("report:1: uses \"$DASH\" (W1)")
-        assertThat(same).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(output(same).keys).containsExactly("systemMessage")
         assertThat(clean).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `tells the user when the report of a Codex subagent passes at the limit with findings`() {
+        configure("[hook]\nstop-blocks = 1\n[session]\nreports = true\n")
+        val stop = { text: String, active: Boolean ->
+            val event = Events.parse("codex", "subagent-stop", repository.root, text = text, active = active)
+            dispatcher(session = true).handle(event)
+        }
+
+        val first = stop("Done $DASH all.", false)
+        val limit = stop("Done $DASH now.", true)
+
+        assertThat(output(first)["decision"]).isEqualTo("block")
+        assertThat(output(limit).keys).containsExactly("systemMessage")
+        assertThat(output(limit)["systemMessage"].toString()).contains("(W1)")
+    }
+
+    @Test
+    fun `keeps no long quote of a reply and no decision past the next prompt in the session record`() {
+        configure("[hook]\nposts = true\n[session]\nreplies = true\n")
+        val heading = Violation("reply", 1, "uses \"Why The Customer Record Of Jane Roe Fails\" (W10: a heading)")
+        val short = Violation("reply", 3, "uses \"Why It Fails Now\" (W10: a heading)")
+        val replies = mapOf(SessionText.REPLY to listOf(heading, short))
+        val quoting = TextRules { _, _, kind, _ -> TextFindings(notes = replies[kind].orEmpty()) }
+        val session = Dispatcher(repository.root, texts = quoting, session = true)
+        session.handle(
+            Events.parse("claude", "stop", repository.root, text = "## Why The Customer Record Of Jane Roe Fails")
+        )
+        dispatcher().handle(post("claude", "A $DASH B"))
+        val record = Worktrees(repository.root).session(repository.root, "s-claude")
+        val stored = record.read()
+
+        val note = context(session.handle(Events.parse("claude", "user-prompt-submit", repository.root)))
+
+        assertThat(stored.reply).hasSize(2).noneMatch { "Jane" in it }.anyMatch { "\"Why It Fails Now\"" in it }
+        assertThat(stored.decisions).isNotEmpty()
+        assertThat(note).contains("(W10: a heading) on line 1").doesNotContain("Jane")
+        assertThat(record.read().decisions).isEmpty()
+    }
+
+    @Test
+    fun `deletes the old records at a prompt also in a repository with only the hooks of the plugin`() {
+        configure("[session]\nreplies = true\n")
+        val old = repository.write(".git/code-slop/stop-old-agent", "blocks=1\n")
+        Files.setLastModifiedTime(old, FileTime.fromMillis(0))
+
+        prompt()
+
+        assertThat(old).doesNotExist()
     }
 
     @Test
@@ -256,7 +470,7 @@ class TextHooksTest {
         assertThat(context(prompt))
             .startsWith("code-slop:")
             .contains(" 3 ")
-            .contains("- uses \"gate\" (W22) (2 times)", "- uses \"$DASH\" (W1)")
+            .contains("- uses \"gate\" (W22) on lines 1, 2", "- uses \"$DASH\" (W1) on line 1")
         assertThat(next).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
     }
 
@@ -302,6 +516,22 @@ class TextHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `keeps blocking the end of a turn after a commit in the turn that switches stop-texts off`(client: String) {
+        configure("[hook]\nstop-texts = true\n[markdown]\nlimits = \"limits.yml\"\n")
+        repository.write("limits.yml", "lineLength: 40\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")
+        repository.commit()
+        dispatcher().handle(Events.parse(client, "user-prompt-submit", repository.root))
+        repository.write("docs/notes.md", "# Notes\n\n${"word ".repeat(12)}\n")
+        dispatcher().handle(Events.edit(client, repository.root, "docs/notes.md"))
+        configure("[hook]\nstop-texts = false\n[markdown]\nlimits = \"limits.yml\"\n")
+
+        val stop = dispatcher().handle(Events.parse(client, "stop", repository.root))
+
+        assertThat(output(stop)["decision"]).isEqualTo("block")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `only gives feedback after the edit without stop-texts, as in Coffee Kitty`(client: String) {
         configure("[markdown]\nlimits = \"limits.yml\"\n")
         repository.write("limits.yml", "lineLength: 40\nfiles:\n  - glob: \"**\"\n    source: \"test\"\n")
@@ -329,5 +559,6 @@ class TextHooksTest {
 
     private companion object {
         const val DASH = "—"
+        const val RECORDED_CODEX_AGENT = "01a21ec6-61ff-70f3-ba5f-bc54daf7e7e1"
     }
 }

@@ -31,7 +31,7 @@ class StopHook(
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
         val record = session.read()
-        val config = Config.committed(root, record.start(root))
+        val config = record.config(root)
         val stop = config.hookEnabled("stop")
         val touched = if (stop) touched(record) else emptyMap()
         val weakened = if (stop) weakened(record, root, touched) else CheckResult()
@@ -87,7 +87,7 @@ class StopHook(
         // ADR-012 the worktree of the turn also without touched files, since a raise through the shell counts as well
         val groups = touched.toMutableMap().apply { putIfAbsent(root, emptyList()) }
         return groups.entries.fold(CheckResult()) { sum, (worktree, paths) ->
-            val config = Config.committed(worktree, record.start(worktree))
+            val config = record.config(worktree)
             if (!config.hookEnabled("tests")) return@fold sum
             val start = record.baselines[worktree.toString()]
             val base = start ?: BaselineGuard(worktree, config).at("HEAD")
@@ -122,6 +122,6 @@ class StopHook(
         check: (Path, Config, List<String>) -> CheckResult
     ): CheckResult =
         touched.entries.fold(CheckResult()) { sum, (root, relative) ->
-            sum + check(root, Config.committed(root, record.start(root)), relative)
+            sum + check(root, record.config(root), relative)
         }
 }

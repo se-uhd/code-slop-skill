@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.tests.ExemptionExample
+import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
 /**
@@ -18,28 +19,26 @@ class SessionHook(
     private val texts: TextRules
 ) {
     fun handle(event: HookEvent): HookOutput {
-        val root =
-            worktrees.of(event.cwd)?.takeIf { root ->
-                PARTS.any {
-                    Config.committed(root).bool("session.$it") ==
-                        true
-                }
-            }
-        return if (root == null) CLEAN else handle(event, root)
+        val root = worktrees.of(event.cwd)
+        return when {
+            root == null -> CLEAN
+            event.name == "UserPromptSubmit" -> prompt(root, worktrees.session(root, event.sessionId))
+            else -> parts(event, root)
+        }
     }
 
-    private fun handle(
+    private fun parts(
         event: HookEvent,
         root: Path
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
-        val config = Config.committed(root, session.read().start(root))
+        // ADR-012 the configuration of HEAD at the last prompt, which no change in the turn can switch off
+        val config = session.read().config(root)
         val on = { part: String -> config.bool("session.$part") == true }
         return when (event.name) {
             "PreToolUse" -> beforeTool(event, root, config, session, on)
             "SubagentStop" -> if (on("reports")) subagentStop(event, root, config) else CLEAN
             "Stop" -> if (on("replies") && event.agentId == null) reply(event, root, config, session) else CLEAN
-            "UserPromptSubmit" -> prompt(session, on)
             else -> CLEAN
         }
     }
@@ -57,7 +56,7 @@ class SessionHook(
         val text = Text(kind.key, report ?: brief ?: return CLEAN)
         val findings = texts.check(root, config, kind, listOf(text))
         val guard = TextGuard(session, StopGuard.maxBlocks(config), ExemptionExample(config).directive())
-        return HookOutput.beforeTool(guard.decide(kind, listOf(text), findings, canAsk = false, event.toolUseId))
+        return HookOutput.beforeTool(guard.decide(kind, listOf(text), findings, event.client, event.toolUseId))
     }
 
     private fun subagentStop(
@@ -77,12 +76,12 @@ class SessionHook(
                 subject = "your report",
                 advice = "Rewrite the report, or justify a case with the HTML comment `<!-- $exemption -->` in it"
             )
-        val decision = guard.decide(findings.blocking.map { it.toString() }, event.stopHookActive)
-        return if (decision is StopGuard.Decision.Block) {
-            HookOutput(CheckResult.EXIT_CLEAN, Json.write(mapOf("decision" to "block", "reason" to decision.reason)))
-        } else {
-            CLEAN
-        }
+        val json =
+            when (val decision = guard.decide(findings.blocking.map { it.toString() }, event.stopHookActive)) {
+                is StopGuard.Decision.Block -> mapOf("decision" to "block", "reason" to decision.reason)
+                is StopGuard.Decision.Allow -> decision.message?.let { mapOf("systemMessage" to it) }
+            }
+        return json?.let { HookOutput(CheckResult.EXIT_CLEAN, Json.write(it)) } ?: CLEAN
     }
 
     private fun reply(
@@ -93,36 +92,55 @@ class SessionHook(
     ): HookOutput {
         val message = event.lastMessage ?: return CLEAN
         val findings = texts.check(root, config, SessionText.REPLY, listOf(Text(SessionText.REPLY.key, message)))
-        val lines = (findings.blocking + findings.notes).map { it.message }
+        val lines = (findings.blocking + findings.notes).map { "${it.line ?: 1}: ${short(it.message)}" }
         session.update { it.copy(reply = lines) }
         return CLEAN
     }
 
     private fun prompt(
-        session: Session,
-        on: (String) -> Boolean
+        root: Path,
+        session: Session
     ): HookOutput {
+        Session.prune(Session.stateDir(worktrees.commonDir(root)))
+        val heads = Git.worktreeHeads(root)
+        val file = Config.committedFile(root)
+        val record = session.read()
+        if (record == Session.Record() && record.started(root, heads, file).checks.none { it in PARTS }) return CLEAN
         var findings = emptyList<String>()
-        session.update { record ->
-            findings = if (on("replies")) record.reply else emptyList()
-            record.copy(reply = emptyList(), refusals = record.refusals - SESSION_KINDS)
+        session.update { current ->
+            val started = current.started(root, heads, file)
+            findings = if (started.config(root).bool("session.replies") == true) current.reply else emptyList()
+            started.copy(reply = emptyList(), refusals = current.refusals - SESSION_KINDS, decisions = emptyMap())
         }
-        return HookOutput.context(note(findings), "UserPromptSubmit")
+        return HookOutput.context(if (findings.isEmpty()) null else note(findings), "UserPromptSubmit")
     }
 
-    private fun note(findings: List<String>): String? {
-        if (findings.isEmpty()) return null
-        val counted =
-            findings.groupingBy { it }.eachCount().entries.joinToString("\n") { (finding, count) ->
-                "- $finding" + if (count > 1) " ($count times)" else ""
-            }
+    private fun note(findings: List<String>): String {
+        val lines =
+            findings
+                .groupBy({
+                    it.substringAfter(": ")
+                }, { it.substringBefore(": ") })
+                .entries
+                .joinToString("\n") { (finding, numbers) ->
+                    "- $finding on line${if (numbers.size > 1) "s" else ""} ${numbers.distinct().joinToString(", ")}"
+                }
         return "code-slop: The previous reply has ${findings.size} findings of the writing rules of this " +
-            "repository:\n$counted"
+            "repository:\n$lines"
     }
+
+    private fun short(message: String): String =
+        QUOTE.replace(message) { match ->
+            val words = WORD.findAll(match.groupValues[1]).count()
+            if (words > MAX_QUOTED_WORDS) "a passage of $words words" else match.value
+        }
 
     private companion object {
         private val CLEAN = HookOutput(CheckResult.EXIT_CLEAN)
-        private val PARTS = listOf("briefs", "reports", "replies")
+        private val PARTS = Session.SESSION_PARTS
         private val SESSION_KINDS = setOf(SessionText.BRIEF.key, SessionText.REPORT.key)
+        private val QUOTE = Regex(""""([^"]*)"""")
+        private val WORD = Regex("""\S+""")
+        private const val MAX_QUOTED_WORDS = 4
     }
 }
