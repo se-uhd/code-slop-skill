@@ -48,6 +48,13 @@ class ShellSamplerAdapterTest {
     }
 
     @Test
+    fun `takes the killing tests from the last field of a row that a tab of the mutated line widened`() {
+        val mutant = parse("lib/a.sh\t3\tret\tkilled\t\t\treturn 0\ttests/lib.bats: check fails").mutants.single()
+
+        assertThat(mutant.killingTests).containsExactly("tests/lib.bats: check fails")
+    }
+
+    @Test
     fun `reads the names of the tests from the list next to the results`() {
         Files.writeString(work.resolve("tests.tsv"), "t/a.bats\tthe a test\n\nt/a.bats\tthe d test\n")
 

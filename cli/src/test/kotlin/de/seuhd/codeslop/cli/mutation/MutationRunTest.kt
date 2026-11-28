@@ -18,9 +18,12 @@ class MutationRunTest {
             "plugins/code-slop/mutation/shell-sampler/mutation-run.sh"
         )
 
-    private fun run(extraTap: String): Pair<Int, String> {
+    private fun run(
+        extraTap: String,
+        indent: String = "    "
+    ): Pair<Int, String> {
         val repository = Repository(work.resolve("repository"))
-        repository.write("lib/a.sh", "check() {\n    if [[ -n \$1 ]]; then echo set; fi\n}\n")
+        repository.write("lib/a.sh", "check() {\n${indent}if [[ -n \$1 ]]; then echo set; fi\n}\n")
         repository.commit()
         val tests = work.resolve("run-tests.sh")
         Files.writeString(
@@ -51,6 +54,17 @@ class MutationRunTest {
     }
 
     @Test
+    fun `keeps the killing tests in the last of six fields when a tab indents the mutated line`() {
+        val (exit, _) = run("", indent = "\t")
+
+        val row = Files.readAllLines(work.resolve("out/results.tsv")).single().split('\t')
+
+        assertThat(exit).isZero()
+        assertThat(row).hasSize(RESULT_FIELDS)
+        assertThat(row.last()).isEqualTo("tests/a.bats: works")
+    }
+
+    @Test
     fun `refuses to run when a test fails without a mutant`() {
         val (exit, output) = run("echo 'not ok 3 the clock is flaky'\n")
 
@@ -61,5 +75,6 @@ class MutationRunTest {
 
     private companion object {
         const val TIMEOUT = 120L
+        const val RESULT_FIELDS = 6
     }
 }

@@ -52,8 +52,9 @@ worker() {
             failed=$(cd "$wt" && $test_command "$wt" 2>&1 | failures | paste -sd '|' -)
             if [[ -n $failed ]]; then status=killed; else status=survived; fi
         fi
+        # A tab of the mutated line would shift the fields of the row, so it becomes a space.
         printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$file" "$line" "$op" "$status" \
-            "$(sed -n "${line}p" "$wt/$file" | sed 's/^ *//')" "$failed" >>"$out/result.$w"
+            "$(sed -n "${line}p" "$wt/$file" | tr '\t' ' ' | sed 's/^ *//')" "$failed" >>"$out/result.$w"
         git -C "$wt" show "HEAD:$file" >"$wt/$file"
     done <"$out/candidates"
     git -C "$repo" worktree remove --force "$wt"
