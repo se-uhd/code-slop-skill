@@ -43,8 +43,7 @@ class Dispatcher(
     private fun beforeTool(event: HookEvent): HookOutput {
         val root = worktrees.of(event.cwd)
         val session = root?.let { worktrees.session(it, event.sessionId) }
-        val config =
-            if (root == null || session == null) Config.EMPTY else Config.committed(root, session.read().start(root))
+        val config = if (root == null || session == null) Config.EMPTY else session.read().config(root)
         val posts = if (config.bool("hook.posts") == true) posts(event, config) else Found()
         if (root == null || session == null || posts.isEmpty()) return HookOutput(CheckResult.EXIT_CLEAN)
         val findings =
@@ -82,9 +81,10 @@ class Dispatcher(
         (worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of))?.let { root ->
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
             val baseline = runCatching { BaselineGuard(root, Config.committed(root)).working() }.getOrNull()
+            val heads = Git.worktreeHeads(root)
             worktrees.session(root, event.sessionId).update { record ->
-                record.copy(
-                    heads = Git.worktreeHeads(root),
+                record.started(root, heads).copy(
+                    heads = heads,
                     baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
                     refusals = record.refusals - SessionText.POST.key
                 )
@@ -112,7 +112,7 @@ class Dispatcher(
                         worktrees.session(root, event.sessionId).update { record ->
                             record.copy(touched = (record.touched + existing.map { it.toString() }).distinct())
                         }
-                    val config = Config.committed(root, record.start(root))
+                    val config = record.config(root)
                     sum + edits(root, config, existing, worktrees.named(root, files))
                 }
             }
@@ -137,7 +137,7 @@ class Dispatcher(
         sessionId: String?
     ): CheckResult {
         // ADR-012 the configuration that HEAD held at the start of the turn
-        val config = Config.committed(root, worktrees.session(root, sessionId).read().start(root))
+        val config = worktrees.session(root, sessionId).read().config(root)
         val notes = gitHooksNote(root, config)
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()

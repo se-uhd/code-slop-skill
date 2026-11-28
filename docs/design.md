@@ -395,10 +395,12 @@ definitions.
 - `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `tests`, or `stop` set to false,
   turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3, and 0 reports
   the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default `.githooks`,
-  and an empty string turns the note off). The hook reads the configuration
-  that HEAD held at the start of the turn, so that a change takes effect in the turn after its commit, which a reviewer
-  sees, and an agent cannot turn the Stop hook off, or break it, in the turn that it blocks. The Stop hook names a
-  change of the file since then in its message.
+  and an empty string turns the note off). At each prompt of the user, the hook records the configuration file of
+  HEAD in the session record, and every hook of the turn reads that record until the next prompt, `[session]`
+  included. A change takes effect in the turn after its commit, which a reviewer sees, also when it makes the checks
+  stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a check off, or break it,
+  in the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook names a change of the
+  file since the prompt in its message.
 
 ### End of a turn without a loop
 
@@ -417,7 +419,9 @@ The guard keeps the count and a hash of the errors per session in `<common-dir>/
 it lets a turn end, so that a run that goes on without a prompt, such as after the block of another Stop hook or when
 another extension of pi continues it, continues the count. Each block either changes the errors or counts toward the
 limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
-`cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3.
+`cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3 at the start of the
+turn, while the agent commits any of these limits in the turn: the guard ends a turn with new findings only at the
+limit of the session record.
 
 ## Hooks of the texts
 
@@ -505,7 +509,11 @@ another language that posts.
 
 An MCP tool posts the text of the input fields that `[[hook.post-tools]]` names, with `name`, a regular expression
 that matches the whole tool name in any case, and `fields` (default `["text"]`). Its registration needs a matcher for
-the tool as well.
+the tool as well: `vendor --check` fails when `.claude/settings.json` or `.codex/hooks.json` has no `PreToolUse` group
+whose matcher reaches each `name`, which the same name, a list of names with it, `*`, or a pattern that matches a
+literal name does. The pi extension passes the call of every tool that pi does not build in to the launcher, which
+starts the CLI only where the configuration of the turn has `post-tools`, so `name` matches the name of the tool in
+pi.
 
 `TextGuard` decides on the texts of one call:
 
@@ -526,8 +534,10 @@ the tool as well.
   `onFailure`. The pi extension gives up after `CODE_SLOP_HOOK_TIMEOUT_MS` (120 s).
 
 `cli/src/test/tla/TextGuard.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3: the hook refuses at
-most `stop-blocks` times between two prompts of the user, never refuses a text that it refused before, and every
-attempt to send a text ends with the call running or the user deciding, whatever texts the agent sends.
+most `stop-blocks` times between two prompts of the user, never refuses a text that it refused before, never lets a
+text through unchecked in a turn in which it refused one, also after the agent commits a configuration that switches
+the check off, and every attempt to send a text ends with the call running or the user deciding, whatever texts the
+agent sends.
 
 Claude Code registers `PreToolUse` with the matcher `Bash` and one handler without `if`, because a pattern such as
 `Bash(gh pr *)` matches only the start of a command and misses `timeout 60 gh pr comment` and a loop. Codex runs its
@@ -541,8 +551,10 @@ milliseconds. `vendor --check` needs these registrations only with `[hook] posts
 `code-slop hook --session` runs the parts of `[session]` (`SessionHook`) and nothing else, so that it never repeats a
 check of the hooks of the repository. The plugin registers it for Claude Code in `plugins/code-slop/hooks/hooks.json`
 with `${CLAUDE_PLUGIN_ROOT}`. The launcher with `--session` takes the repository from `CLAUDE_PROJECT_DIR` or the
-working directory, and exits 0 without output and without the JVM unless a configuration file of the repository sets
-`briefs`, `reports`, or `replies` to true. The runner then finds the jar that `mise.toml` of that repository pins,
+working directory, and exits 0 without output and without the JVM unless the session record of the turn lists `briefs`,
+`reports`, or `replies` in `checks`, which the CLI writes at each prompt. At a prompt, and without a record of the
+session, the launcher reads the configuration file of HEAD instead, and it never reads the one of the working tree,
+which the agent may have changed in the turn. The runner then finds the jar that `mise.toml` of that repository pins,
 through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed), so its template
 `codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when `[session]` switches a
 part on. The vendored pi extension runs the launcher with `--session` for these events.
@@ -569,6 +581,8 @@ What the clients carry, from the events of `cli/src/test/resources/events/`, rec
 
 The session record keeps for these parts the hashes of the refused texts (`refused`), the refusals of each kind since
 the last prompt (`refusals`), the decision of each call (`decisions`), and the findings in the last reply (`reply`).
+For every hook, it keeps the commit at HEAD of each worktree (`starts`), the configuration file of HEAD (`configs`),
+and the parts that it switches on (`checks`) from the last prompt.
 
 ### Rules of each kind of text
 

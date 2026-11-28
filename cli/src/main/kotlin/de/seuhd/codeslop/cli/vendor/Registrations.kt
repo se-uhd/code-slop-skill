@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.vendor
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.hook.PostTool
 import de.seuhd.codeslop.cli.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -16,26 +17,32 @@ internal class Registrations(
 ) {
     fun violations(): List<Violation> =
         FILES.filterKeys { it in agents }.values.flatMap { (path, template) ->
-            compare(path, runCatching { Json.parse(plugin.read("hooks/$template")) }.getOrNull() as? Map<*, *>)
+            val parsed = runCatching { Json.parse(plugin.read("hooks/$template")) }.getOrNull() as? Map<*, *>
+            val ours = ours(path)
+            compare(path, parsed, ours) + postTools(path, parsed, ours)
         }
 
-    private fun compare(
-        path: String,
-        template: Map<*, *>?
-    ): List<Violation> {
-        val needed = entries(template).filter { (event, entry) -> needs(event, entry) }
+    private fun ours(path: String): List<Pair<String, Map<*, *>>> {
         val file = root.resolve(path)
         val actual =
             if (Files.isRegularFile(
                     file
                 )
             ) {
-                entries(runCatching { Json.parse(Files.readString(file)) }.getOrNull())
+                runCatching { Json.parse(Files.readString(file)) }.getOrNull()
             } else {
                 null
             }
         val launcherName = launcher.substringAfterLast('/')
-        val ours = actual.orEmpty().filter { (_, entry) -> commands(entry).any { launcherName in it } }
+        return entries(actual).filter { (_, entry) -> commands(entry).any { launcherName in it } }
+    }
+
+    private fun compare(
+        path: String,
+        template: Map<*, *>?,
+        ours: List<Pair<String, Map<*, *>>>
+    ): List<Violation> {
+        val needed = entries(template).filter { (event, entry) -> needs(event, entry) }
         val missing =
             needed.filter { (event, entry) ->
                 ours.none { (e, it) ->
@@ -51,6 +58,28 @@ internal class Registrations(
                 "registers no $event hook that runs $launcher. Add to hooks.$event: ${Json.write(entry)}"
             )
         } + extra.map { event -> Violation(path, null, "registers $launcher for $event, which it does not handle.") }
+    }
+
+    private fun postTools(
+        path: String,
+        template: Map<*, *>?,
+        ours: List<Pair<String, Map<*, *>>>
+    ): List<Violation> {
+        val tools = if (config.bool("hook.posts") == true) PostTool.of(config).map { it.name.pattern } else emptyList()
+        val handler = entries(template).firstOrNull { (event, entry) -> event == "PreToolUse" && !session(entry) }
+        val registered = ours.filter { (event, entry) -> event == "PreToolUse" && !session(entry) }
+        return tools
+            .filter { tool ->
+                registered.none { (_, entry) -> reaches(entry["matcher"] as? String, tool) }
+            }.map {
+                val snippet = handler?.second.orEmpty() + ("matcher" to it)
+                Violation(
+                    path,
+                    null,
+                    "registers $launcher before no call of the tool $it of [[hook.post-tools]]. Add to " +
+                        "hooks.PreToolUse: ${Json.write(snippet)}"
+                )
+            }
     }
 
     private fun needs(
@@ -97,3 +126,24 @@ internal class Registrations(
             )
     }
 }
+
+private fun reaches(
+    matcher: String?,
+    tool: String
+): Boolean =
+    when {
+        matcher.isNullOrEmpty() || matcher == "*" || matcher == tool -> {
+            true
+        }
+
+        PATTERN.containsMatchIn(tool) -> {
+            false
+        }
+
+        else -> {
+            tool in matcher.split('|').map(String::trim) ||
+                runCatching { Regex(matcher).matches(tool) }.getOrDefault(false)
+        }
+    }
+
+private val PATTERN = Regex("""[\\^$.|?*+()\[\]{}]""")

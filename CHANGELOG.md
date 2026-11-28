@@ -46,11 +46,15 @@ in the README. Every release is also a Git tag.
 - With `[hook] posts`, the hook refuses a pull request, merge request, issue, or comment of `gh`, `glab`, or `git push
   -o` before it runs while its text has findings, and asks the user when the agent sends the same text again.
 - The hook of the posts also checks the calls of `gh api`, `glab api`, and `curl` to the API of GitHub or GitLab.
+- pi checks the tools of `[[hook.post-tools]]` too, and `vendor --check` needs a matcher for each of them in the
+  hooks of Claude Code and Codex.
 - It reads the commands of loops, conditions, substitutions, wrappers such as `timeout`, and `bash -c`, and it refuses
   a post whose text it cannot read, such as a body from a variable.
 - With `[hook] stop-texts`, the Stop hook also blocks while an edited Markdown file or comment has findings.
 - With `[session]`, the hooks of the plugin refuse a brief or a report of a subagent once and note the findings of a
   reply at the next prompt. All parts are off by default, and a reply never blocks.
+- Every hook reads the configuration that HEAD held at the last prompt from the session record, `[session]` included,
+  so that no edit, untracked file, or commit in the turn turns a check off.
 - `check-text` checks a post, a brief, a report, or a reply with the writing rules of the hooks.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.

@@ -31,7 +31,7 @@ class StopHook(
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
         val record = session.read()
-        val config = Config.committed(root, record.start(root))
+        val config = record.config(root)
         val weakened = if (config.hookEnabled("stop")) weakened(record, root) else CheckResult()
         val result = if (config.hookEnabled("stop")) scan(record) + weakened + texts(record) else CheckResult()
         val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
@@ -80,7 +80,7 @@ class StopHook(
         // ADR-012 the worktree of the turn also without touched files, since a raise through the shell counts as well
         val groups = worktrees.group(files).toMutableMap().apply { putIfAbsent(root, emptyList()) }
         return groups.entries.fold(CheckResult()) { sum, (worktree, paths) ->
-            val config = Config.committed(worktree, record.start(worktree))
+            val config = record.config(worktree)
             if (!config.hookEnabled("tests")) return@fold sum
             val start = record.baselines[worktree.toString()]
             val base = start ?: BaselineGuard(worktree, config).at("HEAD")
@@ -109,7 +109,7 @@ class StopHook(
     ): CheckResult {
         val files = record.touched.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
         return worktrees.group(files).entries.fold(CheckResult()) { sum, (root, paths) ->
-            sum + check(root, Config.committed(root, record.start(root)), worktrees.relative(root, paths))
+            sum + check(root, record.config(root), worktrees.relative(root, paths))
         }
     }
 }

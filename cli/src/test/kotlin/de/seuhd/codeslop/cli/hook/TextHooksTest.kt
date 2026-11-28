@@ -38,8 +38,13 @@ class TextHooksTest {
 
     private fun dispatcher(session: Boolean = false) = Dispatcher(repository.root, texts = rules, session = session)
 
-    private fun configure(text: String) {
-        repository.write("code-slop.toml", text)
+    private fun configure(text: String) = configureAt("code-slop.toml", text)
+
+    private fun configureAt(
+        path: String,
+        text: String
+    ) {
+        repository.write(path, text)
         repository.commit()
     }
 
@@ -231,6 +236,83 @@ class TextHooksTest {
             }
 
         assertThat(hooks).allMatch { it == null || it == HookOutput(CheckResult.EXIT_CLEAN) }
+    }
+
+    private fun brief(id: String): HookOutput =
+        dispatcher(session = true).handle(
+            Events.parse("claude", "pre-tool-use-agent", repository.root, text = "Fix $id $DASH now.", id = id)
+        )
+
+    private fun prompt(client: String = "claude"): HookOutput =
+        dispatcher(session = true).handle(Events.parse(client, "user-prompt-submit", repository.root))
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "code-slop.toml"])
+    fun `keeps the briefs on for the turn and the next one when the working tree switches them off`(untracked: String) {
+        configureAt("config/code-slop.toml", "[session]\nbriefs = true\n")
+        prompt()
+
+        val first = brief("a")
+        repository.write(untracked.ifEmpty { "config/code-slop.toml" }, "")
+        val second = brief("b")
+        prompt()
+        val next = brief("c")
+
+        assertThat(listOf(first, second, next).map(::decision)).containsOnly("deny")
+    }
+
+    @Test
+    fun `keeps the briefs on for the turn of a commit that switches them off, and off from the next prompt`() {
+        configureAt("config/code-slop.toml", "[session]\nbriefs = true\n")
+        prompt()
+
+        val first = brief("a")
+        configureAt("config/code-slop.toml", "[session]\nbriefs = false\n")
+        val second = brief("b")
+        prompt()
+        val next = brief("c")
+
+        assertThat(listOf(first, second).map(::decision)).containsOnly("deny")
+        assertThat(next).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `records the parts of the start of the turn for the launcher at the prompt`() {
+        configure("[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__.*\" }]\n[session]\nreplies = true\n")
+
+        prompt()
+        val record = Worktrees(repository.root).session(repository.root, "s-claude").read()
+
+        assertThat(record.checks).containsExactly("posts", "post-tools", "replies")
+        assertThat(record.config(repository.root).bool("session.replies")).isTrue()
+    }
+
+    @Test
+    fun `keeps blocking the report of a Codex subagent after a commit in the turn that switches the reports off`() {
+        configure("[session]\nreports = true\n")
+        val stop = { text: String, active: Boolean ->
+            val event = Events.parse("codex", "subagent-stop", repository.root, text = text, active = active)
+            dispatcher(session = true).handle(event)
+        }
+        prompt("codex")
+
+        val first = stop("Done $DASH all.", false)
+        configure("[session]\nreports = false\n")
+        val second = stop("Done.\nNow $DASH all.", true)
+
+        assertThat(listOf(first, second).map { output(it)["decision"] }).containsOnly("block")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `keeps refusing a post after a commit in the turn that switches the posts off`(client: String) {
+        configure("[hook]\nposts = true\n")
+        dispatcher().handle(Events.parse(client, "user-prompt-submit", repository.root))
+        configure("[hook]\nposts = false\n")
+
+        val hook = dispatcher().handle(post(client, "A $DASH B"))
+
+        assertThat(decision(hook)).isEqualTo("deny")
     }
 
     @Test

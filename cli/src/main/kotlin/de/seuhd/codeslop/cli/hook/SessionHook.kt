@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.tests.ExemptionExample
+import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
 /**
@@ -18,28 +19,26 @@ class SessionHook(
     private val texts: TextRules
 ) {
     fun handle(event: HookEvent): HookOutput {
-        val root =
-            worktrees.of(event.cwd)?.takeIf { root ->
-                PARTS.any {
-                    Config.committed(root).bool("session.$it") ==
-                        true
-                }
-            }
-        return if (root == null) CLEAN else handle(event, root)
+        val root = worktrees.of(event.cwd)
+        return when {
+            root == null -> CLEAN
+            event.name == "UserPromptSubmit" -> prompt(root, worktrees.session(root, event.sessionId))
+            else -> parts(event, root)
+        }
     }
 
-    private fun handle(
+    private fun parts(
         event: HookEvent,
         root: Path
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
-        val config = Config.committed(root, session.read().start(root))
+        // ADR-012 the configuration of HEAD at the last prompt, which no change in the turn can switch off
+        val config = session.read().config(root)
         val on = { part: String -> config.bool("session.$part") == true }
         return when (event.name) {
             "PreToolUse" -> beforeTool(event, root, config, session, on)
             "SubagentStop" -> if (on("reports")) subagentStop(event, root, config) else CLEAN
             "Stop" -> if (on("replies") && event.agentId == null) reply(event, root, config, session) else CLEAN
-            "UserPromptSubmit" -> prompt(session, on)
             else -> CLEAN
         }
     }
@@ -99,13 +98,18 @@ class SessionHook(
     }
 
     private fun prompt(
-        session: Session,
-        on: (String) -> Boolean
+        root: Path,
+        session: Session
     ): HookOutput {
+        val heads = Git.worktreeHeads(root)
+        val file = Config.committedFile(root)
+        val record = session.read()
+        if (record == Session.Record() && record.started(root, heads, file).checks.none { it in PARTS }) return CLEAN
         var findings = emptyList<String>()
-        session.update { record ->
-            findings = if (on("replies")) record.reply else emptyList()
-            record.copy(reply = emptyList(), refusals = record.refusals - SESSION_KINDS)
+        session.update { current ->
+            val started = current.started(root, heads, file)
+            findings = if (started.config(root).bool("session.replies") == true) current.reply else emptyList()
+            started.copy(reply = emptyList(), refusals = current.refusals - SESSION_KINDS)
         }
         return HookOutput.context(note(findings), "UserPromptSubmit")
     }
@@ -124,7 +128,7 @@ class SessionHook(
 
     private companion object {
         private val CLEAN = HookOutput(CheckResult.EXIT_CLEAN)
-        private val PARTS = listOf("briefs", "reports", "replies")
+        private val PARTS = Session.SESSION_PARTS
         private val SESSION_KINDS = setOf(SessionText.BRIEF.key, SessionText.REPORT.key)
     }
 }

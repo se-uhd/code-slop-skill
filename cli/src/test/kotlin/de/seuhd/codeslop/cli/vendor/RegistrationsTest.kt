@@ -7,6 +7,8 @@ import de.seuhd.codeslop.cli.json.Json
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -88,6 +90,57 @@ class RegistrationsTest {
             ".codex/hooks.json" to "registers no SubagentStop hook",
             ".codex/hooks.json" to "registers no Stop hook"
         )
+    }
+
+    private fun withTool(
+        template: String,
+        matcher: String
+    ): String {
+        val settings = Json.parse(plugin.read("hooks/$template")) as Map<*, *>
+        val hooks = settings["hooks"] as Map<*, *>
+        val group = (hooks["PreToolUse"] as List<*>).first() as Map<*, *>
+        val groups = hooks["PreToolUse"] as List<*> + (group + ("matcher" to matcher))
+        return Json.write(mapOf("hooks" to hooks + ("PreToolUse" to groups)))
+    }
+
+    @Test
+    fun `needs a hook before the call of each tool of post-tools in Claude Code and Codex`() {
+        write(".claude/settings.json", plugin.read("hooks/claude-settings.json"))
+        write(".codex/hooks.json", plugin.read("hooks/codex-hooks.json"))
+        val config = "[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__post_message\" }]\n"
+
+        val missing = violations(config = config)
+
+        assertThat(missing.map { it.path }).containsExactlyInAnyOrder(".claude/settings.json", ".codex/hooks.json")
+        assertThat(missing).allMatch { "mcp__chat__post_message" in it.message && "\"matcher\":" in it.message }
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "mcp__chat__post_message, mcp__chat__post_message, true",
+        "mcp__chat__post_message, mcp__chat__.*, true",
+        "mcp__chat__post_message, mcp__mail__send|mcp__chat__post_message, true",
+        "mcp__chat__post_message, mcp__mail__.*, false",
+        "mcp__chat__.*, mcp__chat__.*, true",
+        "mcp__chat__.*, mcp__.*, false",
+        "mcp__chat__.*, *, true"
+    )
+    fun `accepts a matcher that reaches the tool of post-tools`(
+        tool: String,
+        matcher: String,
+        reaches: Boolean
+    ) {
+        write(".claude/settings.json", withTool("claude-settings.json", matcher))
+        val config = "[hook]\nposts = true\npost-tools = [{ name = \"$tool\" }]\n"
+
+        assertThat(violations(listOf("claude"), config).isEmpty()).isEqualTo(reaches)
+    }
+
+    @Test
+    fun `needs no hook for a tool of post-tools while the posts are off`() {
+        write(".claude/settings.json", plugin.read("hooks/claude-settings.json"))
+
+        assertThat(violations(listOf("claude"), "[hook]\npost-tools = [{ name = \"mcp__chat__post\" }]\n")).isEmpty()
     }
 
     private companion object {
