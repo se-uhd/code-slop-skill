@@ -18,7 +18,9 @@ data class WritingContext(
     val vocabulary: AvoidedWords = AvoidedWords(emptyMap()),
     val maxSentenceWords: Int? = null,
     /** The words that the Markdown files of the repository write with a capital in the middle of a sentence. */
-    val properNouns: Set<String> = emptySet()
+    val properNouns: Set<String> = emptySet(),
+    /** The kinds of text whose avoided words a check outside the writing rules fails, such as CM13 for comments. */
+    val vocabularyKinds: Set<TextKind> = emptySet()
 )
 
 /** The rules of the writing catalog, applied by their detectors to the passages of one file or one commit. */
@@ -29,14 +31,21 @@ class Writing(
 ) {
     /**
      * The findings in [passages] of the rules of a class of [detections] whose kinds include a passage. A finding in a
-     * candidate kind of its rule counts only with [Detection.HEURISTIC].
+     * candidate kind of its rule counts only with [Detection.HEURISTIC]. A rule of words leaves a word that the
+     * repository avoids to the check of the avoided words only in a kind where that check fails, as W4 does in commits.
      */
     fun findings(
         passages: List<Passage>,
         detections: Set<Detection> = setOf(Detection.DETERMINISTIC),
         properNouns: Set<String> = emptySet()
     ): List<WritingFinding> {
-        val context = if (properNouns.isEmpty()) context else context.copy(properNouns = properNouns)
+        val vocabularyKinds =
+            context.vocabularyKinds +
+                rules
+                    .filter { it.detector == VOCABULARY && it.detection == Detection.DETERMINISTIC }
+                    .flatMap { it.kinds - it.candidateKinds }
+        val context =
+            context.copy(properNouns = properNouns.ifEmpty { context.properNouns }, vocabularyKinds = vocabularyKinds)
         val kinds = passages.map { it.kind }.toSet()
         return rules
             .filter { it.detection in detections && it.kinds.any(kinds::contains) }
@@ -46,6 +55,10 @@ class Writing(
             }.filter { !it.candidate || Detection.HEURISTIC in detections }
             .distinct()
             .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
+    }
+
+    private companion object {
+        const val VOCABULARY = "vocabulary"
     }
 }
 
@@ -58,7 +71,9 @@ class Writing(
 class WritingChecks(
     config: Config,
     root: Path?,
-    catalog: Catalog = Catalog.bundled
+    catalog: Catalog = Catalog.bundled,
+    /** The kinds of text whose avoided words the check fails besides the writing rules, as in [WritingContext]. */
+    vocabularyKinds: Set<TextKind> = emptySet()
 ) {
     private val table = config.table("writing")
     val kinds: Set<TextKind> =
@@ -102,7 +117,11 @@ class WritingChecks(
     private val writing =
         Writing(
             rules.filter { it.id !in disabled },
-            WritingContext(AvoidedWords.forRepository(config, root), table.int("max-sentence-words"))
+            WritingContext(
+                AvoidedWords.forRepository(config, root),
+                table.int("max-sentence-words"),
+                vocabularyKinds = vocabularyKinds
+            )
         )
 
     /** Whether the check of [kind] applies the writing rules to the file at [path]. */

@@ -163,6 +163,31 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `check-comments leaves a word that the repository avoids to CM13 only when CM13 runs`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("src/Q.kt", "// The logger quietly drops events.\nfun a() = 1\n")
+
+        fun check(rules: String): List<String> {
+            val toml =
+                "[comments]\nlanguages = ['kotlin']\nrules = ['$rules']\n[vocabulary.avoid]\nquietly = 'the fact'\n" +
+                    "[writing]\nkinds = ['comment']\n"
+            val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+            return CommentCheck().check(request).violations.map {
+                if ("(CM13)" in
+                    it.message
+                ) {
+                    "CM13"
+                } else {
+                    rules(listOf(it)).single()
+                }
+            }
+        }
+
+        assertThat(check("CM3")).contains("src/Q.kt:1 W7").doesNotContain("CM13")
+        assertThat(check("CM13")).containsExactly("CM13")
+    }
+
+    @Test
     fun `check-messages names the missing languages, and a problem of the settings fails every check`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("config/markdown/limits.yml", "lineLength: 120\nfiles: []\n")

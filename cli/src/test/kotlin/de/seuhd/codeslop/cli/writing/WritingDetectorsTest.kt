@@ -33,10 +33,12 @@ class WritingDetectorsTest {
     }
 
     @Test
-    fun `a word of a rule gives way to the same word of the repository`() {
-        val context = WritingContext(AvoidedWords(mapOf("footgun" to "the mistake")))
+    fun `a word of a rule gives way to the same word of the repository where a check of that word fails`() {
+        val words = AvoidedWords(mapOf("footgun" to "the mistake"))
+        val context = WritingContext(words, vocabularyKinds = setOf(TextKind.COMMENT))
 
         assertThat(found("W22", comment("a footgun"), context)).isEmpty()
+        assertThat(found("W22", comment("a footgun"), WritingContext(words))).containsExactly("a.kt" to 7)
         assertThat(found("W22", comment("under the hood"), context)).containsExactly("a.kt" to 7)
         assertThat(found("W4", listOf(Passage(TextKind.MESSAGE, "src/a.kt", 1, listOf("a footgun"))), context))
             .containsExactly("src/a.kt" to 1)

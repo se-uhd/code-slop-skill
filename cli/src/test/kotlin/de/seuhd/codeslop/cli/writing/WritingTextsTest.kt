@@ -44,6 +44,25 @@ class WritingTextsTest {
         assertThat(findings.notes.map { it.message }).anyMatch { "\"gate\"" in it && "(W4:" in it }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["post", "brief", "report", "reply"])
+    fun `keeps the refusal of a rule when the repository also avoids its word, and adds the note`(key: String) {
+        val kind = SessionText.entries.single { it.key == key }
+        val avoided = Config(Toml.parse("[vocabulary.avoid]\nquietly = \"the fact\"\n"))
+
+        val findings = rules.check(work, avoided, kind, listOf(Text("body", "The hook quietly fails.\n")))
+
+        val blocking = findings.blocking.map { WritingTexts.rule(it) }
+        val notes = findings.notes.map { WritingTexts.rule(it) }
+        if (kind == SessionText.REPLY) {
+            assertThat(blocking).isEmpty()
+            assertThat(notes).contains("W7", "W4")
+        } else {
+            assertThat(blocking).containsExactly("W7")
+            assertThat(notes).containsExactly("W4")
+        }
+    }
+
     @Test
     fun `applies the rules of pull requests to a post only`() {
         val text = Text("body", "This PR adds the parser.\n")

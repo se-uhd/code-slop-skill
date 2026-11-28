@@ -66,7 +66,12 @@ class CommentCheck : Check {
         val words =
             AvoidedWords.forRepository(request.config, request.root).takeIf { CM13 in policy.rules }
                 ?: AvoidedWords(emptyMap())
-        val writing = WritingChecks(request.config, request.root)
+        val writing =
+            WritingChecks(
+                request.config,
+                request.root,
+                vocabularyKinds = setOfNotNull(TextKind.COMMENT.takeIf { CM13 in policy.rules })
+            )
         val rules =
             try {
                 CommentRules(request.root, policy)

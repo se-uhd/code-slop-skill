@@ -17,6 +17,8 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
@@ -326,8 +328,8 @@ class WritingEdgesTest {
 
         val all = writing.findings(post.map { it.copy(kind = TextKind.POST) }, Detection.entries.toSet())
 
-        assertThat(all.map { it.rule to it.candidate }).containsExactly("W4" to true)
-        assertThat(writing.findings(post.map { it.copy(kind = TextKind.POST) })).isEmpty()
+        assertThat(all.map { it.rule to it.candidate }).containsExactly("W4" to true, "W22" to false)
+        assertThat(writing.findings(post.map { it.copy(kind = TextKind.POST) }).map { it.rule }).containsExactly("W22")
         assertThat(post.map { it.role }).containsExactly(Passage.Role.TEXT, Passage.Role.QUOTE, Passage.Role.QUOTE)
         assertThat(WritingRule.exampleKinds(TextKind.REPLY)).containsExactlyInAnyOrder("reply", "post", "doc")
         assertThat(WritingRule.exampleKinds(TextKind.COMMIT)).containsExactly("commit")
@@ -374,5 +376,38 @@ class WritingEdgesTest {
                     it.line
             }
         ).containsExactly("W47" to 1)
+    }
+
+    @ParameterizedTest
+    @EnumSource(TextKind::class)
+    fun `a word that the repository also avoids gives way only to a check that fails on it in the same kind`(
+        kind: TextKind
+    ) {
+        val vocabulary = AvoidedWords(mapOf("quietly" to "the fact"))
+        val passages = listOf(Passage(kind, "a", 1, listOf("It quietly fails.")))
+        val writing = listOf(rules.getValue("W4"), rules.getValue("W7"))
+
+        val alone = Writing(writing, WritingContext(vocabulary)).findings(passages).map { it.rule }
+        val beside =
+            Writing(
+                writing,
+                WritingContext(vocabulary, vocabularyKinds = setOf(kind))
+            ).findings(passages).map { it.rule }
+
+        when (kind) {
+            TextKind.COMMENT, TextKind.DOC -> {
+                assertThat(alone).containsExactly("W7")
+                assertThat(beside).isEmpty()
+            }
+
+            TextKind.COMMIT, TextKind.MESSAGE -> {
+                assertThat(alone).containsExactly("W4")
+                assertThat(beside).containsExactly("W4")
+            }
+
+            else -> {
+                assertThat(alone).containsExactly("W7")
+            }
+        }
     }
 }

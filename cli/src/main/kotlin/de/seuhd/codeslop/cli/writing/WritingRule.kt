@@ -26,7 +26,8 @@ class WritingRule(
             .mapNotNull(TextKind::of)
             .toSet()
 
-    private val candidateKinds: Set<TextKind> =
+    /** The kinds of text in which a finding of the rule is only a candidate, which never blocks. */
+    val candidateKinds: Set<TextKind> =
         config
             .strings("candidate-kinds")
             .orEmpty()

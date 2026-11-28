@@ -34,7 +34,10 @@ private fun proseLines(passages: List<Passage>): List<Triple<Passage, Int, Strin
         passage.prose.withIndex().map { (index, line) -> Triple(passage, passage.line + index, line) }
     }
 
-/** The words and phrases of a rule, as the avoided words of a repository match them. */
+/**
+ * The words and phrases of a rule, as the avoided words of a repository match them. A word that the repository avoids
+ * gives way to its entry only in the kinds of [WritingContext.vocabularyKinds], where a check of that entry fails.
+ */
 class WordsDetector : WritingDetector {
     override val name = "words"
 
@@ -46,10 +49,14 @@ class WordsDetector : WritingDetector {
         val words = AvoidedWords(rule.words)
         return proseLines(passages).flatMap { (passage, number, line) ->
             val ownWords =
-                context.vocabulary
-                    .find(line)
-                    .map { it.word.lowercase() }
-                    .toSet()
+                if (passage.kind in context.vocabularyKinds) {
+                    context.vocabulary
+                        .find(line)
+                        .map { it.word.lowercase() }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
             words.find(line).filter { it.word.lowercase() !in ownWords }.map {
                 rule.finding(passage, number, "uses \"${it.word}\". Use instead: ${it.instead}")
             }

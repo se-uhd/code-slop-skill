@@ -23,7 +23,7 @@ class MarkdownWording(
     /** The violations of MD9 and of the writing rules in [files], the lines of each Markdown file by its path. */
     fun violations(files: Map<String, List<String>>): List<Violation> {
         val words = AvoidedWords.forRepository(config, root)
-        val writing = WritingChecks(config, root)
+        val writing = WritingChecks(config, root, vocabularyKinds = setOf(TextKind.DOC))
         if (words.isEmpty && TextKind.DOC !in writing.kinds) return emptyList()
         val exemptionComment =
             ExemptionComment.from(
