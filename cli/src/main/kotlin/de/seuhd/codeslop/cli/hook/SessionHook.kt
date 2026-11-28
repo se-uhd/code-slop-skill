@@ -112,11 +112,10 @@ class SessionHook(
             findings = if (started.config(root).bool("session.replies") == true) current.reply else emptyList()
             started.copy(reply = emptyList(), refusals = current.refusals - SESSION_KINDS, decisions = emptyMap())
         }
-        return HookOutput.context(note(findings), "UserPromptSubmit")
+        return HookOutput.context(if (findings.isEmpty()) null else note(findings), "UserPromptSubmit")
     }
 
-    private fun note(findings: List<String>): String? {
-        if (findings.isEmpty()) return null
+    private fun note(findings: List<String>): String {
         val lines =
             findings
                 .groupBy({
@@ -132,11 +131,7 @@ class SessionHook(
 
     private fun short(message: String): String =
         QUOTE.replace(message) { match ->
-            val words =
-                match.groupValues[1]
-                    .split(Regex("""\s+"""))
-                    .filter { it.isNotEmpty() }
-                    .size
+            val words = WORD.findAll(match.groupValues[1]).count()
             if (words > MAX_QUOTED_WORDS) "a passage of $words words" else match.value
         }
 
@@ -147,6 +142,7 @@ class SessionHook(
         private val PARTS = Session.SESSION_PARTS
         private val SESSION_KINDS = setOf(SessionText.BRIEF.key, SessionText.REPORT.key)
         private val QUOTE = Regex(""""([^"]*)"""")
+        private val WORD = Regex("""\S+""")
         private const val MAX_QUOTED_WORDS = 4
     }
 }

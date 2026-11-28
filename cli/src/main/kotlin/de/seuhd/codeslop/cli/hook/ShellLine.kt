@@ -186,13 +186,8 @@ internal class ShellLine private constructor(
                 commands += current
                 all += current
                 val built = current
-                if (built.words
-                        .dropWhile(ASSIGNMENT::matches)
-                        .firstOrNull()
-                        ?.substringAfterLast('/') == "tee"
-                ) {
-                    files.tee(built.words.dropWhile(ASSIGNMENT::matches)) { build(built).stdin }
-                }
+                val named = built.words.dropWhile(ASSIGNMENT::matches)
+                if (named.firstOrNull()?.substringAfterLast('/') == "tee") files.tee(named) { build(built).stdin }
             }
             val next = Builder()
             if (operator == "|" || operator == "|&") next.pipedFrom = current.takeIf { it.words.isNotEmpty() }
@@ -214,7 +209,6 @@ internal class ShellLine private constructor(
 
     private fun heredoc(command: Builder) {
         val stripTabs = cursor.skip("-")
-        cursor.skipSpaces()
         val start = cursor.pos
         val delimiter = words.next().orEmpty()
         val literal = cursor.text.substring(start, cursor.pos).any { it == '\'' || it == '"' || it == '\\' }
@@ -261,7 +255,7 @@ internal class ShellLine private constructor(
 
     private fun output(commands: List<Builder>): String? {
         val outputs = commands.filter { it.operator != "|" && it.operator != "|&" }.map { ShellOutput.of(build(it)) }
-        return if (outputs.isEmpty() || outputs.any { it == null }) null else outputs.joinToString("")
+        return if (outputs.isEmpty() || null in outputs) null else outputs.joinToString("")
     }
 
     private fun substitution(commands: List<Builder>): String = output(commands)?.trimEnd('\n') ?: MARK
