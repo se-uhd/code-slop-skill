@@ -318,3 +318,5 @@ in the README. Every release is also a Git tag.
 - A string that holds `code-slop: allow-file` therefore exempts nothing, and the code after it on the line is scanned.
 - The advice after the errors of a scan takes its example from the first error that is no `ALLOW` error, and for an
   `ALLOW` error it shows the form of a valid exemption comment.
+- The commit-msg hook of this repository builds the jar of the current version before each check, so that an older
+  jar in `cli/build/libs` cannot check a message with older rules.

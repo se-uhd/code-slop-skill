@@ -1,12 +1,9 @@
 #!/bin/sh
 # Checks the message of a new commit with code-slop check-commit, built from this checkout. A merge is skipped, as in
 # the check of a revision range. Git runs the hook in the root of the worktree. mise install enables it with
-# `git config core.hooksPath .githooks`.
+# `git config core.hooksPath .githooks`. Gradle builds the jar of the version in gradle.properties before each check,
+# so that an older jar in cli/build/libs cannot check the message with older rules.
 git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
-jar() {
-    for candidate in cli/build/libs/code-slop-cli-*.jar; do
-        [ -f "$candidate" ] && echo "$candidate" && return
-    done
-}
-[ -n "$(jar)" ] || mise exec -- gradle -q :cli:shadowJar >&2 || exit 1
-exec java -jar "$(jar)" check-commit --message-file "$1"
+mise exec -- gradle -q :cli:shadowJar >&2 || exit 1
+version=$(sed -n 's/^version=//p' gradle.properties)
+exec java -jar "cli/build/libs/code-slop-cli-$version.jar" check-commit --message-file "$1"
