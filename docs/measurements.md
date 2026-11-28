@@ -142,9 +142,19 @@ seuhd-infra 9387f27. A false positive is a finding on text that the rule does no
 finding in a copy of another text is a copy, which a repository excludes with `[writing] exclude`. The deterministic
 rules without a column have no finding in any repository.
 
+The adversarial review of 2026-11-28 found false positives that the sample of that run missed, and the branch
+`fix-writing-review` removed them. `code-slop writing --range HEAD --max-count 200` of that branch then ran read-only
+over the main checkouts again (coffee-kitty b8fb740, campus-coffee-consumption 80944ccf, mattermost-plugins dd58a65,
+pi-mail c0ff870, and seuhd-infra 6c378d3), with the same exclusions and `**/.env*`. Every hit of a deterministic rule
+was judged, except for W3 in campus and mattermost-plugins, which have more than 40 hits each: there a random sample of
+40 per repository (seed 2026) was judged, and it holds every file kind of their hits (`.kt`, `.ts`, `.js`, and `.sh`
+in campus, `.go` and `.sh` in mattermost-plugins), so no hit of another file kind was left to judge. The table holds
+the counts of that run. The column of this repository keeps those of the first run, and its files on the branch have
+no finding.
+
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | code-slop | False positives |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| W3 sentence of more than 35 words | 11 | 286 | 218 | 35 | 12 | 0 (59 rewritten) | 0 in a sample of 30 |
+| W3 sentence of more than 35 words | 11 | 284 | 217 | 34 | 15 | 0 (59 rewritten) | 0 of 140 judged; the first run had 6 |
 | W4 avoided words in commits and messages | 0 | 0 | 0 | 0 | 0 | 29 commits | 0 |
 | W7 magic adverb | 0 | 0 | 0 | 0 | 1 commit | 0 | 0 |
 | W9 advertising | 0 | 0 | 0 | 2 copy | 0 | 0 | 0 |
@@ -155,9 +165,17 @@ rules without a column have no finding in any repository.
 | W18 inflated verb | 0 | 0 | 0 | 1 copy | 0 | 0 (1 rewritten) | 0 |
 | W19 lead-in | 0 | 0 | 0 | 1 copy | 0 | 0 | 0 |
 | W22 figurative jargon | 0 | 1 | 0 | 1 copy | 0 | 0 | 0 |
-| W23 stock phrase of ai-slop | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+| W23 stock phrase of ai-slop | 0 | 0 | 0 | 0 | 0 | 0 | 0; the first run had 2, now W47 |
 
-W1, W2, W5, W6, W8, W12, W13, W15, W16, W20, and W21 have no finding after the tuning below. The copy is
+W1, W2, W5, W6, W8, W12, W13, W15, W16, W20, and W21 have no finding after the tuning below. The first run judged
+a sample of 30 of the W3 findings and missed six blocks that are no sentence: the command list of a Go doc comment,
+indented by a tab (`mattermost-plugins/textcheck/main.go:4`), the usage texts and tables of options of
+`seuhd-infra/nas/acme/cert-install.sh:13`, `cert-renew.sh:17`, and `campus/scripts/deploy.sh:8`, the usage line of
+`pi-mail/scripts/checks/session/calendar.mjs:2`, which W3 joined with the next sentence, and the table of inputs and
+outputs of `campus/scripts/generate-frontend-dtos.sh:5`. It also counted the two W23 findings on `need only` as
+justified, although both use the main verb `need` with an object (`campus/data/build.gradle.kts:22`,
+`mattermost-plugins/README.md:70`). The second round below removed these eight, and the run of the branch differs
+from the first run in nothing else. The copy is
 `pi-extension/writing-rules.md` of pi-mail, which `/ai-slop:init` generated from the rules of ai-slop and the trope
 catalog, and which names the words that it avoids. The 29 commits of this repository use the figurative names that
 the commits of the branch `wording` replaced, and CI checks only the commits of a pull request.
@@ -176,6 +194,7 @@ The heuristic rules gave these candidates, which only the review skills judge:
 | W41 bold first words | 0 | 45 | 5 | 10 | 1 | 4 |
 | W43 false ranges | 0 | 0 | 0 | 0 | 2 | 0 |
 | W45 hyphen as a dash | 0 | 0 | 0 | 2 | 0 | 0 |
+| W47 `need only` | 0 | 1 | 1 | 0 | 0 | 0 |
 
 ### Tuning of the writing rules
 
@@ -203,6 +222,30 @@ class:
   noun. W22 leaves out `gate`, `drift`, and `lands`, which have literal senses in the consumers, and a repository adds
   them to `[vocabulary.avoid]` as this repository does.
 
+### Second round of the tuning
+
+The review of 2026-11-28 reproduced each false positive in a probe repository, and each fix has a test that failed
+before it:
+
+- W3 and W1 leave out the code of a comment: a fenced block, a line indented by a tab, as Go writes a code block, a
+  block indented by four spaces more than the text after a blank line, and a commented-out declaration with its
+  continuation lines. A row of a table, with a gap of two spaces between two words, is a paragraph of its own, and so
+  is the line after it, which turns the six blocks of the first run into rows. A `\n` of a message breaks its line, so
+  a help text that a program prints gets rows too.
+- A sentence ends after a URL, after a quotation that ends with its mark, and after `etc.` before a capital. A quote
+  opens after a space and before a character, and it closes an open quotation before a space or a mark, so a nested
+  quotation stays one and the mark of inches in `12"` opens none. An earlier form of this change ended the quotation of
+  `pi-mail/pi-extension/writing-rules.md:408` at its nested quote and gave a W1 finding, which the form on the branch
+  does not.
+- W23 keeps `need not`, and `need only` moves to the heuristic rule W47, because a list of words cannot tell the modal
+  from the main verb with an object. Its two candidates are the two findings of the first run.
+- Two judged hits of W3 are close calls, and both count as meant: `pi-mail/hammerspoon/pi_mail/thread.lua:456` runs the
+  options of a function into one sentence of 37 words, and `seuhd-infra/tests/nas-acme.bats:11` names the line after
+  `Synology Inc.`, where W3 splits a sentence of more than 50 words.
+- The other changes of the round, such as the wider ranges of W1 and W2, the trailers of a commit message, the
+  exemption comments, the HTML lines, the GitHub alerts, and the phrases across a line break or a hyphen, gave no
+  further hit in the five repositories.
+
 ### Glossary check
 
 `code-slop glossary --check` ran over the four repositories with a glossary, with the records of the scope paragraph
@@ -210,13 +253,22 @@ of campus (`CHANGELOG.md`, `doc/20*.md`, and `doc/adr/*`) left out:
 
 | Repository | Violations | Uses in one sense | Identifiers | Head nouns | Without an entry | Definitions |
 | --- | --- | --- | --- | --- | --- | --- |
-| coffee-kitty | 0 | 343 | 127 | 75 | 100 | 1 |
-| campus-coffee-consumption | 1 | 971 | 469 | 275 | 100 | 10 |
-| mattermost-plugins | 1 | 359 | 105 | 748 | 100 | 3 |
-| pi-mail | 0 | 182 | 9 | 245 | 100 | 2 |
+| coffee-kitty | 0 | 325 | 127 | 62 | 100 | 1 |
+| campus-coffee-consumption | 1 | 949 | 469 | 271 | 100 | 7 |
+| mattermost-plugins | 1 | 345 | 123 | 738 | 100 | 2 |
+| pi-mail | 0 | 174 | 9 | 242 | 100 | 0 |
 
-The violation of campus is `stream membership` in a test comment, which its glossary retires in every sense, and the one
-of mattermost-plugins is `approval`, a term of the glossary that its table of vocabulary to avoid also lists. The first
+The table holds the run of 2026-11-28 on the same commits as the writing rules above. It reads the prose of a file as
+the writing rules do, without quotations, blockquotes, and the lines of an exemption comment of MD9 or CM13, so fewer
+uses count than in the first run. It judges a definition as `scan_glossary.py` of ai-slop does, so the six own-term and
+mutual candidates of the first run that it no longer gives all name a term inside a longer term of the same glossary,
+such as `bean` in `bean catalog` of campus and `device` in `device token` of mattermost-plugins.
+
+The violation of campus is `stream membership` in a test comment (`LoggedEntityTypeTest.kt:7`), which the row
+`| membership | all users | Retired. |` of its glossary avoids in every sense. The row means the set of all users, so
+the defect is in its scope, and with the scope `For the set of all users.` the use becomes a candidate that a review
+judges. The violation of mattermost-plugins is `approval`, a term of the glossary that its table of vocabulary to avoid
+also lists. The first
 run had three more in campus: `event store` matched the verb in `an event stores`. A word of the glossary now matches as
 a whole word, as every avoided word does. `system` of campus, which the glossary avoids only in lowercase, no longer
 counts as the term `SYSTEM`. The candidates are many, so the check lists the five most used phrases per term and the
