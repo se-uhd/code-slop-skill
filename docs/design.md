@@ -175,7 +175,9 @@ Git ignores, and it replaces a file through a temporary file and an atomic move,
 The coverage minimums and the thresholds of PIT are those of Coffee Kitty and campus (ADR 011), and the limit of CPD is
 measured on the code of `main` (ADR 007). After a merge, they are measured again and the new values go into ADR 011, and
 no threshold is lowered. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
-`gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out.
+`gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out. Each night, a job runs
+PIT over all of its classes and keeps the report. The build of a change runs PIT only over the classes that the change
+since that report can affect, which `mutation --tool pit --targets` chooses (`scripts/pit-job.sh`).
 
 ## Interface of the checks
 

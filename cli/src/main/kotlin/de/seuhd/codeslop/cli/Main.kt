@@ -23,6 +23,7 @@ import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapters
 import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.mutation.Summary
+import de.seuhd.codeslop.cli.mutation.pit.TargetsCommand
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
@@ -141,6 +142,7 @@ class Cli(
               hook [--root <dir>]                                      dispatch a hook event from stdin
               vendor [--check | --force]                               copy the skills and launchers into a repository
               mutation --tool <tool> <report>                          summarize the report of a mutation tool
+                [--targets --since <rev> [--project <dir>] [--include | --exclude | --ignore <glob>,...]]
               catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
               writing [--kinds <kinds>] [--range <range>] [<file>...] report the writing rules of a repository
                 [--max-count <n>] [--candidates] [--as <kind>]
@@ -353,12 +355,18 @@ private object Commands {
         terminal: Terminal,
         args: List<String>
     ): Int {
-        val options = Options.parse(args, valued = setOf("--tool"))
+        val options = Options.parse(args, valued = setOf("--tool") + TargetsCommand.OPTIONS)
         val tools = MutationAdapters.all.joinToString(", ") { it.tool }
         val adapter =
             options.value("--tool")?.let { MutationAdapters.byTool(it) }
                 ?: throw UsageException("--tool is one of $tools")
         val report = options.positional.singleOrNull() ?: throw UsageException("name one report")
+        if (options.flag(
+                "--targets"
+            )
+        ) {
+            return TargetsCommand.run(terminal, adapter, options, terminal.workingDir.resolve(report))
+        }
         terminal.out.print(Summary.of(parse(adapter, terminal.workingDir.resolve(report))).format())
         return CheckResult.EXIT_CLEAN
     }
