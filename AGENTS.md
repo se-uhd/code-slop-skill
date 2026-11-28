@@ -43,8 +43,9 @@ The general rules stay apart from their implementations (ADR 004):
 ## Conventions
 
 - Commit messages follow Conventional Commits. The subject has the form `type(scope): description` with at most 72
-  characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters follow. The trailers, such as
-  `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
+  characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters follow. Before the bullets, one
+  sentence of at most 25 words on at most 2 lines may summarize the change, followed by a blank line. The trailers,
+  such as `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
 - The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
 - Markdown lines have at most 120 characters, outside tables and code blocks.
 - KDoc only on public declarations, also in tests, with at most 6 lines on a type and 3 on another declaration and one

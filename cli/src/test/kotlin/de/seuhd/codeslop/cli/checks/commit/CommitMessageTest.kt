@@ -186,11 +186,27 @@ class CommitMessageTest {
                 Arguments.of("body line of 72 characters", "docs: fix\n\n- ${"x".repeat(70)}\n"),
                 Arguments.of("no final newline", "docs: fix a typo\n\n- Correct the name of the task."),
                 Arguments.of("umlauts count as one character", "docs: ${"ä".repeat(66)}\n\n- a\n"),
-                Arguments.of("release", "chore(release): 4.2.0\n\n- Release the changes under 4.2.0.\n")
+                Arguments.of("release", "chore(release): 4.2.0\n\n- Release the changes under 4.2.0.\n"),
+                Arguments.of("summary", "docs: fix a typo\n\nThe README named the wrong task.\n\n- a\n"),
+                Arguments.of(
+                    "summary of two lines and trailers",
+                    "docs: fix a typo\n\nThe README named the wrong task of the build,\nwhich the check runs.\n\n" +
+                        "- a\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+                ),
+                Arguments.of(
+                    "abbreviation and version number in the summary",
+                    "build: pin the jar\n\nThe hooks run version 1.6.0 of the jar, e.g. in the commit-msg hook.\n\n" +
+                        "- a\n"
+                ),
+                Arguments.of("summary of 25 words", "docs: fix a typo\n\n${words(25)}.\n\n- a\n"),
+                Arguments.of(
+                    "code span of three words counts as one",
+                    "docs: fix a typo\n\n${words(24)} `gradle check --offline`.\n\n- a\n"
+                )
             )
 
         @JvmStatic
-        fun invalidMessages(): List<Arguments> = subjects() + bodies()
+        fun invalidMessages(): List<Arguments> = subjects() + bodies() + summaries()
 
         private fun subjects(): List<Arguments> =
             listOf(
@@ -214,11 +230,6 @@ class CommitMessageTest {
 
         private fun bodies(): List<Arguments> =
             listOf(
-                Arguments.of(
-                    "paragraph body",
-                    "docs: fix a typo\n\nThe README named the wrong task.\n",
-                    listOf(neither(3, "The README named the wrong task."), NO_BULLET)
-                ),
                 Arguments.of(
                     "six bullets",
                     "chore: tidy\n\n- a\n- b\n- c\n- d\n- e\n- f\n",
@@ -244,11 +255,65 @@ class CommitMessageTest {
                 Arguments.of(
                     "trailers without a blank line before them",
                     "chore: tidy\n\nCo-Authored-By: Claude\n",
-                    listOf(neither(3, "Co-Authored-By: Claude"), NO_BULLET)
+                    listOf("the summary does not end with a period", NO_BULLET_AFTER_SUMMARY)
+                ),
+                Arguments.of("second blank line before the bullets", "chore: tidy\n\n\n- a\n", listOf(neither(3, "")))
+            )
+
+        private fun summaries(): List<Arguments> =
+            listOf(
+                Arguments.of(
+                    "summary of two sentences",
+                    "docs: fix a typo\n\nThe README named the wrong task. It is fixed.\n\n- a\n",
+                    listOf("the summary has 2 sentences, more than 1")
+                ),
+                Arguments.of(
+                    "summary of 26 words",
+                    "docs: fix a typo\n\n${words(26)}.\n\n- a\n",
+                    listOf("the summary has 26 words, more than 25")
+                ),
+                Arguments.of(
+                    "summary of three lines",
+                    "docs: fix a typo\n\nThe README\nnamed the\nwrong task.\n\n- a\n",
+                    listOf("the summary has 3 lines, more than 2")
+                ),
+                Arguments.of(
+                    "summary without bullets",
+                    "docs: fix a typo\n\nThe README named the wrong task.\n",
+                    listOf(NO_BULLET_AFTER_SUMMARY)
+                ),
+                Arguments.of(
+                    "summary and trailers without bullets",
+                    "docs: fix a typo\n\nThe README named the wrong task.\n\nCo-Authored-By: Claude\n",
+                    listOf(NO_BULLET_AFTER_SUMMARY)
+                ),
+                Arguments.of(
+                    "summary without the blank line",
+                    "docs: fix a typo\n\nThe README named the wrong task.\n- a\nb\n",
+                    listOf(NO_BLANK_AFTER_SUMMARY, neither(5, "b"))
+                ),
+                Arguments.of(
+                    "summary without a period",
+                    "docs: fix a typo\n\nThe README named the wrong task\n\n- a\n",
+                    listOf("the summary does not end with a period")
+                ),
+                Arguments.of(
+                    "summary line of 73 characters",
+                    "docs: fix a typo\n\nThe README named\n${"x".repeat(72)}.\n\n- a\n",
+                    listOf("line 4 has 73 characters, more than 72")
+                ),
+                Arguments.of(
+                    "blank line between the bullets after a summary",
+                    "chore: tidy\n\nThe build was slow.\n\n- a\n\n- b\n",
+                    listOf(neither(6, ""))
                 )
             )
 
+        private fun words(count: Int) = (1..count).chunked(13).joinToString("\n") { it.joinToString(" ") { "w$it" } }
+
         private const val NO_BODY = "a blank line and at least one bullet must follow the subject"
         private const val NO_BULLET = "the body has no bullet"
+        private const val NO_BULLET_AFTER_SUMMARY = "a blank line and at least one bullet must follow the summary"
+        private const val NO_BLANK_AFTER_SUMMARY = "a blank line must separate the summary from the bullets"
     }
 }

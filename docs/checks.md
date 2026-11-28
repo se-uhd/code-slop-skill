@@ -15,6 +15,7 @@ rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.
 | `scope-required` | `false` | whether a subject needs a scope |
 | `max-subject`, `max-line` | 72, 72 | the characters of the subject and of a line of the body |
 | `max-bullets`, `max-bullet-lines` | 5, 2 | the bullets of the body and the lines of a bullet |
+| `max-summary-words`, `max-summary-lines` | 25, 2 | the words and the lines of the summary before the bullets |
 | `count` | code points | `utf16` counts UTF-16 code units |
 | `skip-authors` | `*[bot]@users.noreply.github.com` | globs over the author email of the commits that a range leaves out |
 | `check-merges` | `false` | whether a message file is checked while Git records a merge |
@@ -25,6 +26,11 @@ rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.
 | `comment-lines` | `message-file` | `always` drops `#` lines from a stored message as well |
 | `scissors` | `true` | whether a message file ends at the scissors line |
 | `trim-trailing-whitespace` | `true` | whether a line loses its trailing whitespace before the checks |
+
+The body may open with a summary, one sentence that ends with a period, and a blank line separates it from the bullets,
+which the body still needs (CO10). A first paragraph counts as the summary when its first line starts with no space,
+`-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code span
+or a quotation counts as one word, as in the writing rules.
 
 A message file loses its comment lines, the diff below the scissors line, and its trailing whitespace before the check,
 as Git does. A range keeps every line of a stored message. The keys `comment-lines`, `scissors`, and

@@ -91,6 +91,23 @@ class CommitCheckTest {
     }
 
     @Test
+    fun `the configuration sets the most words and lines of the summary`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        val message = "docs: fix a typo\n\nThe README named\nthe wrong task.\n\n- a\n"
+        val file = Files.writeString(dir.resolve("message"), message)
+        val toml = "[commit]\nmax-summary-words = 4\nmax-summary-lines = 1\n"
+
+        val defaults = check(repository, CheckTarget.MessageFile(file))
+        val configured = check(repository, CheckTarget.MessageFile(file), toml)
+
+        assertThat(defaults.violations).isEmpty()
+        assertThat(configured.violations.map { it.message }).containsExactly(
+            "the summary has 2 lines, more than 1",
+            "the summary has 6 words, more than 4"
+        )
+    }
+
+    @Test
     fun `a message file is not checked while Git records a merge, unless the configuration asks for it`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.commit("test@example.org", "docs: fix a typo\n\n- a")
