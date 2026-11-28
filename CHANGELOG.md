@@ -240,3 +240,7 @@ in the README. Every release is also a Git tag.
 - T1b of Go skips a field of a value that the test builds as a composite literal or a zero value and passes to a
   call, such as `cfg.readTimeout = time.Second` before `newServer(cfg)`, which injects the configuration through the
   interface of the code.
+- An exemption comment on a line of its own ends its statement at the bracket that pairs with the first bracket of the
+  statement, or at its own line, so a string with a parenthesis, such as `Regex("""d="([^"]+)"""")`, no longer stretches
+  it to the end of the file. In the scanner, a comment above a class or a `describe` block covers only its head, and an
+  exemption of a rule that the scan checks in the file but that covers no finding is an `ALLOW` error.

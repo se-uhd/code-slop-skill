@@ -274,11 +274,15 @@ lines, since nobody can fix a finding there. Outside a Git working tree, or with
 disk without the generated ones and says so, and a root that does not exist is a failure. A rule gives one finding per
 line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
-- A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
-  statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
-  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The exemption comment starts the text
-  of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with comment
-  rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for `check-comments`.
+- A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next statement
+  and the block that the statement opens. The statement ends at the bracket that pairs with its first bracket, or at its
+  own line. Above a class or a `describe` block, the comment covers only the head, since the tests inside need
+  exemptions of their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
+  and an unknown ID and an exemption of a rule that the scan checks in the file but that covers no finding are errors of
+  their own (`ALLOW`). `check-comments` keeps the exemption of a class for its body. The exemption comment starts the
+  text of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with
+  comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for
+  `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
   full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,

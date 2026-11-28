@@ -128,13 +128,15 @@ class Scanner(
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
     private fun scanFile(file: SourceFile): List<ScanFinding> {
-        val allowances = Allowances(file, exemptionComment)
+        val allowances = Allowances(file, exemptionComment, classBodies = false)
         val invalid = allowances.invalid.map { ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
         val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
-        val findings =
+        val active =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
+        val findings =
+            active
                 .flatMap { detector ->
                     // ADR-005 a rule that the detectors of two profiles find on a line counts once there
                     detector
@@ -144,7 +146,11 @@ class Scanner(
                                 detector
                         }.map { ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message) }
                 }.filter { !allowances.covers(it.rule, it.line) }
-        return (invalid + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+        val unused =
+            allowances.unused(active.map { it.rule }.toSet()).map {
+                ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message)
+            }
+        return (invalid + unused + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(

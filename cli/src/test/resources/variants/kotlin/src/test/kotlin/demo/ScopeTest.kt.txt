@@ -1,0 +1,27 @@
+package demo
+
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+
+// code-slop: allow N5,I5 one exemption above the class // variant R1m2 ALLOW
+class ScopeTest {
+    @Disabled // variant R1m2a N5
+    @Test
+    fun first() {}
+
+    @Test
+    fun second() {
+        Thread.sleep(100) // variant R1m2b I5
+    }
+}
+
+class StaleTest {
+    // code-slop: allow N5 an old reason that no longer applies // variant R1m2c ALLOW
+    @Test
+    fun one() {}
+
+    // code-slop: allow N5 the test waits for issue 42 of the cart
+    @Disabled
+    @Test
+    fun two() {}
+}
