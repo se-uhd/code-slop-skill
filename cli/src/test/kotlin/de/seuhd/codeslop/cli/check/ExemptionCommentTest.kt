@@ -59,6 +59,31 @@ class ExemptionCommentTest {
     }
 
     @Test
+    fun `a directive keeps the text before it, which a misplaced one names only where the repository sets a form`() {
+        val misplaced = bare.parse("ADR-024 code-slop: allow N5 the record states the reason")
+        val follows = pointer.parse("ADR-024 code-slop: follows src/a.ts#apply sha256:0a1b")
+
+        assertThat(misplaced?.prefix).isEqualTo("ADR-024 ")
+        assertThat((misplaced as ExemptionComment.Invalid).message).doesNotContain("[exemptions]")
+        assertThat(follows?.prefix).isEqualTo("ADR-024 ")
+    }
+
+    @Test
+    fun `the long brackets of a Lua comment are markers, and a shell comment has only the hash`() {
+        val lua =
+            bare.find(
+                "--[==[ code-slop: allow N5 the record states the reason ]==]",
+                Languages.byId("lua")!!.syntax
+            )
+        val shell = bare.find("## code-slop: allow N5 the record states the reason", Syntax.Shell)
+        val slashes = bare.find("// code-slop: allow N5 the record states the reason", Syntax.Shell)
+
+        assertThat(lua.map { it.value }).singleElement().isInstanceOf(ExemptionComment.Allow::class.java)
+        assertThat(shell.map { it.value }).singleElement().isInstanceOf(ExemptionComment.Allow::class.java)
+        assertThat(slashes.map { it.value }).singleElement().isInstanceOf(ExemptionComment.Invalid::class.java)
+    }
+
+    @Test
     fun `the markers of a comment are those of its language, also one that no bundled language uses`() {
         val percent = Syntax.CLike(listOf("%"), null, nestedBlockComments = false, strings = listOf(StringForm("\"")))
 

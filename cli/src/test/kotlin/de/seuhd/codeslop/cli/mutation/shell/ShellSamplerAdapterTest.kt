@@ -27,6 +27,30 @@ class ShellSamplerAdapterTest {
     }
 
     @Test
+    fun `reads no killing tests from a row of five fields, whose last field is the mutated line`() {
+        val mutant = parse("lib/a.sh\t3\tnz\tsurvived\t[[ -z \$x ]]").mutants.single()
+
+        assertThat(mutant.killingTests).isEmpty()
+    }
+
+    @Test
+    fun `says that it cannot tell the tests apart when a killing test without a file has a name of two files`() {
+        Files.writeString(work.resolve("tests.tsv"), "t/a.bats\tthe a test\nt/b.bats\tthe a test\n")
+
+        val ambiguous = parse("lib/a.sh\t3\tnz\tkilled\tx\tthe a test")
+        val named = parse("lib/a.sh\t3\tnz\tkilled\tx\tt/a.bats: the a test")
+
+        assertThat(ambiguous.unknownKillingTests).isNotNull()
+        assertThat(named.unknownKillingTests).isNull()
+        assertThat(named.mutants.single().killingTests).containsExactly("t/a.bats: the a test")
+    }
+
+    @Test
+    fun `is named after its directory, the name that no general rule may use`() {
+        assertThat(ShellSamplerAdapter().names).containsExactly("shell-sampler")
+    }
+
+    @Test
     fun `reads line 0 for a line that is no number and an unknown status as invalid`() {
         val mutant = parse("lib/a.sh\tx\tnz\terror\t[[ -z \$x ]]\t").mutants.single()
 

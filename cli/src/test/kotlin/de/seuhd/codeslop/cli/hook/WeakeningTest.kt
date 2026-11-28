@@ -62,6 +62,27 @@ class WeakeningTest {
     }
 
     @Test
+    fun `counts by the profiles of either version, and an unchanged skip and a file of no tool pass`() {
+        val dropped = "tests/a.spec.ts"
+        val added = "tests/b.spec.ts"
+        val skipped = "tests/c.spec.ts"
+        val import = "import { expect, test } from '@playwright/test'\n"
+        repository.write(dropped, "${import}test('a', async () => {\n  expect(1).toBe(1)\n})\n")
+        repository.write(added, "test('b', async () => {})\n")
+        repository.write(skipped, "${import}test.skip('c', async () => {})\n")
+        repository.write("docs/notes.md", "coverage = 90\n")
+        repository.commit()
+
+        repository.write(dropped, "test('a', async () => {})\n")
+        repository.write(added, "${import}test.fixme('b', async () => {})\n")
+        repository.write(skipped, "${import}test.skip('c', async () => {})\n// the same skip\n")
+        repository.write("docs/notes.md", "coverage = 80\n")
+        val violations = weakened(dropped, added, skipped, "docs/notes.md")
+
+        assertThat(violations).containsExactly(dropped, added)
+    }
+
+    @Test
     fun `a lower threshold of a build file fails, and a higher one and an unchanged one pass`() {
         repository.write("gradle.properties", "coverageLines=0.90\nmutationThreshold=90\ntestStrengthThreshold=90\n")
         repository.commit()

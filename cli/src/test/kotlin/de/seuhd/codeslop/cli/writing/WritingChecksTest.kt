@@ -281,6 +281,29 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `the report orders its findings by file and line and skips directives and the messages of tests`() {
+        val repository = GitRepository.init(dir.resolve("ordered"))
+        repository.write(
+            "src/Main.kt",
+            "// Utilizes the cache\n// noinspection Utilizes the cache\nfun main() = println(\"Quietly started\")\n"
+        )
+        repository.write("a/B.kt", "val b = 1\n// Utilizes the cache\n")
+        repository.write("src/test/kotlin/MainTest.kt", "fun t() = println(\"Quietly started\")\n")
+
+        val findings =
+            WritingReport(repository.root, Config.EMPTY).findings(
+                setOf(TextKind.COMMENT, TextKind.MESSAGE),
+                emptyList(),
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(findings.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("a/B.kt:2 W18", "src/Main.kt:1 W18", "src/Main.kt:3 W7")
+    }
+
+    @Test
     fun `the checks leave out the generated files of a language adapter, as the report does`() {
         val repository = GitRepository.init(dir.resolve("generated"))
         repository.write("src/app.ts", "// The build \u2014 a copy.\nexport const a = 1\n")

@@ -22,6 +22,14 @@ class PitAdapterTest {
         return PitAdapter().parse(report).mutants
     }
 
+    @Test
+    fun `names PIT and pitest, and adds the modes that choose the classes of a change`() {
+        val adapter = PitAdapter()
+
+        assertThat(adapter.names).contains("PIT", "pitest")
+        assertThat(adapter.modes.map { it.flag }).containsExactly("--targets", "--list-unmutated")
+    }
+
     @ParameterizedTest
     @CsvSource(
         "KILLED, KILLED",

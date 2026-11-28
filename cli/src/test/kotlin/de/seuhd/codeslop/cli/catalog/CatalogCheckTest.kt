@@ -101,6 +101,27 @@ class CatalogCheckTest {
     }
 
     @Test
+    fun `covers a profile for every file by the others of its language, and every profile by a detector of all`() {
+        write("rules/tests.toml", rule("N5") + rule("I5"))
+        write("profiles/kotlin/jvm/profile.toml", "")
+        write("profiles/kotlin/junit5/profile.toml", "markers = ['org.junit']\n" + entry("N5") + entry("I5"))
+        write("profiles/kotlin/assertj/profile.toml", "markers = ['org.assertj']\n" + entry("N5"))
+        val detectors = arrayOf(Fake("N5", "kotlin/junit5"), Fake("N5", "kotlin/assertj"), Fake("I5", "kotlin/junit5"))
+
+        val gaps = violations(*detectors).filter { "not applicable" in it }
+        val all = violations(*detectors, Fake("I5", Detector.ANY)).filter { "not applicable" in it }
+
+        assertThat(gaps.map { it.substringBefore(':') })
+            .containsExactly("profiles/kotlin/assertj/profile.toml", "profiles/kotlin/jvm/profile.toml")
+        assertThat(all).isEmpty()
+    }
+
+    @Test
+    fun `names the framework of a profile by the last part of its ID`() {
+        assertThat(Profile.bundled.single { it.id == "kotlin/junit5" }.framework).isEqualTo("junit5")
+    }
+
+    @Test
     fun `counts a profile as covering a rule that a change is compared by only with its assertions or skips`() {
         write("rules/tests.toml", rule("A2", extra = "checked-by = [\"diff\"]\n"))
         write("profiles/shell/bats/profile.toml", "[diff]\nskips = ['^\\s*skip\\b']\n")

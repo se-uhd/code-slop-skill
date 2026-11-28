@@ -125,14 +125,15 @@ class CommentCheckTest {
     fun `a script without an extension has the language whose adapter names the interpreter of its shebang`() {
         val lua = "#!/usr/bin/env lua5.4\nlocal a = 1\n-- A plain comment.\nprint(a)\n"
         val python = "#!/usr/bin/env -S python3 -u\na = 1\n# A plain comment.\nprint(a)\n"
+        val notify = "#!/usr/bin/osascript\nset a to 1\n-- A plain comment.\ndisplay dialog a\n"
         val ruby = "#!/usr/bin/env ruby\n# A comment.\n"
         val violations =
             check(
-                mapOf("bin/release" to lua, "bin/report" to python, "bin/other" to ruby),
-                "[comments]\nlanguages = [\"lua\", \"python\"]\n"
+                mapOf("bin/release" to lua, "bin/report" to python, "bin/notify" to notify, "bin/other" to ruby),
+                "[comments]\nlanguages = [\"lua\", \"python\", \"applescript\"]\n"
             )
 
-        assertThat(violations).containsExactly("bin/release:3 CM1", "bin/report:3 CM1")
+        assertThat(violations).containsExactly("bin/notify:3 CM1", "bin/release:3 CM1", "bin/report:3 CM1")
     }
 
     @Test
