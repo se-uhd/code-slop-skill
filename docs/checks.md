@@ -35,7 +35,7 @@ differences over 683 messages and 120 commits.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, there is nothing to check |
+| `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, only MD9 and the writing rules apply |
 | `max-lines-advice` | move text verbatim | the advice after the message of a file with too many lines |
 | `files` | `git` | `tree` reads every Markdown file of the working tree, also an ignored one, outside `tree-exclude` |
 | `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |

@@ -335,6 +335,36 @@ class MarkdownCheckTest {
         assertThat(named.failures).containsExactly("The limits file docs/limits.yml does not exist.")
     }
 
+    @Test
+    fun `without a limits file, the check applies the avoided words and the writing rules to the requested files`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("docs/b.md", "# Notes\n\nThe tool works \u2014 and it seamlessly flushes the gate.\n")
+        repository.write("docs/c.md", "# Notes\n\nThe gate.\n")
+        val toml = "[vocabulary.avoid]\ngate = \"the check\"\n[writing]\nkinds = [\"doc\"]\n"
+
+        val all = check(repository, toml)
+        val one = check(repository, toml, listOf("docs/b.md"))
+        val index =
+            MarkdownCheck().check(
+                CheckRequest(
+                    repository.root,
+                    Config(Toml.parse(toml)),
+                    CheckTarget.Files(emptyList()),
+                    only = "rule-index"
+                )
+            )
+        val other =
+            MarkdownCheck().check(
+                CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()), only = "x")
+            )
+
+        assertThat(all.violations.map { "${it.path}:${it.line}" })
+            .containsExactlyInAnyOrder("docs/b.md:3", "docs/b.md:3", "docs/b.md:3", "docs/c.md:3")
+        assertThat(one.violations.map { it.path }.distinct()).containsExactly("docs/b.md")
+        assertThat(index.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(other.failures).hasSize(1)
+    }
+
     @ParameterizedTest
     @MethodSource("brokenRules")
     fun `a rule file without front matter, a description, or paths is a failure of the check`(

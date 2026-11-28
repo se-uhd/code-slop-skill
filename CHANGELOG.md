@@ -120,6 +120,7 @@ in the README. Every release is also a Git tag.
   takes an object, as in `need only Docker`.
 - `check-messages` honors exemption comments, and in `check-comments` an exemption comment covers the comment or the
   declaration below it, never the comments in the body of that declaration.
+- `check-markdown` applies MD9 and the writing rules also without a limits file.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

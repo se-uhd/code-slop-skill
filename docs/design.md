@@ -245,8 +245,9 @@ to use instead, and `check/AvoidedWords.kt` is the one matcher of it. A word or 
 case, and the words of a phrase match across any space. `find` returns the uses of a line in their order and leaves
 out a word inside a longer phrase that the line also uses. Code spans, link targets, and URLs are not prose.
 
-- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9).
-  `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments.
+- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9),
+  also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML
+  comments.
 - `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
   with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an exemption comment covers its own
   line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
