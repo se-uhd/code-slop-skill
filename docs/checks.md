@@ -127,9 +127,11 @@ exemption comment that exempts nothing, such as one without a reason.
 
 A row of the glossary joins the avoided words only when its scope matches `glossary-scope` and names no spelling of
 capitals, because a row of another scope avoids a word in one sense, which only a review judges. A word that is also a
-term of the glossary never joins. The table of vocabulary to avoid in the glossary quotes its words, so it takes the
-exemption comment `<!-- code-slop: allow MD9 <reason> -->` on the line above it. W4 of `rules/writing.toml` applies the
-same words to commit messages, messages, and the texts of a session when `[writing] kinds` names these kinds.
+term of the glossary never joins. The glossary defines the words of its table of vocabulary to avoid, so MD9 leaves
+these words to it in its own text, such as a note that names an old term. A word of `[vocabulary.avoid]` that the table
+does not list still needs the exemption comment `<!-- code-slop: allow MD9 <reason> -->` on the line above the table.
+W4 of `rules/writing.toml` applies the same words to commit messages, messages, and the texts of a session when
+`[writing] kinds` names these kinds.
 
 ## `[writing]`
 

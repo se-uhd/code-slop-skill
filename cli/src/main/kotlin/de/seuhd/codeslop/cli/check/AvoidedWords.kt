@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.glossary.Glossary
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
@@ -94,6 +95,27 @@ class AvoidedWords(
                     .filter { (word, _) -> word.lowercase() !in glossary.terms }
                     .toMap()
             return AvoidedWords(words + own.avoided)
+        }
+
+        /**
+         * The path of the glossary of `[vocabulary] glossary` below [root], with the words of its table of vocabulary
+         * to avoid in lowercase, which the glossary defines and so names in its own text.
+         */
+        fun glossaryWords(
+            config: Config,
+            root: Path?
+        ): Pair<String, Set<String>>? {
+            val path = config.string("vocabulary.glossary") ?: return null
+            val file = root?.let { RepositoryPaths.resolve(it, path, GLOSSARY_KEY) }?.takeIf { it.isRegularFile() }
+            val words =
+                file?.let {
+                    Glossary(path, it.readText())
+                        .avoided
+                        .flatMap { row ->
+                            row.words
+                        }.map(String::lowercase)
+                }
+            return words?.let { Path.of(path).normalize().invariantSeparatorsPathString to it.toSet() }
         }
 
         /** The scope of a glossary row that avoids its words in every sense: the retired vocabulary of ai-slop. */

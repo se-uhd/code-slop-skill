@@ -1,7 +1,11 @@
 package de.seuhd.codeslop.cli.glossary
 
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.MarkdownCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.writing.LayerRules
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -140,5 +144,45 @@ class GlossaryEdgesTest {
         assertThat(
             Definitions.statement("one, i.e. two. `Three` More")
         ).isEqualTo("one, i.e. two. More" to "one, i.e. two.")
+    }
+
+    @Test
+    fun `the glossary check skips quotations and exempted lines, and MD9 leaves the glossary its own words`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write(
+            "GLOSSARY.md",
+            "# G\n\nThis glossary covers the docs.\n\n## A\n\n" +
+                "| Term | Definition | Code | Source |\n|---|---|---|---|\n" +
+                "| check | rule that the build runs. Note: Older documents call a check a gate. | | |\n\n" +
+                "## Vocabulary to avoid\n\n| Avoid | Use instead | Scope and reason |\n|---|---|---|\n" +
+                "| gate | check | Retired. |\n"
+        )
+        repository.write(
+            "docs/notes.md",
+            "# Notes\n\nThe user wrote \"the gate is closed\".\n\n> The gate of the old tool failed.\n\n" +
+                "<!-- code-slop: allow MD9 the table quotes the words of the old tool -->\n" +
+                "| Old | New |\n| --- | --- |\n" +
+                "| gate | check |\n\nThe gate fails.\n"
+        )
+        repository.write(
+            "src/A.kt",
+            "// code-slop: allow CM13 the comment names the old tool\n// The gate of the tool.\nfun a() = 1\n"
+        )
+        val config =
+            Config(Toml.parse("[vocabulary]\nglossary = \"GLOSSARY.md\"\n[comments]\nlanguages = [\"kotlin\"]\n"))
+
+        val glossary =
+            GlossaryCommand(
+                repository.root,
+                config
+            ).run(check = true, glossaryPath = null, exclude = emptyList(), minUses = 2)
+        val markdown = MarkdownCheck().check(CheckRequest(repository.root, config, CheckTarget.Files(emptyList())))
+
+        assertThat(glossary.violations.map { "${it.path}:${it.line}" }).containsExactly("docs/notes.md:12")
+        assertThat(
+            markdown.violations.map {
+                "${it.path}:${it.line}"
+            }
+        ).containsExactly("docs/notes.md:3", "docs/notes.md:5", "docs/notes.md:12")
     }
 }

@@ -3,8 +3,10 @@ package de.seuhd.codeslop.cli.glossary
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.ExemptionComment
+import de.seuhd.codeslop.cli.checks.comments.CommentExemptions
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownExemptions
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
@@ -16,8 +18,9 @@ import de.seuhd.codeslop.cli.writing.TextKind
 
 /**
  * The text of a repository that its glossary covers, read through the language adapters and their lexers. It holds
- * the comments, the Markdown files, and the string literals with prose of the source files outside the tests. It also
- * holds the identifiers, each split into its words.
+ * the prose of the comments, the Markdown files, and the string literals with prose of the source files outside the
+ * tests. Quotations and the lines that an exemption comment of MD9 or CM13 covers stay out. It also holds the
+ * identifiers, each split into its words.
  */
 class Terms(
     private val config: Config
@@ -41,13 +44,23 @@ class Terms(
     val lines = mutableListOf<Line>()
     val identifiers = mutableListOf<Identifier>()
 
+    private val exemptions =
+        ExemptionComment.from(
+            config,
+            Catalog.bundled.rules
+                .map { it.id }
+                .toSet()
+        )
+
     /** Reads the file at [path] with [text]. */
     fun add(
         path: String,
         text: String
     ) {
         if (path.lowercase().endsWith(".md")) {
-            Sources.markdown(path, MarkdownLines.split(text)).forEach(::add)
+            val lines = MarkdownLines.split(text)
+            val exempt = MarkdownExemptions(lines, exemptions)
+            Sources.markdown(path, lines).forEach { add(it) { line -> exempt.covers(MD9, line - 1) } }
             return
         }
         val language = Languages.of(path) ?: return
@@ -58,14 +71,9 @@ class Terms(
                 ?.config
                 ?.let(CommentSyntax::from)
                 ?: CommentSyntax.NONE
-        val exemptions =
-            ExemptionComment.from(
-                config,
-                Catalog.bundled.rules
-                    .map { it.id }
-                    .toSet()
-            )
-        Sources.comments(path, CommentExtractor(syntax, exemptions).groups(file)).forEach(::add)
+        val groups = CommentExtractor(syntax, exemptions).groups(file)
+        val exempt = CommentExemptions(file, groups, exemptions)
+        Sources.comments(path, groups).forEach { add(it) { line -> exempt.covers(CM13, line) } }
         val test = language.testPatterns.any { it.containsMatchIn(path) }
         if (!test) {
             file.tokens.indices
@@ -79,14 +87,19 @@ class Terms(
         }
     }
 
-    private fun add(passage: Passage) {
-        passage.lines.forEachIndexed { index, line ->
-            lines +=
-                Line(passage.path, passage.line + index, line, passage.kind)
+    private fun add(
+        passage: Passage,
+        exempt: (Int) -> Boolean
+    ) {
+        if (passage.role == Passage.Role.QUOTE) return
+        passage.prose.forEachIndexed { index, line ->
+            if (!exempt(passage.line + index)) lines += Line(passage.path, passage.line + index, line, passage.kind)
         }
     }
 
     companion object {
+        private const val MD9 = "MD9"
+        private const val CM13 = "CM13"
         private val WORDS = Regex("""[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+""")
 
         /** The words of an identifier in lowercase, as in `ExemptionComment` or `exemption_comment`. */

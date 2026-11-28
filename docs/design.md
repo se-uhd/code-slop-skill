@@ -249,7 +249,8 @@ link targets, and URLs are not prose.
 
 - `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9),
   fenced or indented, also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments
-  of a file from HTML comments outside the code blocks.
+  of a file from HTML comments outside the code blocks. The glossary of `[vocabulary] glossary` defines the words of
+  its table of vocabulary to avoid, so MD9 leaves these words to it in its own text.
 - `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
   with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an exemption comment covers its own
   line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right

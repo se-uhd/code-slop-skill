@@ -14,7 +14,8 @@ import java.nio.file.Path
 /**
  * The wording of the Markdown files of `check-markdown`. MD9 refuses the words of `AvoidedWords.forRepository` outside
  * the front matter and the code blocks. The writing rules of `[writing] kinds` apply too, each outside the lines of
- * `<!-- code-slop: allow <ID> <reason> -->`.
+ * `<!-- code-slop: allow <ID> <reason> -->`. The glossary of `[vocabulary] glossary` defines the words of its table of
+ * vocabulary to avoid, so MD9 leaves them to it in its own text.
  */
 class MarkdownWording(
     private val config: Config,
@@ -33,20 +34,23 @@ class MarkdownWording(
                     .toSet()
             )
         val exemptions = files.mapValues { (_, lines) -> MarkdownExemptions(lines, exemptionComment) }
-        return vocabulary(files, exemptions, words) + prose(files, exemptions, writing)
+        val glossary = AvoidedWords.glossaryWords(config, root)
+        return vocabulary(files, exemptions, words, glossary) + prose(files, exemptions, writing)
     }
 
     private fun vocabulary(
         files: Map<String, List<String>>,
         exemptions: Map<String, MarkdownExemptions>,
-        words: AvoidedWords
+        words: AvoidedWords,
+        glossary: Pair<String, Set<String>>?
     ): List<Violation> =
         exemptions.toSortedMap().flatMap { (path, exemption) ->
             val text =
                 MarkdownLines(files.getValue(path)).text(indented = true).filterNot { exemption.covers(MD9, it.first) }
+            val own = glossary?.takeIf { it.first == path }?.second.orEmpty()
             exemption.invalid.map { (index, message) -> Violation(path, index + 1, message) } +
                 text.flatMap { (index, line) ->
-                    words.find(line).map {
+                    words.find(line).filter { it.word.lowercase() !in own }.map {
                         Violation(
                             path,
                             index + 1,
