@@ -72,7 +72,22 @@ class LoopsTest {
                 Arguments.of(kotlin, "while (a) {\n    here()", false),
                 Arguments.of(swift, "while !ready() {\n    poll()\n    here()\n}", true),
                 Arguments.of(swift, "repeat {\n    here()\n} while busy()", true),
-                Arguments.of(swift, "do {\n    here()\n} catch {\n}", false)
+                Arguments.of(swift, "do {\n    here()\n} catch {\n}", false),
+                Arguments.of(kotlin, "do {\n    here()\n} while (false)", false),
+                Arguments.of(kotlin, "do { here() } while (falsy())", true),
+                Arguments.of(swift, "repeat {\n    here()\n} while false", false),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    break\n}", false),
+                Arguments.of(kotlin, "while (true) {\n    here(); return\n}", false),
+                Arguments.of(kotlin, "while (true) { break }\nhere()", false),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    if (done()) break\n}", true),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    if (done())\n        break\n}", true),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    if (done()) {\n        break\n    }\n}", true),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    x ?: break\n}", true),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    if (a) poll() else\n        break\n}", true),
+                Arguments.of(kotlin, "while (true) {\n    if (skip()) continue\n    here()\n    break\n}", true),
+                Arguments.of(kotlin, "while (true) {\n    here()\n    return@while\n}", true),
+                Arguments.of(kotlin, "repeat(3) {\n    here()\n    return\n}", false),
+                Arguments.of(kotlin, "for (i in 0 until n) {\n    if (here(i)) break\n}", true)
             )
         }
 
@@ -129,7 +144,10 @@ class LoopsTest {
                     true
                 ),
                 Arguments.of(go, "for i := 0; i < 3; i++ {\n\there()\n}", false),
-                Arguments.of(go, "for {\n\there()", false)
+                Arguments.of(go, "for {\n\there()", false),
+                Arguments.of(go, "for {\n\there(time.Second)\n\tbreak\n}", false),
+                Arguments.of(go, "for {\n\there()\n\tif done() {\n\t\tbreak\n\t}\n}", true),
+                Arguments.of(go, "for {\n\tselect {\n\tcase <-done:\n\t\treturn\n\tdefault:\n\t}\n\there()\n}", true)
             )
         }
 
@@ -144,7 +162,15 @@ class LoopsTest {
                 Arguments.of(shell, "if a; then\n  here\nfi", false),
                 Arguments.of(shell, "echo \"a do it\"\nhere", false),
                 Arguments.of(shell, "echo retry while the server starts, do not stop it\nhere\necho done", false),
-                Arguments.of(shell, "while true\ndo\n  here\n", false)
+                Arguments.of(shell, "while true\ndo\n  here\n", false),
+                Arguments.of(shell, "while true; do\n  here\n  break\ndone", false),
+                Arguments.of(shell, "while true; do here; break; done", false),
+                Arguments.of(shell, "while true; do\n  here\n  if ready; then\n    break\n  fi\ndone", true),
+                Arguments.of(shell, "while true; do\n  here\n  [ -f x ] && break\ndone", true),
+                Arguments.of(shell, "while true; do\n  case \$x in\n    a) break ;;\n  esac\n  here\ndone", true),
+                Arguments.of(shell, "while true; do\n  ( here; exit 0 )\ndone", true),
+                Arguments.of(shell, "while true; do\n  [ -f skip ] && continue\n  here\n  break\ndone", true),
+                Arguments.of(shell, "for f in a; do\n  here\n  break\ndone", false)
             )
         }
     }

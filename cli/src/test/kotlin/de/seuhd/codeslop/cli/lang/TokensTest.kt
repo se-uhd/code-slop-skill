@@ -137,8 +137,12 @@ class TokensTest {
     }
 
     @Test
-    fun `finds the loops of shell, where only while, until, and a for with break poll`() {
-        val file = file("shell", "for i in 1; do\n  a\ndone\nwhile x; do b; done\nfor j in 1 2; do c; break; done\nd\n")
+    fun `finds the loops of shell, where only while, until, and a for with a guarded break poll`() {
+        val file =
+            file(
+                "shell",
+                "for i in 1; do\n  a\ndone\nwhile x; do b; done\nfor j in 1 2; do c; [ -f y ] && break; done\nd\n"
+            )
 
         val polling = listOf(" a", " b", " c", "\nd").map { name -> file.loops.polling(file.text.indexOf(name) + 1) }
 

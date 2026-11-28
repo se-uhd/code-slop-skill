@@ -204,3 +204,6 @@ in the README. Every release is also a Git tag.
 - I5 and T3c of Go exempt a file only when plain `go test` builds it on no platform: They evaluate the `//go:build`
   constraint, or the `// +build` lines, before the package clause, so `//go:build !integration` and a line of a raw
   string no longer exempt a unit test. The key `[tests.rules.<ID>] go-build-tags` is gone.
+- I5 finds a sleep in a loop that runs once in every language: a `do` or `repeat` loop with the condition `false`, and
+  a body that ends each pass with a `break` or `return` that no condition guards, such as `for { time.Sleep(d); break }`
+  in Go or `while true; do sleep 1; break; done` in Bats.
