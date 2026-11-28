@@ -19,11 +19,23 @@ class ExemptionExample(
             ?.let(::example)
             .orEmpty()
 
-    /** One line per comment marker of the files of [errors], each with the rule of its first error. */
+    /**
+     * The lines for the files of [errors], per comment marker: an exemption comment for the rule of its first error
+     * that is no [Scanner.ALLOW], and the form of an exemption comment when one of the errors is an `ALLOW` error.
+     */
     fun lines(errors: List<ScanFinding>): List<String> =
-        errors.groupBy { marker(it.path) }.map { (marker, findings) ->
-            "Where a case is justified, write `$marker ${directive(findings.first().rule)}` on its line or on the " +
-                "line above."
+        errors.groupBy { marker(it.path) }.flatMap { (marker, findings) ->
+            val rule = findings.firstOrNull { it.rule != Scanner.ALLOW }?.rule
+            listOfNotNull(
+                rule?.let {
+                    "Where a case is justified, write `$marker ${directive(it)}` on its line or on the line above."
+                },
+                (
+                    "Correct each exemption comment of an ALLOW error to the form `$marker ${directive()}`, with the " +
+                        "ID of a rule of the catalog in place of <ID> and a reason of at least two words, or delete " +
+                        "it when it covers no finding."
+                ).takeIf { findings.any { it.rule == Scanner.ALLOW } }
+            )
         }
 
     /** The exemption comment for [rule] without the comment marker, such as `ADR-NNN code-slop: allow I5 <reason>`. */

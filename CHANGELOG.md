@@ -272,3 +272,5 @@ in the README. Every release is also a Git tag.
   Swift with any number of `#`, such as `##"a "# b"##`, with their escapes and interpolations, and read the elements
   of JSX in a `.tsx` or `.jsx` file, with the text, the closing tags, the strings of the attributes, and the expressions
   in braces. A string that holds `code-slop: allow-file` therefore exempts nothing, and the code after it is scanned.
+- The advice after the errors of a scan takes its example of an exemption comment from the first error that is no
+  `ALLOW` error, and for an `ALLOW` error it shows the form of a valid exemption comment.
