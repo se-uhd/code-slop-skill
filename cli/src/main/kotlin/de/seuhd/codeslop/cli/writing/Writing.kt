@@ -65,7 +65,8 @@ class Writing(
 /**
  * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`.
  * `kinds` opts in per kind of text, `exclude` keeps files out with a reason, and `max-sentence-words` sets the length
- * of a sentence. `[writing.rules.<ID>]` turns a rule off with `enabled = false` and a `reason` of at least two words.
+ * of a sentence, above the maximum of W3 with a reason. `[writing.rules.<ID>]` turns a rule off with `enabled = false`
+ * and a `reason` of at least two words.
  * The files that `vendor` manages are copies, and test data is data, so both keep their wording.
  */
 class WritingChecks(
@@ -112,14 +113,18 @@ class WritingChecks(
                     ) < MIN_REASON_WORDS
                 }.keys
                 .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." } +
-            WritingExclusion.problems(table)
+            WritingExclusion.problems(table) +
+            WritingSettings.problems(
+                table,
+                rules.firstOrNull { it.detector == SENTENCE_LENGTH }?.maxWords ?: Int.MAX_VALUE
+            )
 
     private val writing =
         Writing(
             rules.filter { it.id !in disabled },
             WritingContext(
                 AvoidedWords.forRepository(config, root),
-                table.int("max-sentence-words"),
+                WritingSettings.maxSentenceWords(table),
                 vocabularyKinds = vocabularyKinds
             )
         )
@@ -158,6 +163,7 @@ class WritingChecks(
 
     companion object {
         private const val MIN_REASON_WORDS = 2
+        private const val SENTENCE_LENGTH = "sentence-length"
 
         /** The directories of test data, whose text is data and keeps its wording. */
         val FIXTURES = listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**")

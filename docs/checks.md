@@ -143,12 +143,14 @@ table, nothing of it fails.
 | --- | --- | --- |
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
 | `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
-| `max-sentence-words` | 35 | the words of a sentence of W3 |
+| `max-sentence-words` | 35 | the words of a sentence of W3; above 35 as `{ words = <n>, reason = "<reason>" }` |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
-words is a problem of the configuration. Inside a file, an exemption comment stays the only exemption. The copies that
+words is a problem of the configuration, and so is a key that the table does not know, a value of the wrong type, such
+as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
+comment stays the only exemption. The copies that
 `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
 wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
 in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert such as

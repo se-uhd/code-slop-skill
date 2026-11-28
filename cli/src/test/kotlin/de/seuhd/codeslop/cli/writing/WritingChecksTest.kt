@@ -188,6 +188,33 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `a setting of the wrong type, an unknown key, and a looser maximum without a reason are problems`() {
+        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), null).problems
+
+        assertThat(problems("kinds = 'comment'\n")).hasSize(1)
+        assertThat(problems("kind = ['comment']\n")).hasSize(1)
+        assertThat(problems("exclude = 'a/**'\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 1000000\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 36\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 0\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 'many'\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = { words = 50 }\n")).hasSize(1)
+        assertThat(problems("rules = 'W3'\n")).hasSize(1)
+        assertThat(problems("[writing.rules.W7]\nenabled = 'no'\n")).hasSize(1)
+        assertThat(problems("[writing.rules]\nW7 = 1\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 35\nkinds = ['comment']\nexclude = []\n")).isEmpty()
+        assertThat(problems("max-sentence-words = { words = 50, reason = 'the logs quote tables' }\n")).isEmpty()
+        val loose =
+            WritingChecks(
+                config("[writing]\nmax-sentence-words = { words = 50, reason = 'the logs quote tables' }\n"),
+                null
+            )
+        val long = Passage(TextKind.COMMENT, "a.kt", 1, listOf((1..40).joinToString(" ") { "word" } + "."))
+        assertThat(loose.violations(listOf(long))).isEmpty()
+        assertThat(WritingChecks(config("[writing]\n"), null).violations(listOf(long))).hasSize(1)
+    }
+
+    @Test
     fun `check-messages names the missing languages, and a problem of the settings fails every check`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("config/markdown/limits.yml", "lineLength: 120\nfiles: []\n")
