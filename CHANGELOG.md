@@ -220,3 +220,9 @@ in the README. Every release is also a Git tag.
   print to `os.Stderr` or `os.Stdout` as a log, and it leaves out `TestMain`, which has no test to fail.
 - T1b of Go matches a field whose name ends with timeout, wait, delay, or interval in any case, such as `c.timeout`
   or `c.retryDelay`, with a unit such as `Ms` after it.
+- T3 of XCTest finds `XCTAssertNil(nil)`, `XCTAssertNotNil` of a literal, and a value compared with itself in
+  `XCTAssertGreaterThanOrEqual` and `XCTAssertLessThanOrEqual`, and N5 finds `XCTSkipIf` and `XCTSkipUnless` under a
+  comparison of literals or of a value with itself, such as `XCTSkipIf(1 == 1)`.
+- I5 of XCTest finds `asyncAfter` whose block only fulfills an expectation that the test waits for, which is a fixed
+  wait. A block that acts on the code under test after the delay, such as one that frees a lock, is a candidate of I5
+  for the review, and `RunLoop.current.run(mode:before:)` stays no finding, because it returns at its first event.

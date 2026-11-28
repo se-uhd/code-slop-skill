@@ -15,9 +15,11 @@ throw XCTSkip("needs the calendar permission of the test machine")
 id = "I5"
 bad = '''
 sleep(1)
+DispatchQueue.main.asyncAfter(deadline: .now() + 1) { server.stop() }
 '''
 good = '''
 wait(for: [loaded], timeout: 1)
+server.stop()
 '''
 
 [[rule]]

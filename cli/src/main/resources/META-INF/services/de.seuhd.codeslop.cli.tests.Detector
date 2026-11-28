@@ -46,6 +46,7 @@ de.seuhd.codeslop.cli.tests.detectors.shell.BatsRetry
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsSkipWithoutReason
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsSleep
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsUnreadRun
+de.seuhd.codeslop.cli.tests.detectors.swift.XctestDelayedAction
 de.seuhd.codeslop.cli.tests.detectors.swift.XctestSkipWithoutReason
 de.seuhd.codeslop.cli.tests.detectors.swift.XctestSleep
 de.seuhd.codeslop.cli.tests.detectors.swift.XctestTrivialAssertion

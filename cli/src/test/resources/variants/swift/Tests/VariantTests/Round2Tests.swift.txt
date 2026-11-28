@@ -1,0 +1,28 @@
+import XCTest
+@testable import Variant
+
+final class Round2Tests: XCTestCase {
+    func testWaits() {
+        RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 1)) // variant R2-S01 miss I5: runs the loop once and returns at its first event
+        let done = expectation(description: "later")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill() } // variant R2-S02 I5: a delay fulfills the expectation
+        wait(for: [done], timeout: 2)
+        let freed = expectation(description: "freed")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { greetLater(freed) }
+        wait(for: [freed], timeout: 2)
+    }
+
+    func testTrivial() throws {
+        let x = greet()
+        XCTAssertNil(nil) // variant R2-S03 T3: a literal nil
+        XCTAssertGreaterThanOrEqual(x, x) // variant R2-S04 T3: a value with itself
+        XCTAssertEqual((x + "a") + "b", (x + "a") + "b") // variant R2-S05 T3: grouping parentheses
+        XCTAssertNotNil(x)
+        XCTAssertGreaterThan(x, "")
+        try XCTSkipIf(1 == 1) // variant R2-S07 N5: a constant condition
+        try XCTSkipIf(1 == 2)
+        try XCTSkipUnless(x == x)
+    }
+}
+
+func greetLater(_ freed: XCTestExpectation) { freed.fulfill() }
