@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.Severity
-import de.seuhd.codeslop.cli.tests.detectors.kotlin.plainCount
+import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
 private const val PROFILE = "go/testify"
 

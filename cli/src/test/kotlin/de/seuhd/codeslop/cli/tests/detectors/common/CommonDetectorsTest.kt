@@ -135,4 +135,19 @@ class CommonDetectorsTest {
 
         assertThat(lines(FollowedFunctionChanged(), text, files)).containsExactly(1, 2, 3)
     }
+
+    @Test
+    fun `hashes an expression body up to the next declaration`() {
+        fun source(
+            other: Int,
+            greet: String = "name.uppercase()"
+        ) = "fun greet(name: String) = $greet\n\nfun other(): Int {\n    return $other\n}\n"
+
+        val recorded = hash(cart, source(1), "greet")
+
+        assertThat(recorded).isNotNull()
+        assertThat(hash(cart, source(2), "greet")).isEqualTo(recorded)
+        assertThat(hash(cart, source(1, "name.lowercase()"), "greet")).isNotEqualTo(recorded)
+        assertThat(hash(cart, "fun greet(name: String) = name.uppercase()\n", "greet")).isEqualTo(recorded)
+    }
 }

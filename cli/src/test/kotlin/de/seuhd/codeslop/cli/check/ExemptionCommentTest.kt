@@ -38,6 +38,16 @@ class ExemptionCommentTest {
     }
 
     @Test
+    fun `a misplaced exemption comment shows the form of the repository`() {
+        val jira = ExemptionComment.from(Config(Toml.parse("[exemptions]\nafter = ['JIRA-\\d+ ']\n")), known)
+
+        val directive = jira.parse("code-slop: allow N5 the record states the reason")
+
+        assertThat((directive as ExemptionComment.Invalid).message).contains("JIRA-N ").doesNotContain("ADR-NNN")
+        assertThat(jira.directive("N5")).isEqualTo("JIRA-N code-slop: allow N5 <reason>")
+    }
+
+    @Test
     fun `the lines of a comment lose their markers before the exemption comment is read`() {
         val found = bare.find("/**\n * One line.\n * code-slop: allow-file CM2 the license text stays verbatim */")
 

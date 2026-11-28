@@ -2,11 +2,14 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.security.MessageDigest
 
 /**
@@ -22,9 +25,14 @@ class FollowedFunctionChanged : Detector {
         context: ScanContext
     ): List<Finding> =
         Follows.references(file).mapNotNull { reference ->
+            val refused = Follows.refusal(context, reference.path)
             val current = Follows.hash(context, reference.path, reference.symbol)
             val message =
                 when {
+                    refused != null -> {
+                        refused
+                    }
+
                     current == null -> {
                         "The function ${reference.symbol} is not in ${reference.path}."
                     }
@@ -76,13 +84,22 @@ object Follows {
                 }.toList()
         }
 
+    /** Why [path] names no file of the repository, such as for a `..` segment or a link out of it, or null. */
+    fun refusal(
+        context: ScanContext,
+        path: String
+    ): String? =
+        runCatching {
+            RepositoryPaths.resolve(context.root, path, "code-slop: follows")
+        }.exceptionOrNull()?.message
+
     /** The first 12 hexadecimal digits of the SHA-256 of the function [symbol] in [path], or null. */
     fun hash(
         context: ScanContext,
         path: String,
         symbol: String
     ): String? {
-        val text = context.read(path)
+        val text = if (refusal(context, path) == null) context.read(path) else null
         val language = Languages.of(path)
         val source = if (text != null && language != null) SourceFile(path, language, text) else null
         return source?.let { body(it, symbol) }?.let { body ->
@@ -98,12 +115,41 @@ object Follows {
     ): String? {
         val tokens = source.tokens
         return declaration(symbol).find(source.code)?.let { declaration ->
+            val line = source.lineOf(declaration.range.first)
             val after = tokens.indexAt(declaration.range.last + 1)
-            val open = tokens.forward(after).firstOrNull { tokens.isSymbol(it, "{") }
-            open?.let { tokens.pair(it) }?.let { body ->
-                source.text.substring(source.startOf(source.lineOf(declaration.range.first)), tokens[body.last].end)
-            }
+            val open = tokens.forward(after).firstOrNull { tokens.isSymbol(it, "{") || isExpressionBody(tokens, it) }
+            val last =
+                when {
+                    open == null -> null
+                    tokens.isSymbol(open, "{") -> tokens.pair(open)?.last
+                    else -> expressionEnd(source, open, line)
+                }
+            last?.let { source.text.substring(source.startOf(line), tokens[it].end) }
         }
+    }
+
+    private fun isExpressionBody(
+        tokens: Tokens,
+        index: Int
+    ): Boolean = tokens.isSymbol(index, "=") || tokens.isSymbol(index, "=>")
+
+    private fun expressionEnd(
+        source: SourceFile,
+        from: Int,
+        line: Int
+    ): Int {
+        val tokens = source.tokens
+        val indent =
+            source.text
+                .substring(source.startOf(line))
+                .takeWhile { it == ' ' || it == '\t' }
+                .length
+        val last =
+            tokens
+                .forward(from)
+                .takeWhile { tokens.line(it) == line || tokens[it].start - source.startOf(tokens.line(it)) > indent }
+                .last()
+        return tokens.group(last).last
     }
 
     private fun declaration(symbol: String): Regex {

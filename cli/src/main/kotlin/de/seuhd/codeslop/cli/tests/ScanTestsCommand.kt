@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.detectors.common.Follows
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.io.PrintStream
 import java.nio.file.Files
@@ -147,7 +148,7 @@ class ScanTestsCommand(
                 updated = updated.replaceRange(reference.range, directive)
             }
             if (updated != text) {
-                Files.writeString(root.resolve(path), updated)
+                RepositoryPaths.write(root.resolve(path), updated)
                 changed++
             }
         }

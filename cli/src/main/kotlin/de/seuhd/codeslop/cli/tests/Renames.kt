@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
 
@@ -36,11 +35,7 @@ object Renames {
     fun baselinePathAt(
         root: Path,
         revision: String
-    ): String =
-        Config.FILE_NAMES
-            .firstNotNullOfOrNull { Git.run(root, "show", "$revision:$it") }
-            ?.let { Config(Toml.parse(it)).string("tests.baseline") }
-            ?: Baseline.DEFAULT_PATH
+    ): String = Config.committed(root, revision).string("tests.baseline") ?: Baseline.DEFAULT_PATH
 
     private const val RENAME_FIELDS = 3
 }
