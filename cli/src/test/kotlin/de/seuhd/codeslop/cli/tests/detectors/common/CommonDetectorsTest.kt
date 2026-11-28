@@ -123,7 +123,7 @@ class CommonDetectorsTest {
     }
 
     @Test
-    fun `fails when the followed function changed or has no recorded hash`() {
+    fun `fails when the followed function changed or has no recorded hash of 12 digits`() {
         val files = mapOf(cart to "fun total(): Int {\n    return 1\n}\n")
         val text =
             """
@@ -131,8 +131,10 @@ class CommonDetectorsTest {
             // code-slop: follows src/main/kotlin/Cart.kt#total sha256:000000000000
             // code-slop: follows src/main/kotlin/Cart.kt#other sha256:000000000000
             // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d
+            // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d916f
+            // code-slop: follows src/main/kotlin/Cart.kt#total sha256:07b2f56d916f0
             """.trimIndent()
 
-        assertThat(lines(FollowedFunctionChanged(), text, files)).containsExactly(1, 2, 3)
+        assertThat(lines(FollowedFunctionChanged(), text, files)).containsExactly(1, 2, 3, 4, 6)
     }
 }

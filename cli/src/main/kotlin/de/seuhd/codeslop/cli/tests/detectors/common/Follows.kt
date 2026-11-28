@@ -7,6 +7,8 @@ import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import java.nio.file.Path
 import java.security.MessageDigest
 
 /**
@@ -25,6 +27,10 @@ class FollowedFunctionChanged : Detector {
             val current = Follows.hash(context, reference.path, reference.symbol)
             val message =
                 when {
+                    !Follows.inside(context.root, reference.path) -> {
+                        "The path ${reference.path} leads out of the repository. Name a file of the repository."
+                    }
+
                     current == null -> {
                         "The function ${reference.symbol} is not in ${reference.path}."
                     }
@@ -33,7 +39,12 @@ class FollowedFunctionChanged : Detector {
                         "Record the hash of ${reference.symbol}: scan-tests --update-follows."
                     }
 
-                    !current.startsWith(reference.hash) -> {
+                    !Follows.HASH.matches(reference.hash) -> {
+                        "The hash of ${reference.symbol} needs 12 hexadecimal digits, as scan-tests --update-follows " +
+                            "writes it."
+                    }
+
+                    current != reference.hash -> {
                         "${reference.symbol} in ${reference.path} changed since the copy was reviewed. Review the " +
                             "copy, then run scan-tests --update-follows."
                     }
@@ -53,8 +64,17 @@ object Follows {
     private val reference =
         Regex(
             """code-slop:\s*follows\s+(?<path>\S+?)#(?:"(?<quoted>[^"]+)"|(?<bare>\S+?))""" +
-                """(?:\s+sha256:(?<hash>[0-9a-f]+))?(?=\s|$)"""
+                """(?:\s+sha256:(?<hash>\S+))?(?=\s|$)"""
         )
+
+    /** The form of a hash: the first 12 hexadecimal digits of the SHA-256 of the function. */
+    val HASH = Regex("[0-9a-f]{$HASH_LENGTH}")
+
+    /** Whether [path] names a file below [root], without a `..` segment or a symbolic link out of it. */
+    fun inside(
+        root: Path,
+        path: String
+    ): Boolean = runCatching { RepositoryPaths.resolve(root, path, "code-slop: follows") }.isSuccess
 
     data class Reference(
         val line: Int,
@@ -76,13 +96,13 @@ object Follows {
                 }.toList()
         }
 
-    /** The first 12 hexadecimal digits of the SHA-256 of the function [symbol] in [path], or null. */
+    /** The first 12 hexadecimal digits of the SHA-256 of the function [symbol] in [path] below the root, or null. */
     fun hash(
         context: ScanContext,
         path: String,
         symbol: String
     ): String? {
-        val text = context.read(path)
+        val text = if (inside(context.root, path)) context.read(path) else null
         val language = Languages.of(path)
         val source = if (text != null && language != null) SourceFile(path, language, text) else null
         return source?.let { body(it, symbol) }?.let { body ->

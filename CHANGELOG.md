@@ -263,3 +263,6 @@ in the README. Every release is also a Git tag.
   that the scan cannot read instead of only telling the user.
 - `scan-tests` resolves the directory of a path argument by its real path, so that an absolute path through a symbolic
   link to the root, such as `/tmp` on macOS, gets the counts of the baseline of the file.
+- T6c compares the whole hash of `code-slop: follows`, which needs the 12 hexadecimal digits that `--update-follows`
+  writes, so that a prefix such as `sha256:e` no longer passes, and it reports a path that leads out of the
+  repository instead of hashing a file there.
