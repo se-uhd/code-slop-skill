@@ -132,6 +132,16 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `lets a call run without a launcher when Git is not on the PATH`() {
+        val empty = Files.createDirectories(work.resolve("no-git"))
+
+        val run = run(toolResult(), environment = mapOf("CODE_SLOP_HOOK" to "", "PATH" to empty.toString()))
+
+        assertThat(run.results.map { it["on"] }).containsExactly("tool_result")
+        assertThat(run.events).isEmpty()
+    }
+
+    @Test
     fun `passes a call of the powershell tool to the launcher`() {
         val events = run(toolResult("powershell")).events
 
