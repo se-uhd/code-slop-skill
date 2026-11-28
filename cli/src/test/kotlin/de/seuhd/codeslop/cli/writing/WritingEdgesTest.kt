@@ -170,7 +170,7 @@ class WritingEdgesTest {
         val title = w11.findings(listOf(heading), Detection.entries.toSet())
 
         assertThat(title.single().message).contains("Tests, Locally").doesNotContain("Running")
-        val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u2195", "\u218f \u2196"))
+        val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u21a8", "\u218f \u21a9"))
         assertThat(found("W1", listOf(arrows))).containsExactly(1, 1)
     }
 
@@ -409,5 +409,23 @@ class WritingEdgesTest {
                 assertThat(alone).containsExactly("W7")
             }
         }
+    }
+
+    @Test
+    fun `W1 finds the long and hooked arrows, W2 the hourglass and the star, and the symbol of a key passes`() {
+        val message =
+            Passage(
+                TextKind.MESSAGE,
+                "a.kt",
+                1,
+                listOf(
+                    "old \u27F6 new \u21AA next \u21B3 child \u2934",
+                    "Waiting \u23F3 done \u2B50",
+                    "Press \u21E7 \u21B5 \u2318 \u21E5"
+                )
+            )
+
+        assertThat(found("W1", listOf(message))).containsExactly(1, 1, 1, 1)
+        assertThat(found("W2", listOf(message))).containsExactly(2, 2)
     }
 }

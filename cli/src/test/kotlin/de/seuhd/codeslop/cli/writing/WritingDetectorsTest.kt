@@ -126,7 +126,7 @@ class WritingDetectorsTest {
     fun `a rule reads its data from the catalog`() {
         val rule = rules.getValue("W1")
 
-        assertThat(rule.ranges).containsExactly(0x2190..0x2195, 0x21D0..0x21D4)
+        assertThat(rule.ranges).contains(0x2190..0x21A8, 0x27F0..0x27FF).noneMatch { 0x21E7 in it || 0x21B5 in it }
         assertThat(rule.characters).contains(0x2014)
         assertThat(rules.getValue("W3").maxWords).isEqualTo(35)
         assertThat(rules.getValue("W7").minRun).isEqualTo(2)

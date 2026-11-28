@@ -123,6 +123,8 @@ in the README. Every release is also a Git tag.
 - `check-markdown` applies MD9 and the writing rules also without a limits file.
 - A writing rule leaves a word that the repository also avoids to CM13, MD9, or W4 only where that check runs on the
   same text and fails as the rule does, so the texts of a session keep the refusal of the rule.
+- W1 finds every arrow but the symbols of keys, and W2 the hourglass, the star, and the other emoji of the technical and
+  arrow blocks.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

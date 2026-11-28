@@ -52,9 +52,9 @@ files instead.
 ### W1: The text uses the typed characters for dashes, arrows, and quotes
 
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would go,
-`->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow character of the
-plain or the double arrows, no curly quote, and no ellipsis character. A symbol of a key, such as the arrow of the shift
-key, is no arrow of prose.
+`->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow character, no
+curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and return keys, is no
+arrow of prose.
 
 Why: Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one, so these characters in source
 code, a commit message, or a Markdown file come from a generator. A check finds every one, and a reader who sees them
