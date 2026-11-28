@@ -38,7 +38,7 @@ The third option.
   comments, messages, and commit messages with the STE layer, and one for Markdown documents. `gradle syncWritingRules`
   writes `plugins/code-slop/rules/ai-slop/` from the files of the pinned commit, which Gradle downloads from GitHub and
   dependency verification checks. `writingRulesCheck` in `gradle check` fails when the copy no longer matches.
-* `plugins/code-slop/rules/writing.toml` holds code-slop's own rules W1 to W46 for the text of a repository, in its own
+* `plugins/code-slop/rules/writing.toml` holds code-slop's own rules W1 to W47 for the text of a repository, in its own
   words, each with the kinds of text where it applies, the trope that it follows, and examples per kind. A writing
   detector of a registry finds the cases of each deterministic and heuristic rule.
 * A repository opts in per kind of text with `[writing] kinds`. The checks of comments, Markdown files, and commit

@@ -42,7 +42,7 @@ class WritingReport(
     private val writing by lazy {
         Writing(
             WritingRule.of(catalog),
-            WritingContext(AvoidedWords.forRepository(config, root), table.int("max-sentence-words"))
+            WritingContext(AvoidedWords.forRepository(config, root), WritingSettings.maxSentenceWords(table))
         )
     }
 

@@ -126,6 +126,95 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `an exemption comment in check-messages covers its own line or the statement below it`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write(
+            "src/Main.kt",
+            "fun main() {\n    // code-slop: allow W1 the arrow separates the fields of the output\n" +
+                "    println(\"old \u2192 new\")\n" +
+                "    println(\"first \u2192 second\") // code-slop: allow W1 the format has the arrow\n" +
+                "    println(\"left \u2192 right\")\n}\n"
+        )
+        val toml = "[comments]\nlanguages = ['kotlin']\n[writing]\nkinds = ['message']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Main.kt:5 W1")
+    }
+
+    @Test
+    fun `an exemption comment in check-comments covers the comment or the declaration below it, not a body`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write(
+            "src/F.kt",
+            "package a\n\n// code-slop: allow W7 the log level is named quietly in the API\n" +
+                "// The logger quietly drops events.\nclass F {\n" +
+                "    // The buffer quietly grows.\n    fun a() = 1\n\n" +
+                "    // Another comment that seamlessly says quietly.\n    fun b() = 2\n}\n\n" +
+                "// The writer seamlessly flushes.\n// code-slop: allow W7 the word is the name of the mode\n" +
+                "fun c(\n    a: Int, // quietly\n) = 3 // It quietly returns.\n\n" +
+                "// code-slop: allow W7 the doc comment below names the mode of the API\n/** Flushes quietly. */\n" +
+                "fun d() {\n    // It quietly loops.\n}\n"
+        )
+        val toml = "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[writing]\nkinds = ['comment']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        assertThat(rules(CommentCheck().check(request).violations))
+            .containsExactly("src/F.kt:6 W7", "src/F.kt:9 W7", "src/F.kt:9 W7", "src/F.kt:13 W7", "src/F.kt:22 W7")
+    }
+
+    @Test
+    fun `check-comments leaves a word that the repository avoids to CM13 only when CM13 runs`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("src/Q.kt", "// The logger quietly drops events.\nfun a() = 1\n")
+
+        fun check(rules: String): List<String> {
+            val toml =
+                "[comments]\nlanguages = ['kotlin']\nrules = ['$rules']\n[vocabulary.avoid]\nquietly = 'the fact'\n" +
+                    "[writing]\nkinds = ['comment']\n"
+            val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+            return CommentCheck().check(request).violations.map {
+                if ("(CM13)" in
+                    it.message
+                ) {
+                    "CM13"
+                } else {
+                    rules(listOf(it)).single()
+                }
+            }
+        }
+
+        assertThat(check("CM3")).contains("src/Q.kt:1 W7").doesNotContain("CM13")
+        assertThat(check("CM13")).containsExactly("CM13")
+    }
+
+    @Test
+    fun `a setting of the wrong type, an unknown key, and a looser maximum without a reason are problems`() {
+        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), null).problems
+
+        assertThat(problems("kinds = 'comment'\n")).hasSize(1)
+        assertThat(problems("kind = ['comment']\n")).hasSize(1)
+        assertThat(problems("exclude = 'a/**'\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 1000000\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 36\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 0\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 'many'\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = { words = 50 }\n")).hasSize(1)
+        assertThat(problems("rules = 'W3'\n")).hasSize(1)
+        assertThat(problems("[writing.rules.W7]\nenabled = 'no'\n")).hasSize(1)
+        assertThat(problems("[writing.rules]\nW7 = 1\n")).hasSize(1)
+        assertThat(problems("max-sentence-words = 35\nkinds = ['comment']\nexclude = []\n")).isEmpty()
+        assertThat(problems("max-sentence-words = { words = 50, reason = 'the logs quote tables' }\n")).isEmpty()
+        val loose =
+            WritingChecks(
+                config("[writing]\nmax-sentence-words = { words = 50, reason = 'the logs quote tables' }\n"),
+                null
+            )
+        val long = Passage(TextKind.COMMENT, "a.kt", 1, listOf((1..40).joinToString(" ") { "word" } + "."))
+        assertThat(loose.violations(listOf(long))).isEmpty()
+        assertThat(WritingChecks(config("[writing]\n"), null).violations(listOf(long))).hasSize(1)
+    }
+
+    @Test
     fun `check-messages names the missing languages, and a problem of the settings fails every check`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("config/markdown/limits.yml", "lineLength: 120\nfiles: []\n")

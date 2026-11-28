@@ -19,7 +19,8 @@ class CommentExtractor(
                 val raw = file.text.substring(span.range)
                 val line = file.lineOf(span.start)
                 val column = span.start - file.startOf(line)
-                val lines = text(raw, file)
+                val texts = text(raw, file)
+                val lines = texts.map { it.first }
                 val dropped = leading(raw, file)
                 val shebang = span.start == 0 && raw.startsWith("#!")
                 val directive = shebang || syntax.directives.any { it.containsMatchIn(raw) }
@@ -31,7 +32,8 @@ class CommentExtractor(
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
                     exemptions = lines.map(::exempt),
-                    textLine = line + dropped
+                    textLine = line + dropped,
+                    indents = texts.map { it.second }
                 )
             }
         return merge(single).map { lead(it, file, bodies) }
@@ -55,7 +57,7 @@ class CommentExtractor(
     private fun text(
         raw: String,
         file: SourceFile
-    ): List<String> {
+    ): List<Pair<String, String>> {
         val clike = file.language.syntax as? Syntax.CLike
         val block = clike?.blockDelimiters(raw)
         if (block != null) {
@@ -63,9 +65,11 @@ class CommentExtractor(
             return inner
                 .split('\n')
                 .map {
-                    it.trim().removePrefix("*").trim()
-                }.dropWhile { it.isEmpty() }
-                .dropLastWhile { it.isEmpty() }
+                    val trimmed = it.trimStart()
+                    val rest = if (trimmed.startsWith("*")) trimmed.drop(1) else it
+                    rest.trim() to rest.takeWhile(Char::isWhitespace)
+                }.dropWhile { it.first.isEmpty() }
+                .dropLastWhile { it.first.isEmpty() }
         }
         val marker =
             (syntax.docMarkers + clike?.lineComments.orEmpty() + listOf("#"))
@@ -73,7 +77,8 @@ class CommentExtractor(
                 .maxByOrNull { it.length }
                 .orEmpty()
         val rest = raw.removePrefix(marker)
-        return listOf(if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest)
+        val text = if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest
+        return listOf(text to rest.takeWhile(Char::isWhitespace))
     }
 
     private fun leading(
@@ -105,7 +110,8 @@ class CommentExtractor(
                         endLine = comment.endLine,
                         lines = last.lines + comment.lines,
                         directives = last.directives + comment.directives,
-                        exemptions = last.exemptions + comment.exemptions
+                        exemptions = last.exemptions + comment.exemptions,
+                        indents = last.indents + comment.indents
                     )
             } else {
                 groups += comment

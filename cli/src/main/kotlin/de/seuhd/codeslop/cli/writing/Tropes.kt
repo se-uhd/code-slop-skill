@@ -2,17 +2,21 @@ package de.seuhd.codeslop.cli.writing
 
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.ConnectException
 import java.net.URI
+import java.net.UnknownHostException
 import java.net.http.HttpClient
 import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.net.http.HttpTimeoutException
 import java.nio.ByteBuffer
+import java.nio.channels.UnresolvedAddressException
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
+import javax.net.ssl.SSLException
 
 /**
  * Fetches the AI trope catalog of tropes.fyi by ossama.is for the review skills, as `fetch_tropes.py` of ai-slop does.
@@ -221,12 +225,35 @@ class Tropes(
             } catch (e: HttpTimeoutException) {
                 Response.Failure("request timed out (timeout: $TIMEOUT_SECONDS seconds): ${e.message}")
             } catch (e: IOException) {
-                Response.Failure("${e.javaClass.simpleName}: ${e.message}")
+                Response.Failure(requestFailure(e))
             } catch (e: IllegalArgumentException) {
                 Response.Failure("${e.javaClass.simpleName}: ${e.message}")
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 Response.Failure("interrupted")
             }
+    }
+}
+
+/** The reason of a failed request, named as `fetch_tropes.py` names it: DNS, TLS, or the connection. */
+fun requestFailure(e: IOException): String {
+    val causes = generateSequence<Throwable>(e) { it.cause }
+    val detail = causes.firstNotNullOfOrNull { it.message } ?: causes.last().javaClass.simpleName
+    return when {
+        causes.any { it is UnknownHostException || it is UnresolvedAddressException } -> {
+            "the name of the host does not resolve (DNS): $detail"
+        }
+
+        causes.any { it is SSLException } -> {
+            "TLS failed: $detail"
+        }
+
+        causes.any { it is ConnectException } -> {
+            "the connection failed: $detail"
+        }
+
+        else -> {
+            "${e.javaClass.simpleName}: $detail"
+        }
     }
 }

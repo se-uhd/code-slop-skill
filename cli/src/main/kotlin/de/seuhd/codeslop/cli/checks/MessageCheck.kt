@@ -1,12 +1,15 @@
 package de.seuhd.codeslop.cli.checks
 
+import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
@@ -20,7 +23,7 @@ import kotlin.io.path.readText
  * `[writing] kinds` names `message`. A message is a string literal in a call that the comment profile of its language
  * names in `[messages] calls`, or that `[messages] calls` of `code-slop.toml` adds, such as the constructor of a
  * violation. The languages are those of `[messages] languages`, or of `[comments] languages`, and test files have no
- * messages.
+ * messages. An exemption comment with the ID of a rule covers its line, or the next statement and its block.
  */
 class MessageCheck : Check {
     override val name = "check-messages"
@@ -63,12 +66,21 @@ class MessageCheck : Check {
                     ).normalize().invariantSeparatorsPathString
                 }
             }
+        val exemptionComment =
+            ExemptionComment.from(
+                request.config,
+                Catalog.bundled.rules
+                    .map { it.id }
+                    .toSet()
+            )
         val violations =
             paths.sorted().flatMap { path ->
                 val language = Languages.of(path, languages)
                 val file = request.root.resolve(path)
                 if (language != null && message(path, language, writing) && file.isRegularFile()) {
-                    writing.violations(Sources.messages(SourceFile(path, language, file.readText()), calls))
+                    val source = SourceFile(path, language, file.readText())
+                    val allowances = Allowances(source, exemptionComment)
+                    writing.violations(Sources.messages(source, calls), exempt = allowances::covers)
                 } else {
                     emptyList()
                 }

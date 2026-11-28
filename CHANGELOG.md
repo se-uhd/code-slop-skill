@@ -7,7 +7,7 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
-- The writing rules W1 to W46 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
+- The writing rules W1 to W47 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
   of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
 - `check-messages` checks the messages of the code, and the checks of comments, Markdown files, and commit messages
   apply the writing rules of their kind.
@@ -125,6 +125,31 @@ in the README. Every release is also a Git tag.
 - zizmor checks the workflows online in CI, and `mise.toml` pins shellcheck for the shell checks of actionlint.
 - `check-toolchain-versions.sh` compares each pin of an action with the tag of its release, and checks the Gradle
   calls of the scripts that the workflows run.
+- W1 and W3 leave out the code of a comment, such as an indented block or a commented-out declaration. A row of a table
+  is a paragraph of its own, and a `\n` of a message breaks its line.
+- A sentence ends after a URL, after a quotation that ends with its mark, and after `etc.` before a capital, and the
+  mark of inches in `12"` opens no quotation.
+- W23 keeps `need not`, and the heuristic rule W47 gives `need only` as a candidate, because the main verb `need`
+  takes an object, as in `need only Docker`.
+- `check-messages` honors exemption comments, and in `check-comments` an exemption comment covers the comment or the
+  declaration below it, never the comments in the body of that declaration.
+- `check-markdown` applies MD9 and the writing rules also without a limits file.
+- A writing rule leaves a word that the repository also avoids to CM13, MD9, or W4 only where that check runs on the
+  same text and fails as the rule does, so the texts of a session keep the refusal of the rule.
+- W1 finds every arrow but the symbols of keys, and W2 the hourglass, the star, and the other emoji of the technical and
+  arrow blocks.
+- The word rules match a phrase across a line break and a hyphen and despite a character of zero width.
+- The writing rules read the text of an HTML line, of a GitHub alert, and of the columns after the first of a table of
+  avoided words, and they skip the indented code blocks of Markdown and an HTML comment over several lines.
+- A paragraph such as `Note: ...` at the end of a commit message stays prose, and only trailers end the message.
+- An exemption comment in a code block of a Markdown file exempts nothing.
+- `[writing]` refuses an unknown key, a value of the wrong type, and a `max-sentence-words` above 35 without a reason.
+- The definitions of `glossary --check` follow `scan_glossary.py` of ai-slop: the first sentence counts, `e.g.` ends no
+  sentence, a term inside a longer term is no use, and an article in lowercase counts.
+- `glossary --check` skips quotations and the lines of an exemption comment of MD9 or CM13, and MD9 leaves a glossary
+  the words of its own table.
+- `writing-rules` accepts only a version label of ai-slop, and `code-slop tropes` names a failure of DNS, TLS, or the
+  connection.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `check-markdown` leaves the copies that `vendor` manages out of MD9, so a repository with its own avoided words or
   `[exemptions] after` gets no finding in a copy.

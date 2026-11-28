@@ -3,9 +3,13 @@ package de.seuhd.codeslop.cli.writing
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.io.IOException
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.util.Base64
+import javax.net.ssl.SSLException
 
 class TropesTest {
     private val catalog = "# AI tropes\n\n" + (1..5).joinToString("") { "## Trope $it\n\nText $it & more.\n\n" }
@@ -71,10 +75,25 @@ class TropesTest {
                 (Tropes.http("$base/ok") as Tropes.Response.Body).bytes.decodeToString()
             ).isEqualTo(Tropes.USER_AGENT)
             assertThat(Tropes.http("$base/missing")).isEqualTo(Tropes.Response.Failure("HTTP 404"))
-            assertThat(Tropes.http("http://127.0.0.1:1/closed")).isInstanceOf(Tropes.Response.Failure::class.java)
+            assertThat(
+                (Tropes.http("http://127.0.0.1:1/closed") as Tropes.Response.Failure).toString()
+            ).doesNotContain("null")
             assertThat(Tropes.http("not a url")).isInstanceOf(Tropes.Response.Failure::class.java)
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun `a failed request names DNS, TLS, or the connection, and never a message of null`() {
+        val connection = requestFailure(ConnectException())
+        val dns = requestFailure(IOException("x", UnknownHostException("h")))
+        val tls = requestFailure(SSLException("bad"))
+
+        assertThat(connection).contains("connection").doesNotContain("null")
+        assertThat(dns).contains("DNS")
+        assertThat(tls).contains("TLS", "bad")
+        assertThat(setOf(connection, dns, tls)).hasSize(3)
+        assertThat(requestFailure(IOException("disk"))).contains("IOException", "disk")
     }
 }

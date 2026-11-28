@@ -33,10 +33,12 @@ class WritingDetectorsTest {
     }
 
     @Test
-    fun `a word of a rule gives way to the same word of the repository`() {
-        val context = WritingContext(AvoidedWords(mapOf("footgun" to "the mistake")))
+    fun `a word of a rule gives way to the same word of the repository where a check of that word fails`() {
+        val words = AvoidedWords(mapOf("footgun" to "the mistake"))
+        val context = WritingContext(words, vocabularyKinds = setOf(TextKind.COMMENT))
 
         assertThat(found("W22", comment("a footgun"), context)).isEmpty()
+        assertThat(found("W22", comment("a footgun"), WritingContext(words))).containsExactly("a.kt" to 7)
         assertThat(found("W22", comment("under the hood"), context)).containsExactly("a.kt" to 7)
         assertThat(found("W4", listOf(Passage(TextKind.MESSAGE, "src/a.kt", 1, listOf("a footgun"))), context))
             .containsExactly("src/a.kt" to 1)
@@ -124,7 +126,7 @@ class WritingDetectorsTest {
     fun `a rule reads its data from the catalog`() {
         val rule = rules.getValue("W1")
 
-        assertThat(rule.ranges).containsExactly(0x2190..0x2195, 0x21D0..0x21D4)
+        assertThat(rule.ranges).contains(0x2190..0x21A8, 0x27F0..0x27FF).noneMatch { 0x21E7 in it || 0x21B5 in it }
         assertThat(rule.characters).contains(0x2014)
         assertThat(rules.getValue("W3").maxWords).isEqualTo(35)
         assertThat(rules.getValue("W7").minRun).isEqualTo(2)

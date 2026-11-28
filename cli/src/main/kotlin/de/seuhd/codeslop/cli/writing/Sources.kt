@@ -10,7 +10,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 
 /** The passages of the kinds of text: comment groups, Markdown files, commit messages, and messages of a program. */
 object Sources {
-    /** One passage per comment group, without the lines of tool directives and exemption comments. */
+    /** One passage per comment group, without the lines of tool directives, exemption comments, and code. */
     fun comments(
         path: String,
         groups: List<CommentGroup>
@@ -18,14 +18,15 @@ object Sources {
         groups.mapNotNull { group ->
             val lines =
                 group.lines.mapIndexed { index, line ->
-                    if (group.directives[index] || group.exemptions[index]) "" else line
+                    if (group.directives[index] || group.exemptions[index] || group.code[index]) "" else line
                 }
             Passage(TextKind.COMMENT, path, group.textLine, lines).takeIf { lines.any { it.isNotBlank() } }
         }
 
     /**
-     * The blocks of a Markdown file outside its front matter and code blocks: headings, paragraphs, list items with
-     * their continuation lines, table rows, and quotations. The rows of a table of vocabulary to avoid quote words.
+     * The blocks of a Markdown file outside its front matter, code blocks, and HTML comments. A block is a heading, a
+     * paragraph, a list item with its continuation lines, a table row, a quotation, or the text of a GitHub alert or of
+     * an HTML line. A table of vocabulary to avoid quotes the words of its first column.
      */
     fun markdown(
         path: String,
@@ -33,13 +34,25 @@ object Sources {
     ): List<Passage> {
         val blocks = Blocks(TextKind.DOC, path)
         var last = -2
-        for ((index, line) in MarkdownLines(lines).text()) {
+        var html: String? = null
+        for ((index, line) in MarkdownLines(lines).text(indented = true)) {
             if (index != last + 1) blocks.close()
             last = index
-            markdownLine(blocks, index + 1, line)
+            val trimmed = line.trim()
+            val end = html
+            when {
+                end != null -> blocks.close().also { if (end in line) html = null }
+                trimmed.startsWith("<!--") && "-->" !in trimmed -> html = "-->"
+                PRE.containsMatchIn(trimmed) && "</pre>" !in trimmed -> html = "</pre>"
+                TAG_LINE.containsMatchIn(trimmed) -> markdownLine(blocks, index + 1, htmlText(trimmed))
+                else -> markdownLine(blocks, index + 1, line)
+            }
         }
         return blocks.done()
     }
+
+    private fun htmlText(line: String): String =
+        line.replace(HTML_CODE, "`${Prose.PLACEHOLDER}`").replace(TAG, " ").trim()
 
     private fun markdownLine(
         blocks: Blocks,
@@ -48,6 +61,7 @@ object Sources {
     ) {
         val trimmed = line.trim()
         if (!trimmed.startsWith("|")) blocks.endTable()
+        if (!trimmed.startsWith(">")) blocks.endQuote()
         val heading = HEADING.find(line)
         val item = ITEM.find(line)
         when {
@@ -65,7 +79,7 @@ object Sources {
             }
 
             trimmed.startsWith(">") -> {
-                blocks.single(number, trimmed.trimStart('>', ' '), Passage.Role.QUOTE)
+                blocks.quote(number, trimmed.trimStart('>', ' '))
             }
 
             item != null -> {
@@ -80,7 +94,8 @@ object Sources {
 
     /**
      * The subject of a commit message without its type and scope, and each bullet or paragraph of its body. The
-     * trailers, the comment lines of a message file, and the diff below its scissors line stay out.
+     * trailers, the comment lines of a message file, and the diff below its scissors line stay out. A trailer has a key
+     * with a hyphen, such as `Co-Authored-By`, a key of an issue, such as `Fixes`, or a value that is a reference.
      */
     fun commit(
         label: String,
@@ -103,8 +118,9 @@ object Sources {
     }
 
     private fun bodyEnd(body: List<String>): Int {
-        val start = body.indexOfLast { it.isBlank() } + 1
-        return if (body.drop(start).all { TRAILER.matches(it) }) start else body.size
+        var end = body.size
+        while (end > 0 && TRAILER.matches(body[end - 1])) end--
+        return end
     }
 
     /**
@@ -181,6 +197,7 @@ object Sources {
         private var open: Passage? = null
 
         private var vocabulary: Boolean? = null
+        private var alert = false
 
         fun close() {
             open?.let { passages += it }
@@ -195,7 +212,26 @@ object Sources {
         ) {
             val quotes = vocabulary ?: AVOID_HEADER.containsMatchIn(text)
             vocabulary = quotes
-            if (separator) close() else single(line, text, if (quotes) Passage.Role.QUOTE else Passage.Role.TABLE)
+            val cells = if (quotes) FIRST_CELL.replace(text, "| ${Prose.PLACEHOLDER} |") else text
+            if (separator) close() else single(line, cells, Passage.Role.TABLE)
+        }
+
+        /** A line of a quotation, or of a GitHub alert such as `> [!NOTE]`, whose text the writer wrote. */
+        fun quote(
+            line: Int,
+            text: String
+        ) {
+            when {
+                ALERT.matches(text) -> close().also { alert = true }
+                !alert -> single(line, text, Passage.Role.QUOTE)
+                text.isBlank() -> close()
+                else -> append(line, text)
+            }
+        }
+
+        /** Ends the open quotation, so that the next one is no alert. */
+        fun endQuote() {
+            alert = false
         }
 
         /** Ends the open table, so that the next row is a header. */
@@ -240,9 +276,19 @@ object Sources {
     private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
     private val ITEM = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
     private val TABLE_SEPARATOR = Regex("""^\|?[\s:|-]+\|?$""")
-    private val SKIPPED = Regex("""^(?:<!--|-->|<[a-zA-Z/]|\[[^]]+]:\s)""")
+    private val SKIPPED = Regex("""^(?:<!--|-->|\[[^]]+]:\s)""")
+    private val TAG_LINE = Regex("""^<[a-zA-Z/]""")
+    private val TAG = Regex("""<[^>]*>""")
+    private val HTML_CODE = Regex("""<(code|kbd|samp|var)\b[^>]*>.*?</\1>""")
+    private val PRE = Regex("""<pre\b""")
+    private val ALERT = Regex("""\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)]""", RegexOption.IGNORE_CASE)
+    private val FIRST_CELL = Regex("""^\|[^|]*\|""")
     private val TYPE = Regex("""^[a-z]+(?:\([^)]*\))?!?:\s*""")
-    private val TRAILER = Regex("""^[A-Za-z][A-Za-z-]*: .+""")
+    private val TRAILER =
+        Regex(
+            """^(?:[A-Za-z]+(?:-[A-Za-z]+)+|Fixes|Closes|Resolves|Refs|Cc|Link): .+|""" +
+                """^[A-Za-z]+: (?:\S+ )*?(?:<[^>\s]+>|#\d+|https?://\S+|[0-9a-f]{7,40})$"""
+        )
     private const val SCISSORS = "# ------------------------ >8"
     private val SEPARATORS = setOf(";", "&&", "||", "|", "then", "do", "else", "(", "{")
 }

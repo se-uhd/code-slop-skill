@@ -34,7 +34,34 @@ private fun proseLines(passages: List<Passage>): List<Triple<Passage, Int, Strin
         passage.prose.withIndex().map { (index, line) -> Triple(passage, passage.line + index, line) }
     }
 
-/** The words and phrases of a rule, as the avoided words of a repository match them. */
+private class Run(
+    val passage: Passage,
+    private val first: Int,
+    val text: String
+) {
+    fun line(offset: Int): Int = first + text.take(offset).count { it == '\n' }
+}
+
+private fun runs(passages: List<Passage>): List<Run> =
+    passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->
+        val runs = mutableListOf<Run>()
+        var start = 0
+        for (index in 0..passage.prose.size) {
+            if (index == passage.prose.size || passage.prose[index].isBlank()) {
+                if (index > start) {
+                    runs += Run(passage, passage.line + start, passage.prose.subList(start, index).joinToString("\n"))
+                }
+                start = index + 1
+            }
+        }
+        runs
+    }
+
+/**
+ * The words and phrases of a rule, as the avoided words of a repository match them, also across the lines of a
+ * paragraph. A word that the repository avoids gives way to its entry only in the kinds of
+ * [WritingContext.vocabularyKinds], where a check of that entry fails.
+ */
 class WordsDetector : WritingDetector {
     override val name = "words"
 
@@ -44,20 +71,24 @@ class WordsDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val words = AvoidedWords(rule.words)
-        return proseLines(passages).flatMap { (passage, number, line) ->
+        return runs(passages).flatMap { run ->
             val ownWords =
-                context.vocabulary
-                    .find(line)
-                    .map { it.word.lowercase() }
-                    .toSet()
-            words.find(line).filter { it.word.lowercase() !in ownWords }.map {
-                rule.finding(passage, number, "uses \"${it.word}\". Use instead: ${it.instead}")
+                if (run.passage.kind in context.vocabularyKinds) {
+                    context.vocabulary
+                        .findAt(run.text)
+                        .map { it.second.word.lowercase() }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
+            words.findAt(run.text).filter { it.second.word.lowercase() !in ownWords }.map { (range, use) ->
+                rule.finding(run.passage, run.line(range.first), "uses \"${use.word}\". Use instead: ${use.instead}")
             }
         }
     }
 }
 
-/** The words that the repository and its glossary avoid (rule W4). */
+/** The words that the repository and its glossary avoid, also across the lines of a paragraph (rule W4). */
 class VocabularyDetector : WritingDetector {
     override val name = "vocabulary"
 
@@ -66,12 +97,12 @@ class VocabularyDetector : WritingDetector {
         passages: List<Passage>,
         context: WritingContext
     ): List<WritingFinding> =
-        proseLines(passages).flatMap { (passage, number, line) ->
-            context.vocabulary.find(line).map {
+        runs(passages).flatMap { run ->
+            context.vocabulary.findAt(run.text).map { (range, use) ->
                 rule.finding(
-                    passage,
-                    number,
-                    "uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}"
+                    run.passage,
+                    run.line(range.first),
+                    "uses \"${use.word}\", which the repository avoids. Use instead: ${use.instead}"
                 )
             }
         }

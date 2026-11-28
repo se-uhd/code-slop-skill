@@ -4,8 +4,8 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 
 /**
  * The exemption comments of a Markdown file, each in an HTML comment such as `<!-- code-slop: allow MD9 <reason> -->`
- * (ADR 005), outside a code span. A comment covers its own line, or, on a line of its own, the lines up to the next
- * blank line, and `allow-file` covers the whole file.
+ * (ADR 005), outside a code span, a code block, and the front matter. A comment covers its own line, or, on a line of
+ * its own, the lines up to the next blank line, and `allow-file` covers the whole file.
  */
 class MarkdownExemptions(
     private val lines: List<String>,
@@ -17,7 +17,7 @@ class MarkdownExemptions(
     val invalid = mutableListOf<Pair<Int, String>>()
 
     init {
-        lines.forEachIndexed { index, line ->
+        MarkdownLines(lines).text(indented = true).forEach { (index, line) ->
             COMMENT.findAll(line.replace(CODE, " ")).forEach { comment ->
                 val directive = exemptionComment.parse(comment.groupValues[1].trim())
                 if (directive is ExemptionComment.Allow) {

@@ -92,7 +92,7 @@ class WritingCliTest {
         assertThat(err.toString()).startsWith("code-slop tropes:")
         assertThat(run("writing-rules", "--root", work.toString())).isEqualTo(CheckResult.EXIT_FAILURE)
         Files.createDirectories(work.resolve("config"))
-        Files.writeString(work.resolve("config/writing-rules.toml"), "[source]\ntarget = 'out'\n")
+        Files.writeString(work.resolve("config/writing-rules.toml"), "[source]\nversion = '2026-11'\ntarget = 'out'\n")
         assertThat(run("writing-rules", "--check", "--root", work.toString(), "--source", work.toString())).isEqualTo(0)
         assertThat(run("writing-rules", "--root", work.toString(), "--source", work.toString())).isEqualTo(0)
     }

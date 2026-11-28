@@ -45,15 +45,16 @@ files instead.
 | W44 | A commit message does not claim a quality that the change does not show | heuristic |  |
 | W45 | The text does not set a hyphen as a dash | heuristic |  |
 | W46 | A doc comment does not announce its declaration | heuristic |  |
+| W47 | The text uses `only has to` instead of the modal `need only` | heuristic |  |
 
 ## Rules
 
 ### W1: The text uses the typed characters for dashes, arrows, and quotes
 
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would go,
-`->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow character of the
-plain or the double arrows, no curly quote, and no ellipsis character. A symbol of a key, such as the arrow of the shift
-key, is no arrow of prose.
+`->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow character, no
+curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and return keys, is no
+arrow of prose.
 
 Why: Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one, so these characters in source
 code, a commit message, or a Markdown file come from a generator. A check finds every one, and a reader who sees them
@@ -690,3 +691,20 @@ Exemption: None.
 References:
 
 - tropes.fyi, Preamble
+
+### W47: The text uses `only has to` instead of the modal `need only`
+
+The text uses `only has to` where `need only` is the modal before a verb, as in `A profile need only name its markers`.
+The main verb `need` with an object, as in `the tests need only a database`, keeps its form.
+
+Why: The bare modal `need` is more formal than `have to`, and ai-slop lists the plain form in G.phrases-to-avoid. A list
+of words cannot tell the modal from the main verb, which the consumers use with an object, so a review judges each
+candidate.
+
+Fix: Write `only has to` before the verb, or `only have to` after a plural subject.
+
+Exemption: The main verb `need` with an object stays, and a code span and a quotation keep their words.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.phrases-to-avoid)

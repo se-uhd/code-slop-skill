@@ -8,7 +8,9 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.MessageCheck
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownExemptions
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
@@ -17,6 +19,8 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
@@ -38,6 +42,8 @@ class WritingEdgesTest {
         }
 
     private fun doc(text: String) = Sources.markdown("a.md", text.lines())
+
+    private val dash = "\u2014"
 
     @Test
     fun `a wrap fills each line up to the width and carries a word before a marker of a block`() {
@@ -153,8 +159,8 @@ class WritingEdgesTest {
 
         assertThat(paragraphs.map { it.line }).containsExactly(1, 5)
         assertThat(tables.map { it.line to it.role }).containsExactly(
-            1 to Passage.Role.QUOTE,
-            3 to Passage.Role.QUOTE,
+            1 to Passage.Role.TABLE,
+            3 to Passage.Role.TABLE,
             4 to Passage.Role.TEXT,
             5 to Passage.Role.TABLE,
             7 to Passage.Role.TABLE
@@ -168,7 +174,7 @@ class WritingEdgesTest {
         val title = w11.findings(listOf(heading), Detection.entries.toSet())
 
         assertThat(title.single().message).contains("Tests, Locally").doesNotContain("Running")
-        val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u2195", "\u218f \u2196"))
+        val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u21a8", "\u218f \u21a9"))
         assertThat(found("W1", listOf(arrows))).containsExactly(1, 1)
     }
 
@@ -315,7 +321,7 @@ class WritingEdgesTest {
     }
 
     @Test
-    fun `a rule gives candidates in its candidate kinds, and a table of words to avoid quotes them`() {
+    fun `a rule gives candidates in its candidate kinds, and a table of words to avoid quotes its first column`() {
         val context = WritingContext(AvoidedWords(mapOf("footgun" to "the mistake")))
         val post =
             Sources.markdown(
@@ -326,9 +332,10 @@ class WritingEdgesTest {
 
         val all = writing.findings(post.map { it.copy(kind = TextKind.POST) }, Detection.entries.toSet())
 
-        assertThat(all.map { it.rule to it.candidate }).containsExactly("W4" to true)
-        assertThat(writing.findings(post.map { it.copy(kind = TextKind.POST) })).isEmpty()
-        assertThat(post.map { it.role }).containsExactly(Passage.Role.TEXT, Passage.Role.QUOTE, Passage.Role.QUOTE)
+        assertThat(all.map { it.rule to it.candidate }).containsExactly("W4" to true, "W22" to false)
+        assertThat(writing.findings(post.map { it.copy(kind = TextKind.POST) }).map { it.rule }).containsExactly("W22")
+        assertThat(post.map { it.role }).containsExactly(Passage.Role.TEXT, Passage.Role.TABLE, Passage.Role.TABLE)
+        assertThat(post.last().lines).containsExactly("| X | the mistake |")
         assertThat(WritingRule.exampleKinds(TextKind.REPLY)).containsExactlyInAnyOrder("reply", "post", "doc")
         assertThat(WritingRule.exampleKinds(TextKind.COMMIT)).containsExactly("commit")
     }
@@ -356,5 +363,135 @@ class WritingEdgesTest {
         ).containsExactly("W6")
         assertThat(report.texts(TextKind.COMMIT, listOf("msg.txt"), candidates = true).map { it.rule to it.line })
             .containsExactly("W6" to 3)
+    }
+
+    @Test
+    fun `need only is a candidate of W47, because the main verb need takes an object, and need not fails W23`() {
+        val passages =
+            listOf(
+                Passage(TextKind.COMMENT, "a.kt", 1, listOf("The events need only the Kotlin module")),
+                Passage(TextKind.COMMENT, "a.kt", 2, listOf("The caller need not close it"))
+            )
+        val writing = Writing(listOf(rules.getValue("W23"), rules.getValue("W47")))
+
+        assertThat(writing.findings(passages).map { it.rule to it.line }).containsExactly("W23" to 2)
+        assertThat(
+            writing.findings(passages, Detection.entries.toSet()).filter { it.candidate }.map {
+                it.rule to
+                    it.line
+            }
+        ).containsExactly("W47" to 1)
+    }
+
+    @ParameterizedTest
+    @EnumSource(TextKind::class)
+    fun `a word that the repository also avoids gives way only to a check that fails on it in the same kind`(
+        kind: TextKind
+    ) {
+        val vocabulary = AvoidedWords(mapOf("quietly" to "the fact"))
+        val passages = listOf(Passage(kind, "a", 1, listOf("It quietly fails.")))
+        val writing = listOf(rules.getValue("W4"), rules.getValue("W7"))
+
+        val alone = Writing(writing, WritingContext(vocabulary)).findings(passages).map { it.rule }
+        val beside =
+            Writing(
+                writing,
+                WritingContext(vocabulary, vocabularyKinds = setOf(kind))
+            ).findings(passages).map { it.rule }
+
+        when (kind) {
+            TextKind.COMMENT, TextKind.DOC -> {
+                assertThat(alone).containsExactly("W7")
+                assertThat(beside).isEmpty()
+            }
+
+            TextKind.COMMIT, TextKind.MESSAGE -> {
+                assertThat(alone).containsExactly("W4")
+                assertThat(beside).containsExactly("W4")
+            }
+
+            else -> {
+                assertThat(alone).containsExactly("W7")
+            }
+        }
+    }
+
+    @Test
+    fun `the text of an HTML line, of a GitHub alert, and of the later columns of a table of avoided words is prose`() {
+        val passages =
+            doc(
+                "<p>The tool works $dash and flushes.</p>\n\n<details><summary>Why $dash now</summary>\n\n" +
+                    "> [!NOTE]\n> It works $dash and flushes.\n\n> A quote $dash kept.\n\n" +
+                    "| Avoid | Use instead |\n| --- | --- |\n| a $dash b | It works $dash now. |\n\n" +
+                    "<!--\nhidden $dash text\n-->\n<pre>\ncode $dash here\n</pre>\n" +
+                    "<p>Run <code>a $dash b</code> now.</p>"
+            )
+
+        assertThat(found("W1", passages)).containsExactly(1, 3, 6, 12)
+    }
+
+    @Test
+    fun `an indented code block outside a list is no prose, and an exemption in a code block exempts nothing`() {
+        val passages =
+            doc("Run the tool:\n\n    a \u2192 b\n    c $dash d\n\n- an item\n\n    more of the item $dash here\n")
+        val lines =
+            listOf(
+                "The tool $dash works.",
+                "",
+                "```markdown",
+                "<!-- code-slop: allow-file W1 the rules quote it -->",
+                "```"
+            )
+
+        assertThat(found("W1", passages)).containsExactly(8)
+        assertThat(
+            MarkdownExemptions(lines, ExemptionComment.from(Config.EMPTY, setOf("W1"))).covers("W1", 0)
+        ).isFalse()
+    }
+
+    @Test
+    fun `W1 finds the long and hooked arrows, W2 the hourglass and the star, and the symbol of a key passes`() {
+        val message =
+            Passage(
+                TextKind.MESSAGE,
+                "a.kt",
+                1,
+                listOf(
+                    "old \u27F6 new \u21AA next \u21B3 child \u2934",
+                    "Waiting \u23F3 done \u2B50",
+                    "Press \u21E7 \u21B5 \u2318 \u21E5"
+                )
+            )
+
+        assertThat(found("W1", listOf(message))).containsExactly(1, 1, 1, 1)
+        assertThat(found("W2", listOf(message))).containsExactly(2, 2)
+    }
+
+    @Test
+    fun `a phrase matches across a line break and a hyphen, and a character of zero width hides no word`() {
+        val wrapped =
+            doc(
+                "The tool serves\nas the entry point, and the logic lives\nin the core.\n\nIt is worth\n" +
+                    "noting that it is under\nthe hood a parser.\n\nIt lives\n\nin a paragraph of its own.\n"
+            )
+        val comment =
+            Passage(
+                TextKind.COMMENT,
+                "a.kt",
+                3,
+                listOf(
+                    "Use the escape-hatch here.",
+                    "It works under-the-hood.",
+                    "This load bearing check.",
+                    "It qui\u200Betly drops it."
+                )
+            )
+        val vocabulary = WritingContext(AvoidedWords(mapOf("escape hatch" to "exemption")))
+
+        assertThat(found("W17", wrapped) + found("W12", wrapped) + found("W19", wrapped) + found("W22", wrapped))
+            .containsExactly(1, 2, 5, 6)
+        assertThat(found("W22", listOf(comment)) + found("W7", listOf(comment))).containsExactly(3, 4, 5, 6)
+        assertThat(found("W4", listOf(comment.copy(kind = TextKind.MESSAGE)), vocabulary)).containsExactly(3)
+        assertThat(AvoidedWords(mapOf("quietly" to "the fact")).find("It qui\u200Betly drops")).hasSize(1)
     }
 }

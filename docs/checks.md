@@ -35,7 +35,7 @@ differences over 683 messages and 120 commits.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, there is nothing to check |
+| `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, only MD9 and the writing rules apply |
 | `max-lines-advice` | move text verbatim | the advice after the message of a file with too many lines |
 | `files` | `git` | `tree` reads every Markdown file of the working tree, also an ignored one, outside `tree-exclude` |
 | `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |
@@ -105,8 +105,9 @@ loads the jar with `detektPlugins` and configures the rule set `code-slop-commen
 `"escape hatch" = "exemption"` (rules MD9 and CM13). `check-markdown` refuses such a word in a line of a Markdown file
 outside the front matter and the code blocks, `check-comments` in a comment outside a directive, and `catalog --check`
 in a catalog or a profile of this repository. A word or a phrase matches as a whole word in any case, so a plural needs
-an entry of its own, and the words of a phrase match across any space on one line. Code spans, link targets, and URLs
-are not prose, so a quoted name stays in a code span. The message names the text to use instead.
+an entry of its own, and the words of a phrase match across any space or hyphen on one line, in the writing rules also
+across the lines of a paragraph. Code spans, code blocks, link targets, and URLs are not prose, so a quoted name stays
+in a code span. The message names the text to use instead.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -126,9 +127,11 @@ exemption comment that exempts nothing, such as one without a reason.
 
 A row of the glossary joins the avoided words only when its scope matches `glossary-scope` and names no spelling of
 capitals, because a row of another scope avoids a word in one sense, which only a review judges. A word that is also a
-term of the glossary never joins. The table of vocabulary to avoid in the glossary quotes its words, so it takes the
-exemption comment `<!-- code-slop: allow MD9 <reason> -->` on the line above it. W4 of `rules/writing.toml` applies the
-same words to commit messages, messages, and the texts of a session when `[writing] kinds` names these kinds.
+term of the glossary never joins. The glossary defines the words of its table of vocabulary to avoid, so MD9 leaves
+these words to it in its own text, such as a note that names an old term. A word of `[vocabulary.avoid]` that the table
+does not list still needs the exemption comment `<!-- code-slop: allow MD9 <reason> -->` on the line above the table.
+W4 of `rules/writing.toml` applies the same words to commit messages, messages, and the texts of a session when
+`[writing] kinds` names these kinds.
 
 ## `[writing]`
 
@@ -142,16 +145,19 @@ table, nothing of it fails.
 | --- | --- | --- |
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
 | `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
-| `max-sentence-words` | 35 | the words of a sentence of W3 |
+| `max-sentence-words` | 35 | the words of a sentence of W3; above 35 as `{ words = <n>, reason = "<reason>" }` |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
-words is a problem of the configuration. Inside a file, an exemption comment stays the only exemption. The copies that
+words is a problem of the configuration, and so is a key that the table does not know, a value of the wrong type, such
+as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
+comment stays the only exemption. The copies that
 `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
 wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
-in straight double quotes are no prose of the writer, also when they span lines. In a comment or a Markdown file, an
-exemption comment with the ID of a writing rule exempts its lines, as `[exemptions]` describes.
+in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert such as
+`> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment
+with the ID of a writing rule exempts the lines that `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
@@ -192,7 +198,10 @@ with 1 when the download fails or the body holds no catalog. The build never run
 ## `[exemptions]`
 
 The exemption comment `code-slop: allow <ID>[,<ID>...] <reason>` exempts the lines that `docs/design.md` describes from
-the rules that the comment names, and `allow-file` exempts the whole file. It needs known rule IDs and a reason of at
+the rules that the comment names, and `allow-file` exempts the whole file. In `check-comments`, it covers its own line
+after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right below
+it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers its own
+line, or the next statement and the block that the statement opens. It needs known rule IDs and a reason of at
 least two words, and it starts the text of its comment line. The catalog gives the comment rules CM1 to CM3 exemptions
 of their own, so an exemption comment exempts none of them. In `check-comments`, a line that holds only a valid
 exemption comment or a `code-slop: follows` marker does not count as comment text, and the rest of its comment still

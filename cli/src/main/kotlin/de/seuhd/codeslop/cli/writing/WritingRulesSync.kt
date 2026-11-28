@@ -27,10 +27,25 @@ class WritingRulesSync(
         Config(if (file.isRegularFile()) Toml.parse(file.readText()) else emptyMap(), file)
     }
     private val target: String by lazy { config.string("source.target") ?: DEFAULT_TARGET }
+    private val copyTarget: (Config) -> String = { copy ->
+        "$target/${copy.string("target") ?: copy.string("file").orEmpty().substringAfterLast('/')}"
+    }
+    private val subsetTarget: (Config) -> String = { subset ->
+        "$target/${subset.string("target") ?: "${subset.string("name")}.md"}"
+    }
 
     /** The generated files by their path relative to the root, and the problems of the selection. */
     fun render(): Pair<Map<String, String>, List<Violation>> {
         val problems = mutableListOf<Violation>()
+        val label = config.string("source.version").orEmpty()
+        if (!VERSION.matches(label)) {
+            problems +=
+                Violation(
+                    CONFIG,
+                    null,
+                    "names the version \"$label\", which is no version of ai-slop such as 2026-11_rev10"
+                )
+        }
         val files = linkedMapOf<String, String>()
         for (copy in config.tables("copy")) {
             val from = copy.string("file").orEmpty()
@@ -39,8 +54,7 @@ class WritingRulesSync(
                 problems += missing(from)
                 continue
             }
-            val name = copy.string("target") ?: from.substringAfterLast('/')
-            files["$target/$name"] = copied(from, text)
+            files[copyTarget(copy)] = copied(from, text)
         }
         for (subset in config.tables("subset")) {
             val layers = subset.strings("layers").orEmpty()
@@ -61,8 +75,7 @@ class WritingRulesSync(
             selected.filter { it.string("reason").isNullOrBlank() }.forEach {
                 problems += Violation(CONFIG, null, "selects ${it.string("id")} without a reason")
             }
-            val name = subset.string("target") ?: "${subset.string("name")}.md"
-            files["$target/$name"] = subsetText(subset, layers, texts, rules.filter { it.id in reasons }, reasons)
+            files[subsetTarget(subset)] = subsetText(subset, layers, texts, rules.filter { it.id in reasons }, reasons)
         }
         return files to problems
     }
@@ -72,7 +85,7 @@ class WritingRulesSync(
         val (files, problems) = render()
         if (problems.isNotEmpty()) return CheckResult(problems)
         files.forEach { (path, text) -> RepositoryPaths.write(RepositoryPaths.resolve(root, path, CONFIG), text) }
-        return CheckResult(violations = stale(files.keys))
+        return CheckResult(violations = stale())
     }
 
     /** Compares the generated files with the files in the repository. */
@@ -86,10 +99,11 @@ class WritingRulesSync(
                     actual != text
                 }
             }
-        return CheckResult(problems + differ + stale(files.keys))
+        return CheckResult(problems + differ + stale())
     }
 
-    private fun stale(paths: Set<String>): List<Violation> {
+    private fun stale(): List<Violation> {
+        val paths = config.tables("copy").map(copyTarget).toSet() + config.tables("subset").map(subsetTarget)
         val dir = RepositoryPaths.resolve(root, target, CONFIG)
         if (!Files.isDirectory(dir)) return emptyList()
         return dir
@@ -173,6 +187,7 @@ class WritingRulesSync(
         private const val FIX = "Run gradle syncWritingRules."
         private const val EXEMPTION = "<!-- code-slop: allow-file MD9 the rules quote the words that they replace -->"
         private val ITEM = Regex("""^(?:[-*+]|\d+[.)]) """)
+        private val VERSION = Regex("""\d{4}-\d{2}(?:_rev\d+)?""")
 
         fun sha256(text: String): String =
             MessageDigest

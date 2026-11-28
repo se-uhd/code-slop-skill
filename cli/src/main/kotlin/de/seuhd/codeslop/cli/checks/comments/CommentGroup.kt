@@ -9,6 +9,7 @@ package de.seuhd.codeslop.cli.checks.comments
  * @property directives whether each of [lines] comes from a directive of a tool
  * @property exemptions whether each of [lines] holds only an exemption comment or a follows marker of code-slop
  * @property textLine the line of the first of [lines], after the opening line of a block comment without text
+ * @property indents the whitespace before the text of each of [lines], after the marker or the star of a block comment
  */
 data class CommentGroup(
     val line: Int,
@@ -18,10 +19,14 @@ data class CommentGroup(
     val trailing: Boolean,
     val directives: List<Boolean>,
     val exemptions: List<Boolean> = lines.map { false },
-    val textLine: Int = line
+    val textLine: Int = line,
+    val indents: List<String> = lines.map { " " }
 ) {
     /** Whether the first comment is a directive of a tool. */
     val directive: Boolean get() = directives.firstOrNull() == true
+
+    /** Whether each of [lines] is code, such as a code block of a doc comment or a commented-out statement. */
+    val code: List<Boolean> by lazy { CommentCode.lines(lines, indents) }
 
     /** The lines that come neither from a directive of a tool nor from an exemption comment. */
     val text: List<String> get() = lines.filterIndexed { index, _ -> !directives[index] && !exemptions[index] }

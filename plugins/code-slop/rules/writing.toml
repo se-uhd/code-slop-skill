@@ -20,8 +20,8 @@ checked-by = ["check-comments", "check-markdown", "check-commit", "check-message
 principle = """
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
 go, `->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow \
-character of the plain or the double arrows, no curly quote, and no ellipsis character. A symbol of a key, such as \
-the arrow of the shift key, is no arrow of prose.\
+character, no curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and \
+return keys, is no arrow of prose.\
 """
 rationale = """
 Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one, so these characters in source \
@@ -39,7 +39,7 @@ characters. A file whose text keeps its typography, such as a copy of a third-pa
 """
 references = ["ai-slop-skill, rules-general.md (G.em-dash-glyphs)", "tropes.fyi, Em-dash addiction and Unicode decoration"]
 characters = ["\u2014", "\u2018", "\u2019", "\u201c", "\u201d", "\u2026"]
-ranges = ["2190-2195", "21D0-21D4"]
+ranges = ["2190-21A8", "21AA-21B4", "21B6-21E3", "21EB-21FF", "27F0-27FF", "2900-297F"]
 examples = [
   { kind = "comment", bad = "ADR-012 the cache \u2014 not the database \u2014 holds the prices", good = "ADR-012 the cache, not the database, holds the prices" },
   { kind = "commit", bad = "fix(cart): keep the total\n\n- Keep the total when the cart \u2192 checkout step fails", good = "fix(cart): keep the total\n\n- Keep the total when the step from the cart to the checkout fails" },
@@ -63,7 +63,7 @@ renders differently in each terminal.\
 fix = "Delete the emoji, and state the status or the kind of change in words."
 exemption = "A message of a user interface that shows a symbol on purpose is no message of this rule."
 references = ["tropes.fyi, Unicode decoration"]
-ranges = ["1F000-1FAFF", "2600-26FF", "2700-27BF"]
+ranges = ["1F000-1FAFF", "2600-26FF", "2700-27BF", "231A-231B", "2328", "23E9-23F3", "23F8-23FA", "2B05-2B07", "2B1B-2B1C", "2B50", "2B55"]
 examples = [
   { kind = "commit", bad = "feat(cli): add the glossary \u2728\n\n- Add the subcommand glossary", good = "feat(cli): add the glossary\n\n- Add the subcommand glossary" },
   { kind = "message", bad = "\U0001F680 Started the server", good = "Started the server" },
@@ -609,11 +609,11 @@ their replacements in G.phrases-to-avoid.\
 fix = "Write the replacement that the message names."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)"]
-words = { "worked example" = "example", "worked examples" = "examples", "earn its keep" = "what the element contributes", "earns its keep" = "what the element contributes", "earn its place" = "what the element contributes", "earns its place" = "what the element contributes", "pull its weight" = "what the element contributes", "pulls its weight" = "what the element contributes", "headline numbers" = "the figures", "headline figures" = "the figures", "need not" = "does not have to", "need only" = "only has to" }
+words = { "worked example" = "example", "worked examples" = "examples", "earn its keep" = "what the element contributes", "earns its keep" = "what the element contributes", "earn its place" = "what the element contributes", "earns its place" = "what the element contributes", "pull its weight" = "what the element contributes", "pulls its weight" = "what the element contributes", "headline numbers" = "the figures", "headline figures" = "the figures", "need not" = "does not have to" }
 examples = [
   { kind = "comment", bad = "The caller need not close the stream", good = "The caller does not have to close the stream" },
   { kind = "commit", bad = "docs: add a worked example\n\n- Add a worked example of a profile", good = "docs: add an example\n\n- Add an example of a profile" },
-  { kind = "doc", bad = "A profile need only name its markers.", good = "A profile only has to name its markers." },
+  { kind = "doc", bad = "A profile need not name its markers.", good = "A profile does not have to name its markers." },
   { kind = "message", bad = "The file need not exist", good = "The file does not have to exist" },
 ]
 
@@ -990,4 +990,30 @@ scope = "sentence-start"
 patterns = ['(?i)^This (?:function|method|class|module|file|object|interface|type|struct|helper) (?:is responsible for|is used to|will|serves to|handles)\b']
 examples = [
   { kind = "comment", bad = "This function is responsible for reading the configuration", good = "Reads the configuration" },
+]
+
+[[rule]]
+id = "W47"
+title = "The text uses `only has to` instead of the modal `need only`"
+detection = "heuristic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
+principle = """
+The text uses `only has to` where `need only` is the modal before a verb, as in `A profile need only name its \
+markers`. The main verb `need` with an object, as in `the tests need only a database`, keeps its form.\
+"""
+rationale = """
+The bare modal `need` is more formal than `have to`, and ai-slop lists the plain form in G.phrases-to-avoid. A list \
+of words cannot tell the modal from the main verb, which the consumers use with an object, so a review judges each \
+candidate.\
+"""
+fix = "Write `only has to` before the verb, or `only have to` after a plural subject."
+exemption = "The main verb `need` with an object stays, and a code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)"]
+words = { "need only" = "only has to" }
+examples = [
+  { kind = "comment", bad = "The caller need only close the stream", good = "The caller only has to close the stream" },
+  { kind = "commit", bad = "docs: name the markers\n\n- Say that a profile need only name its markers", good = "docs: name the markers\n\n- Say that a profile only has to name its markers" },
+  { kind = "doc", bad = "A profile need only name its markers.", good = "A profile only has to name its markers." },
+  { kind = "message", bad = "The file need only exist", good = "The file only has to exist" },
 ]

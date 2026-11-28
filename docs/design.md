@@ -245,13 +245,19 @@ times, because the jar has no dependency besides the Kotlin standard library. Ea
 
 `[vocabulary.avoid]` is one list of the words and phrases that the prose of a repository avoids, each with the text
 to use instead, and `check/AvoidedWords.kt` is the one matcher of it. A word or a phrase matches as a whole word in any
-case, and the words of a phrase match across any space. `find` returns the uses of a line in their order and leaves
-out a word inside a longer phrase that the line also uses. Code spans, link targets, and URLs are not prose.
+case, the words of a phrase match across any space or hyphen, and a character of zero width hides no word. `find`
+returns the uses of a line in their order and leaves out a word inside a longer phrase that the line also uses, and
+`findAt` gives their places, so that the writing rules match a phrase across the lines of a paragraph. Code spans,
+link targets, and URLs are not prose.
 
-- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9).
-  `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments.
-- `check-comments` applies it to each comment line outside a directive of a tool (CM13), with the exemption comments
-  that `tests/Allowances.kt` reads for the test scanner. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
+- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9),
+  fenced or indented, also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments
+  of a file from HTML comments outside the code blocks. The glossary of `[vocabulary] glossary` defines the words of
+  its table of vocabulary to avoid, so MD9 leaves these words to it in its own text.
+- `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
+  with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an exemption comment covers its own
+  line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
+  below it without its body. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
 - `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions,
   besides `rules/writing.toml`, which lists the words that its rules detect.
 - W4 of `rules/writing.toml` applies it to commit messages, messages, and the texts of a session.
@@ -321,22 +327,31 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   `raw.githubusercontent.com` through an Ivy repository, and dependency verification checks their checksums.
   `writingRulesCheck`, which `gradle check` runs, renders the copy again and fails when the files differ. The copy has
   no other license than the repository, because the author of ai-slop licenses its rules to code-slop under MIT.
-- `plugins/code-slop/rules/writing.toml` holds the rules W1 to W46 of code-slop in its own words. Each names its
+- `plugins/code-slop/rules/writing.toml` holds the rules W1 to W47 of code-slop in its own words. Each names its
   `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
   such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
   `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
   `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, with `candidate-reason`.
   `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
   to judgment.
-- The detectors of `cli/.../writing/detectors/` read passages: a comment group, a block of a Markdown file, the
-  subject or a bullet of a commit message, or a message. `Sources` makes them from the comment extractor, the lines of
-  `MarkdownLines`, a commit message, and the string literals of the message calls of the comment profiles.
+- The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
+  Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
+  line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
+  declaration (`CommentCode`). A row of a table, with a gap of two spaces between words, is a paragraph of its own, and
+  a `\n` of a message breaks its line. A Markdown block is the text of an HTML line or of a GitHub alert too, and a
+  table of vocabulary to avoid quotes the words of its first column only. `Sources` makes the passages from the comment
+  extractor, the lines of `MarkdownLines`, a commit message, and the string literals of the message calls of the
+  comment profiles.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`. The words of a rule go through `AvoidedWords`, the
-mechanism of `[vocabulary.avoid]`, and a word that the repository also avoids gives way to the entry of the repository,
-which names its replacement. In a comment or a Markdown file, an exemption comment with the ID of a writing rule exempts
-its lines, as for MD9 and CM13. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
+mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of the repository,
+which names its replacement, only where a check of that entry runs on the same text and fails as the rule does: CM13 in
+the comments of a repository whose `[comments] rules` names it, MD9 in Markdown files, and W4 in commit messages and
+messages. In the texts of a session, W4 gives a note, so the rule keeps its finding and W4 adds the note. An exemption
+comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and for CM13 in a
+comment, and in `check-messages` its line or the next statement and the block that the statement opens, as for the
+test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
 decided which rules are deterministic.
 
 `code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
