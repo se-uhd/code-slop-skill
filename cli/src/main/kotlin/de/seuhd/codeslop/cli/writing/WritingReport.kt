@@ -33,7 +33,10 @@ class WritingReport(
     private val catalog: Catalog = Catalog.bundled
 ) {
     private val table = config.table("writing")
-    private val exclude = (table.strings("exclude").orEmpty() + WritingChecks.FIXTURES).map(::Glob)
+    private val fixtures = WritingChecks.FIXTURES.map(::Glob)
+
+    /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
+    val exclusions: List<WritingExclusion> = WritingExclusion.of(table)
     private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
     private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
     private val writing by lazy {
@@ -59,7 +62,7 @@ class WritingReport(
             paths
                 .ifEmpty {
                     Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-                }.filter { path -> exclude.none { it.matches(path) } && !layout.manages(path) && !generated(path) }
+                }.filter { path -> !excluded(path) && !layout.manages(path) && !generated(path) }
         val passages =
             files.sorted().associateWith { path ->
                 val file = root.resolve(path)
@@ -154,6 +157,9 @@ class WritingReport(
             )
         )
     }
+
+    private fun excluded(path: String): Boolean =
+        exclusions.any { it.matches(path) } || fixtures.any { it.matches(path) }
 
     private fun generated(path: String): Boolean {
         val language = Languages.of(path) ?: return false

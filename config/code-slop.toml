@@ -57,7 +57,9 @@ quietly = "the fact, or nothing"
 # checks leave out test data without a configuration.
 [writing]
 kinds = ["comment", "commit", "doc", "message"]
-exclude = ["plugins/code-slop/rules/ai-slop/**"]
+exclude = [
+    { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
+]
 
 # The constructors of code-slop whose string arguments are messages that a user reads, besides the calls of the
 # profiles.

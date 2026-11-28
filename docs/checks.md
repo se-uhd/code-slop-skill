@@ -141,12 +141,15 @@ table, nothing of it fails.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
-| `exclude` | none | globs of files that keep their wording, such as copies of third-party text |
+| `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
 | `max-sentence-words` | 35 | the words of a sentence of W3 |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
 
-The copies that `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or
-`test/resources` keep their wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
+Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
+reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
+words is a problem of the configuration. Inside a file, an exemption comment stays the only exemption. The copies that
+`vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
+wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
 in straight double quotes are no prose of the writer, also when they span lines. In a comment or a Markdown file, an
 exemption comment with the ID of a writing rule exempts its lines, as `[exemptions]` describes.
 

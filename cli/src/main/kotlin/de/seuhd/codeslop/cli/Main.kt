@@ -293,6 +293,7 @@ private object Commands {
             } else {
                 report.texts(kind, paths, options.flag("--candidates"))
             }
+        report.exclusions.forEach { terminal.err.println("code-slop writing: leaves out ${it.path}: ${it.reason}") }
         findings.forEach {
             terminal.out.println(if (report.candidate(it)) "$it [candidate]" else it.toString())
         }

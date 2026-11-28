@@ -34,7 +34,8 @@ class WritingChecksTest {
         val checks =
             WritingChecks(
                 config(
-                    "[writing]\nkinds = ['comment', 'name']\nexclude = ['docs/**']\n" +
+                    "[writing]\nkinds = ['comment', 'name']\n" +
+                        "exclude = [{ path = 'docs/**', reason = 'the docs quote' }, 'old/**', { path = 'x/**' }]\n" +
                         "[writing.rules.W7]\nenabled = false\nreason = 'a reason'\n" +
                         "[writing.rules.W8]\nenabled = false\n" +
                         "[writing.rules.W99]\nenabled = false\nreason = 'a reason'\n"
@@ -45,11 +46,16 @@ class WritingChecksTest {
         assertThat(checks.kinds).containsExactly(TextKind.COMMENT)
         assertThat(checks.applies(TextKind.COMMENT, "src/a.kt")).isTrue()
         assertThat(checks.applies(TextKind.COMMENT, "docs/a.kt")).isFalse()
+        assertThat(checks.applies(TextKind.COMMENT, "old/a.kt")).isTrue()
         assertThat(checks.applies(TextKind.DOC, "a.md")).isFalse()
         assertThat(checks.applies(TextKind.COMMENT, ".claude/code-slop/catalog/rules/a.toml")).isFalse()
-        assertThat(
-            checks.problems
-        ).hasSize(3).anyMatch { "name" in it }.anyMatch { "W99" in it }.anyMatch { "W8" in it }
+        assertThat(checks.problems)
+            .hasSize(5)
+            .anyMatch { "name" in it }
+            .anyMatch { "W99" in it }
+            .anyMatch { "W8" in it }
+            .anyMatch { "old/**" in it }
+            .anyMatch { "x/**" in it }
         val passages = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("quietly utilize")))
         assertThat(rules(checks.violations(passages))).containsExactly("a.kt:2 W18")
         assertThat(checks.violations(passages, withLine = false).single().message).startsWith("line 2 ")
@@ -160,7 +166,11 @@ class WritingChecksTest {
         repository.write("copy/a.md", "Utilize.\n")
         repository.git("add", "-A", "-f")
         repository.git("commit", "-q", "--no-verify", "-m", "fix: keep a\n\n- This commit keeps a")
-        val report = WritingReport(repository.root, config("[writing]\nexclude = ['copy/**']\n"))
+        val report =
+            WritingReport(
+                repository.root,
+                config("[writing]\nexclude = [{ path = 'copy/**', reason = 'a copy of a text' }]\n")
+            )
 
         val all = report.findings(TextKind.entries.toSet(), emptyList(), "HEAD", 5, candidates = true)
         val deterministic =
@@ -178,5 +188,6 @@ class WritingChecksTest {
             .noneMatch { it.startsWith("build/") || it.startsWith("copy/") }
         assertThat(all.filter(report::candidate).map { it.rule }).containsExactly("W31")
         assertThat(deterministic.map { it.rule }).containsExactly("W18")
+        assertThat(report.exclusions).containsExactly(WritingExclusion("copy/**", "a copy of a text"))
     }
 }

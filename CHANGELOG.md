@@ -18,6 +18,8 @@ in the README. Every release is also a Git tag.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
 - `[vocabulary] glossary` adds the rows of a glossary whose scope starts with `Retired`, the word of ai-slop for
   retired vocabulary, to the avoided words.
+- `[writing] exclude` leaves out vendored or generated text only with a reason per path, and `code-slop writing` names
+  each path that it leaves out.
 - The kinds `post`, `brief`, `report`, and `reply` of the texts of a session, `candidate-kinds` of a writing rule, and
   `code-slop writing --as <kind>`, which reads files as texts of a kind.
 - The repository has a Gradle build with the subprojects `cli` (artifact `code-slop-cli`) and `models` (artifact

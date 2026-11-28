@@ -50,10 +50,10 @@ class Writing(
 }
 
 /**
- * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`:
- * `kinds` opts in per kind of text, `exclude` keeps files out, `max-sentence-words` sets the length of a sentence, and
- * `[writing.rules.<ID>]` turns a rule off with `enabled = false` and a `reason` of at least two words. The files that
- * `vendor` manages are copies, and test data is data, so both keep their wording.
+ * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`.
+ * `kinds` opts in per kind of text, `exclude` keeps files out with a reason, and `max-sentence-words` sets the length
+ * of a sentence. `[writing.rules.<ID>]` turns a rule off with `enabled = false` and a `reason` of at least two words.
+ * The files that `vendor` manages are copies, and test data is data, so both keep their wording.
  */
 class WritingChecks(
     config: Config,
@@ -67,7 +67,8 @@ class WritingChecks(
             .orEmpty()
             .mapNotNull(TextKind::of)
             .toSet()
-    private val exclude = (table.strings("exclude").orEmpty() + FIXTURES).map(::Glob)
+    private val exclude = WritingExclusion.of(table)
+    private val fixtures = FIXTURES.map(::Glob)
     private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
     private val rules = WritingRule.of(catalog)
     private val disabled: Map<String, Config> =
@@ -95,7 +96,8 @@ class WritingChecks(
                             ?.size ?: 0
                     ) < MIN_REASON_WORDS
                 }.keys
-                .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." }
+                .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." } +
+            WritingExclusion.problems(table)
 
     private val writing =
         Writing(
@@ -107,7 +109,11 @@ class WritingChecks(
     fun applies(
         kind: TextKind,
         path: String
-    ): Boolean = kind in kinds && exclude.none { it.matches(path) } && !layout.manages(path)
+    ): Boolean =
+        kind in kinds &&
+            exclude.none { it.matches(path) } &&
+            fixtures.none { it.matches(path) } &&
+            !layout.manages(path)
 
     /**
      * The violations of the deterministic writing rules in [passages], which hold one file or one commit, without the

@@ -32,6 +32,11 @@ class WritingCliTest {
         val repository = Repository(work.resolve("repo"))
         repository.write("src/Main.kt", "// Utilizes the cache\nfun main() = 1\n")
         repository.write("README.md", "Fast. Simple. Tested.\n")
+        repository.write("copy/Notes.kt", "// Utilizes the cache\n")
+        repository.write(
+            "code-slop.toml",
+            "[writing]\nexclude = [{ path = \"copy/**\", reason = \"a copy of the notes\" }]\n"
+        )
         repository.commit("fix: keep the cache\n\n- This commit keeps the cache")
 
         assertThat(
@@ -41,7 +46,8 @@ class WritingCliTest {
         assertThat(
             lines
         ).anyMatch { it.startsWith("src/Main.kt:1:") && "(W18:" in it }.anyMatch { it.startsWith("commit ") }
-        assertThat(lines).noneMatch { it.endsWith("[candidate]") }
+        assertThat(lines).noneMatch { it.endsWith("[candidate]") }.noneMatch { it.startsWith("copy/") }
+        assertThat(err.toString()).contains("copy/**", "a copy of the notes")
         out.reset()
         assertThat(run("writing", "--candidates", "--kinds", "doc", "README.md", dir = repository.root)).isEqualTo(0)
         assertThat(
