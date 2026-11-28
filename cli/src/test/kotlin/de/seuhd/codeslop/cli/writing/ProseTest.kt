@@ -237,7 +237,25 @@ class ProseTest {
                 Triple(6, Passage.Role.TEXT, listOf("A paragraph."))
             )
         assertThat(Sources.commit("c", "")).isEmpty()
-        assertThat(Sources.commit("c", "fix: a\n\nNote: a fact").map { it.lines }).containsExactly(listOf("a"))
+        assertThat(
+            Sources.commit("c", "fix: a\n\nNote: a fact").map {
+                it.lines
+            }
+        ).containsExactly(listOf("a"), listOf("Note: a fact"))
+        assertThat(
+            Sources
+                .commit(
+                    "c",
+                    "fix: a\n\nNote: it seamlessly works.\nCo-Authored-By: A <a@example.org>\n"
+                ).map { it.lines }
+        ).containsExactly(listOf("a"), listOf("Note: it seamlessly works."))
+        assertThat(
+            Sources
+                .commit(
+                    "c",
+                    "fix: a\n\nReviewed-by: B <b@x.org>\nRefs: #12\nReviewer: B <b@x.org>\nSee: https://x.org/a\n"
+                ).map { it.lines }
+        ).containsExactly(listOf("a"))
     }
 
     @Test

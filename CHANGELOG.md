@@ -128,6 +128,7 @@ in the README. Every release is also a Git tag.
 - The word rules match a phrase across a line break and a hyphen and despite a character of zero width.
 - The writing rules read the text of an HTML line, of a GitHub alert, and of the columns after the first of a table of
   avoided words, and they skip the indented code blocks of Markdown and an HTML comment over several lines.
+- A paragraph such as `Note: ...` at the end of a commit message stays prose, and only trailers end the message.
 - An exemption comment in a code block of a Markdown file exempts nothing.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository

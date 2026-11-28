@@ -94,7 +94,8 @@ object Sources {
 
     /**
      * The subject of a commit message without its type and scope, and each bullet or paragraph of its body. The
-     * trailers, the comment lines of a message file, and the diff below its scissors line stay out.
+     * trailers, the comment lines of a message file, and the diff below its scissors line stay out. A trailer has a key
+     * with a hyphen, such as `Co-Authored-By`, a key of an issue, such as `Fixes`, or a value that is a reference.
      */
     fun commit(
         label: String,
@@ -117,8 +118,9 @@ object Sources {
     }
 
     private fun bodyEnd(body: List<String>): Int {
-        val start = body.indexOfLast { it.isBlank() } + 1
-        return if (body.drop(start).all { TRAILER.matches(it) }) start else body.size
+        var end = body.size
+        while (end > 0 && TRAILER.matches(body[end - 1])) end--
+        return end
     }
 
     /**
@@ -282,7 +284,11 @@ object Sources {
     private val ALERT = Regex("""\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)]""", RegexOption.IGNORE_CASE)
     private val FIRST_CELL = Regex("""^\|[^|]*\|""")
     private val TYPE = Regex("""^[a-z]+(?:\([^)]*\))?!?:\s*""")
-    private val TRAILER = Regex("""^[A-Za-z][A-Za-z-]*: .+""")
+    private val TRAILER =
+        Regex(
+            """^(?:[A-Za-z]+(?:-[A-Za-z]+)+|Fixes|Closes|Resolves|Refs|Cc|Link): .+|""" +
+                """^[A-Za-z]+: (?:\S+ )*?(?:<[^>\s]+>|#\d+|https?://\S+|[0-9a-f]{7,40})$"""
+        )
     private const val SCISSORS = "# ------------------------ >8"
     private val SEPARATORS = setOf(";", "&&", "||", "|", "then", "do", "else", "(", "{")
 }
