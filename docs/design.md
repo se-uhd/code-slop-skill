@@ -400,7 +400,9 @@ definitions.
   included. A change takes effect in the turn after its commit, which a reviewer sees, also when it makes the checks
   stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a check off, or break it,
   in the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook names a change of the
-  file since the prompt in its message.
+  file since the prompt in its message. Codex 0.172 keeps the continuation prompt of a blocked Stop hook as an item
+  of the kind `HookPrompt`, apart from the messages of the user, as its binary shows, so it most likely sends no
+  `UserPromptSubmit` for it and keeps the record of the turn. No live run has confirmed this yet.
 
 ### End of a turn without a loop
 
