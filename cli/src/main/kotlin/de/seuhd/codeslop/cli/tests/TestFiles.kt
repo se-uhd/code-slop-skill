@@ -8,14 +8,21 @@ import de.seuhd.codeslop.cli.util.Glob
 /**
  * Decides which files of a repository are tests, by the patterns of the language adapters, and skips the files that an
  * adapter declares as generated. The table `[tests]` of the configuration adds globs with `include` and removes files
- * with `exclude`.
+ * with the entries of `exclude` that name a reason.
  */
 class TestFiles(
     config: Config,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
+    /** An entry of `[tests] exclude`: the glob [path] and the [reason] why the scanner leaves its files out. */
+    data class Exclusion(
+        val path: String,
+        /** The reason of at least two words, or null for an entry without one, which excludes nothing. */
+        val reason: String?
+    )
+
     private val include = config.strings("tests.include").orEmpty().map(::Glob)
-    private val exclude = config.strings("tests.exclude").orEmpty().map(::Glob)
+    private val exclude = exclusions(config).filter { it.reason != null }.map { Glob(it.path) }
 
     /** The language of [path] if it is a test file that the scanner reads, or null. */
     fun languageOf(path: String): LanguageAdapter? {
@@ -47,7 +54,19 @@ class TestFiles(
     /** Whether one of the languages declares [path] as generated, whatever the language of the path. */
     fun isGenerated(path: String): Boolean = languages.any { isGenerated(it, path) }
 
-    private companion object {
+    companion object {
+        /**
+         * The entries of `[tests] exclude` in [config], each in the form `{ path = "<glob>", reason = "<reason>" }`. A
+         * plain glob or an entry without a reason of at least two words gets no [Exclusion.reason].
+         */
+        fun exclusions(config: Config): List<Exclusion> =
+            (config.value("tests.exclude") as? List<*>).orEmpty().map { entry ->
+                val table = entry as? Map<*, *>
+                val path = if (table == null) entry.toString() else (table["path"] as? String)?.trim().orEmpty()
+                val reason = (table?.get("reason") as? String)?.trim()
+                Exclusion(path, reason?.takeIf { path.isNotEmpty() && Decisions.reasoned(it) })
+            }
+
         private val SUPPORT =
             setOf(
                 "test",

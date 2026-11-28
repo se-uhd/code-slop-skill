@@ -246,3 +246,7 @@ in the README. Every release is also a Git tag.
   exemption of a rule that the scan checks in the file but that covers no finding is an `ALLOW` error.
 - I1 and I1b find the strings of the assertions of a file by a binary search in the merged ranges of the assertions,
   so their time grows linearly with the length of a test.
+- Each entry of `[tests] exclude` takes the form `{ path = "<glob>", reason = "<reason>" }` with a reason of at least
+  two words, as `[writing] exclude` does. A plain glob excludes nothing and fails the scan, and a full scan names each
+  excluded path with its reason. `prefixes` of T2b that drop `MAX_` or `MIN_` and a `min-words` above its default need
+  the `reason` of their rule table, as `enabled = false` and `exclude` do.
