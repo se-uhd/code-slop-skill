@@ -348,3 +348,5 @@ in the README. Every release is also a Git tag.
   `ALLOW` error it shows the form of a valid exemption comment.
 - The commit-msg hook of this repository builds the jar of the current version before each check, so that an older
   jar in `cli/build/libs` cannot check a message with older rules.
+- The full runs of PIT in CI leave out the full mutation matrix, because the choice of the classes of a change needs
+  only the first test that killed a mutant.

@@ -7,13 +7,13 @@
 # that the job takes or leaves out are names such as "checks" or "catalog hook". PIT_GRADLE_ARGS holds more arguments
 # for Gradle. When CI is set, Gradle verifies the dependencies strictly (ADR 002).
 #
-# - full runs PIT over every class of the job with the full mutation matrix. It then keeps the report of each
-#   subproject, the classes of the job without a mutant, and the commit of the run in build/pit-reports/, which CI keeps
-#   for the runs of later changes.
+# - full runs PIT over every class of the job. It then keeps the report of each subproject, the classes of the job
+#   without a mutant, and the commit of the run in build/pit-reports/, which CI keeps for the runs of later changes.
+#   The report names the first test that killed a mutant, which is enough for the choice of the classes of a change
+#   (docs/mutation-testing.md).
 # - changed runs PIT over the classes that the change since the commit in build/pit-reports/ can affect, as
 #   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
-#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job, without
-#   the full matrix.
+#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job.
 #
 # PIT counts the mutant of a minion that died as detected. When a run passes and PIT lost a minion, the script runs it
 # once more, and fails when PIT loses a minion again.
@@ -73,7 +73,7 @@ code_slop() {
 }
 
 if [ "$mode" = full ]; then
-    pit :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true
+    pit :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
     rm -rf "$reports"
     mkdir -p "$reports"
     for project in "${projects[@]}"; do

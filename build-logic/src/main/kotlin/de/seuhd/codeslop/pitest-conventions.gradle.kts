@@ -48,7 +48,8 @@ configure<PitestPluginExtension> {
     )
     mutationThreshold.set(providers.gradleProperty("mutationThreshold").map { it.toInt() }.orElse(0))
     testStrengthThreshold.set(providers.gradleProperty("testStrengthThreshold").map { it.toInt() }.orElse(0))
-    // ADR-011 -PpitFullMatrix=true runs every covering test of a mutant and lists all killing tests, so that the report
-    // of a full run tells which classes a changed test can affect
+    // ADR-011 -PpitFullMatrix=true runs every covering test of a mutant and lists all killing tests for the summary of
+    // `code-slop mutation`. The runs of CI leave it out, because the choice of the classes of a change needs only the
+    // first killing test of each mutant (docs/mutation-testing.md)
     fullMutationMatrix.set(providers.gradleProperty("pitFullMatrix").map { it.toBoolean() }.orElse(false))
 }

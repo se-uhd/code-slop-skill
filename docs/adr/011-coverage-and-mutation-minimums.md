@@ -70,10 +70,10 @@ new package runs there without a change of the workflow, and a package missing f
 all.
 
 Each night and before a release, every job runs PIT over all of its classes. The night keeps the report of each job,
-with the full mutation matrix. The build of a change runs PIT only over the classes whose score or test strength the
+without the full mutation matrix. The build of a change runs PIT only over the classes whose score or test strength the
 change since that report can lower, as `mutation --tool pit --targets` chooses them and `docs/mutation-testing.md`
-describes. These classes have to meet the thresholds. Without the report, after a change that no class explains, such
-as a resource or a build file, or with a report that the choice cannot trust, the job runs over all of its classes.
+describes. These classes have to meet the thresholds. Without the report, after a change that no class explains, such as
+a resource or a build file, or with a report that the choice cannot trust, the job runs over all of its classes.
 
 A change uses only a report that a full run on `main` wrote: GitHub restores a cache of the merge ref of a pull request
 before one of `main`, and the pull request can write caches of its merge ref. A pull request that changes a workflow, a

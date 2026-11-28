@@ -6,9 +6,9 @@ counts a test that runs out of time.
 
 ## The classes of a change
 
-Each night and before a release, every job runs PIT over all of its classes. The night keeps the report of each job,
-with the full mutation matrix. The build of a change runs PIT only over the classes whose score or test strength the
-change since that report can lower, as `mutation --tool pit --targets` chooses them:
+Each night and before a release, every job runs PIT over all of its classes, and the night keeps the report of each job.
+The build of a change runs PIT only over the classes whose score or test strength the change since that report can
+lower, as `mutation --tool pit --targets` chooses them:
 
 * the classes of each changed main file, with the classes that Kotlin generates there for a lambda that it inlines from
   another file, because their source file is that of the inline function;
@@ -20,6 +20,11 @@ change since that report can lower, as `mutation --tool pit --targets` chooses t
 
 These classes have to meet the thresholds. Without the report, or after a change that no class explains, such as a
 resource, a build file, or a test file with a class that other tests can use, the job runs over all of its classes.
+
+PIT runs without the full mutation matrix, so the report names only the first test that killed a mutant. This test is
+enough for the choice: A change makes a killed mutant survive only if it changes every test that kills the mutant, and
+the test that the report names is one of them. This holds while the tests do not depend on each other. A mutant that
+timed out names no test, so a change of any test chooses its class.
 
 ## The report that a change may use
 
