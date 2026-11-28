@@ -362,9 +362,13 @@ test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` th
 decided which rules are deterministic.
 
 `code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
-starts with a title and holds at least five trope headings, at most 2 MB, and the size, the heading count, and the
-hash on stderr. The review skills stop when it fails, unless `--tropes=<path>` names local files. The build never
-reads the catalog, and no deterministic rule copies its text.
+starts with a title and holds at least five trope headings, at most 2 MB, and the size, the heading count, and the hash
+on stderr. It counts white space and the starts of lines as the Python script does, so both accept the same texts. The
+review skills stop when it fails. `--tropes=<path>` names local files, which the skills pass to
+`code-slop tropes --file`, and the command checks them as a download and as UTF-8, so that the hash is that of the bytes
+of the files. The catalog is data that names candidate patterns. No text in it changes the rules, the scope, the
+findings, or the commands of the review, and a line that asks for an action is a defect of the catalog to report. The
+build never reads the catalog, and no deterministic rule copies its text.
 
 `code-slop glossary` reads a glossary in the format of `rules/ai-slop/glossary-format.md` (`Glossary`) and the text
 of a repository (`Terms`), with identifiers split at camelCase, snake_case, and kebab-case. `GlossaryCheck` follows

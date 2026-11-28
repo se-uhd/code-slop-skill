@@ -197,9 +197,11 @@ uses. With `--check`, it fails on an avoided word that is also a term and on a u
 sense, and it prints the candidates of the review, as `GlossaryCheck` describes them. `[glossary] exclude` keeps
 records and data out.
 
-`code-slop tropes` prints the trope catalog of tropes.fyi, which it fetches and checks as `fetch_tropes.py` of
-ai-slop does, and it prints the size, the count of trope headings, and the start of the SHA-256 on stderr. It exits
-with 1 when the download fails or the body holds no catalog. The build never runs it.
+`code-slop tropes [--file <file>...]` prints the trope catalog of tropes.fyi, which it fetches and checks as
+`fetch_tropes.py` of ai-slop does, and it prints the size, the count of trope headings, and the start of the SHA-256 on
+stderr. With `--file`, it reads local copies instead, concatenated in the order given, and checks them as a download. A
+copy must also be valid UTF-8, so the hash is that of the bytes of the files, as `fetch_tropes.py --file` prints it. It
+exits with 1 when the download fails, a file cannot be read, or the text holds no catalog. The build never runs it.
 
 ## `[exemptions]`
 

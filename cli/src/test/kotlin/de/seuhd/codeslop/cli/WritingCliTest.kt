@@ -87,7 +87,7 @@ class WritingCliTest {
     }
 
     @Test
-    fun `tropes takes no arguments, and writing-rules needs the source`() {
+    fun `tropes takes no argument but --file, and writing-rules needs the source`() {
         assertThat(run("tropes", "extra")).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).startsWith("code-slop tropes:")
         assertThat(run("writing-rules", "--root", work.toString())).isEqualTo(CheckResult.EXIT_FAILURE)

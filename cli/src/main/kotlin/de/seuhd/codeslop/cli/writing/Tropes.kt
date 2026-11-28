@@ -24,9 +24,9 @@ import javax.net.ssl.SSLException
 /**
  * Fetches the AI trope catalog of tropes.fyi by ossama.is for the review skills, as `fetch_tropes.py` of ai-slop does.
  * The catalog has one source and no bundled copy, so a failed download is an error, and a skill reviews against a
- * local copy only with `--tropes=<path>`. The page wraps the catalog in HTML, so [extract] takes it from the data URI
- * of the download link or from the block that renders it. It accepts only a text structured like the catalog, with a
- * Markdown title as the first line and at least five trope headings.
+ * local copy only with `--tropes=<path>`, which [TropesText.read] checks as a download. [extract] takes the catalog
+ * from the data URI of the download link or from the block of the page. Both accept only a text that
+ * [TropesText.looksLikeCatalog] accepts: a Markdown title as the first line and at least five trope headings.
  */
 class Tropes(
     private val transport: (String) -> Response = ::http
@@ -50,7 +50,7 @@ class Tropes(
                 response is Response.Failure -> response.reason
                 response !is Response.Body -> null
                 response.bytes.size > MAX_BYTES -> "response exceeds $MAX_BYTES bytes"
-                decode(response.bytes).isBlank() -> "empty response"
+                TropesText.isBlank(decode(response.bytes)) -> "empty response"
                 else -> null
             }
         val catalog = (response as? Response.Body)?.takeIf { failure == null }?.let { extract(decode(it.bytes)) }
@@ -80,9 +80,7 @@ class Tropes(
         private const val HEX = 16
         private const val ESCAPE = 3
         private val SUCCESS = 200..299
-        private const val NO_CATALOG =
-            "response has no valid catalog (expected an H1 and at least $MIN_HEADINGS trope headings)"
-        private val HEADING = Regex("""(?m)^## \S""")
+        private const val NO_CATALOG = "response ${TropesText.STRUCTURE}"
         private val DATA_URI = Regex("""href="(data:text/markdown[^"]*)"""")
         private val PRE = Regex("""<pre[^>]*>(.*?)</pre>""", RegexOption.DOT_MATCHES_ALL)
         private val ENTITY = Regex("""&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);""")
@@ -105,14 +103,10 @@ class Tropes(
                 "larr" to "\u2190"
             )
 
-        /** Whether [text] is structured like the catalog: a Markdown title first and [MIN_HEADINGS] trope headings. */
-        fun looksLikeCatalog(text: String?): Boolean =
-            text != null && text.trimStart().startsWith("# ") && HEADING.findAll(text).count() >= MIN_HEADINGS
-
         /** The catalog in [body]: the body itself, or the data URI of the download link or the block of a page. */
         fun extract(body: String): String? {
-            if (body.isBlank()) return null
-            val head = body.trimStart().take(HEAD).lowercase()
+            if (TropesText.isBlank(body)) return null
+            val head = TropesText.trimStart(body).take(HEAD).lowercase()
             val candidates =
                 if (!head.startsWith("<!doctype") && "<html" !in head) {
                     listOf(body)
@@ -122,16 +116,15 @@ class Tropes(
                         PRE.find(body)?.let { unescape(it.groupValues[1]) }
                     )
                 }
-            return candidates.firstOrNull(::looksLikeCatalog)
+            return candidates.firstOrNull(TropesText::looksLikeCatalog)
         }
 
         /** The size, the count of trope headings, and the start of the SHA-256 of [catalog], for the log of a run. */
         fun describe(catalog: String): String {
             val bytes = catalog.toByteArray(Charsets.UTF_8)
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            return "fetched ${bytes.size} bytes, ${HEADING.findAll(
-                catalog
-            ).count()} trope heading(s), sha256 ${digest.take(SHORT_HASH)}"
+            val count = TropesText.headings(catalog)
+            return "fetched ${bytes.size} bytes, $count trope heading(s), sha256 ${digest.take(SHORT_HASH)}"
         }
 
         /** The text of a `data:` URI, in base64 or percent-encoded, or an empty text when it is malformed. */

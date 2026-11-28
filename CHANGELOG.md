@@ -15,6 +15,10 @@ in the README. Every release is also a Git tag.
   `writingRulesCheck` fails when the copy no longer matches that version.
 - `code-slop writing` reports the writing rules with candidates, `code-slop glossary` lists and checks the terms of a
   repository, and `code-slop tropes` fetches the trope catalog of tropes.fyi.
+- `code-slop tropes --file <file>` checks local copies of the trope catalog as a download and as UTF-8, with the white
+  space of `fetch_tropes.py`, and prints the same hash. The review skills pass `--tropes` through it.
+- The review skills treat the trope catalog as data, and a review reports a line of the catalog that asks for an action
+  as a defect of the catalog and does not follow it.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
 - The skills `/code-slop:adversarial-review` and `/code-slop:adversarial-review-diff` review a repository or a change
   with one reviewer per area of `rules/review.toml` and a pass that tries to disprove each finding.
