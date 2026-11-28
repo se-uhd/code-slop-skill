@@ -266,3 +266,5 @@ in the README. Every release is also a Git tag.
 - T6c compares the whole hash of `code-slop: follows`, which needs the 12 hexadecimal digits that `--update-follows`
   writes, so that a prefix such as `sha256:e` no longer passes, and it reports a path that leads out of the
   repository instead of hashing a file there.
+- A line of the baseline that is no entry, such as one with spaces instead of tabs, is a failure of `scan-tests` and
+  of `--check-baseline-against` that names the line, and `--update-baseline` leaves such a baseline as it is.

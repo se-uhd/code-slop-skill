@@ -289,8 +289,10 @@ detectors of two profiles of a file find it, such as Vitest and `node:test`.
   comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for
   `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
-  holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
-  full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
+  holds the count of errors per rule and file that the repository tolerates, one entry per line with the rule, the
+  file, and the count separated by tabs. A scan fails when a file has more, and a full scan fails when a file has
+  fewer, so that the baseline only falls. A line that is no entry is a failure that names the line, and
+  `--update-baseline` then leaves the file as it is. `--create-baseline` writes it once,
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
   allows more than at the revision or the configuration checks less than at the revision, which CI runs against the
   base of a pull request. This baseline guard reads the

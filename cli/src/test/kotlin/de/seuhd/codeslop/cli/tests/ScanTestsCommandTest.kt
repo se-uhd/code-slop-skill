@@ -127,6 +127,25 @@ class ScanTestsCommandTest {
     }
 
     @Test
+    fun `names a line of the baseline that is no entry, and refuses to update the baseline`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        val file = repository.root.resolve(Baseline.DEFAULT_PATH)
+        Files.writeString(file, Files.readString(file).replace("I5\t$path\t1", "I5 $path 1"))
+        repository.commit()
+        err.reset()
+
+        val scan = run()
+        val update = run("--update-baseline")
+        val check = run("--check-baseline-against", "HEAD")
+
+        assertThat(listOf(scan, update, check))
+            .containsExactly(CheckResult.EXIT_VIOLATIONS, CheckResult.EXIT_FAILURE, CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.startsWith("${Baseline.DEFAULT_PATH}:2: ") }).hasSize(3)
+        assertThat(Files.readString(repository.root.resolve(Baseline.DEFAULT_PATH))).contains("I5 $path 1")
+    }
+
+    @Test
     fun `fails on an error that the baseline does not allow`() {
         repository.write(path, sleeps(1))
 

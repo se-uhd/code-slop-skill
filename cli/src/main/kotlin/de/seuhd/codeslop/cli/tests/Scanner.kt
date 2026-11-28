@@ -122,7 +122,7 @@ class Scanner(
     private fun readBaseline(failures: MutableList<String>): Baseline =
         try {
             if (Files.isDirectory(root)) {
-                baseline()
+                baseline().also { failures += it.problems(baselinePath) }
             } else {
                 failures += "$root: no such directory"
                 Baseline(emptyMap())

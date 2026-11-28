@@ -52,7 +52,7 @@ class ScanTestsCommand(
         return when {
             create -> createBaseline(file)
             update && Files.exists(file) && !Baseline.isBaseline(file) -> foreignBaseline()
-            update -> updateBaseline(file)
+            update -> scanner.baseline(file).let { if (it.malformed.isEmpty()) updateBaseline(file) else malformed(it) }
             else -> checkBaseline(revision.orEmpty(), file)
         }
     }
@@ -88,6 +88,11 @@ class ScanTestsCommand(
         return CheckResult.EXIT_FAILURE
     }
 
+    private fun malformed(baseline: Baseline): Int {
+        baseline.problems(scanner.baselinePath).forEach(err::println)
+        return CheckResult.EXIT_FAILURE
+    }
+
     private fun updateBaseline(baselineFile: Path): Int {
         val old = scanner.baseline(baselineFile)
         val counts = scanner.counts()
@@ -117,14 +122,20 @@ class ScanTestsCommand(
         val path = Renames.baselinePathAt(root, commit)
         val text = Git.run(root, "show", "$commit:$path")
         if (text == null) out.println("$revision has no $path, so its baseline allows no error.")
-        val raised = Baseline.read(baselineFile).raisesOver(Baseline.parse(text.orEmpty()), Renames.since(root, commit))
+        val working = Baseline.read(baselineFile)
+        working.problems(scanner.baselinePath).forEach(err::println)
+        val raised = working.raisesOver(Baseline.parse(text.orEmpty()), Renames.since(root, commit))
         raised.forEach { raise ->
             val entry = "${raise.count} of ${raise.key.rule} in ${raise.key.path}"
             err.println("${scanner.baselinePath}: allows $entry, $revision ${raise.allowed}.")
         }
         val loosened = Loosening.violations(root, commit, revision, config)
         loosened.forEach { err.println(it) }
-        return if (raised.isEmpty() && loosened.isEmpty()) CheckResult.EXIT_CLEAN else CheckResult.EXIT_VIOLATIONS
+        return when {
+            raised.isNotEmpty() || loosened.isNotEmpty() -> CheckResult.EXIT_VIOLATIONS
+            working.malformed.isNotEmpty() -> CheckResult.EXIT_FAILURE
+            else -> CheckResult.EXIT_CLEAN
+        }
     }
 
     private fun updateFollows(paths: List<String>?): Int {
