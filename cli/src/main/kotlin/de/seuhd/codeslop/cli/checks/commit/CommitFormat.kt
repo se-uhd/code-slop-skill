@@ -9,7 +9,7 @@ import kotlin.io.path.name
 
 /**
  * The format of a commit message, read from the table `[commit]` of `code-slop.toml`: a Conventional Commits subject,
- * a blank line, a body of bullets, and the trailers as the last paragraph.
+ * a blank line, a body of bullets, and the trailers as the last paragraph. The body may open with a summary.
  *
  * @property skipAuthors globs over the author email of a commit that a range leaves out, in which only `*` is special
  * @property checkMerges whether a message file is checked while Git records a merge
@@ -28,6 +28,8 @@ data class CommitFormat(
     val maxLine: Int = 72,
     val maxBullets: Int = 5,
     val maxBulletLines: Int = 2,
+    val maxSummaryWords: Int = 25,
+    val maxSummaryLines: Int = 2,
     val skipAuthors: List<String> = listOf("*[bot]@users.noreply.github.com"),
     val checkMerges: Boolean = false,
     val advice: String? = null,
@@ -79,10 +81,12 @@ data class CommitFormat(
             val defaults = CommitFormat()
             return CommitFormat(
                 types = config.strings("types") ?: defaults.types,
-                maxSubject = config.int("max-subject") ?: defaults.maxSubject,
-                maxLine = config.int("max-line") ?: defaults.maxLine,
-                maxBullets = config.int("max-bullets") ?: defaults.maxBullets,
-                maxBulletLines = config.int("max-bullet-lines") ?: defaults.maxBulletLines,
+                maxSubject = config.int("max-subject", defaults.maxSubject),
+                maxLine = config.int("max-line", defaults.maxLine),
+                maxBullets = config.int("max-bullets", defaults.maxBullets),
+                maxBulletLines = config.int("max-bullet-lines", defaults.maxBulletLines),
+                maxSummaryWords = config.int("max-summary-words", defaults.maxSummaryWords),
+                maxSummaryLines = config.int("max-summary-lines", defaults.maxSummaryLines),
                 skipAuthors = config.strings("skip-authors") ?: defaults.skipAuthors,
                 checkMerges = config.bool("check-merges") ?: defaults.checkMerges,
                 advice = config.string("advice"),
@@ -97,6 +101,11 @@ data class CommitFormat(
                 cleanup = Cleanup.from(config)
             )
         }
+
+        private fun Config.int(
+            key: String,
+            default: Int
+        ): Int = int(key) ?: default
 
         private fun list(words: List<String>): String =
             when (words.size) {

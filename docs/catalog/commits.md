@@ -14,6 +14,7 @@ files instead.
 | CO7 | A line of the body has at most 72 characters | deterministic | `check-commit` |
 | CO8 | The body has one to five bullets | deterministic | `check-commit` |
 | CO9 | The trailers form the last paragraph | deterministic | `check-commit` |
+| CO10 | A summary before the bullets is one sentence of at most 25 words | deterministic | `check-commit` |
 
 ## Rules
 
@@ -62,7 +63,7 @@ References:
 
 ### CO4: A blank line and a body of bullets follow the subject
 
-The second line is blank, and a body of at least one bullet follows it.
+The second line is blank, and a body of at least one bullet follows it, after an optional summary (CO10).
 
 Why: The body states why the change was made, which the diff does not show.
 
@@ -76,8 +77,8 @@ References:
 
 ### CO5: The body holds only bullets and their continuation lines
 
-Each line of the body starts a bullet with `- ` or continues the bullet above it with two spaces. A blank line separates
-only the trailers.
+Each line of the body after the summary (CO10) starts a bullet with `- ` or continues the bullet above it with two
+spaces. A blank line separates only the summary and the trailers.
 
 Why: Bullets keep each reason short and separate, and a check can count them.
 
@@ -145,3 +146,21 @@ Exemption: None.
 References:
 
 - coffee-kitty, scripts/check-commit-message.sh
+
+### CO10: A summary before the bullets is one sentence of at most 25 words
+
+The body may open with one sentence that summarizes the change. It ends with a period, has at most 25 words on at most
+two lines, and a blank line and the bullets follow it. A paragraph counts as the summary when its first line starts with
+no space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a
+code span or a quotation counts as one word.
+
+Why: A change of several parts can need one sentence on its purpose that no single bullet states. The limits keep that
+sentence a summary, and the reasons stay in the bullets.
+
+Fix: Shorten the sentence or move its detail into a bullet, and add the blank line and at least one bullet.
+
+Exemption: None.
+
+References:
+
+- ASD-STE100, rule 6.1: a sentence of descriptive writing has at most 25 words
