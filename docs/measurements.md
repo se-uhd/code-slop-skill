@@ -1,4 +1,4 @@
-# Measurements of the test scanner, the writing rules, and the hooks of the texts
+# Measurements of the test scanner, the writing rules, the hooks of the texts, and PIT
 
 `code-slop scan-tests --candidates` ran read-only over clones of the main checkouts of the five repositories that use
 code-slop, on 2026-11-27, with the defaults and without a configuration file. The clone of mattermost-plugins leaves out
@@ -382,3 +382,65 @@ that only records its arguments:
 
 The recorded events of Codex 0.172 show that it denies a call on `"deny"`, runs it without a word on `"ask"`, and gives
 `additionalContext` to the model, so Codex gets the note instead of the question.
+
+## Equivalent mutants of PIT
+
+On 2026-11-27, the tests of the branches `kill-lang`, `kill-lang2`, `kill-ts`, `kill-kotlin`, `kill-go-core`, and
+`tokens-api` killed most surviving mutants of `lang` and of the detectors, and the reviews on these branches judged the
+rest equivalent or reachable only by contrived input. The list below keeps those that still survive or have no test in
+the measurement of ADR 011 at cfd09a8, with the lines of cfd09a8. For each mutant that a review names, the PIT report of
+its branch gave the class, the method, the signature, the mutator, and the description, and the source of the named line
+at the commit of the review showed the code that the review describes. A lookup by these five fields found the mutant in
+the reports of cfd09a8, and the source of its line there holds the same code.
+
+Kotlin compiles the body of an inline function of the standard library, such as `any`, `all`, `count`, or
+`forEachIndexed`, into its caller, under line numbers after the end of the source file. The reviews read some mutants of
+such code and judged them equivalent, such as the shortcut for an empty `Collection` and the checks for an overflow of
+an index or a count, which no input of this code reaches. In the reports of cfd09a8, 322 of the 814 mutants that survive
+or have no test have a line after the end of their file, and 11 more are in the comparators of `sortedBy` and similar
+functions, which Kotlin compiles into classes of their own. The table leaves these mutants out, except the comparator of
+`Loops`, which a review named. The paths are relative to `cli/src/main/kotlin/de/seuhd/codeslop/cli/`.
+
+| File | Lines (mutants) | Mutator of PIT | Why no test kills the mutant |
+| --- | --- | --- | --- |
+| `lang/Loops.kt` | 77, 151, 158, 172, 175, 197 | `CONDITIONALS_BOUNDARY` | No bracket is its own partner. |
+| `lang/Chains.kt` | 110, 121 | `CONDITIONALS_BOUNDARY` | No bracket is its own partner. |
+| `lang/Expressions.kt` | 71 | `CONDITIONALS_BOUNDARY` | No bracket is its own partner. |
+| `lang/Loops.kt` | 166, 170, 184 | `CONDITIONALS_BOUNDARY` | The bound is at the end of the tokens. |
+| `lang/Loops.kt`, `lang/Chains.kt` | 137, 263; 276 | `CONDITIONALS_BOUNDARY` | `isWord` of a negative index is false, so the guard `> 0` adds nothing. |
+| `lang/Loops.kt` | 17 | `CONDITIONALS_BOUNDARY` | `it in innermost.indices` always holds. |
+| `lang/Loops.kt` | 12, the comparator of `sortedBy` | `PRIMITIVE_RETURNS` | `find()` returns the loops in order. |
+| `lang/Loops.kt` | 102 | `MATH` | Only `;` before `for` on the same line reaches it. |
+| `lang/Chains.kt` | 157 | `CONDITIONALS_BOUNDARY` | Only an unbalanced `[` in a file that starts with `.` reaches it. |
+| `lang/Expressions.kt` | 69 | `CONDITIONALS_BOUNDARY` | A comparison as the last token leaves an empty right side. |
+| `lang/Tokens.kt` | 81 (2) | `CONDITIONALS_BOUNDARY`, `EMPTY_RETURNS` | The partner of an opening parenthesis comes after it, so it is never at index 0, and `Collections.emptyList()` is empty as well. |
+| `lang/Tokens.kt` | 210 (3) | `CONDITIONALS_BOUNDARY` | The positions hold backticks, never a newline. |
+| `lang/Lexer.kt` | 87 | `CONDITIONALS_BOUNDARY` | `previousWord` runs after a character that is not blank, so `end` never reaches 0. |
+| `lang/Lexer.kt` | 93, 416 | `CONDITIONALS_BOUNDARY` | `indexOf` never returns 0 there. |
+| `lang/Lexer.kt` | 185 (3) | `MATH` | The search for the close starts later only inside the opener `--[==[`, which holds no `]`. |
+| `lang/Lexer.kt` | 220 | `VOID_METHOD_CALLS` | The loop steps over the closing bracket anyway. |
+| `lang/Lexer.kt` | 447 | `CONDITIONALS_BOUNDARY` | The next line checks offset 0 again. |
+| `lang/Imports.kt` | 55 | `MATH` | Only a Kotlin script line such as `PI * 2` right after an import reaches it. |
+| `lang/LanguageAdapter.kt` | 15, 22, 35 (2) | `EMPTY_RETURNS` | `Collections.emptyList()` and `""` replace values that are empty already, and Kotlin never calls the bridges of `DefaultImpls`. |
+| the adapters of AppleScript, Lua, Python, and the shell | 8 (2) and 13; 11; 8; 7 | `EMPTY_RETURNS` | The same. |
+| `tests/detectors/common/AssertedTexts.kt` | 79 | `MATH` | The extra token is in the operand already, or holds no words. |
+| `tests/detectors/kotlin/Jvm.kt` | 43 | `CONDITIONALS_BOUNDARY` | The last token of a lambda is never a call name. |
+| `tests/detectors/kotlin/Jvm.kt` | 576 | `CONDITIONALS_BOUNDARY` | The bound is at the last token, which cannot start a constant. |
+| `tests/detectors/kotlin/Jvm.kt` | 577 | `CONDITIONALS_BOUNDARY` | An owner is removed at its own brace. |
+| `tests/detectors/kotlin/Jvm.kt` | 579 | `MATH` | `X::class <word>` adds no owner that holds a constant. |
+| `tests/detectors/kotlin/Kotlin.kt` | 107 (2) | `CONDITIONALS_BOUNDARY` | The bounds are at the first and the last token. |
+| `tests/detectors/kotlin/Kotlin.kt` | 127, 128 | `MATH` | `@Disabled` and `@Ignore` of JUnit take only `value`. |
+| `tests/detectors/typescript/Script.kt` | 213, 225 | `MATH` | The walk to the enclosing bracket ends at the same bracket from either start. |
+
+The list leaves out the entries of the reviews that the check could not confirm at cfd09a8:
+
+- the two mutants of `tests/detectors/go/GoTesting.kt:223` of `tokens-api`, whose line is gone;
+- `tests/detectors/common/AssertedTexts.kt:55` of `tokens-api`, because the test of a range moved into the class
+  `Ranges`, and no review read its mutants;
+- the entries of `kill-ts` and `kill-kotlin` for the files that `tokens-api` moved onto the navigation of the tokens,
+  which `tokens-api` reports as gone with the guards that held them;
+- the entries without a line, such as "about 40" in Go and the core and "index boundaries where 0 and -1 give the same
+  result" in the TypeScript detectors.
+
+The `interpreters` of `lang/LanguageAdapter.kt:29` and of the adapters of Go, Kotlin, Swift, and TypeScript came after
+the reviews and have the same mutant of `emptyList()`, which no review read.

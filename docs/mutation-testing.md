@@ -74,18 +74,21 @@ of the machine (`taskpolicy -c background`), `detekt` alone counted 2 surviving 
 which gave 162 of 168.
 
 PIT allows a test 3 times its normal time plus 4 seconds, instead of 1.25 times plus 2 seconds, so a test may run 3
-times as slowly as without load before its mutant counts as detected. `scripts/pit-job.sh` runs PIT once more when a
-run passes and its log says that a minion died, and fails when a minion dies again, because the mutant of that minion
-counts as detected. PIT 1.30 cannot run a single mutant again, and its history of earlier results needs a plugin, so
-running the timed-out mutants once more alone would run their classes again, which hold the slowest tests. Counting
-every `RUN_ERROR` as surviving would be wrong here: 13 mutants of `models` make the code call `exitProcess`, which ends
-their minion in every run, and without them `models` would fall to 89.7%.
+times as slowly as without load before its mutant counts as detected. `scripts/pit-job.sh` runs PIT once more when a run
+passes and its log says that a minion died, and fails when a minion dies again, because the mutant of that minion counts
+as detected. Each run passes `--rerun` to the PIT tasks, because Gradle otherwise skips the task of the second run as up
+to date, or takes the result of an earlier run from its build cache, and the log does not show a lost minion. In the
+measurement of ADR 011, PIT lost a minion in two jobs, and without `--rerun` the second run of each took 1 second. PIT
+1.30 cannot run a single mutant again, and its history of earlier results needs a plugin, so running the timed-out
+mutants once more alone would run their classes again, which hold the slowest tests. Counting every `RUN_ERROR` as
+surviving would be wrong here: 4 mutants of `models` make the code call `exitProcess`, which ends their minion in every
+run. With the full mutation matrix, which runs every test that covers a mutant, 13 do.
 
 A test that sleeps 2 seconds in the run that measures the normal times and 5 seconds with each mutant stands for a
 machine that slows it down 2.5 times. With 1.25 times plus 2 seconds, PIT counted both surviving mutants that the test
 covers as timed out, and the run took 35 seconds. With 3 times plus 4 seconds, both survived, in 27 seconds, and a
-mutant that makes a loop run forever timed out with both settings. The run times of the full jobs with the new settings
-are measured after the merge (`docs/design.md`, Thresholds after a merge).
+mutant that makes a loop run forever timed out with both settings. ADR 011 records the run times of the full jobs with
+these settings.
 
 ## Gaps
 
@@ -96,7 +99,7 @@ The checks of a change miss these cases, and the run of the night finds the chan
 * A changed or new test that reaches a mutant without a test only through another class lowers the test strength of
   that class only in the run of the night too. The choice reads only the classes that a test names. Running all classes
   after every change of a test would run each job in full, since each group has such mutants (1 in `detekt`, 12 in
-  `models`, and 37 in `cli`).
+  `models`, and 123 in `cli` in the measurement of ADR 011).
 * A person who can delete caches (`actions: write`) can remove a cache of the merge ref between the restore and the
   second check. Such a person can also push branches and start workflows, which ADR 011 does not guard against.
 * A slowdown of more than 3 times during the mutants still counts a surviving mutant as detected.
@@ -104,6 +107,6 @@ The checks of a change miss these cases, and the run of the night finds the chan
 ## Costs
 
 * A pull request downloads the tools of mise in each job, and each job of PIT makes two calls of the REST API.
-* A mutant that makes a fast test loop forever takes about 4 seconds instead of 2 before it counts as timed out. The 99
-  timed-out mutants of an earlier report of the job `cli lang` would add about 200 seconds of the time of the minions,
-  about 50 seconds with 4 threads, to a run of 4822 seconds.
+* A mutant that makes a fast test loop forever takes about 4 seconds instead of 2 before it counts as timed out. The
+  122 timed-out mutants of the job `cli lang` in the measurement of ADR 011 add about 250 seconds of the time of the
+  minions, about 40 seconds with 6 threads, to a run of 10329 seconds.

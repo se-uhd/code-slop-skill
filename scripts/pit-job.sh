@@ -16,7 +16,9 @@
 #   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job.
 #
 # PIT counts the mutant of a minion that died as detected. When a run passes and PIT lost a minion, the script runs it
-# once more, and fails when PIT loses a minion again.
+# once more, and fails when PIT loses a minion again. Each run passes --rerun after each PIT task, because the check
+# reads the log of the run. Without it, Gradle skips the task of the second run as up to date, or takes the result of
+# an earlier run from the build cache, and the log does not show a lost minion.
 set -euo pipefail
 # The arrays expand as ${name[@]+"${name[@]}"}, because bash 3.2 of macOS treats an empty array as unset.
 
@@ -49,10 +51,14 @@ jobProperties=()
 [ -z "$left" ] || jobProperties+=("-PpitExcluded=$left")
 
 pit() {
-    local log attempt
+    local log attempt arg runArgs=()
+    for arg in "$@"; do
+        runArgs+=("$arg")
+        case $arg in *:pitest) runArgs+=(--rerun) ;; esac
+    done
     log=$(mktemp)
     for attempt in 1 2; do
-        if ! gradle "$@" ${gradleArgs[@]+"${gradleArgs[@]}"} 2>&1 | tee "$log"; then
+        if ! gradle "${runArgs[@]}" ${gradleArgs[@]+"${gradleArgs[@]}"} 2>&1 | tee "$log"; then
             rm -f "$log"
             return 1
         fi
