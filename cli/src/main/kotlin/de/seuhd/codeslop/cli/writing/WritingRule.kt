@@ -26,7 +26,6 @@ class WritingRule(
             .mapNotNull(TextKind::of)
             .toSet()
 
-    /** The kinds of text in which a finding of the rule is a candidate for a review, with the reason in the catalog. */
     private val candidateKinds: Set<TextKind> =
         config
             .strings("candidate-kinds")

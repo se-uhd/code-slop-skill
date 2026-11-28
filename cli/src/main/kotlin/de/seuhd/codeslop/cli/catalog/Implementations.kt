@@ -12,9 +12,10 @@ import kotlin.io.path.readText
  * line, such as `check-comments`, or `detekt:<rule>`, a rule of the subproject `detekt`. `models:<name>` is a function
  * or a class of the subproject `models`, and `test:<path>` a test file of the repository. `profiles` is the tool of
  * each profile, and `diff` the check of the hooks that compares a change with HEAD (`Weakening`).
+ *
+ * @param root the root of a checkout of code-slop-skill, or null when only the checks of the command line are known
  */
 class Implementations(
-    /** The root of a checkout of code-slop-skill, or null when only the checks of the command line are known. */
     private val root: Path?
 ) {
     private val declarations by lazy { declarations("detekt") to declarations("models") }

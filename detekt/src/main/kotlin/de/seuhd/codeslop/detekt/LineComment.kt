@@ -16,10 +16,10 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
 /**
- * Reports each comment that is not a KDoc, unless it is `// ADR-NNN <text>` with the number of an ADR of the folder
- * `adrDirectory`, which points to a decision. `// External: <link> <reason>` of at most three lines passes too, for a
+ * Reports each comment that is not a KDoc, unless it is a pointer `// ADR-NNN <text>` to a decision, with the number of
+ * an ADR of the folder `adrDirectory`. `// External: <link> <reason>` of at most three lines passes too, for a
  * constraint of a library or platform that the code cannot change. Comments on consecutive lines count as one comment
- * (rules CM1 and CM2). An exemption comment of the test scanner stands inside such a pointer, as in
+ * (rules CM1 and CM2). An exemption comment of the test scanner is written inside such a pointer, as in
  * `// ADR-024 code-slop: allow N5 <reason>`, so this rule needs no exception for it.
  */
 class LineComment(
@@ -100,8 +100,9 @@ class LineComment(
         private val ADR_FILE = Regex("""\d{3}-.+\.md""")
         private val EXTERNAL = Regex("""External: https?://\S+ \S.*""")
         const val FORMAT =
-            "Delete the comment. Encode a rule as a type, a test, or a check, and record a decision in an ADR with " +
-                "'// ADR-NNN <text>'. For a constraint of a library or platform, write '// External: <link> <reason>'."
+            "Delete the comment. Encode a rule as a type, a test, or a check. Record a decision in an ADR, and point " +
+                "to it with '// ADR-NNN <text>'. For a constraint of a library or platform, write " +
+                "'// External: <link> <reason>'."
 
         const val DEFAULT_ADR_DIRECTORY = "doc/adr"
 

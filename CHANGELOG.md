@@ -8,7 +8,7 @@ in the README. Every release is also a Git tag.
 ### Added
 
 - The writing rules W1 to W46 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
-  of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 013).
+  of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
 - `check-messages` checks the messages of the code, and the checks of comments, Markdown files, and commit messages
   apply the writing rules of their kind.
 - `gradle syncWritingRules` copies the selected rules of ai-slop-skill at a pinned version into `rules/ai-slop/`, and
@@ -17,10 +17,8 @@ in the README. Every release is also a Git tag.
   repository, and `code-slop tropes` fetches the trope catalog of tropes.fyi.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
 - `[vocabulary] glossary` adds the rows of a glossary that avoid a word in every sense to the avoided words.
-- The writing catalog has the kinds `post`, `brief`, `report`, and `reply` for the texts of a session. A rule gives
-  only candidates in the kinds of its `candidate-kinds`, and `code-slop writing --as <kind>` reads files as texts of a
-  kind.
-
+- The kinds `post`, `brief`, `report`, and `reply` of the texts of a session, `candidate-kinds` of a writing rule, and
+  `code-slop writing --as <kind>`, which reads files as texts of a kind.
 - The repository has a Gradle build with the subprojects `cli` (artifact `code-slop-cli`) and `models` (artifact
   `code-slop-models`), and a `mise.toml` that pins Java, Gradle, and TLC.
 - The manifests of the Claude Code plugin and of the pi package, and the MIT license.
@@ -35,18 +33,18 @@ in the README. Every release is also a Git tag.
   profiles for 16 frameworks with a bad and a good example per detector.
 - `catalog --check` keeps the layers apart, and `docs/catalog/tests.md` is generated from the rules and profiles.
 - `hook` dispatches the events of Claude Code, Codex, and pi after a tool call and at the end of a turn.
-- The Stop hook blocks the end of a turn while the test files that the agent edited in the turn have findings,
-  committed or not, at most three times after a prompt of the user. A change of others never blocks it (ADR 010).
+- The Stop hook blocks the end of a turn while the test files that the agent edited in the turn have findings, committed
+  or not, at most three times after a prompt of the user. A change by others never blocks the turn (ADR 010).
 - A TLA+ model that `gradle check` runs with TLC for the limits 0, 1, and 3 shows that every turn ends.
 - The hook checks a commit only when HEAD moved since the start of the turn or the last check, also after a shell
-  command that failed, and it reads `code-slop.toml` of HEAD, so that an agent cannot turn it off in a turn.
+  command that failed, and it reads `code-slop.toml` of HEAD, so that an agent cannot turn the check off in a turn.
 - The POSIX launcher `code-slop-hook.sh` starts the JVM only for an event that a check needs, and it exits 0 with a
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.
 - Next to the launcher and the runner, `vendor` writes a `.gitattributes` that keeps their LF line endings.
-- `vendor --check` fails on a copy that was edited, deleted, renamed, or added, a launcher that is not executable,
-  and a copy of another version. `docs/consumers.md` shows the step in the CI of a consumer.
+- `vendor --check` fails on a vendored file that was edited, deleted, renamed, or added, a launcher that is not
+  executable, and a copy of another version. `docs/consumers.md` shows the step in the CI of a consumer.
 - No path from `code-slop.toml` or a manifest leads out of the repository: the paths of `[vendor]`, the manifest,
   the baseline, and the files of `check-markdown` and `check-comments`.
 - Every command refuses a configuration file that links out of the repository, and the hook never follows such a link.
@@ -59,7 +57,7 @@ in the README. Every release is also a Git tag.
 - `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
   `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.
 - `sentencesInFirstLine` of a changelog counts the sentences of the first line of a bullet, as mattermost-plugins did.
-- A2 runs in diff mode in the hooks: the Stop hook and the commit check block a removed assertion, a new skip, a lower
+- A2 runs in diff mode in the hooks: The Stop hook and the commit check block a removed assertion, a new skip, a lower
   threshold of a build file, and a raised count or a new entry of the baseline, and so does an edit of the baseline.
 - `[tests.bats] bash` names the Bash of the Bats tests, and T11 flags a `[[ ]]` in the middle of a test only before
   Bash 4.1.
@@ -69,10 +67,10 @@ in the README. Every release is also a Git tag.
   strength, the tests that kill no mutant, and the surviving mutants.
 - The skills `review-tests` and `review-tests-diff` review the tests of a repository or of a change, confirm the
   strongest findings in a scratch worktree, and write their reports to `build/code-slop/`, which Git ignores.
-- `docs/measurements.md` records the hits of the scanner in five repositories and the false positives that the tuning
-  removed.
-- The build fails on a warning of the compiler, a finding of ktlint or detekt, a drop of coverage, or a duplicate of
-  45 tokens. CI also runs PIT, the toolchain check, the check of the commit messages, and Qodana.
+- `docs/measurements.md` records the findings of the scanner in five repositories and the false positives that the
+  tuning of the detectors removed.
+- The build fails on a warning of the compiler, a finding of ktlint or detekt, coverage below a minimum, or a duplicate
+  of 45 tokens. CI also runs PIT, the toolchain check, the check of the commit messages, and Qodana.
 - The release workflow builds with a read-only token and publishes the three jars with their SHA-256 checksums and
   provenance attestations from a separate job, once per version (immutable releases).
 - The library `code-slop-models` runs TLC and the Alloy Analyzer, draws statecharts and class diagrams with PlantUML,
@@ -87,17 +85,17 @@ in the README. Every release is also a Git tag.
   of the rule files, and `check-comments` the comments of the languages that `code-slop.toml` names.
 - An exemption comment exempts only the rules that it names, and `[exemptions] after` keeps it inside a comment of an
   allowed form, such as `// ADR-024 code-slop: allow N5 <reason>`.
-- `[commit] scope-directories` adds the folders of a repository to the scopes, such as the plugins of a monorepo.
+- `[commit] scope-directories` adds the folders of a repository, such as the plugins of a monorepo, to the scopes.
 - The Markdown limits of pi-mail and mattermost-plugins: long lines that an entry keeps, the lines of several files
   together, the sentences of a changelog bullet, sections in any order, and the record of older releases.
 - The rule lists take the markers and the table of mattermost-plugins, and `check-paths` checks the paths of the rules.
 - `check-comments --drafts` accepts a pointer to a draft ADR where `[comments] draft-flag` allows it.
-- The subproject `detekt` (artifact `code-slop-detekt`) holds the detekt rules of the comment rules for Kotlin.
+- The subproject `detekt` (artifact `code-slop-detekt`) holds the detekt rules that check the comment rules in Kotlin.
 - The catalogs `rules/comments.toml`, `rules/commits.toml`, and `rules/markdown.toml`, the comment profiles of eight
   languages, and the skill `/code-slop:review-comments`.
 - `scan-tests --list` prints the test files among the given files, which `review-tests-diff` uses to split a diff.
 - `[vocabulary.avoid]` maps the words that the prose of a repository avoids to the text to use instead, and
-  `check-markdown` (MD9), `check-comments` (CM13), and `catalog --check` refuse them outside `[vocabulary] exclude`.
+  `check-markdown` (MD9), `check-comments` (CM13), and `catalog --check` refuse them outside an exemption comment.
 - `[comments] rules` limits `check-comments` to some of its rules, such as CM13 where detekt checks the others.
 - `gradle check` runs `check-comments` over the comments of this repository with the words of `config/code-slop.toml`.
 
@@ -105,35 +103,39 @@ in the README. Every release is also a Git tag.
 
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - The generated catalog documents keep each code span on one line, where a check sees it whole.
-- `[tests] heuristics = "baseline"` and the field `baseline` of a catalog rule replace their figurative first names,
+- `[tests] heuristics = "baseline"` and the field `baseline` of a catalog rule replace their earlier figurative names,
   without an alias, since no release had them.
+- The messages of `LineComment` and `PrivateKDoc`, of the runner, and of some detectors say the same in plainer words.
+- A detector returns a `Finding`, the former `Hit`, and the finding of a scan with its path and rule is a `ScanFinding`.
+- The build runs the detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` on this repository, as
+  coffee-kitty and campus-coffee-consumption do, and KDoc stays on public declarations.
 - The config table `[escape-hatch]` is now `[exemptions]`, and the field `escape` of a catalog rule is `exemption`,
   without an alias, since no release had them.
 - `catalog --check` checks the coverage of each deterministic rule per profile, and refuses an unknown detection
   class, an unknown reference ID, and a stale file in `docs/catalog/`.
 - Each deterministic rule of the catalogs of comments, commits, Markdown, and models names what checks it in
   `checked-by`, which `catalog --check` resolves and `docs/catalog/` shows.
-- `catalog --check` finds the names of languages and tools in every field of a rule in their variants, such as
+- `catalog --check` finds the names of languages and tools in every field of a rule, also in variants such as
   `JUnit-style`, and `docs/catalog/` renders the rules of catalogs without groups.
 - New detectors: retries and focused tests in Bats, retries in Vitest, trivial assertions and untyped errors in
   Playwright, and call counts and unawaited rejections in `node:test`.
 - New detectors: `verify` without a call in Mockito and assertions without a check in WebTestClient. T11 also flags
   `[[ ]]` and `(( ))` in a Bats test, I5 a sleep in a loop that counts, and N5 a JUnit reason of one word.
 - The mutation summary says "unknown" for the tests that kill no mutant when the report cannot tell, and the shell
-  sampler stops when a test fails without a mutant and keys the tests by file and name.
+  sampler stops when a test fails without a mutant and identifies the tests by file and name.
 - The profiles name only the native tools and settings that flag their bad examples, and the rules cite only sources
   that support them.
 - The detectors of `scan-tests` match tokens, import aliases, call chains, and loops instead of regular expressions,
-  and catch 78 of the 81 variants of the adversarial review, which `VariantsTest` checks one by one.
-- A check that a call did not happen is no I2 hit, and I1 compares only the values of assertions with the production
-  code, without test names, messages, fixtures, and helpers.
+  and catch 79 of the 81 variants of the adversarial review, which `VariantsTest` checks one by one.
+- A check that a call did not happen is not an I2 finding, and I1 compares only the values of assertions with the
+  production code, without test names, messages, fixtures, and helpers.
 - `--check-baseline-against` fails when the revision does not resolve, reads the baseline of the revision at the path
   that its configuration names, and keeps the count of a renamed file, as the scan and `--update-baseline` do.
 - A rule that `code-slop.toml` turns off or narrows needs a `reason`, and a scan with errors shows an exemption comment
   in the comment form of the repository.
-- Outside a Git work tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
+- Outside a Git working tree, `scan-tests` reads the files on disk, and it skips only the generated directories that a
   language adapter declares relative to the root.
 - The hooks compare the baseline as `--check-baseline-against` does, and at the end of a turn with its start, so that a
-  committed raise or a new path of the baseline blocks the turn, and a deleted baseline does not (ADR 012).
+  raised count or a new path blocks the turn also after a commit, and a deleted baseline does not (ADR 012).
 - The Stop hook and the commit check read `code-slop.toml` of HEAD at the start of the turn, and a block shows the
   exemption comment in the comment form of the repository.

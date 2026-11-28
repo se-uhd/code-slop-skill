@@ -32,6 +32,15 @@ class LexerTest {
     }
 
     @Test
+    fun `an interpolation ends at the bracket that matches its braces`() {
+        val typescript = "const s = `\${ {a: 1}.a } // text`; // after\n"
+        val kotlin = "val s = \"\${listOf(1).map { it }} // text\" // after\n"
+
+        assertThat(comments("typescript", typescript) + comments("kotlin", kotlin))
+            .containsExactly("// after", "// after")
+    }
+
+    @Test
     fun `a slash after a non-null assertion or a postfix increment divides, and after a negation starts a regex`() {
         val text = "total! / n; // one\ni++ / 2; // two\nif (!/\\/\\//.test(s)) x(); // three\n"
 

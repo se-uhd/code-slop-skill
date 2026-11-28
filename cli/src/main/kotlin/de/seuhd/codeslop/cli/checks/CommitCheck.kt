@@ -90,7 +90,6 @@ class CommitCheck : Check {
         return CheckResult(violations)
     }
 
-    /** The violations of the writing rules of commit messages, when the repository opts in to them. */
     private fun prose(
         writing: WritingChecks,
         label: String,

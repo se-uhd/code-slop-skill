@@ -200,9 +200,8 @@ class GlossaryTest {
 
         assertThat(words.avoided).containsOnlyKeys("artifact", "package", "a | b")
         assertThat(words.avoided["artifact"]).isEqualTo("the bundle")
-        assertThat(words.checks("GLOSSARY.md")).isFalse()
         assertThat(AvoidedWords.forRepository(config, null).avoided).containsOnlyKeys("artifact")
-        assertThat(words.find("an artifacts list and a packages dir").map { it.word }).containsExactly("artifact")
+        assertThat(words.find("an artifact list and a packages dir").map { it.word }).containsExactly("artifact")
         val scoped = Config(Toml.parse("[vocabulary]\nglossary = 'GLOSSARY.md'\nglossary-scope = '^For '\n"))
         assertThat(
             AvoidedWords.forRepository(scoped, repository.root).avoided

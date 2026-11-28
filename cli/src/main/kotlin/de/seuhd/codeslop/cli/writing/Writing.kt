@@ -109,13 +109,17 @@ class WritingChecks(
         path: String
     ): Boolean = kind in kinds && exclude.none { it.matches(path) } && !layout.manages(path)
 
-    /** The violations of the deterministic writing rules in [passages], which hold one file or one commit. */
+    /**
+     * The violations of the deterministic writing rules in [passages], which hold one file or one commit, without the
+     * findings whose rule ID and line [exempt] exempts, as an exemption comment does.
+     */
     fun violations(
         passages: List<Passage>,
         withLine: Boolean = true,
-        properNouns: Set<String> = emptySet()
+        properNouns: Set<String> = emptySet(),
+        exempt: (String, Int) -> Boolean = { _, _ -> false }
     ): List<Violation> =
-        writing.findings(passages, properNouns = properNouns).map {
+        writing.findings(passages, properNouns = properNouns).filterNot { exempt(it.rule, it.line) }.map {
             if (withLine) {
                 Violation(
                     it.path,

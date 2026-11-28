@@ -32,7 +32,6 @@ class GlossaryCheck(
     private val prose = terms.lines.filter { it.path != glossary.path }
     private val candidates = GlossaryCandidates(glossary, terms, minUses)
 
-    /** The lines of [prose] by each run of one to three words that they hold, in lowercase. */
     private val index: Map<String, List<Terms.Line>> by lazy {
         prose
             .flatMap { line ->
@@ -44,7 +43,6 @@ class GlossaryCheck(
             }.groupBy({ it.first }, { it.second })
     }
 
-    /** The lines that use [term], also with a plural suffix. */
     private fun uses(term: String): List<Terms.Line> {
         val key = WORD.findAll(term.lowercase()).joinToString(" ") { it.value }
         return (index[key].orEmpty() + index["${key}s"].orEmpty() + index["${key}es"].orEmpty()).distinct()
@@ -65,7 +63,7 @@ class GlossaryCheck(
         val uses =
             glossary.avoided.flatMap { row ->
                 val words = row.words.filter { it.lowercase() !in glossary.terms }
-                val avoided = AvoidedWords(words.associateWith { row.instead }, exact = words.toSet())
+                val avoided = AvoidedWords(words.associateWith { row.instead })
                 prose
                     .flatMap { line ->
                         avoided.find(line.text).map { line to it }
@@ -128,7 +126,6 @@ class GlossaryCheck(
 
     private fun place(line: Int): String = "${glossary.path}:$line"
 
-    /** Whether [word] of [row] is a term, in its spelling when the row avoids one spelling of capitals. */
     private fun term(
         word: String,
         row: Glossary.Avoided
@@ -148,10 +145,6 @@ class GlossaryCheck(
                 "identifiers, and ${glossary.path} has no entry for it"
         }
 
-    /**
-     * The compounds of two and three words of the identifiers that hold more than one word. A plural merges into its
-     * singular when the singular is a compound or a name of the glossary too.
-     */
     private fun compounds(): Map<String, List<Terms.Identifier>> {
         val raw =
             terms.identifiers

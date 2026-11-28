@@ -23,7 +23,7 @@ files instead.
 
 ### CM1: A comment outside a doc comment points to a decision, a document, or an external constraint
 
-A comment that is not a doc comment is a pointer: it names a decision record and the part of it that applies, a section
+A comment that is not a doc comment is a pointer: It names a decision record and the part of it that applies, a section
 of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its content moves
 into a name, a type, a test, a check, or a decision record.
 
@@ -107,7 +107,7 @@ hexagonal architecture, their functions, and the classes that bind configuration
 Why: An implementer of a port or an operator who sets a property reads the contract without the code behind it. The
 names alone do not state preconditions, units, or the meaning of an empty result.
 
-Fix: Write the contract: what the function promises, what it expects, and what it returns or throws.
+Fix: Write the contract: what the function guarantees, what it expects, and what it returns or throws.
 
 Exemption: An override inherits the doc comment of the declaration that it overrides.
 
@@ -168,11 +168,11 @@ References:
 ### CM9: A comment uses the typed form of dashes, arrows, and quotes
 
 A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, because
-these are the characters that a keyboard types.
+these are the characters on a keyboard.
 
 Why: Typographic characters in source code come from a generator, not from a person who typed the comment.
 
-Fix: Replace the character with its typed form, or restructure the sentence instead of a dash.
+Fix: Replace the character with its typed form, or restructure the sentence so that it needs no dash.
 
 Exemption: A test of the characters themselves keeps them in a string, not in a comment.
 
@@ -182,10 +182,10 @@ References:
 
 ### CM10: A comment marks no unfinished work
 
-A comment does not mark work for later, such as a to-do marker, a workaround, or a temporary fix. The work happens in
-the change or goes into an issue.
+A comment does not mark work for later, such as a to-do, a workaround, or a temporary fix. The work happens in the
+change or goes into an issue.
 
-Why: A marker of unfinished work outlives the change that wrote it, because nothing fails until someone reads it.
+Why: A marker of unfinished work outlives the change that added it, because nothing fails until someone reads it.
 
 Fix: Do the work in this change, or open an issue and delete the marker.
 
@@ -236,7 +236,7 @@ a use only by chance. A check finds every use, and its message names the term to
 
 Fix: Rewrite the comment with the term that the message names, and put a quoted name in a code span.
 
-Exemption: The files that the configuration excludes. An identifier keeps its name until a rename changes it.
+Exemption: `code-slop: allow CM13 <reason>`
 
 References:
 

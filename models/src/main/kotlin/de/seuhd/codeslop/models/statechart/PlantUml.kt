@@ -11,7 +11,7 @@ private const val UP = "\u2191"
  * is a composite state, and hidden edges for the arrows of the other panels keep the states in the same order.
  *
  * @param chart the chart
- * @param rules the sentence of the reader for each rule, by its name
+ * @param rules the sentence that states each rule in the words of the reader, by the name of the rule
  * @param model the name of the TLA+ model, such as `Counter`, which the caption names as the source of the chart
  * @return the PlantUML source
  */
@@ -75,7 +75,6 @@ private class StateIds(
     private val prefix: String,
     private val numbers: Iterator<Int>
 ) {
-    /** Returns the id of the next parent state. */
     fun next() = "${prefix}p${numbers.next()}"
 }
 

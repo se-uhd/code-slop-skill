@@ -1,8 +1,8 @@
 # The general catalog of comment rules. A comment that the code, a test, a type, or a check could state instead goes
-# stale without a failing build, and agents write such comments in quantity. The rules keep the comments that carry
+# stale without a failing build, and agents write such comments in quantity. The rules keep the comments that state
 # what the code cannot: the contract of an interface, the reason of a decision, and a constraint from outside.
 # The profiles in profiles/<language>/comments/ say how each rule shows in a language and which tool checks it.
-# Apply every rule as a diagnostic: read the code around a comment before a finding, and keep a comment that states
+# Apply every rule as a diagnostic: Read the code around a comment before a finding, and keep a comment that states
 # what the code cannot.
 
 [[rule]]
@@ -11,7 +11,7 @@ title = "A comment outside a doc comment points to a decision, a document, or an
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:LineComment"]
 principle = """
-A comment that is not a doc comment is a pointer: it names a decision record and the part of it that applies, a \
+A comment that is not a doc comment is a pointer: It names a decision record and the part of it that applies, a \
 section of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its \
 content moves into a name, a type, a test, a check, or a decision record.\
 """
@@ -101,7 +101,7 @@ rationale = """
 An implementer of a port or an operator who sets a property reads the contract without the code behind it. The \
 names alone do not state preconditions, units, or the meaning of an empty result.\
 """
-fix = "Write the contract: what the function promises, what it expects, and what it returns or throws."
+fix = "Write the contract: what the function guarantees, what it expects, and what it returns or throws."
 exemption = "An override inherits the doc comment of the declaration that it overrides."
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 
@@ -163,10 +163,10 @@ detection = "deterministic"
 checked-by = ["profiles"]
 principle = """
 A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, \
-because these are the characters that a keyboard types.\
+because these are the characters on a keyboard.\
 """
 rationale = "Typographic characters in source code come from a generator, not from a person who typed the comment."
-fix = "Replace the character with its typed form, or restructure the sentence instead of a dash."
+fix = "Replace the character with its typed form, or restructure the sentence so that it needs no dash."
 exemption = "A test of the characters themselves keeps them in a string, not in a comment."
 references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md (G.em-dash-glyphs)"]
 
@@ -176,10 +176,10 @@ title = "A comment marks no unfinished work"
 detection = "deterministic"
 checked-by = ["profiles"]
 principle = """
-A comment does not mark work for later, such as a to-do marker, a workaround, or a temporary fix. The work happens in \
+A comment does not mark work for later, such as a to-do, a workaround, or a temporary fix. The work happens in \
 the change or goes into an issue.\
 """
-rationale = "A marker of unfinished work outlives the change that wrote it, because nothing fails until someone reads it."
+rationale = "A marker of unfinished work outlives the change that added it, because nothing fails until someone reads it."
 fix = "Do the work in this change, or open an issue and delete the marker."
 exemption = "None."
 references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
@@ -228,5 +228,4 @@ A glossary that lists a word to avoid does not stop the next agent from writing 
 a use only by chance. A check finds every use, and its message names the term to use instead.\
 """
 fix = "Rewrite the comment with the term that the message names, and put a quoted name in a code span."
-exemption = "The files that the configuration excludes. An identifier keeps its name until a rename changes it."
 references = ["ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)"]

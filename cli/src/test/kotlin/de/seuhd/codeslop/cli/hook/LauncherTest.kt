@@ -25,7 +25,6 @@ class LauncherTest {
             ).parent
             .resolve("plugins/code-slop/hooks/code-slop-hook.sh")
 
-    /** Runs the launcher on [event] with the variables [environment], where a null value removes the variable. */
     private fun run(
         event: String,
         environment: Map<String, String?> = emptyMap()
@@ -129,7 +128,6 @@ class LauncherTest {
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(TIMEOUT / 3))
     }
 
-    /** A script [name] in the directory `fake-bin` that prints [output] to stderr and exits with [code]. */
     private fun fake(
         name: String,
         output: String,
@@ -142,7 +140,6 @@ class LauncherTest {
         return script
     }
 
-    /** The variables of a run with the scripts of `fake-bin` and the system tools only, and an existing jar. */
     private fun fakeEnvironment(javaHome: Path?): Map<String, String?> =
         mapOf(
             "PATH" to "${work.resolve("fake-bin")}:/usr/bin:/bin",

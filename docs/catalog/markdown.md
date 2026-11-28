@@ -48,14 +48,14 @@ References:
 
 ### MD3: A file has at most the lines of its entry
 
-A file has at most the number of lines of its entry. A file that an agent loads on every turn counts the rule files that
-load with it.
+A file has at most the number of lines of its entry. For a file that an agent loads on every turn, the count includes
+the lines of the rule files that load with it.
 
 Why: The instructions of an agent compete with the task for the context, and the documentation of the agents recommends
 a target size for them.
 
-Fix: Move text verbatim into a file that a path-scoped rule or a document holds, or delete text that a check already
-enforces. Never shorten text only to meet the limit.
+Fix: Move text verbatim into a path-scoped rule or a document, or delete text that a check already enforces. Never
+shorten text only to meet the limit.
 
 Exemption: An entry without a limit, with a source that states why.
 
@@ -148,7 +148,8 @@ by chance. A check finds every use, and its message names the term to use instea
 
 Fix: Rewrite the sentence with the term that the message names, and put a quoted name in a code span.
 
-Exemption: The files that the configuration excludes, such as a record that keeps the terms of its date.
+Exemption: An exemption comment in an HTML comment, `<!-- code-slop: allow MD9 <reason> -->`, on the line or above the
+paragraph.
 
 References:
 

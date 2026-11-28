@@ -15,9 +15,9 @@ import edu.mit.csail.sdg.translator.TranslateAlloyToKodkod
 import java.nio.file.Path
 
 /**
- * An Alloy model of classes, read with the API of the Alloy Analyzer. A sig that is not abstract, a one sig, or one of
- * [valueSigs] is a class, an abstract sig with one sigs an enum, and another abstract sig an abstract class. A field is
- * a property, and a function without parameters whose body is a constant is the bound of a value rule.
+ * An Alloy model of classes, read with the API of the Alloy Analyzer. A sig that is neither abstract nor a one sig nor
+ * one of [valueSigs] is a class, an abstract sig with one sigs an enum, and another abstract sig an abstract class. A
+ * field is a property, and a function without parameters whose body is a constant is the bound of a value rule.
  *
  * @property world the parsed model with its facts, assertions, functions, and commands
  * @property valueSigs the sigs that stand for values rather than classes, such as `Text`
@@ -33,14 +33,14 @@ class AlloyModel(
                 it.isAbstract == null && it.isOne == null && it.name !in valueSigs
             }
 
-    /** The abstract sigs with one sigs that stand for enums, without the value sigs. */
+    /** The abstract sigs that have one sigs and stand for enums, without the value sigs. */
     val enumSigs: List<Sig>
         get() =
             world.allReachableUserDefinedSigs.filter {
                 it.isAbstract != null && it.name !in valueSigs && children(it.name).isNotEmpty()
             }
 
-    /** The abstract sigs without one sigs that stand for abstract classes, without the value sigs. */
+    /** The abstract sigs that lack one sigs and stand for abstract classes, without the value sigs. */
     val abstractClassSigs: List<Sig>
         get() =
             world.allReachableUserDefinedSigs.filter {

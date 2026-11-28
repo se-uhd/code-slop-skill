@@ -106,10 +106,9 @@ class ExemptionComment(
         private val FOLLOWS = Regex("""^\S+#\S""")
         private val WORD = Regex("[A-Za-z]{2,}")
 
-        /** The marker at the start of a comment line: `//`, `#`, `--`, the opening of a block comment, or `*`. */
         private val MARKER = Regex("""^\s*(?:/\*+|//+|\*+|#+|--+(?:\[=*\[)?|\(\*+)?\s*""")
 
-        /** The exemption comments of the repository with [config], which knows the rules [knownRules]. */
+        /** The exemption comments of the repository with [config] and the known rule IDs [knownRules]. */
         fun from(
             config: Config,
             knownRules: Set<String>

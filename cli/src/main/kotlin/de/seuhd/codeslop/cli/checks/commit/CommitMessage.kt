@@ -10,8 +10,7 @@ class CommitMessage(
     /**
      * Returns the violations of [text], without a label.
      *
-     * @param fromFile whether [text] is a message file that Git has not cleaned up yet, which still holds the comment
-     *   lines and the diff below the scissors line of `git commit --verbose`
+     * @param fromFile whether [text] is a message file with the comment lines and the diff of `git commit --verbose`
      */
     fun check(
         text: String,
@@ -83,11 +82,6 @@ class CommitMessage(
         return violations
     }
 
-    /**
-     * The end of the body before the trailers, such as `Co-Authored-By`. By default, the trailers are the last
-     * paragraph from the fourth line on.
-     * With `trailers-after-subject`, the last paragraph after any blank line is the trailers, also the whole body.
-     */
     private fun endOfBody(lines: List<String>): Int {
         val first = if (format.trailersAfterSubject) 1 else BODY_START
         var start = lines.size
@@ -127,7 +121,6 @@ class CommitMessage(
         private val CONTINUATION = Regex("^ {2}[^ ]")
         private val SCISSORS = Regex("^# -+ >8 -+$")
 
-        /** The characters of the class `[:space:]` of the C.UTF-8 locale that the shell scripts trimmed. */
         private val SPACE = charArrayOf(' ', '\t', '\n', '\u000B', '\u000C', '\r')
     }
 }

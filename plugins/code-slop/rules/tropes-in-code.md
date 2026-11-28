@@ -30,7 +30,7 @@ names, are a kind of their own, which only the review and the glossary check rea
 | Vague attributions (consistent) | comment, doc, post | `best practice says`, `experts recommend` | W35, heuristic |
 | Self-echo (new) | doc, post | a phrase that returns in every paragraph | judgment |
 | Quotable one-liners (new) | doc, name | a tagline such as `Code that speaks for itself.` | judgment |
-| Forced figurative language (new) | all, name | `footgun`, `under the hood`, `escape hatch` | W22, and `[vocabulary] avoid` (CM13, MD9, W4) |
+| Forced figurative language (new) | all, name | `footgun`, `under the hood`, `escape hatch` | W22, and `[vocabulary.avoid]` (CM13, MD9, W4) |
 | Never-ending conclusion (new) | post | a final paragraph that adds clause after clause | judgment |
 | Comma-clipped trailing phrase (new) | commit, post | `Fixed the parser, finally.` | W36, heuristic |
 | Synonym cycling (new) | comment, doc, message, name | one concept named `user`, `member`, and `account` | the glossary (CM13, MD9, W4), and the candidates of `code-slop glossary --check` |

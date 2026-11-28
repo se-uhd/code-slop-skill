@@ -20,7 +20,7 @@ class ExemptionExample(
             .orEmpty()
 
     /** One line per comment marker of the files of [errors], each with the rule of its first error. */
-    fun lines(errors: List<Finding>): List<String> =
+    fun lines(errors: List<ScanFinding>): List<String> =
         errors.groupBy { marker(it.path) }.map { (marker, findings) ->
             "Where a case is justified, write `$marker ${directive(findings.first().rule)}` on its line or on the " +
                 "line above."
@@ -32,7 +32,6 @@ class ExemptionExample(
     private fun marker(path: String): String =
         (Languages.of(path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"
 
-    /** A text that [pattern] matches, such as `ADR-NNN ` for `ADR-\d{3} `. */
     private fun example(pattern: String): String =
         pattern
             .replace(Regex("""\\d\{(\d+)}""")) { "N".repeat(it.groupValues[1].toInt()) }

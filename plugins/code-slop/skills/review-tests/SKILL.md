@@ -10,7 +10,7 @@ metadata:
 # Review of the tests of a repository
 
 This skill finds tests that cannot fail when the behavior breaks and tests that fail when only the implementation
-changes, and it proposes the checks that keep such tests out of the build. The review is read-only: it changes the
+changes, and it proposes the checks that keep such tests out of the build. The review is read-only: It changes the
 code only in a scratch worktree, to confirm a finding, and removes the worktree afterwards.
 
 ## Client and paths
@@ -35,25 +35,25 @@ apply the deterministic rules by reading the code, with the examples of the prof
 ## Workflow
 
 1. **Scope.** Record the repository, `git rev-parse HEAD`, the parts that you review, and the test files and test
-   functions per language. Find the profiles that apply: a profile applies to a test file that contains one of its
+   functions per language. Find the profiles that apply: A profile applies to a test file that contains one of its
    `markers`, to every test file of its language when it has none, and to all test files when a build file matches
    its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those.
 
-2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on
-   stdout, both as `path:line: [ID] message`. Every error is a finding unless a test proves the scanner wrong, which
-   you report as a false positive with the reason. Each candidate needs judgment: read the test and the
-   production code, and report it as a finding or as an accepted case. Note the exemption comments
-   (`code-slop: allow <ID> <reason>`) and the baseline `code-slop-baseline.tsv`, and check whether each reason holds.
+2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on stdout,
+   both as `path:line: [ID] message`. Every error is a finding unless a test proves the scanner wrong. Report such an
+   error as a false positive with the reason. Each candidate needs judgment: Read the test and the production code, and
+   report it as a finding or as an accepted case. Note the exemption comments (`code-slop: allow <ID> <reason>`) and the
+   baseline `code-slop-baseline.tsv`, and check whether each reason holds.
 
-3. **Mutation data.** If the repository has a mutation testing tool with an adapter in `mutation/`, read its last
-   report or run it as the adapter describes, and run `code-slop mutation --tool <tool> <report>`. A test that kills
-   no mutant is a candidate for T, and a surviving mutant next to a test is a hint, not a finding. Do not add a tool or
-   a dependency to the repository. When the summary says that it cannot tell which tests kill no mutant, do not
-   infer them from the report.
+3. **Mutation data.** If the repository has a mutation testing tool with an adapter in `mutation/`, read its last report
+   or run it as the adapter describes, and run `code-slop mutation --tool <tool> <report>`. A test that kills no mutant
+   is a candidate for T, and a surviving mutant next to a test is a hint, not a finding. Do not add a tool or a
+   dependency to the repository. When the summary reports the tests that kill no mutant as unknown, do not infer them
+   from the report.
 
 4. **Judgment.** Go through the test files, all of them in a small repository and the files with the most production
-   code behind them in a large one, and say which ones you read. Apply the rules whose detection class is `judgment`
-   or `heuristic`. For every finding, read the production code:
+   code behind them in a large one, and say which files you read. Apply the rules with the detection class `judgment` or
+   `heuristic`. For every finding, read the production code:
    - for a T finding, name a concrete change to the production code that breaks the behavior while the test passes;
    - for an I finding, name a refactoring that keeps the behavior and makes the test fail;
    - for an I1 finding, decide whether the text is a contract (a requirement, the API definition, a document) or
@@ -67,7 +67,7 @@ apply the deterministic rules by reading the code, with the examples of the prof
 
 6. **Deterministic checks.** For each pattern that you found, and for the patterns that the repository could easily
    acquire, propose a check: a detector of `scan-tests`, or the native tool that the profile names, such as a detekt,
-   ESLint, or golangci-lint rule. State what it flags, what it cannot see, the hits and false positives on the current
+   ESLint, or golangci-lint rule. State what it flags, its limits, the findings and false positives on the current
    code (measured or estimated, and say which), and the exemption that it accepts. Say plainly when a pattern needs
    judgment.
 

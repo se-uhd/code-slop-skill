@@ -4,24 +4,20 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 
-/** An annotation of a Kotlin file with its name as the imports resolve it, such as `org.junit.jupiter.api.Test`. */
 internal data class Annotation(
     private val name: String,
     val at: Int,
-    /** The index of the opening parenthesis of the arguments, or null. */
     val arguments: Int?,
     val end: Int
 ) {
     val simpleName: String get() = name.substringAfterLast('.')
 
-    /** Whether the annotation is [simple] of a package that starts with one of [packages], or unqualified. */
     fun of(
         simple: Set<String>,
         vararg packages: String
     ): Boolean = simpleName in simple && ('.' !in name || packages.any { name.startsWith(it) })
 }
 
-/** The annotations, functions, and string arguments of Kotlin files. */
 internal object Kotlin {
     private const val MAX_FUN_DISTANCE = 6
     private val MODIFIERS =
@@ -66,7 +62,6 @@ internal object Kotlin {
         return Annotation(file.imports.resolve(segments.joinToString(".")), at, open, end)
     }
 
-    /** The index of `fun` of the function that the annotation ending before [from] annotates, or null. */
     fun function(
         file: SourceFile,
         from: Int
@@ -85,7 +80,6 @@ internal object Kotlin {
         return function
     }
 
-    /** The string literal of the argument at [open], positional or named `value`, or null when it has none. */
     fun reason(
         tokens: Tokens,
         open: Int?
@@ -100,7 +94,6 @@ internal object Kotlin {
         return value?.filter { tokens[it].kind == Token.Kind.STRING }?.joinToString("") { tokens[it].text }
     }
 
-    /** Whether the expression that starts at [start] is the body of a function or what a `return` gives back. */
     fun returned(
         tokens: Tokens,
         start: Int

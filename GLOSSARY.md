@@ -24,10 +24,11 @@ refuse them (`docs/checks.md`).
 | Term | Definition | Code | Source |
 |---|---|---|---|
 | test scanner | subcommand of the command line that runs the detectors over test files and reports errors and candidates | `scan-tests`, `Scanner`, `TestScanCheck` | `docs/design.md`, Test scanner |
+| finding | place in a test file where a detector reports that its rule applies, with a message for the agent. Note: A finding of a scan also carries the path, the rule, and the severity. | `Finding`, `ScanFinding` | `docs/design.md`, Test scanner |
 | error | finding of a detector of a deterministic rule, or of a heuristic rule with a baseline, that fails the scan unless an exemption or the baseline covers it | `Severity.ERROR` | `docs/design.md`, Test scanner |
 | candidate | finding of a detector of a heuristic rule that only a review judges | `Severity.CANDIDATE`, `--candidates` | `docs/design.md`, Test scanner |
 | exemption | exception to one or more rules for the lines that a comment `code-slop: allow <ID> <reason>` covers. Note: A rule that `code-slop.toml` turns off for globs, and the count of errors that the baseline tolerates, are not exemptions. | `Allowances` | `docs/adr/005-exemptions-and-baseline.md` |
-| exemption comment | comment `code-slop: allow <ID>[,<ID>...] <reason>` or `code-slop: allow-file <ID> <reason>` that states an exemption, with known rule IDs and a reason of at least two words. Note: `[exemptions] after` of `code-slop.toml` names the text that may come before `code-slop:` in a repository whose comment rules allow only some forms of comment. | `ExemptionComment`, `ExemptionExample`, `[exemptions]` | `docs/adr/005-exemptions-and-baseline.md` |
+| exemption comment | comment `code-slop: allow <ID>[,<ID>...] <reason>` or `code-slop: allow-file <ID> <reason>` that states an exemption, with known rule IDs and a reason of at least two words. Note: `[exemptions] after` of `code-slop.toml` names the text that may come before `code-slop:` in a repository with comment rules that allow only some forms of comment. | `ExemptionComment`, `ExemptionExample`, `[exemptions]` | `docs/adr/005-exemptions-and-baseline.md` |
 | baseline | committed file of the number of errors per rule and file that a repository tolerates, which may only fall | `Baseline`, `code-slop-baseline.tsv` | `docs/adr/005-exemptions-and-baseline.md` |
 | baseline guard | comparison that fails when the baseline allows more than an earlier baseline after both follow the renames: in CI against the base of a pull request, and in the hooks against HEAD, HEAD^, or the start of the turn | `--check-baseline-against`, `Baseline.raisesOver`, `BaselineGuard` | `docs/adr/012-baseline-guard-in-the-hooks.md` |
 | follows hash | hash of a production function that a test-side copy records in a comment `code-slop: follows`, so that a change of the function fails the scan | `Follows`, `--update-follows` | rule T6c |
@@ -48,9 +49,16 @@ refuse them (`docs/checks.md`).
 
 | Term | Definition | Code | Source |
 |---|---|---|---|
-| kind of text | class of the prose of a repository that one check reads and one subset of the writing rules covers: a comment, a commit message, a Markdown document, a message, or the description of a pull request | `TextKind`, `[writing] kinds` | `docs/checks.md`, `[writing]` |
+| kind of text | class of the prose of a repository that one check reads and one subset of the writing rules covers: a comment, a commit message, a Markdown document, a message, or a text of a session: a post, such as the description of a pull request, a brief, a report, or a reply | `TextKind`, `[writing] kinds` | `docs/checks.md`, `[writing]` |
 | message | string literal of the code outside the tests that a program prints, logs, or throws, as a call of the comment profile of its language or of `[messages] calls` shows | `Sources.messages`, `check-messages` | `docs/checks.md`, `[messages]` |
-| writing rule | general rule of `rules/writing.toml` for the prose of one or more kinds of text. Note: The rules of `rules/ai-slop/` are rules of ai-slop that the review skills apply, not writing rules of code-slop. | `WritingRule` | `docs/adr/013-writing-rules-from-ai-slop.md` |
+| writing rule | general rule of `rules/writing.toml` for the prose of one or more kinds of text. Note: The rules of `rules/ai-slop/` are rules of ai-slop that the review skills apply, not writing rules of code-slop. | `WritingRule` | `docs/adr/014-writing-rules-from-ai-slop.md` |
 | writing detector | implementation of one kind of detection for the writing rules that name it, such as a list of words or a set of characters | `WritingDetector`, `detector` in `rules/writing.toml` | `docs/design.md`, Writing rules |
 | passage | piece of prose of one kind of text that a writing detector reads, such as a comment group, a block of a Markdown file, or a bullet of a commit message | `Passage`, `Sources` | `docs/design.md`, Writing rules |
-| trope catalog | list of the AI writing tropes of tropes.fyi with a status each, which the review skills fetch live and never copy | `Tropes`, `code-slop tropes`, `rules/tropes-in-code.md` | `docs/adr/013-writing-rules-from-ai-slop.md` |
+| trope catalog | list of the AI writing tropes of tropes.fyi with a status each, which the review skills fetch live and never copy | `Tropes`, `code-slop tropes`, `rules/tropes-in-code.md` | `docs/adr/014-writing-rules-from-ai-slop.md` |
+
+## Git
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| working tree | checked-out files of a Git repository, which Git compares with the index and with HEAD | | `git help glossary`, "working tree" |
+| worktree | checkout of a Git repository with a working tree, an index, and a HEAD of its own: the main worktree, or a linked worktree that `git worktree add` creates. Note: The worktrees of a repository share its commits and its common Git directory. | `Worktrees`, `git worktree` | `git help worktree` |

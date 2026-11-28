@@ -47,7 +47,7 @@ class MutationAdapterTest {
 
     @Test
     fun `says that a report of Stryker without killedBy cannot tell which tests kill no mutant`() {
-        val summary = summary("stryker", "mutation-without-killers.json")
+        val summary = summary("stryker", "mutation-without-killing-tests.json")
 
         assertThat(summary.score).isEqualTo(1.0)
         assertThat(summary.testsWithoutKill).isNull()

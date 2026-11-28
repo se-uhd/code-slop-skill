@@ -102,7 +102,6 @@ object Sources {
         return blocks.done()
     }
 
-    /** The end of the body of a commit message before its trailers: the last paragraph when it holds only trailers. */
     private fun bodyEnd(body: List<String>): Int {
         val start = body.indexOfLast { it.isBlank() } + 1
         return if (body.drop(start).all { TRAILER.matches(it) }) start else body.size
@@ -174,7 +173,6 @@ object Sources {
             ?.config
             ?.table("messages") ?: Config.EMPTY
 
-    /** The passages of one file or commit, built line by line, with a paragraph or an item open for more lines. */
     private class Blocks(
         private val kind: TextKind,
         private val path: String
@@ -182,7 +180,6 @@ object Sources {
         private val passages = mutableListOf<Passage>()
         private var open: Passage? = null
 
-        /** Whether the open table lists words to avoid, whose rows quote the words instead of using them. */
         private var vocabulary: Boolean? = null
 
         fun close() {

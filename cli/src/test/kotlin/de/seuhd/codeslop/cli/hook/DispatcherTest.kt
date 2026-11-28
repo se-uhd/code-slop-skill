@@ -249,7 +249,7 @@ class DispatcherTest {
     }
 
     @Test
-    fun `forgets the touched tests when the turn ends`() {
+    fun `clears the touched tests when the turn ends`() {
         repository.write("README.md", "x\n")
         repository.commit()
         repository.write(sleepyTest, sleepy)

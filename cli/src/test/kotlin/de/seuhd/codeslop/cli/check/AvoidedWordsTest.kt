@@ -7,24 +7,28 @@ import org.junit.jupiter.api.Test
 
 class AvoidedWordsTest {
     private val words =
-        AvoidedWords(
-            mapOf("escape hatch" to "exemption", "hatch" to "exemption", "gate" to "the check.", "→" to "->"),
-            listOf("docs/adr/**")
-        )
+        AvoidedWords(mapOf("escape hatch" to "exemption", "hatch" to "exemption", "gate" to "the check.", "→" to "->"))
 
     private fun found(text: String): List<String> = words.find(text).map { it.word }
 
     @Test
-    fun `a word matches in any case, as a whole word or with a plural suffix, and not inside another word`() {
-        assertThat(found("The Gate and the gates")).containsExactly("gate")
-        assertThat(found("the hatches")).containsExactly("hatch")
-        assertThat(found("a gateway, a delegate, and gate_keeper")).isEmpty()
+    fun `a word matches as a whole word in any case, and not as a part of another word`() {
+        assertThat(found("The Gate, a gate-keeper")).containsExactly("gate")
+        assertThat(found("the gates, a gateway, a delegate, and gate_keeper")).isEmpty()
     }
 
     @Test
-    fun `a phrase matches across spaces and hyphens, and its words then count once`() {
-        assertThat(found("the escape-hatch and the Escape  hatch")).containsExactly("escape hatch")
-        assertThat(found("a hatch, then an escape hatch")).containsExactly("hatch", "escape hatch")
+    fun `the words of a phrase match across any space, and a word inside the phrase then counts once`() {
+        assertThat(found("the Escape  hatch")).containsExactly("escape hatch")
+        assertThat(found("a hatch, then an escape hatch, and an escape-hatch")).containsExactly("hatch", "escape hatch")
+    }
+
+    @Test
+    fun `a word that starts or ends a longer phrase of the vocabulary counts only outside the phrase`() {
+        val nested = AvoidedWords(mapOf("escape" to "a", "escape hatch" to "b", "hatch" to "c"))
+
+        assertThat(nested.find("an escape hatch").map { it.word }).containsExactly("escape hatch")
+        assertThat(nested.find("an escape, an escape hatch").map { it.word }).containsExactly("escape", "escape hatch")
     }
 
     @Test
@@ -34,27 +38,18 @@ class AvoidedWordsTest {
     }
 
     @Test
-    fun `the replacement loses its final period, and an excluded file is not checked`() {
+    fun `the text to use instead loses its final period`() {
         assertThat(words.find("a gate").single().instead).isEqualTo("the check")
-        assertThat(words.checks("docs/adr/001-a.md")).isFalse()
-        assertThat(words.checks("README.md")).isTrue()
-        assertThat(AvoidedWords(emptyMap()).checks("README.md")).isFalse()
+        assertThat(words.isEmpty).isFalse()
+        assertThat(AvoidedWords(mapOf(" " to "x")).isEmpty).isTrue()
     }
 
     @Test
-    fun `reads the words and the excluded files from the table vocabulary`() {
-        val config =
-            Config(
-                Toml.parse(
-                    "[vocabulary]\nexclude = ['CHANGELOG.md']\n\n" +
-                        "[vocabulary.avoid]\n\"slip past\" = \"passes unnoticed\"\n"
-                )
-            )
+    fun `reads the words from the table vocabulary avoid`() {
+        val config = Config(Toml.parse("[vocabulary.avoid]\n\"slip past\" = \"passes unnoticed\"\n"))
 
-        val read = AvoidedWords.from(config)
-
-        assertThat(read.find("errors slip past")).containsExactly(AvoidedWords.Use("slip past", "passes unnoticed"))
-        assertThat(read.checks("CHANGELOG.md")).isFalse()
-        assertThat(AvoidedWords.from(Config.EMPTY).find("errors slip past")).isEmpty()
+        assertThat(AvoidedWords.from(config).find("errors slip past"))
+            .containsExactly(AvoidedWords.Use("slip past", "passes unnoticed"))
+        assertThat(AvoidedWords.from(Config.EMPTY).isEmpty).isTrue()
     }
 }

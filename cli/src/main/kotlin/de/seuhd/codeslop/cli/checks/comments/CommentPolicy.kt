@@ -8,10 +8,8 @@ import de.seuhd.codeslop.cli.config.Config
  * @property languages the languages to check, which a repository names, or null when it names none
  * @property rules the rules that the check applies, all of [RULES] by default
  * @property pointers the kinds of pointer that CM1 accepts: `adr`, `adr-draft`, `doc`, and `external`
- * @property onePointerLine whether a pointer other than an external constraint has one line (`pointer-lines = "one"`),
- *   or whether CM2 limits every pointer to [maxPointerLines]
- * @property directiveExemptsGroup whether a directive exempts the further lines of its group, or whether the rules
- *   leave out only the lines of the directives
+ * @property onePointerLine whether a pointer other than an external one has one line instead of up to [maxPointerLines]
+ * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
  */

@@ -26,7 +26,7 @@ Why: The type sorts the history and the changelog, and a release tool reads the 
 
 Fix: Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore.
 
-Exemption: A range leaves out merges and the commits of bots; a message file is not checked during a merge.
+Exemption: A range leaves out merges and the commits of bots. A message file is not checked during a merge.
 
 References:
 
@@ -91,7 +91,7 @@ References:
 
 ### CO6: A bullet has at most two lines
 
-A bullet has at most two lines; a longer argument goes into a decision record.
+A bullet has at most two lines. A longer argument goes into a decision record.
 
 Why: A bullet of three lines states more than one point or explains what a record should hold.
 

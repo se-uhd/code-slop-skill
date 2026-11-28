@@ -116,7 +116,6 @@ class CatalogDocs(
         ).joinToString(", ")
 }
 
-/** Wraps Markdown text at 120 characters, with [indent] before each continuation line. */
 internal fun wrap(
     text: String,
     indent: String = ""

@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.tests.detectors.kotlin
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 
@@ -15,7 +15,7 @@ class SpringOutputCapture : Detector {
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Hit> {
+    ): List<Finding> {
         val tokens = file.tokens
         return tokens.indices
             .filter { it !in file.imports.statements && tokens[it].kind == Token.Kind.WORD }
@@ -26,15 +26,15 @@ class SpringOutputCapture : Detector {
                         tokens.isWord(index, "setOut", "setErr") && tokens.isSymbol(index - 1, ".") &&
                             tokens.isWord(index - 2, "System")
                     )
-            }.map { Hit(tokens.line(it), MESSAGE) }
+            }.map { Finding(tokens.line(it), MESSAGE) }
             .distinct()
     }
 
     private companion object {
         private val CAPTURES = setOf("OutputCaptureExtension", "CapturedOutput", "OutputCaptureRule", "OutputCapture")
         const val MESSAGE =
-            "The test reads the console text, which breaks when another line contains the word it looks for. Use a " +
-                "ListAppender."
+            "The test reads the console text, so it breaks when another line contains the word that it looks for. " +
+                "Use a ListAppender."
     }
 }
 

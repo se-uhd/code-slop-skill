@@ -1,10 +1,10 @@
 package de.seuhd.codeslop.cli.lang
 
 /**
- * The loops of a source file, found once per file. A polling loop waits for a condition, as a `while` or `until` loop
- * does, or a loop with clauses whose condition calls a function. A Go `for` without a range and without clauses polls,
- * and so does any loop whose body leaves it with `break` or `return`. A loop over a collection or a count, such as the
- * cases of a table-driven test, polls nothing.
+ * The loops of a source file, found once per file. A polling loop waits for a condition. Such a loop is a `while` or
+ * `until` loop, a loop with clauses whose condition is empty, negates, or calls a function, or a Go `for` without a
+ * range and without clauses. Any loop whose body leaves it with `break` or `return` polls as well. A loop over a
+ * collection or a count, such as the cases of a table-driven test, polls nothing.
  */
 class Loops(
     private val tokens: Tokens
@@ -109,7 +109,6 @@ private class LoopFinder(
         return loop
     }
 
-    /** Whether the shell word at [index] is the first word of a command. */
     private fun command(index: Int): Boolean =
         index == 0 || tokens.line(index - 1) != tokens.line(index) || tokens[index - 1].text in SHELL_SEPARATORS
 
@@ -124,11 +123,9 @@ private class LoopFinder(
     }
 }
 
-/** The headers and bodies of loops. */
 private class LoopBodies(
     private val tokens: Tokens
 ) {
-    /** The body in braces at [open], or the rest of the line at [open] for a loop without braces. */
     fun body(open: Int): IntRange? =
         when {
             open >= tokens.size -> null
@@ -144,7 +141,6 @@ private class LoopBodies(
         return end
     }
 
-    /** The brace that opens the body of a loop without parentheses, after a header that may hold composite literals. */
     fun bodyBrace(from: Int): Int? {
         var index = from
         var brace: Int? = null
@@ -169,10 +165,6 @@ private class LoopBodies(
         return brace?.takeIf { it < tokens.size }
     }
 
-    /**
-     * Whether [header] has the clauses `init; condition; post` with a condition that waits: an empty one, or one that
-     * calls a function or negates, such as `!done()`, unlike a counter such as `i < 3`.
-     */
     fun clauses(header: IntRange): Boolean {
         val separators = header.filter { tokens.isSymbol(it, ";") && depth(header.first, it) == 0 }
         val condition = if (separators.size == 2) (separators[0] + 1) until separators[1] else null
@@ -180,13 +172,11 @@ private class LoopBodies(
             (condition.isEmpty() || condition.any { tokens.isSymbol(it, "(") || tokens.isSymbol(it, "!") })
     }
 
-    /** The number of brackets that are open at [index], counted from the token after [from]. */
     private fun depth(
         from: Int,
         index: Int
     ): Int = (from + 1 until index).count { tokens.partner(it) > index && tokens[it].text in OPENING }
 
-    /** Whether [body] leaves the loop with `break` or `return`, outside the functions that it declares. */
     fun exits(body: IntRange): Boolean {
         var index = body.first
         var exits = false
@@ -199,7 +189,6 @@ private class LoopBodies(
         return exits
     }
 
-    /** Whether the brace at [open] starts the body of a nested function literal. */
     private fun function(open: Int): Boolean {
         val parameters = if (tokens.isSymbol(open - 1, ")")) tokens.partner(open - 1) else -1
         return tokens.isSymbol(open - 1, "=>") ||

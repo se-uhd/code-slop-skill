@@ -25,7 +25,6 @@ class FunctionBodies(
                 if (close < 0) null else (file.lineOf(open) + 1)..file.lineOf(close)
             }.toList()
 
-    /** The offset of the brace of the body of the signature that starts at [from], or -1. */
     private fun body(
         file: SourceFile,
         from: Int
@@ -46,13 +45,11 @@ class FunctionBodies(
         return open
     }
 
-    /** The offset after the bracket that closes the one at [open], or the end of the code. */
     private fun after(
         file: SourceFile,
         open: Int
     ): Int = file.closing(open).let { if (it < 0) file.code.length else it + 1 }
 
-    /** The offset after the word at [at], and after the braces that follow it when it is one of [typeBraces]. */
     private fun word(
         file: SourceFile,
         at: Int

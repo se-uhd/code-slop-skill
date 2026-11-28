@@ -61,8 +61,8 @@ the build needs no Graphviz.
   not hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold (M2).
 - `Next` is a disjunction of named actions, such as `AddCoffee \/ Undo`, because the view labels each step by its
   action and the replay test maps each action to a function (M3).
-- Small constants, such as `MaxCount = 2`, and an order of events instead of a clock keep the number of states small,
-  such as a model that stores each coffee time as "recent" or "old" and ends the grace periods in the order of the
+- Small constants, such as `MaxCount = 2`, and an order of events instead of a clock keep the number of states small.
+  For example, a model can store each coffee time as "recent" or "old" and end the grace periods in the order of the
   coffees (M3).
 - The command reports a state without a next step as the broken rule `NoDeadlock`. When such a state is a correct end,
   add an action that only this state enables and that changes no variable. The command does not support a CONSTRAINT,
@@ -91,7 +91,8 @@ The view gives the chart the words of its reader (M5). On the JVM, it implements
   flow of another actor.
 - A chart with more than about 20 arrows is hard to review. Merge states that behave the same for the stakeholder, and
   keep two states apart when they break different rules.
-- A step that stays in one chart state has no arrow. The report lists such steps, and a finer label makes one visible.
+- A step that stays in one chart state has no arrow. The report lists such steps, and a finer label of the state makes
+  such a step visible.
 
 ## Read the report
 

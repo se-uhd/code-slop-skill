@@ -6,8 +6,8 @@ java = "25"
 kotlin = "2.4.21"
 junit = "6.1.3"
 assertj = "3.27.7"
-# The YAML parser of the limits files and the front matter of the rule files, the same as in the build-logic of
-# coffee-kitty and campus-coffee-consumption, which check-markdown replaces.
+# The YAML parser of the limits files and the front matter of the rule files. The build-logic of coffee-kitty and
+# campus-coffee-consumption, which check-markdown replaces, used the same version.
 snakeyaml = "2.7"
 # `ktlint-plugin` is the version of the ktlint Gradle plugin by jlleitschuh, and `ktlint-tool` is the version of ktlint
 # that the plugin runs. ktlint runs on the Kotlin compiler of `ktlint-kotlin`, independent of `kotlin`.

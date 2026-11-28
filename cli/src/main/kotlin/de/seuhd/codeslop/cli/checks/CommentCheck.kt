@@ -17,6 +17,7 @@ import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.UnsafePathException
@@ -33,7 +34,8 @@ import kotlin.io.path.readText
  * `[comments] rules`, CM1 to CM3 and CM13 by default, with the conventions of `profiles/<language>/comments`. Without
  * files, it checks every file that Git tracks or would track, and without languages nothing. A line that holds only an
  * exemption comment of the test scanner is no comment text. The catalog gives CM1 to CM3 exemptions of their own, so
- * an exemption comment exempts none of them, and CM13 refuses the words of `[vocabulary]`.
+ * an exemption comment exempts none of them. CM13 refuses the words of `AvoidedWords.forRepository`, and the writing
+ * rules of `[writing] kinds` apply as well, each outside the lines of an exemption comment with its ID.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -62,7 +64,7 @@ class CommentCheck : Check {
                     .toSet()
             )
         val words =
-            AvoidedWords.forRepository(request.config, request.root).takeIf { "CM13" in policy.rules }
+            AvoidedWords.forRepository(request.config, request.root).takeIf { CM13 in policy.rules }
                 ?: AvoidedWords(emptyMap())
         val writing = WritingChecks(request.config, request.root)
         val rules =
@@ -103,15 +105,16 @@ class CommentCheck : Check {
         words: AvoidedWords,
         writing: WritingChecks
     ): List<Violation> {
+        val allowances by lazy { Allowances(file, exemptionComment) }
         val groups = CommentExtractor(syntax(file.language.id), exemptionComment).groups(file)
         val own =
             groups.flatMap { group ->
                 listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
-                    if (words.checks(file.path)) vocabulary(file.path, group, words) else emptyList()
+                    if (words.isEmpty) emptyList() else vocabulary(file, group, words, allowances)
             }
         val prose =
             if (writing.applies(TextKind.COMMENT, file.path)) {
-                writing.violations(Sources.comments(file.path, groups))
+                writing.violations(Sources.comments(file.path, groups), exempt = allowances::covers)
             } else {
                 emptyList()
             }
@@ -119,19 +122,25 @@ class CommentCheck : Check {
     }
 
     private fun vocabulary(
-        path: String,
+        file: SourceFile,
         group: CommentGroup,
-        words: AvoidedWords
+        words: AvoidedWords,
+        allowances: Allowances
     ): List<Violation> =
-        group.lines.withIndex().filterNot { group.directives[it.index] }.flatMap { (index, line) ->
-            words.find(line).map {
-                Violation(
-                    path,
-                    group.textLine + index,
-                    "the comment uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead} (CM13)."
-                )
+        group.lines
+            .withIndex()
+            .filterNot { (index, _) ->
+                group.directives[index] || allowances.covers(CM13, group.textLine + index)
+            }.flatMap { (index, line) ->
+                words.find(line).map {
+                    Violation(
+                        file.path,
+                        group.textLine + index,
+                        "the comment uses \"${it.word}\", which the repository avoids. Use instead: " +
+                            "${it.instead} (CM13)."
+                    )
+                }
             }
-        }
 
     private fun language(
         path: String,
@@ -169,6 +178,7 @@ class CommentCheck : Check {
     ): String = (if (path.isAbsolute) root.relativize(path) else path).normalize().invariantSeparatorsPathString
 
     private companion object {
+        const val CM13 = "CM13"
         const val NO_LANGUAGES =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages."
         private val PYTHON = Regex("""\bpython""")

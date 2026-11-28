@@ -105,7 +105,7 @@ References:
 ### W4: A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids
 
 A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies use none of
-the words that the repository lists in `[vocabulary] avoid` or in the table of vocabulary to avoid of its glossary. CM13
+the words that the repository lists in `[vocabulary.avoid]` or in the table of vocabulary to avoid of its glossary. CM13
 is the same rule for comments and MD9 for Markdown files.
 
 Why: A glossary that names one term for a concept does not stop the next commit message or error message from naming it
@@ -409,7 +409,7 @@ asks for the plain word in G.plain-words and G.no-figurative-language.
 
 Fix: Write what the message of the check names, or state the fact that the figure stands for.
 
-Exemption: A code span and a quotation keep their words. A repository adds its own words in `[vocabulary] avoid`.
+Exemption: A code span and a quotation keep their words. A repository adds its own words in `[vocabulary.avoid]`.
 
 References:
 

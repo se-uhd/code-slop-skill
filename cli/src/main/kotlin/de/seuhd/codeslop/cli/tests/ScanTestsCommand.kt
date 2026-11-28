@@ -104,10 +104,6 @@ class ScanTestsCommand(
         return CheckResult.EXIT_CLEAN
     }
 
-    /**
-     * Fails when the baseline allows more than the baseline of [revision], which it reads at the path that the
-     * configuration of the revision names. A missing baseline allows nothing, and renamed files keep their counts.
-     */
     private fun checkBaseline(
         revision: String,
         baselineFile: Path
@@ -117,6 +113,7 @@ class ScanTestsCommand(
             err.println("$revision is no commit of this repository. Fetch it, such as with fetch-depth: 0 in CI.")
             return CheckResult.EXIT_FAILURE
         }
+        // ADR-012 the baseline of the revision is at the path that the configuration of the revision names
         val path = Renames.baselinePathAt(root, commit)
         val text = Git.run(root, "show", "$commit:$path")
         if (text == null) out.println("$revision has no $path, so its baseline allows no error.")

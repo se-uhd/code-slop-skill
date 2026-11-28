@@ -11,7 +11,6 @@ import de.seuhd.codeslop.cli.tests.detectors.kotlin.plainCount
 
 private const val PROFILE = "go/testify"
 
-/** The calls of the packages `assert` and `require` of testify, under any import name. */
 internal object Testify {
     private val PACKAGES = setOf("github.com/stretchr/testify/assert", "github.com/stretchr/testify/require")
     private val NAMES = setOf("assert", "require")
@@ -28,11 +27,9 @@ internal object Testify {
             (file.imports.resolve(root) in PACKAGES || (!file.imports.binds(root) && root in NAMES))
     }
 
-    /** The expected and the actual value of an assertion such as `Equal(t, expected, actual)`, or null. */
     fun compared(arguments: List<IntRange>): Pair<IntRange, IntRange>? =
         arguments.drop(1).takeIf { it.size >= 2 }?.let { it[0] to it[1] }
 
-    /** Whether the expression in [range] ends with a call of `Error()`, such as `ErrNotFound.Error()`. */
     fun errorText(
         tokens: Tokens,
         range: IntRange
@@ -90,7 +87,6 @@ class TestifyCallCounts :
     }
 
     private companion object {
-        /** The position of the count in `AssertNumberOfCalls(t, method, count)`. */
         const val COUNT = 2
     }
 }
@@ -124,7 +120,6 @@ class TestifyTrivialAssertion :
             }
     }
 
-    /** Whether [condition] is constant, compares a value with itself, or calls `errors.Is` on the same error twice. */
     private fun trivial(
         file: SourceFile,
         condition: IntRange

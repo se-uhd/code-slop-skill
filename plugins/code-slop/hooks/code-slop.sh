@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs a command of code-slop, such as `check-commit --message-file <file>`, with the Java and the jar that mise.toml of
 # the repository pins, and exits with the code of the command. It finds both without mise on the PATH, as in the commit
-# dialog of an IDE, in the data directory of mise. When Java or the jar is missing, or the installed jar differs from
+# dialog of an IDE, in the data directory of mise. When Java or the jar is missing, or the installed jar does not match
 # the checksum in mise.toml, it prints a note and exits 0, because CI runs the same check. With CI set, it exits 1.
 #
 # The jar is the file or the directory in CODE_SLOP_JAR, the jar of the pinned version in the data directory of mise, or
@@ -67,13 +67,14 @@ expected=$(pinned_checksum http:code-slop-cli)
 if [ -n "$pinned" ] && [ -n "$expected" ]; then
     actual=$(sha256 "$jar")
     if [ -n "$actual" ] && [ "$actual" != "$expected" ]; then
-        note "$jar differs from the checksum in mise.toml, so the check did not run. Reinstall it with \
+        note "$jar does not match the checksum in mise.toml, so the check did not run. Reinstall it with \
 mise uninstall http:code-slop-cli@$version && mise install."
     fi
 fi
 
 # Java: the one that mise pins for the repository, so that an older Java in JAVA_HOME or on the PATH of an IDE does not
-# win, then JAVA_HOME, then the PATH. The jar needs Java 25, and an older Java gets a note instead of an error.
+# take precedence, then JAVA_HOME, then the PATH. The jar needs Java 25, and with an older Java it prints a note instead
+# of an error.
 java=
 java_version=$(pin java)
 [ -n "$java_version" ] && java=$(installed "java/$java_version/bin/java")
@@ -90,7 +91,7 @@ if [ -z "$java" ]; then
     fi
 fi
 
-errors=$(mktemp) || note "it cannot create a temporary file, so the check did not run."
+errors=$(mktemp) || note "a temporary file cannot be created, so the check did not run."
 "$java" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto -jar "$jar" "$@" 2>"$errors"
 code=$?
 if [ "$code" -ne 0 ] && grep -q UnsupportedClassVersionError "$errors"; then

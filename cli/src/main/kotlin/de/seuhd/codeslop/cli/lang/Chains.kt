@@ -60,7 +60,7 @@ class Chain(
             return Chain(tokens, links, maxOf(index - 1, start))
         }
 
-        /** Whether the word at [index] starts a chain: no `.` or `?.` comes before it. */
+        /** Whether the word at [index] starts a chain: No `.` or `?.` comes before it. */
         fun starts(
             tokens: Tokens,
             index: Int
@@ -98,7 +98,6 @@ class Chain(
                 link.lambda?.let { tokens.partner(it) + 1 } ?: 0
             )
 
-        /** The range inside `<...>` right after a name, when it holds only names and the symbols of types. */
         private fun typeArguments(
             tokens: Tokens,
             open: Int
@@ -110,7 +109,6 @@ class Chain(
             return if (follows) (open + 1) until close else null
         }
 
-        /** The index of the `>` that closes the `<` at [open], over names and the symbols of types, or -1. */
         private fun closingAngle(
             tokens: Tokens,
             open: Int
@@ -217,7 +215,6 @@ class Call(
                 "where"
             )
 
-        /** Whether the word at [index] is declared there, such as after `fun` or after the receiver of a Go method. */
         private fun declared(
             tokens: Tokens,
             index: Int

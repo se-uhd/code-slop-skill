@@ -1,5 +1,5 @@
 {
-  "description": "The hook of code-slop notes HEAD at the start of a turn and checks a new commit, an edited file, and the edited tests at the end of a turn.",
+  "description": "The hook of code-slop notes HEAD at the start of a turn, checks a new commit or an edited file after a tool call, and checks the edited tests at the end of a turn.",
   "hooks": {
     "UserPromptSubmit": [
       {

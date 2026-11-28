@@ -8,7 +8,7 @@ base {
     archivesName.set("code-slop-cli")
 }
 
-// ADR-013 the files of ai-slop-skill that config/writing-rules.toml names, at its pinned commit
+// ADR-014 the files of ai-slop-skill that config/writing-rules.toml names, at its pinned commit
 val writingRulesConfig = rootProject.layout.projectDirectory.file("config/writing-rules.toml")
 val writingRulesText = providers.fileContents(writingRulesConfig).asText
 val aiSlopCommit =
@@ -96,7 +96,7 @@ val checkComments =
     }
 tasks.named("check") { dependsOn(checkComments) }
 
-// ADR-013 the messages of the command line pass the writing rules that config/code-slop.toml opts in to
+// ADR-014 the messages of the command line pass the writing rules that config/code-slop.toml opts in to
 val checkMessages =
     tasks.register<JavaExec>("checkMessages") {
         group = "verification"
@@ -127,7 +127,7 @@ tasks.register<JavaExec>("catalogDocs") {
     args("catalog", "--write-docs", "--root", rootProject.projectDir.absolutePath)
 }
 
-// ADR-013 the files of ai-slop at their paths in its repository, for the sync of the writing rules and its check
+// ADR-014 the files of ai-slop at their paths in its repository, for the sync of the writing rules and its check
 val aiSlopSource =
     tasks.register<Sync>("aiSlopSource") {
         from(aiSlop)

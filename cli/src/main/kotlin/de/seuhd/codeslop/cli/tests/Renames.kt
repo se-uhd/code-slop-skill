@@ -42,6 +42,5 @@ object Renames {
             ?.let { Config(Toml.parse(it)).string("tests.baseline") }
             ?: Baseline.DEFAULT_PATH
 
-    /** The fields of a rename or a copy in `--name-status -z`: the status, the old path, and the new path. */
     private const val RENAME_FIELDS = 3
 }

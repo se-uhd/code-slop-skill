@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -23,7 +23,7 @@ class CatalogCheckTest {
         override fun detect(
             file: SourceFile,
             context: ScanContext
-        ): List<Hit> = emptyList()
+        ): List<Finding> = emptyList()
     }
 
     private fun write(
@@ -115,7 +115,7 @@ class CatalogCheckTest {
     @Test
     fun `reports each line of a catalog or a profile that uses a word that the repository avoids`() {
         write("rules/tests.toml", "# The gate of the tests.\n" + rule("N1", "judgment", "fix = \"Keep the gate.\"\n"))
-        write("profiles/kotlin/junit5/profile.toml", "title = \"Gates of JUnit\"\n")
+        write("profiles/kotlin/junit5/profile.toml", "title = \"The gate of JUnit\"\n")
         val words = AvoidedWords(mapOf("gate" to "check"))
         val check = CatalogCheck(Resources(plugin), emptyList(), emptyList(), Languages.all, words = words)
 
@@ -144,6 +144,24 @@ class CatalogCheckTest {
             "rules/tests.toml: N1: the principle names Kotlin",
             "rules/tests.toml: N1: the exemption names Go",
             "rules/comments.toml: CM1: the fix names Jupiter"
+        )
+    }
+
+    @Test
+    fun `reports a general rule that names a language by another name of its adapter`() {
+        write(
+            "rules/tests.toml",
+            rule(
+                "N1",
+                "judgment",
+                "principle = \"In Bash.\"\nexemption = \"Not in JavaScript.\"\nfix = \"Use Swift.\"\n"
+            )
+        )
+
+        assertThat(violations()).containsExactlyInAnyOrder(
+            "rules/tests.toml: N1: the principle names Bash",
+            "rules/tests.toml: N1: the exemption names JavaScript",
+            "rules/tests.toml: N1: the fix names Swift"
         )
     }
 

@@ -76,7 +76,6 @@ class MessageCheck : Check {
         return CheckResult(violations)
     }
 
-    /** Whether the file at [path] of [language] is no test, so that its strings are messages that the check reads. */
     private fun message(
         path: String,
         language: LanguageAdapter,

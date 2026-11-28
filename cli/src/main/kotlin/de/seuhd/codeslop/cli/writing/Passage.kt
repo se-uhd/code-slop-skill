@@ -117,10 +117,6 @@ object Prose {
         return carry(code, '"').map { clean(it, values) }
     }
 
-    /**
-     * [lines] with the text of each span of [mark] that crosses a line break replaced by the placeholder. Such a span
-     * runs from the last mark of a line with an odd count of marks to the first mark of a later line.
-     */
     private fun carry(
         lines: List<String>,
         mark: Char

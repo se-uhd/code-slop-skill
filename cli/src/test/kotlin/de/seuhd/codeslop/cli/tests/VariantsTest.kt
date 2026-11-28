@@ -16,9 +16,9 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
- * The syntactic variants of `src/test/resources/variants/`. Each line with a comment `variant <ID> <rules>` gives an
- * error of each rule, and `variant <ID> miss <rule>: <reason>` documents a variant that the scanner does not reach. A
- * fixture gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
+ * The syntactic variants of `src/test/resources/variants/`: each line with a comment `variant <ID> <rules>` gives an
+ * error of each rule, `variant <ID> miss <rule>: <reason>` documents a variant that the scanner misses, and a fixture
+ * gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
  */
 class VariantsTest {
     @TempDir
@@ -58,7 +58,7 @@ class VariantsTest {
         assertThat(errors.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrderElementsOf(expected)
     }
 
-    private fun errors(fixture: String): List<Finding> {
+    private fun errors(fixture: String): List<ScanFinding> {
         val root = work.resolve(fixture)
         val files = files(fixture)
         for ((path, file) in files) {

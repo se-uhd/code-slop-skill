@@ -31,5 +31,4 @@ internal fun wrapMarkdown(
 
 private const val WIDTH = 120
 
-/** A word that starts a block of Markdown at the start of a line: a list marker, a heading, a quote, or a table. */
 private val BLOCK_START = Regex("""[-*+>|#]+|\d+[.)]""")

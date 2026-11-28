@@ -3,8 +3,8 @@
 `code-slop scan-tests --candidates` ran read-only over clones of the main checkouts of the five repositories that use
 code-slop, on 2026-11-27, with the defaults and without a configuration file. The clone of mattermost-plugins leaves out
 `coffeekitty/server/knowledge/` and `coffeekitty/spec/`, and the clone of pi-mail leaves out `local/`. The table counts
-the errors per rule and repository after the tuning that the next sections describe. A false positive is a hit where
-the pattern of the rule is absent. A justified hit has the pattern on purpose, and the repository allows it with an
+the errors per rule and repository after the tuning that the next sections describe. A false positive is a finding where
+the pattern of the rule is absent. A justified finding has the pattern on purpose, and the repository allows it with an
 exemption, a configuration, or the baseline. The time is the median of three runs of the jar on one machine (16
 cores, Apple M4 Max), with other builds running.
 
@@ -20,29 +20,30 @@ cores, Apple M4 Max), with other builds running.
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | False positives | Justified |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T2b | 14 | 37 | | | | 0 | 26 in `models/`, whose model abstracts the numbers by design |
+| T2b | 14 | 37 | | | | 0 | 26 in `models/`, where the model abstracts the numbers by design |
 | T1b | | | 6 | | | 0 | 0; the timeouts of the unit under test, which the rule defines as findings |
 | I3 | 6 | 7 | | | | 0 | all 13 in `models/`, which checks the code by reflection by design |
 | I4b | 4 | | | | | 0 | 0; 4 lines in 2 tests |
 | I5 | | 1 | 6 | 8 | 1 | 0 | delays of a fake server or a route on purpose, and a lock released from a background job |
-| I6 | 5 | 8 | | | | 0 | all 13 in `models/`, whose rule checks read the models and the source on purpose |
+| I6 | 5 | 8 | | | | 0 | all 13 in `models/`, where the rule checks read the models and the source on purpose |
 | N9 | | 1 | | 3 | | 0 | 0 |
 | F6 | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
 | T11 | | | | | 1 | 0 | 0; a check before `&&` in the middle of a test. The 46 `[[ ]]` in the middle of a test count only with `[tests.bats] bash` before 4.1, and seuhd-infra runs Bash 5 on Ubuntu 26.04 |
 | I2 (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
 | I1 (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
 
-I1 and I2 are heuristic and run against a baseline: a repository records the current count per file once, and a new
-occurrence fails. I2 in campus has 43 hits in Kotlin and 11 in TypeScript. A check that a call did not happen, such as
-`never()`, `times(0)`, or `verifyNoInteractions`, and a count of one, which the plain `verify` already expresses, are no
-I2 hits. The four I1 hits of the first measurement in coffee-kitty are the incidental messages of finding I-1 of its
-review, and the two new ones are expected messages of a check that an assertion lists over several lines. The reviews
-counted 94 such assertions in mattermost-plugins with at least two words, and 201 test lines in pi-mail with at least
-five words, against 406 and 470 here with at least three words on both sides. In mattermost-plugins, most hits are
-`if !strings.Contains(got, "...")`, which the first version took for a check of absence. In pi-mail, 7 of the hits
-come from the lexer of `fix-checkers`, which splits a template string of the production code at its interpolations.
+I1 and I2 are heuristic and run against a baseline: A repository records the current count per file once, and a new
+occurrence fails. I2 in campus has 43 findings in Kotlin and 11 in TypeScript. A check that a call did not happen, such
+as `never()`, `times(0)`, or `verifyNoInteractions`, and a count of one, which the plain `verify` already expresses, are
+not I2 findings. The four I1 findings of the first measurement in coffee-kitty are the incidental messages of finding
+I-1 of its review, and the two new ones are expected messages of a check that an assertion lists over several lines. The
+reviews counted 94 such assertions in mattermost-plugins with at least two words, and 201 test lines in pi-mail with at
+least five words, against 406 and 470 here with at least three words on both sides. In mattermost-plugins, most findings
+are `if !strings.Contains(got, "...")`, which the first version took for a check of absence. In pi-mail, 7 of the
+findings come from the lexer of `fix-checkers`, which splits a template string of the production code at its
+interpolations.
 
-The other deterministic rules (N1 to N6, N8, T3, T3c, and I1c) gave no hit in the five repositories.
+The other deterministic rules (N1 to N6, N8, T3, T3c, and I1c) gave no finding in the five repositories.
 
 ## Candidates
 
@@ -61,7 +62,7 @@ Candidates need judgment, so the scan prints them only with `--candidates`, for 
 
 The first run found these false positives, and the rules changed so that none remains:
 
-- N1, 10 in campus: a test name in backticks with an apostrophe, such as `user's`, opened a character literal, so the
+- N1, 10 in campus: A test name in backticks with an apostrophe, such as `user's`, opened a character literal, so the
   detector took the next function for the test. The Kotlin adapter now reads a name in backticks as an identifier.
 - I5, 13 in campus and pi-mail: `setTimeout` without a delay or with a delay of 0 yields one turn of the event loop and
   waits for nothing, and a sleep in a loop polls. I5 now skips both, in every language.
@@ -69,7 +70,7 @@ The first run found these false positives, and the rules changed so that none re
 - T1b, 5 in mattermost-plugins: an exported field of a configuration that the test passes in, and a variable that the
   test file declares itself. T1b now flags unexported fields, package variables of the production code, and the
   timeout of an HTTP client.
-- T3c, 6 in mattermost-plugins: probes under the build tag `probe` log by design. T3c and I5 skip the build tags `e2e`,
+- T3c, 6 in mattermost-plugins: Probes under the build tag `probe` log by design. T3c and I5 skip the build tags `e2e`,
   `integration`, `probe`, and `smoke`, which `[tests.rules.<ID>] go-build-tags` changes.
 - T11, 1 in seuhd-infra: `&&` inside `[[ ]]` is an operator of the condition, not a command list.
 - T2b, 1 in coffee-kitty: `Int.MAX_VALUE` of the standard library. T2b now needs the class or object that declares the
@@ -82,31 +83,32 @@ The first run found these false positives, and the rules changed so that none re
 An adversarial review found 81 syntactic variants that passed 20 of the 21 deterministic rules, such as an import
 alias of `@Test`, `it.only.each`, `void expect(...)`, a sleep in the loop over the cases of a table-driven test, and a
 matcher on the next line. The detectors now match the tokens of the lexer, the aliases of the imports, the chains of
-calls, and the loops, which a scan finds once per file. `VariantsTest` checks each variant. The scanner catches 78 of
-the 81, with the lexer of the branch `fix-checkers`, which reads a here-string of bash. The rest:
-
-- The exported field and the composite literal of T1b (G07, 2) set the configuration that a caller passes in, which
-  the first tuning excluded after 5 false positives in mattermost-plugins.
-- A test file whose name Git quotes (M2, 1) waits for the branch `fix-hooks`.
+calls, and the loops, which a scan finds once per file. `VariantsTest` checks each variant. A new measurement on
+2026-11-27, after the merge of `fix-checkers` and `fix-hooks`, found that the scanner catches 79 of the 81. The lexer
+reads a here-string of bash, and a full scan reads a test file with a name that Git quotes (M2), such as
+`ÜberweisungTest.kt`, `With SpaceTest.kt`, and names with a quote or a backslash. The scanner misses the exported field
+and the composite literal of T1b (G07, 2), which set the configuration that a caller passes in. The first tuning
+excluded them after 5 false positives in mattermost-plugins.
 
 The same review changed the measurement in these ways:
 
 - The scanner skips only the generated directories that a language adapter declares relative to the root, so the tests
-  of a package named `build` or `vendor` count. Outside a Git work tree, the scanner walks the files on disk.
+  of a package named `build` or `vendor` count. Outside a Git working tree, the scanner walks the files on disk.
 - N4 accepted only a check in parentheses. `assertThat(x).isNotNull` and `.singleElement()` are checks, and 14 false
   positives of the first version of the token detectors in campus are gone.
 - I5 skips a polling loop without braces, such as `for (let i = 0; i < 150 && !done(); i++) await sleep(10)`, which gave
   4 false positives in pi-mail and 1 in mattermost-plugins, where the sleep is the post statement of the loop.
 - I1 reads the values of assertions and the operands of `==` and `!=`, also over line breaks, and no longer the name of
-  a test or the message of an assertion. A fixture or a helper under `test`, `e2e`, or `testdata` is no production code.
-- I2 is heuristic, and checks that a call did not happen are no hits, as the student review of coffee-kitty asked.
+  a test or the message of an assertion. A fixture or a helper under `test`, `e2e`, or `testdata` is not production
+  code.
+- I2 is heuristic, and checks that a call did not happen are not findings, as the student review of coffee-kitty asked.
 - N4 of Mockito took `totpService.verify(...)` in a stub for a verification without its call, 8 false positives in
   campus. It now reads the chain of calls and needs a `verify` of Mockito.
 - The scan of campus takes half the time, because a scan finds the loops of a file once.
 
 ## Configuration of the consumers
 
-The justified hits in `models/` of coffee-kitty and campus follow from a decision of each repository, so the
+The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the
 repository configures them once:
 
 ```toml
@@ -131,14 +133,14 @@ each of the test files.
 ## Writing rules
 
 `code-slop writing --candidates --range HEAD --max-count 200` ran read-only over the main checkouts of the five
-repositories and over this repository on 2026-11-27, with the defaults and without `[writing]`, so every kind of
-text counted: the comments and the messages of every language, the Markdown files, and the last 200 commits without
-merges (121 of coffee-kitty, 150 of pi-mail, and 105 of seuhd-infra). mattermost-plugins left out
-`coffeekitty/server/knowledge/` and `coffeekitty/spec/`, and pi-mail left out `local/`, through `[writing] exclude`.
-The commits were coffee-kitty b8fb740, campus-coffee-consumption 80944ccf, mattermost-plugins dd58a65, pi-mail
-dafe4b7, and seuhd-infra 9387f27. A false positive is a hit on text that the rule does not mean, such as a key symbol
-for W1. A hit in a copy of another text is a copy, which a repository excludes with `[writing] exclude`. The
-deterministic rules without a column have no hit in any repository.
+repositories and over this repository on 2026-11-27, with the defaults and without `[writing]`, so every kind of text
+counted: the comments and the messages of every language, the Markdown files, and the last 200 commits without merges
+(121 of coffee-kitty, 150 of pi-mail, and 105 of seuhd-infra). mattermost-plugins left out
+`coffeekitty/server/knowledge/` and `coffeekitty/spec/`, and pi-mail left out `local/`, through `[writing] exclude`. The
+commits were coffee-kitty b8fb740, campus-coffee-consumption 80944ccf, mattermost-plugins dd58a65, pi-mail dafe4b7, and
+seuhd-infra 9387f27. A false positive is a finding on text that the rule does not mean, such as a key symbol for W1. A
+finding in a copy of another text is a copy, which a repository excludes with `[writing] exclude`. The deterministic
+rules without a column have no finding in any repository.
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | code-slop | False positives |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -155,7 +157,7 @@ deterministic rules without a column have no hit in any repository.
 | W22 figurative jargon | 0 | 1 | 0 | 1 copy | 0 | 0 | 0 |
 | W23 stock phrase of ai-slop | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
 
-W1, W2, W5, W6, W8, W12, W13, W15, W16, W20, and W21 have no hit after the tuning below. The copy is
+W1, W2, W5, W6, W8, W12, W13, W15, W16, W20, and W21 have no finding after the tuning below. The copy is
 `pi-extension/writing-rules.md` of pi-mail, which `/ai-slop:init` generated from the rules of ai-slop and the trope
 catalog, and which names the words that it avoids. The 29 commits of this repository use the figurative names that
 the commits of the branch `wording` replaced, and CI checks only the commits of a pull request.
@@ -199,7 +201,7 @@ class:
 - W17 found `can serve as` of pi-mail, which replaces no copula. It takes `serves as` and `stands as` only.
 - W18 leaves out `harness`, because a test harness is an established term, and the bare `leverage`, which is also a
   noun. W22 leaves out `gate`, `drift`, and `lands`, which have literal senses in the consumers, and a repository adds
-  them to `[vocabulary] avoid` as this repository does.
+  them to `[vocabulary.avoid]` as this repository does.
 
 ### Glossary check
 
@@ -213,12 +215,12 @@ of campus (`CHANGELOG.md`, `doc/20*.md`, and `doc/adr/*`) left out:
 | mattermost-plugins | 1 | 359 | 105 | 748 | 100 | 3 |
 | pi-mail | 0 | 182 | 9 | 245 | 100 | 2 |
 
-The violation of campus is `stream membership` in a test comment, which its glossary retires in every sense, and the
-one of mattermost-plugins is `approval`, a term of the glossary that its table of vocabulary to avoid also lists. The
-first run had three more in campus: `event store` matched the verb in `an event stores`. A word of the glossary now
-matches without a plural suffix. `system` of campus, which the glossary avoids only in lowercase, no longer counts as
-the term `SYSTEM`. The candidates are many, so the check lists the five most used phrases per term and the hundred
-most used compounds without an entry.
+The violation of campus is `stream membership` in a test comment, which its glossary retires in every sense, and the one
+of mattermost-plugins is `approval`, a term of the glossary that its table of vocabulary to avoid also lists. The first
+run had three more in campus: `event store` matched the verb in `an event stores`. A word of the glossary now matches as
+a whole word, as every avoided word does. `system` of campus, which the glossary avoids only in lowercase, no longer
+counts as the term `SYSTEM`. The candidates are many, so the check lists the five most used phrases per term and the
+hundred most used compounds without an entry.
 
 ### Texts of a session
 
@@ -239,11 +241,11 @@ and campus as posts, 198 briefs, 595 replies, and 32 Markdown files that a sessi
 The first run of that branch found false positives of three rules, which this branch now handles:
 
 - W6 matched `This PR replaces #162`, `This PR supersedes`, and `This PR is its own test`. It now leaves out a
-  sentence that relates the change to another one and the forms of to be and to have, and its ten remaining hits in
+  sentence that relates the change to another one and the forms of to be and to have, and its ten remaining findings in
   posts all announce the change, as in `This PR moves`.
 - W4 matched the rows of tables that list the avoided words, and the noun in `the surface that students see`. A table
-  whose first header is Avoid quotes its words now, and the configuration of this repository avoids only the verb
-  forms of surface. W4 gives candidates in posts, briefs, reports, and replies, because these texts name branches and
-  checks of other projects, such as the branch `gates`, which keep their names (`candidate-kinds` of the rule).
+  whose first header is Avoid quotes its words now. W4 gives candidates in posts, briefs, reports, and replies,
+  because these texts use such nouns and name the branches and checks of other projects, such as the branch `gates`,
+  which keep their names (`candidate-kinds` of the rule).
 - W11 matched `Spelling (American vs. British)`. A part in parentheses no longer counts, and W11 gives candidates in
   the texts of a session, which have no Markdown files around them that show the proper nouns.

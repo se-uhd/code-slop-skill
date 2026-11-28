@@ -16,20 +16,23 @@ class CharactersDetector : WritingDetector {
         passages: List<Passage>,
         context: WritingContext
     ): List<WritingFinding> =
-        passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->
-            passage.prose.withIndex().flatMap { (index, line) ->
-                line
-                    .codePoints()
-                    .toArray()
-                    .filter { code -> code in rule.characters || rule.ranges.any { code in it } }
-                    .distinct()
-                    .map { code ->
-                        val name = Character.getName(code) ?: "U+%04X".format(code)
-                        rule.finding(passage, passage.line + index, "uses U+%04X %s".format(code, name))
-                    }
-            }
+        proseLines(passages).flatMap { (passage, number, line) ->
+            line
+                .codePoints()
+                .toArray()
+                .filter { code -> code in rule.characters || rule.ranges.any { code in it } }
+                .distinct()
+                .map { code ->
+                    val name = Character.getName(code) ?: "U+%04X".format(code)
+                    rule.finding(passage, number, "uses U+%04X %s".format(code, name))
+                }
         }
 }
+
+private fun proseLines(passages: List<Passage>): List<Triple<Passage, Int, String>> =
+    passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->
+        passage.prose.withIndex().map { (index, line) -> Triple(passage, passage.line + index, line) }
+    }
 
 /** The words and phrases of a rule, as the avoided words of a repository match them. */
 class WordsDetector : WritingDetector {
@@ -41,22 +44,20 @@ class WordsDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val words = AvoidedWords(rule.words)
-        return passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->
-            passage.prose.withIndex().flatMap { (index, line) ->
-                val ownWords =
-                    context.vocabulary
-                        .find(line)
-                        .map { it.word.lowercase() }
-                        .toSet()
-                words.find(line).filter { it.word.lowercase() !in ownWords }.map {
-                    rule.finding(passage, passage.line + index, "uses \"${it.word}\". Use instead: ${it.instead}")
-                }
+        return proseLines(passages).flatMap { (passage, number, line) ->
+            val ownWords =
+                context.vocabulary
+                    .find(line)
+                    .map { it.word.lowercase() }
+                    .toSet()
+            words.find(line).filter { it.word.lowercase() !in ownWords }.map {
+                rule.finding(passage, number, "uses \"${it.word}\". Use instead: ${it.instead}")
             }
         }
     }
 }
 
-/** The words that the repository and its glossary avoid, in the files that the vocabulary checks (rule W4). */
+/** The words that the repository and its glossary avoid (rule W4). */
 class VocabularyDetector : WritingDetector {
     override val name = "vocabulary"
 
@@ -65,15 +66,13 @@ class VocabularyDetector : WritingDetector {
         passages: List<Passage>,
         context: WritingContext
     ): List<WritingFinding> =
-        passages.filter { it.role != Passage.Role.QUOTE && context.vocabulary.checks(it.path) }.flatMap { passage ->
-            passage.prose.withIndex().flatMap { (index, line) ->
-                context.vocabulary.find(line).map {
-                    rule.finding(
-                        passage,
-                        passage.line + index,
-                        "uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}"
-                    )
-                }
+        proseLines(passages).flatMap { (passage, number, line) ->
+            context.vocabulary.find(line).map {
+                rule.finding(
+                    passage,
+                    number,
+                    "uses \"${it.word}\", which the repository avoids. Use instead: ${it.instead}"
+                )
             }
         }
 }

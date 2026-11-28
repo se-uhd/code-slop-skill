@@ -5,8 +5,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * The structure of an ADR after its template: the sections and metadata headings of the template in its order, and
- * a status from its status line. An ADR also names a date and the people involved, and has its options and lengths.
+ * The structure of an ADR after its template: the sections and metadata headings of the template in its order, and a
+ * status from the status line of the template. It also holds a date, the people involved, the number of options, and
+ * the section lengths.
  *
  * @property source where the limits come from, which the messages of the sizes repeat
  */
@@ -111,7 +112,6 @@ class AdrStructure(
         heading: String
     ): String? = body(prose, heading).firstOrNull { it.isNotBlank() }
 
-    /** The first paragraph below [heading], with its lines joined by a space, so that a status can wrap. */
     private fun firstParagraph(
         prose: List<String>,
         heading: String

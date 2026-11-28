@@ -10,7 +10,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         mavenCentral()
-        // ADR-013 the files of ai-slop-skill at the commit that config/writing-rules.toml pins, which the sync of the
+        // ADR-014 the files of ai-slop-skill at the commit that config/writing-rules.toml pins, which the sync of the
         // writing rules copies and dependency verification checks
         exclusiveContent {
             forRepository {

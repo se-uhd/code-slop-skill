@@ -122,7 +122,7 @@ rules
 stay apart.
 
 
-Why: The stakeholder reviews the chart, not the model. A label in the words of the code asks the stakeholder to read
+Why: The stakeholder reviews the chart, not the model. A label in the words of the code makes the stakeholder read
 the
 code.
 
@@ -186,7 +186,7 @@ that changes
 nothing, or left out with a reason. Two tests fail when either side has no counterpart.
 
 
-Why: A new function that the model does not know escapes the replay, and so does an action that no function takes.
+Why: The replay does not cover a new function without an action in the model, or an action that no function takes.
 
 
 Fix: Add the action to the model, or add the function to the queries or to the left-out functions with the reason.
@@ -227,7 +227,7 @@ implementation detail, because the verdict of the model depends on it.
 Why: A model that holds only with a lock proves nothing when the code does not take the lock.
 
 
-Fix: Add a test for the assumption, and a configuration of the model without the mechanism that breaks a rule.
+Fix: Add a test for the assumption, and a configuration of the model without the mechanism, in which a rule breaks.
 
 
 Exemption: None.

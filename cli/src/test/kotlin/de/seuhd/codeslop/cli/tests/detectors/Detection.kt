@@ -4,7 +4,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Detector
-import de.seuhd.codeslop.cli.tests.Hit
+import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Files
@@ -15,21 +15,21 @@ class Detection(
     private val root: Path,
     private val config: Config = Config.EMPTY
 ) {
-    /** The lines of the hits of [detector] in the test file [path] with [text]. */
+    /** The lines of the findings of [detector] in the test file [path] with [text]. */
     fun lines(
         detector: Detector,
         path: String,
         text: String,
         production: Map<String, String> = emptyMap()
-    ): List<Int> = hits(detector, path, text, production).map { it.line }
+    ): List<Int> = findings(detector, path, text, production).map { it.line }
 
-    /** The hits of [detector] in the test file [path] with [text]. */
-    fun hits(
+    /** The findings of [detector] in the test file [path] with [text]. */
+    fun findings(
         detector: Detector,
         path: String,
         text: String,
         production: Map<String, String> = emptyMap()
-    ): List<Hit> {
+    ): List<Finding> {
         (production + (path to text)).forEach { (file, content) ->
             val target = root.resolve(file)
             Files.createDirectories(target.parent)

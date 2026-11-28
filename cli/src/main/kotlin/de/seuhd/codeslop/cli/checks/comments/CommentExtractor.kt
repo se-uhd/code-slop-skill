@@ -37,7 +37,6 @@ class CommentExtractor(
         return merge(single).map { lead(it, file, bodies) }
     }
 
-    /** Whether [line] holds an exemption comment or a follows marker and nothing else, which the rules leave out. */
     private fun exempt(line: String): Boolean =
         exemptionComment.parse(line).let { it != null && it !is ExemptionComment.Invalid && it.prefix.isBlank() }
 
@@ -77,7 +76,6 @@ class CommentExtractor(
         return listOf(if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest)
     }
 
-    /** The number of lines of a block comment before its first line of text, such as the line of its opening marker. */
     private fun leading(
         raw: String,
         file: SourceFile
@@ -98,7 +96,6 @@ class CommentExtractor(
             } ?: 0
     }
 
-    /** Merges consecutive line comments of the same kind that do not follow code. */
     private fun merge(comments: List<CommentGroup>): List<CommentGroup> =
         comments.fold(mutableListOf()) { groups, comment ->
             val last = groups.lastOrNull()
@@ -123,7 +120,6 @@ class CommentExtractor(
         !last.trailing && !comment.trailing && last.kind == comment.kind && comment.kind != CommentGroup.Kind.BLOCK &&
             comment.line == last.endLine + 1
 
-    /** Marks a lead comment as a doc comment by the declaration below it, as a profile without a doc marker needs. */
     private fun lead(
         group: CommentGroup,
         file: SourceFile,
@@ -159,7 +155,6 @@ class CommentExtractor(
         return group.copy(kind = kind)
     }
 
-    /** Whether only blank lines and a shebang on the first line come before [line]. */
     private fun header(
         file: SourceFile,
         line: Int
@@ -168,7 +163,6 @@ class CommentExtractor(
             text.isBlank() || (index == 0 && text.startsWith("#!"))
         }
 
-    /** Whether a comment after [code] documents it, such as a comment after a field. */
     private fun documents(code: String): Boolean =
         syntax.trailingDoc && syntax.trailingDocExcept?.containsMatchIn(code) != true
 }

@@ -7,18 +7,20 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 ## Build
 
 - `mise install` installs Java, Gradle, and TLC and enables the Git hooks of `.githooks/`. As an agent, run
-  `git config core.hooksPath .githooks` before your first commit when `git config core.hooksPath` prints nothing else.
+  `git config core.hooksPath .githooks` before your first commit unless `git config core.hooksPath` already prints
+  `.githooks`.
 - Never run `gradle --stop`, and never end a process that you did not start. The agents on a machine share the daemons
   of `~/.gradle`, and `--stop` ends the builds of all of them. Give a long run, such as PIT, a daemon registry of its
   own with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.
 - `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the check of
-  the coverage minimums, CPD, `scanTests` (the test scanner over the own tests), `catalogCheck`, the checks of the
-  writing rules, and `checkModels` (TLC). Run it before every commit. `gradle ktlintFormat` applies the fixes of ktlint.
+  the coverage minimums, CPD, `scanTests` (the test scanner over the tests of the repository), `checkMarkdown`,
+  `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run it before every
+  commit. `gradle ktlintFormat` applies the fixes of ktlint.
 - CI also runs PIT over every class in parallel jobs with the thresholds of `gradle.properties` (ADR 011), the check of
   the workflows, `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run
   `scripts/run-qodana.sh` before a push when Docker is available.
 - `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
-- ADR 002, ADR 007, and ADR 011 give the reason of each threshold. Never lower a threshold to make a build pass; raise
+- ADR 002, ADR 007, and ADR 011 give the reason for each threshold. Never lower a threshold to make a build pass; raise
   it with a new measurement.
 
 ## Layers
@@ -35,16 +37,17 @@ The general rules stay apart from their implementations (ADR 004):
   new language adapter names its `names` and an `exampleTestPath`.
 - A new mutation tool needs `plugins/code-slop/mutation/<tool>/README.md` and its adapter.
 - `plugins/code-slop/rules/ai-slop/` is a copy of the rules of ai-slop-skill. Change the selection in
-  `config/writing-rules.toml` and run `gradle syncWritingRules`, and never edit the copy (ADR 013).
+  `config/writing-rules.toml` and run `gradle syncWritingRules`, and never edit the copy (ADR 014).
 
 ## Conventions
 
 - Commit messages follow Conventional Commits. The subject has the form `type(scope): description` with at most 72
   characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters follow. The trailers, such as
-  `Co-Authored-By:`, come last. The scope is optional, such as `cli`, `hooks`, `review-tests`, or `mutation`.
+  `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
 - The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
 - Markdown lines have at most 120 characters, outside tables and code blocks.
-- KDoc only on public declarations, with at most 6 lines on a type and 3 on another declaration. A line comment is an
+- KDoc only on public declarations, also in tests, with at most 6 lines on a type and 3 on another declaration and one
+  line per tag, which the detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` check. A line comment is an
   `// ADR-NNN` pointer or `// External: <url> <reason>`.
 - Every check, every detector, and the dispatcher have tests, and the hook tests use events of Claude Code, Codex, and
   pi as fixtures (`cli/src/test/resources/events/`). The tests pass the test scanner, and a test asserts what a message

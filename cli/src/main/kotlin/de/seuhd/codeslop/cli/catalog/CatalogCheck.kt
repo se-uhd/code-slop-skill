@@ -14,7 +14,8 @@ import de.seuhd.codeslop.cli.writing.WritingRule
  * Checks that the layers stay apart. Every detector, profile entry, reference, and adapter names something that
  * exists, and every rule has a known detection class. Every deterministic rule is detected or declared not applicable
  * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
- * [words] that the repository avoids, and the generated documents are current. `docs/design.md` describes the check.
+ * [words] that the repository avoids, and the generated documents are current. Every writing rule names known kinds of
+ * text with a bad and a good example of each. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -72,7 +73,6 @@ class CatalogCheck(
             }
         }
 
-    /** Each deterministic rule outside the test catalog names what checks it, and each name exists. */
     private fun checkedBy(): List<Violation> =
         catalog.rules
             .filter { rule ->
@@ -100,7 +100,6 @@ class CatalogCheck(
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
         }
 
-    /** Each detector has a bad and a good example in its profile, and a detector of `*` in at least one profile. */
     private fun examples(): List<Violation> =
         detectors
             .flatMap { detector ->
@@ -127,11 +126,6 @@ class CatalogCheck(
             it.string("id") == rule && it.string("bad") != null && it.string("good") != null
         }
 
-    /**
-     * Each rule of the writing catalog names known kinds of text and has a bad and a good example for each of them. An
-     * example of a post or of a document serves the texts of a session too. A rule other than a judgment rule names a
-     * detector of the registry, and each detector serves a rule.
-     */
     private fun writing(): List<Violation> {
         val rules = WritingRule.of(catalog)
         val path = "rules/${WritingRule.CATALOG}.toml"
@@ -181,7 +175,6 @@ class CatalogCheck(
             (documented - tools.toSet()).map { Violation("mutation/$it/", null, "has no adapter") }
     }
 
-    /** The names of the languages, frameworks, and tools of the adapters and the profiles, and of other tools. */
     private fun names(): List<String> =
         languages.flatMap { it.names + it.id } +
             profiles
@@ -207,7 +200,6 @@ class CatalogCheck(
         const val TESTS = "tests"
         private val CLASSES = Detection.entries.joinToString(", ") { it.name.lowercase() }
 
-        /** Tools that a general rule must not name either, although no profile or adapter describes them yet. */
         private val TOOLS_WITHOUT_PROFILE =
             listOf(
                 "Ruby",

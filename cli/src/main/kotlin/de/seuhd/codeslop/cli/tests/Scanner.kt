@@ -16,8 +16,8 @@ import java.nio.file.Path
 
 /**
  * Scans test files with the detectors of the profiles that apply to each file, and applies the exemptions and the
- * baseline. It splits the findings into errors and candidates, and with `[tests] heuristics = "report"` into the
- * findings of the heuristic rules that it only reports.
+ * baseline. It splits the findings into errors, candidates, and, with `[tests] heuristics = "report"`, the findings of
+ * the heuristic rules that it only reports.
  */
 class Scanner(
     private val root: Path,
@@ -33,7 +33,6 @@ class Scanner(
     private val exemptionComment = ExemptionComment.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
-    /** `report`: the errors of a heuristic rule, such as I1, are only reported. `baseline`: they count. */
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
     /** The path of the baseline, relative to the root. */
@@ -54,13 +53,14 @@ class Scanner(
 
     /**
      * Scans [paths], relative to the root, or every test file of the repository when [paths] is null, against [given],
-     * or against the file of the baseline when [given] is null.
+     * or against the file of the baseline when [given] is null. A root that is no directory or a baseline path out of
+     * the root is then a failure, and the scan uses an empty baseline.
      */
     fun scan(
         paths: List<String>?,
         given: Baseline? = null
     ): ScanResult {
-        val findings = mutableListOf<Finding>()
+        val findings = mutableListOf<ScanFinding>()
         val failures = mutableListOf<String>()
         val baseline = given ?: readBaseline(failures)
         for (path in testFiles(paths)) {
@@ -90,7 +90,7 @@ class Scanner(
             } else {
                 emptyList()
             }
-        val order = compareBy<Finding>({ it.path }, { it.line }, { it.rule })
+        val order = compareBy<ScanFinding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
         val decisions = Decisions(root, config)
         val full = paths == null
@@ -110,7 +110,6 @@ class Scanner(
     private fun reportsOnly(rule: String): Boolean =
         heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC
 
-    /** The baseline of the repository, or an empty one with a failure when the root or the path of the file is bad. */
     private fun readBaseline(failures: MutableList<String>): Baseline =
         try {
             if (Files.isDirectory(root)) {
@@ -128,19 +127,19 @@ class Scanner(
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
-    private fun scanFile(file: SourceFile): List<Finding> {
+    private fun scanFile(file: SourceFile): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment)
-        val invalid = allowances.invalid.map { Finding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
-        val hits =
+        val invalid = allowances.invalid.map { ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
+        val findings =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
                 .flatMap { detector ->
                     detector.detect(file, context).map {
-                        Finding(file.path, it.line, detector.rule, detector.severity, it.message)
+                        ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message)
                     }
                 }.filter { !allowances.covers(it.rule, it.line) }
-        return (invalid + hits).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+        return (invalid + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(
@@ -156,11 +155,14 @@ class Scanner(
         /** The rule ID of a finding about an exemption comment itself. */
         const val ALLOW = "ALLOW"
 
-        /** The values of `[tests] heuristics`. */
+        /**
+         * The values of `[tests] heuristics`. The errors of a heuristic rule, such as I1, count with `baseline` and
+         * are only reported with `report`.
+         */
         const val BASELINE = "baseline"
         const val REPORT = "report"
 
         private const val DISK_NOTE =
-            "The root is no Git work tree, or Git is missing, so the scan read the files on disk."
+            "The root is outside a Git working tree, or Git is missing, so the scan read the files on disk."
     }
 }

@@ -85,7 +85,9 @@ files of the repository.
    avoids its words in every sense, and the checks of code-slop fail on every use of such a word in a repository whose
    `code-slop.toml` names the glossary in `[vocabulary] glossary`: CM13 in comments, MD9 in Markdown files, and W4 in
    commit messages and messages. `[vocabulary] glossary-scope` sets another pattern for such rows. Every other row
-   avoids a word in one sense, which only a review judges. A term of the glossary is never vocabulary to avoid.
+   avoids a word in one sense, which only a review judges. A term of the glossary is never vocabulary to avoid. In such
+   a repository, the table quotes the words that MD9 refuses, so put `<!-- code-slop: allow MD9 <reason> -->` on the
+   line above the table.
 
 5. **Check.** Run `java -jar "$JAR" glossary --check` with the exclusions of step 1. A violation is a defect unless you
    show that the row is wrong, which goes into the report as a revision of the row. Judge each candidate:

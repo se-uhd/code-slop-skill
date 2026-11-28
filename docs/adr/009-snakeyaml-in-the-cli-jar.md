@@ -30,7 +30,8 @@ write.
 
 ## Decision(s)
 
-snakeyaml in the jar (the second option), because one maintained parser is better than a homegrown subset reader.
+snakeyaml in the jar (the second option), because one maintained parser is better than a second parser for a subset of
+YAML.
 
 * The Gradle plugin Shadow builds `code-slop-cli-<version>.jar` with the Kotlin standard library and snakeyaml, and
   relocates snakeyaml to `de.seuhd.codeslop.shaded.snakeyaml`, so that it cannot clash with another snakeyaml on the

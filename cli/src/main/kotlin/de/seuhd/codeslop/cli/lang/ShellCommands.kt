@@ -89,7 +89,6 @@ private class Splitter(
         }
     }
 
-    /** Inside `[[ ]]`, `(( ))`, or `$( )`, where only the closing brackets end the nesting. */
     private fun nested(c: Char) {
         val closer = CLOSERS.firstOrNull { line.startsWith(it, index) }
         when {
@@ -100,7 +99,6 @@ private class Splitter(
         }
     }
 
-    /** The operator at [index], without the `&` of a redirection such as `>&2`. */
     private fun operator(): String? {
         val operator = OPERATORS.firstOrNull { line.startsWith(it, index) }
         val redirection = operator == "&" && (line.getOrNull(index - 1) == '>' || line.getOrNull(index + 1) == '>')

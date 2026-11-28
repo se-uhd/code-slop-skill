@@ -62,7 +62,7 @@ class ShellSamplerAdapter : MutationAdapter {
         }
 
     private companion object {
-        const val NO_TEST_LIST = "tests.tsv is missing next to the results, so the report knows only the killing tests"
+        const val NO_TEST_LIST = "tests.tsv is missing next to the results, so the report names only the killing tests"
         const val AMBIGUOUS = "a killing test has no file, and several files have a test of its name"
         const val MIN_FIELDS = 4
         const val STATUS = 3
