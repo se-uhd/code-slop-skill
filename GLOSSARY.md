@@ -18,6 +18,8 @@ refuse them (`docs/checks.md`).
 | language adapter | implementation that gives the core the file extensions, the patterns of test files, and the syntax of comments and string literals of one language | `LanguageAdapter` | `docs/design.md`, Layers |
 | detector | implementation of one general rule for one profile that reports the lines of a test file where the rule applies | `Detector`, `PatternDetector` | `docs/design.md`, Layers |
 | mutation adapter | implementation that reads the report of one mutation testing tool into mutants and their killing tests | `MutationAdapter`, `Mutant`, `MutationReport` | `docs/design.md`, Layers |
+| adversarial review | review that tries to break the code of a repository or of a change in each area and reports only the defects that a reproduction or the exact lines show and that a second pass fails to disprove | `adversarial-review`, `adversarial-review-diff` | `plugins/code-slop/skills/adversarial-review/SKILL.md` |
+| area | group of the general rules of `rules/review.toml` that one reviewer of an adversarial review checks, with the evidence that a finding of the group needs | `[[group]]` in `plugins/code-slop/rules/review.toml` | `plugins/code-slop/skills/adversarial-review/SKILL.md` |
 
 ## Test scanner
 

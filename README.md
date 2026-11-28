@@ -22,6 +22,9 @@ one command line runs the checks of commit messages, Markdown files, and comment
 - `code-slop-models`, a library that runs TLC and the Alloy Analyzer and renders PlantUML diagrams
   ([models/README.md](models/README.md)), with the rules for models in `plugins/code-slop/rules/models.toml`.
 - The review skills `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
+- The skills `/code-slop:adversarial-review` for a repository and `/code-slop:adversarial-review-diff` for a change,
+  which try to break the code in the areas of `plugins/code-slop/rules/review.toml`, such as functional correctness
+  and security, with one independent reviewer per area, and report only the findings with evidence.
 - The writing rules (below), with the review skills `/code-slop:review-writing` and `/code-slop:review-comments`, and
   `/code-slop:glossary`, which builds and checks `GLOSSARY.md`.
 - The skills `/code-slop:statechart`, which models a flow in TLA+ and draws it as a statechart, and

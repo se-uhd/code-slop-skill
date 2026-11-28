@@ -185,6 +185,21 @@ class VendorTest {
     }
 
     @Test
+    fun `copies the adversarial reviews of the bundled plugin with the files that they read`() {
+        val skills = config("skills" to listOf("adversarial-review", "adversarial-review-diff"))
+        val files = Vendor(repository.root, skills, Resources.bundled(), "1").files()
+
+        assertThat(files.keys).contains(
+            ".claude/skills/adversarial-review/SKILL.md",
+            ".claude/skills/adversarial-review/references/briefs.md",
+            ".claude/skills/adversarial-review/references/report-template.md",
+            ".claude/skills/adversarial-review-diff/SKILL.md",
+            ".claude/code-slop/catalog/rules/review.toml"
+        )
+        assertThat(files.keys).noneMatch { it.startsWith(".claude/skills/review-tests") }
+    }
+
+    @Test
     fun `refuses a skill when the list leaves out a skill that it reads`() {
         write("skills/review-tests-diff/SKILL.md", "Use `<skill-dir>/../review-tests/references/report-template.md`.\n")
 
