@@ -47,8 +47,7 @@ class BaselineGuard(
     }
 
     private fun workingPath(): String =
-        runCatching { Config.load(root).string("tests.baseline") ?: Baseline.DEFAULT_PATH }
-            .getOrElse { config.string("tests.baseline") ?: Baseline.DEFAULT_PATH }
+        runCatching { Baseline.path(Config.load(root)) }.getOrElse { Baseline.path(config) }
 
     /**
      * Whether [paths], relative to the root, name the baseline of [base] or of the working tree, or a configuration

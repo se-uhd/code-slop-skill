@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Files
 import java.nio.file.Path
@@ -74,6 +75,9 @@ class Baseline(
             "# The errors of code-slop scan-tests that this repository tolerates: rule, file, and count. A count may " +
                 "only fall (scan-tests --update-baseline)."
         private const val FIELDS = 3
+
+        /** The path of the baseline that `[tests] baseline` of [config] names, or [DEFAULT_PATH]. */
+        fun path(config: Config): String = config.string("tests.baseline") ?: DEFAULT_PATH
 
         /** The entries of [text], where a line may end with whitespace, and the numbers of its malformed lines. */
         fun parse(text: String): Baseline {
