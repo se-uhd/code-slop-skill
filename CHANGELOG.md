@@ -122,6 +122,9 @@ in the README. Every release is also a Git tag.
   cache.
 - PIT counts a mutant as detected by a timeout after 3 times the normal time of its test plus 4 seconds, and
   `pit-job.sh` runs PIT once more when a minion died.
+- zizmor checks the workflows online in CI, and `mise.toml` pins shellcheck for the shell checks of actionlint.
+- `check-toolchain-versions.sh` compares each pin of an action with the tag of its release, and checks the Gradle
+  calls of the scripts that the workflows run.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

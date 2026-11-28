@@ -123,7 +123,6 @@ jobs:
           EXCLUDED: ${{ matrix.excluded }}
           # The commit of a report has to be on the base branch of a pull request, or on the history of a push.
           PIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
-          PIT_GRADLE_ARGS: --dependency-verification strict
         run: scripts/pit-job.sh "$MODE" "$TASKS" "$PACKAGES" "$EXCLUDED"
 
       # Only a full run on main that passes keeps its report, under a new key, so that the newest one wins. A run of

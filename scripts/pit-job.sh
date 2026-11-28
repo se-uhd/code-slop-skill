@@ -5,7 +5,7 @@
 #
 # <tasks> are the PIT tasks of the job, such as ":cli:pitest" or ":detekt:pitest :models:pitest". The packages of cli
 # that the job takes or leaves out are names such as "checks" or "catalog hook". PIT_GRADLE_ARGS holds more arguments
-# for Gradle, such as --dependency-verification strict.
+# for Gradle. When CI is set, Gradle verifies the dependencies strictly (ADR 002).
 #
 # - full runs PIT over every class of the job with the full mutation matrix. It then keeps the report of each
 #   subproject, the classes of the job without a mutant, and the commit of the run in build/pit-reports/, which CI keeps
@@ -26,6 +26,7 @@ subprojects=(cli detekt models)
 # The files that no class, test, or build of a subproject reads, so that a change of them affects no mutant.
 unread='docs/**,.github/**,scripts/**,README.md,CHANGELOG.md,GLOSSARY.md,AGENTS.md,CLAUDE.md,LICENSE,qodana.yaml'
 read -r -a gradleArgs <<< "${PIT_GRADLE_ARGS:-}"
+[ -z "${CI:-}" ] || gradleArgs+=(--dependency-verification strict)
 read -r -a taskList <<< "$tasks"
 projects=()
 for task in "${taskList[@]}"; do

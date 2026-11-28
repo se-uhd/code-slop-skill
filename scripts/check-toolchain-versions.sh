@@ -8,8 +8,10 @@
 #     fails under CI.
 #  3. The linter of qodana.yaml belongs to the release of qodana-action that the workflow pins.
 #  4. Every workflow action is pinned to a full commit SHA with its release in a trailing `# vX.Y.Z` comment, except a
-#     reusable workflow of the repository itself.
-#  5. Gradle verifies the signatures and checksums of the dependencies, strictly in CI and leniently locally.
+#     reusable workflow of the repository itself. The SHA is the commit of that tag in the repository of the action. A
+#     run that cannot reach GitHub skips the comparison locally and fails under CI.
+#  5. Gradle verifies the signatures and checksums of the dependencies, strictly in CI and leniently locally. A script
+#     that a workflow runs passes the arguments of the script to each Gradle call and adds strict verification in CI.
 #
 # It prints GitHub Actions error annotations.
 set -euo pipefail
@@ -31,7 +33,7 @@ mise=$(sed -n "s/^java *= *.*-\([0-9][0-9]*\).*/\1/p" mise.toml)
 daemon=$(sed -n 's/^toolchainVersion=\([0-9][0-9]*\)$/\1/p' gradle/gradle-daemon-jvm.properties)
 [ -n "$catalog" ] && [ -n "$mise" ] && [ -n "$daemon" ] || fail "could not read the Java major of the catalog, mise.toml, or the daemon"
 [ "$catalog" = "$mise" ] || fail "mise.toml pins Java $mise, the version catalog $catalog"
-[ "$catalog" = "$daemon" ] || fail "gradle/gradle-daemon-jvm.properties pins Java $daemon, so run gradle updateDaemonJvm --jvm-version=$catalog"
+[ "$catalog" = "$daemon" ] || fail "gradle/gradle-daemon-jvm.properties pins Java $daemon, so update it with the Gradle task updateDaemonJvm --jvm-version=$catalog"
 echo "Java $catalog in the catalog, mise.toml, and the Gradle daemon."
 
 ### 2. detekt and its Kotlin ###
@@ -58,7 +60,24 @@ echo "The Qodana linter $linter matches qodana-action $action."
 unpinned=$(grep -En '^[[:space:]]*(- )?uses:' .github/workflows/*.yml | grep -Ev 'uses: *[^@[:space:]]+@[0-9a-f]{40} # v[0-9][0-9.]*$' |
     grep -Ev 'uses: *\./\.github/workflows/' || true)
 [ -z "$unpinned" ] || fail "actions not pinned as '@<full commit SHA> # vX.Y.Z': $(printf '%s' "$unpinned" | tr '\n' ' ')"
-echo "Every action is pinned to a commit."
+# A commit of a fork resolves under the name of the repository too, so only the tag of the release vouches for a SHA.
+# For an annotated tag, the line of `<tag>^{}` names the commit.
+pins=$(grep -Eh '^[[:space:]]*(- )?uses:' .github/workflows/*.yml |
+    sed -n 's|.*uses: *\([^@[:space:]]*\)@\([0-9a-f]\{40\}\) # \(v[0-9][0-9.]*\)$|\1 \2 \3|p' | sort -u)
+checked=0
+while read -r action sha version; do
+    [ -n "$action" ] || continue
+    repository=$(printf '%s' "$action" | cut -d/ -f1,2)
+    if ! tags=$(git ls-remote --tags "https://github.com/$repository" "refs/tags/$version" "refs/tags/$version^{}" 2>/dev/null); then
+        unreachable "the tags of $repository"
+        continue
+    fi
+    commit=$(printf '%s\n' "$tags" | awk '$2 ~ /\^\{\}$/ { peeled = $1 } { plain = $1 } END { print (peeled != "" ? peeled : plain) }')
+    [ -n "$commit" ] || fail "$repository has no tag $version, which the pin $action@$sha names"
+    [ "$commit" = "$sha" ] || fail "$action@$sha is not the commit of $version, which is $commit"
+    checked=$((checked + 1))
+done <<< "$pins"
+echo "Every action is pinned to a commit, and $checked pins match the tags of their releases."
 
 ### 5. Dependency verification ###
 grep -q '<verify-signatures>true</verify-signatures>' gradle/verification-metadata.xml 2>/dev/null ||
@@ -66,9 +85,19 @@ grep -q '<verify-signatures>true</verify-signatures>' gradle/verification-metada
 lax=$(grep -En '(^|[[:space:]])gradle[[:space:]]' .github/workflows/*.yml | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*#' |
     grep -v -- '--dependency-verification strict' || true)
 [ -z "$lax" ] || fail "Gradle calls without --dependency-verification strict: $(printf '%s' "$lax" | tr '\n' ' ')"
+# The scripts that a workflow names, such as scripts/pit-job.sh, pass their arguments to Gradle.
+strict="[ -z \"\${CI:-}\" ] || gradleArgs+=(--dependency-verification strict)"
+while read -r script; do
+    calls=$(grep -En '(^|[[:space:];&|(!])gradle[[:space:]]' "$script" | grep -Ev '^[0-9]+:[[:space:]]*#' || true)
+    [ -n "$calls" ] || continue
+    grep -Fqx "$strict" "$script" ||
+        fail "$script calls Gradle and does not add --dependency-verification strict to gradleArgs in CI"
+    loose=$(printf '%s\n' "$calls" | grep -Fv 'gradleArgs[@]' | grep -v -- '--dependency-verification strict' || true)
+    [ -z "$loose" ] || fail "Gradle calls of $script without gradleArgs: $(printf '%s' "$loose" | tr '\n' ' ')"
+done < <(grep -Eho 'scripts/[A-Za-z0-9_.-]+\.sh' .github/workflows/*.yml | sort -u)
 [ "$(sed -n 's/^org\.gradle\.dependency\.verification=\(.*\)$/\1/p' gradle.properties)" = lenient ] ||
     fail "gradle.properties must set org.gradle.dependency.verification=lenient"
-echo "Gradle verifies the dependencies, strictly in CI."
+echo "Gradle verifies the dependencies, strictly in CI, also in the scripts of the workflows."
 pinned=$(sed -n '/<trusted-keys>/,/<\/trusted-keys>/p' gradle/verification-metadata.xml | grep -E '<(trusted-key|trusting)[[:space:]][^>]*version=' || true)
 [ -z "$pinned" ] || fail "trusted keys in gradle/verification-metadata.xml name a version: $(printf '%s' "$pinned" | head -3 | tr '\n' ' ')"
 echo "No trusted key is pinned to a version."

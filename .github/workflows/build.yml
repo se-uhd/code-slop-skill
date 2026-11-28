@@ -37,13 +37,18 @@ jobs:
       - name: Check the pins of the toolchain
         run: scripts/check-toolchain-versions.sh
 
-      # actionlint checks the syntax and the shell of the workflows, and zizmor their security, without the network. The
-      # persona pedantic shows every finding, also those that the default persona hides, so each one is fixed or
-      # ignored in place with a reason.
+      # actionlint checks the syntax of the workflows, and with shellcheck of mise.toml the shell of each `run:`.
+      # zizmor checks their security, online with the token of the run, so that it also finds a pin to a commit that
+      # is not in the repository of the action or does not match the release in its comment. The persona pedantic shows
+      # every finding, also those that the default persona hides, so each one is fixed or ignored in place with a
+      # reason.
       - name: Check the workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          command -v shellcheck >/dev/null || { echo "::error::shellcheck is missing, so actionlint skips the shell"; exit 1; }
           actionlint
-          zizmor --offline --persona pedantic .github/workflows/
+          zizmor --persona pedantic .github/workflows/
 
       - name: Build, test, and check
         run: gradle build --dependency-verification strict
