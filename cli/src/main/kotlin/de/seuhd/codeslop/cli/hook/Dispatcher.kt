@@ -134,7 +134,7 @@ class Dispatcher(
         val files = Git.commitFiles(root, "HEAD")
         val tests =
             if (config.hookEnabled("tests")) {
-                tests.runSafely(root, config, target) + weakened(root, config, "HEAD^", files)
+                tests.runSafely(root, config, target).blocking() + weakened(root, config, "HEAD^", files)
             } else {
                 CheckResult()
             }
@@ -155,7 +155,7 @@ class Dispatcher(
         val tested = relative.filter(TestFiles(config)::isTest)
         val scan =
             if (tested.isNotEmpty() && config.hookEnabled("tests")) {
-                tests.runSafely(root, config, CheckTarget.Files(tested.map { Path.of(it) }))
+                tests.runSafely(root, config, CheckTarget.Files(tested.map { Path.of(it) })).blocking()
             } else {
                 CheckResult()
             }

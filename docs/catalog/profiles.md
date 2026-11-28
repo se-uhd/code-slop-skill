@@ -532,6 +532,7 @@ val order = Order(createdAt = Instant.parse("2026-11-27T10:00:00Z"))
 Bad:
 
 ```kotlin
+runCatching { assertThat(service.count()).isEqualTo(1) }
 runCatching { service.order(1) }
 ```
 
@@ -539,6 +540,7 @@ Good:
 
 ```kotlin
 service.order(1)
+assertThat(service.count()).isEqualTo(1)
 ```
 
 ### T7
@@ -790,6 +792,11 @@ Bad:
 @test "backup writes a dump" {
     run backup
 }
+
+@test "backup prints the name of the dump" {
+    run backup
+    [ "$output" = "$output" ]
+}
 ```
 
 Good:
@@ -798,6 +805,7 @@ Good:
 @test "backup writes a dump" {
     run backup
     [ "$status" -eq 0 ]
+    [ "$output" = "dump.sql" ]
 }
 ```
 
@@ -828,6 +836,11 @@ Bad:
     start_service
     sleep 2
 }
+
+@test "the service waits for its lock" {
+    ( sleep 1; release_lock ) &
+    start_service
+}
 ```
 
 Good:
@@ -836,6 +849,12 @@ Good:
 @test "the service starts" {
     start_service
     wait_until 5 service_ready
+}
+
+@test "the service waits for its lock" {
+    start_service &
+    wait_until 5 service_waits
+    release_lock
 }
 ```
 
@@ -963,12 +982,14 @@ Bad:
 
 ```swift
 sleep(1)
+DispatchQueue.main.asyncAfter(deadline: .now() + 1) { server.stop() }
 ```
 
 Good:
 
 ```swift
 wait(for: [loaded], timeout: 1)
+server.stop()
 ```
 
 ### T3
@@ -1173,6 +1194,7 @@ await new Promise((resolve) => setTimeout(resolve, 500))
 for (let i = 0; i < 3; i++) {
   await new Promise((resolve) => setTimeout(resolve, 1000))
 }
+setTimeout(() => server.close(), 100)
 ```
 
 Good:

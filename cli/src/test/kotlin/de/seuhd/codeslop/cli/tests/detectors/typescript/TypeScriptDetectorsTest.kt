@@ -207,6 +207,17 @@ class TypeScriptDetectorsTest {
     }
 
     @Test
+    fun `finds a focused test after an import on the same line`() {
+        val text =
+            """
+            import { test } from "node:test"; test.only("first", () => {});
+            import { only } from "./describe.js"; only.skip("x");
+            """.trimIndent()
+
+        assertThat(lines(NodeTestFocusedTest(), text)).containsExactly(1)
+    }
+
+    @Test
     fun `finds an assertion of node test that cannot fail`() {
         val text =
             """
@@ -224,14 +235,38 @@ class TypeScriptDetectorsTest {
     fun `finds a fixed wait, also in a loop that counts`() {
         val text =
             """
-            setTimeout(done, 100)
-            for (const item of items) {
+            it("waits", (done) => {
               setTimeout(done, 100)
-            }
-            setTimeout(done, 0)
-            setTimeout(done)
+              for (const item of items) {
+                setTimeout(() => done(), 100)
+              }
+              setTimeout(done, 0)
+              setTimeout(done)
+            })
             """.trimIndent()
 
-        assertThat(lines(NodeSleep(), text)).containsExactly(1, 3)
+        assertThat(lines(NodeSleep(), text)).containsExactly(2, 4)
+    }
+
+    @Test
+    fun `finds a timer that resolves the wait of the test, and reports a timer that acts as a candidate`() {
+        val text =
+            """
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            await new Promise<void>((r) => { setTimeout(() => { r(); }, 100) })
+            await new Promise((r) => globalThis.setTimeout(r, 100))
+            setTimeout(() => session.update({ state: "done" }), 30)
+            setTimeout(() => controller.abort(), 100)
+            setTimeout(tick, 100)
+            await new Promise((resolve, reject) => setTimeout(reject, 100))
+            const sleep = promisify(setTimeout)
+            await sleep(100)
+            await scheduler.wait(100)
+            await sleep(0)
+            """.trimIndent()
+        val imports = "import { promisify } from \"node:util\"\nimport { scheduler } from \"node:timers/promises\"\n"
+
+        assertThat(lines(NodeSleep(), imports + text).map { it - 2 }).containsExactly(1, 2, 3, 9, 10)
+        assertThat(lines(NodeTimer(), imports + text).map { it - 2 }).containsExactly(4, 5, 6, 7)
     }
 }

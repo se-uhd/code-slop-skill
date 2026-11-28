@@ -1,0 +1,21 @@
+import assert, { rejects, strictEqual, throws } from "node:assert/strict";
+import { promisify } from "node:util";
+import { scheduler } from "node:timers/promises";
+import { suite, test } from "node:test";
+import { total, load } from "../src/app.ts";
+
+suite.only("focused suite", () => {}); // variant N01 N6
+test("context skip", (t) => { t.skip(); assert.equal(total(1, 2), 3); }); // variant N02 N5
+test("context skip with a message", (t) => { t.skip("Waits for issue 42"); assert.equal(total(1, 2), 3); });
+test("t", async () => {
+  const x = total(1, 2);
+  strictEqual(x, x); // variant N03 T3
+  assert.strict.equal(x, x); // variant N04 T3
+  assert.throws(() => total(1, 2), Error); // variant N05 N9
+  throws(() => total(1, 2)); // variant N06 N9
+  rejects(load()); // variant N07 N3,N9
+  await rejects(load(), TypeError);
+  const sleep = promisify(setTimeout);
+  await sleep(1000); // variant N08 I5
+  await scheduler.wait(1000); // variant N09 I5
+});

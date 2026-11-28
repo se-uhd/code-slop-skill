@@ -45,7 +45,14 @@ sealed interface Syntax {
          * Whether the long brackets of Lua delimit strings, `[[ ]]` or `[==[ ]==]` with any number of `=`, and block
          * comments after a line comment marker, such as `--[=[ ]=]`.
          */
-        val longBrackets: Boolean = false
+        val longBrackets: Boolean = false,
+        /**
+         * Whether a string literal can open with any number of `#` before its quotes and close with as many after
+         * them, as the raw strings of Swift do, such as `##"a "# b"##`.
+         */
+        val rawHashes: Boolean = false,
+        /** The file extensions in which a `<` where an expression starts opens a JSX element, such as `tsx`. */
+        val jsx: Set<String> = emptySet()
     ) : Syntax {
         /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
         fun blockDelimiters(raw: String): Pair<String, String>? {
@@ -77,7 +84,12 @@ data class StringForm(
      * The opening marker and the closing bracket of an interpolation, such as `${` and `}`. The code of the
      * interpolation can hold strings and comments of its own, and the literal includes the interpolation.
      */
-    val interpolation: Pair<String, String>? = null
+    val interpolation: Pair<String, String>? = null,
+    /**
+     * Whether the literal closes at the last [close] of a run of quotes, as a raw string of Kotlin does. The quotes
+     * before it belong to the content, such as the `"` of `"""a """"`.
+     */
+    val lastOfRun: Boolean = false
 )
 
 /** The registry of the language adapters. */

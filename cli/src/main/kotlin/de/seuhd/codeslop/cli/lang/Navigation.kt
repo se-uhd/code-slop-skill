@@ -1,8 +1,5 @@
 package de.seuhd.codeslop.cli.lang
 
-private val OPENING = setOf("(", "[", "{")
-private val CLOSING = setOf(")", "]", "}")
-
 /** The range from the bracket at [index] to its partner, or null when the token is no bracket with a partner. */
 fun Tokens.pair(index: Int): IntRange? {
     val other = partner(index)
@@ -27,12 +24,7 @@ fun Tokens.backward(from: Int): Sequence<Int> =
  * The index of the innermost bracket that is open before the token at [index], or null when none is. It is also null
  * when a closing bracket without a partner comes first, so that the brackets before it are unknown.
  */
-fun Tokens.enclosing(index: Int): Int? =
-    backward(index - 1)
-        .firstOrNull {
-            this[it].kind == Token.Kind.SYMBOL &&
-                (this[it].text in OPENING || (this[it].text in CLOSING && pair(it) == null))
-        }?.takeIf { this[it].text in OPENING }
+fun Tokens.enclosing(index: Int): Int? = if (index in 1..size) innermost[index].takeIf { it >= 0 } else null
 
 /** The brackets that are open before the token at [index], from the innermost outward, as [enclosing] finds them. */
 fun Tokens.enclosings(index: Int): Sequence<Int> = generateSequence(enclosing(index)) { enclosing(it) }

@@ -10,7 +10,7 @@ class SourceFile(
     val language: LanguageAdapter,
     val text: String
 ) {
-    private val lexed = Lexer.lex(text, language.syntax)
+    private val lexed = Lexer.lex(text, language.syntax, path)
 
     val code: String = lexed.code
     val comments: List<Span> = lexed.comments

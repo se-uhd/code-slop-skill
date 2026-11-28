@@ -1,0 +1,102 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.config.Config
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+
+/**
+ * A test file of 50,000 lines scans in less than 5 seconds, so that a hook that scans a changed file synchronously ends
+ * before a client gives up on it. Each case is a form that took quadratic time in the second adversarial review.
+ */
+class LongFileTest {
+    @TempDir
+    lateinit var root: Path
+
+    /** A form of a long test file: its [path], the lines before and after its body, and the lines that repeat. */
+    data class Form(
+        val path: String,
+        val head: List<String>,
+        val body: List<String>,
+        val tail: List<String>
+    ) {
+        override fun toString(): String = path
+
+        fun text(): String {
+            val lines = head.toMutableList()
+            while (lines.size + body.size + tail.size <= LINES) lines += body
+            return (lines + tail).joinToString("\n", postfix = "\n")
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("forms")
+    fun `scans a test file of 50,000 lines in less than 5 seconds`(form: Form) {
+        val file = root.resolve(form.path)
+        Files.createDirectories(file.parent)
+        Files.writeString(file, form.text())
+        val scanner = Scanner(root, Config.EMPTY, files = listOf(form.path))
+
+        val start = System.nanoTime()
+        val result = scanner.scan(listOf(form.path), Baseline(emptyMap()))
+        val elapsed = Duration.ofNanos(System.nanoTime() - start)
+
+        assertThat(result.failures).isEmpty()
+        assertThat(elapsed).isLessThan(Duration.ofSeconds(MAX_SECONDS))
+    }
+
+    companion object {
+        const val LINES = 50_000
+        const val MAX_SECONDS = 5L
+
+        @JvmStatic
+        fun forms(): List<Form> =
+            listOf(
+                Form(
+                    "e2e/big.spec.ts",
+                    listOf(
+                        "import { expect, test } from \"@playwright/test\";",
+                        "",
+                        "test(\"big\", async ({ page }) => {",
+                        "  const p = page.locator(\"a\");"
+                    ),
+                    listOf("  await expect(p).toBeVisible();"),
+                    listOf("});")
+                ),
+                Form(
+                    "internal/app/big_test.go",
+                    listOf("package app", "", "import \"testing\"", ""),
+                    listOf(
+                        "func TestF(t *testing.T) {",
+                        "\tgot := F(1)",
+                        "\tif got != 1 {",
+                        "\t\tt.Fatal(\"x\")",
+                        "\t}",
+                        "}",
+                        ""
+                    ),
+                    emptyList()
+                ),
+                Form(
+                    "tests/big.bats",
+                    listOf("#!/usr/bin/env bats", "", "@test \"big\" {"),
+                    listOf("  run true", "  [ \"\$status\" -eq 0 ]"),
+                    listOf("}")
+                ),
+                Form(
+                    "src/test/kotlin/BigTest.kt",
+                    listOf(
+                        "import org.assertj.core.api.Assertions.assertThat",
+                        "import kotlinx.coroutines.runBlocking",
+                        ""
+                    ),
+                    listOf("fun t() = runBlocking {", "    assertThat(f()).isEqualTo(\"v\")", "}", ""),
+                    emptyList()
+                )
+            )
+    }
+}

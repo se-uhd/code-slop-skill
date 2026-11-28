@@ -57,6 +57,9 @@ class ImportsTest {
             .containsExactly("react.default", "fs/promises.readFile")
         assertThat(statements(file))
             .containsExactly("import", "React", "from", "react", "import", "*", "as", "fsp", "from", "fs/promises")
+        assertThat(
+            listOf("fsp", "React", "readFile").map { file.imports.namespace(it) }
+        ).containsExactly(true, false, false)
     }
 
     @Test

@@ -10,8 +10,9 @@ import java.nio.file.Path
 
 /**
  * A2 for the baseline of the worktree [root] in the hooks (ADR 012): a count above an earlier [State], a new entry, or
- * a baseline at another path, by the comparison of `scan-tests --check-baseline-against`. [config] is the
- * configuration that the hook reads, and the baseline of the working tree is at the path of its own configuration.
+ * a baseline at another path, by the comparison of `scan-tests --check-baseline-against`. [Loosening] adds a
+ * configuration that checks less. [config] is the configuration that the hook reads, and the baseline of the working
+ * tree is at the path of its own configuration.
  */
 class BaselineGuard(
     private val root: Path,
@@ -88,8 +89,23 @@ class BaselineGuard(
                             "${raise.count - raise.allowed} more than at $label."
                     )
                 }
-        val notes = if (violations.isEmpty()) emptyList() else advice(before, current, label, raises)
-        return CheckResult(violations = violations, notes = notes)
+        val loosened = Loosening.violations(root, before.commit, label)
+        val restore = loosened.firstOrNull { Loosening.AGAINST in it.message }?.path
+        val notes =
+            (if (violations.isEmpty()) emptyList() else advice(before, current, label, raises)) +
+                listOfNotNull(restore?.let { loosening(before, label, it) })
+        return CheckResult(violations = violations + loosened, notes = notes)
+    }
+
+    private fun loosening(
+        before: State,
+        label: String,
+        path: String
+    ): String {
+        val committed = before.commit?.takeIf { Git.run(root, "cat-file", "-e", "$it:$path") != null }
+        val command = committed?.let { ", such as with git checkout ${it.take(SHORT)} -- $path" }.orEmpty()
+        return "The configuration of the test scanner only gets stricter in a change, and CI fails on such a " +
+            "change as well. Restore $path as it was at $label$command, or ask the user to decide on the change."
     }
 
     private fun advice(

@@ -18,11 +18,6 @@ class GoDetectorsTest {
         config: Config = Config.EMPTY
     ) = Detection(root, config).lines(detector, "cart_test.go", text)
 
-    private fun tags(
-        rule: String,
-        vararg tags: String
-    ) = Config(mapOf("tests" to mapOf("rules" to mapOf(rule to mapOf("go-build-tags" to tags.toList())))))
-
     @Test
     fun `finds a test function that go test does not run`() {
         val text =
@@ -130,17 +125,19 @@ class GoDetectorsTest {
     }
 
     @Test
-    fun `exempts a file with a build tag of a probe`() {
-        val text = "//go:build e2e\n\nfunc TestPoll(t *testing.T) {\n\ttime.Sleep(time.Second)\n\tt.Log(\"done\")\n}\n"
-        val slow = text.replace("e2e", "slow")
+    fun `exempts a file that plain go test does not build, and only by the constraint before the package clause`() {
+        val body =
+            "\n\npackage cart\n\nfunc TestPoll(t *testing.T) {\n\ttime.Sleep(time.Second)\n" +
+                "\tt.Log(\"done\")\n}\n"
+        val probe = "//go:build e2e$body"
+        val unit = "//go:build !integration$body"
+        val late = "package cart\n\n//go:build e2e\n\nfunc TestPoll(t *testing.T) {\n\ttime.Sleep(time.Second)\n}\n"
 
-        assertThat(lines(GoSleep(), text)).isEmpty()
-        assertThat(lines(GoLogInsteadOfFailure(), text)).isEmpty()
-        assertThat(lines(GoSleep(), slow)).containsExactly(4)
-        assertThat(lines(GoSleep(), slow, tags("I5", "slow"))).isEmpty()
-        assertThat(lines(GoSleep(), text, tags("I5", "slow"))).containsExactly(4)
-        assertThat(lines(GoLogInsteadOfFailure(), slow)).containsExactly(3)
-        assertThat(lines(GoLogInsteadOfFailure(), slow, tags("T3c", "slow"))).isEmpty()
+        assertThat(lines(GoSleep(), probe)).isEmpty()
+        assertThat(lines(GoLogInsteadOfFailure(), probe)).isEmpty()
+        assertThat(lines(GoSleep(), unit)).containsExactly(6)
+        assertThat(lines(GoLogInsteadOfFailure(), unit)).containsExactly(5)
+        assertThat(lines(GoSleep(), late)).containsExactly(6)
     }
 
     @Test

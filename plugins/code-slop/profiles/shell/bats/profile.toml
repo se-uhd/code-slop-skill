@@ -50,11 +50,17 @@ bad = '''
 @test "backup writes a dump" {
     run backup
 }
+
+@test "backup prints the name of the dump" {
+    run backup
+    [ "$output" = "$output" ]
+}
 '''
 good = '''
 @test "backup writes a dump" {
     run backup
     [ "$status" -eq 0 ]
+    [ "$output" = "dump.sql" ]
 }
 '''
 
@@ -78,11 +84,22 @@ bad = '''
     start_service
     sleep 2
 }
+
+@test "the service waits for its lock" {
+    ( sleep 1; release_lock ) &
+    start_service
+}
 '''
 good = '''
 @test "the service starts" {
     start_service
     wait_until 5 service_ready
+}
+
+@test "the service waits for its lock" {
+    start_service &
+    wait_until 5 service_waits
+    release_lock
 }
 '''
 

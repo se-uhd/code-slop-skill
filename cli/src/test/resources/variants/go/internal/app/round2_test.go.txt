@@ -1,0 +1,95 @@
+package app
+
+import (
+	"fmt"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+	. "time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/suite"
+)
+
+func TestFields(t *testing.T) {
+	c := &Client{}
+	c.timeout = time.Millisecond      // variant R2-G01 T1b: the plain name timeout
+	c.retryDelay = 0                  // variant R2-G02 T1b: a delay
+	c.pollInterval = time.Millisecond // variant R2-G03 T1b: an interval
+	c.waiters = nil
+	_ = c
+}
+
+func TestWaits(t *testing.T) {
+	<-time.NewTimer(time.Second).C // variant R2-G04 I5: the channel of a new timer
+	select {
+	case <-time.After(time.Second): // variant R2-G05 I5: a select with one case
+	}
+	Sleep(Second) // variant R2-G06 I5: a dot import of time
+	sleep := time.Sleep
+	sleep(time.Second) // variant R2-G07 I5: a function value
+	for {
+		time.Sleep(time.Second) // variant R2-G08 I5: a loop that breaks at once
+		break
+	}
+	done := make(chan struct{})
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("no event")
+	}
+}
+
+func TestTrivial(t *testing.T) {
+	got := Find("x")
+	a := assert.New(t)
+	a.Equal(got, got)                 // variant R2-G09 T3: the object of assert.New
+	if !reflect.DeepEqual(got, got) { // variant R2-G10 T3: DeepEqual of a value with itself
+		t.Fatal("x")
+	}
+	if v := Find("y"); v != v { // variant R2-G11 T3: an if with an init statement
+		t.Fatal("x")
+	}
+	a.Equal(got, Find("z"))
+}
+
+func TestLogged(t *testing.T) {
+	if err := Find("x"); err != nil { // variant R2-G12 T3c: logs and returns
+		t.Logf("find: %v", err)
+		return
+	}
+	if err := Find("y"); err != nil { // variant R2-G13 T3c: prints to stderr
+		fmt.Fprintln(os.Stderr, "unexpected", err)
+	}
+	t.Fatal("x")
+}
+
+func TestPolled(t *testing.T) {
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); {
+		if Find("x") == nil {
+			t.Logf("found")
+			return
+		}
+	}
+	t.Fatal("not found")
+}
+
+type FindSuite struct{ suite.Suite }
+
+func (s *FindSuite) TestFind() {
+	got := Find("x")
+	s.Equal(got, got)           // variant R2-G14 T3: a method of a suite
+	s.Require().Equal(got, got) // variant R2-G14b T3: the Require of a suite
+	s.Equal(ErrNotFound, got)
+}
+
+func TestFindSuite(t *testing.T) { suite.Run(t, new(FindSuite)) }
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if err := Find("cleanup"); err != nil {
+		fmt.Fprintf(os.Stderr, "cleanup: %v\n", err)
+	}
+	os.Exit(code)
+}

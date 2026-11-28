@@ -105,8 +105,19 @@ object Expressions {
             val token = tokens[index]
             token.isSymbol("++") || token.isSymbol("--") || token.isSymbol("=") ||
                 (
-                    token.isSymbol("(") &&
+                    token.isSymbol("(") && called(tokens, index, range) &&
                         !(tokens.getOrNull(index - 1)?.text in PURE_CALLS && tokens.isSymbol(index + 1, ")"))
                 )
         }
+
+    private fun called(
+        tokens: Tokens,
+        open: Int,
+        range: IntRange
+    ): Boolean {
+        val before = tokens.getOrNull(open - 1)?.takeIf { open > range.first } ?: return false
+        return before.kind == Token.Kind.WORD || before.text in CALLED_AFTER
+    }
+
+    private val CALLED_AFTER = setOf(")", "]", ">", "?.", "!!")
 }

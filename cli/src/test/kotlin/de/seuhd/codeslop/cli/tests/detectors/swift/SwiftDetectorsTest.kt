@@ -72,4 +72,68 @@ class SwiftDetectorsTest {
 
         assertThat(lines(XctestTrivialAssertion(), text)).containsExactly(1, 3, 5, 6, 8)
     }
+
+    @Test
+    fun `finds nil checked for nil and a comparison that holds for a value with itself`() {
+        val text =
+            """
+            XCTAssertNil(nil)
+            XCTAssertNil(cart.error)
+            XCTAssertNotNil(1)
+            XCTAssertNotNil(nil)
+            XCTAssertNotNil(cart)
+            XCTAssertGreaterThanOrEqual(total, total)
+            XCTAssertLessThanOrEqual(total, total)
+            XCTAssertGreaterThanOrEqual(total, 0)
+            XCTAssertGreaterThan(total, total)
+            XCTAssertNil(nil ?? cart)
+            """.trimIndent()
+
+        assertThat(lines(XctestTrivialAssertion(), text)).containsExactly(1, 3, 6, 7)
+    }
+
+    @Test
+    fun `finds a skip under a condition that always holds`() {
+        val text =
+            """
+            try XCTSkipIf(1 == 1)
+            try XCTSkipIf(1 == 2)
+            try XCTSkipIf(total == total)
+            try XCTSkipIf(total == other)
+            try XCTSkipIf(1 != 2)
+            try XCTSkipIf(!false)
+            try XCTSkipUnless(1 == 2)
+            try XCTSkipUnless(total == total)
+            try XCTSkipUnless(!true)
+            try XCTSkipIf("a" == "a", "always")
+            try XCTSkipIf(total == total == true)
+            try XCTSkipIf(!isSimulator)
+            """.trimIndent()
+
+        assertThat(lines(XctestSkipWithoutReason(), text)).containsExactly(1, 3, 5, 6, 7, 9, 10)
+    }
+
+    @Test
+    fun `finds a delayed block that only fulfills an expectation, and reports one that acts as a candidate`() {
+        val text =
+            """
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: { done.fulfill() })
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { first.fulfill(); second.fulfill() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { lock.unlock() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill(); lock.unlock() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+            DispatchQueue.main.async { done.fulfill() }
+            asyncAfter(deadline: .now() + 1) { done.fulfill() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill(with: 1) }
+            while !ready {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill() }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.done.fulfill() }
+            """.trimIndent()
+
+        assertThat(lines(XctestSleep(), text)).containsExactly(1, 2, 3)
+        assertThat(lines(XctestDelayedAction(), text)).containsExactly(4, 5, 6, 10, 14)
+    }
 }

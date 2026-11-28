@@ -1,0 +1,24 @@
+import * as vt from "vitest";
+import { expect, test } from "vitest";
+import { total } from "../src/app";
+
+vt.it.only("namespace import", () => { vt.expect(total(1, 2)).toBe(3); }); // variant V01 N6
+test["only"]("bracket access", () => { expect(total(1, 2)).toBe(3); }); // variant V02 N6
+test("context skip", (ctx) => { ctx.skip(); expect(total(1, 2)).toBe(3); }); // variant V03 N5
+test("context skip with a note", (ctx) => { ctx.skip("Waits for issue 42"); expect(total(1, 2)).toBe(3); });
+test("t", async () => {
+  const x = total(1, 2);
+  vt.expect(x).toBe(x); // variant V04 T3
+  expect(1 + 1).toBe(2); // variant V05 T3
+  expect(x).toMatchObject(x); // variant V06 T3
+  expect((x + 1) * 2).toBe((x + 1) * 2); // variant V07 T3
+  [Promise.resolve(x)].map((p) => expect(p).resolves.toBe(3)); // variant V08 N3
+  await Promise.all([Promise.resolve(x)].map((p) => expect(p).resolves.toBe(3)));
+  await expect(Promise.reject(new Error("x"))).rejects.toBeInstanceOf(Error); // variant V09 N9
+  expect(() => total(1, 2)).toThrow(/.*/); // variant V10 N9
+  expect(() => total(1, 2)).toThrow(/too large/);
+  vt.expect(x); // variant V11 N4
+  expect // variant V12 T3
+    (x).toBe(x);
+  const s = `${expect(x).toBe(x)}`; // variant V13 miss T3: the code of a template literal is part of the literal
+});

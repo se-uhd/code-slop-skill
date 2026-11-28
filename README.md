@@ -73,10 +73,11 @@ describes.
 
 ```toml
 [tests]
-exclude = ["generated/**"]
+exclude = [{ path = "generated/**", reason = "the build writes these tests" }]
 
 [tests.rules.T2b]
 exclude = ["models/**"]
+reason = "the models read the constants by design"
 ```
 
 A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the

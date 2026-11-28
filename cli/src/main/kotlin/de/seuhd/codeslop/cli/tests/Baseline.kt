@@ -9,7 +9,9 @@ import java.nio.file.Path
  * new error fails the scan, and an old one is tolerated until someone removes it.
  */
 class Baseline(
-    val counts: Map<Key, Int>
+    val counts: Map<Key, Int>,
+    /** The numbers of the lines that are no entry, such as a line with spaces instead of tabs, which allow nothing. */
+    val malformed: List<Int> = emptyList()
 ) {
     data class Key(
         val rule: String,
@@ -46,8 +48,16 @@ class Baseline(
         Baseline(
             counts.entries
                 .groupBy({ Key(it.key.rule, renames[it.key.path] ?: it.key.path) }, { it.value })
-                .mapValues { it.value.sum() }
+                .mapValues { it.value.sum() },
+            malformed
         )
+
+    /** A failure for each line of [malformed] in the baseline at [path], which names the line. */
+    fun problems(path: String): List<String> =
+        malformed.map {
+            "$path:$it: The line is no entry of the baseline, which holds a rule, a file, and a count, separated " +
+                "by tabs."
+        }
 
     fun write(file: Path) {
         val lines =
@@ -65,15 +75,22 @@ class Baseline(
                 "only fall (scan-tests --update-baseline)."
         private const val FIELDS = 3
 
-        fun parse(text: String): Baseline =
-            Baseline(
-                text
-                    .lines()
-                    .filter { it.isNotBlank() && !it.startsWith("#") }
-                    .map { it.split('\t') }
-                    .filter { it.size == FIELDS && it[2].toIntOrNull() != null }
-                    .associate { Key(it[0], it[1]) to it[2].toInt() }
-            )
+        /** The entries of [text], where a line may end with whitespace, and the numbers of its malformed lines. */
+        fun parse(text: String): Baseline {
+            val counts = mutableMapOf<Key, Int>()
+            val malformed = mutableListOf<Int>()
+            for ((index, line) in text.lines().map { it.trimEnd() }.withIndex()) {
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val fields = line.split('\t').takeIf { it.size == FIELDS && it.none(String::isBlank) }
+                val count = fields?.get(2)?.toIntOrNull()?.takeIf { it >= 0 }
+                if (fields != null && count != null) {
+                    counts[Key(fields[0], fields[1])] = count
+                } else {
+                    malformed += index + 1
+                }
+            }
+            return Baseline(counts, malformed)
+        }
 
         /** Whether [file] starts with the header of a baseline, so that a command may replace it. */
         fun isBaseline(file: Path): Boolean =

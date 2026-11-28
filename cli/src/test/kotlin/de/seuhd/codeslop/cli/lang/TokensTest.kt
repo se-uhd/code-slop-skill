@@ -53,6 +53,23 @@ class TokensTest {
     }
 
     @Test
+    fun `reads a raw string that ends with a quote or opens with many hashes as one token`() {
+        val kotlin = texts("kotlin", "f(\"\"\"a \"\"\"\", b)")
+        val swift = texts("swift", "f(##\"\"\"\na\n\"\"\"##, ###\"b\"###)")
+
+        assertThat(kotlin).containsExactly("f", "(", "a \"", ",", "b", ")")
+        assertThat(swift).containsExactly("f", "(", "\na\n", ",", "b", ")")
+    }
+
+    @Test
+    fun `reads the attributes of a JSX element as tokens and its text as none`() {
+        val file = SourceFile("view.test.tsx", Languages.byId("typescript")!!, "x(<a href=\"/\">it's</a>)")
+        val tokens = file.tokens.let { tokens -> tokens.indices.map { tokens[it].text } }
+
+        assertThat(tokens).containsExactly("x", "(", "<", "a", "href", "=", "/", ">", "<", "/", "a", ">", ")")
+    }
+
+    @Test
     fun `reads a backtick without its close on the same line as a symbol`() {
         assertThat(texts("kotlin", "val `a = 1\n")).containsExactly("val", "`")
         assertThat(texts("swift", "let `a\nb` = 1")).containsExactly("let", "`", "a", "b", "`", "=", "1")
@@ -137,8 +154,12 @@ class TokensTest {
     }
 
     @Test
-    fun `finds the loops of shell, where only while, until, and a for with break poll`() {
-        val file = file("shell", "for i in 1; do\n  a\ndone\nwhile x; do b; done\nfor j in 1 2; do c; break; done\nd\n")
+    fun `finds the loops of shell, where only while, until, and a for with a guarded break poll`() {
+        val file =
+            file(
+                "shell",
+                "for i in 1; do\n  a\ndone\nwhile x; do b; done\nfor j in 1 2; do c; [ -f y ] && break; done\nd\n"
+            )
 
         val polling = listOf(" a", " b", " c", "\nd").map { name -> file.loops.polling(file.text.indexOf(name) + 1) }
 

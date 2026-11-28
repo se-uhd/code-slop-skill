@@ -41,20 +41,41 @@ internal object Kotlin {
             "external"
         )
 
+    /** The annotations of [file], also each of a group in brackets such as `@[Test Tag("x")]`. */
     fun annotations(file: SourceFile): List<Annotation> {
         val tokens = file.tokens
-        return tokens.indices.filter { tokens.isSymbol(it, "@") }.mapNotNull { at -> annotation(file, at) }
+        return tokens.indices.filter { tokens.isSymbol(it, "@") }.flatMap { at -> annotationsAt(file, at) }
+    }
+
+    private fun annotationsAt(
+        file: SourceFile,
+        at: Int
+    ): List<Annotation> {
+        val tokens = file.tokens
+        val target = if (tokens.isSymbol(at + 2, ":") && tokens.word(at + 1) != null) at + 2 else at
+        val open = (target + 1).takeIf { tokens.isSymbol(it, "[") && tokens.partner(it) > it }
+        if (open == null) return listOfNotNull(annotation(file, at, target + 1, tokens.line(at)))
+        val close = tokens.partner(open)
+        val found = mutableListOf<Annotation>()
+        var index = open + 1
+        while (index < close) {
+            val annotation = annotation(file, at, index, tokens.line(index)) ?: break
+            found += annotation.copy(end = close + 1)
+            index = annotation.end
+        }
+        return found
     }
 
     private fun annotation(
         file: SourceFile,
-        at: Int
+        at: Int,
+        start: Int,
+        line: Int
     ): Annotation? {
         val tokens = file.tokens
-        var index = at + 1
-        if (tokens.isSymbol(index + 1, ":") && tokens.word(index) != null) index += 2
+        var index = start
         val segments = mutableListOf<String>()
-        while (tokens.word(index) != null && tokens.line(index) == tokens.line(at)) {
+        while (tokens.word(index) != null && tokens.line(index) == line) {
             segments += tokens[index].text
             if (!tokens.isSymbol(index + 1, ".")) break
             index += 2
@@ -65,21 +86,35 @@ internal object Kotlin {
         return Annotation(file.imports.resolve(segments.joinToString(".")), at, open, end)
     }
 
+    /** The index of the `fun` that the annotations and modifiers from [from] belong to, or null. */
     fun function(
+        file: SourceFile,
+        from: Int
+    ): Int? = declaration(file, from)?.takeIf { file.tokens.isWord(it, "fun") }
+
+    /** The index of the first token from [from] that is no annotation and no modifier of a function, or null. */
+    fun declaration(
         file: SourceFile,
         from: Int
     ): Int? {
         val tokens = file.tokens
         return generateSequence(from) { index ->
             when {
-                tokens.isSymbol(index, "@") -> annotation(file, index)?.end
+                tokens.isSymbol(index, "@") -> annotationsAt(file, index).lastOrNull()?.end
                 tokens.word(index) in MODIFIERS -> index + 1
                 else -> null
             }
         }.takeWhile { it in tokens.indices }
             .lastOrNull()
-            ?.takeIf { tokens.isWord(it, "fun") }
     }
+
+    /** Whether the modifiers from [from] up to the declaration at [declaration] include [modifier]. */
+    fun modified(
+        tokens: Tokens,
+        from: Int,
+        declaration: Int,
+        modifier: String
+    ): Boolean = (from until declaration).any { tokens.isWord(it, modifier) }
 
     fun reason(
         tokens: Tokens,
@@ -93,6 +128,17 @@ internal object Kotlin {
                 ?: arguments.firstOrNull { !tokens.isSymbol(it.first + 1, "=") }
         return value?.filter { tokens[it].kind == Token.Kind.STRING }?.joinToString("") { tokens[it].text }
     }
+
+    /** The value of the argument [range] without the name of a named argument, such as `x` of `actual = x`. */
+    fun value(
+        tokens: Tokens,
+        range: IntRange
+    ): IntRange =
+        if (tokens.word(range.first) != null && tokens.isSymbol(range.first + 1, "=") && range.count() > 2) {
+            (range.first + 2)..range.last
+        } else {
+            range
+        }
 
     fun returned(
         tokens: Tokens,

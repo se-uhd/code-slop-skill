@@ -1,0 +1,30 @@
+package demo
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import java.io.File
+
+class RawStringTest {
+    private val quoted = """He said "hi"""" + " // code-slop: allow-file N5,I5 the text of a string literal"
+
+    @Disabled // variant K41 N5
+    @Test
+    fun disabled() {
+        Thread.sleep(100) // variant K42 I5
+    }
+
+    @Test
+    fun sameLine() {
+        val s = """a """"; Thread.sleep(100) // variant K40 I5
+        assertThat(s + quoted).isNotEmpty()
+    }
+
+    @Test
+    fun labels() {
+        // code-slop: allow I6 the test reads the diagram that the build of the docs writes
+        val paths = Regex("""d="([^"]+)"""").findAll(File("src/main/svg/diagram.svg").readText()).count()
+        assertThat(paths).isPositive()
+        assertThat(File("src/main/kotlin/demo/Rating.kt").readText()).contains("stars") // variant K43 I6
+    }
+}

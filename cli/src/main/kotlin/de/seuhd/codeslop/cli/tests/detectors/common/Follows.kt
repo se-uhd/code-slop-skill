@@ -41,7 +41,12 @@ class FollowedFunctionChanged : Detector {
                         "Record the hash of ${reference.symbol}: scan-tests --update-follows."
                     }
 
-                    !current.startsWith(reference.hash) -> {
+                    !Follows.HASH.matches(reference.hash) -> {
+                        "The hash of ${reference.symbol} needs 12 hexadecimal digits, as scan-tests --update-follows " +
+                            "writes it."
+                    }
+
+                    current != reference.hash -> {
                         "${reference.symbol} in ${reference.path} changed since the copy was reviewed. Review the " +
                             "copy, then run scan-tests --update-follows."
                     }
@@ -61,8 +66,11 @@ object Follows {
     private val reference =
         Regex(
             """code-slop:\s*follows\s+(?<path>\S+?)#(?:"(?<quoted>[^"]+)"|(?<bare>\S+?))""" +
-                """(?:\s+sha256:(?<hash>[0-9a-f]+))?(?=\s|$)"""
+                """(?:\s+sha256:(?<hash>\S+))?(?=\s|$)"""
         )
+
+    /** The form of a hash: the first 12 hexadecimal digits of the SHA-256 of the function. */
+    val HASH = Regex("[0-9a-f]{$HASH_LENGTH}")
 
     data class Reference(
         val line: Int,

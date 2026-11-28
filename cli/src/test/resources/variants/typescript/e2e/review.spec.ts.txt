@@ -1,0 +1,17 @@
+import { expect, test } from "@playwright/test";
+
+test("steps", async ({ page }, testInfo) => {
+  await page.goto("/");
+  testInfo.skip(); // variant P01 N5
+  testInfo.skip(true, "Needs the staging server");
+  test.step("unawaited step", async () => { await expect(page).toHaveURL("/x"); }); // variant P02 N3
+  await test.step("awaited step", async () => { await expect(page).toHaveURL("/x"); });
+  const items = [page.locator("a"), page.locator("b")];
+  items.map((l) => expect(l).toBeVisible()); // variant P03 N3
+  await Promise.all(items.map((l) => expect(l).toBeVisible()));
+  (async () => { await expect(page).toHaveTitle("x"); })(); // variant P04 N3
+  await (async () => { await expect(page).toHaveTitle("x"); })();
+  await page.waitForTimeout?.(1000); // variant P05 I5
+  await page["waitForTimeout"](1000); // variant P06 I5
+  const label = `${await page.waitForTimeout(1000)}`; // variant P07 miss I5: the code of a template literal is part of the literal
+});

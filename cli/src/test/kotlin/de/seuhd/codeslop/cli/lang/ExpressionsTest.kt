@@ -52,6 +52,31 @@ class ExpressionsTest {
     }
 
     @Test
+    fun `grouping parentheses keep an expression pure, and a call after a name or a bracket does not`() {
+        val results =
+            listOf(
+                "(x + 1) * 2 == (x + 1) * 2",
+                "-(x) == -(x)",
+                "!(a) == !(a)",
+                "f(x) == f(x)",
+                "a[0](x) == a[0](x)",
+                "g()(x) == g()(x)",
+                "f?.(x) == f?.(x)",
+                "h!!(x) == h!!(x)",
+                "c<T>(x) == c<T>(x)"
+            ).map(::trivial)
+
+        assertThat(results).containsExactly(true, true, true, false, false, false, false, false, false)
+    }
+
+    @Test
+    fun `a parenthesis at the start of the compared expression groups it`() {
+        val tokens = tokens("(x) == (x)")
+
+        assertThat(Expressions.same(tokens, 0..2, 4..6)).isTrue()
+    }
+
+    @Test
     fun `a comparison of two literals is trivial through its constant value`() {
         assertThat(listOf("2 > 1", "1 + 1 == 2").map(::trivial)).containsExactly(true, true)
     }

@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
@@ -21,28 +22,28 @@ abstract class FocusedTest(
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> {
-        val tests = Script.tests(file).toSet()
-        return Script
+    ): List<Finding> =
+        Script
             .chains(file)
             .filter { chain ->
                 val focused = Script.root(file, chain) in setOf("fit", "fdescribe") && chain.links.first().called
-                focused || (chain in tests && chain.links.drop(1).any { it.name == "only" })
+                focused || (Script.isTest(file, chain) && chain.links.drop(1).any { it.name == "only" })
             }.map {
                 Finding(
                     it.tokens.line(it.start),
                     "A focused test turns off every other test of the file. Remove .only."
                 )
             }
-    }
 }
 
 /**
  * N5: a skipped test, such as `it.skip`, `xit`, `test.skip.each`, or `test.skipIf(true)`. Playwright's conditional
- * `test.skip(condition, reason)` names its reason and passes.
+ * `test.skip(condition, reason)` names its reason and passes. With [contextPosition], the callback of a test takes its
+ * context at that position, and a skip of the context without a reason is a finding too, such as `ctx.skip()`.
  */
 abstract class SkippedTest(
-    final override val profile: String
+    final override val profile: String,
+    private val contextPosition: Int?
 ) : Detector {
     override val rule = "N5"
 
@@ -50,22 +51,30 @@ abstract class SkippedTest(
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
+        val skips = contextPosition?.let { Script.contextSkips(file, it) }.orEmpty()
+        return (
+            Script
+                .chains(file)
+                .filter { chain -> skipped(file, chain) } + skips
+        ).map { Finding(it.tokens.line(it.start), "A skipped test. Fix it, or delete it.") }
+            .distinct()
+    }
+
+    private fun skipped(
+        file: SourceFile,
+        chain: Chain
+    ): Boolean {
         val tokens = file.tokens
-        val all = Script.tests(file).toSet()
-        return Script
-            .chains(file)
-            .filter { chain ->
-                val tests = chain in all
-                val skipped = chain.links.drop(1).firstOrNull { it.name in setOf("skip", "fixme") }
-                val conditional = chain.links.drop(1).firstOrNull { it.name in setOf("skipIf", "runIf") }
-                when {
-                    Script.root(file, chain) in setOf("xit", "xtest", "xdescribe") -> chain.links.first().called
-                    !tests -> false
-                    skipped != null -> !reasoned(tokens, chain, skipped)
-                    conditional != null -> constant(tokens, chain, conditional)
-                    else -> false
-                }
-            }.map { Finding(it.tokens.line(it.start), "A skipped test. Fix it, or delete it.") }
+        val tests = Script.isTest(file, chain)
+        val skipped = chain.links.drop(1).firstOrNull { it.name in setOf("skip", "fixme") }
+        val conditional = chain.links.drop(1).firstOrNull { it.name in setOf("skipIf", "runIf") }
+        return when {
+            Script.root(file, chain) in setOf("xit", "xtest", "xdescribe") -> chain.links.first().called
+            !tests -> false
+            skipped != null -> !reasoned(tokens, chain, skipped)
+            conditional != null -> constant(tokens, chain, conditional)
+            else -> false
+        }
     }
 
     private fun reasoned(
@@ -91,7 +100,10 @@ abstract class SkippedTest(
     }
 }
 
-/** N9: a matcher that accepts any error: no argument, the base class `Error`, or an empty message. */
+/**
+ * N9: a matcher that accepts any error: no argument, the base class `Error`, an empty message, or a regular expression
+ * of `.*`, which matches any message. A rejection checked only for an instance of `Error` counts too.
+ */
 abstract class ThrowWithoutType(
     final override val profile: String
 ) : Detector {
@@ -106,14 +118,17 @@ abstract class ThrowWithoutType(
             .assertions(file)
             .filter { !it.negated }
             .flatMap { assertion ->
+                val rejected = assertion.rest.any { it.name == "rejects" }
                 assertion.rest.filter {
-                    it.name in setOf("toThrow", "toThrowError") &&
+                    (it.name in setOf("toThrow", "toThrowError") || (rejected && it.name == "toBeInstanceOf")) &&
                         it.calls.isNotEmpty()
                 }
             }.filter { link ->
                 val arguments = tokens.arguments(link.calls.first())
                 val single = arguments.singleOrNull()?.takeIf { it.count() == 1 }?.let { tokens[it.first] }
-                arguments.isEmpty() || single?.isWord("Error") == true ||
+                val any = single?.kind == Token.Kind.STRING && file.code[single.start] == '/' && single.text in ANY
+                val broad = single?.isWord("Error") == true || any
+                (arguments.isEmpty() && link.name != "toBeInstanceOf") || broad ||
                     (single?.kind == Token.Kind.STRING && single.text.isEmpty())
             }.map {
                 Finding(
@@ -121,6 +136,10 @@ abstract class ThrowWithoutType(
                     "The test passes for any error. Pass the expected error class or message."
                 )
             }
+    }
+
+    private companion object {
+        private val ANY = setOf(".*", "^.*", ".*$", "^.*$", "(.*)", "[\\s\\S]*")
     }
 }
 
@@ -148,23 +167,59 @@ abstract class ExpectWithoutMatcher(
 /**
  * N3: an asynchronous assertion that nobody awaits, so its failure never reaches the test. [matchers] are the
  * asynchronous matchers of the framework, and `.resolves`, `.rejects`, and `expect.poll` are asynchronous everywhere.
- * `void` discards the promise, and so does a callback of `forEach`.
+ * `void` discards the promise, and so does a callback of `forEach` or of a `map` whose array nobody uses. An async
+ * function that runs at once and that nobody awaits loses the failures of its assertions too, and with [steps], so
+ * does a `test.step` of Playwright that nobody awaits.
  */
 abstract class AsyncWithoutAwait(
     final override val profile: String,
-    private val matchers: Set<String>
+    private val matchers: Set<String>,
+    private val steps: Boolean = false
 ) : Detector {
     override val rule = "N3"
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> =
-        Script
-            .assertions(file)
-            .filter { it.asynchronous || it.matcher in matchers }
-            .filter { !Script.awaited(it.chain.tokens, it.chain.start) }
-            .map { Finding(it.chain.tokens.line(it.chain.start), MESSAGE) }
+    ): List<Finding> {
+        val tokens = file.tokens
+        val assertions =
+            Script
+                .assertions(file)
+                .filter { it.asynchronous || it.matcher in matchers }
+                .filter { !Script.awaited(tokens, it.chain.start) }
+                .map { it.chain.start }
+        val unawaitedSteps =
+            if (steps) {
+                Script.tests(file).filter { step(file, it) && !Script.awaited(tokens, it.start) }.map { it.start }
+            } else {
+                emptyList()
+            }
+        val asserting = Script.assertions(file).map { it.chain.start }
+        val functions =
+            tokens.indices.filter { open -> immediate(tokens, open) && asserting.any { it in tokens.inside(open) } }
+        return (assertions + unawaitedSteps + functions)
+            .map { Finding(tokens.line(it), MESSAGE) }
+            .distinct()
+            .sortedBy { it.line }
+    }
+
+    private fun step(
+        file: SourceFile,
+        chain: Chain
+    ): Boolean {
+        val step = chain.links.getOrNull(1)
+        return Script.root(file, chain) == "test" && step?.name == "step" && step.called
+    }
+
+    private fun immediate(
+        tokens: Tokens,
+        open: Int
+    ): Boolean {
+        val close = tokens.partner(open)
+        val async = tokens.isSymbol(open, "(") && tokens.isWord(open + 1, "async") && close > open
+        return async && tokens.isSymbol(close + 1, "(") && !Script.used(tokens, open)
+    }
 
     private companion object {
         const val MESSAGE =
@@ -241,11 +296,11 @@ abstract class TrivialExpect(
                 ?.firstOrNull()
                 ?.let { tokens.arguments(it) }
                 .orEmpty()
-        val compares = matcher?.name in setOf("toBe", "toEqual", "toStrictEqual") && expected.size == 1
+        val compares = matcher?.name in setOf("toBe", "toEqual", "toStrictEqual", "toMatchObject") && expected.size == 1
         return actual != null && matcher != null &&
             (
                 (compares && Expressions.pair(tokens, actual, expected.single())) ||
-                    (Expressions.literal(tokens, actual) && expected.all { Expressions.literal(tokens, it) })
+                    (Expressions.constant(tokens, actual) && expected.all { Expressions.constant(tokens, it) })
             )
     }
 

@@ -63,6 +63,33 @@ class FollowsTest {
     }
 
     @Test
+    fun `fails on a hash that is a prefix of the recorded one, and on a path out of the repository`() {
+        val outside = work.resolve("../outside-${work.fileName}.kt").normalize()
+        Files.writeString(outside, "fun secret(): Int {\n    return 42\n}\n")
+        repository.write("Sources/main.swift", "func apply(_ update: Int) -> Int {\n    return update + 1\n}\n")
+        repository.write(test, "// code-slop: follows Sources/main.swift#apply\nexport const apply = 1\n")
+        updateFollows()
+        val recorded = Files.readString(repository.root.resolve(test))
+        val hash = Regex("sha256:([0-9a-f]{12})").find(recorded)!!.groupValues[1]
+        repository.write(
+            test,
+            recorded.replace(hash, hash.take(1)) + "// code-slop: follows ../${outside.fileName}#secret\n"
+        )
+
+        val findings = Scanner(repository.root, Config.EMPTY).scan(listOf(test)).errors
+        updateFollows()
+
+        assertThat(findings.map { it.rule to it.line }).containsExactly("T6c" to 1, "T6c" to 3)
+        assertThat(findings.first().message).contains("apply", "--update-follows")
+        assertThat(findings.last().message).contains("../${outside.fileName}")
+        assertThat(Files.readString(repository.root.resolve(test)))
+            .contains("sha256:$hash")
+            .contains("#secret\n")
+            .doesNotContain("#secret sha256")
+        Files.delete(outside)
+    }
+
+    @Test
     fun `fails when the followed function does not exist`() {
         repository.write("Sources/main.swift", "func other() {\n}\n")
         repository.write(test, "// code-slop: follows Sources/main.swift#\"apply(_ update:\" sha256:000000000000\n")

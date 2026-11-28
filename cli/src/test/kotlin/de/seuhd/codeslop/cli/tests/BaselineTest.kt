@@ -21,6 +21,23 @@ class BaselineTest {
     }
 
     @Test
+    fun `names each line that is no entry and keeps a line with whitespace at its end`() {
+        val baseline =
+            Baseline.parse(
+                "# header\nI5\ta.kt\t2 \nI5 b.kt 1\nN5\tc.kt\nN5\tc.kt\tone\nN5\tc.kt\t-1\n\t\t1\n" +
+                    "N5\tc.kt\t1\t2\n\nT3\td.kt\t0\n"
+            )
+
+        assertThat(baseline.counts)
+            .containsExactlyInAnyOrderEntriesOf(
+                mapOf(Baseline.Key("I5", "a.kt") to 2, Baseline.Key("T3", "d.kt") to 0)
+            )
+        assertThat(baseline.malformed).containsExactly(3, 4, 5, 6, 7, 8)
+        assertThat(baseline.renamed(mapOf("a.kt" to "e.kt")).malformed).isEqualTo(baseline.malformed)
+        assertThat(baseline.problems("b.tsv").first()).startsWith("b.tsv:3: ")
+    }
+
+    @Test
     fun `keeps a baseline without renames`() {
         val baseline = Baseline.parse("I5\ta.kt\t2\n")
 

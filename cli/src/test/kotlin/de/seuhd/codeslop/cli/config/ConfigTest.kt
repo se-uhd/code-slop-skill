@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.config
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -72,15 +73,26 @@ class ConfigTest {
     }
 
     @Test
-    fun `reads the first configuration file in the order of lookup`() {
+    fun `reads the one configuration file, also past a directory of the name of another`() {
         Files.createDirectories(root.resolve("code-slop.toml"))
         Files.writeString(root.resolve(".code-slop.toml"), "name = 'hidden'\n")
-        Files.createDirectories(root.resolve("config"))
-        Files.writeString(root.resolve("config/code-slop.toml"), "name = 'config'\n")
 
         val loaded = Config.load(root)
 
         assertThat(loaded.values).isEqualTo(mapOf("name" to "hidden"))
         assertThat(loaded.source).isEqualTo(root.toRealPath().resolve(".code-slop.toml"))
+    }
+
+    @Test
+    fun `refuses a repository with more than one configuration file and names them in the order of lookup`() {
+        Files.createDirectories(root.resolve(".claude/code-slop"))
+        Files.writeString(root.resolve(".claude/code-slop/code-slop.toml"), "name = 'claude'\n")
+        Files.writeString(root.resolve("code-slop.toml"), "name = 'root'\n")
+
+        assertThat(Config.files(root)).containsExactly("code-slop.toml", ".claude/code-slop/code-slop.toml")
+        assertThatThrownBy { Config.load(root) }
+            .isInstanceOf(ConfigException::class.java)
+            .hasMessageContaining("2 configuration files")
+            .hasMessageContaining("code-slop.toml and .claude/code-slop/code-slop.toml")
     }
 }

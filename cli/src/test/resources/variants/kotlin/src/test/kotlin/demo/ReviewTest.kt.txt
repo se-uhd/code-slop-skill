@@ -1,0 +1,152 @@
+package demo
+
+import org.apache.commons.lang3.reflect.FieldUtils // variant K31i I3
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatException
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
+import org.assertj.core.api.BDDAssertions.then
+import org.awaitility.Awaitility.await
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito
+import org.opentest4j.*
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.LockSupport
+import kotlin.test.assertEquals
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+
+class ReviewTest {
+    private val service = Any()
+    private val projectDir = File(".")
+
+    @Test
+    private fun privateTest() { // variant K01 N1
+        assertThat(Rating(1).stars).isEqualTo(2)
+    }
+
+    inner class NotNested { // variant K02 N1
+        @Test
+        fun neverRuns() {
+            assertThat(Rating(1).stars).isEqualTo(2)
+        }
+    }
+
+    @Nested
+    inner class Grouped {
+        @Test
+        fun runs() {
+            assertThat(Rating(1).stars).isEqualTo(2)
+        }
+    }
+
+    @[Test] fun bracketed() = assertThat(Rating(1).stars).isEqualTo(2) // variant K03 N1
+
+    @Test
+    fun assumptions() {
+        assumeTrue(false) // variant K04 N5
+        throw TestAbortedException() // variant K05 N5
+    }
+
+    @Test
+    fun explained() {
+        assumeTrue(false, "Waits for issue 42 of the rating service")
+        assumeTrue(Rating(1).stars > 0)
+        throw TestAbortedException("Waits for issue 42 of the rating service")
+    }
+
+    @Test
+    fun swallowed() {
+        runCatching { assertThat(Rating(1).stars).isEqualTo(2) } // variant K06 N8
+        try {
+            assertEquals(2, Rating(1).stars)
+        } catch (e: AssertionFailedError) { // variant K07 N8
+        }
+        val result = runCatching { assertThat(Rating(1).stars).isEqualTo(2) }
+        result.getOrThrow()
+    }
+
+    @Test
+    fun broad() {
+        assertThatException().isThrownBy { error("x") } // variant K08 N9
+        assertThatThrownBy { error("x") }.isInstanceOfAny(Exception::class.java) // variant K09 N9
+        assertThat(catchThrowable { error("x") }).isNotNull() // variant K10 N9
+        assertTrue(runCatching { error("x") }.isFailure) // variant K11 N9
+        assertThat(catchThrowable { error("x") }).hasMessage("x")
+    }
+
+    @Test
+    fun trivial() {
+        val x = 3
+        assertThat(x).isNotNull().isEqualTo(x) // variant K12 T3
+        assertThat(1 + 1).isEqualTo(2) // variant K13 T3
+        assertEquals(expected = x, actual = x) // variant K14 T3
+        assertTrue(actual = true) // variant K15 T3
+        assertNotNull(1) // variant K16 T3
+        assertThat((x + 1) * 2).isEqualTo((x + 1) * 2) // variant K17 T3
+        then(x).isEqualTo(x) // variant K18 T3
+        assertThat(listOf(x)).first().isEqualTo(listOf(x))
+    }
+
+    @Test
+    fun withoutCheck() {
+        assertThat(service).also { println(it) } // variant K19 N4
+        then(service) // variant K20 N4
+        Mockito.verify(service) // variant K21 N4
+        assertThat(service).also { it.isNotNull() }
+        with(assertThat(Rating(1).stars)) { isEqualTo(1) }
+        val assertion = assertThat(Rating(1).stars)
+        assertion.isEqualTo(1)
+    }
+
+    @Test
+    fun waits() =
+        runTest {
+            do { Thread.sleep(500) } while (false) // variant K22 I5
+            LockSupport.parkNanos(1_000_000_000) // variant K23 I5
+            CountDownLatch(1).await(1, TimeUnit.SECONDS) // variant K24 I5
+            withContext(Dispatchers.Default) { delay(1000) } // variant K25 I5
+            println("waited ${Thread.sleep(100)}") // variant K26 miss I5: the code of a string template is part of the literal
+            listOf(100L).forEach(Thread::sleep) // variant K27 I5
+            await().pollDelay(2, TimeUnit.SECONDS).until { true } // variant K28 I5
+            runBlocking(block = { delay(1000) }) // variant K29 I5
+            delay(1000)
+            await().pollDelay(0, TimeUnit.SECONDS).until { true }
+        }
+
+    @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE") // variant K30 I3
+    @Test
+    fun internals() {
+        FieldUtils.readField(service, "cache", true) // variant K31 I3
+    }
+
+    @Test
+    fun sources() {
+        File("$projectDir/src/main/kotlin/demo/Limits.kt").readText() // variant K32 I6
+        File("../demo/src/main/kotlin/demo/Limits.kt").readText() // variant K33 I6
+        File(System.getProperty("user.dir"), "src/main/kotlin/demo/Limits.kt").readText() // variant K34 I6
+        File("$service/src/main/kotlin/demo/Limits.kt").readText()
+    }
+
+    @Test
+    fun limits() {
+        assertThat(Limits::MAX_CUPS.get() + 1).isEqualTo(4) // variant K35 T2b
+        assertThat(Limits.let { it.MAX_CUPS }).isEqualTo(3) // variant K36 T2b
+        assertThat(with(demo.Limits) { MAX_CUPS }).isEqualTo(3) // variant K37 T2b
+        assertThat(Rating(1).stars.toString()).isEqualTo("${Limits.MAX_CUPS + 1}") // variant K38 miss T2b: the code of a string template is part of the literal
+    }
+
+    private fun Limits.overLimit() = MAX_CUPS + 1 // variant K39 T2b
+
+    context(Limits)
+    private fun aboveLimit() = MAX_CUPS + 1 // variant K39b T2b
+}

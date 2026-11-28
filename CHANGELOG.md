@@ -229,3 +229,92 @@ in the README. Every release is also a Git tag.
   and only in the statement of the assertion, as the other N3 detectors of TypeScript do.
 - T1b of Go knows a variable of a `var (...)` block also after a call on an earlier line of the block, which hid the
   block before.
+- T3 treats grouping parentheses such as `(x + 1) * 2` as no call, and a pattern detector finds code after an import
+  on the same line, such as `import ...; test.only(...)`.
+- N3 of TypeScript finds the innermost open bracket of each token in one pass, so a Playwright test of 50,000 lines
+  scans in about a second instead of 72 s.
+- The TypeScript detectors resolve a test or an assertion through a namespace import such as `vt.it.only`, a member in
+  brackets such as `test["only"]`, an optional call such as `waitForTimeout?.(1000)`, and a call on the next line.
+- N5 of TypeScript finds a skip of the context of a test without a reason: `ctx.skip()` of Vitest, `testInfo.skip()`
+  of Playwright, and `t.skip()` of `node:test`.
+- N3 of TypeScript finds an assertion in a `map` whose array nobody uses, an unawaited `test.step` of Playwright, and
+  an async function that runs at once and that nobody awaits.
+- N9 of TypeScript finds `.rejects.toBeInstanceOf(Error)` and `toThrow(/.*/)`, T3 a comparison of constants and
+  `toMatchObject` with the value itself, and F6 a `retry` of Vitest in one branch or from a `const` of the file.
+- The detectors of `node:assert` find an assertion imported by name, such as `strictEqual`, through a namespace import,
+  and through `assert.strict`. N9 finds `assert.throws(fn, Error)`, and N6 and N5 know `suite`.
+- A rule gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and
+  `node:test`, and each finding of one detector stays, such as two texts of I1 on one line.
+- I5 of Node stays an error for a `setTimeout` whose callback only resolves the wait of the test, such as `resolve` or
+  `done`, and the new candidate detector `NodeTimer` reports one whose callback acts on the code under test.
+- I5 of Node finds `promisify(setTimeout)` and `scheduler.wait` of `timers/promises`.
+- N1 of JUnit finds a private test, a test of an inner class without `@Nested`, and a test in an annotation group such
+  as `@[Test]`.
+- N5 of JUnit finds an assumption with a constant that always skips, `Assumptions.abort()`, and a
+  `TestAbortedException` without a reason.
+- N8 of Kotlin finds a catch of `AssertionFailedError` from any import, and the new detector `JvmRunCatchingAssertion`
+  finds `runCatching` around an assertion whose result nobody reads.
+- N9 of Kotlin finds `assertThatException()`, `isInstanceOfAny` with a broad type, `catchThrowable` checked only for
+  null, and `assertTrue(runCatching { }.isFailure)`.
+- T3 of Kotlin finds a self-comparison after another check of AssertJ, a constant, named arguments, a literal in
+  `assertNotNull`, and the BDD `then` of AssertJ.
+- N4 of Kotlin finds `also` without a check, `then` without a check, and `Mockito.verify` without its call, and skips
+  an assertion that goes on to `with`, `run`, `apply`, or a variable that the test uses again.
+- I5 of Kotlin finds `LockSupport.parkNanos`, an inline latch, `Thread::sleep`, the poll delay of Awaitility, and a
+  delay on a dispatcher of threads or in a named block of `runBlocking`.
+- I3 of Kotlin finds `FieldUtils` and the suppression of `INVISIBLE_MEMBER`, and I6 a source path below `..`, after
+  `user.dir`, or after a variable that holds the working directory.
+- T2b of Kotlin finds `Owner::NAME`, `it` of `let` and `also`, a qualified `with`, an extension of the owner, and a
+  context receiver.
+- A full scan indexes the production phrases of I1 and I1b and the constants of T2b once per scan, so its time grows
+  linearly: 1,200 pairs of files take 4.1 s instead of 154 s.
+- I1 and I1b find the asserted strings of a file by a binary search in the merged ranges of its assertions, so their
+  time grows linearly with the length of a test.
+- The scanner skips a test file that marks itself as generated, with `Code generated ... DO NOT EDIT.` before its code
+  or `@generated` in a comment of its first ten lines.
+- I5 and T3c of Go exempt a file only when plain `go test` builds it on no platform, by the `//go:build` constraint or
+  the `// +build` lines before the package clause. The key `go-build-tags` is gone.
+- I5 finds a sleep in a loop that runs once, such as `do { ... } while (false)` or `for { time.Sleep(d); break }`, in
+  every language.
+- The testify detectors of Go find an assertion through `assert.New(t)`, `require.New(t)`, and a suite, and T3 finds
+  `Nil` of `nil`, `NotNil` of a literal, and a value compared with itself in more assertions.
+- I5 of Go finds a receive from `time.NewTimer`, `time.NewTicker`, or `time.Tick`, a `select` with one `time.After`,
+  `Sleep` after a dot import of `time`, and `time.Sleep` as a function value.
+- T3 of Go finds `if v := f(); v != v` and a negated `reflect.DeepEqual` of a value with itself, and T3c an error check
+  that logs and returns and a print to `os.Stderr` or `os.Stdout`.
+- T1b of Go matches timeout, wait, delay, or interval in any case, such as `c.retryDelay`, and skips a field of a value
+  that the test passes on to the unit, such as `cfg.readTimeout` before `newServer(cfg)`.
+- T3 of XCTest finds `XCTAssertNil(nil)`, `XCTAssertNotNil` of a literal, and `XCTAssertGreaterThanOrEqual(x, x)`, and
+  N5 finds `XCTSkipIf(1 == 1)` and `XCTSkipUnless` under a comparison that never holds.
+- I5 of XCTest finds `asyncAfter` whose block only fulfills an expectation of the test, and the new candidate detector
+  `XctestDelayedAction` reports a block that acts on the code under test.
+- I5 of Bats finds `sleep` by its path, through `command` or `env`, and in `$(...)`, and the new candidate detector
+  `BatsDelayedAction` reports a sleep in the background, such as `( sleep 0.5; flock --unlock 9 ) &`.
+- T3 of Bats finds a check of a value with itself in the new detector `BatsSelfComparison`, and a run in a test on one
+  line or with its check on the same line.
+- T3 of Bats and N2 and T3c of Go read a test in one pass, so a Go file of 100,000 lines scans in 2.6 s instead of 21 s.
+- An exemption comment on its own line ends its statement at the partner of its first bracket, or at its own line, so
+  a string with a parenthesis no longer stretches it to the end of the file.
+- In the scanner, an exemption comment above a class or a `describe` block covers only its head, and an exemption that
+  covers no finding of a rule that the scan checks in the file is an `ALLOW` error.
+- Each entry of `[tests] exclude` takes the form `{ path = "<glob>", reason = "<reason>" }`, and a plain glob excludes
+  nothing and fails the scan. A full scan names each excluded path with its reason.
+- `prefixes` of T2b that drop `MAX_` or `MIN_` and a `min-words` above its default need the `reason` of their rule
+  table, as `enabled = false` and `exclude` do.
+- `--check-baseline-against` and the baseline guard of the hooks fail when the configuration checks less than at the
+  base revision, such as a rule turned off, a new glob of `exclude`, or `[exemptions] after` removed.
+- A repository with more than one configuration file is an error of every command, and the baseline guard of the
+  hooks reports it as an A2 violation.
+- `scan-tests` reads a byte that is no UTF-8 as the replacement character, skips a test file that is a symbolic link
+  with a note, and the hooks block on a test file that the scan cannot read.
+- `scan-tests` resolves a path argument by its real path, so that a path through a symbolic link, such as `/tmp` on
+  macOS, gets the counts of the baseline.
+- T6c needs the 12 hexadecimal digits of the hash of `code-slop: follows`, and it reports a path that leads out of the
+  repository instead of hashing a file there.
+- A line of the baseline that is no entry is a failure that names the line, and `--update-baseline` leaves such a
+  baseline as it is.
+- The lexers close a raw string of Kotlin at the last three quotes of a run, read the raw strings of Swift with any
+  number of `#`, and read the elements of JSX in a `.tsx` or `.jsx` file.
+- A string that holds `code-slop: allow-file` therefore exempts nothing, and the code after it on the line is scanned.
+- The advice after the errors of a scan takes its example from the first error that is no `ALLOW` error, and for an
+  `ALLOW` error it shows the form of a valid exemption comment.

@@ -178,6 +178,32 @@ class BaselineGuardTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `fails an edit of the configuration that checks less, and blocks the end of the turn`(client: String) {
+        start(client, "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.write("code-slop.toml", "[tests.rules.N5]\nenabled = false\nreason = \"the old tests\"\n")
+
+        val edit = dispatcher.handle(Events.edit(client, repository.root, "code-slop.toml"))
+        val output = stop(client)
+
+        assertThat(edit.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(edit.stderr).contains("code-slop.toml: [A2]", "turns off N5", "removes [exemptions] after")
+        assertThat(output["decision"]).isEqualTo("block")
+        assertThat(output["reason"] as String).contains("turns off N5", "only gets stricter", "-- code-slop.toml")
+    }
+
+    @Test
+    fun `blocks the end of a turn that adds a second configuration file`() {
+        start("claude", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.write(".claude/code-slop/code-slop.toml", "[tests]\n")
+
+        val output = stop("claude")
+
+        assertThat(output["decision"]).isEqualTo("block")
+        assertThat(output["reason"] as String).contains("[A2]", "2 configuration files")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `lets a turn end that deleted the baseline through the shell, which makes the scan stricter`(client: String) {
         start(client)
         shell("git rm -q $baseline")

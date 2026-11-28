@@ -1,11 +1,13 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
+import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.qualified
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Detector
@@ -16,7 +18,11 @@ import de.seuhd.codeslop.cli.tests.Severity
 
 private const val PROFILE = "kotlin/jvm"
 
-/** I5: a fixed sleep, and a delay of coroutines that runs in real time in `runBlocking`. */
+/**
+ * I5: a fixed sleep, also `LockSupport.parkNanos`, a reference `Thread::sleep`, a wait on a latch that nobody else can
+ * count down, and the poll delay of Awaitility. A delay of coroutines counts where it runs in real time: in
+ * `runBlocking`, and in a block of `withContext`, `launch`, or `async` on a dispatcher of threads.
+ */
 class JvmSleep : Detector {
     override val rule = "I5"
     override val profile = PROFILE
@@ -26,37 +32,80 @@ class JvmSleep : Detector {
         context: ScanContext
     ): List<Finding> {
         val tokens = file.tokens
-        val blocking =
+        val real =
             file.calls
-                .filter { it.simpleName == "runBlocking" }
-                .mapNotNull { it.link.lambda }
-                .map { tokens.inside(it) }
-        return file.calls
-            .filter { call ->
-                sleep(call.name.removePrefix("java.lang.")) ||
-                    (call.name in DELAYS && blocking.any { call.link.index in it })
-            }.filter { !file.loops.polling(tokens[it.link.index].start) }
-            .map {
-                Finding(
-                    it.line,
-                    "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock."
-                )
-            }.distinct()
+                .filter { it.simpleName == "runBlocking" || dispatched(file, it) }
+                .flatMap { call -> listOfNotNull(call.link.lambda?.let { tokens.inside(it) }) + call.arguments }
+        val calls =
+            file.calls
+                .filter { call ->
+                    sleep(call.name.removePrefix("java.lang.")) || latch(call) || pollDelay(file, call) ||
+                        (call.name in DELAYS && real.any { call.link.index in it })
+                }.map { it.link.index }
+        val references =
+            tokens.indices.filter {
+                tokens.isSymbol(it, "::") && tokens.isWord(it - 1, "Thread") &&
+                    tokens.isWord(it + 1, "sleep")
+            }
+        return (calls + references)
+            .sorted()
+            .filter { !file.loops.polling(tokens[it].start) }
+            .map { Finding(tokens.line(it), MESSAGE) }
+            .distinct()
     }
 
     private fun sleep(name: String): Boolean {
         val segments = name.split('.')
-        return segments.size >= 2 && segments.last() == "sleep" &&
-            (segments[segments.size - 2] == "Thread" || segments[segments.size - 2] in UNITS)
+        val owner = segments.getOrNull(segments.size - 2)
+        return (segments.last() == "sleep" && (owner == "Thread" || owner in UNITS)) ||
+            (segments.last() in PARKS && owner == "LockSupport")
+    }
+
+    private fun latch(call: Call): Boolean {
+        val links = call.chain.links
+        return call.position == 1 && call.simpleName == "await" && call.arguments.size == 2 &&
+            links[0].name == "CountDownLatch" && links[0].calls.isNotEmpty()
+    }
+
+    private fun pollDelay(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val delay = call.arguments.firstOrNull()
+        val zero = delay != null && delay.count() == 1 && tokens[delay.first].text in setOf("0", "0L")
+        val awaitility =
+            file.imports
+                .resolve(
+                    call.chain.links
+                        .first()
+                        .name
+                ).startsWith("org.awaitility.")
+        return call.simpleName == "pollDelay" && call.position > 0 && awaitility && delay != null && !zero &&
+            tokens.render(delay) !in setOf("Duration . ZERO", "ZERO")
+    }
+
+    private fun dispatched(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val dispatcher = call.arguments.firstOrNull()?.let { file.tokens.render(it) }
+        return call.simpleName in setOf("withContext", "launch", "async") && dispatcher in DISPATCHERS
     }
 
     private companion object {
         private val UNITS = setOf("NANOSECONDS", "MICROSECONDS", "MILLISECONDS", "SECONDS", "MINUTES", "HOURS", "DAYS")
+        private val PARKS = setOf("parkNanos", "parkUntil")
         private val DELAYS = setOf("delay", "kotlinx.coroutines.delay")
+        private val DISPATCHERS = setOf("Dispatchers . Default", "Dispatchers . IO")
+        const val MESSAGE = "A fixed sleep makes the test slow and flaky. Wait for the event, or control the clock."
     }
 }
 
-/** I3: reflection into the internals of the code under test. */
+/**
+ * I3: reflection into the internals of the code under test, also through `FieldUtils` of Commons Lang, and the
+ * suppression of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which reaches internal members.
+ */
 class JvmReflection : Detector {
     override val rule = "I3"
     override val profile = PROFILE
@@ -80,10 +129,15 @@ class JvmReflection : Detector {
         file: SourceFile,
         index: Int
     ): Boolean {
-        val token = file.tokens[index]
+        val tokens = file.tokens
+        val token = tokens[index]
         val resolved = if (token.kind == Token.Kind.WORD) file.imports.resolve(token.text) else ""
-        val reflectFull = token.isWord("full") && file.tokens.isWord(index - 2, "reflect")
-        return resolved.split('.').any { it in NAMES } || resolved.startsWith("kotlin.reflect.full.") || reflectFull
+        val reflectFull = token.isWord("full") && tokens.isWord(index - 2, "reflect")
+        val suppressed =
+            token.isWord("Suppress") && tokens.isSymbol(index - 1, "@") && tokens.isSymbol(index + 1, "(") &&
+                tokens.inside(index + 1).any { tokens[it].kind == Token.Kind.STRING && tokens[it].text in INVISIBLE }
+        return resolved.split('.').any { it in NAMES } || resolved.startsWith("kotlin.reflect.full.") || reflectFull ||
+            suppressed
     }
 
     private fun opened(
@@ -106,36 +160,57 @@ class JvmReflection : Detector {
                 "getDeclaredMethod",
                 "getDeclaredMethods",
                 "privateLookupIn",
-                "trySetAccessible"
+                "trySetAccessible",
+                "FieldUtils"
             )
+        private val INVISIBLE = setOf("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
     }
 }
 
-/** I6: a test that reads the production source text. */
+/**
+ * I6: a test that reads the production source text by a path relative to the working directory, also below `..` or
+ * after `System.getProperty("user.dir")`. A variable of the file that holds the working directory counts as well, such
+ * as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
+ */
 class JvmSourceText : Detector {
     override val rule = "I6"
     override val profile = PROFILE
 
-    private val source = Regex("""^(?:\./)?(?:[\w-]+/)*src/main(?:/|$)""")
+    private val source = Regex("""^(?:\./|\.\./)*(?:[\w.-]+/)*src/main(?:/|$)""")
+    private val variable = Regex("""^\$\{?(\w+)}?/""")
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
         val tokens = file.tokens
+        val directories = workingDirectories(file)
         return file.calls
             .filter { reads(it.name) }
             .mapNotNull { call ->
-                val strings = call.arguments.takeWhile { it.count() == 1 && tokens[it.first].isString() }
+                val arguments = call.arguments.dropWhile { tokens.render(it) == USER_DIR }
+                val strings = arguments.takeWhile { it.count() == 1 && tokens[it.first].isString() }
                 val path = strings.joinToString("/") { tokens[it.first].text }
+                val relative =
+                    variable.find(path)?.takeIf { it.groupValues[1] in directories }?.let {
+                        path.substring(it.range.last + 1)
+                    }
                 strings
                     .firstOrNull()
-                    ?.takeIf {
-                        source.containsMatchIn(
-                            path
-                        )
-                    }?.let { Finding(tokens.line(it.first), MESSAGE) }
+                    ?.takeIf { source.containsMatchIn(relative ?: path) }
+                    ?.let { Finding(tokens.line(it.first), MESSAGE) }
             }.distinct()
+    }
+
+    private fun workingDirectories(file: SourceFile): Set<String> {
+        val tokens = file.tokens
+        return tokens.indices
+            .filter { tokens.isWord(it - 1, "val", "var") && tokens.isSymbol(it + 1, "=") }
+            .filter { name ->
+                val value = Chain.at(tokens, name + 2) ?: return@filter false
+                tokens.render((name + 2)..value.end) in WORKING_DIRECTORY
+            }.map { tokens[it].text }
+            .toSet()
     }
 
     private fun reads(name: String): Boolean {
@@ -148,6 +223,18 @@ class JvmSourceText : Detector {
 
     private companion object {
         const val MESSAGE = "The test reads the production source text. Test the behavior."
+        const val USER_DIR = "System . getProperty ( \"user.dir\" )"
+        private val WORKING_DIRECTORY =
+            setOf(
+                "File ( \".\" )",
+                "File ( \"\" )",
+                "Path . of ( \".\" )",
+                "Path . of ( \"\" )",
+                "Paths . get ( \".\" )",
+                "Paths . get ( \"\" )",
+                USER_DIR,
+                "File ( $USER_DIR )"
+            )
     }
 }
 
@@ -172,6 +259,63 @@ class JvmRunCatching :
         Severity.CANDIDATE
     )
 
+/**
+ * N8: `runCatching` around an assertion as a statement whose result nobody reads, so the error of a failed assertion
+ * ends in the discarded result. [JvmRunCatching] reports the other uses of `runCatching` as candidates.
+ */
+class JvmRunCatchingAssertion : Detector {
+    override val rule = "N8"
+    override val profile = PROFILE
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Finding> {
+        val tokens = file.tokens
+        return file.calls
+            .filter { it.position == 0 && it.simpleName == "runCatching" && it.chain.links.size == 1 }
+            .filter { call ->
+                val lambda = call.link.lambda ?: return@filter false
+                val asserts =
+                    file.calls.any { inner ->
+                        inner.link.index in tokens.inside(lambda) && ASSERTION.containsMatchIn(inner.simpleName)
+                    }
+                asserts && statement(tokens, call.chain.start) && discarded(tokens, call.chain.end + 1)
+            }.map {
+                Finding(
+                    it.line,
+                    "runCatching swallows the error of the failed assertion, so the test passes. Remove runCatching."
+                )
+            }
+    }
+
+    private fun statement(
+        tokens: Tokens,
+        start: Int
+    ): Boolean {
+        val before = tokens.getOrNull(start - 1) ?: return true
+        val ends = before.kind != Token.Kind.SYMBOL || before.text in setOf(")", "]", "}")
+        return before.isSymbol("{") || before.isSymbol(";") || (tokens.line(start - 1) != tokens.line(start) && ends)
+    }
+
+    private fun discarded(
+        tokens: Tokens,
+        next: Int
+    ): Boolean {
+        val after = tokens.getOrNull(next) ?: return false
+        val open = if (after.isSymbol("}")) tokens.partner(next) else -1
+        val parameters = if (tokens.isSymbol(open - 1, ")")) tokens.partner(open - 1) else -1
+        val function = parameters > 0 && (1..MAX_FUN_DISTANCE).any { tokens.isWord(parameters - it, "fun") }
+        return (tokens.line(next) != tokens.line(next - 1) && !after.isSymbol("}") && !after.isSymbol(".")) ||
+            after.isSymbol(";") || function
+    }
+
+    private companion object {
+        private val ASSERTION = Regex("^(?:assert\\w*|verify|fail|expect\\w*|should\\w*)$")
+        const val MAX_FUN_DISTANCE = 4
+    }
+}
+
 /** T7: a test that writes a file, which may be its own golden file. */
 class JvmFileWrite :
     PatternDetector(
@@ -185,8 +329,10 @@ class JvmFileWrite :
 
 /**
  * T2b: the test takes its boundary values from the constant that the production check uses. The detector finds a
- * reference to a `const val` of the production code, qualified by its class or object or imported under any alias. It
- * also finds one in the scope of `with(Owner)`, or bare in the package of a top-level constant.
+ * reference to a `const val` of the production code, qualified by its class or object, as `Owner::NAME`, or imported
+ * under any alias. It also finds one in the scope of `with(Owner)`, `Owner.run`, `Owner.apply`, and `it` of `Owner.let`
+ * or `Owner.also`. An extension of `Owner` and a function with the context `Owner` count too, and a bare name in the
+ * package of a top-level constant.
  */
 class JvmConstraintConstant : Detector {
     override val rule = "T2b"
@@ -205,16 +351,26 @@ class JvmConstraintConstant : Detector {
             .filter { tokens[it].kind == Token.Kind.WORD && it !in file.imports.statements && Chain.starts(tokens, it) }
             .mapNotNull { start ->
                 tokens.qualified(start).firstNotNullOfOrNull { end ->
-                    scope.reference(start, end).takeIf { reference -> constants.any { reference.matches(it) } }?.let {
-                        Finding(tokens.line(end), message(it.name))
-                    }
+                    scope
+                        .reference(start, end)
+                        .takeIf { reference ->
+                            constants[reference.name].orEmpty().any { reference.matches(it) }
+                        }?.let {
+                            Finding(tokens.line(end), message(it.name))
+                        }
                 }
             }.distinct()
     }
 
+    private data class Receiver(
+        val owner: String,
+        val range: IntRange,
+        val it: Boolean = false
+    )
+
     private class Scope(
         private val file: SourceFile,
-        private val scopes: List<Pair<String, IntRange>>,
+        private val scopes: List<Receiver>,
         private val pkg: String
     ) {
         private val tokens = file.tokens
@@ -233,13 +389,28 @@ class JvmConstraintConstant : Detector {
             start: Int,
             end: Int
         ): Reference {
-            val written = (start..end step 2).joinToString(".") { tokens[it].text }
+            val owner = tokens.word(start - 2)?.takeIf { tokens.isSymbol(start - 1, "::") }
+            val segments = listOfNotNull(owner) + (start..end step 2).map { tokens[it].text }
+            val receiver = scopes.lastOrNull { end in it.range && it.it }?.takeIf { segments.first() == "it" }
+            val written =
+                (
+                    listOfNotNull(receiver?.owner) +
+                        segments.drop(
+                            if (receiver ==
+                                null
+                            ) {
+                                0
+                            } else {
+                                1
+                            }
+                        )
+                ).joinToString(".")
             val resolved = file.imports.resolve(written)
             val prefix = resolved.substringBeforeLast('.', "")
             return Reference(
                 name = resolved.substringAfterLast('.'),
                 prefix = prefix,
-                scope = scopes.lastOrNull { end in it.second }?.first,
+                scope = scopes.lastOrNull { end in it.range && !it.it }?.owner,
                 pkg = pkg,
                 local = resolved in local
             )
@@ -264,32 +435,106 @@ class JvmConstraintConstant : Detector {
         }
     }
 
-    private fun scopes(file: SourceFile): List<Pair<String, IntRange>> =
-        file.calls.mapNotNull { call ->
-            val lambda = call.link.lambda ?: return@mapNotNull null
-            val owner =
+    private fun scopes(file: SourceFile): List<Receiver> {
+        val tokens = file.tokens
+        val lambdas =
+            file.calls.mapNotNull { call ->
+                val lambda = call.link.lambda ?: return@mapNotNull null
+                val range = tokens.inside(lambda)
                 when {
                     call.simpleName == "with" && call.position == 0 -> {
                         call.arguments
                             .firstOrNull()
-                            ?.takeIf { it.count() == 1 }
-                            ?.let { file.tokens[it.first].text }
+                            ?.let { owner(tokens, it) }
+                            ?.let { Receiver(it, range) }
                     }
 
                     call.simpleName in setOf("run", "apply") && call.position == 1 -> {
-                        call.chain.links[0].name
+                        Receiver(call.chain.links[0].name, range)
+                    }
+
+                    call.simpleName in setOf("let", "also") && call.position == 1 -> {
+                        Receiver(call.chain.links[0].name, range, it = true)
                     }
 
                     else -> {
                         null
                     }
                 }
-            owner?.let { it to file.tokens.inside(lambda) }
+            }
+        return lambdas + functions(file)
+    }
+
+    private fun owner(
+        tokens: Tokens,
+        range: IntRange
+    ): String? = tokens.qualified(range.first).takeIf { it.lastOrNull() == range.last }?.let { tokens[it.last()].text }
+
+    private fun functions(file: SourceFile): List<Receiver> {
+        val tokens = file.tokens
+        return tokens.indices.filter { tokens.isWord(it, "fun") }.flatMap { declaration ->
+            val name = tokens.qualified(declaration + 1)
+            val parameters = name.lastOrNull()?.plus(1)?.takeIf { tokens.isSymbol(it, "(") }
+            val body = parameters?.let { body(tokens, tokens.partner(it) + 1) }
+            val extension = name.takeIf { it.size >= 2 }?.let { tokens[it[it.size - 2]].text }
+            val contexts = contexts(tokens, declaration)
+            if (body == null) emptyList() else (listOfNotNull(extension) + contexts).map { Receiver(it, body) }
         }
+    }
+
+    private fun contexts(
+        tokens: Tokens,
+        declaration: Int
+    ): List<String> {
+        val close =
+            (
+                declaration - 1 downTo
+                    maxOf(
+                        0,
+                        declaration - MAX_MODIFIERS
+                    )
+            ).firstOrNull { tokens.isSymbol(it, ")") }
+        val open = close?.let { tokens.partner(it) }?.takeIf { it > 0 && tokens.isWord(it - 1, "context") }
+        val modifiers = close != null && ((close + 1) until declaration).all { tokens.word(it) != null }
+        return if (open == null || !modifiers) emptyList() else tokens.arguments(open).mapNotNull { owner(tokens, it) }
+    }
+
+    private fun body(
+        tokens: Tokens,
+        from: Int
+    ): IntRange? {
+        val start =
+            tokens
+                .forward(from)
+                .takeWhile {
+                    tokens.line(it) == tokens.line(from - 1) || tokens.isSymbol(it, "=") ||
+                        tokens.isSymbol(it, "{")
+                }.firstOrNull { tokens.isSymbol(it, "=") || tokens.isSymbol(it, "{") }
+        return when {
+            start == null -> null
+            tokens.isSymbol(start, "{") -> tokens.pair(start)
+            else -> start..lineEnd(tokens, start)
+        }
+    }
+
+    private fun lineEnd(
+        tokens: Tokens,
+        from: Int
+    ): Int {
+        var end = from
+        while (end + 1 < tokens.size && tokens.line(end + 1) == tokens.line(from)) {
+            end = if (tokens.partner(end + 1) > end + 1) tokens.partner(end + 1) else end + 1
+        }
+        return end
+    }
 
     private fun message(name: String) =
         "The test takes the limit $name from the production code, so a wrong value of $name passes. Write the " +
             "expected value as a literal."
+
+    private companion object {
+        const val MAX_MODIFIERS = 6
+    }
 }
 
 internal object Constants {
@@ -301,15 +546,19 @@ internal object Constants {
 
     private val DECLARATIONS = setOf("class", "object", "interface")
 
+    /** The constants of the production code whose names start with one of [prefixes], by name, once per scan. */
     fun of(
         context: ScanContext,
         prefixes: List<String>
-    ): Set<Constant> =
-        context
-            .production("kotlin")
-            .flatMap { constants(it) }
-            .filter { constant -> prefixes.any { constant.name.startsWith(it) } }
-            .toSet()
+    ): Map<String, List<Constant>> =
+        context.shared("kotlin-constants:${prefixes.joinToString(",")}") {
+            context
+                .production("kotlin")
+                .flatMap { constants(it) }
+                .filter { constant -> prefixes.any { constant.name.startsWith(it) } }
+                .distinct()
+                .groupBy { it.name }
+        }
 
     fun packageOf(file: SourceFile): String {
         val tokens = file.tokens

@@ -128,6 +128,22 @@ class CliTest {
     }
 
     @Test
+    fun `fails on a repository with two configuration files, also for the baseline guard`() {
+        val repository = Repository(work)
+        repository.write("code-slop.toml", "[tests]\n")
+        repository.write(".claude/code-slop/code-slop.toml", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.commit()
+
+        val scan = run("scan-tests", "--root", repository.root.toString())
+        val guard = run("scan-tests", "--root", repository.root.toString(), "--check-baseline-against", "HEAD")
+
+        assertThat(listOf(scan, guard)).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .hasSize(2)
+            .allMatch { it.startsWith("code-slop scan-tests:") && "code-slop.toml and .claude/code-slop" in it }
+    }
+
+    @Test
     fun `runs a check by its name`() {
         val repository = Repository(work)
 

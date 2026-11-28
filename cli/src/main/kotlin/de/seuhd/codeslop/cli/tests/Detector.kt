@@ -38,7 +38,7 @@ interface Detector {
 
 /**
  * A detector that reports each match of [pattern] in the code of a file, outside comments and string literals and
- * outside import statements unless [inImports] is set.
+ * outside the tokens of import statements unless [inImports] is set. Code after an import on the same line counts.
  */
 abstract class PatternDetector(
     override val rule: String,
@@ -56,7 +56,7 @@ abstract class PatternDetector(
     ): List<Finding> =
         regex
             .findAll(file.code)
-            .filter { inImports || !file.codeLines[file.lineOf(it.range.first) - 1].trimStart().startsWith("import ") }
+            .filter { inImports || file.tokens.indexAt(it.range.first) !in file.imports.statements }
             .filter { accept(file, it) }
             .map { Finding(file.lineOf(it.range.first), message) }
             .distinct()

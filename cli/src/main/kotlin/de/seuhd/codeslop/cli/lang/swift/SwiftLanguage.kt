@@ -19,11 +19,10 @@ class SwiftLanguage : LanguageAdapter {
             nestedBlockComments = true,
             strings =
                 listOf(
-                    StringForm("#\"\"\"", "\"\"\"#", escapes = false, multiLine = true),
                     StringForm("\"\"\"", multiLine = true, interpolation = SWIFT_INTERPOLATION),
-                    StringForm("#\"", "\"#", escapes = false),
                     StringForm("\"", interpolation = SWIFT_INTERPOLATION)
-                )
+                ),
+            rawHashes = true
         )
 }
 

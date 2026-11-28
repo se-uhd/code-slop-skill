@@ -32,3 +32,43 @@ object Phrases {
     /** The number of the words of [text] that contain a letter, where a word is separated by whitespace. */
     fun words(text: String): Int = word.findAll(text).count()
 }
+
+/**
+ * The phrases of the production code by their runs of letters and digits, so that a text is compared only with the
+ * phrases that may contain it or that it may contain. Each run of a phrase inside a text, at word boundaries as
+ * [Phrases.contains] finds it, is a run of the text, so a phrase is a candidate for a text through its rarest run.
+ */
+class PhraseIndex(
+    phrases: Collection<String>
+) {
+    private val all = phrases.toList()
+    private val byRun = HashMap<String, MutableList<Int>>()
+    private val byRarest = HashMap<String, MutableList<Int>>()
+
+    init {
+        val runs = all.map { runs(it).toSet() }
+        runs.forEachIndexed { id, set -> set.forEach { byRun.getOrPut(it) { mutableListOf() } += id } }
+        runs.forEachIndexed { id, set ->
+            set.minByOrNull { byRun.getValue(it).size }?.let { byRarest.getOrPut(it) { mutableListOf() } += id }
+        }
+    }
+
+    /** Whether a phrase contains [text] or [text] contains a phrase, at word boundaries. */
+    fun matches(text: String): Boolean {
+        val runs = runs(text).toSet()
+        val inside = runs.flatMap { byRarest[it].orEmpty() }
+        val around = runs.minByOrNull { byRun[it]?.size ?: 0 }?.let { byRun[it] }.orEmpty()
+        return inside.any { Phrases.contains(text, all[it]) } || around.any { Phrases.contains(all[it], text) }
+    }
+
+    private fun runs(text: String): List<String> {
+        val found = mutableListOf<String>()
+        var start = -1
+        for (index in 0..text.length) {
+            val inRun = index < text.length && text[index].isLetterOrDigit()
+            if (inRun && start < 0) start = index
+            if (!inRun && start >= 0) found += text.substring(start, index).also { start = -1 }
+        }
+        return found
+    }
+}

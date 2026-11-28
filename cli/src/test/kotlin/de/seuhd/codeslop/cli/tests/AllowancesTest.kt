@@ -20,6 +20,16 @@ class AllowancesTest {
 
     private fun covered(text: String) = allowances(text).covered("I5", text)
 
+    private fun heads(
+        path: String,
+        language: String,
+        text: String
+    ) = Allowances(
+        SourceFile(path, Languages.byId(language)!!, text),
+        ExemptionComment(emptyList(), setOf("I5", "T3", "N5")),
+        classBodies = false
+    ).covered("N5", text)
+
     @Test
     fun `covers only its own line after code`() {
         val text = "Thread.sleep(1) // code-slop: allow I5 the fake has no clock hook\nThread.sleep(2)\n"
@@ -57,7 +67,7 @@ class AllowancesTest {
 
         assertThat(covered(call)).containsExactly(1, 2, 3, 4, 5)
         assertThat(covered(block)).containsExactly(1, 2, 3, 4, 5, 6)
-        assertThat(covered(open)).containsExactly(1, 2, 3)
+        assertThat(covered(open)).containsExactly(1, 2)
         assertThat(covered(bare)).containsExactly(1, 2, 3, 4)
     }
 
@@ -131,5 +141,46 @@ class AllowancesTest {
 
         assertThat(allowances(text).invalid.map { it.line }).containsExactly(1, 2, 3, 4, 5)
         assertThat(covered(text)).isEmpty()
+    }
+
+    @Test
+    fun `ends a statement at the partner of its first bracket, with a string that holds a parenthesis`() {
+        val text =
+            "// code-slop: allow I5 the server answers late on purpose\n" +
+                "val p = Regex(\"\"\"d=\"([^\"]+)\"\"\"\").find(read())\nThread.sleep(1)\n"
+
+        assertThat(covered(text)).containsExactly(1, 2)
+    }
+
+    @Test
+    fun `covers only the head of a class or a describe block without class bodies`() {
+        val kotlin =
+            "// code-slop: allow N5 one exemption above the class\n@Tag(\"x\")\ninternal class A(\n" +
+                "    val b: Int\n) {\n    @Disabled\n    fun c() {}\n}\n"
+        val script =
+            "// code-slop: allow N5 the first test needs a browser\ndescribe(\"a\", () => {\n  it.skip(\"b\");\n});\n"
+        val function = "// code-slop: allow N5 the test waits for issue 42\nfun c() {\n    skip()\n}\n"
+        val bare = "// code-slop: allow N5 the test waits for issue 42\nclass A\nfun c() {\n}\n"
+
+        assertThat(heads("src/test/kotlin/ATest.kt", "kotlin", kotlin)).containsExactly(1, 2, 3, 4, 5)
+        assertThat(heads("a.test.ts", "typescript", script)).containsExactly(1, 2)
+        assertThat(heads("src/test/kotlin/CTest.kt", "kotlin", function)).containsExactly(1, 2, 3, 4)
+        assertThat(heads("src/test/kotlin/DTest.kt", "kotlin", bare)).containsExactly(1, 2)
+        assertThat(allowances(kotlin.replace("N5", "I5")).covered("I5", kotlin)).hasSize(8)
+    }
+
+    @Test
+    fun `reports each rule of an exemption that covered no finding, at the line of its comment`() {
+        val text =
+            "val a = 1\n// code-slop: allow I5, T3 the fake has no clock hook\nThread.sleep(1)\n" +
+                "// code-slop: allow-file T3 the file checks a real server\n"
+        val allowances = allowances(text)
+
+        allowances.covers("I5", 3)
+
+        assertThat(allowances.unused(setOf("I5", "T3")).map { it.line }).containsExactly(2, 4)
+        assertThat(allowances.unused(setOf("I5")).map { it.line }).isEmpty()
+        assertThat(allowances.unused(setOf("T3")).first().message).contains("T3")
+        assertThat(allowances(text).unused(setOf("I5", "T3")).first().message).contains("I5, T3")
     }
 }

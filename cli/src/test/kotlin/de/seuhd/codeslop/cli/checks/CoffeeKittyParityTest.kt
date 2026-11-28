@@ -15,8 +15,6 @@ import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.readText
 
-// code-slop: allow-file I1 the old checks printed these messages, which coffee-kitty keeps verbatim
-
 /**
  * Compares the checks under the configuration of coffee-kitty with the old checks of coffee-kitty on the same input.
  * `expected-old.txt` holds what `scripts/check-commit-message.sh` and the Markdown classes of `build-logic` printed for

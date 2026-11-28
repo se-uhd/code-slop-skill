@@ -92,6 +92,32 @@ class NavigationTest {
     }
 
     @Test
+    fun `finds the same enclosing bracket as a walk back over the pairs, for any brackets`() {
+        val texts = listOf("a(b[c]d{e(f)g}h)i", "(a] b) c", "{ a ( b } c ) d", "]a(b", "((a)", "a)b(c]d}e{f", "[(])")
+
+        for (text in texts) {
+            val tokens = tokens(text)
+            val walked = (0..tokens.size + 1).map { walk(tokens, it) }
+
+            assertThat((0..tokens.size + 1).map { tokens.enclosing(it) }).describedAs(text).isEqualTo(walked)
+        }
+    }
+
+    private fun walk(
+        tokens: Tokens,
+        index: Int
+    ): Int? =
+        tokens
+            .backward(index - 1)
+            .firstOrNull { tokens[it].text in OPEN || (tokens[it].text in CLOSE && tokens.pair(it) == null) }
+            ?.takeIf { tokens[it].text in OPEN }
+
+    private companion object {
+        val OPEN = setOf("(", "[", "{")
+        val CLOSE = setOf(")", "]", "}")
+    }
+
+    @Test
     fun `lists the enclosing brackets from the innermost outward`() {
         val tokens = tokens("{ f([a]) }")
 

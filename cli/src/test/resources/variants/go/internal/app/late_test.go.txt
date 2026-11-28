@@ -1,0 +1,14 @@
+package app
+
+import (
+	"testing"
+	"time"
+)
+
+func TestLate(t *testing.T) {
+	time.Sleep(time.Second) // variant R2-G17 I5: a line of a raw string that reads like a constraint
+}
+
+var fixture = `
+//go:build e2e
+`

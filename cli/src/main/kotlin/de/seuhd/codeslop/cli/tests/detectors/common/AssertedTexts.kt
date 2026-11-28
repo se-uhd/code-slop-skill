@@ -38,21 +38,15 @@ internal object AssertedTexts {
     ): List<Pair<Span, String>> {
         val asserted = of(file).filter { (_, text) -> Phrases.words(text) >= minWords }
         val productionMinWords = context.ruleConfig(I1).int("min-words") ?: I1_MIN_WORDS
-        val production =
-            if (asserted.isEmpty()) {
-                emptyList()
-            } else {
-                context.productionPhrases(file.language.id).filter { Phrases.words(it) >= productionMinWords }
-            }
-        return asserted.filter { (_, text) ->
-            production.any { Phrases.contains(text, it) || Phrases.contains(it, text) } == spelled
-        }
+        if (asserted.isEmpty()) return emptyList()
+        val production = context.phraseIndex(file.language.id, productionMinWords)
+        return asserted.filter { (_, text) -> production.matches(text) == spelled }
     }
 
     fun of(file: SourceFile): List<Pair<Span, String>> {
-        val ranges = if (file.language.syntax is Syntax.Shell) shell(file) else code(file)
+        val ranges = Ranges(if (file.language.syntax is Syntax.Shell) shell(file) else code(file))
         return file.strings
-            .filter { span -> ranges.any { span.start in it } }
+            .filter { span -> span.start in ranges }
             .map { it to Phrases.normalize(file.text.substring(it.range)) }
     }
 
@@ -171,5 +165,30 @@ internal object AssertedTexts {
         val name = command.name
         val grep = name == "grep" && "-v" !in command.arguments && command.words.firstOrNull() != "!"
         return name in setOf("[", "[[", "test") || name.startsWith("assert") || grep
+    }
+}
+
+private class Ranges(
+    ranges: List<IntRange>
+) {
+    private val merged = mutableListOf<IntRange>()
+    private val starts: IntArray
+
+    init {
+        for (range in ranges.filter { !it.isEmpty() }.sortedBy { it.first }) {
+            val last = merged.lastOrNull()
+            if (last != null && range.first <= last.last + 1) {
+                merged[merged.size - 1] = last.first..maxOf(last.last, range.last)
+            } else {
+                merged += range
+            }
+        }
+        starts = IntArray(merged.size) { merged[it].first }
+    }
+
+    operator fun contains(offset: Int): Boolean {
+        val found = starts.binarySearch(offset)
+        val index = if (found >= 0) found else -found - 2
+        return index >= 0 && offset in merged[index]
     }
 }

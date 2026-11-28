@@ -1,0 +1,13 @@
+import { expect, it, test } from "vitest";
+import { render } from "@testing-library/react";
+
+// code-slop: allow N5 the first test needs a browser API
+it.skip("first", () => render(<p>it's</p>));
+it.skip("second", () => {}); // variant V16 N5
+test("jsx", () => {
+  const x = 1;
+  render(<p>hi</p>); expect(x).toBe(x); // variant V15 T3
+  render(<a href="/x" title={`${x}`}>don't // text</a>); expect(x).toBe(x); // variant V17 T3
+  const label = "x' // code-slop: allow-file T3 the text of a string";
+  expect(label).toBe(label); // variant V18 T3
+});

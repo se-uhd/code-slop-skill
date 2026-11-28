@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
@@ -76,6 +77,12 @@ internal fun Check.runSafely(
 ): CheckResult =
     runCatching { check(CheckRequest(root, config, target, fix)) }
         .getOrElse { CheckResult(failures = listOf("$name failed: $it")) }
+
+internal fun CheckResult.blocking(): CheckResult =
+    copy(
+        violations = violations + failures.map { Violation(it.substringBefore(": "), null, it.substringAfter(": ")) },
+        failures = emptyList()
+    )
 
 internal fun textChecks(
     root: Path,

@@ -240,8 +240,10 @@ Without `--root`, the root is the worktree that holds the working directory.
 
 A repository configures code-slop in `code-slop.toml` in its root. The command line also looks for `.code-slop.toml`,
 `config/code-slop.toml`, and `.claude/code-slop/code-slop.toml`, in this order, so that a repository can keep the file
-with its other configuration or out of sight. `Config.load` reads the first file that exists. Without a file, every
-check uses its defaults.
+with its other configuration or out of sight. A repository has one of these files: `Config.load` reads it, and a
+second one is an error of every command (exit code 1), so that no file can replace the configuration of another place.
+Without a file, every check uses its defaults. The hooks read the file of a commit, the first in this order when a
+commit holds two, and the baseline guard reports the second file as an A2 violation.
 
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
@@ -284,22 +286,43 @@ the profile applies to the file. The exit codes are those of the checks.
 The scanner skips the files that Git ignores and the generated files that a language adapter declares as globs
 relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**` for Swift, and
 `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript. A directory named `build` or `vendor` deeper in the
-tree, such as a Go package, holds sources and is scanned. Outside a Git working tree, or without Git, the scanner walks
-the files on disk without the generated ones and says so, and a root that does not exist is a failure.
+tree, such as a Go package, holds sources and is scanned. It also skips a test file that marks itself as generated, with
+the comment `Code generated ... DO NOT EDIT.` of Go before its code or with `@generated` in a comment of its first ten
+lines, since nobody can fix a finding there. Outside a Git working tree, or without Git, the scanner walks the files on
+disk without the generated ones and says so, and a root that does not exist is a failure. A test file is read as UTF-8,
+and a byte that is no UTF-8 becomes the replacement character. The scan skips a test file that is a symbolic link with a
+note, and a full scan skips a test file that Git lists but the working tree no longer has. A test file that the scan
+cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule gives one finding per line where the
+detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
-- A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next
-  statement and the block that the statement opens. `code-slop: allow-file <ID> <reason>` covers the file. The reason
-  needs at least two words, and an unknown ID is an error of its own (`ALLOW`). The exemption comment starts the text
-  of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with comment
-  rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for `check-comments`.
+- A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next statement
+  and the block that the statement opens. The statement ends at the bracket that pairs with its first bracket, or at its
+  own line. Above a class or a `describe` block, the comment covers only the head, since the tests inside need
+  exemptions of their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
+  and an unknown ID and an exemption of a rule that the scan checks in the file but that covers no finding are errors of
+  their own (`ALLOW`). `check-comments` keeps the exemption of a class for its body. The exemption comment starts the
+  text of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with
+  comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for
+  `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
-  holds the count of errors per rule and file that the repository tolerates. A scan fails when a file has more, and a
-  full scan fails when a file has fewer, so that the baseline only falls. `--create-baseline` writes it once,
+  holds the count of errors per rule and file that the repository tolerates, one entry per line with the rule, the
+  file, and the count separated by tabs. A scan fails when a file has more, and a full scan fails when a file has
+  fewer, so that the baseline only falls. A line that is no entry is a failure that names the line, and
+  `--update-baseline` then leaves the file as it is. `--create-baseline` writes it once,
   `--update-baseline` lowers it and refuses to raise it, and `--check-baseline-against <rev>` fails when the baseline
-  allows more than at the revision, which CI runs against the base of a pull request. This baseline guard reads the
+  allows more than at the revision or the configuration checks less than at the revision, which CI runs against the
+  base of a pull request. This baseline guard reads the
   baseline of the revision at the path that the configuration of the revision names, so moving the baseline changes
   nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
   did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
+- The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
+  with each configuration file of the revision, or with the defaults without one, and reports as A2 a rule turned off,
+  a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix dropped from
+  `prefixes` of T2b, a raised `min-words`, `heuristics = "report"`, `[exemptions] after` removed or a new pattern in it,
+  a Bash of 4.1 or later in `[tests.bats] bash` after an older one, and `[hook] tests` or `stop` turned off. A first
+  pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also accepts
+  the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in the same
+  way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
@@ -311,10 +334,13 @@ the files on disk without the generated ones and says so, and a root that does n
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
-The table `[tests]` of `code-slop.toml` sets `include` and `exclude` globs for the test files, and `[tests.rules.<ID>]`
-sets `enabled`, `exclude`, and the options of a detector, such as `min-words` of I1. A rule that the configuration turns
-off with `enabled = false` or narrows with `exclude` needs a `reason` of at least two words in the same table. A scan
-fails without it, and a full scan prints each rule that is turned off or narrowed, with its reason.
+The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
+`{ path = "<glob>", reason = "<reason>" }`, and `[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a
+detector, such as `min-words` of I1. Each key that removes findings needs a reason of at least two words: an entry of
+`[tests] exclude` its own `reason`, and a rule that `enabled = false` turns off, `exclude` narrows, `prefixes` of T2b
+narrows by a default prefix, or `min-words` raises above its default the `reason` of its table. A scan fails without
+it, a plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each decision
+about a rule, with its reason.
 `heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
 fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
 `"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash

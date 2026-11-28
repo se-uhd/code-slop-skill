@@ -107,6 +107,45 @@ class ScanTestsCommandTest {
     }
 
     @Test
+    fun `fails when the configuration checks less than in the base revision, and passes the same one`() {
+        repository.write(path, sleeps(1))
+        repository.write("code-slop.toml", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
+        repository.commit()
+        val off = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to false)))))
+
+        val same = run(Config.load(repository.root), "--check-baseline-against", "HEAD")
+        val loosened = run(off, "--check-baseline-against", "HEAD")
+
+        assertThat(same).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(loosened).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .containsExactlyInAnyOrder(
+                "code-slop.toml: [A2] Against HEAD, the configuration turns off I5.",
+                "code-slop.toml: [A2] Against HEAD, the configuration removes [exemptions] after, so a plain " +
+                    "exemption comment counts."
+            )
+    }
+
+    @Test
+    fun `names a line of the baseline that is no entry, and refuses to update the baseline`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        val file = repository.root.resolve(Baseline.DEFAULT_PATH)
+        Files.writeString(file, Files.readString(file).replace("I5\t$path\t1", "I5 $path 1"))
+        repository.commit()
+        err.reset()
+
+        val scan = run()
+        val update = run("--update-baseline")
+        val check = run("--check-baseline-against", "HEAD")
+
+        assertThat(listOf(scan, update, check))
+            .containsExactly(CheckResult.EXIT_VIOLATIONS, CheckResult.EXIT_FAILURE, CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.startsWith("${Baseline.DEFAULT_PATH}:2: ") }).hasSize(3)
+        assertThat(Files.readString(repository.root.resolve(Baseline.DEFAULT_PATH))).contains("I5 $path 1")
+    }
+
+    @Test
     fun `fails on an error that the baseline does not allow`() {
         repository.write(path, sleeps(1))
 
@@ -177,6 +216,26 @@ class ScanTestsCommandTest {
 
         assertThat(run(repository.root.resolve(path).toString())).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).startsWith("$path:2:")
+    }
+
+    @Test
+    fun `takes an absolute path through a symbolic link to the root as a relative one, with its baseline`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        val link = Files.createSymbolicLink(work.resolve("link"), repository.root)
+        val missing = link.resolve("src/test/kotlin/Missing.kt").toString()
+
+        val exit = run(link.resolve(path).toString(), missing)
+
+        val unread =
+            err
+                .toString()
+                .lines()
+                .filter { it.isNotBlank() }
+                .map { it.substringBefore(':') }
+        assertThat(exit).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(unread).containsExactly("src/test/kotlin/Missing.kt")
+        assertThat(out.toString()).contains("1 errors are tolerated")
     }
 
     @Test

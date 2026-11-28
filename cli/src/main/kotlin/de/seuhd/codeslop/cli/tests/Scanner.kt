@@ -63,13 +63,12 @@ class Scanner(
         val findings = mutableListOf<ScanFinding>()
         val failures = mutableListOf<String>()
         val baseline = given ?: readBaseline(failures)
-        for (path in testFiles(paths)) {
-            val text = context.read(path)
-            if (text == null) {
-                failures += "$path: cannot read the file"
-                continue
+        val listed = testFiles(paths)
+        val links = listed.filter(context::link)
+        for (path in listed - links.toSet()) {
+            read(path, paths != null, failures)?.takeIf { !generated(it) }?.let {
+                findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, it))
             }
-            findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
         }
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
@@ -102,10 +101,20 @@ class Scanner(
             failures,
             reported.sortedWith(order),
             ExemptionExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
+                links.map { "$it is a symbolic link, which the scan skips." } +
                 decisions.notes.takeIf { full }.orEmpty(),
             decisions.violations
         )
     }
+
+    private fun read(
+        path: String,
+        named: Boolean,
+        failures: MutableList<String>
+    ): String? =
+        context.read(path).also { text ->
+            if (text == null && (named || context.exists(path))) failures += "$path: cannot read the file"
+        }
 
     private fun reportsOnly(rule: String): Boolean =
         heuristics == REPORT && catalog[rule]?.detection == Detection.HEURISTIC
@@ -113,7 +122,7 @@ class Scanner(
     private fun readBaseline(failures: MutableList<String>): Baseline =
         try {
             if (Files.isDirectory(root)) {
-                baseline()
+                baseline().also { failures += it.problems(baselinePath) }
             } else {
                 failures += "$root: no such directory"
                 Baseline(emptyMap())
@@ -128,18 +137,29 @@ class Scanner(
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
     private fun scanFile(file: SourceFile): List<ScanFinding> {
-        val allowances = Allowances(file, exemptionComment)
+        val allowances = Allowances(file, exemptionComment, classBodies = false)
         val invalid = allowances.invalid.map { ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
-        val findings =
+        val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
+        val active =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
+        val findings =
+            active
                 .flatMap { detector ->
-                    detector.detect(file, context).map {
-                        ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message)
-                    }
+                    // ADR-005 a rule that the detectors of two profiles find on a line counts once there
+                    detector
+                        .detect(file, context)
+                        .filter {
+                            reported.getOrPut(Triple(it.line, detector.rule, detector.severity)) { detector } ==
+                                detector
+                        }.map { ScanFinding(file.path, it.line, detector.rule, detector.severity, it.message) }
                 }.filter { !allowances.covers(it.rule, it.line) }
-        return (invalid + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+        val unused =
+            allowances.unused(active.map { it.rule }.toSet()).map {
+                ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message)
+            }
+        return (invalid + unused + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(
@@ -154,6 +174,22 @@ class Scanner(
     companion object {
         /** The rule ID of a finding about an exemption comment itself. */
         const val ALLOW = "ALLOW"
+
+        /**
+         * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,
+         * as Go marks a generated file, or `@generated` in a comment of the first lines. Nobody can fix it in the file.
+         */
+        fun generated(text: String): Boolean {
+            val head = text.lineSequence().take(HEAD_LINES).toList()
+            val header = head.takeWhile { it.isBlank() || COMMENT.containsMatchIn(it) }
+            return header.any { GO_GENERATED.containsMatchIn(it) } ||
+                head.any { COMMENT.containsMatchIn(it) && GENERATED.containsMatchIn(it) }
+        }
+
+        private const val HEAD_LINES = 10
+        private val COMMENT = Regex("""^\s*(?://|#|/\*|\*)""")
+        private val GO_GENERATED = Regex("""^\s*(?://|#)\s*Code generated .* DO NOT EDIT\.\s*$""")
+        private val GENERATED = Regex("""(?<![\w@])@generated\b""")
 
         /**
          * The values of `[tests] heuristics`. The errors of a heuristic rule, such as I1, count with `baseline` and
