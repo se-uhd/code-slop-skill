@@ -12,6 +12,7 @@ import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.qualified
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
@@ -417,7 +418,39 @@ class GoTimingField :
                     ).containsMatchIn(file.code) ||
                         inDeclarationBlock(file, match.range.first)
                 )
-        return !declared
+        return !declared && !passedOn(file, name.substringBefore('.'), match.range.first)
+    }
+
+    /**
+     * Whether [root] is a value that the test builds as a composite literal or a zero value in the function around
+     * [offset] and passes to a call, such as a configuration for a constructor, so that the setting reaches the code
+     * through its interface.
+     */
+    private fun passedOn(
+        file: SourceFile,
+        root: String,
+        offset: Int
+    ): Boolean {
+        val tokens = file.tokens
+        val index = tokens.indexAt(offset)
+        val body = GoFunctions.functions(file).firstOrNull { index in it.body }?.body ?: return false
+        val built =
+            body.any { at ->
+                val literal = if (tokens.isSymbol(at + 2, "&")) at + 3 else at + 2
+                val type = tokens.qualified(literal).lastOrNull()
+                (
+                    tokens.isWord(at, root) && tokens.isSymbol(at + 1, ":=") && type != null &&
+                        tokens.isSymbol(type + 1, "{")
+                ) ||
+                    (tokens.isWord(at, "var") && tokens.isWord(at + 1, root) && !tokens.isSymbol(at + 2, "="))
+            }
+        val passed =
+            body.any { at ->
+                val start = if (tokens.isSymbol(at - 1, "&")) at - 1 else at
+                tokens.isWord(at, root) && (tokens.isSymbol(start - 1, "(") || tokens.isSymbol(start - 1, ",")) &&
+                    (tokens.isSymbol(at + 1, ")") || tokens.isSymbol(at + 1, ","))
+            }
+        return built && passed
     }
 
     private fun inDeclarationBlock(
