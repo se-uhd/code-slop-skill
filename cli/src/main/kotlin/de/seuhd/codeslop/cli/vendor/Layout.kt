@@ -19,14 +19,19 @@ internal class Layout(
     val skillsDir: String = vendor.string("skills-dir") ?: ".claude/skills"
     val parts: List<String> = vendor.strings("catalog") ?: listOf("rules", PROFILES, MUTATION)
     val languages: List<String>? = vendor.strings("languages")
-    private val bundled =
-        plugin
-            .list("skills")
-            .keys
-            .map { it.substringBefore('/') }
-            .toSet()
+    private val skillFiles = plugin.list("skills")
+    private val bundled = skillFiles.keys.map { it.substringBefore('/') }.toSet()
     private val configured = vendor.strings("skills")
     val skills: List<String> = (configured ?: DEFAULT_SKILLS).filter { it in bundled }
+    private val missingSkills: List<Pair<String, String>> =
+        skills.flatMap { skill ->
+            SIBLING
+                .findAll(skillFiles["$skill/SKILL.md"].orEmpty())
+                .map { it.groupValues[1] }
+                .filter { it in bundled && it !in skills }
+                .distinct()
+                .map { skill to it }
+        }
 
     val problems: List<String> =
         listOf(
@@ -40,6 +45,9 @@ internal class Layout(
         } +
             configured.orEmpty().filterNot { it in bundled }.map {
                 "[vendor] skills names \"$it\", which code-slop $version does not have."
+            } +
+            missingSkills.map { (skill, read) ->
+                "[vendor] skills names \"$skill\", which reads the files of \"$read\". Add \"$read\" to the list."
             } +
             listOfNotNull(
                 "[vendor] runner = \"\" leaves out the runner, which the launcher needs.".takeIf {
@@ -75,5 +83,6 @@ internal class Layout(
         private const val DEFAULT_RUNNER = ".claude/hooks/code-slop.sh"
         private const val DEFAULT_PI_EXTENSION = ".pi/extensions/code-slop.ts"
         private val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
+        private val SIBLING = Regex("""<skill-dir>/\.\./([a-z0-9][a-z0-9-]*)""")
     }
 }

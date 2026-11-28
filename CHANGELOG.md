@@ -16,6 +16,8 @@ in the README. Every release is also a Git tag.
 - `code-slop writing` reports the writing rules with candidates, `code-slop glossary` lists and checks the terms of a
   repository, and `code-slop tropes` fetches the trope catalog of tropes.fyi.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
+- `vendor` refuses a list of skills that names a skill without the skill that it reads, such as `review-tests-diff`
+  without `review-tests`.
 - `[vocabulary] glossary` adds the rows of a glossary whose scope starts with `Retired`, the word of ai-slop for
   retired vocabulary, to the avoided words.
 - `[writing] exclude` leaves out vendored or generated text only with a reason per path, and `code-slop writing` names

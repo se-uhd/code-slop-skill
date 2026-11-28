@@ -185,6 +185,19 @@ class VendorTest {
     }
 
     @Test
+    fun `refuses a skill when the list leaves out a skill that it reads`() {
+        write("skills/review-tests-diff/SKILL.md", "Use `<skill-dir>/../review-tests/references/report-template.md`.\n")
+
+        val alone = vendor(config = config("skills" to listOf("review-tests-diff"))).write()
+        val both = vendor(config = config("skills" to listOf("review-tests", "review-tests-diff"))).write()
+
+        assertThat(alone.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(alone.failures).singleElement().matches { "\"review-tests-diff\"" in it && "\"review-tests\"" in it }
+        assertThat(both.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(file(".claude/skills/review-tests/SKILL.md")).exists()
+    }
+
+    @Test
     fun `refuses manifest lines that leave the root or name a file that vendor does not write`() {
         vendor().write()
         val sibling = Files.writeString(outside.resolve("marker.txt"), "outside\n")

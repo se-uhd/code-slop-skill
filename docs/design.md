@@ -142,12 +142,14 @@ jars are reproducible, so a build of the commit of a release has the checksum of
 `vendor` writes the skills to `.claude/skills/`, and one copy of the catalogs, its manifest `vendor.tsv`, and optionally
 the configuration `code-slop.toml` to `.claude/code-slop/`, so that the root holds none of these files. `[vendor]` sets
 `skills`, `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation
-tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. The launcher
-runs the jar through the runner, which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a
-launcher needs its runner. `vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in
-`registrations` with the templates of the plugin, because `vendor` does not rewrite them. Next to the launcher and the
-runner, `vendor` writes a `.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code
-2, which Codex reads as a block, and Git for Windows checks out with CRLF by default.
+tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. A skill that
+reads the files of another skill, such as `review-tests-diff` those of `review-tests`, needs that skill in
+`skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner, which finds Java and the
+jar that `mise.toml` pins in the data directory of mise, so a launcher needs its runner. `vendor --check` compares
+`.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the templates of the plugin,
+because `vendor` does not rewrite them. Next to the launcher and the runner, `vendor` writes a `.gitattributes` that
+keeps their LF line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a block, and Git for
+Windows checks out with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
 extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
