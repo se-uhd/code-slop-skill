@@ -203,11 +203,9 @@ class BoldItemsDetector : WritingDetector {
         }
 }
 
-/** The lists among [passages]: the runs of items of one file with nothing else between them. */
 internal fun lists(passages: List<Passage>): List<List<Passage>> =
     runs(passages) { it.role == Passage.Role.ITEM }.map { run -> run.filter { it.lines.isNotEmpty() } }
 
-/** The runs of consecutive elements of [items] for which [test] holds. */
 internal fun <T> runs(
     items: List<T>,
     test: (T) -> Boolean

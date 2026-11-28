@@ -1,9 +1,5 @@
 package de.seuhd.codeslop.cli.glossary
 
-/**
- * The candidates of [GlossaryCheck] that a review judges and no check decides. They are the identifiers that contain
- * an avoided word, the phrases that share the head noun of a term, and the definitions that ISO 704 rejects.
- */
 internal class GlossaryCandidates(
     private val glossary: Glossary,
     private val terms: Terms,

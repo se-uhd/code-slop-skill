@@ -176,7 +176,6 @@ class GlossaryCheck(
         private const val TERM_AVOIDED = "Remove it from the row, and state the distinction in a note of the term."
         private const val MAX_WORDS = 3
 
-        /** The phrases per term that share its head noun, and the compounds without an entry, that a check lists. */
         internal const val MAX_PHRASES = 5
         private const val MAX_UNDEFINED = 100
         private val WORD = Regex("""[a-z][a-z0-9]*""")

@@ -4,8 +4,10 @@ code-slop-comments:
   active: true
   KDocLength:
     active: true
+  # internal: true reports the KDoc of an internal declaration too, as AGENTS.md asks. The consumers keep the default.
   PrivateKDoc:
     active: true
+    internal: true
 style:
   active: true
   UseIfInsteadOfWhen:

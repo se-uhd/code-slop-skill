@@ -2,11 +2,6 @@ package de.seuhd.codeslop.cli.writing
 
 import de.seuhd.codeslop.cli.catalog.markdownWords
 
-/**
- * Wraps a line of Markdown prose at [width] characters, with [indent] before each continuation line. A continuation
- * line never starts with a word that Markdown reads as the start of a block, such as `-` or `1.`, so the wrapped text
- * renders as the line did.
- */
 internal fun wrapMarkdown(
     line: String,
     width: Int = WIDTH,
