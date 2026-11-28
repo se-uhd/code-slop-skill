@@ -59,6 +59,7 @@ in the README. Every release is also a Git tag.
   a refusal says what Claude Code, `claude -p`, Codex, and pi do with the identical text.
 - The session record keeps the hash of every refused text, quotes of at most four words of a reply, and no decision
   after the next prompt, which also deletes old records in a repository with only the hooks of the plugin.
+- An `allow-file` comment in a code block or a code span of a post exempts nothing.
 - `check-text` checks a post, a brief, a report, or a reply with the writing rules of the hooks.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.

@@ -72,6 +72,17 @@ class WritingTextsTest {
     }
 
     @Test
+    fun `exempts nothing with an allow-file comment that a code block or a code span of the post shows`() {
+        val comment = "<!-- code-slop: allow-file W1 the release notes quote the old changelog -->"
+        val fenced = "```\n$comment\n```\n\nC $DASH D\n"
+        val span = "Write `$comment` to exempt a post.\n\nC $DASH D\n"
+
+        val findings = listOf(fenced, span).map { check(SessionText.POST, Text("body", it)) }
+
+        assertThat(findings.map { it.blocking.map { finding -> finding.line } }).containsOnly(listOf(5), listOf(3))
+    }
+
+    @Test
     fun `exempts a brief and a report with an exemption comment`() {
         val text = "<!-- code-slop: allow W1 the brief quotes the label of the chart -->\nThe label reads A $DASH B.\n"
 

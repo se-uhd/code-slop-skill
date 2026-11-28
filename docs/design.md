@@ -532,7 +532,7 @@ pi.
   as a model provider of pi may, gets a decision of its own.
 - An HTML comment `<!-- code-slop: allow <ID> <reason> -->` in a Markdown body exempts its line, or, on a line of its
   own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
-  `ExemptionComment`).
+  `ExemptionComment`). A comment in a code block or a code span exempts nothing, since it shows the syntax.
 - A hook that times out lets the call run, which is the default of the three clients, and no registration sets
   `onFailure`. The pi extension gives up after `CODE_SLOP_HOOK_TIMEOUT_MS` (120 s).
 
