@@ -1,0 +1,15 @@
+//go:build (probe || e2e) && linux
+
+package app
+
+import (
+	"testing"
+	"time"
+)
+
+func TestProbe(t *testing.T) {
+	time.Sleep(time.Second)
+	if err := Find("x"); err != nil {
+		t.Log(err)
+	}
+}

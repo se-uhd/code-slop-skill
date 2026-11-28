@@ -33,16 +33,6 @@ internal object GoFunctions {
     private const val TYPE_WORDS = 2
     private const val TYPE_SPACES = 3
 
-    fun tagged(
-        file: SourceFile,
-        context: ScanContext,
-        rule: String
-    ): Boolean {
-        val tags = context.ruleConfig(rule).strings("go-build-tags") ?: listOf("e2e", "integration", "probe", "smoke")
-        val buildLine = file.lines.firstOrNull { it.startsWith("//go:build") }.orEmpty()
-        return tags.any { Regex("""\b${Regex.escape(it)}\b""").containsMatchIn(buildLine) }
-    }
-
     fun functions(file: SourceFile): List<Function> {
         val tokens = file.tokens
         return tokens.indices
@@ -159,7 +149,10 @@ class GoSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a reason
     }
 }
 
-/** T3c: an `if` whose branches only log, and a test that logs and never fails. Probes under a build tag are exempt. */
+/**
+ * T3c: an `if` whose branches only log, and a test that logs and never fails. A probe that plain `go test` does not
+ * build, such as one under `//go:build e2e`, is exempt.
+ */
 class GoLogInsteadOfFailure : Detector {
     override val rule = "T3c"
     override val profile = PROFILE
@@ -168,7 +161,7 @@ class GoLogInsteadOfFailure : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> =
-        if (GoFunctions.tagged(file, context, rule)) {
+        if (GoBuild.excluded(file)) {
             emptyList()
         } else {
             logOnlyIfs(file) +
@@ -257,7 +250,9 @@ class GoLogInsteadOfFailure : Detector {
     }
 }
 
-/** I5: a fixed sleep or a bare `<-time.After(...)` in a unit test, outside a polling loop. */
+/**
+ * I5: a fixed sleep or a bare `<-time.After(...)` outside a polling loop, in a file that plain `go test` builds.
+ */
 class GoSleep :
     CallDetector(
         "I5",
@@ -267,7 +262,7 @@ class GoSleep :
     override fun detect(
         file: SourceFile,
         context: ScanContext
-    ): List<Finding> = if (GoFunctions.tagged(file, context, rule)) emptyList() else super.detect(file, context)
+    ): List<Finding> = if (GoBuild.excluded(file)) emptyList() else super.detect(file, context)
 
     override fun matches(
         file: SourceFile,

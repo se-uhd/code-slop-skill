@@ -201,3 +201,6 @@ in the README. Every release is also a Git tag.
   by their name, so the time of a full scan grows linearly with the size of the repository.
 - The scanner skips a test file that marks itself as generated, with `Code generated ... DO NOT EDIT.` before its code
   or `@generated` in a comment of its first ten lines.
+- I5 and T3c of Go exempt a file only when plain `go test` builds it on no platform: They evaluate the `//go:build`
+  constraint, or the `// +build` lines, before the package clause, so `//go:build !integration` and a line of a raw
+  string no longer exempt a unit test. The key `[tests.rules.<ID>] go-build-tags` is gone.
