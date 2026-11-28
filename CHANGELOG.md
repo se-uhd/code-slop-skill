@@ -244,3 +244,5 @@ in the README. Every release is also a Git tag.
   statement, or at its own line, so a string with a parenthesis, such as `Regex("""d="([^"]+)"""")`, no longer stretches
   it to the end of the file. In the scanner, a comment above a class or a `describe` block covers only its head, and an
   exemption of a rule that the scan checks in the file but that covers no finding is an `ALLOW` error.
+- I1 and I1b find the strings of the assertions of a file by a binary search in the merged ranges of the assertions,
+  so their time grows linearly with the length of a test.
