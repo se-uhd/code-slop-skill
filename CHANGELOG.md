@@ -74,6 +74,7 @@ in the README. Every release is also a Git tag.
   pinned Java and jar, also without mise on the `PATH`, and skips with a note when they are missing or stale.
 - `vendor --check` fails when the jar that runs differs from the version or the checksum that `mise.toml` pins, and
   when the hook registrations of Claude Code or Codex miss an event of the launcher, with the snippet to add.
+- `vendor --check` counts a group with the matcher `*` or an empty matcher as a group that reaches every tool.
 - The hook launcher runs the jar through the runner, so the hooks find Java and the jar without mise as well.
 - `check-markdown --only rule-index` checks only the lists of the rule files, and `[markdown.rule-index]` takes
   `in-limits` and `stale-message`, so that a repository keeps a separate task with its own message.

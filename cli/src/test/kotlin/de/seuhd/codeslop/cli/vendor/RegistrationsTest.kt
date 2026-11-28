@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -66,6 +67,17 @@ class RegistrationsTest {
         assertThat(violations(listOf("claude")).map { it.message.substringBefore(" that runs") })
             .containsExactly("registers no PostToolUse hook")
         assertThat(violations(emptyList())).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["*", ""])
+    fun `accepts a group with the matcher star or an empty one, which reaches every tool`(matcher: String) {
+        write(
+            ".claude/settings.json",
+            plugin.read("hooks/claude-settings.json").replace("\"Bash|Edit|Write|MultiEdit\"", "\"$matcher\"")
+        )
+
+        assertThat(violations(listOf("claude"))).isEmpty()
     }
 
     @Test

@@ -106,9 +106,9 @@ internal class Registrations(
 
     private fun matcher(entry: Map<*, *>): Set<String>? =
         (entry["matcher"] as? String)
+            ?.takeUnless { it.isBlank() || it.trim() == "*" }
             ?.split('|')
             ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
             ?.toSet()
 
     private fun covers(

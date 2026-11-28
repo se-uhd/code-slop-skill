@@ -145,9 +145,10 @@ the configuration `code-slop.toml` to `.claude/code-slop/`, so that the root hol
 tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. The launcher
 runs the jar through the runner, which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a
 launcher needs its runner. `vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in
-`registrations` with the templates of the plugin, because `vendor` does not rewrite them. Next to the launcher and the
-runner, `vendor` writes a `.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code
-2, which Codex reads as a block, and Git for Windows checks out with CRLF by default.
+`registrations` with the templates of the plugin, because `vendor` does not rewrite them. A group of an event has to
+reach at least the tools of the group of the template, and a matcher `*`, an empty one, or none reaches every tool.
+Next to the launcher and the runner, `vendor` writes a `.gitattributes` that keeps their LF line endings, because `sh`
+fails on CRLF with exit code 2, which Codex reads as a block, and Git for Windows checks out with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
 extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
