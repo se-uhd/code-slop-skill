@@ -42,6 +42,8 @@ class Tokens(
     /** The line of the token at [index], counted from 1. */
     fun line(index: Int): Int = lines[index]
 
+    internal val innermost: IntArray by lazy { innermost(list, partners) }
+
     fun isSymbol(
         index: Int,
         symbol: String
@@ -104,6 +106,28 @@ class Tokens(
     private companion object {
         val OPENING = setOf("(", "[", "{")
         val CLOSING = mapOf(")" to "(", "]" to "[", "}" to "{")
+        const val BARRIER = -2
+
+        fun innermost(
+            list: List<Token>,
+            partners: IntArray
+        ): IntArray {
+            val result = IntArray(list.size + 1) { -1 }
+            val open = ArrayDeque<Int>()
+            for (index in 0..list.size) {
+                result[index] = open.lastOrNull()?.takeIf { it >= 0 } ?: -1
+                val token = list.getOrNull(index)?.takeIf { it.kind == Token.Kind.SYMBOL } ?: continue
+                val partner = partners[index]
+                if (token.text in OPENING) {
+                    open.addLast(index)
+                } else if (token.text in CLOSING && partner < 0) {
+                    open.addLast(BARRIER)
+                } else if (token.text in CLOSING) {
+                    while (open.isNotEmpty() && open.removeLast() != partner) continue
+                }
+            }
+            return result
+        }
 
         fun pair(list: List<Token>): IntArray {
             val partners = IntArray(list.size) { -1 }

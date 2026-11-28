@@ -164,3 +164,5 @@ in the README. Every release is also a Git tag.
   block before.
 - A self-comparison of T3 with grouping parentheses, such as `(x + 1) * 2` on both sides, is trivial, and a pattern
   detector finds code after an import on the same line, such as `import ...; test.only(...)`.
+- N3 of TypeScript takes time linear in the length of a test: The tokens hold the innermost open bracket of each token
+  from one pass, so a Playwright test of 50,000 lines no longer walks back over every statement for each `await`.
