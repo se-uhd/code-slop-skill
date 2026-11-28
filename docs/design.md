@@ -176,8 +176,11 @@ The coverage minimums and the thresholds of PIT are those of Coffee Kitty and ca
 measured on the code of `main` (ADR 007). After a merge, they are measured again and the new values go into ADR 011, and
 no threshold is lowered. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
 `gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out. Each night, a job runs
-PIT over all of its classes and keeps the report. The build of a change runs PIT only over the classes that the change
-since that report can affect, which `mutation --tool pit --targets` chooses (`scripts/pit-job.sh`).
+PIT over all of its classes and keeps the report in the cache of `main`. The build of a change runs PIT only over the
+classes that the change since that report can affect, which `mutation --tool pit --targets` chooses
+(`scripts/pit-job.sh`, `docs/mutation-testing.md`). A pull request restores only a report that a run on `main` wrote,
+and the choice runs over every class when the report does not come from the history of the base branch or does not
+cover the classes of its job.
 
 ## Interface of the checks
 
