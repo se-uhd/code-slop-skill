@@ -15,7 +15,7 @@ together with the code that it checks, and a change that weakens a test.
 
 ## Client and paths
 
-As in `review-tests`: `<skill-dir>` is the directory of this `SKILL.md`, the catalog is in the first directory of
+As in `review-tests`: `<skill-dir>` is the directory of this `SKILL.md`, the catalog is in the first of
 `<skill-dir>/../../code-slop/catalog/` and `<skill-dir>/../../` that contains `rules/tests.toml`, and the scanner is
 `java -jar "$JAR" scan-tests` with `$JAR` as `review-tests` finds it. The report template is
 `<skill-dir>/../review-tests/references/report-template.md`.
