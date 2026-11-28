@@ -28,6 +28,7 @@ class WritingRulesSyncTest {
         | a cell of a row of a table that is longer than the width of a line of the wrap of the copy, which keeps the row | x |
 
           - a nested item of the rule
+          - a nested item that is long enough to need a second line, because the copy wraps each item at the width of a line of the copy
 
         **A paragraph without an ID** belongs to the rule above.
 
@@ -87,7 +88,8 @@ class WritingRulesSyncTest {
         assertThat(copy).startsWith("# One subset\n").contains("a/b v1 (commit 0123456789ab)", "The scope.", "## Words")
         assertThat(copy.indexOf("(`G.plain`)")).isLessThan(copy.indexOf("(`G.restricted`)"))
         assertThat(copy).contains("Selected: A reason.", "| utilize | use |").doesNotContain("G.one", "Scan for them")
-        assertThat(copy).contains("`shared/layer.md` (sha256 ", "\n  - a nested item of the rule\n")
+        assertThat(copy)
+            .contains("`shared/layer.md` (sha256 ", "\n  - a nested item of the rule\n", "\n    the copy\n")
         assertThat(copy.lines()).anyMatch { it.startsWith("| a cell of a row") && it.endsWith("| x |") }
         assertThat(
             root.resolve("out/format.md").readText()
