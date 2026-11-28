@@ -53,21 +53,44 @@ class PitTargets(
         ) : Effect
     }
 
-    /** The decision for [changes] since the full run of [report], for the classes that pass [include] and [exclude]. */
+    /**
+     * The decision for [changes] since the full run of [report], for the classes that pass [include] and [exclude].
+     * [unmutated] lists the classes of the group in which the full run made no mutant.
+     */
     fun decide(
         report: MutationReport?,
         changes: List<Change>?,
         include: List<String> = emptyList(),
-        exclude: List<String> = emptyList()
+        exclude: List<String> = emptyList(),
+        unmutated: Set<String>? = null
     ): Decision {
         val effects = changes?.mapNotNull(::effect)
         val full = effects?.filterIsInstance<Effect.Full>()?.firstOrNull()
+        val uncovered =
+            if (report == null || changes == null || unmutated == null) {
+                null
+            } else {
+                uncovered(report, changes, unmutated, include, exclude)
+            }
         return when {
             report == null -> Decision.All("no report of a full run can be read")
             effects == null -> Decision.All("Git knows no commit of the full run")
+            report.mutants.isEmpty() -> Decision.All("the report of the full run holds no mutant")
+            unmutated == null -> Decision.All("no list of the classes without mutants of the full run can be read")
+            uncovered != null -> Decision.All("the full run reports no mutant of $uncovered and does not list it")
             full != null -> Decision.All(full.reason)
             else -> Decision.Classes(classes(report, effects, include, exclude).distinct().sorted())
         }
+    }
+
+    /** The classes of the group without a mutant in [report], in the order of their names. */
+    fun unmutated(
+        report: MutationReport,
+        include: List<String> = emptyList(),
+        exclude: List<String> = emptyList()
+    ): List<String> {
+        val mutated = report.mutants.flatMap(main::topLevelsOf).toSet()
+        return main.topLevels.filter { allowed(it, include, exclude) && it !in mutated }.sorted()
     }
 
     private fun classes(
@@ -111,6 +134,20 @@ class PitTargets(
     private fun withSubtypes(classes: Set<String>): Set<String> {
         val nested = classes.flatMap(tests::within).map { it.name }
         return classes + tests.subtypesOf(classes + nested).map { it.topLevel }
+    }
+
+    private fun uncovered(
+        report: MutationReport,
+        changes: List<Change>,
+        unmutated: Set<String>,
+        include: List<String>,
+        exclude: List<String>
+    ): String? {
+        val changed = changes.mapNotNull { source(it.path, MAIN_ROOTS) }.toSet()
+        val covered = report.mutants.flatMap(main::topLevelsOf).toSet() + unmutated
+        return main.topLevels.sorted().firstOrNull { top ->
+            allowed(top, include, exclude) && top !in covered && main.sourceOf(top) !in changed
+        }
     }
 
     private fun effect(change: Change): Effect? {
@@ -208,6 +245,19 @@ class PitTargets(
                 entries.chunked(2).filter { it.size == 2 }.map { (status, path) -> Change(status.first(), path) } +
                     untracked.map { Change(ADDED, it) }
             }
+        }
+
+        /** Whether Git knows the commits [since] and [base], and [since] is [base] or one of its ancestors. */
+        fun descends(
+            root: Path,
+            since: String,
+            base: String
+        ): Boolean {
+            val commits =
+                listOf(since, base).mapNotNull { commit ->
+                    Git.run(root, "rev-parse", "--verify", "-q", "--end-of-options", "$commit^{commit}")
+                }
+            return commits.size == 2 && Git.run(root, "merge-base", "--is-ancestor", commits[0], commits[1]) != null
         }
 
         /** The top-level test class of the name of a test in a report of PIT, or null when it names none. */

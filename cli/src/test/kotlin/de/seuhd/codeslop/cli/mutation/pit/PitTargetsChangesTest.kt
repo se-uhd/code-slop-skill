@@ -81,7 +81,7 @@ class PitTargetsChangesTest {
 
         val decision =
             PitTargets("detekt", ClassIndex(detektMain), testClasses)
-                .decide(detektReport(), changes)
+                .decide(detektReport(), changes, unmutated = emptySet())
 
         assertThat(changes.map { it.status }).containsExactlyInAnyOrder('D', 'D', 'A')
         assertThat(classes(decision)).contains("$detekt.KDocLength", "$detekt.PrivateKDoc")
@@ -105,7 +105,7 @@ class PitTargetsChangesTest {
 
         val decision =
             PitTargets("detekt", ClassIndex(detektMain), testClasses)
-                .decide(detektReport(), changes)
+                .decide(detektReport(), changes, unmutated = emptySet())
 
         assertThat(changes).containsExactly(Change('M', "$tests/KDocLimitsTest.kt"))
         assertThat(classes(decision)).containsExactly("$detekt.KDocLength", "$detekt.KDocLength\$Companion")
@@ -119,7 +119,7 @@ class PitTargetsChangesTest {
 
         val decision =
             PitTargets("detekt", main, ClassIndex(unchangedTests))
-                .decide(detektReport(), changes)
+                .decide(detektReport(), changes, unmutated = emptySet())
 
         assertThat(classes(decision)).containsExactlyInAnyOrder(
             "$detekt.LineComment",
@@ -150,7 +150,7 @@ class PitTargetsChangesTest {
 
         val decision =
             PitTargets("models", main, ClassIndex(unchanged + newTest))
-                .decide(PitAdapter().parse(resource("models.xml")), changes)
+                .decide(PitAdapter().parse(resource("models.xml")), changes, unmutated = emptySet())
 
         assertThat(changes)
             .containsExactly(Change('A', "models/src/test/kotlin/de/seuhd/codeslop/models/UnknownDiagramsTest.kt"))

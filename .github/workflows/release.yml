@@ -73,6 +73,7 @@ jobs:
     name: PIT
     permissions:
       contents: read
+      actions: read # pitest.yml asks for it, also when a full run does not use it
     # actionlint 1.7.12, the newest release, rejects the self-repository form `$/...` of GitHub, so the call keeps `./`.
     uses: ./.github/workflows/pitest.yml # zizmor: ignore[self-repository]
     with:

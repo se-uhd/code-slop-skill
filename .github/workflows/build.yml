@@ -28,7 +28,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # A pull request installs the tools afresh: It could restore a cache that an earlier run of its own merge ref
+      # wrote (ADR 011). A push to main restores and writes the cache of main.
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          cache: ${{ github.event_name != 'pull_request' }}
 
       - name: Check the pins of the toolchain
         run: scripts/check-toolchain-versions.sh
@@ -72,6 +76,7 @@ jobs:
     name: PIT
     permissions:
       contents: read
+      actions: read # pitest.yml lists the caches, to check the scope of a report
     # actionlint 1.7.12, the newest release, rejects the self-repository form `$/...` of GitHub, so the call keeps `./`.
     uses: ./.github/workflows/pitest.yml # zizmor: ignore[self-repository]
     with:

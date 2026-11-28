@@ -116,6 +116,10 @@ in the README. Every release is also a Git tag.
   test class (ADR 011).
 - `--targets` chooses the classes that Kotlin generates for an inlined lambda, and a class with a mutant without a test
   that a changed or new test names.
+- `--targets` chooses every class unless the commit of the report is an ancestor of `--base`, the report holds a
+  mutant, and each class of the job has a mutant or stands in the list of `mutation --tool pit --list-unmutated`.
+- A pull request restores only a report of PIT that a run on `main` wrote, and installs the tools of mise without a
+  cache.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

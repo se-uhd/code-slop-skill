@@ -7,11 +7,13 @@
 # that the job takes or leaves out are names such as "checks" or "catalog hook". PIT_GRADLE_ARGS holds more arguments
 # for Gradle, such as --dependency-verification strict.
 #
-# - full runs PIT over every class of the job with the full mutation matrix. It then keeps the report of each subproject
-#   and the commit of the run in build/pit-reports/, which CI keeps for the runs of later changes.
+# - full runs PIT over every class of the job with the full mutation matrix. It then keeps the report of each
+#   subproject, the classes of the job without a mutant, and the commit of the run in build/pit-reports/, which CI keeps
+#   for the runs of later changes.
 # - changed runs PIT over the classes that the change since the commit in build/pit-reports/ can affect, as
-#   `code-slop mutation --targets` chooses them from the report. Without a report, it runs PIT over every class of the
-#   job, without the full matrix.
+#   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
+#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job, without
+#   the full matrix.
 set -euo pipefail
 # The arrays expand as ${name[@]+"${name[@]}"}, because bash 3.2 of macOS treats an empty array as unset.
 
@@ -42,12 +44,20 @@ jobProperties=()
 [ -z "$included" ] || jobProperties+=("-PpitTargets=$included")
 [ -z "$left" ] || jobProperties+=("-PpitExcluded=$left")
 
+code_slop() {
+    local jars=(cli/build/libs/code-slop-cli-*.jar)
+    java -jar "${jars[0]}" "$@"
+}
+
 if [ "$mode" = full ]; then
-    gradle "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true ${gradleArgs[@]+"${gradleArgs[@]}"}
+    gradle :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"} -PpitFullMatrix=true \
+        ${gradleArgs[@]+"${gradleArgs[@]}"}
     rm -rf "$reports"
     mkdir -p "$reports"
     for project in "${projects[@]}"; do
         cp "$project/build/reports/pitest/mutations.xml" "$reports/$project.xml"
+        code_slop mutation --tool pit --list-unmutated --project "$project" --include "$included" --exclude "$left" \
+            "$reports/$project.xml" > "$reports/$project.unmutated"
     done
     git rev-parse HEAD > "$reports/commit"
     exit 0
@@ -68,15 +78,15 @@ commit=$(cat "$reports/commit")
 testClasses=()
 for project in "${projects[@]}"; do testClasses+=(":$project:testClasses"); done
 gradle :cli:shadowJar ${testClasses[@]+"${testClasses[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
-jars=(cli/build/libs/code-slop-cli-*.jar)
 for project in "${projects[@]}"; do
     others=()
     for subproject in "${subprojects[@]}"; do
         [ "$subproject" = "$project" ] || others+=("$subproject/**")
     done
     ignored="$unread,$(IFS=,; echo "${others[*]-}")"
-    targets=$(java -jar "${jars[0]}" mutation --tool pit --targets --since "$commit" --project "$project" \
-        --include "$included" --exclude "$left" --ignore "$ignored" "$reports/$project.xml")
+    targets=$(code_slop mutation --tool pit --targets --since "$commit" --base "${PIT_BASE:-HEAD}" \
+        --project "$project" --include "$included" --exclude "$left" --ignore "$ignored" \
+        --unmutated "$reports/$project.unmutated" "$reports/$project.xml")
     case "$targets" in
         none)
             echo "The change since $commit affects no class of $project in this job."

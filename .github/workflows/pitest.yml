@@ -2,11 +2,11 @@
 # The last job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing
 # from a list runs twice instead of not at all. scripts/pit-job.sh runs a job, also on a laptop.
 #
-# - Each night, and on a manual run, every job runs PIT in full on main with the full mutation matrix, and keeps the
-#   report and its commit in the cache, under a key over the settings of PIT and the toolchain.
+# - Each night, and on a manual run on main, every job runs PIT in full with the full mutation matrix, and keeps the
+#   report and its commit in the cache of main, under a key over the settings of PIT and the toolchain.
 # - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
-#   affect: the classes of the changed main files, and those in which a changed or deleted test killed a mutant in the
-#   report. These classes have to meet the thresholds. Without a report that matches, or for a change that no class
+#   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches of
+#   its own merge ref, which its later runs would restore first. Without such a report, or for a change that no class
 #   explains, such as a resource or a build file, the job runs PIT over every class of the job.
 # - The release (release.yml) runs every job in full and publishes only when all of them pass.
 name: pitest
@@ -14,7 +14,7 @@ name: pitest
 on:
   schedule:
     - cron: "0 2 * * *" # each night, 02:00 UTC
-  workflow_dispatch: {} # a manual full run that writes a new report
+  workflow_dispatch: {} # a manual full run, which keeps its report when it runs on main
   workflow_call:
     inputs:
       mode:
@@ -31,10 +31,17 @@ concurrency:
   group: pitest-${{ github.workflow }}-${{ github.ref }}-${{ inputs.mode }}
   cancel-in-progress: false
 
+env:
+  # ADR-011 the branch whose full runs keep the reports, and the only scope of the cache that a report may come from
+  MAIN_REF: refs/heads/main
+
 jobs:
   pitest:
     name: PIT (${{ matrix.name }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # list the caches, to check the scope of a report
     strategy:
       fail-fast: false
       matrix:
@@ -64,10 +71,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # A full run, as in a release, installs the tools afresh, so that no cache can change what it tests.
+      # A full run, as in a release, and a pull request install the tools afresh, so that no cache that another run
+      # wrote can change what PIT tests. Only a push to main restores the cache of main and writes it.
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
-          cache: ${{ inputs.mode == 'changed' }}
+          cache: ${{ inputs.mode == 'changed' && github.event_name == 'push' && github.ref == env.MAIN_REF }}
 
       # The key of a report: the job, the settings of PIT, the jobs, and the toolchain, and the run that wrote it.
       - name: Name the report of PIT
@@ -76,13 +84,36 @@ jobs:
           PREFIX: pit-report-${{ matrix.id }}-${{ hashFiles('build-logic/**', 'gradle.properties', 'gradle/libs.versions.toml', 'mise.toml', '.github/workflows/pitest.yml', 'scripts/pit-job.sh') }}-
         run: echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
 
-      - name: Restore the report of the newest full run
+      # ADR-011 the newest report on main, and only when no other ref has a cache of the same key, which the restore
+      # would take first
+      - name: Find the report of the newest full run on main
+        id: find
         if: inputs.mode == 'changed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: ${{ steps.key.outputs.prefix }}
+        run: echo "key=$(scripts/pit-cache.sh newest "$PREFIX")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the report of the newest full run on main
+        id: restore
+        if: steps.find.outputs.key != ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pit-reports
-          key: ${{ steps.key.outputs.prefix }}${{ github.run_id }}
-          restore-keys: ${{ steps.key.outputs.prefix }}
+          key: ${{ steps.find.outputs.key }}
+
+      # A cache of the same key that a run of another ref wrote between the two checks may be the one that was restored.
+      - name: Check that the report comes from main
+        if: steps.restore.outputs.cache-matched-key != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.find.outputs.key }}
+          MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        run: |
+          if [ "$MATCHED" != "$KEY" ] || ! scripts/pit-cache.sh only-main "$KEY"; then
+            echo "::warning::The report of PIT may not come from main, so PIT runs over every class of the job."
+            rm -rf build/pit-reports
+          fi
 
       - name: Mutation testing
         env:
@@ -90,13 +121,17 @@ jobs:
           TASKS: ${{ matrix.tasks || ':cli:pitest' }}
           PACKAGES: ${{ matrix.packages }}
           EXCLUDED: ${{ matrix.excluded }}
+          # The commit of a report has to be on the base branch of a pull request, or on the history of a push.
+          PIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
           PIT_GRADLE_ARGS: --dependency-verification strict
         run: scripts/pit-job.sh "$MODE" "$TASKS" "$PACKAGES" "$EXCLUDED"
 
-      # Only a full run of the night or of a manual start that passes keeps its report, under a new key, so that the
-      # newest one wins.
+      # Only a full run on main that passes keeps its report, under a new key, so that the newest one wins. A run of
+      # the night or of a manual start on main writes to the cache of main, which no pull request can write.
       - name: Keep the report of PIT
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: >-
+          inputs.mode != 'changed' && github.ref == env.MAIN_REF &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pit-reports
