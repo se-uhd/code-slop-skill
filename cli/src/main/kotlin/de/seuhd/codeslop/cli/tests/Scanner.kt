@@ -67,9 +67,9 @@ class Scanner(
             val text = context.read(path)
             if (text == null) {
                 failures += "$path: cannot read the file"
-                continue
+            } else if (!generated(text)) {
+                findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
             }
-            findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, text))
         }
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
@@ -157,6 +157,22 @@ class Scanner(
     companion object {
         /** The rule ID of a finding about an exemption comment itself. */
         const val ALLOW = "ALLOW"
+
+        /**
+         * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,
+         * as Go marks a generated file, or `@generated` in a comment of the first lines. Nobody can fix it in the file.
+         */
+        fun generated(text: String): Boolean {
+            val head = text.lineSequence().take(HEAD_LINES).toList()
+            val header = head.takeWhile { it.isBlank() || COMMENT.containsMatchIn(it) }
+            return header.any { GO_GENERATED.containsMatchIn(it) } ||
+                head.any { COMMENT.containsMatchIn(it) && GENERATED.containsMatchIn(it) }
+        }
+
+        private const val HEAD_LINES = 10
+        private val COMMENT = Regex("""^\s*(?://|#|/\*|\*)""")
+        private val GO_GENERATED = Regex("""^\s*(?://|#)\s*Code generated .* DO NOT EDIT\.\s*$""")
+        private val GENERATED = Regex("""(?<![\w@])@generated\b""")
 
         /**
          * The values of `[tests] heuristics`. The errors of a heuristic rule, such as I1, count with `baseline` and

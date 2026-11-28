@@ -199,3 +199,5 @@ in the README. Every release is also a Git tag.
 - A full scan reads the production phrases of I1 and I1b and the constants of T2b into one index per scan, and compares
   an asserted text only with the phrases that share its rarest run of letters and digits, so its time grows linearly
   with the size of the repository.
+- The scanner skips a test file that marks itself as generated, with `Code generated ... DO NOT EDIT.` before its code
+  or `@generated` in a comment of its first ten lines.
