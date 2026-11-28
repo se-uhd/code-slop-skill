@@ -379,15 +379,16 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   comment profiles.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
-`WritingReport` applies all of them for `code-slop writing`. The words of a rule go through `AvoidedWords`, the
-mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of the repository,
-which names its replacement, only where a check of that entry runs on the same text and fails as the rule does: CM13 in
-the comments of a repository whose `[comments] rules` names it, MD9 in Markdown files, and W4 in commit messages and
-messages. In the texts of a session, W4 gives a note, so the rule keeps its finding and W4 adds the note. An exemption
-comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and for CM13 in a
-comment, and in `check-messages` its line or the next statement and the block that the statement opens, as for the
-test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that
-decided which rules are deterministic.
+`WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
+data, of the copies of `vendor`, or of the generated files of a language adapter. The words of a rule go through
+`AvoidedWords`, the mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of
+the repository, which names its replacement, only where a check of that entry runs on the same text and fails as the
+rule does: CM13 in the comments of a repository whose `[comments] rules` names it, MD9 in Markdown files, and W4 in
+commit messages and messages. In the texts of a session, W4 gives a note, so the rule keeps its finding and W4 adds the
+note. An exemption comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and
+for CM13 in a comment, and in `check-messages` its line or the next statement and the block that the statement opens, as
+for the test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that decided
+which rules are deterministic.
 
 `code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
 starts with a title and holds at least five trope headings, at most 2 MB, and the size, the heading count, and the hash

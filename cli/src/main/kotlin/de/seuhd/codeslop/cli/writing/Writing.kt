@@ -6,6 +6,8 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.vendor.Layout
 import java.nio.file.Path
@@ -67,7 +69,8 @@ class Writing(
  * `kinds` opts in per kind of text, `exclude` keeps files out with a reason, and `max-sentence-words` sets the length
  * of a sentence, above the maximum of W3 with a reason. `[writing.rules.<ID>]` turns a rule off with `enabled = false`
  * and a `reason` of at least two words.
- * The files that `vendor` manages are copies, and test data is data, so both keep their wording.
+ * The files that `vendor` manages are copies, test data is data, and nobody writes a generated file, so all of them
+ * keep their wording, in the checks as in [WritingReport].
  */
 class WritingChecks(
     config: Config,
@@ -83,8 +86,12 @@ class WritingChecks(
             .orEmpty()
             .mapNotNull(TextKind::of)
             .toSet()
-    private val exclude = WritingExclusion.of(table)
-    private val fixtures = FIXTURES.map(::Glob)
+
+    /** The entries of `[writing] exclude`, which the rules leave out with a reason. */
+    val exclusions: List<WritingExclusion> = WritingExclusion.of(table)
+    private val fixtures =
+        listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**").map(::Glob)
+    private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
     private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
     private val rules = WritingRule.of(catalog)
     private val disabled: Map<String, Config> =
@@ -133,11 +140,20 @@ class WritingChecks(
     fun applies(
         kind: TextKind,
         path: String
-    ): Boolean =
-        kind in kinds &&
-            exclude.none { it.matches(path) } &&
-            fixtures.none { it.matches(path) } &&
-            !layout.manages(path)
+    ): Boolean = kind in kinds && reads(path)
+
+    /**
+     * Whether the writing rules read the file at [path] at all: a file outside `[writing] exclude`, the test data, the
+     * copies of `vendor`, and the generated files that the adapter of its language declares.
+     */
+    fun reads(path: String): Boolean =
+        exclusions.none { it.matches(path) } && fixtures.none { it.matches(path) } && !layout.manages(path) &&
+            !generated(path)
+
+    private fun generated(path: String): Boolean {
+        val language = Languages.of(path) ?: return false
+        return generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
+    }
 
     /** The findings of the deterministic writing rules in [passages], each with the ID of its rule. */
     fun findings(passages: List<Passage>): List<WritingFinding> = writing.findings(passages)
@@ -164,11 +180,8 @@ class WritingChecks(
             }
         }
 
-    companion object {
-        private const val MIN_REASON_WORDS = 2
-        private const val SENTENCE_LENGTH = "sentence-length"
-
-        /** The directories of test data, whose text is data and keeps its wording. */
-        val FIXTURES = listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**")
+    private companion object {
+        const val MIN_REASON_WORDS = 2
+        const val SENTENCE_LENGTH = "sentence-length"
     }
 }

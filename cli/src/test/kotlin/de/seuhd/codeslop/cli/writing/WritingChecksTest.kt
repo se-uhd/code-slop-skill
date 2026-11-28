@@ -281,6 +281,29 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `the checks leave out the generated files of a language adapter, as the report does`() {
+        val repository = GitRepository.init(dir.resolve("generated"))
+        repository.write("src/app.ts", "// The build \u2014 a copy.\nexport const a = 1\n")
+        repository.write("dist/app.js", "// The build \u2014 a copy.\nexports.a = 1\n")
+        val toml = "[comments]\nlanguages = ['typescript']\nrules = []\n[writing]\nkinds = ['comment']\n"
+
+        val check = CommentCheck().check(CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList())))
+        val report =
+            WritingReport(repository.root, config(toml)).findings(
+                setOf(TextKind.COMMENT),
+                emptyList(),
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(rules(check.violations)).contains("src/app.ts:1 W1").noneMatch { it.startsWith("dist/") }
+        assertThat(report.map { "${it.path}:${it.line} ${it.rule}" })
+            .contains("src/app.ts:1 W1")
+            .noneMatch { it.startsWith("dist/") }
+    }
+
+    @Test
     fun `the report leaves out the lines that an exemption comment exempts, as the checks do`() {
         val repository = GitRepository.init(dir.resolve("exempted"))
         repository.write(
