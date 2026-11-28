@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.checks
 
 import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
@@ -18,6 +19,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.vendor.Layout
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
@@ -30,12 +32,12 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
- * `[markdown]`, and checks that the lists of the rule files match their front matter. Without a limits file, a
- * repository that does not name one in its configuration has nothing to check. With `--fix`, it writes these lists
- * first. With files, it reports the violations of these files and of the files with limits that depend on them. MD9
- * refuses the words of `AvoidedWords.forRepository` outside the front matter and the code blocks, and the writing
- * rules of `[writing] kinds` apply too, each outside the lines of `<!-- code-slop: allow <ID> <reason> -->`.
+ * Checks each Markdown file that Git tracks or would track against its entry in the limits file of `[markdown]`, and
+ * that the lists of the rule files match their front matter, which `--fix` writes first. Without a limits file, a
+ * repository that does not name one has nothing to check. With files, it reports their violations and those of the
+ * files whose limits depend on them. MD9 refuses the avoided words outside the front matter and the code blocks, and
+ * the writing rules of `[writing] kinds` apply as well, each outside its exemption comments. Neither applies to the
+ * copies that `vendor` manages, which code-slop checks in its own repository.
  */
 class MarkdownCheck : Check {
     override val name = "check-markdown"
@@ -110,7 +112,10 @@ class MarkdownCheck : Check {
                             .map { it.id }
                             .toSet()
                     )
-                files.mapValues { (_, lines) -> MarkdownExemptions(lines, exemptionComment) }
+                val layout = Layout(request.config.table("vendor"), Resources.bundled(), "")
+                files
+                    .filterKeys { !layout.manages(it) }
+                    .mapValues { (_, lines) -> MarkdownExemptions(lines, exemptionComment) }
             }
         val violations =
             limits.check(files) + vocabulary(files, exemptions, words) + prose(files, exemptions, writing) +

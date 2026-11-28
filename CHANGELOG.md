@@ -113,6 +113,8 @@ in the README. Every release is also a Git tag.
 ### Changed
 
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
+- `check-markdown` leaves the copies that `vendor` manages out of MD9, so a repository with its own avoided words or
+  `[exemptions] after` gets no finding in a copy.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.
 - The generated catalog documents keep each code span on one line, where a check sees it whole.

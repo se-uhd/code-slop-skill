@@ -95,6 +95,29 @@ class MarkdownCheckTest {
     }
 
     @Test
+    fun `a copy that vendor manages keeps its avoided words and its exemption comments`() {
+        val repository =
+            repository(
+                """
+                lineLength: 120
+                files:
+                  - glob: ".claude/code-slop/catalog/**/*.md"
+                    source: "test"
+                  - path: a.md
+                    source: "test"
+                """
+            )
+        val copy = "<!-- code-slop: allow-file MD9 the rules quote the words that they replace -->\n\na gate\n"
+        repository.write(".claude/code-slop/catalog/rules/ai-slop/general.md", copy)
+        repository.write("a.md", copy)
+        val toml = "[markdown]\n\n[exemptions]\nafter = ['ADR-\\d{3} ']\n\n[vocabulary.avoid]\ngate = \"check\"\n"
+
+        val result = check(repository, toml)
+
+        assertThat(result.violations.map { "${it.path}:${it.line}" }).containsExactlyInAnyOrder("a.md:1", "a.md:3")
+    }
+
+    @Test
     fun `without avoided words, an exemption comment of a Markdown file is not checked`() {
         val repository = repository("lineLength: 120\nfiles:\n  - path: a.md\n    source: \"test\"\n")
         repository.write("a.md", "<!-- code-slop: allow MD9 -->\na line\n")
