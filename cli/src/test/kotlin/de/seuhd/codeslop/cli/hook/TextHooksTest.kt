@@ -316,6 +316,17 @@ class TextHooksTest {
         assertThat(stop).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
     }
 
+    @Test
+    fun `lets a brief through with a note when stop-blocks allows no refusal`() {
+        configure("[session]\nbriefs = true\n[hook]\nstop-blocks = 0\n")
+        val brief = Events.parse("claude", "pre-tool-use-agent", repository.root, text = "Fix it $DASH now.", id = "a")
+
+        val hook = dispatcher(session = true).handle(brief)
+
+        assertThat(decision(hook)).isNull()
+        assertThat(context(hook)).contains("(W1)")
+    }
+
     private companion object {
         const val DASH = "—"
     }

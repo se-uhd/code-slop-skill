@@ -17,11 +17,11 @@ class GitTest {
     private val quoted = listOf("src/ÄpfelTest.kt", "src/Quote\"Test.kt", "src/Back\\slashTest.kt", "src/Tab\tTest.kt")
 
     @Test
-    fun `lists the tracked files with the names that Git quotes`() {
+    fun `lists the paths of a command with -z with the names that Git quotes`() {
         quoted.forEach { repository.write(it, "x\n") }
         repository.commit()
 
-        assertThat(Git.trackedFiles(repository.root)).containsExactlyInAnyOrderElementsOf(quoted)
+        assertThat(Git.paths(repository.root, "ls-files", "-z")).containsExactlyInAnyOrderElementsOf(quoted)
     }
 
     @Test
@@ -35,5 +35,21 @@ class GitTest {
 
         assertThat(output).isNull()
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(4))
+    }
+
+    @Test
+    fun `names the ignored paths among many in one call, also those that Git quotes`() {
+        repository.write(".gitignore", "*.log\n")
+        repository.write("tracked.log", "x\n")
+        repository.git("add", "-f", "tracked.log")
+
+        val ignored =
+            Git.ignored(
+                repository.root,
+                listOf("a.txt", "b.log", "\u00c4pfel.log", "tracked.log", "Tab\t.log")
+            )
+
+        assertThat(ignored).containsExactlyInAnyOrder("b.log", "\u00c4pfel.log", "Tab\t.log")
+        assertThat(Git.ignored(repository.root, listOf("a.txt"))).isEmpty()
     }
 }

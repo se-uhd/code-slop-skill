@@ -40,12 +40,12 @@ class Worktrees(
     fun relative(
         root: Path,
         files: List<Path>
-    ): List<String> =
-        files
-            .filter { Files.isRegularFile(it) }
-            .map { root.relativize(it.toRealPath()).toString() }
-            .filter { !Git.ignored(root, it) }
-            .distinct()
+    ): List<String> {
+        val paths =
+            files.filter { Files.isRegularFile(it) }.map { root.relativize(it.toRealPath()).toString() }.distinct()
+        val ignored = Git.ignored(root, paths)
+        return paths.filter { it !in ignored }
+    }
 
     /** [files], also deleted ones, relative to the worktree [root] by the real path of their directory. */
     fun named(

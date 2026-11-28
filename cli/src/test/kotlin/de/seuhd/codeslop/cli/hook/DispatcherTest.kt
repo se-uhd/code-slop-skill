@@ -1,8 +1,11 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.check.Check
+import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.tests.TestScanCheck
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -385,6 +388,63 @@ class DispatcherTest {
         assertThat(
             dispatcher.handle(Events.parse("codex", "post-tool-use-bash", repository.root, command = "git commit"))
         ).isEqualTo(HookOutput(0))
+    }
+
+    @Test
+    fun `keeps a test file that a parallel tool call touched while the Stop hook scanned`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write("src/test/kotlin/CleanTest.kt", clean)
+        dispatcher.handle(Events.edit("claude", repository.root, "src/test/kotlin/CleanTest.kt"))
+        repository.write(sleepyTest, sleepy)
+        val parallel =
+            object : Check by TestScanCheck() {
+                override fun check(request: CheckRequest): CheckResult =
+                    TestScanCheck().check(request).also {
+                        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+                    }
+            }
+
+        val first =
+            Dispatcher(
+                repository.root,
+                tests = parallel
+            ).handle(Events.parse("claude", "stop", repository.root))
+        val second = dispatcher.handle(Events.parse("claude", "stop", repository.root))
+
+        assertThat(first).isEqualTo(HookOutput(0))
+        assertThat(decision(second)).isEqualTo("block")
+    }
+
+    @Test
+    fun `leaves a touched test file that Git ignores out of the end of the turn`() {
+        repository.write(".gitignore", "generated/\n")
+        repository.commit()
+        val ignored = "generated/src/test/kotlin/SleepyTest.kt"
+        listOf(ignored, sleepyTest).forEach {
+            repository.write(it, sleepy)
+            dispatcher.handle(Events.edit("claude", repository.root, it))
+        }
+
+        val output = dispatcher.handle(Events.parse("claude", "stop", repository.root))
+
+        assertThat(output.stdout).contains("$sleepyTest:6: [I5]").doesNotContain("generated/")
+    }
+
+    @Test
+    fun `deletes the state files that the hooks wrote for a session that ended a month ago`() {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        repository.write(sleepyTest, sleepy)
+        dispatcher.handle(Events.edit("claude", repository.root, sleepyTest))
+        dispatcher.handle(Events.parse("claude", "stop", repository.root))
+        val state = Session.stateDir(repository.root.resolve(".git"))
+        val old = Files.list(state).use { files -> files.filter { it.fileName.toString() != "lock" }.toList() }
+        old.forEach { Files.setLastModifiedTime(it, FileTime.from(Instant.now().minus(Duration.ofDays(DAYS)))) }
+
+        dispatcher.handle(Events.parse("claude", "user-prompt-submit", repository.root).copy(sessionId = "other"))
+
+        assertThat(old).hasSizeGreaterThanOrEqualTo(2).allMatch { Files.notExists(it) }
     }
 
     private companion object {

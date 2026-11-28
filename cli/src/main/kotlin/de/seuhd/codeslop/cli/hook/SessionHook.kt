@@ -56,7 +56,7 @@ class SessionHook(
         val kind = if (report != null) SessionText.REPORT else SessionText.BRIEF
         val text = Text(kind.key, report ?: brief ?: return CLEAN)
         val findings = texts.check(root, config, kind, listOf(text))
-        val guard = TextGuard(session, maxBlocks(config), ExemptionExample(config).directive())
+        val guard = TextGuard(session, StopGuard.maxBlocks(config), ExemptionExample(config).directive())
         return HookOutput.beforeTool(guard.decide(kind, listOf(text), findings, canAsk = false, event.toolUseId))
     }
 
@@ -72,7 +72,7 @@ class SessionHook(
         val guard =
             StopGuard(
                 state,
-                maxBlocks(config),
+                StopGuard.maxBlocks(config),
                 exemption,
                 subject = "your report",
                 advice = "Rewrite the report, or justify a case with the HTML comment `<!-- $exemption -->` in it"
@@ -119,8 +119,6 @@ class SessionHook(
         return "code-slop: The previous reply has ${findings.size} findings of the writing rules of this " +
             "repository:\n$counted"
     }
-
-    private fun maxBlocks(config: Config): Int = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
 
     private companion object {
         private val CLEAN = HookOutput(CheckResult.EXIT_CLEAN)

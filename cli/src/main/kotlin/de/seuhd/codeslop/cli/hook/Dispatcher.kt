@@ -54,8 +54,7 @@ class Dispatcher(
         val posts = if (config.bool("hook.posts") == true) posts(event, config) else emptyList()
         if (root == null || session == null || posts.isEmpty()) return HookOutput(CheckResult.EXIT_CLEAN)
         val findings = texts.check(root, config, SessionText.POST, posts)
-        val maxBlocks = config.int("hook.stop-blocks") ?: StopGuard.DEFAULT_MAX_BLOCKS
-        val guard = TextGuard(session, maxBlocks, ExemptionExample(config).directive())
+        val guard = TextGuard(session, StopGuard.maxBlocks(config), ExemptionExample(config).directive())
         return HookOutput.beforeTool(guard.decide(SessionText.POST, posts, findings, event.canAsk, event.toolUseId))
     }
 

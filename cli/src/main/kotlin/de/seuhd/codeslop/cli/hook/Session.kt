@@ -41,7 +41,7 @@ class Session(
         fun start(root: Path): String = baselines[root.toString()]?.commit ?: "HEAD"
     }
 
-    private val file = dir.resolve("session-${name(sessionId)}.json")
+    private val file = dir.resolve("$RECORD_PREFIX${name(sessionId)}.json")
     private val lock = dir.resolve("lock")
 
     /** The record, or an empty one without a file, which a read does not create. */
@@ -116,6 +116,11 @@ class Session(
     }
 
     companion object {
+        /** The start of the name of a record, and of the state of the Stop guard in [StopGuard.stateFile]. */
+        const val RECORD_PREFIX = "session-"
+        const val STOP_PREFIX = "stop-"
+        private val PREFIXES = listOf(RECORD_PREFIX, STOP_PREFIX)
+
         /** The directory of the records and of the state of the Stop guard, shared by the worktrees of a repository. */
         fun stateDir(commonDir: Path): Path = commonDir.resolve("code-slop")
 
@@ -128,12 +133,8 @@ class Session(
             val oldest = Instant.now().minus(age)
             Files.list(dir).use { files ->
                 files
+                    .filter { file -> PREFIXES.any { file.fileName.toString().startsWith(it) } }
                     .filter {
-                        it.fileName.toString().let { name ->
-                            name.startsWith("session-") ||
-                                name.startsWith("stop-")
-                        }
-                    }.filter {
                         runCatching { Files.getLastModifiedTime(it).toInstant() < oldest }
                             .getOrDefault(false)
                     }.forEach { runCatching { Files.deleteIfExists(it) } }
