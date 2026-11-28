@@ -242,8 +242,10 @@ times, because the jar has no dependency besides the Kotlin standard library. Ea
 
 `[vocabulary.avoid]` is one list of the words and phrases that the prose of a repository avoids, each with the text
 to use instead, and `check/AvoidedWords.kt` is the one matcher of it. A word or a phrase matches as a whole word in any
-case, and the words of a phrase match across any space. `find` returns the uses of a line in their order and leaves
-out a word inside a longer phrase that the line also uses. Code spans, link targets, and URLs are not prose.
+case, the words of a phrase match across any space or hyphen, and a character of zero width hides no word. `find`
+returns the uses of a line in their order and leaves out a word inside a longer phrase that the line also uses, and
+`findAt` gives their places, so that the writing rules match a phrase across the lines of a paragraph. Code spans,
+link targets, and URLs are not prose.
 
 - `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9),
   fenced or indented, also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments

@@ -88,6 +88,7 @@ object Prose {
     private val LINK = Regex("""\[([^]]*)]\([^)]*\)""")
     private val REFERENCE = Regex("""\{@\w+ [^}]*}|\[[\w.#]+]""")
     private val URL = Regex("""\bhttps?://\S+?(?=[.,;:!?)\]'"]*(?:\s|$))""")
+    private val INVISIBLE = Regex("[\u200B-\u200D\u2060\uFEFF]")
     private val VALUE = Regex("""\$\{[^}]*}|\$\w+|%[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z]|\{\d*}""")
 
     /**
@@ -101,6 +102,7 @@ object Prose {
     ): String {
         val text =
             line
+                .replace(INVISIBLE, "")
                 .replace(CODE, PLACEHOLDER)
                 .replace(LINK, "$1")
                 .replace(URL, PLACEHOLDER)

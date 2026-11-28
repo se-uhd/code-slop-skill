@@ -466,4 +466,32 @@ class WritingEdgesTest {
         assertThat(found("W1", listOf(message))).containsExactly(1, 1, 1, 1)
         assertThat(found("W2", listOf(message))).containsExactly(2, 2)
     }
+
+    @Test
+    fun `a phrase matches across a line break and a hyphen, and a character of zero width hides no word`() {
+        val wrapped =
+            doc(
+                "The tool serves\nas the entry point, and the logic lives\nin the core.\n\nIt is worth\n" +
+                    "noting that it is under\nthe hood a parser.\n\nIt lives\n\nin a paragraph of its own.\n"
+            )
+        val comment =
+            Passage(
+                TextKind.COMMENT,
+                "a.kt",
+                3,
+                listOf(
+                    "Use the escape-hatch here.",
+                    "It works under-the-hood.",
+                    "This load bearing check.",
+                    "It qui\u200Betly drops it."
+                )
+            )
+        val vocabulary = WritingContext(AvoidedWords(mapOf("escape hatch" to "exemption")))
+
+        assertThat(found("W17", wrapped) + found("W12", wrapped) + found("W19", wrapped) + found("W22", wrapped))
+            .containsExactly(1, 2, 5, 6)
+        assertThat(found("W22", listOf(comment)) + found("W7", listOf(comment))).containsExactly(3, 4, 5, 6)
+        assertThat(found("W4", listOf(comment.copy(kind = TextKind.MESSAGE)), vocabulary)).containsExactly(3)
+        assertThat(AvoidedWords(mapOf("quietly" to "the fact")).find("It qui\u200Betly drops")).hasSize(1)
+    }
 }

@@ -125,6 +125,7 @@ in the README. Every release is also a Git tag.
   same text and fails as the rule does, so the texts of a session keep the refusal of the rule.
 - W1 finds every arrow but the symbols of keys, and W2 the hourglass, the star, and the other emoji of the technical and
   arrow blocks.
+- The word rules match a phrase across a line break and a hyphen and despite a character of zero width.
 - The writing rules read the text of an HTML line, of a GitHub alert, and of the columns after the first of a table of
   avoided words, and they skip the indented code blocks of Markdown and an HTML comment over several lines.
 - An exemption comment in a code block of a Markdown file exempts nothing.

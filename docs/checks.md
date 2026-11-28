@@ -105,8 +105,9 @@ loads the jar with `detektPlugins` and configures the rule set `code-slop-commen
 `"escape hatch" = "exemption"` (rules MD9 and CM13). `check-markdown` refuses such a word in a line of a Markdown file
 outside the front matter and the code blocks, `check-comments` in a comment outside a directive, and `catalog --check`
 in a catalog or a profile of this repository. A word or a phrase matches as a whole word in any case, so a plural needs
-an entry of its own, and the words of a phrase match across any space on one line. Code spans, code blocks, link targets, and
-URLs are not prose, so a quoted name stays in a code span. The message names the text to use instead.
+an entry of its own, and the words of a phrase match across any space or hyphen on one line, in the writing rules also
+across the lines of a paragraph. Code spans, code blocks, link targets, and URLs are not prose, so a quoted name stays
+in a code span. The message names the text to use instead.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
