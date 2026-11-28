@@ -184,6 +184,7 @@ class ApiPostsTest {
             bodies("curl $url -F 'body=<body.md' -F 'title=@body.md'")
         ).containsExactly("From the file.", "From the file.")
         assertThat(bodies("curl $url --form-string 'body=@body.md'")).containsExactly("@body.md")
+        assertThat(bodies("curl $url --form-string 'body=Tom & Jerry+1'")).containsExactly("Tom & Jerry+1")
         assertThat(bodies("curl $url -d 'title=T&body=Two%20words+here'")).containsExactly("T", "Two words here")
     }
 
@@ -228,6 +229,8 @@ class ApiPostsTest {
         strings = [
             "curl -s https://api.github.com/repos/o/r/issues",
             "curl -G https://gitlab.com/api/v4/projects/1/issues -d state=opened",
+            "curl -G https://api.github.com/repos/o/r/issues/1/comments -d body=B",
+            "curl --get https://api.github.com/repos/o/r/issues/1/comments -d body=B",
             "curl -X GET https://api.github.com/repos/o/r/issues -d x=y",
             "curl -X POST https://example.com/issues -d '{\"body\": \"B\"}'",
             "curl -X POST https://api.github.com/user -d '{\"body\": \"B\"}'",

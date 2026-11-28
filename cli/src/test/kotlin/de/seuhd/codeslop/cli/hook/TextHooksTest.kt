@@ -232,11 +232,48 @@ class TextHooksTest {
         val malformed = listOf(wrongTypes, text.dropLast(2), "\"$name\"")
 
         val hooks =
-            malformed.map { json ->
-                HookEvent.parse(json, repository.root)?.let { dispatcher(session = true).handle(it) }
+            malformed.mapNotNull { json -> HookEvent.parse(json, repository.root) }.map {
+                dispatcher(session = true).handle(it)
             }
 
-        assertThat(hooks).allMatch { it == null || it == HookOutput(CheckResult.EXIT_CLEAN) }
+        assertThat(hooks).allMatch { it == HookOutput(CheckResult.EXIT_CLEAN) }
+    }
+
+    @Test
+    fun `checks a brief with the rules of briefs and a report with those of reports`() {
+        configure("[session]\nbriefs = true\nreports = true\n")
+        val reportsOnly =
+            TextRules { root, config, kind, texts ->
+                if (kind == SessionText.REPORT) rules.check(root, config, kind, texts) else TextFindings()
+            }
+        val session = Dispatcher(repository.root, texts = reportsOnly, session = true)
+        val handle = { name: String, id: String ->
+            session.handle(Events.parse("claude", name, repository.root, text = "Done $DASH all.", id = id))
+        }
+
+        val brief = handle("pre-tool-use-agent", "a")
+        val report = handle("pre-tool-use-subagent-handback", "b")
+
+        assertThat(listOf(brief, report).map { "\"deny\"" in it.stdout }).containsExactly(false, true)
+    }
+
+    @Test
+    fun `counts the blocks of each Codex subagent on its own`() {
+        configure("[session]\nreports = true\n")
+        val stop = { agent: String, text: String, active: Boolean ->
+            val json =
+                Events
+                    .text("codex", "subagent-stop", repository.root, text = text, active = active)
+                    .replace(RECORDED_CODEX_AGENT, agent)
+            dispatcher(session = true).handle(HookEvent.parse(json, repository.root)!!)
+        }
+
+        val first = stop("agent-a", "Done $DASH all.", false)
+        val other = stop("agent-b", "Done.\nNow $DASH all.", false)
+        val again = stop("agent-a", "Done $DASH all.", true)
+
+        assertThat(listOf(first, other).map { output(it)["decision"] }).containsOnly("block")
+        assertThat(output(again).keys).containsExactly("systemMessage")
     }
 
     private fun brief(id: String): HookOutput =
@@ -511,5 +548,6 @@ class TextHooksTest {
 
     private companion object {
         const val DASH = "—"
+        const val RECORDED_CODEX_AGENT = "01a21ec6-61ff-70f3-ba5f-bc54daf7e7e1"
     }
 }

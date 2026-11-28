@@ -31,7 +31,7 @@ class PostTextsTest {
     private fun found(command: String): Found = Posts.ofCommand(command, work)
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("files", "expansions")
+    @MethodSource("files", "redirections", "expansions")
     fun `checks the text that the shell gives the post`(
         form: String,
         command: String,
@@ -52,9 +52,19 @@ class PostTextsTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["-a", "--append"])
+    fun `cannot read a file that tee appends to`(option: String) {
+        val found = found("printf '%s' 'More.' | tee $option a.md; gh pr comment 1 -F a.md")
+
+        assertThat(found.texts).isEmpty()
+        assertThat(found.unreadable).singleElement().asString().contains("a.md")
+    }
+
+    @ParameterizedTest
     @ValueSource(
         strings = [
             "gh pr comment 1 --body 'unterminated",
+            "gh pr comment 1 --body-file - <",
             "gh pr comment 1 --body \"unterminated \$(cat body.md",
             "gh pr comment 1 --body-file <(cat body.md",
             "gh pr comment 1 --body-file - <<EOF\nno end",
@@ -132,6 +142,43 @@ class PostTextsTest {
                     "echo -n 'A' | tee a.md; echo -e 'B' > b.md; gh pr comment 1 -F a.md; gh pr comment 2 -F b.md",
                     "A",
                     "B\n"
+                )
+            )
+
+        @JvmStatic
+        fun redirections(): List<Arguments> =
+            listOf(
+                case("a file with a number as its name", "printf '%s' 'Two.' > 2; gh pr comment 1 -F 2", "Two."),
+                case(
+                    "the output and the errors in one file",
+                    "printf '%s' 'Both.' >& a.md; gh pr comment 1 -F a.md",
+                    "Both."
+                ),
+                case(
+                    "tee after an assignment",
+                    "printf '%s' 'Tee.' | LC_ALL=C tee a.md; gh pr comment 1 -F a.md",
+                    "Tee."
+                ),
+                case("a path through the directory .", "printf '%s' 'Dot.' > ./a.md; gh pr comment 1 -F a.md", "Dot."),
+                case(
+                    "printf after an assignment",
+                    "LC_ALL=C printf '%s' 'Env.' > a.md; gh pr comment 1 -F a.md",
+                    "Env."
+                ),
+                case(
+                    "tee that passes its input on",
+                    "printf '%s' 'On.' | tee a.md | cat > b.md; gh pr comment 1 -F b.md",
+                    "On."
+                ),
+                case(
+                    "a heredoc that keeps its tabs",
+                    "cat <<EOF > a.md\n\tTab.\nEOF\ngh pr comment 1 -F a.md",
+                    "\tTab.\n"
+                ),
+                case(
+                    "the names of two process substitutions",
+                    "gh pr comment 1 --body \"\$(echo <(true) <(true))\"",
+                    "/dev/fd/63 /dev/fd/62"
                 )
             )
 

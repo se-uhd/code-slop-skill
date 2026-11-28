@@ -131,6 +131,18 @@ class RegistrationsTest {
         assertThat(snippet["hooks"] as List<*>).singleElement().asString().contains("code-slop-hook.sh")
     }
 
+    @Test
+    fun `gives the group of the template before a tool call, with the matcher of the tool, as the snippet to add`() {
+        write(".codex/hooks.json", plugin.read("hooks/codex-hooks.json"))
+        val config = "[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__post_message\" }]\n"
+        val template = (Json.parse(plugin.read("hooks/codex-hooks.json")) as Map<*, *>)["hooks"] as Map<*, *>
+        val group = (template["PreToolUse"] as List<*>).first() as Map<*, *>
+
+        val snippet = Json.parse(violations(listOf("codex"), config).single().message.substringAfter(": "))
+
+        assertThat(snippet).isEqualTo(group + ("matcher" to "mcp__chat__post_message"))
+    }
+
     @ParameterizedTest
     @CsvSource(
         "mcp__chat__post_message, mcp__chat__post_message, true",
