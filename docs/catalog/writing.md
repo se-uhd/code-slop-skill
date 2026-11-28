@@ -45,6 +45,7 @@ files instead.
 | W44 | A commit message does not claim a quality that the change does not show | heuristic |  |
 | W45 | The text does not set a hyphen as a dash | heuristic |  |
 | W46 | A doc comment does not announce its declaration | heuristic |  |
+| W47 | The text uses `only has to` instead of the modal `need only` | heuristic |  |
 
 ## Rules
 
@@ -690,3 +691,20 @@ Exemption: None.
 References:
 
 - tropes.fyi, Preamble
+
+### W47: The text uses `only has to` instead of the modal `need only`
+
+The text uses `only has to` where `need only` is the modal before a verb, as in `A profile need only name its markers`.
+The main verb `need` with an object, as in `the tests need only a database`, keeps its form.
+
+Why: The bare modal `need` is more formal than `have to`, and ai-slop lists the plain form in G.phrases-to-avoid. A list
+of words cannot tell the modal from the main verb, which the consumers use with an object, so a review judges each
+candidate.
+
+Fix: Write `only has to` before the verb, or `only have to` after a plural subject.
+
+Exemption: The main verb `need` with an object stays, and a code span and a quotation keep their words.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.phrases-to-avoid)

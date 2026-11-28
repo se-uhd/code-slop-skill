@@ -318,7 +318,7 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   `raw.githubusercontent.com` through an Ivy repository, and dependency verification checks their checksums.
   `writingRulesCheck`, which `gradle check` runs, renders the copy again and fails when the files differ. The copy has
   no other license than the repository, because the author of ai-slop licenses its rules to code-slop under MIT.
-- `plugins/code-slop/rules/writing.toml` holds the rules W1 to W46 of code-slop in its own words. Each names its
+- `plugins/code-slop/rules/writing.toml` holds the rules W1 to W47 of code-slop in its own words. Each names its
   `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
   such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
   `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and

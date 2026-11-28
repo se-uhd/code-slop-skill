@@ -7,7 +7,7 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
-- The writing rules W1 to W46 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
+- The writing rules W1 to W47 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
   of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
 - `check-messages` checks the messages of the code, and the checks of comments, Markdown files, and commit messages
   apply the writing rules of their kind.
@@ -116,6 +116,8 @@ in the README. Every release is also a Git tag.
   is a paragraph of its own, and a `\n` of a message breaks its line.
 - A sentence ends after a URL, after a quotation that ends with its mark, and after `etc.` before a capital, and the
   mark of inches in `12"` opens no quotation.
+- W23 keeps `need not`, and the heuristic rule W47 gives `need only` as a candidate, because the main verb `need`
+  takes an object, as in `need only Docker`.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

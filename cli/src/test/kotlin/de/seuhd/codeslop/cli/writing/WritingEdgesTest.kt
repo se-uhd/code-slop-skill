@@ -357,4 +357,22 @@ class WritingEdgesTest {
         assertThat(report.texts(TextKind.COMMIT, listOf("msg.txt"), candidates = true).map { it.rule to it.line })
             .containsExactly("W6" to 3)
     }
+
+    @Test
+    fun `need only is a candidate of W47, because the main verb need takes an object, and need not fails W23`() {
+        val passages =
+            listOf(
+                Passage(TextKind.COMMENT, "a.kt", 1, listOf("The events need only the Kotlin module")),
+                Passage(TextKind.COMMENT, "a.kt", 2, listOf("The caller need not close it"))
+            )
+        val writing = Writing(listOf(rules.getValue("W23"), rules.getValue("W47")))
+
+        assertThat(writing.findings(passages).map { it.rule to it.line }).containsExactly("W23" to 2)
+        assertThat(
+            writing.findings(passages, Detection.entries.toSet()).filter { it.candidate }.map {
+                it.rule to
+                    it.line
+            }
+        ).containsExactly("W47" to 1)
+    }
 }

@@ -609,11 +609,11 @@ their replacements in G.phrases-to-avoid.\
 fix = "Write the replacement that the message names."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)"]
-words = { "worked example" = "example", "worked examples" = "examples", "earn its keep" = "what the element contributes", "earns its keep" = "what the element contributes", "earn its place" = "what the element contributes", "earns its place" = "what the element contributes", "pull its weight" = "what the element contributes", "pulls its weight" = "what the element contributes", "headline numbers" = "the figures", "headline figures" = "the figures", "need not" = "does not have to", "need only" = "only has to" }
+words = { "worked example" = "example", "worked examples" = "examples", "earn its keep" = "what the element contributes", "earns its keep" = "what the element contributes", "earn its place" = "what the element contributes", "earns its place" = "what the element contributes", "pull its weight" = "what the element contributes", "pulls its weight" = "what the element contributes", "headline numbers" = "the figures", "headline figures" = "the figures", "need not" = "does not have to" }
 examples = [
   { kind = "comment", bad = "The caller need not close the stream", good = "The caller does not have to close the stream" },
   { kind = "commit", bad = "docs: add a worked example\n\n- Add a worked example of a profile", good = "docs: add an example\n\n- Add an example of a profile" },
-  { kind = "doc", bad = "A profile need only name its markers.", good = "A profile only has to name its markers." },
+  { kind = "doc", bad = "A profile need not name its markers.", good = "A profile does not have to name its markers." },
   { kind = "message", bad = "The file need not exist", good = "The file does not have to exist" },
 ]
 
@@ -990,4 +990,30 @@ scope = "sentence-start"
 patterns = ['(?i)^This (?:function|method|class|module|file|object|interface|type|struct|helper) (?:is responsible for|is used to|will|serves to|handles)\b']
 examples = [
   { kind = "comment", bad = "This function is responsible for reading the configuration", good = "Reads the configuration" },
+]
+
+[[rule]]
+id = "W47"
+title = "The text uses `only has to` instead of the modal `need only`"
+detection = "heuristic"
+detector = "words"
+kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
+principle = """
+The text uses `only has to` where `need only` is the modal before a verb, as in `A profile need only name its \
+markers`. The main verb `need` with an object, as in `the tests need only a database`, keeps its form.\
+"""
+rationale = """
+The bare modal `need` is more formal than `have to`, and ai-slop lists the plain form in G.phrases-to-avoid. A list \
+of words cannot tell the modal from the main verb, which the consumers use with an object, so a review judges each \
+candidate.\
+"""
+fix = "Write `only has to` before the verb, or `only have to` after a plural subject."
+exemption = "The main verb `need` with an object stays, and a code span and a quotation keep their words."
+references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)"]
+words = { "need only" = "only has to" }
+examples = [
+  { kind = "comment", bad = "The caller need only close the stream", good = "The caller only has to close the stream" },
+  { kind = "commit", bad = "docs: name the markers\n\n- Say that a profile need only name its markers", good = "docs: name the markers\n\n- Say that a profile only has to name its markers" },
+  { kind = "doc", bad = "A profile need only name its markers.", good = "A profile only has to name its markers." },
+  { kind = "message", bad = "The file need only exist", good = "The file only has to exist" },
 ]
