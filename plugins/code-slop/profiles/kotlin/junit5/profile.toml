@@ -112,3 +112,7 @@ reason = "JUnit gives a test no access to the console output."
 [[not-applicable]]
 id = "N4"
 reason = "A JUnit assertion checks when it is called, so it has no builder that needs a final call."
+
+[diff]
+assertions = ['\bassert\w*\s*(?:<[^>\n]*>)?\s*[({]', '\bfail\s*\(']
+skips = ['@(?:Disabled|Enabled)\w*', '@Ignore\b', '\bassume\w*\s*\(']

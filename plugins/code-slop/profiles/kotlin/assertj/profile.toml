@@ -60,3 +60,7 @@ reason = "An assumption of AssertJ skips a test under a condition, and only a re
 [[not-applicable]]
 id = "F6"
 reason = "AssertJ runs no tests, so it retries none."
+
+[diff]
+assertions = ['\bassertThat\w*\s*(?:<[^>\n]*>)?\s*\(', '\bassertSoftly\s*[({]']
+skips = ['\bassumeThat\w*\s*\(']

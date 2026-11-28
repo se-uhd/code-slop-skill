@@ -13,7 +13,7 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which A2 compares in a change. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
@@ -50,10 +50,11 @@ files that the class serves, but not for a detector of a heuristic rule.
   reference in the form of an ID names an entry of `rules/references.toml` or of its profile;
 - every rule has the detection class `deterministic`, `heuristic`, or `judgment`, and a judgment rule has no detector;
 - every deterministic rule of the test catalog has, in each profile of the tests, a detector or an entry in
-  `[[not-applicable]]` with a reason. A detector of `*`, and a detector or an entry of a profile without markers,
-  which applies to every test file of its language, count for each profile of the language. A profile without markers
-  also counts as covered when each other profile of its language covers the rule with a detector or an entry of its
-  own;
+  `[[not-applicable]]` with a reason. For a rule that the comparison of a change checks, `checked-by = ["diff"]` as in
+  A2, a `[diff]` with assertions or skips counts as well. A detector of `*`, and a detector or an entry of a profile
+  without markers, which applies to every test file of its language, count for each profile of the language. A profile
+  without markers also counts as covered when each other profile of its language covers the rule with a detector or an
+  entry of its own;
 - every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
   it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
   tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
@@ -439,7 +440,9 @@ definitions.
   findings that remain, and exits with 0 in both cases.
 - A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
   files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
-  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them.
+  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. An assertion or a skip
+  is a match of a pattern in `[diff]` of a profile that applies to the old or the new version of the file, and a build
+  file is a file that `[diff]` of a profile names.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
   new entry, and another path are A2 errors. A deleted baseline passes, because the scan then reports every error. After

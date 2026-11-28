@@ -188,6 +188,8 @@ in the README. Every release is also a Git tag.
 - `code-slop writing` applies the exemption comments, the hooks block by the rule ID of a finding, and a misplaced
   exemption comment shows the form of the repository.
 - `scripts/update-consumer.py` and the pin of the design read the keys of `http:code-slop-cli` in any order.
+- A2 counts the assertions and skips that `[diff]` of a profile names, such as `test.fixme` of Playwright, and
+  compares the build files of `[diff]`. `catalog --check` needs `[diff]` or a reason in each profile of the tests.
 - `check-commit` accepts one sentence of at most 25 words on 2 lines before the bullets of a body (CO10), and
   `[commit] max-summary-words` and `max-summary-lines` set the limits. The bullets stay required.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.

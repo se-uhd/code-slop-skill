@@ -113,3 +113,8 @@ test('adds the prices', () => {
   expect(total([100, 200])).toBe(300)
 })
 '''
+
+[diff]
+assertions = ['\bexpect\w*\s*[(.]', '\bassert\w*\s*[(.]']
+skips = ['\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(', '\b(?:ctx|context)\.skip\s*\(']
+build-files = ["vitest.config.*", "vite.config.*"]

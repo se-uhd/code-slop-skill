@@ -1,6 +1,9 @@
 package de.seuhd.codeslop.cli.catalog
 
-/** Renders `docs/catalog/profiles.md`: each profile with its markers, its native tools, and its examples. */
+/**
+ * Renders `docs/catalog/profiles.md`: each profile with its markers, its native tools, the syntax that A2 compares in
+ * a change, and its examples.
+ */
 class ProfileDocs(
     private val profiles: List<Profile>
 ) {
@@ -34,6 +37,10 @@ class ProfileDocs(
                 appendLine()
                 native.strings("rules").orEmpty().forEach { appendLine(wrap("- $it", indent = "  ")) }
             }
+            diff(profile.diff)?.let {
+                appendLine()
+                appendLine(wrap(it))
+            }
             profile.config.tables("rule").forEach { entry ->
                 appendLine()
                 appendLine("### ${entry.string("id")}")
@@ -53,6 +60,37 @@ class ProfileDocs(
                 }
             }
         }
+
+    private fun diff(diff: Profile.Diff): String? {
+        val counted =
+            listOfNotNull(
+                matching("the assertions", diff.assertions.map { it.pattern }),
+                matching("the skips", diff.skips.map { it.pattern })
+            )
+        val parts =
+            listOfNotNull(
+                counted.takeIf { it.isNotEmpty() }?.let { "counts ${it.joinToString(" and ")}" },
+                diff.buildFiles.takeIf { it.isNotEmpty() }?.let { "compares the thresholds in ${series(it, "and")}" }
+            )
+        return if (parts.isEmpty()) null else "In a change, A2 ${parts.joinToString(", and it ")}."
+    }
+
+    private fun matching(
+        label: String,
+        patterns: List<String>
+    ): String? = if (patterns.isEmpty()) null else "$label that match ${series(patterns, "or")}"
+
+    private fun series(
+        values: List<String>,
+        conjunction: String
+    ): String {
+        val spans = values.map { "`$it`" }
+        return when (spans.size) {
+            1 -> spans.single()
+            2 -> spans.joinToString(" $conjunction ")
+            else -> spans.dropLast(1).joinToString(", ") + ", $conjunction " + spans.last()
+        }
+    }
 
     private fun applies(profile: Profile): String =
         if (profile.kind != Profile.TESTS) {

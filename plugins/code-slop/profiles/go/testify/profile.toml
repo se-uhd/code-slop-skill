@@ -39,3 +39,6 @@ require.True(t, true)
 good = '''
 assert.Equal(t, 300, cart.Total())
 '''
+
+[diff]
+assertions = ['\b(?:assert|require)\.\w+\s*\(', '\.(?:Assert|Require)\(\)\.\w+\s*\(', '\.Assert\w+\s*\(']

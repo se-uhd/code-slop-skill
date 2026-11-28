@@ -103,3 +103,7 @@ reason = "The configuration of the runner decides which files are tests, which t
 [[not-applicable]]
 id = "N8"
 reason = "An empty catch around an assertion is rare, and the review judges it."
+
+[diff]
+assertions = ['\bassert(?:\.\w+)*\s*\(']
+build-files = ["package.json", ".nycrc*", "stryker.config.*", "codecov.yml", "codecov.yaml"]

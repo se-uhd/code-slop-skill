@@ -20,7 +20,9 @@ data class Profile(
     val entries: List<String>,
     /** The IDs of the rules that do not apply, with a reason. Those of an [everyFile] profile hold for its language. */
     val notApplicable: List<String>,
-    val config: Config
+    val config: Config,
+    /** What A2 counts in a change of a test file of the profile, from the table `[diff]`. */
+    val diff: Diff = Diff.of(config.table(DIFF))
 ) {
     /** Whether the profile applies to every test file of its language, because it has no markers. */
     val everyFile: Boolean get() = markers.isEmpty() && buildMarkers.isEmpty()
@@ -35,6 +37,30 @@ data class Profile(
         val file: String,
         val contains: Regex
     )
+
+    /**
+     * The syntax of a framework that A2 counts in a change. Each match of [assertions] in the code of a test file is an
+     * assertion, and each match of [skips] is a skip, with `^` and `$` at the lines. [buildFiles] are the globs of the
+     * build files of its tools whose thresholds a change must not lower.
+     */
+    data class Diff(
+        val assertions: List<Regex>,
+        val skips: List<Regex>,
+        val buildFiles: List<String>
+    ) {
+        /** Whether the profile names what a test file loses in a change, so that it covers a rule checked by `diff`. */
+        val declared: Boolean get() = assertions.isNotEmpty() || skips.isNotEmpty()
+
+        companion object {
+            /** The syntax of the table [config], the `[diff]` of a profile. */
+            fun of(config: Config): Diff =
+                Diff(
+                    config.strings("assertions").orEmpty().map { Regex(it, RegexOption.MULTILINE) },
+                    config.strings("skips").orEmpty().map { Regex(it, RegexOption.MULTILINE) },
+                    config.strings("build-files").orEmpty()
+                )
+        }
+    }
 
     companion object {
         fun load(resources: Resources): List<Profile> =
@@ -60,5 +86,7 @@ data class Profile(
 
         /** The kind of the profiles of the test catalog. */
         const val TESTS = "tests"
+
+        private const val DIFF = "diff"
     }
 }

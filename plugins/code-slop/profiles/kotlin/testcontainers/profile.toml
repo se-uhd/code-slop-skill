@@ -40,3 +40,6 @@ reason = "Testcontainers does not expect failures."
 [[not-applicable]]
 id = "F6"
 reason = "Testcontainers retries the start of a container, never a failed test."
+
+[diff]
+skips = ['\bdisabledWithoutDocker\s*=\s*true\b']

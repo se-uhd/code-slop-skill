@@ -101,6 +101,19 @@ class CatalogCheckTest {
     }
 
     @Test
+    fun `counts a profile as covering a rule that a change is compared by only with its assertions or skips`() {
+        write("rules/tests.toml", rule("A2", extra = "checked-by = [\"diff\"]\n"))
+        write("profiles/shell/bats/profile.toml", "[diff]\nskips = ['^\\s*skip\\b']\n")
+        write("profiles/typescript/jest/profile.toml", "markers = ['jest']\n[diff]\nbuild-files = ['jest.config.*']\n")
+        write("profiles/typescript/playwright/profile.toml", "markers = ['@playwright/test']\n")
+
+        val gaps = violations().filter { "A2" in it }
+
+        assertThat(gaps.map { it.substringBefore(':') })
+            .containsExactly("profiles/typescript/jest/profile.toml", "profiles/typescript/playwright/profile.toml")
+    }
+
+    @Test
     fun `refuses a detection class that it does not know and a judgment rule with a detector`() {
         write("rules/tests.toml", rule("N1", "determinstic") + "[[rule]]\nid = \"N2\"\n" + rule("T1", "judgment"))
         write("profiles/kotlin/jvm/profile.toml", entry("T1"))

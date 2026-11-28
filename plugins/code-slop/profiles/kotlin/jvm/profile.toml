@@ -155,3 +155,7 @@ reason = "The assertions of the profiles are synchronous, and coroutine tests ru
 [[not-applicable]]
 id = "N6"
 reason = "JUnit has no mark that runs one test alone."
+
+[diff]
+assertions = ['\bassert\s*\(']
+build-files = ["gradle.properties", "*.gradle", "*.gradle.kts", "pom.xml", "codecov.yml", "codecov.yaml"]

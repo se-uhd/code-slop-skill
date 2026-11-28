@@ -44,3 +44,6 @@ reason = "MockK does not expect failures. The assertions of the runner and of As
 [[not-applicable]]
 id = "F6"
 reason = "MockK runs no tests, so it retries none."
+
+[diff]
+assertions = ['\b(?:co)?[vV]erify\w*\s*[({]', '\bconfirmVerified\s*\(']
