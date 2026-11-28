@@ -18,7 +18,8 @@ class GlossaryEdgesTest {
         val glossary =
             Glossary(
                 "G.md",
-                "<!-- a comment -->\n# Glossary\n\nThe scope.\n\n## Words\n\n| Term | Definition |\n| a | b |\n\n" +
+                "<!-- a comment -->\n# Glossary\n\nThe scope.\n\n## Words\n\n" +
+                    "| Term | Definition |\n| a | b |\n| c | d |\n\n" +
                     "| Avoid | Scope | Use instead |\n|---|---|---|\n| old,, x | For a part. | new |\n"
             )
 
@@ -27,6 +28,46 @@ class GlossaryEdgesTest {
         assertThat(glossary.avoided.single().let { Triple(it.words, it.instead, it.scope) })
             .isEqualTo(Triple(listOf("old", "x"), "new", "For a part."))
         assertThat(Glossary.names("a / (b, ) / c")).isEqualTo("a" to listOf("c", "b"))
+    }
+
+    @Test
+    fun `a use of an avoided word names the row of the glossary, and an identifier keeps its path and line`() {
+        val glossary =
+            Glossary(
+                "G.md",
+                "# G\n\n## Avoid\n\n| Avoid | Use instead | Scope |\n|---|---|---|\n| widget | part | Everywhere |\n" +
+                    "| gadget | tool | For the screen |\n"
+            )
+        val terms = Terms(Config.EMPTY)
+        terms.add("a.md", "The widget and the gadget.\n")
+        terms.add("B.kt", "\nval cacheKey = 1\n")
+
+        val result = GlossaryCheck(glossary, terms).check()
+
+        assertThat(result.violations.map { "${it.path}:${it.line} ${it.message}" })
+            .containsExactly("a.md:1 uses \"widget\", which G.md:7 avoids. Use instead: part.")
+        assertThat(result.notes).anyMatch { it.startsWith("a.md:1: candidate: uses \"gadget\", which G.md:8 avoids") }
+        assertThat(terms.identifiers.map { Triple(it.path, it.line, it.words) })
+            .contains(Triple("B.kt", 2, listOf("cache", "key")))
+    }
+
+    @Test
+    fun `a phrase with the head noun of a term needs the minimum of uses, and a stopword is no such phrase`() {
+        val glossary =
+            Glossary(
+                "G.md",
+                "# G\n\n## Terms\n\n| Term | Definition | Code | Source |\n|---|---|---|---|\n" +
+                    "| code review | review of a change by a person other than its author | | |\n"
+            )
+        val terms = Terms(Config.EMPTY)
+        terms.add("a.md", "A peer review is long, and the review ends.\nA peer review starts the review.\n")
+
+        val notes = GlossaryCheck(glossary, terms, minUses = 2).check().notes
+
+        assertThat(notes).contains(
+            "a.md:1: candidate: \"peer review\" (2 uses) shares the head noun of the term \"code review\" of G.md:7"
+        )
+        assertThat(notes).noneMatch { "\"the review\"" in it }
     }
 
     @Test

@@ -101,8 +101,76 @@ class WritingEdgesTest {
                 Languages.byId("shell")!!,
                 "run echo \"Not a message here\"\nx; echo \"A message here\"\n"
             )
+        val later = SourceFile("b.sh", Languages.byId("shell")!!, "set -e\necho \"A message here\"\n")
 
         assertThat(Sources.messages(file).map { it.line to it.lines.single() }).containsExactly(2 to "A message here")
+        assertThat(Sources.messages(later).map { it.line }).containsExactly(2)
+    }
+
+    @Test
+    fun `a list ends at other text, the proper nouns of the context count, and findings sort by rule number`() {
+        val sentence = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("We utilize the cache for all of them.")))
+        val both = Writing(listOf(rules.getValue("W18"), rules.getValue("W3")), WritingContext(maxSentenceWords = 3))
+
+        assertThat(found("W41", doc("**a** text\n\n- **b**: x\n- c"))).isEmpty()
+        assertThat(found("W41", doc("- **a**: x\n- **b**: y\n- **c**: z\n\nText."))).containsExactly(1)
+        val gradle = WritingContext(properNouns = setOf("Gradle"))
+        assertThat(found("W11", doc("## Using Gradle Locally"), gradle)).isEmpty()
+        assertThat(both.findings(sentence).map { it.rule }).containsExactly("W3", "W18")
+    }
+
+    @Test
+    fun `a failed fetch names its reason, and a body without a catalog names none`() {
+        fun message(response: Tropes.Response) =
+            Tropes { response }
+                .fetch()
+                .exceptionOrNull()
+                ?.message
+                .orEmpty()
+        val large = Tropes.Response.Body(ByteArray(Tropes.MAX_BYTES + 1) { 'a'.code.toByte() })
+
+        assertThat(message(Tropes.Response.Failure("HTTP 503")))
+            .startsWith("fetching ${Tropes.URL} failed: HTTP 503. catalog download failed from ${Tropes.URL}")
+        assertThat(message(large)).contains("failed: response exceeds ${Tropes.MAX_BYTES} bytes.")
+        assertThat(message(Tropes.Response.Body(" ".toByteArray()))).contains("failed: empty response.")
+        assertThat(Tropes.unquote("a%4")).isEqualTo("a%4")
+    }
+
+    @Test
+    fun `the line after a colon starts a sentence, and a repeated sentence keeps its own line`() {
+        assertThat(Prose.sentences(listOf("The parts:", "the first part"), 1).map { it.line to it.segment })
+            .containsExactly(1 to 0, 2 to 1)
+        assertThat(Prose.sentences(listOf("Yes.", "Yes."), 4).map { it.line }).containsExactly(4, 5)
+    }
+
+    @Test
+    fun `a code block ends a paragraph, and a line of text ends a table of avoided words`() {
+        val paragraphs = Sources.markdown("a.md", listOf("First line", "```", "code", "```", "second line"))
+        val tables =
+            Sources.markdown(
+                "a.md",
+                listOf("| Avoid | Use |", "|---|---|", "| a | b |", "text", "| Term | Def |", "|---|---|", "| x |")
+            )
+
+        assertThat(paragraphs.map { it.line }).containsExactly(1, 5)
+        assertThat(tables.map { it.line to it.role }).containsExactly(
+            1 to Passage.Role.QUOTE,
+            3 to Passage.Role.QUOTE,
+            4 to Passage.Role.TEXT,
+            5 to Passage.Role.TABLE,
+            7 to Passage.Role.TABLE
+        )
+    }
+
+    @Test
+    fun `a part in parentheses before a heading is no first word, and a range of characters holds its ends`() {
+        val heading = Passage(TextKind.DOC, "a.md", 3, listOf("(Draft) Running Tests Locally"), Passage.Role.HEADING)
+        val w11 = Writing(listOf(rules.getValue("W11")), WritingContext())
+        val title = w11.findings(listOf(heading), Detection.entries.toSet())
+
+        assertThat(title.single().message).contains("writes Tests, Locally with a capital")
+        val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u2195", "\u218f \u2196"))
+        assertThat(found("W1", listOf(arrows))).containsExactly(1, 1)
     }
 
     @Test

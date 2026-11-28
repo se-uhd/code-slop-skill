@@ -162,7 +162,7 @@ class Tropes(
         private fun hex(
             text: String,
             at: Int
-        ): Boolean = at + 1 < text.length && text[at].isHex() && text[at + 1].isHex()
+        ): Boolean = text[at].isHex() && text[at + 1].isHex()
 
         private fun Char.isHex(): Boolean = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 

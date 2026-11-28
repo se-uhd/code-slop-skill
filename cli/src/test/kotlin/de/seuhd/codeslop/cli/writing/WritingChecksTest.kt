@@ -83,6 +83,20 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `test data keeps its wording, and check-messages reads only the requested files`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("src/Main.kt", "fun main() {\n    println(\"Quietly started\")\n}\n")
+        repository.write("src/Other.kt", "fun other() {\n    println(\"Quietly ended\")\n}\n")
+        val toml = "[comments]\nlanguages = ['kotlin']\n[writing]\nkinds = ['comment', 'message']\n"
+        val checks = WritingChecks(config(toml), repository.root)
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(listOf(Path.of("src/Other.kt"))))
+
+        assertThat(checks.applies(TextKind.COMMENT, "cli/src/test/resources/a.kt")).isFalse()
+        assertThat(checks.applies(TextKind.COMMENT, "web/fixtures/a.ts")).isFalse()
+        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Other.kt:2 W7")
+    }
+
+    @Test
     fun `an exemption comment with the ID of a writing rule exempts its lines in comments and Markdown`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(
