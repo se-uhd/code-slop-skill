@@ -5,10 +5,12 @@ blocks.
 
 ## 1. Scope
 
-The repository, the commit, and the state of the working tree, and for a diff the base, the target, and the count of
-changed files and lines. The version of code-slop, the client, whether the reviewers ran as subagents or one after
-another in one session, the number of subagents, the start time and the run time, the documents of requirements and
-design, and the hard constraints that the review followed.
+The status: `running`, `stopped`, or `complete`. The repository, the commit, and the state of the working tree, and for
+a diff the base, the target, and the count of changed files and lines. The version of code-slop, the client, whether the
+reviewers ran as subagents or one after another in one session, the number of reviewers and disprovers and the limit of
+the disprovers, the start time and the run time, the documents of requirements and design, and the hard constraints that
+the review followed, each with its file and how the review followed it, such as the container in which the tools ran. A
+stopped run that this run cleaned up, with the path of its scratch directory.
 
 ## 2. Summary
 
