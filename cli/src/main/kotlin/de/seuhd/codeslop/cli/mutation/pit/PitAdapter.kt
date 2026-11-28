@@ -31,7 +31,8 @@ class PitAdapter : MutationAdapter {
     private fun mutant(element: Element): Mutant {
         val killing = tests(element, "killingTests").ifEmpty { tests(element, "killingTest") }
         val succeeding = tests(element, "succeedingTests")
-        val packageName = text(element, "mutatedClass").substringBeforeLast('.', "").replace('.', '/')
+        val mutatedClass = text(element, "mutatedClass")
+        val packageName = mutatedClass.substringBeforeLast('.', "").replace('.', '/')
         val file = listOf(packageName, text(element, "sourceFile")).filter { it.isNotEmpty() }.joinToString("/")
         return Mutant(
             file = file,
@@ -39,7 +40,8 @@ class PitAdapter : MutationAdapter {
             mutator = text(element, "mutator").substringAfterLast('.'),
             status = status(element.getAttribute("status")),
             killingTests = killing,
-            coveringTests = (killing + succeeding).distinct()
+            coveringTests = (killing + succeeding).distinct(),
+            unit = mutatedClass.ifEmpty { null }
         )
     }
 

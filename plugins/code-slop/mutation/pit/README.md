@@ -31,9 +31,15 @@ code-slop mutation --tool pit --targets --since <commit of the full run> --proje
 ```
 
 The command reads the class files of `build/classes` of the project, so the classes of the change have to be compiled
-first. It prints the classes as a list for `-PpitTargets`: those of each main file that changed since the commit, and
-those in which a changed or deleted test killed a mutant in the report. It prints `none` when the change affects no
-class, and `all` with the reason on stderr when a change needs the full run, such as a resource, a build file, or a
-changed test file with a class that other tests can use. `--include` and `--exclude` take the globs of PIT for the
-classes of the job, and `--ignore` the globs of the files that no class or test reads. An added test cannot lower the
-score, so it needs no run.
+first. It prints the classes as a list for `-PpitTargets`:
+
+- those of each main file that changed since the commit, with the classes that Kotlin generates there for an inlined
+  lambda;
+- those in which a changed or deleted test killed a mutant in the report, where a test is a class by its name, so that
+  it can move to another file, and a change of a test class also changes its subclasses;
+- those with a mutant that no test covers in the report, when a changed or new test names the class.
+
+It prints `none` when the change affects no class, and `all` with the reason on stderr when a change needs the full
+run, such as a resource, a build file, or a test file with a class that other tests can use. `--include` and
+`--exclude` take the globs of PIT for the classes of the job, and `--ignore` the globs of the files that no class or
+test reads.

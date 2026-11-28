@@ -112,6 +112,10 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- `mutation --tool pit --targets` follows a test class that moved to another file and the subclasses of a changed
+  test class (ADR 011).
+- `--targets` chooses the classes that Kotlin generates for an inlined lambda, and a class with a mutant without a test
+  that a changed or new test names.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

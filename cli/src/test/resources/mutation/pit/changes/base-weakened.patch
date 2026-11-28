@@ -1,0 +1,18 @@
+diff --git a/detekt/src/test/kotlin/de/seuhd/codeslop/detekt/KDocLimitsTest.kt b/detekt/src/test/kotlin/de/seuhd/codeslop/detekt/KDocLimitsTest.kt
+index fbea4d6..840d6ad 100644
+--- a/detekt/src/test/kotlin/de/seuhd/codeslop/detekt/KDocLimitsTest.kt
++++ b/detekt/src/test/kotlin/de/seuhd/codeslop/detekt/KDocLimitsTest.kt
+@@ -6,13 +6,6 @@ import org.junit.jupiter.api.Test
+ abstract class KDocLimitsTest {
+     abstract val rule: KDocLength
+ 
+-    @Test
+-    fun `KDocLength reports a tag that takes two lines`() {
+-        val code = "/**\n * Adds.\n *\n * @param x the value,\n *   which is positive\n */\nfun f(x: Int) = x"
+-
+-        assertEquals(listOf("f"), rule.reportedNames(code))
+-    }
+-
+     @Test
+     fun `KDocLength accepts a KDoc of only tags`() {
+         val code =

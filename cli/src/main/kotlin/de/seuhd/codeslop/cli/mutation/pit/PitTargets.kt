@@ -15,9 +15,10 @@ data class Change(
 
 /**
  * Chooses the classes of the subproject [project] that PIT mutates after a change, from the report of the full run and
- * the classes of the change ([main], [tests]). They are the classes of each changed main file, and those in which a
- * changed or deleted test killed a mutant. A change outside the sources, unless [ignored], needs the full run, and so
- * does a changed test file that holds a class that other tests can use (ADR 011).
+ * the classes of the build ([main], [tests]). They are the classes of each changed main file and those in which a
+ * changed or deleted test or one of its subclasses killed a mutant. A class with a mutant without a test counts when a
+ * changed test names it. A change outside the sources, unless [ignored], needs the full run, and so does a test file
+ * with a class that other tests can use (ADR 011).
  */
 class PitTargets(
     private val project: String,
@@ -47,7 +48,8 @@ class PitTargets(
         ) : Effect
 
         data class Tested(
-            val testClasses: List<String>
+            val testClasses: List<String>,
+            val added: Boolean
         ) : Effect
     }
 
@@ -61,30 +63,54 @@ class PitTargets(
         val effects = changes?.mapNotNull(::effect)
         val full = effects?.filterIsInstance<Effect.Full>()?.firstOrNull()
         return when {
-            report == null -> {
-                Decision.All("no report of a full run can be read")
-            }
-
-            effects == null -> {
-                Decision.All("Git knows no commit of the full run")
-            }
-
-            full != null -> {
-                Decision.All(full.reason)
-            }
-
-            else -> {
-                val tested = effects.filterIsInstance<Effect.Tested>()
-                val gone = report.tests.mapNotNull(::testClass).filterNot(tests::hasTopLevel)
-                val changedTests = (tested.flatMap { it.testClasses } + gone).toSet()
-                val killedIn =
-                    report.mutants
-                        .filter { it.detected() && responsible(it, changedTests, tested.isNotEmpty()) }
-                        .flatMap { mutant -> main.ofSource(mutant.file).map { it.name } }
-                val mutated = effects.filterIsInstance<Effect.Mutated>().flatMap { it.classes }
-                Decision.Classes((mutated + killedIn).filter { allowed(it, include, exclude) }.distinct().sorted())
-            }
+            report == null -> Decision.All("no report of a full run can be read")
+            effects == null -> Decision.All("Git knows no commit of the full run")
+            full != null -> Decision.All(full.reason)
+            else -> Decision.Classes(classes(report, effects, include, exclude).distinct().sorted())
         }
+    }
+
+    private fun classes(
+        report: MutationReport,
+        effects: List<Effect>,
+        include: List<String>,
+        exclude: List<String>
+    ): List<String> {
+        val tested = effects.filterIsInstance<Effect.Tested>()
+        val reported = report.tests.mapNotNull(::testClass).toSet()
+        val gone = reported.filterNot(tests::hasTopLevel)
+        val changedTests = withSubtypes(tested.flatMap { it.testClasses }.toSet() + gone)
+        // ADR-011 a test class of a new file killed no mutant of the report, unless the report names it after a move
+        val killerChanged = tested.any { !it.added } || changedTests.any { it in reported }
+        val killedIn =
+            report.mutants
+                .filter { it.detected() && responsible(it, changedTests, killerChanged) }
+                .flatMap(main::classesOf)
+        val withoutTest =
+            report.mutants
+                .filter { it.status == MutantStatus.NO_COVERAGE }
+                .flatMap(main::topLevelsOf)
+                .toSet()
+        val reached =
+            changedTests
+                .flatMap(tests::within)
+                .flatMap { it.references }
+                .map { it.substringBefore('$') }
+                .filter { it in withoutTest }
+                .flatMap { top ->
+                    main
+                        .sourceOf(top)
+                        ?.let(main::ofSource)
+                        .orEmpty()
+                        .map { it.name }
+                }
+        val mutated = effects.filterIsInstance<Effect.Mutated>().flatMap { it.classes }
+        return (mutated + killedIn + reached).filter { allowed(it, include, exclude) }
+    }
+
+    private fun withSubtypes(classes: Set<String>): Set<String> {
+        val nested = classes.flatMap(tests::within).map { it.name }
+        return classes + tests.subtypesOf(classes + nested).map { it.topLevel }
     }
 
     private fun effect(change: Change): Effect? {
@@ -113,14 +139,14 @@ class PitTargets(
     private fun testEffect(
         change: Change,
         source: String
-    ): Effect? {
+    ): Effect {
         val groups = tests.ofSource(source).groupBy { it.topLevel }
         val shared =
             groups.entries.firstOrNull { (_, classes) -> classes.none { it.test } && classes.any { it.shared } }
-        return when {
-            change.status == ADDED -> null
-            shared != null -> Effect.Full("${change.path} holds ${shared.key}, which other tests can use")
-            else -> Effect.Tested(groups.filterValues { classes -> classes.any { it.test } }.keys.toList())
+        return if (shared != null) {
+            Effect.Full("${change.path} holds ${shared.key}, which other tests can use")
+        } else {
+            Effect.Tested(groups.keys.toList(), change.status == ADDED)
         }
     }
 
@@ -134,29 +160,18 @@ class PitTargets(
             ?.takeIf { it.endsWith(".kt") || it.endsWith(".java") }
     }
 
-    private fun Mutant.detected(): Boolean = status == MutantStatus.KILLED || status == MutantStatus.TIMED_OUT
-
     private fun responsible(
         mutant: Mutant,
         changedTests: Set<String>,
-        testFilesChanged: Boolean
+        killerChanged: Boolean
     ): Boolean {
         val named = mutant.killingTests.ifEmpty { mutant.coveringTests }
         val classes = named.mapNotNull { testClass(it) }
         return if (classes.isEmpty() || classes.size < named.size) {
-            testFilesChanged || changedTests.isNotEmpty()
+            killerChanged
         } else {
             classes.any(changedTests::contains)
         }
-    }
-
-    private fun allowed(
-        name: String,
-        include: List<String>,
-        exclude: List<String>
-    ): Boolean {
-        val included = include.isEmpty() || include.any { classGlob(it).matches(name) }
-        return included && exclude.none { classGlob(it).matches(name) }
     }
 
     companion object {
@@ -202,8 +217,19 @@ class PitTargets(
                     ?: test.substringBefore(".[", "").ifEmpty { test.substringBeforeLast('.', "") }
             return name.substringBefore('$').ifEmpty { null }
         }
-
-        private fun classGlob(glob: String): Regex =
-            Regex(glob.split('*').joinToString(".*") { part -> part.split('?').joinToString(".") { Regex.escape(it) } })
     }
 }
+
+private fun Mutant.detected(): Boolean = status == MutantStatus.KILLED || status == MutantStatus.TIMED_OUT
+
+private fun allowed(
+    name: String,
+    include: List<String>,
+    exclude: List<String>
+): Boolean {
+    val included = include.isEmpty() || include.any { classGlob(it).matches(name) }
+    return included && exclude.none { classGlob(it).matches(name) }
+}
+
+private fun classGlob(glob: String): Regex =
+    Regex(glob.split('*').joinToString(".*") { part -> part.split('?').joinToString(".") { Regex.escape(it) } })

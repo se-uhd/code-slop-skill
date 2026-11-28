@@ -71,7 +71,7 @@ class PitAdapterTest {
                     "<lineNumber> 7 </lineNumber><mutator>org.pitest.Math</mutator></mutation>"
             ).single()
 
-        assertThat(mutant).isEqualTo(Mutant("Main.kt", 7, "Math", MutantStatus.SURVIVED))
+        assertThat(mutant).isEqualTo(Mutant("Main.kt", 7, "Math", MutantStatus.SURVIVED, unit = "MainKt"))
     }
 
     @Test
