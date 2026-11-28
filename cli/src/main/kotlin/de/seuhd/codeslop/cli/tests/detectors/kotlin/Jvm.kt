@@ -547,8 +547,7 @@ internal object Constants {
         prefixes: List<String>
     ): Set<Constant> =
         context
-            .production("kotlin")
-            .flatMap { constants(it) }
+            .shared("kotlin-constants") { context.production("kotlin").flatMap { constants(it) } }
             .filter { constant -> prefixes.any { constant.name.startsWith(it) } }
             .toSet()
 

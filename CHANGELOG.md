@@ -196,3 +196,6 @@ in the README. Every release is also a Git tag.
   threads or in a named block of `runBlocking`. I3 finds `FieldUtils` and the suppression of `INVISIBLE_MEMBER`, I6 a
   source path below `..`, after `user.dir`, or after a variable that holds the working directory, and T2b
   `Owner::NAME`, `it` of `let` and `also`, a qualified `with`, an extension of the owner, and a context receiver.
+- A full scan reads the production phrases of I1 and I1b and the constants of T2b into one index per scan, and compares
+  an asserted text only with the phrases that share its rarest run of letters and digits, so its time grows linearly
+  with the size of the repository.

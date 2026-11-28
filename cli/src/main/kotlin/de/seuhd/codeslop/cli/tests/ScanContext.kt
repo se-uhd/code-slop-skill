@@ -124,6 +124,27 @@ class ScanContext(
                 .toSet()
         }
 
+    /** The production phrases of [language] with at least [minWords] words, indexed once per scan. */
+    fun phraseIndex(
+        language: String,
+        minWords: Int
+    ): PhraseIndex =
+        shared("phrases:$language:$minWords") {
+            PhraseIndex(productionPhrases(language).filter { Phrases.words(it) >= minWords })
+        }
+
+    /**
+     * The value of [key] that [compute] gives once per scan, such as an index of the production files that the
+     * detectors of every test file read, so that a full scan stays linear in the size of the repository.
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> shared(
+        key: String,
+        compute: () -> T
+    ): T = values.getOrPut(key, compute) as T
+
+    private val values = mutableMapOf<String, Any>()
+
     private companion object {
         const val MAX_FILE_SIZE = 2_000_000L
     }

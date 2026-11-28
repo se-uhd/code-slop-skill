@@ -38,15 +38,9 @@ internal object AssertedTexts {
     ): List<Pair<Span, String>> {
         val asserted = of(file).filter { (_, text) -> Phrases.words(text) >= minWords }
         val productionMinWords = context.ruleConfig(I1).int("min-words") ?: I1_MIN_WORDS
-        val production =
-            if (asserted.isEmpty()) {
-                emptyList()
-            } else {
-                context.productionPhrases(file.language.id).filter { Phrases.words(it) >= productionMinWords }
-            }
-        return asserted.filter { (_, text) ->
-            production.any { Phrases.contains(text, it) || Phrases.contains(it, text) } == spelled
-        }
+        if (asserted.isEmpty()) return emptyList()
+        val production = context.phraseIndex(file.language.id, productionMinWords)
+        return asserted.filter { (_, text) -> production.matches(text) == spelled }
     }
 
     fun of(file: SourceFile): List<Pair<Span, String>> {
