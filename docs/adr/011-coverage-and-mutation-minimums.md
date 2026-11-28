@@ -69,6 +69,12 @@ run with them over all of `cli`. The last job takes every class that the other j
 new package runs there without a change of the workflow, and a package missing from a list runs twice instead of not at
 all.
 
+Each night and before a release, every job runs PIT over all of its classes. The night keeps the report of each job,
+with the full mutation matrix. The build of a change runs PIT only over the classes that the change since that report
+can affect, as `mutation --tool pit --targets` chooses them: the classes of each changed main file, and those in which
+a changed or deleted test killed a mutant. These classes have to meet the thresholds. Without the report, or after a
+change that no class explains, such as a resource or a build file, the job runs over all of its classes.
+
 Leaving classes out would hide the code with the most mutants that survive or time out, such as the lexers.
 
 ## Consequences
@@ -77,5 +83,7 @@ Leaving classes out would hide the code with the most mutants that survive or ti
   (docs/release.md).
 * A change that lowers a group of packages below 90% fails its job, even when all of `cli` stays above 90%.
 * A package that grows large or slow gets a job of its own, and the table above records the groups.
+* A change of a main class that changes what a test reaches in another class, and a change of a helper in a test class
+  that other tests call, lower the score of an unchanged class only in the run of the night.
 * The values of ADR 007 no longer apply. After a merge, the values are measured again and recorded here, and no
   threshold is lowered (`docs/design.md`, Thresholds after a merge).

@@ -47,22 +47,7 @@ configure<PitestPluginExtension> {
     )
     mutationThreshold.set(providers.gradleProperty("mutationThreshold").map { it.toInt() }.orElse(0))
     testStrengthThreshold.set(providers.gradleProperty("testStrengthThreshold").map { it.toInt() }.orElse(0))
-    // ADR-011 -PpitHistory=<directory> reads the results of an earlier run from <directory>/<subproject>.bin and writes
-    // the new ones there, so that PIT analyzes again only the mutants whose class or covering tests changed
-    providers.gradleProperty("pitHistory").orNull?.let { directory ->
-        historyInputLocation.set(file("$directory/${project.name}.bin"))
-        historyOutputLocation.set(file("$directory/${project.name}.bin"))
-    }
-}
-
-// ADR-011 after an incremental run, the mutants of the source files that changed since -PpitBase=<rev> meet the
-// thresholds on their own, so that a change cannot hide its surviving mutants among the others
-tasks.register<PitestChanged>("pitestChanged") {
-    description = "Checks the mutants of the source files that changed since -PpitBase against the thresholds."
-    base.set(providers.gradleProperty("pitBase"))
-    mutations.set(layout.buildDirectory.file("reports/pitest/mutations.xml"))
-    sources.set(layout.projectDirectory.dir("src/main/kotlin"))
-    mutationThreshold.set(providers.gradleProperty("mutationThreshold").map { it.toInt() }.orElse(0))
-    testStrengthThreshold.set(providers.gradleProperty("testStrengthThreshold").map { it.toInt() }.orElse(0))
-    mustRunAfter(tasks.named("pitest"))
+    // ADR-011 -PpitFullMatrix=true runs every covering test of a mutant and lists all killing tests, so that the report
+    // of a full run tells which classes a changed test can affect
+    fullMutationMatrix.set(providers.gradleProperty("pitFullMatrix").map { it.toBoolean() }.orElse(false))
 }

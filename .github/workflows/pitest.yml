@@ -1,36 +1,31 @@
 # Mutation testing with PIT over every class with the thresholds of gradle.properties (ADR 011), in six parallel jobs.
 # The last job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing
-# from a list runs twice instead of not at all.
+# from a list runs twice instead of not at all. scripts/pit-job.sh runs a job, also on a laptop.
 #
-# - Each night, and on a manual run, every job runs PIT in full on main and keeps the results as the history of PIT in
-#   the cache, under a key over the settings of PIT and the toolchain.
-# - The build of a pull request or of a push (build.yml) runs PIT incrementally from the newest history: PIT analyzes
-#   again only the mutants whose class or covering tests changed. The whole job has to meet the thresholds, and the
-#   mutants of the files that changed since the base have to meet them on their own (pitestChanged). Without a history
-#   that matches, or without a known base, the job runs in full. It never skips PIT.
-# - The release (release.yml) runs every job in full, without a history, and publishes only when all of them pass.
+# - Each night, and on a manual run, every job runs PIT in full on main with the full mutation matrix, and keeps the
+#   report and its commit in the cache, under a key over the settings of PIT and the toolchain.
+# - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
+#   affect: the classes of the changed main files, and those in which a changed or deleted test killed a mutant in the
+#   report. These classes have to meet the thresholds. Without a report that matches, or for a change that no class
+#   explains, such as a resource or a build file, the job runs PIT over every class of the job.
+# - The release (release.yml) runs every job in full and publishes only when all of them pass.
 name: pitest
 
 on:
   schedule:
     - cron: "0 2 * * *" # each night, 02:00 UTC
-  workflow_dispatch: {} # a manual full run that writes a new history
+  workflow_dispatch: {} # a manual full run that writes a new report
   workflow_call:
     inputs:
       mode:
-        description: "incremental, from the history of the newest full run, or full"
+        description: "changed, for the classes that a change affects, or full"
         type: string
         required: true
-      base:
-        description: "the revision that the change starts from, for the check of the changed files"
-        type: string
-        required: false
-        default: ""
 
 permissions:
   contents: read
 
-# A run never cancels another, because a release and the nightly run that writes the history always run in full. The
+# A run never cancels another, because a release and the nightly run that writes the report always run in full. The
 # group of a call holds the workflow and the ref of the caller.
 concurrency:
   group: pitest-${{ github.workflow }}-${{ github.ref }}-${{ inputs.mode }}
@@ -65,60 +60,46 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The check of the changed files reads the commits since the base.
+          # The choice of the classes compares the checkout with the commit of the report.
           fetch-depth: 0
           persist-credentials: false
 
       # A full run, as in a release, installs the tools afresh, so that no cache can change what it tests.
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
-          cache: ${{ inputs.mode == 'incremental' }}
+          cache: ${{ inputs.mode == 'changed' }}
 
-      # The key of a history: the job, the settings of PIT and the toolchain, and the run that wrote it.
-      - name: Name the history of PIT
+      # The key of a report: the job, the settings of PIT, the jobs, and the toolchain, and the run that wrote it.
+      - name: Name the report of PIT
         id: key
         env:
-          PREFIX: pit-history-${{ matrix.id }}-${{ hashFiles('build-logic/**', 'gradle.properties', 'gradle/libs.versions.toml', 'mise.toml') }}-
+          PREFIX: pit-report-${{ matrix.id }}-${{ hashFiles('build-logic/**', 'gradle.properties', 'gradle/libs.versions.toml', 'mise.toml', '.github/workflows/pitest.yml', 'scripts/pit-job.sh') }}-
         run: echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
 
-      - name: Restore the history of PIT
-        id: history
-        if: inputs.mode == 'incremental'
+      - name: Restore the report of the newest full run
+        if: inputs.mode == 'changed'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build/pit-history
+          path: build/pit-reports
           key: ${{ steps.key.outputs.prefix }}${{ github.run_id }}
           restore-keys: ${{ steps.key.outputs.prefix }}
 
       - name: Mutation testing
         env:
+          MODE: ${{ inputs.mode == 'changed' && 'changed' || 'full' }}
           TASKS: ${{ matrix.tasks || ':cli:pitest' }}
           PACKAGES: ${{ matrix.packages }}
           EXCLUDED: ${{ matrix.excluded }}
-          RESTORED: ${{ steps.history.outputs.cache-matched-key }}
-          BASE: ${{ inputs.base }}
-        run: |
-          globs() { read -r -a names <<< "$1"; printf 'de.seuhd.codeslop.cli.%s.*\n' "${names[@]}" | paste -sd , -; }
-          read -r -a tasks <<< "$TASKS"
-          properties=("-PpitHistory=$PWD/build/pit-history")
-          if [ -n "$PACKAGES" ]; then properties+=("-PpitTargets=$(globs "$PACKAGES")"); fi
-          if [ -n "$EXCLUDED" ]; then properties+=("-PpitExcluded=$(globs "$EXCLUDED")"); fi
-          if [ -n "$RESTORED" ] && git rev-parse -q --verify "$BASE^{commit}" >/dev/null; then
-            echo "Incremental run from the history $RESTORED, with the changed files since $BASE."
-            checks=("${tasks[@]/%:pitest/:pitestChanged}")
-            gradle "${tasks[@]}" "${checks[@]}" "${properties[@]}" "-PpitBase=$BASE" --dependency-verification strict
-          else
-            echo "Full run: no history that matches, no known base, or a run that writes the history."
-            rm -rf build/pit-history
-            gradle "${tasks[@]}" "${properties[@]}" --dependency-verification strict
-          fi
+          PIT_GRADLE_ARGS: --dependency-verification strict
+        run: scripts/pit-job.sh "$MODE" "$TASKS" "$PACKAGES" "$EXCLUDED"
 
-      # Only a full run that passes keeps its history, under a new key, so that the newest one wins.
-      - name: Keep the history of PIT
+      # Only a full run of the night or of a manual start that passes keeps its report, under a new key, so that the
+      # newest one wins.
+      - name: Keep the report of PIT
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build/pit-history
+          path: build/pit-reports
           key: ${{ steps.key.outputs.prefix }}${{ github.run_id }}
 
       - name: Keep the reports of PIT
