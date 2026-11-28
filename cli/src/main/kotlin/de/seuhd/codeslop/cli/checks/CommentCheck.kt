@@ -130,7 +130,7 @@ class CommentCheck : Check {
         group.lines
             .withIndex()
             .filterNot { (index, _) ->
-                group.directives[index] || allowances.covers(CM13, group.textLine + index)
+                group.directives[index] || group.code[index] || allowances.covers(CM13, group.textLine + index)
             }.flatMap { (index, line) ->
                 words.find(line).map {
                     Violation(

@@ -10,7 +10,7 @@ import de.seuhd.codeslop.cli.lang.Tokens
 
 /** The passages of the kinds of text: comment groups, Markdown files, commit messages, and messages of a program. */
 object Sources {
-    /** One passage per comment group, without the lines of tool directives and exemption comments. */
+    /** One passage per comment group, without the lines of tool directives, exemption comments, and code. */
     fun comments(
         path: String,
         groups: List<CommentGroup>
@@ -18,7 +18,7 @@ object Sources {
         groups.mapNotNull { group ->
             val lines =
                 group.lines.mapIndexed { index, line ->
-                    if (group.directives[index] || group.exemptions[index]) "" else line
+                    if (group.directives[index] || group.exemptions[index] || group.code[index]) "" else line
                 }
             Passage(TextKind.COMMENT, path, group.textLine, lines).takeIf { lines.any { it.isNotBlank() } }
         }

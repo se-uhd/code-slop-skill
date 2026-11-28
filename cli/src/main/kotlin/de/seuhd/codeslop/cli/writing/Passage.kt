@@ -48,9 +48,13 @@ data class Passage(
     /** The lines without code spans, links, URLs, and quotations, each replaced by one word, as [Prose.clean] does. */
     val prose: List<String> by lazy { Prose.clean(lines, values = kind == TextKind.MESSAGE) }
 
-    /** The sentences of the passage with their lines. */
+    /** The sentences of the passage with their lines. A `\\n` of a message breaks its line. */
     val sentences: List<Sentence> by lazy {
-        if (role == Role.TABLE || role == Role.QUOTE) emptyList() else Prose.sentences(prose, line)
+        if (role == Role.TABLE || role == Role.QUOTE) {
+            emptyList()
+        } else {
+            Prose.sentences(prose, line, escapes = kind == TextKind.MESSAGE)
+        }
     }
 }
 
@@ -83,13 +87,13 @@ object Prose {
     private val CODE = Regex("`+[^`]*`+")
     private val LINK = Regex("""\[([^]]*)]\([^)]*\)""")
     private val REFERENCE = Regex("""\{@\w+ [^}]*}|\[[\w.#]+]""")
-    private val URL = Regex("""\bhttps?://\S+""")
-    private val QUOTATION = Regex(""""[^"]*"""")
+    private val URL = Regex("""\bhttps?://\S+?(?=[.,;:!?)\]'"]*(?:\s|$))""")
     private val VALUE = Regex("""\$\{[^}]*}|\$\w+|%[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z]|\{\d*}""")
 
     /**
      * [line] with each code span, URL, quotation, and reference of a doc comment replaced by one word, and the text of
-     * a link without its target. With [values], a placeholder of a value in a message, such as `%s`, is one word too.
+     * a link without its target. A quotation keeps the mark that ends it, and a URL keeps none of the marks after it.
+     * With [values], a placeholder of a value in a message, such as `%s`, is one word too.
      */
     fun clean(
         line: String,
@@ -101,36 +105,52 @@ object Prose {
                 .replace(LINK, "$1")
                 .replace(URL, PLACEHOLDER)
                 .replace(REFERENCE, PLACEHOLDER)
-                .replace(QUOTATION, PLACEHOLDER)
+                .let { Quotations.replace(it, PLACEHOLDER) }
         return if (values) text.replace(VALUE, PLACEHOLDER) else text
     }
 
     /**
-     * [lines] cleaned as [clean] cleans one line, where a code span or a quotation that a line opens and a later line
-     * closes is one word too, on the line that opens it. Each cleaned line stays at the line of its text.
+     * [lines] cleaned as [clean] cleans one line. A code span or a quotation that a line opens and a later line of its
+     * paragraph closes is one word on the line that opens it, and [Quotations] tells the quotes apart. Each cleaned
+     * line stays at the line of its text.
      */
     fun clean(
         lines: List<String>,
         values: Boolean
     ): List<String> {
-        val code = carry(lines, '`').map { it.replace(CODE, PLACEHOLDER) }
-        return carry(code, '"').map { clean(it, values) }
+        val code =
+            carry(
+                lines,
+                Mark(::openCode) { it.indexOf('`') },
+                keep = false
+            ).map { it.replace(CODE, PLACEHOLDER) }
+        return carry(code, Mark(Quotations::unclosed, Quotations::close), keep = true).map { clean(it, values) }
     }
+
+    private fun openCode(text: String): Int = if (text.count { it == '`' } % 2 == 1) text.lastIndexOf('`') else -1
+
+    private class Mark(
+        val open: (String) -> Int,
+        val close: (String) -> Int
+    )
 
     private fun carry(
         lines: List<String>,
-        mark: Char
+        mark: Mark,
+        keep: Boolean
     ): List<String> {
         var open = false
-        return lines.map { line ->
+        return lines.mapIndexed { index, line ->
             var text = line
             if (open) {
-                val close = text.indexOf(mark)
-                text = if (close < 0) "" else text.substring(close + 1)
-                open = close < 0
+                val close = mark.close(text)
+                val end = if (keep && close >= 0) Quotations.end(text, close) else ""
+                text = if (close < 0) "" else end + text.substring(close + 1)
+                open = close < 0 && line.isNotBlank()
             }
-            if (!open && text.count { it == mark } % 2 == 1) {
-                text = text.substring(0, text.lastIndexOf(mark)) + PLACEHOLDER
+            val start = if (open) -1 else mark.open(text)
+            if (start >= 0 && lines.drop(index + 1).takeWhile { it.isNotBlank() }.any { mark.close(it) >= 0 }) {
+                text = text.substring(0, start) + PLACEHOLDER
                 open = true
             }
             text
@@ -138,13 +158,14 @@ object Prose {
     }
 
     /**
-     * The sentences of [lines], which start at [first]. A blank line, a list item, a tag such as `@param`, and the
-     * line after one that ends with a colon start a new paragraph. A sentence ends at `.`, `!`, or `?` before a space,
-     * except after an abbreviation such as `e.g.`, so that two short sentences never count as one long one.
+     * The sentences of [lines] from line [first]. A blank line, an item, a tag, a row of a table with a gap of two
+     * spaces, and a line after a row or a colon start a paragraph. A sentence ends at `.`, `!`, or `?` before a
+     * space, except after an abbreviation such as `e.g.`. With [escapes], a `\\n` breaks a line as a line break does.
      */
     fun sentences(
         lines: List<String>,
-        first: Int
+        first: Int,
+        escapes: Boolean = false
     ): List<Sentence> {
         val sentences = mutableListOf<Sentence>()
         var segment = 0
@@ -159,15 +180,19 @@ object Prose {
             text.clear()
             starts.clear()
         }
-        lines.forEachIndexed { index, raw ->
-            val line = raw.trim()
+        val numbered =
+            lines.flatMapIndexed { index, line ->
+                (if (escapes) line.split(NEWLINE) else listOf(line)).map { first + index to it.trim() }
+            }
+        numbered.forEachIndexed { index, (number, line) ->
+            val previous = numbered.getOrNull(index - 1)?.second.orEmpty()
             val breaks =
-                line.isEmpty() || ITEM.containsMatchIn(line) || line.startsWith("@") ||
-                    lines.getOrNull(index - 1)?.trimEnd()?.endsWith(":") == true
+                line.isEmpty() || ITEM.containsMatchIn(line) || line.startsWith("@") || ROW.containsMatchIn(line) ||
+                    ROW.containsMatchIn(previous) || previous.endsWith(":")
             if (breaks) flush()
             if (line.isNotEmpty()) {
                 if (text.isNotEmpty()) text.append(' ')
-                starts += text.length to first + index
+                starts += text.length to number
                 text.append(ITEM.replace(line, ""))
             }
         }
@@ -189,5 +214,8 @@ object Prose {
     }
 
     private val ITEM = Regex("""^(?:[-*+]|\d+[.)])\s+""")
-    private val BOUNDARY = Regex("""(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)(?<=[.!?])["')\]]*\s+(?=\S)""")
+    private val ROW = Regex("""[^\s.!?:;](?: {2,}|\t)\S""")
+    private const val NEWLINE = "\\n"
+    private val BOUNDARY =
+        Regex("""(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)(?<=[.!?])["')\]]*\s+(?=\S)|(?<=\betc\.["')\]]{0,3})\s+(?=\p{Lu})""")
 }

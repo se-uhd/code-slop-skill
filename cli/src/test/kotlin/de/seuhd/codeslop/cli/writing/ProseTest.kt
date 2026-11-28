@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.writing
 
+import de.seuhd.codeslop.cli.catalog.Catalog
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentGroup
@@ -11,6 +13,22 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class ProseTest {
+    private val rules = WritingRule.of(Catalog.bundled).filter { it.id == "W1" || it.id == "W3" }
+
+    private fun findings(
+        path: String,
+        language: String,
+        text: String
+    ): List<String> {
+        val file = SourceFile(path, Languages.byId(language)!!, text)
+        val syntax = CommentSyntax.from(Profile.bundled.single { it.id == "$language/comments" }.config)
+        val groups = CommentExtractor(syntax, ExemptionComment.from(Config.EMPTY, emptySet())).groups(file)
+        val passages = Sources.comments(path, groups) + Sources.messages(file)
+        return Writing(rules).findings(passages).map { "${it.line} ${it.rule}" }
+    }
+
+    private fun words(count: Int) = (1..count).joinToString(" ") { "word" }
+
     @Test
     fun `a code span, a link target, a URL, a quotation, and a reference count as one word`() {
         val line = "See `a.b()` in [the notes](docs/x.md) at https://example.org/a \"a \u2014 b\", and [Config.load]."
@@ -50,8 +68,94 @@ class ProseTest {
     fun `a quotation or a code span that spans lines is one word on the line that opens it`() {
         val lines = listOf("as in \"I don't", "know.\" Then `a", "b` ok", "one ` and \" stray")
 
-        assertThat(Prose.clean(lines, values = false)).containsExactly("as in X", " Then X", " ok", "one X")
+        assertThat(
+            Prose.clean(lines, values = false)
+        ).containsExactly("as in X", ". Then X", " ok", "one ` and \" stray")
         assertThat(Prose.clean(listOf("a `b", "`c d", "e"), values = false)).containsExactly("a X", "c d", "e")
+        assertThat(Prose.clean(listOf("a \"b", "", "c\" d"), values = false)).containsExactly("a \"b", "", "c\" d")
+    }
+
+    @Test
+    fun `a mark of inches opens no quotation, and the quotation after it stays one word`() {
+        val lines = listOf("The screen is 12\" wide.", "The tool works \u2014 and flushes \"the cache\".")
+
+        assertThat(Prose.clean(lines, values = false))
+            .containsExactly("The screen is 12\" wide.", "The tool works \u2014 and flushes X.")
+        assertThat(Prose.clean("It is 3\" or \"4\" long.")).isEqualTo("It is 3\" or X long.")
+        assertThat(
+            Prose.clean("- \"\u201cSmart\u201d and \"quotes\" that you\u2019d type\" here")
+        ).isEqualTo("- X here")
+        assertThat(Prose.clean("a \" b and c\"d")).isEqualTo("a \" b and c\"d")
+        assertThat(Prose.clean("prefixed by \"> \", so")).isEqualTo("prefixed by X, so")
+    }
+
+    @Test
+    fun `a sentence ends after a URL, after a quotation that ends with a mark, and after etc before a capital`() {
+        fun texts(vararg lines: String) =
+            Prose.sentences(Prose.clean(lines.toList(), values = false), 1).map { it.text }
+
+        assertThat(texts("Read https://example.com/spec.html. Then parse (https://example.com/a).", "Done."))
+            .containsExactly("Read X.", "Then parse (X).", "Done.")
+        assertThat(
+            texts("It prints \"the file is empty.\" The lexer reads.")
+        ).containsExactly("It prints X.", "The lexer reads.")
+        assertThat(texts("It reads JSON, YAML, etc. The writer prints it, etc. and more."))
+            .containsExactly("It reads JSON, YAML, etc.", "The writer prints it, etc. and more.")
+    }
+
+    @Test
+    fun `a row of a table and the line after it start a paragraph, and a message breaks at its line breaks`() {
+        val usage =
+            listOf(
+                "Usage: tool [--force] FILE",
+                "  --force   overwrite the file",
+                "  FILE      the file",
+                "A sentence."
+            )
+
+        assertThat(Prose.sentences(usage, 1).map { it.text to it.segment })
+            .containsExactly(
+                "Usage: tool [--force] FILE" to 0,
+                "--force   overwrite the file" to 1,
+                "FILE      the file" to 2,
+                "A sentence." to 3
+            )
+        assertThat(Prose.sentences(listOf("It ends.  The next one", "wraps"), 1)).hasSize(2)
+        assertThat(
+            Prose.sentences(listOf("Usage: tool\\n  -f  force\\nmore"), 4, escapes = true).map {
+                it.line to
+                    it.text
+            }
+        ).containsExactly(4 to "Usage: tool", 4 to "-f  force", 4 to "more")
+        assertThat(Prose.sentences(listOf("a\\nb"), 1).map { it.text }).containsExactly("a\\nb")
+    }
+
+    @Test
+    fun `a code block, a table of options, and a commented-out declaration of a comment are no prose`() {
+        val kotlin =
+            "// Usage: tool [--force] FILE\n//   --force   ${words(20)}\n//   FILE      ${words(20)}\nfun a() = 1\n\n" +
+                "// val x = listOf(${words(20)},\n//     ${words(20)})\nfun b() = 2\n\n" +
+                "/**\n * Prints the tree.\n *\n *     root \u2192 other\n *     ${words(
+                    40
+                )}\n *\n * ```\n * a \u2014 b\n * ```\n" +
+                " * ~~~\n * ${words(40)}\n * ~~~\n */\nfun c() = 3\n\n" +
+                "// ${words(40)}\nfun d() = 4\n\n" +
+                "/**\n * @param x ${words(10)}\n *     ${words(30)}\n */\nfun e(x: Int) = x\n\n" +
+                "// The map {\n// }\nfun f() = 6\n"
+        val go = "// Package g prints trees.\n//\n// Output:\n//\n//\troot \u2192 child\n//\t${words(40)}\npackage g\n"
+        val shell =
+            "# Usage: run.sh [--test]\n#   --test  ${words(
+                20
+            )}\n#           ${words(20)}\n#   FILE    ${words(20)}\n#\n" +
+                "# ${words(20)}\n# ${words(20)}.\n"
+        val message = "fun main() {\n    println(\"Usage: tool\\n  --force   ${words(
+            20
+        )}\\n  FILE   ${words(20)}\")\n}\n"
+
+        assertThat(findings("A.kt", "kotlin", kotlin)).containsExactly("25 W3", "29 W3")
+        assertThat(findings("g.go", "go", go)).isEmpty()
+        assertThat(findings("run.sh", "shell", shell)).containsExactly("6 W3")
+        assertThat(findings("M.kt", "kotlin", message)).isEmpty()
     }
 
     @Test

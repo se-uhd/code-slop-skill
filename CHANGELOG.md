@@ -112,6 +112,10 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- W1 and W3 leave out the code of a comment, such as an indented block or a commented-out declaration. A row of a table
+  is a paragraph of its own, and a `\n` of a message breaks its line.
+- A sentence ends after a URL, after a quotation that ends with its mark, and after `etc.` before a capital, and the
+  mark of inches in `12"` opens no quotation.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

@@ -247,8 +247,8 @@ out a word inside a longer phrase that the line also uses. Code spans, link targ
 
 - `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9).
   `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments.
-- `check-comments` applies it to each comment line outside a directive of a tool (CM13), with the exemption comments
-  that `tests/Allowances.kt` reads for the test scanner. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
+- `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
+  with the exemption comments that `tests/Allowances.kt` reads for the test scanner. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
 - `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions,
   besides `rules/writing.toml`, which lists the words that its rules detect.
 - W4 of `rules/writing.toml` applies it to commit messages, messages, and the texts of a session.
@@ -325,8 +325,11 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, with `candidate-reason`.
   `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
   to judgment.
-- The detectors of `cli/.../writing/detectors/` read passages: a comment group, a block of a Markdown file, the
-  subject or a bullet of a commit message, or a message. `Sources` makes them from the comment extractor, the lines of
+- The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
+  Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
+  line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
+  declaration (`CommentCode`). A row of a table, with a gap of two spaces between words, is a paragraph of its own, and
+  a `\n` of a message breaks its line. `Sources` makes the passages from the comment extractor, the lines of
   `MarkdownLines`, a commit message, and the string literals of the message calls of the comment profiles.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and

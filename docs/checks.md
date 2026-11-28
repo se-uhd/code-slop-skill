@@ -105,8 +105,8 @@ loads the jar with `detektPlugins` and configures the rule set `code-slop-commen
 `"escape hatch" = "exemption"` (rules MD9 and CM13). `check-markdown` refuses such a word in a line of a Markdown file
 outside the front matter and the code blocks, `check-comments` in a comment outside a directive, and `catalog --check`
 in a catalog or a profile of this repository. A word or a phrase matches as a whole word in any case, so a plural needs
-an entry of its own, and the words of a phrase match across any space on one line. Code spans, link targets, and URLs
-are not prose, so a quoted name stays in a code span. The message names the text to use instead.
+an entry of its own, and the words of a phrase match across any space on one line. Code spans, code blocks, link targets, and
+URLs are not prose, so a quoted name stays in a code span. The message names the text to use instead.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ reason why its wording stays, and `code-slop writing` names each of them on stde
 words is a problem of the configuration. Inside a file, an exemption comment stays the only exemption. The copies that
 `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
 wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
-in straight double quotes are no prose of the writer, also when they span lines. In a comment or a Markdown file, an
+in straight double quotes are no prose of the writer, also when they span lines of a paragraph. In a comment or a Markdown file, an
 exemption comment with the ID of a writing rule exempts its lines, as `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
