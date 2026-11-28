@@ -460,18 +460,52 @@ Coffee Kitty switches on only the feedback after an edit and keeps its commit ch
 Before a tool call, the dispatcher of a repository with `[hook] posts` finds the texts that the call posts (`Posts`).
 It parses a shell command and never runs it:
 
-- `gh pr create|edit|comment|review` and `gh issue create|edit|comment`, with the title of `--title` or `-t` and the
-  body of `--body` or `-b`, or of the file of `--body-file` or `-F`, which the hook reads;
-- `git push` with `-o merge_request.title=...` or `-o merge_request.description=...`, also as `--push-option`;
-- `glab mr|issue create|update|note`, with `--title`, `--description`, and `--message`.
+- `gh pr create|edit|comment|review|close|reopen` and `gh issue create|edit|comment|close|reopen`, with the title of
+  `--title` or `-t`, the body of `--body` or `-b`, or of the file of `--body-file` or `-F`, which the hook reads, and
+  the comment of `--comment` or `-c`;
+- `git push` with `-o merge_request.title=...` or `-o merge_request.description=...`, also as `--push-option` and as
+  `git -c push.pushOption=...`;
+- `glab mr|issue create|update|note|comment`, with `--title`, `--description`, and `--message`;
+- `gh api` and `glab api` with the method POST, PATCH, or PUT, which a call with fields gets without `-X`, to an
+  endpoint of issues, pull requests, merge requests, reviews, comments, replies, notes, or discussions, with the fields
+  `title`, `body`, and `description` of `-f`, of `-F`, also from a file with `@`, and of the JSON of `--input`, also
+  nested as in `comments[][body]`; and `graphql` with a mutation, with the strings of its arguments `body`, `title`,
+  and `description` and the variables that they name (`ApiPosts`);
+- `curl` to `api.github.com`, `/api/v3/`, `/api/v4/`, or `/api/graphql` with the same rules for the body of `-d`, the
+  other `--data` options, `--json`, `-F`, `--form-string`, `-T`, and the query string, as JSON or as a form.
 
-`ShellLine` removes the quotes, keeps the escapes of double quotes and of ANSI-C quotes, and gives a command its
-standard input from a heredoc, a here-string, a redirection from a file, or a pipe. A command substitution of `cat`,
-`echo`, or `printf '%s'` gives what these commands print, so that `--body "$(cat <<'EOF' ... EOF)"` and
-`--body-file - <<'EOF'` give the body. Every other expansion becomes the word `X`. A command after `cd <dir>` reads
-its body file relative to that directory. An MCP tool posts the text of the input fields that `[[hook.post-tools]]`
-names, with `name`, a regular expression that matches the whole tool name in any case, and `fields` (default
-`["text"]`). Its registration needs a matcher for the tool as well.
+The hook leaves out the texts of a merge commit (`gh pr merge --subject|--body`), release notes (`gh release`,
+`glab release`), and the API of other objects, such as wikis, gists, and repositories, and it reads no other HTTP
+client, such as `wget`, and no URL from a variable that the line does not set.
+
+`ShellLine` splits a line into its simple commands, also those of a subshell, a group, a loop, a condition, a command
+substitution, and a process substitution. It removes the quotes, keeps the escapes of double quotes and of ANSI-C
+quotes, and gives a command its standard input from a heredoc, a here-string, a redirection from a file, or a pipe. A
+command substitution of `cat`, `echo`, or `printf '%s'` gives what these commands print, so that
+`--body "$(cat <<'EOF' ... EOF)"` and `--body-file - <<'EOF'` give the body, and a file that the line writes before
+it posts, with a redirection or `tee`, holds what the line writes into it. Every other expansion becomes the word `X`.
+A command after `cd <dir>` reads its body file relative to that directory. `ShellCommands` then removes the reserved
+words of compound commands, such as `if`, `do`, `!`, and `{`, and wrappers such as `env`, `command`, `exec`, `time`,
+`nohup`, `timeout`, `nice`, and `stdbuf`, gives `xargs` the words of its standard input, and parses the string of
+`bash -c`, `sh -c`, `zsh -c`, and `eval` as a line of its own. A posting tool among the arguments of another command,
+as in `sudo gh pr comment`, counts as a command of its own. `Flags` reads the options the way pflag, the parser of gh
+and glab, reads them, also in a group of short options such as `-db <body>`.
+
+The check fails closed. When the hook cannot read a text, it refuses the call and asks for a plain form, such as
+`gh pr comment <n> --body-file <file>`: for a title or a body that is only an expansion, a body file that does not
+exist before the call or that the line writes with another command, and a standard input that it does not know. In a
+line that names a posting tool, it also refuses what the parser cannot follow: a function or an alias that the line
+defines, a `case` statement, a command whose name comes from an expansion, and a string of `eval` or `sh -c` that
+comes from one. Such a refusal is a blocking finding of `TextGuard` below, with the command in the hash, so the
+identical command again goes to the user, or runs with a note in Codex.
+
+The parser does not follow a script file that a line runs (`bash script.sh`, `source`), a command on another host
+(`ssh`), `watch`, an alias or a function of the profile of the shell, which the line does not show, or a program in
+another language that posts.
+
+An MCP tool posts the text of the input fields that `[[hook.post-tools]]` names, with `name`, a regular expression
+that matches the whole tool name in any case, and `fields` (default `["text"]`). Its registration needs a matcher for
+the tool as well.
 
 `TextGuard` decides on the texts of one call:
 
@@ -483,8 +517,8 @@ names, with `name`, a regular expression that matches the whole tool name in any
   denies the call and gives the reason to the model. The pi extension asks with `ctx.ui.confirm`, and without a UI
   lets the call run with the reason as a note. Codex 0.172 treats `"ask"` as a failed hook and runs the call without a
   word, so Codex gets `additionalContext` with the findings instead.
-- The hooks of one call get the same decision by `tool_use_id`, because Claude Code runs one handler for each `if` that
-  matches the command.
+- The hooks of one call get the same decision by `tool_use_id`, because a client may run several handlers for one call,
+  such as those of the repository and of the plugin.
 - An HTML comment `<!-- code-slop: allow <ID> <reason> -->` in a Markdown body exempts its line, or, on a line of its
   own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
   `ExemptionComment`).
@@ -495,10 +529,12 @@ names, with `name`, a regular expression that matches the whole tool name in any
 most `stop-blocks` times between two prompts of the user, never refuses a text that it refused before, and every
 attempt to send a text ends with the call running or the user deciding, whatever texts the agent sends.
 
-Claude Code registers `PreToolUse` with the matcher `Bash` and one handler for each of `"if": "Bash(gh pr *)"`,
-`Bash(gh issue *)`, `Bash(glab *)`, and `Bash(git push *)`, so that the hook starts only for these commands. Codex
-has no `if`, so its launcher runs for each shell command and exits without the JVM unless the command names `gh`,
-`glab`, or `git push`. `vendor --check` needs these registrations only with `[hook] posts = true`.
+Claude Code registers `PreToolUse` with the matcher `Bash` and one handler without `if`, because a pattern such as
+`Bash(gh pr *)` matches only the start of a command and misses `timeout 60 gh pr comment` and a loop. Codex runs its
+handler for each shell command as well. The launcher exits without the JVM unless the command, read without the quotes
+and backslashes of the shell, names `gh` or `glab`, `merge_request.` or `pushOption`, the API of GitHub or GitLab, or
+the verb of a post after any name, such as `$GH pr comment`, so that a line without a posting tool costs a few
+milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true`.
 
 ### Briefs, reports, and replies
 

@@ -124,7 +124,8 @@ kinds = ["comment", "commit", "doc", "message"]
 # The Stop hook blocks the end of a turn while a file that the turn edited has findings of check-markdown or
 # check-comments, under the limit stop-blocks.
 stop-texts = true
-# A pull request, a merge request, an issue, or a comment that gh, glab, or git push -o is about to post.
+# A pull request, a merge request, an issue, or a comment that gh, glab, git push -o, or a call of the API of GitHub
+# or GitLab is about to post.
 posts = true
 # The tools of MCP servers that post a text, with the input fields that hold it.
 post-tools = [{ name = "mcp__chat__post_message", fields = ["text"] }]

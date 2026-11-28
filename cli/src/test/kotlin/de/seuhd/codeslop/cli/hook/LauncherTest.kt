@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.util.Git
@@ -112,13 +113,53 @@ class LauncherTest {
         strings = [
             """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh pr create --body x"}}""",
             """{"hook_event_name":"PreToolUse","tool_name":"bash","tool_input":{"command":"cd a; x/gh issue edit"}}""",
-            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git -C a push -o x"}}""",
             """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"glab mr note 1 -m x"}}""",
             """{"hook_event_name":"PreToolUse","tool_name":"mcp__chat__post","tool_input":{"text":"x"}}"""
         ]
     )
     fun `passes a call before a tool that posts a text`(event: String) {
         assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    private fun shell(command: String): String =
+        Json.write(
+            mapOf(
+                "hook_event_name" to "PreToolUse",
+                "tool_name" to "Bash",
+                "tool_input" to mapOf("command" to command)
+            )
+        )
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git push -o ci.skip origin main",
+            "grep -rn github.com ghq",
+            "GH_TOKEN=x make release",
+            "curl -s https://example.com/x.json"
+        ]
+    )
+    fun `skips a shell command that names no tool that posts`(command: String) {
+        assertThat(run(shell(command))).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "timeout 60 gh pr comment 1 --body x",
+            "\"gh\" pr create",
+            "g\\h pr create",
+            "gh\tpr create",
+            "gh \\\n  pr create",
+            "x=1; \$GH pr comment 1",
+            "git -c push.pushOption=merge_request.title=x push",
+            "git -C a push -o merge_request.title=x",
+            "curl -X POST https://api.github.com/repos/o/r/issues",
+            "cat x | xargs glab mr note 1 -m"
+        ]
+    )
+    fun `passes a shell command that posts a text in each form`(command: String) {
+        assertThat(run(shell(command)).second).startsWith("code-slop:")
     }
 
     @ParameterizedTest

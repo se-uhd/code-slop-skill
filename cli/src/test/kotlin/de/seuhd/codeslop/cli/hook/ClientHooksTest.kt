@@ -70,11 +70,11 @@ class ClientHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
-    fun `lets Claude Code start the hook before a shell call only for a command that posts`(path: String) {
-        val conditions = handlers(path).getValue("PreToolUse").map { it["if"] }
+    fun `lets Claude Code start the hook before every shell call, which the launcher filters`(path: String) {
+        val handlers = handlers(path).getValue("PreToolUse")
 
         assertThat(matchers(path).getValue("PreToolUse")).containsExactly("Bash")
-        assertThat(conditions).containsExactly("Bash(gh pr *)", "Bash(gh issue *)", "Bash(glab *)", "Bash(git push *)")
+        assertThat(handlers).singleElement().matches { "if" !in it.keys }
     }
 
     @Test

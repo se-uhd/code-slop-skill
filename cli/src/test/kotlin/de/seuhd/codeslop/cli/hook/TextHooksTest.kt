@@ -48,6 +48,9 @@ class TextHooksTest {
     private fun decision(hook: HookOutput): String? =
         (output(hook)["hookSpecificOutput"] as Map<*, *>)["permissionDecision"] as String?
 
+    private fun reason(hook: HookOutput): String =
+        (output(hook)["hookSpecificOutput"] as Map<*, *>)["permissionDecisionReason"].toString()
+
     private fun context(hook: HookOutput): String =
         (output(hook)["hookSpecificOutput"] as Map<*, *>)["additionalContext"].toString()
 
@@ -116,6 +119,47 @@ class TextHooksTest {
         assertThat(decision(noted)).isNull()
         assertThat(context(noted)).contains("uses \"gate\" (W22)")
         assertThat(decision(counted)).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `refuses a post behind a wrapper or in a loop with the findings of its text`(client: String) {
+        configure("[hook]\nposts = true\n")
+        val commands =
+            listOf(
+                "timeout 60 gh pr comment 1 --body 'A $DASH B'",
+                "for n in 1; do gh pr comment \"\$n\" --body 'C $DASH D'; done",
+                "bash -c \"gh issue comment 3 --body 'E $DASH F'\""
+            )
+
+        val hooks =
+            commands.mapIndexed { index, command ->
+                dispatcher().handle(
+                    Events.parse(client, "pre-tool-use-bash", repository.root, command = command, id = "w-$index")
+                )
+            }
+
+        assertThat(hooks.map(::decision)).containsOnly("deny")
+        assertThat(hooks.map(::reason)).allMatch { it.contains("(W1)") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `refuses a post whose text it cannot read once, and asks or notes for the identical command`(client: String) {
+        configure("[hook]\nposts = true\n")
+        val command = "gh pr comment 1 --body \"\$BODY\""
+        val post = { id: String ->
+            Events.parse(client, "pre-tool-use-bash", repository.root, command = command, id = id)
+        }
+
+        val first = dispatcher().handle(post("u-1"))
+        val again = dispatcher().handle(post("u-2"))
+        val other = dispatcher().handle(post("u-3").copy(command = "gh pr comment 2 --body \"\$OTHER\""))
+
+        assertThat(decision(first)).isEqualTo("deny")
+        assertThat(reason(first)).contains("gh pr comment --body", "--body-file <file>")
+        assertThat(decision(again)).isEqualTo(if (client == "codex") null else "ask")
+        assertThat(decision(other)).isEqualTo("deny")
     }
 
     @ParameterizedTest

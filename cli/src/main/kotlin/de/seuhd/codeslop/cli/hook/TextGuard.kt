@@ -5,11 +5,10 @@ import java.security.MessageDigest
 
 /**
  * Decides on the texts that a tool call is about to post or to hand to another agent (docs/design.md). It refuses
- * texts with blocking findings once and lets the identical texts through the next time. A post goes through after the
- * user agreed, where the client can ask, and a brief or a report with a note. At most [maxRefusals] refusals of one
- * kind follow a prompt, and the session record keeps the hashes, the counts, and the decision of each call by its
- * `tool_use_id`.
- * [exemption] is the exemption comment in the form that the repository requires.
+ * texts with blocking findings, or texts that code-slop cannot read, once. The identical texts pass the next time: a
+ * post after the user agreed, where the client can ask, and a brief or a report with a note. At most
+ * [maxRefusals] refusals of one kind follow a prompt. The session record keeps the hashes, the counts, and the decision
+ * of each call by its `tool_use_id`. [exemption] is the exemption comment in the form that the repository requires.
  */
 class TextGuard(
     private val session: Session,
@@ -38,7 +37,8 @@ class TextGuard(
         texts: List<Text>,
         findings: TextFindings,
         canAsk: Boolean,
-        toolUseId: String?
+        toolUseId: String?,
+        unreadable: List<String> = emptyList()
     ): Decision {
         var decision: Decision = Decision.Allow(null)
         session.update { record ->
@@ -47,13 +47,13 @@ class TextGuard(
                 decision = earlier
                 return@update record
             }
-            val hash = hash(kind, texts)
+            val hash = hash(kind, texts, unreadable)
             val count = record.refusals[kind.key] ?: 0
             decision =
                 when {
-                    findings.blocking.isEmpty() -> Decision.Allow(note(kind, findings))
-                    hash in record.refused || count >= maxRefusals -> again(kind, findings, canAsk)
-                    else -> Decision.Deny(refusal(kind, findings, canAsk))
+                    findings.blocking.isEmpty() && unreadable.isEmpty() -> Decision.Allow(note(kind, findings))
+                    hash in record.refused || count >= maxRefusals -> again(kind, findings, canAsk, unreadable)
+                    else -> Decision.Deny(refusal(kind, findings, canAsk, unreadable))
                 }
             val refused = decision is Decision.Deny
             record.copy(
@@ -75,13 +75,14 @@ class TextGuard(
     private fun again(
         kind: SessionText,
         findings: TextFindings,
-        canAsk: Boolean
+        canAsk: Boolean,
+        unreadable: List<String>
     ): Decision {
-        val list = list(findings.blocking.map { it.toString() } + findings.notes.map { it.toString() })
+        val list = list(unreadable + findings.blocking.map { it.toString() } + findings.notes.map { it.toString() })
         return if (kind == SessionText.POST && canAsk) {
             Decision.Ask(
-                "code-slop: the agent sends this ${kind.noun} again, which the writing rules find problems in " +
-                    "(${findings.blocking.size}):\n$list"
+                "code-slop: the agent sends this ${kind.noun} again, which the writing rules find problems in or " +
+                    "code-slop cannot read (${findings.blocking.size + unreadable.size}):\n$list"
             )
         } else {
             Decision.Allow(
@@ -94,10 +95,21 @@ class TextGuard(
     private fun refusal(
         kind: SessionText,
         findings: TextFindings,
-        canAsk: Boolean
+        canAsk: Boolean,
+        unreadable: List<String>
     ): String {
         val then =
             if (kind == SessionText.POST && canAsk) "code-slop asks the user before it goes out" else "it goes through"
+        val problems =
+            listOfNotNull(
+                findings.blocking.takeIf { it.isNotEmpty() }?.let {
+                    "the writing rules find problems in it (${it.size}):\n" +
+                        list(it.map { finding -> finding.toString() })
+                },
+                unreadable.takeIf { it.isNotEmpty() }?.let {
+                    "code-slop cannot read the text that the command posts (${it.size}):\n" + list(it)
+                }
+            )
         val notes =
             if (findings.notes.isEmpty()) {
                 ""
@@ -105,8 +117,14 @@ class TextGuard(
                 "\nThese findings do not block it:\n" +
                     list(findings.notes.map { it.toString() })
             }
-        return "code-slop refused this ${kind.noun}, because the writing rules find problems in it " +
-            "(${findings.blocking.size}):\n" + list(findings.blocking.map { it.toString() }) + notes +
+        val rewrite =
+            if (unreadable.isEmpty()) {
+                ""
+            } else {
+                "\nWrite the command so that its text is in the line or in a file that exists before the call, such " +
+                    "as `gh pr comment <n> --body-file <file>`, and send it again."
+            }
+        return "code-slop refused this ${kind.noun}, because " + problems.joinToString("\nAlso, ") + notes + rewrite +
             "\nRewrite the ${kind.noun} and send it again. For a justified case, add the HTML comment " +
             "`<!-- $exemption -->` to the text. If the ${kind.noun} is right as it is, send it again unchanged, and " +
             "$then."
@@ -133,12 +151,15 @@ class TextGuard(
 
     private fun hash(
         kind: SessionText,
-        texts: List<Text>
+        texts: List<Text>,
+        unreadable: List<String>
     ): String =
         MessageDigest
             .getInstance("SHA-256")
             .digest(
-                (listOf(kind.key) + texts.flatMap { listOf(it.label, it.body) }).joinToString("\u0000").toByteArray()
+                (listOf(kind.key) + texts.flatMap { listOf(it.label, it.body) } + unreadable)
+                    .joinToString("\u0000")
+                    .toByteArray()
             ).joinToString("") { "%02x".format(it) }
 
     private fun write(decision: Decision): String =

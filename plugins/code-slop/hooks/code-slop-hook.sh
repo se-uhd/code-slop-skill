@@ -35,16 +35,23 @@ fi
 # The events that a check needs: the start and the end of a turn, and a shell command that names git and commit. An edit
 # counts for a file with an extension of a language adapter of code-slop, of Markdown, or of the baseline (tsv), and for
 # the configuration code-slop.toml, which names the path of the baseline. A patch of Codex that deletes such a file
-# counts too. Before a tool call, only a command that posts a text, with gh, glab, or git push, or a tool of an MCP
-# server counts. grep reads the fields of the event in linear time, and skips the content of a file in tool_response,
-# because JSON escapes the quotes in it. LauncherTest checks the list of extensions against the language adapters.
+# counts too. Before a tool call, a shell command counts when it names a tool or an option that posts a text (gh, glab,
+# merge_request. or pushOption of git push, the API of GitHub or GitLab) or the verb of a post after any name, such as
+# $GH pr comment, and so does a tool of an MCP server. The command is read without the quotes and backslashes of the
+# shell and with a space for each tab and newline, so that "gh", g\h, and gh\<newline> count as gh. grep reads the
+# fields of the event in linear time, and skips the content of a file in tool_response, because JSON escapes the quotes
+# in it. LauncherTest checks the list of extensions against the language adapters, and PostsTest the list of posts.
 extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript'
 files='(\.('"$extensions"')|code-slop\.toml)'
 command='"command" *: *"([^"\\]|\\.)*'
 if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
-    printf '%s' "$event" | grep -E -q \
-        -e "$command"'(gh|glab)[[:space:]]+(pr|issue|mr)[[:space:]]' \
-        -e "$command"'git[[:space:]]([^"\\]|\\.)*push' \
+    plain=$(printf '%s' "$event" | sed -E -e 's/\\[\\"]//g' -e 's/\\[nrt]/ /g' -e "s/[\$]'//g" -e "s/'//g")
+    start='"command" *: *"([^"]*[^"A-Za-z0-9_.-])?'
+    printf '%s' "$plain" | grep -E -q \
+        -e "$start"'(gh|glab)([^"A-Za-z0-9_-]|")' \
+        -e '"command" *: *"[^"]*(merge_request\.|[Pp]ush[Oo]ption|api\.github\.com|/api/v[34]/|/api/graphql)' \
+        -e '"command" *: *"[^"]*[[:space:]](pr|issue|mr)[[:space:]]+(create|edit|comment|review|close|reopen|update|note)' \
+        -e '"command" *: *"[^"]*[[:space:]]api[[:space:]]' \
         -e '"tool_name" *: *"mcp__' ||
         exit 0
 else

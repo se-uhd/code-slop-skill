@@ -45,6 +45,9 @@ in the README. Every release is also a Git tag.
   note when Java or the jar is missing. The hooks of Claude Code and Codex and the pi extension call it.
 - With `[hook] posts`, the hook refuses a pull request, merge request, issue, or comment of `gh`, `glab`, or `git push
   -o` before it runs while its text has findings, and asks the user when the agent sends the same text again.
+- The hook of the posts also checks the calls of `gh api`, `glab api`, and `curl` to the API of GitHub or GitLab.
+- It reads the commands of loops, conditions, substitutions, wrappers such as `timeout`, and `bash -c`, and it refuses
+  a post whose text it cannot read, such as a body from a variable.
 - With `[hook] stop-texts`, the Stop hook also blocks while an edited Markdown file or comment has findings.
 - With `[session]`, the hooks of the plugin refuse a brief or a report of a subagent once and note the findings of a
   reply at the next prompt. All parts are off by default, and a reply never blocks.
