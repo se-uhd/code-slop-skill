@@ -8,7 +8,9 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.MessageCheck
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownExemptions
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
@@ -40,6 +42,8 @@ class WritingEdgesTest {
         }
 
     private fun doc(text: String) = Sources.markdown("a.md", text.lines())
+
+    private val dash = "\u2014"
 
     @Test
     fun `a wrap fills each line up to the width and carries a word before a marker of a block`() {
@@ -155,8 +159,8 @@ class WritingEdgesTest {
 
         assertThat(paragraphs.map { it.line }).containsExactly(1, 5)
         assertThat(tables.map { it.line to it.role }).containsExactly(
-            1 to Passage.Role.QUOTE,
-            3 to Passage.Role.QUOTE,
+            1 to Passage.Role.TABLE,
+            3 to Passage.Role.TABLE,
             4 to Passage.Role.TEXT,
             5 to Passage.Role.TABLE,
             7 to Passage.Role.TABLE
@@ -317,7 +321,7 @@ class WritingEdgesTest {
     }
 
     @Test
-    fun `a rule gives candidates in its candidate kinds, and a table of words to avoid quotes them`() {
+    fun `a rule gives candidates in its candidate kinds, and a table of words to avoid quotes its first column`() {
         val context = WritingContext(AvoidedWords(mapOf("footgun" to "the mistake")))
         val post =
             Sources.markdown(
@@ -330,7 +334,8 @@ class WritingEdgesTest {
 
         assertThat(all.map { it.rule to it.candidate }).containsExactly("W4" to true, "W22" to false)
         assertThat(writing.findings(post.map { it.copy(kind = TextKind.POST) }).map { it.rule }).containsExactly("W22")
-        assertThat(post.map { it.role }).containsExactly(Passage.Role.TEXT, Passage.Role.QUOTE, Passage.Role.QUOTE)
+        assertThat(post.map { it.role }).containsExactly(Passage.Role.TEXT, Passage.Role.TABLE, Passage.Role.TABLE)
+        assertThat(post.last().lines).containsExactly("| X | the mistake |")
         assertThat(WritingRule.exampleKinds(TextKind.REPLY)).containsExactlyInAnyOrder("reply", "post", "doc")
         assertThat(WritingRule.exampleKinds(TextKind.COMMIT)).containsExactly("commit")
     }
@@ -409,6 +414,39 @@ class WritingEdgesTest {
                 assertThat(alone).containsExactly("W7")
             }
         }
+    }
+
+    @Test
+    fun `the text of an HTML line, of a GitHub alert, and of the later columns of a table of avoided words is prose`() {
+        val passages =
+            doc(
+                "<p>The tool works $dash and flushes.</p>\n\n<details><summary>Why $dash now</summary>\n\n" +
+                    "> [!NOTE]\n> It works $dash and flushes.\n\n> A quote $dash kept.\n\n" +
+                    "| Avoid | Use instead |\n| --- | --- |\n| a $dash b | It works $dash now. |\n\n" +
+                    "<!--\nhidden $dash text\n-->\n<pre>\ncode $dash here\n</pre>\n" +
+                    "<p>Run <code>a $dash b</code> now.</p>"
+            )
+
+        assertThat(found("W1", passages)).containsExactly(1, 3, 6, 12)
+    }
+
+    @Test
+    fun `an indented code block outside a list is no prose, and an exemption in a code block exempts nothing`() {
+        val passages =
+            doc("Run the tool:\n\n    a \u2192 b\n    c $dash d\n\n- an item\n\n    more of the item $dash here\n")
+        val lines =
+            listOf(
+                "The tool $dash works.",
+                "",
+                "```markdown",
+                "<!-- code-slop: allow-file W1 the rules quote it -->",
+                "```"
+            )
+
+        assertThat(found("W1", passages)).containsExactly(8)
+        assertThat(
+            MarkdownExemptions(lines, ExemptionComment.from(Config.EMPTY, setOf("W1"))).covers("W1", 0)
+        ).isFalse()
     }
 
     @Test

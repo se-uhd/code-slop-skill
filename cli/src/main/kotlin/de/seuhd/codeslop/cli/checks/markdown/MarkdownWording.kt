@@ -43,7 +43,7 @@ class MarkdownWording(
     ): List<Violation> =
         exemptions.toSortedMap().flatMap { (path, exemption) ->
             val text =
-                MarkdownLines(files.getValue(path)).text().filterNot { exemption.covers(MD9, it.first) }
+                MarkdownLines(files.getValue(path)).text(indented = true).filterNot { exemption.covers(MD9, it.first) }
             exemption.invalid.map { (index, message) -> Violation(path, index + 1, message) } +
                 text.flatMap { (index, line) ->
                     words.find(line).map {

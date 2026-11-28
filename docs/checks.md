@@ -150,8 +150,9 @@ reason why its wording stays, and `code-slop writing` names each of them on stde
 words is a problem of the configuration. Inside a file, an exemption comment stays the only exemption. The copies that
 `vendor` manages and test data in a directory `fixtures`, `__fixtures__`, `testdata`, or `test/resources` keep their
 wording. A code span, a code block, a quoted passage of a Markdown file, and a quotation
-in straight double quotes are no prose of the writer, also when they span lines of a paragraph. In a comment or a Markdown file, an
-exemption comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
+in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert such as
+`> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment
+with the ID of a writing rule exempts the lines that `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose

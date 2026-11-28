@@ -14,13 +14,38 @@ class MarkdownLines(
     fun prose(): List<Pair<Int, String>> =
         text().filter { (_, line) -> !line.trimStart().startsWith("|") && !LINK_TARGET.matches(line) }
 
-    /** Returns the index and the text of each line outside the front matter and code blocks, with the tables. */
-    fun text(): List<Pair<Int, String>> {
+    /**
+     * Returns the index and the text of each line outside the front matter and the fenced code blocks, with the tables.
+     * With [indented], the lines of a code block indented by four spaces or a tab after a blank line, outside a list,
+     * stay out too, as CommonMark reads them.
+     */
+    fun text(indented: Boolean = false): List<Pair<Int, String>> {
         var inCode = false
+        val blocks = IndentedBlocks()
         return lines.withIndex().mapNotNull { (index, line) ->
             val fence = line.trimStart().startsWith("```") || line.trimStart().startsWith("~~~")
             if (fence) inCode = !inCode
-            if (index < frontMatterEnd || fence || inCode) null else index to line
+            val code = fence || inCode || blocks.next(line, indented && !inCode && !fence)
+            if (index < frontMatterEnd || code) null else index to line
+        }
+    }
+
+    private class IndentedBlocks {
+        private var block = false
+        private var list = false
+        private var blank = true
+
+        fun next(
+            line: String,
+            open: Boolean
+        ): Boolean {
+            val deep = INDENTED.containsMatchIn(line)
+            if (line.isNotBlank()) {
+                block = open && deep && (block || (blank && !list))
+                if (!block) list = ITEM.containsMatchIn(line) || (list && (deep || line.startsWith(" ")))
+            }
+            blank = line.isBlank()
+            return block
         }
     }
 
@@ -38,6 +63,8 @@ class MarkdownLines(
 
     companion object {
         val LINK_TARGET = Regex("""^\[[^]]+]: \S+$""")
+        private val INDENTED = Regex("""^(?: {4}|\t)""")
+        private val ITEM = Regex("""^\s*(?:[-*+]|\d+[.)])\s""")
 
         /** Splits [text] into lines as `File.readLines` of Kotlin does, which the Gradle tasks used. */
         fun split(text: String): List<String> = text.lines().let { if (it.last().isEmpty()) it.dropLast(1) else it }

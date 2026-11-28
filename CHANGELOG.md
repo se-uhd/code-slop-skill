@@ -125,6 +125,9 @@ in the README. Every release is also a Git tag.
   same text and fails as the rule does, so the texts of a session keep the refusal of the rule.
 - W1 finds every arrow but the symbols of keys, and W2 the hourglass, the star, and the other emoji of the technical and
   arrow blocks.
+- The writing rules read the text of an HTML line, of a GitHub alert, and of the columns after the first of a table of
+  avoided words, and they skip the indented code blocks of Markdown and an HTML comment over several lines.
+- An exemption comment in a code block of a Markdown file exempts nothing.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.

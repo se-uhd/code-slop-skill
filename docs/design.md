@@ -246,8 +246,8 @@ case, and the words of a phrase match across any space. `find` returns the uses 
 out a word inside a longer phrase that the line also uses. Code spans, link targets, and URLs are not prose.
 
 - `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9),
-  also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML
-  comments.
+  fenced or indented, also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments
+  of a file from HTML comments outside the code blocks.
 - `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
   with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an exemption comment covers its own
   line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
@@ -332,8 +332,10 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
   declaration (`CommentCode`). A row of a table, with a gap of two spaces between words, is a paragraph of its own, and
-  a `\n` of a message breaks its line. `Sources` makes the passages from the comment extractor, the lines of
-  `MarkdownLines`, a commit message, and the string literals of the message calls of the comment profiles.
+  a `\n` of a message breaks its line. A Markdown block is the text of an HTML line or of a GitHub alert too, and a
+  table of vocabulary to avoid quotes the words of its first column only. `Sources` makes the passages from the comment
+  extractor, the lines of `MarkdownLines`, a commit message, and the string literals of the message calls of the
+  comment profiles.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`. The words of a rule go through `AvoidedWords`, the
