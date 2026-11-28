@@ -83,6 +83,29 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `an exemption comment with the ID of a writing rule exempts its lines in comments and Markdown`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write(
+            "src/Main.kt",
+            "// code-slop: allow W18 the comment quotes a name\n// Utilizes the cache\nfun main() {}\n\n" +
+                "// Utilizes more\nfun other() {}\n"
+        )
+        repository.write(
+            "README.md",
+            "# Title\n\n<!-- code-slop: allow W18 the paragraph quotes a name -->\nThe tool leverages a cache.\n\n" +
+                "It leverages more.\n\n<!-- code-slop: allow W18 -->\n"
+        )
+        repository.write("docs/limits.yml", "lineLength: 120\nfiles:\n  - glob: \"*.md\"\n    source: \"a test\"\n")
+        val toml =
+            "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[markdown]\nlimits = 'docs/limits.yml'\n" +
+                "[writing]\nkinds = ['comment', 'doc']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        assertThat(rules(CommentCheck().check(request).violations)).containsExactly("src/Main.kt:5 W18")
+        assertThat(rules(MarkdownCheck().check(request).violations)).containsExactly("README.md:8 -", "README.md:6 W18")
+    }
+
+    @Test
     fun `check-messages names the missing languages, and a problem of the settings fails every check`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("config/markdown/limits.yml", "lineLength: 120\nfiles: []\n")
