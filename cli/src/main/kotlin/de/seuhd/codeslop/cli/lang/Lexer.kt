@@ -351,7 +351,7 @@ private class JsxElements(
     private fun closing(name: String): Boolean {
         lexer.pos += 2
         space()
-        val closed = (name() ?: "") == name
+        val closed = name().orEmpty() == name
         space()
         val ends = at('>')
         if (ends) lexer.pos++

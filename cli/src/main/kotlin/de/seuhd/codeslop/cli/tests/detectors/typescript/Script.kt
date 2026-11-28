@@ -52,9 +52,9 @@ internal object Script {
     fun tests(file: SourceFile): List<Chain> = chains(file).filter { isTest(file, it) }
 
     /**
-     * The calls `<context>.skip(...)` without a reason in the callbacks of the tests of [file], where the callback
-     * takes the context of the test as its parameter at [position], such as `ctx` of Vitest or `testInfo` of
-     * Playwright. A reason is a string that is not blank, and a skip with another value is left to a review.
+     * The calls `<context>.skip(...)` without a reason in the callbacks of the tests of [file]. The callback takes the
+     * context of the test as its parameter at [position], such as `ctx` of Vitest or `testInfo` of Playwright. A
+     * reason is a string that is not blank, and a skip with another value is left to a review.
      */
     fun contextSkips(
         file: SourceFile,

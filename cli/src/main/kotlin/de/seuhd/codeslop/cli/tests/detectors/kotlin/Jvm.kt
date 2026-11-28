@@ -168,9 +168,9 @@ class JvmReflection : Detector {
 }
 
 /**
- * I6: a test that reads the production source text, by a path relative to the working directory, also below `..`,
- * after `System.getProperty("user.dir")`, or after a variable of the file that holds the working directory, such as
- * `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
+ * I6: a test that reads the production source text by a path relative to the working directory, also below `..` or
+ * after `System.getProperty("user.dir")`. A variable of the file that holds the working directory counts as well, such
+ * as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
  */
 class JvmSourceText : Detector {
     override val rule = "I6"
@@ -330,9 +330,9 @@ class JvmFileWrite :
 /**
  * T2b: the test takes its boundary values from the constant that the production check uses. The detector finds a
  * reference to a `const val` of the production code, qualified by its class or object, as `Owner::NAME`, or imported
- * under any alias. It also finds one in the scope of `with(Owner)`, `Owner.run`, `Owner.apply`, `it` of `Owner.let`
- * or `Owner.also`, an extension of `Owner`, or a function with the context `Owner`, and bare in the package of a
- * top-level constant.
+ * under any alias. It also finds one in the scope of `with(Owner)`, `Owner.run`, `Owner.apply`, and `it` of `Owner.let`
+ * or `Owner.also`. An extension of `Owner` and a function with the context `Owner` count too, and a bare name in the
+ * package of a top-level constant.
  */
 class JvmConstraintConstant : Detector {
     override val rule = "T2b"

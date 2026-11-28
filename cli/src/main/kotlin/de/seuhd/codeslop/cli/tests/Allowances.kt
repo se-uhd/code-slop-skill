@@ -164,12 +164,12 @@ class Allowances(
     }
 
     private companion object {
-        val CONTINUED = setOf(":", ",", "(", "<", "where", "by", "=")
-        val CONTINUING = setOf(":", ",", "{", "where", ")", ">", ".")
-        val OPENING = setOf("(", "[", "{")
-        val DECLARATIONS = setOf("class", "object", "interface", "struct", "enum", "extension", "protocol")
-        val BLOCKS = setOf("describe", "context", "suite", "fdescribe", "xdescribe")
-        val MODIFIERS =
+        private val CONTINUED = setOf(":", ",", "(", "<", "where", "by", "=")
+        private val CONTINUING = setOf(":", ",", "{", "where", ")", ">", ".")
+        private val OPENING = setOf("(", "[", "{")
+        private val DECLARATIONS = setOf("class", "object", "interface", "struct", "enum", "extension", "protocol")
+        private val BLOCKS = setOf("describe", "context", "suite", "fdescribe", "xdescribe")
+        private val MODIFIERS =
             setOf(
                 "public",
                 "internal",

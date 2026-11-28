@@ -145,7 +145,7 @@ class ScanContext(
 
     /**
      * The value of [key] that [compute] gives once per scan, such as an index of the production files that the
-     * detectors of every test file read, so that a full scan stays linear in the size of the repository.
+     * detectors of every test file read. A full scan thus stays linear in the size of the repository.
      */
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> shared(

@@ -20,8 +20,8 @@ class ExemptionExample(
             .orEmpty()
 
     /**
-     * The lines for the files of [errors], per comment marker: an exemption comment for the rule of its first error
-     * that is no [Scanner.ALLOW], and the form of an exemption comment when one of the errors is an `ALLOW` error.
+     * The lines for the files of [errors], per comment marker. One shows an exemption comment for the rule of the
+     * first error that is no [Scanner.ALLOW], and one shows the form of an exemption comment after an `ALLOW` error.
      */
     fun lines(errors: List<ScanFinding>): List<String> =
         errors.groupBy { marker(it.path) }.flatMap { (marker, findings) ->

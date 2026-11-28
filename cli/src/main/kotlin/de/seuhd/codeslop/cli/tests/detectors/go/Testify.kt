@@ -53,11 +53,6 @@ internal object Testify {
         return owner.name in OBJECTS && owner.calls.size == 1 && call.chain.arguments(owner).isEmpty()
     }
 
-    fun assertion(
-        file: SourceFile,
-        call: Call
-    ): Boolean = arguments(file, call) != null
-
     fun compared(arguments: List<IntRange>): Pair<IntRange, IntRange>? =
         arguments.takeIf { it.size >= 2 }?.let { it[0] to it[1] }
 

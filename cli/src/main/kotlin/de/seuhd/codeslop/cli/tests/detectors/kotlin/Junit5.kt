@@ -115,9 +115,8 @@ class Junit5RejectedTest : Detector {
 }
 
 /**
- * N5: a disabled test without a reason of at least two words, as an exemption comment needs, and a test that skips
- * itself without such a reason: an assumption with a constant that always skips, such as `assumeTrue(false)`,
- * `Assumptions.abort()`, or `throw TestAbortedException()`.
+ * N5: a disabled test without a reason of at least two words, as an exemption comment needs. A test that skips itself
+ * without such a reason counts too, such as `assumeTrue(false)`, `Assumptions.abort()`, or a `TestAbortedException`.
  */
 class Junit5DisabledWithoutReason : Detector {
     override val rule = "N5"

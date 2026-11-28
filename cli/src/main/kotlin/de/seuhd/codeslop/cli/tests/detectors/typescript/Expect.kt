@@ -102,7 +102,7 @@ abstract class SkippedTest(
 
 /**
  * N9: a matcher that accepts any error: no argument, the base class `Error`, an empty message, or a regular expression
- * of `.*`, which matches any message, and a rejection checked only for an instance of `Error`.
+ * of `.*`, which matches any message. A rejection checked only for an instance of `Error` counts too.
  */
 abstract class ThrowWithoutType(
     final override val profile: String

@@ -50,7 +50,6 @@ class TlcTest {
 
     @Test
     fun `check fails and names the directory of the run when TLC reports a rule other than the one it checks`() {
-        // code-slop: allow I1 the script prints the text of TLC, which Tlc reads
         assertThatThrownBy { check("Error: Invariant Other is violated.\nModel checking completed.") }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining(dir.resolve("work/rule-Small").toString())
@@ -58,7 +57,6 @@ class TlcTest {
 
     @Test
     fun `check fails and names the log of TLC for an error that is not a broken rule`() {
-        // code-slop: allow I1 the script prints the text of TLC, which Tlc reads
         assertThatThrownBy { check("Error: The value of count is odd.\nModel checking completed.") }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining(dir.resolve("work/rule-Small/tlc.out").toString())

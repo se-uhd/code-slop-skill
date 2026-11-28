@@ -8,7 +8,6 @@ import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
-import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
@@ -268,9 +267,9 @@ class NodeTestTrivialAssertion :
 }
 
 /**
- * I5: a timer that waits: the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises`, a call of
- * `promisify(setTimeout)`, and a `setTimeout(callback, ms)` whose callback only resolves the wait of the test, such as
- * the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under test.
+ * I5: a timer that waits, such as the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises` or a call of
+ * `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts when its callback only resolves the wait of the test,
+ * such as the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under test.
  */
 class NodeSleep : Detector {
     override val rule = "I5"

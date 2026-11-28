@@ -129,7 +129,7 @@ object GoBuild {
         fun tags(): List<String>
 
         data class Tag(
-            val name: String
+            private val name: String
         ) : Expression {
             override fun holds(set: Set<String>): Boolean = name in set
 
@@ -137,7 +137,7 @@ object GoBuild {
         }
 
         data class Not(
-            val operand: Expression
+            private val operand: Expression
         ) : Expression {
             override fun holds(set: Set<String>): Boolean = !operand.holds(set)
 
@@ -145,8 +145,8 @@ object GoBuild {
         }
 
         data class And(
-            val left: Expression,
-            val right: Expression
+            private val left: Expression,
+            private val right: Expression
         ) : Expression {
             override fun holds(set: Set<String>): Boolean = left.holds(set) && right.holds(set)
 
@@ -154,8 +154,8 @@ object GoBuild {
         }
 
         data class Or(
-            val left: Expression,
-            val right: Expression
+            private val left: Expression,
+            private val right: Expression
         ) : Expression {
             override fun holds(set: Set<String>): Boolean = left.holds(set) || right.holds(set)
 
