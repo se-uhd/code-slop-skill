@@ -52,12 +52,15 @@ class WritingRulesSyncTest {
         return source
     }
 
-    private fun root(selection: String): Path {
+    private fun root(
+        selection: String,
+        version: String = "2026-11_rev1"
+    ): Path {
         val root = Files.createDirectories(dir.resolve("root"))
         Files.createDirectories(root.resolve("config"))
         Files.writeString(
             root.resolve(WritingRulesSync.CONFIG),
-            "[source]\nrepository = 'a/b'\nversion = 'v1'\ncommit = '0123456789abcdef'\ntarget = 'out'\n\n" +
+            "[source]\nrepository = 'a/b'\nversion = '$version'\ncommit = '0123456789abcdef'\ntarget = 'out'\n\n" +
                 "[[copy]]\nfile = 'shared/format.md'\n\n" +
                 "[[subset]]\nname = 'one'\ntitle = 'One subset'\nscope = 'The scope.'\n" +
                 "layers = ['shared/layer.md']\n$selection"
@@ -92,11 +95,13 @@ class WritingRulesSyncTest {
 
         assertThat(sync.write().exitCode).isEqualTo(0)
         val copy = root.resolve("out/one.md").readText()
-        assertThat(copy).startsWith("# One subset\n").contains("a/b v1 (commit 0123456789ab)", "The scope.", "## Words")
+        assertThat(
+            copy
+        ).startsWith("# One subset\n").contains("a/b 2026-11_rev1 (commit 0123456789ab)", "The scope.", "## Words")
         assertThat(copy.indexOf("(`G.plain`)")).isLessThan(copy.indexOf("(`G.restricted`)"))
         assertThat(copy).contains("Selected: A reason.", "| utilize | use |").doesNotContain("G.one", "Scan for them")
         assertThat(copy)
-            .contains("`shared/layer.md` (sha256 ", "\n  - a nested item of the rule\n", "\n    the copy\n")
+            .contains("`shared/layer.md` (sha256", "\n  - a nested item of the rule\n", "\n    the copy\n")
         assertThat(copy.lines()).anyMatch { it.startsWith("| a cell of a row") && it.endsWith("| x |") }
         assertThat(
             root.resolve("out/format.md").readText()
@@ -125,6 +130,34 @@ class WritingRulesSyncTest {
         assertThat(Files.exists(root.resolve("out"))).isFalse()
         val missing = WritingRulesSync(root, dir.resolve("nothing"))
         assertThat(missing.check().violations.map { it.message }).anyMatch { "lacks" in it }
+    }
+
+    @Test
+    fun `a version that is no label of ai-slop fails, and a missing source names no file as unselected`() {
+        val selection = "[[subset.rule]]\nid = 'G.plain'\nreason = 'A reason.'\n"
+        val good = WritingRulesSync(root(selection), source())
+        assertThat(good.write().exitCode).isEqualTo(0)
+
+        val missing = WritingRulesSync(dir.resolve("root"), dir.resolve("nothing")).check().violations
+        Files.delete(dir.resolve("root").resolve(WritingRulesSync.CONFIG))
+        val labels =
+            listOf("2026-11", "2026-12_rev99", "v1", "2026-11_rev", "2026-1").associateWith {
+                WritingRulesSync(root(selection, it), source()).check().violations.count { violation ->
+                    "no version" in
+                        violation.message
+                }
+            }
+
+        assertThat(missing.map { it.message }).anyMatch { "lacks" in it }.noneMatch { "no file of" in it }
+        assertThat(labels).isEqualTo(
+            mapOf(
+                "2026-11" to 0,
+                "2026-12_rev99" to 0,
+                "v1" to 1,
+                "2026-11_rev" to 1,
+                "2026-1" to 1
+            )
+        )
     }
 
     @Test

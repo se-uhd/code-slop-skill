@@ -135,6 +135,8 @@ in the README. Every release is also a Git tag.
   sentence, a term inside a longer term is no use, and an article in lowercase counts.
 - `glossary --check` skips quotations and the lines of an exemption comment of MD9 or CM13, and MD9 leaves a glossary
   the words of its own table.
+- `writing-rules` accepts only a version label of ai-slop, and `code-slop tropes` names a failure of DNS, TLS, or the
+  connection.
 - A finding of CM13 in a doc comment names the line of its text instead of the line of the opening marker.
 - `PrivateKDoc` reports the KDoc of an internal declaration with the setting `internal: true`, which this repository
   sets. The default `false` keeps the rule as the consumers run it.
