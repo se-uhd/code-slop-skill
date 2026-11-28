@@ -15,4 +15,7 @@ test("t", async () => {
   throws(() => total(1, 2)); // variant N06 N9
   rejects(load()); // variant N07 N3,N9
   await rejects(load(), TypeError);
+  const sleep = promisify(setTimeout);
+  await sleep(1000); // variant N08 I5
+  await scheduler.wait(1000); // variant N09 I5
 });

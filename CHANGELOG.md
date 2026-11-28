@@ -178,3 +178,7 @@ in the README. Every release is also a Git tag.
   and through `assert.strict`. N9 finds `assert.throws(fn, Error)`, and N6 and N5 know `suite`.
 - A rule gives at most one finding per line, also where the detectors of two profiles of a file find it, such as Vitest
   and `node:test` in a repository that declares Vitest.
+- I5 of Node tells a timer that ends the wait of the test from one that acts on the code under test: A `setTimeout`
+  whose callback only resolves the wait, such as the `resolve` of a promise or `done`, stays an error, and one whose
+  callback acts on the code under test, such as a change that the code waits for, is a candidate of the new detector
+  `NodeTimer` for the review. I5 also finds `promisify(setTimeout)` and `scheduler.wait` of `timers/promises`.

@@ -1173,6 +1173,7 @@ await new Promise((resolve) => setTimeout(resolve, 500))
 for (let i = 0; i < 3; i++) {
   await new Promise((resolve) => setTimeout(resolve, 1000))
 }
+setTimeout(() => server.close(), 100)
 ```
 
 Good:

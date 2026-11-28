@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
@@ -266,19 +267,148 @@ class NodeTestTrivialAssertion :
     }
 }
 
-/** I5: a timer that waits, from `setTimeout(callback, ms)` or the `setTimeout(ms)` of `timers/promises`. */
-class NodeSleep :
-    CallDetector("I5", NODE, "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers.") {
-    override fun matches(
+/**
+ * I5: a timer that waits: the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises`, a call of
+ * `promisify(setTimeout)`, and a `setTimeout(callback, ms)` whose callback only resolves the wait of the test, such as
+ * the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under test.
+ */
+class NodeSleep : Detector {
+    override val rule = "I5"
+    override val profile = NODE
+
+    override fun detect(
         file: SourceFile,
-        call: Call
-    ): Boolean {
+        context: ScanContext
+    ): List<Finding> =
+        Timers
+            .of(file)
+            .filter { (_, sleep) -> sleep }
+            .map { (call, _) -> Finding(call.line, MESSAGE) }
+            .distinct()
+
+    private companion object {
+        const val MESSAGE = "A fixed wait makes the test slow and flaky. Wait for the event, or use fake timers."
+    }
+}
+
+/**
+ * I5, a candidate: a `setTimeout(callback, ms)` whose callback acts on the code under test, such as a change that the
+ * code waits for. The test then depends on the real clock, and a review judges whether a fake timer fits.
+ */
+class NodeTimer : Detector {
+    override val rule = "I5"
+    override val profile = NODE
+    override val severity = Severity.CANDIDATE
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Finding> =
+        Timers
+            .of(file)
+            .filter { (_, sleep) -> !sleep }
+            .map { (call, _) -> Finding(call.line, MESSAGE) }
+            .distinct()
+
+    private companion object {
+        const val MESSAGE =
+            "A timer on the real clock triggers what the test waits for. Use fake timers if the order is the point."
+    }
+}
+
+internal object Timers {
+    private val SLEEPS = setOf("timers/promises.setTimeout", "timers/promises.scheduler.wait")
+    private val PROMISIFY = setOf("util.promisify", "util.default.promisify")
+    private val GLOBALS = setOf("globalThis", "global", "window")
+    private const val PROMISE_TYPE_TOKENS = 8
+
+    fun of(file: SourceFile): List<Pair<Call, Boolean>> {
+        val promisified = promisified(file)
+        return file.calls.mapNotNull { call -> fixed(file, call, promisified)?.let { call to it } }
+    }
+
+    private fun promisified(file: SourceFile): Set<String> {
         val tokens = file.tokens
-        val promises = call.name.startsWith("timers/promises.")
-        val delay = call.arguments.getOrNull(if (promises) 0 else 1)
+        return file.calls
+            .filter { it.name in PROMISIFY && it.arguments.singleOrNull()?.let(tokens::render) == "setTimeout" }
+            .mapNotNull { call ->
+                tokens.word(call.chain.start - 2)?.takeIf { tokens.isSymbol(call.chain.start - 1, "=") }
+            }.toSet()
+    }
+
+    private fun fixed(
+        file: SourceFile,
+        call: Call,
+        promisified: Set<String>
+    ): Boolean? {
+        val tokens = file.tokens
+        val sleep = call.name in SLEEPS || (call.position == 0 && call.simpleName in promisified)
+        val timer = !sleep && call.simpleName == "setTimeout" && global(call)
+        val delay = call.arguments.getOrNull(if (timer) 1 else 0)
         val waits = delay != null && !(delay.count() == 1 && tokens[delay.first].text == "0")
-        return (call.simpleName == "setTimeout" || call.name == "timers/promises.setTimeout") && waits &&
-            !file.loops.polling(tokens[call.link.index].start)
+        val active = (sleep || timer) && waits && !file.loops.polling(tokens[call.link.index].start)
+        return when {
+            !active -> null
+            sleep -> true
+            else -> callee(tokens, call.arguments.first()) in resolvers(tokens, call.link.index)
+        }
+    }
+
+    private fun global(call: Call): Boolean =
+        call.position == 0 || (call.position == 1 && call.chain.links[0].name in GLOBALS)
+
+    private fun callee(
+        tokens: Tokens,
+        callback: IntRange
+    ): String? {
+        val arrow = callback.firstOrNull { tokens.isSymbol(it, "=>") }
+        val body = arrow?.let { body(tokens, (it + 1)..callback.last) }
+        return when {
+            callback.count() == 1 -> tokens.word(callback.first)
+            body == null || body.isEmpty() -> null
+            else -> tokens.word(body.first)?.takeIf { called(tokens, body) }
+        }
+    }
+
+    private fun called(
+        tokens: Tokens,
+        body: IntRange
+    ): Boolean = tokens.isSymbol(body.first + 1, "(") && tokens.partner(body.first + 1) == body.last
+
+    private fun body(
+        tokens: Tokens,
+        range: IntRange
+    ): IntRange {
+        val block = tokens.isSymbol(range.first, "{") && tokens.partner(range.first) == range.last
+        val inner = if (block) tokens.inside(range.first) else range
+        return if (!inner.isEmpty() && tokens.isSymbol(inner.last, ";")) inner.first until inner.last else inner
+    }
+
+    private fun resolvers(
+        tokens: Tokens,
+        index: Int
+    ): Set<String> =
+        tokens
+            .enclosings(index)
+            .filter { tokens.isSymbol(it, "(") }
+            .flatMap { open ->
+                val functions = tokens.arguments(open).filter { index in it }.map { Script.parameters(tokens, it) }
+                val executor = if (executor(tokens, open)) functions.firstOrNull()?.firstOrNull() else null
+                functions.flatten().filter { it == "done" } + listOfNotNull(executor)
+            }.filterNotNull()
+            .toSet()
+
+    private fun executor(
+        tokens: Tokens,
+        open: Int
+    ): Boolean {
+        var before = open - 1
+        if (tokens.isSymbol(before, ">")) {
+            before = (before - 1 downTo maxOf(0, before - PROMISE_TYPE_TOKENS))
+                .firstOrNull { tokens.isSymbol(it, "<") }
+                ?.minus(1) ?: return false
+        }
+        return tokens.isWord(before, "Promise") && tokens.isWord(before - 1, "new")
     }
 }
 
