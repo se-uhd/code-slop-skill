@@ -261,3 +261,5 @@ in the README. Every release is also a Git tag.
   character instead of failing, and so does the A2 check of the hooks. It skips a test file that is a symbolic link
   with a note, and a full scan skips a test file that the working tree no longer has. The hooks block on a test file
   that the scan cannot read instead of only telling the user.
+- `scan-tests` resolves the directory of a path argument by its real path, so that an absolute path through a symbolic
+  link to the root, such as `/tmp` on macOS, gets the counts of the baseline of the file.

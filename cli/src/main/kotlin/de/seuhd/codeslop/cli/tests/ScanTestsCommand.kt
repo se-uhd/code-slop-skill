@@ -159,6 +159,7 @@ class ScanTestsCommand(
 
     private fun relative(path: String): String {
         val absolute = Path.of(path).toAbsolutePath().normalize()
-        return if (absolute.startsWith(root)) root.relativize(absolute).toString() else path
+        val real = runCatching { absolute.parent.toRealPath().resolve(absolute.fileName) }.getOrDefault(absolute)
+        return if (real.startsWith(root)) root.relativize(real).toString() else path
     }
 }

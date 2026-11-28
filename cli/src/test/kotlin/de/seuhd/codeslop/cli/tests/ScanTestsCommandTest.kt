@@ -200,6 +200,21 @@ class ScanTestsCommandTest {
     }
 
     @Test
+    fun `takes an absolute path through a symbolic link to the root as a relative one, with its baseline`() {
+        repository.write(path, sleeps(1))
+        run("--create-baseline")
+        val link = Files.createSymbolicLink(work.resolve("link"), repository.root)
+        val missing = link.resolve("src/test/kotlin/Missing.kt").toString()
+
+        val exit = run(link.resolve(path).toString(), missing)
+
+        assertThat(exit).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .containsExactly("src/test/kotlin/Missing.kt: cannot read the file")
+        assertThat(out.toString()).contains("1 errors are tolerated")
+    }
+
+    @Test
     fun `drops the baseline entry of a file without errors and names a file whose count rose`() {
         val other = "src/test/kotlin/BTest.kt"
         repository.write(path, sleeps(1))
