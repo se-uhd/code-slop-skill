@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 
 /**
  * The hooks of the texts with the recorded events of the three clients. The cases are the posts before a tool call,
@@ -353,8 +354,58 @@ class TextHooksTest {
 
         assertThat(output(first)["decision"]).isEqualTo("block")
         assertThat(output(first)["reason"].toString()).contains("report:1: uses \"$DASH\" (W1)")
-        assertThat(same).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(output(same).keys).containsExactly("systemMessage")
         assertThat(clean).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @Test
+    fun `tells the user when the report of a Codex subagent passes at the limit with findings`() {
+        configure("[hook]\nstop-blocks = 1\n[session]\nreports = true\n")
+        val stop = { text: String, active: Boolean ->
+            val event = Events.parse("codex", "subagent-stop", repository.root, text = text, active = active)
+            dispatcher(session = true).handle(event)
+        }
+
+        val first = stop("Done $DASH all.", false)
+        val limit = stop("Done $DASH now.", true)
+
+        assertThat(output(first)["decision"]).isEqualTo("block")
+        assertThat(output(limit).keys).containsExactly("systemMessage")
+        assertThat(output(limit)["systemMessage"].toString()).contains("(W1)")
+    }
+
+    @Test
+    fun `keeps no long quote of a reply and no decision past the next prompt in the session record`() {
+        configure("[hook]\nposts = true\n[session]\nreplies = true\n")
+        val heading = Violation("reply", 1, "uses \"Why The Customer Record Of Jane Roe Fails\" (W10: a heading)")
+        val short = Violation("reply", 3, "uses \"Why It Fails Now\" (W10: a heading)")
+        val replies = mapOf(SessionText.REPLY to listOf(heading, short))
+        val quoting = TextRules { _, _, kind, _ -> TextFindings(notes = replies[kind].orEmpty()) }
+        val session = Dispatcher(repository.root, texts = quoting, session = true)
+        session.handle(
+            Events.parse("claude", "stop", repository.root, text = "## Why The Customer Record Of Jane Roe Fails")
+        )
+        dispatcher().handle(post("claude", "A $DASH B"))
+        val record = Worktrees(repository.root).session(repository.root, "s-claude")
+        val stored = record.read()
+
+        val note = context(session.handle(Events.parse("claude", "user-prompt-submit", repository.root)))
+
+        assertThat(stored.reply).hasSize(2).noneMatch { "Jane" in it }.anyMatch { "\"Why It Fails Now\"" in it }
+        assertThat(stored.decisions).isNotEmpty()
+        assertThat(note).contains("(W10: a heading) on line 1").doesNotContain("Jane")
+        assertThat(record.read().decisions).isEmpty()
+    }
+
+    @Test
+    fun `deletes the old records at a prompt also in a repository with only the hooks of the plugin`() {
+        configure("[session]\nreplies = true\n")
+        val old = repository.write(".git/code-slop/stop-old-agent", "blocks=1\n")
+        Files.setLastModifiedTime(old, FileTime.fromMillis(0))
+
+        prompt()
+
+        assertThat(old).doesNotExist()
     }
 
     @Test
@@ -382,7 +433,7 @@ class TextHooksTest {
         assertThat(context(prompt))
             .startsWith("code-slop:")
             .contains(" 3 ")
-            .contains("- uses \"gate\" (W22) (2 times)", "- uses \"$DASH\" (W1)")
+            .contains("- uses \"gate\" (W22) on lines 1, 2", "- uses \"$DASH\" (W1) on line 1")
         assertThat(next).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
     }
 

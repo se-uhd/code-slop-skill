@@ -524,20 +524,23 @@ pi.
   `"ask"` and shows the user its permission prompt. In `claude -p`, nobody can answer the prompt, so Claude Code
   denies the call and gives the reason to the model. The pi extension asks with `ctx.ui.confirm`, and without a UI
   lets the call run with the reason as a note. Codex 0.172 treats `"ask"` as a failed hook and runs the call without a
-  word, so Codex gets `additionalContext` with the findings instead.
-- The hooks of one call get the same decision by `tool_use_id`, because a client may run several handlers for one call,
-  such as those of the repository and of the plugin.
+  word, so Codex gets `additionalContext` with the findings instead, and the user gets them as `systemMessage`. The
+  refusal and the question say what the client does with the identical text, so that the agent of `claude -p`
+  rewrites the text or adds the exemption comment instead of waiting for a question that never comes.
+- The hooks of one call get the same decision by `tool_use_id` and the hash of the texts, because a client may run
+  several handlers for one call, such as those of the repository and of the plugin. A later call that reuses the ID,
+  as a model provider of pi may, gets a decision of its own.
 - An HTML comment `<!-- code-slop: allow <ID> <reason> -->` in a Markdown body exempts its line, or, on a line of its
   own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
   `ExemptionComment`).
 - A hook that times out lets the call run, which is the default of the three clients, and no registration sets
   `onFailure`. The pi extension gives up after `CODE_SLOP_HOOK_TIMEOUT_MS` (120 s).
 
-`cli/src/test/tla/TextGuard.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3: the hook refuses at
-most `stop-blocks` times between two prompts of the user, never refuses a text that it refused before, never lets a
-text through unchecked in a turn in which it refused one, also after the agent commits a configuration that switches
-the check off, and every attempt to send a text ends with the call running or the user deciding, whatever texts the
-agent sends.
+`cli/src/test/tla/TextGuard.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3: the hook refuses at most
+`stop-blocks` times between two prompts of the user, never refuses a text that it refused before in the session, since
+the record keeps every hash of the session, never lets a text through unchecked in a turn in which it refused one, also
+after the agent commits a configuration that switches the check off, and every attempt to send a text ends with the call
+running or the user deciding, whatever texts the agent sends.
 
 Claude Code registers `PreToolUse` with the matcher `Bash` and one handler without `if`, because a pattern such as
 `Bash(gh pr *)` matches only the start of a command and misses `timeout 60 gh pr comment` and a loop. Codex runs its
@@ -568,19 +571,25 @@ What the clients carry, from the events of `cli/src/test/resources/events/`, rec
 | Reply | `last_assistant_message` of `Stop` | `last_assistant_message` of `Stop` | the last assistant message of `message_end` |
 
 - A brief, and the report of `SubagentHandback`, go through the `TextGuard` of the posts, but the identical text passes
-  the second time with a note instead of a question, because the user did not write it.
+  the second time with a note instead of a question, because the user did not write it. The user gets the findings
+  of such a text as `systemMessage`.
 - The report of `SubagentStop` goes to a Stop guard of its own for each subagent, with the state
-  `stop-<session>-<agent>`, the limit `stop-blocks`, and `stop_hook_active` of the event. Its block
-  `{"decision": "block", "reason": ...}` makes the subagent rewrite the report. The `SubagentStop` of Claude Code
-  carries no `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
+  `stop-<session>-<agent>`, the limit `stop-blocks`, and `stop_hook_active` of the event. Its block `{"decision":
+  "block", "reason": ...}` makes the subagent rewrite the report. At the limit, the report goes through, and the user
+  gets the remaining findings as `systemMessage`, as at the end of a turn. The `SubagentStop` of Claude Code carries no
+  `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
 - At `Stop`, the hook records the deterministic findings in the reply in the session record and prints nothing, so a
   reply never blocks. At the next `UserPromptSubmit`, it adds them once as `additionalContext`, written as facts, as
   the documentation of Claude Code advises for additional context: "code-slop: The previous reply has 3 findings of the
-  writing rules of this repository:", followed by one line for each finding with its count. pi gets the same text as
+  writing rules of this repository:", followed by one line for each finding with its lines. pi gets the same text as
   a message of `before_agent_start`.
 
-The session record keeps for these parts the hashes of the refused texts (`refused`), the refusals of each kind since
-the last prompt (`refusals`), the decision of each call (`decisions`), and the findings in the last reply (`reply`).
+The session record keeps for these parts the hash of every text that the hooks refused in the session (`refused`), the
+refusals of each kind since the last prompt (`refusals`), the outcome of each call until the next prompt
+(`decisions`), and the line and the message of each finding in the last reply (`reply`), in which a quote of more than
+four words, such as a heading, becomes its count of words. It keeps no text of a post, a brief, or a report. Each
+prompt deletes the records and the states of the Stop guard that nobody changed for 30 days, also in a repository
+with only the hooks of the plugin.
 For every hook, it keeps the commit at HEAD of each worktree (`starts`), the configuration file of HEAD (`configs`),
 and the parts that it switches on (`checks`) from the last prompt.
 

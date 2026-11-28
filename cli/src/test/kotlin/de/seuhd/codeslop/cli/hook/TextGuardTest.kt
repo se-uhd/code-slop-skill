@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
+/** The decisions before a tool call on the texts of a post, a brief, or a report, and what the session record keeps. */
 class TextGuardTest {
     @TempDir
     lateinit var dir: Path
@@ -19,8 +20,8 @@ class TextGuardTest {
 
     @Test
     fun `refuses a post with blocking findings and asks the user when the agent sends it again`() {
-        val first = guard().decide(SessionText.POST, texts, blocking, canAsk = true, toolUseId = "a")
-        val again = guard().decide(SessionText.POST, texts, blocking, canAsk = true, toolUseId = "b")
+        val first = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "a")
+        val again = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "b")
 
         assertThat(first).isInstanceOf(TextGuard.Decision.Deny::class.java)
         assertThat((first as TextGuard.Decision.Deny).reason)
@@ -30,9 +31,9 @@ class TextGuardTest {
 
     @Test
     fun `lets a post through with a note on the second attempt where the client cannot ask`() {
-        guard().decide(SessionText.POST, texts, blocking, canAsk = false, toolUseId = "a")
+        guard().decide(SessionText.POST, texts, blocking, client = "codex", toolUseId = "a")
 
-        val again = guard().decide(SessionText.POST, texts, blocking, canAsk = false, toolUseId = "b")
+        val again = guard().decide(SessionText.POST, texts, blocking, client = "codex", toolUseId = "b")
 
         assertThat((again as TextGuard.Decision.Allow).note).contains("(W1)")
     }
@@ -41,8 +42,8 @@ class TextGuardTest {
     fun `refuses a brief once and lets the identical brief through with a note`() {
         val brief = listOf(Text("brief", "Check the gate — now."))
 
-        val first = guard().decide(SessionText.BRIEF, brief, blocking, canAsk = true, toolUseId = "a")
-        val again = guard().decide(SessionText.BRIEF, brief, blocking, canAsk = true, toolUseId = "b")
+        val first = guard().decide(SessionText.BRIEF, brief, blocking, client = "claude", toolUseId = "a")
+        val again = guard().decide(SessionText.BRIEF, brief, blocking, client = "claude", toolUseId = "b")
 
         assertThat((first as TextGuard.Decision.Deny).reason).contains("(W1)", "<!-- E1 -->")
         assertThat((again as TextGuard.Decision.Allow).note).contains("(W1)")
@@ -54,7 +55,7 @@ class TextGuardTest {
             (1..4).map {
                 guard(
                     maxRefusals = 2
-                ).decide(SessionText.POST, listOf(Text("x", "v$it")), blocking, true, "c$it")
+                ).decide(SessionText.POST, listOf(Text("x", "v$it")), blocking, "claude", "c$it")
             }
 
         assertThat(decisions.take(2)).allMatch { it is TextGuard.Decision.Deny }
@@ -66,15 +67,15 @@ class TextGuardTest {
         val decision =
             guard(
                 maxRefusals = 0
-            ).decide(SessionText.REPORT, texts, blocking, canAsk = false, toolUseId = "a")
+            ).decide(SessionText.REPORT, texts, blocking, client = "codex", toolUseId = "a")
 
         assertThat(decision).isInstanceOf(TextGuard.Decision.Allow::class.java)
     }
 
     @Test
     fun `gives the same decision to every hook of one call`() {
-        val first = guard().decide(SessionText.POST, texts, blocking, canAsk = true, toolUseId = "same")
-        val second = guard().decide(SessionText.POST, texts, blocking, canAsk = true, toolUseId = "same")
+        val first = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "same")
+        val second = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "same")
 
         assertThat(second).isEqualTo(first).isInstanceOf(TextGuard.Decision.Deny::class.java)
     }
@@ -87,18 +88,79 @@ class TextGuardTest {
                 failures = listOf("the rules failed")
             )
 
-        val clean = guard().decide(SessionText.POST, texts, TextFindings(), canAsk = true, toolUseId = null)
-        val noted = guard().decide(SessionText.POST, texts, notes, canAsk = true, toolUseId = null)
+        val clean = guard().decide(SessionText.POST, texts, TextFindings(), client = "claude", toolUseId = null)
+        val noted = guard().decide(SessionText.POST, texts, notes, client = "claude", toolUseId = null)
 
         assertThat(clean).isEqualTo(TextGuard.Decision.Allow(null))
         assertThat((noted as TextGuard.Decision.Allow).note).contains("reply:2: uses gate (W22)", "the rules failed")
     }
 
     @Test
-    fun `counts the refusals of each kind of text apart`() {
-        guard(maxRefusals = 1).decide(SessionText.BRIEF, listOf(Text("brief", "a")), blocking, true, "a")
+    fun `refuses a text that it cannot read with the plain form, and the reason names what each client does then`() {
+        val reasons =
+            listOf("claude", "codex", "pi").associateWith { client ->
+                val guard = TextGuard(Session(dir, client), 3, "E1")
+                guard.decide(SessionText.POST, texts, TextFindings(), client, "u", listOf("gh pr create --body: X"))
+            }
 
-        val post = guard(maxRefusals = 1).decide(SessionText.POST, listOf(Text("x", "b")), blocking, true, "b")
+        assertThat(reasons.values).allMatch { it is TextGuard.Decision.Deny }
+        assertThat(reasons.values.map { (it as TextGuard.Decision.Deny).reason })
+            .allMatch { "gh pr create --body: X" in it && "--body-file <file>" in it }
+        assertThat((reasons.getValue("claude") as TextGuard.Decision.Deny).reason).contains("claude -p")
+        assertThat((reasons.getValue("codex") as TextGuard.Decision.Deny).reason).contains("Codex")
+        assertThat(reasons.values.map { (it as TextGuard.Decision.Deny).reason }).doesNotHaveDuplicates()
+    }
+
+    @Test
+    fun `tells the agent of claude -p in the question that a refused call needs a rewrite or the exemption`() {
+        guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "a")
+
+        val again = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "b")
+
+        assertThat((again as TextGuard.Decision.Ask).reason).contains("claude -p", "<!-- E1 -->")
+    }
+
+    @Test
+    fun `tells the user when a text that it refused before goes through`() {
+        guard().decide(SessionText.REPORT, texts, blocking, client = "claude", toolUseId = "a")
+
+        val again = guard().decide(SessionText.REPORT, texts, blocking, client = "claude", toolUseId = "b")
+
+        assertThat((again as TextGuard.Decision.Allow).user).startsWith("code-slop:").contains("(W1)")
+        assertThat(HookOutput.beforeTool(again).stdout).contains("\"systemMessage\"")
+    }
+
+    @Test
+    fun `decides anew on another text that comes with the ID of an earlier call`() {
+        val clean = guard().decide(SessionText.POST, listOf(Text("x", "fine")), TextFindings(), "pi", "call_0")
+
+        val dashed = guard().decide(SessionText.POST, texts, blocking, client = "pi", toolUseId = "call_0")
+
+        assertThat(clean).isEqualTo(TextGuard.Decision.Allow(null))
+        assertThat(dashed).isInstanceOf(TextGuard.Decision.Deny::class.java)
+    }
+
+    @Test
+    fun `keeps the hash of every refused text of the session and no text in the record`() {
+        val many = 60
+        (1..many).forEach {
+            guard(maxRefusals = many).decide(SessionText.POST, listOf(Text("x", "v$it")), blocking, "pi", "c$it")
+        }
+
+        val first = guard(maxRefusals = many).decide(SessionText.POST, listOf(Text("x", "v1")), blocking, "pi", "d")
+        val record = session.read()
+
+        assertThat(first).isInstanceOf(TextGuard.Decision.Ask::class.java)
+        assertThat(record.refused).hasSize(many)
+        assertThat(record.decisions).hasSize(20)
+        assertThat(record.decisions.values).doesNotContain(texts.single().body).allMatch { it.length < 10 }
+    }
+
+    @Test
+    fun `counts the refusals of each kind of text apart`() {
+        guard(maxRefusals = 1).decide(SessionText.BRIEF, listOf(Text("brief", "a")), blocking, "claude", "a")
+
+        val post = guard(maxRefusals = 1).decide(SessionText.POST, listOf(Text("x", "b")), blocking, "claude", "b")
 
         assertThat(post).isInstanceOf(TextGuard.Decision.Deny::class.java)
         assertThat(session.read().refusals).containsEntry("brief", 1).containsEntry("post", 1)

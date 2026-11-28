@@ -34,12 +34,6 @@ data class HookEvent(
 ) {
     val isStop: Boolean get() = name == "Stop" || name == "SubagentStop"
 
-    /**
-     * Whether the client asks the user when a hook answers `ask` before a tool call: Claude Code, and the pi extension
-     * with a UI. Codex 0.172 treats the answer as a failed hook and runs the call.
-     */
-    val canAsk: Boolean get() = client != "codex"
-
     companion object {
         /** Parses [text], or returns null when it is no JSON object. */
         fun parse(

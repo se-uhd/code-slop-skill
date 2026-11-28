@@ -55,6 +55,10 @@ in the README. Every release is also a Git tag.
   reply at the next prompt. All parts are off by default, and a reply never blocks.
 - Every hook reads the configuration that HEAD held at the last prompt from the session record, `[session]` included,
   so that no edit, untracked file, or commit in the turn turns a check off.
+- The user gets a `systemMessage` when a report or a text goes through with findings that the hook refused before, and
+  a refusal says what Claude Code, `claude -p`, Codex, and pi do with the identical text.
+- The session record keeps the hash of every refused text, quotes of at most four words of a reply, and no decision
+  after the next prompt, which also deletes old records in a repository with only the hooks of the plugin.
 - `check-text` checks a post, a brief, a report, or a reply with the writing rules of the hooks.
 - `vendor` copies the skills, the catalogs, the launcher, and the pi extension into a repository with a manifest of
   hashes, names each file that it writes or deletes, and replaces a foreign file only with `--force`.

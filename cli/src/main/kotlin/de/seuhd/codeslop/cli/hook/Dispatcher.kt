@@ -63,7 +63,7 @@ class Dispatcher(
             posts.texts +
                 if (posts.unreadable.isEmpty()) emptyList() else listOf(Text("command", event.command.orEmpty()))
         val decision =
-            guard.decide(SessionText.POST, hashed, findings, event.canAsk, event.toolUseId, posts.unreadable)
+            guard.decide(SessionText.POST, hashed, findings, event.client, event.toolUseId, posts.unreadable)
         return HookOutput.beforeTool(decision)
     }
 
@@ -86,7 +86,8 @@ class Dispatcher(
                 record.started(root, heads).copy(
                     heads = heads,
                     baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
-                    refusals = record.refusals - SessionText.POST.key
+                    refusals = record.refusals - SessionText.POST.key,
+                    decisions = emptyMap()
                 )
             }
         }

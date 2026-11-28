@@ -6,7 +6,8 @@
  * - Before a bash or powershell call, the hook checks a text that the command posts. Before a call of any other tool
  *   that is not built into pi, it checks the text of a tool of [[hook.post-tools]], whose name matches the name of the
  *   tool in pi. A refusal ({"permissionDecision": "deny"}) blocks the call with its reason. A question ("ask") goes to
- *   the user with ctx.ui.confirm, and without a UI the call runs with the reason as a note.
+ *   the user with ctx.ui.confirm, and without a UI the call runs with the reason as a note. A systemMessage, such as
+ *   about a text that went through with findings, goes to the user with ctx.ui.notify.
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error.
  *   Notes (additionalContext on stdout) are appended without the mark, as is the note of the hook before the call.
  * - Before pi ends a run, a block of the hook ({"decision": "block"}) adds its reason as a message and continues the
@@ -159,7 +160,10 @@ export default function (pi: ExtensionAPI) {
 			tool_use_id: event.toolCallId,
 			cwd: ctx.cwd,
 		};
-		const output = hookOutput(await runHook(hookEvent, ctx.cwd, ctx.signal, brief ? ["--session"] : []));
+		const result = await runHook(hookEvent, ctx.cwd, ctx.signal, brief ? ["--session"] : []);
+		const output = hookOutput(result);
+		const message = json(result.stdout)?.systemMessage;
+		if (typeof message === "string" && ctx.hasUI) ctx.ui.notify(message, "warning");
 		const reason = typeof output?.permissionDecisionReason === "string" ? output.permissionDecisionReason : "";
 		if (output?.permissionDecision === "deny") return { block: true, reason };
 		if (output?.permissionDecision === "ask") {

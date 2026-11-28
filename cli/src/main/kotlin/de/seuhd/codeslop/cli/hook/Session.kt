@@ -29,13 +29,13 @@ class Session(
         val heads: Map<String, String> = emptyMap(),
         /** The baseline of the worktree of the turn by its root, as the turn found it. */
         val baselines: Map<String, BaselineGuard.State> = emptyMap(),
-        /** The hashes of the texts that the hook refused before a tool call, the newest last. */
+        /** The hash of every text that the hook refused before a tool call in the session, the newest last. */
         val refused: List<String> = emptyList(),
         /** The refusals before a tool call since the last prompt of the user, by the key of the kind of text. */
         val refusals: Map<String, Int> = emptyMap(),
-        /** The output of the hook before each tool call by its `tool_use_id`, so that two hooks of one call agree. */
+        /** The outcome of each call by its `tool_use_id` and texts until the next prompt, for the hooks of one call. */
         val decisions: Map<String, String> = emptyMap(),
-        /** The findings of the writing rules in the last reply of the agent, which the next prompt gets as a note. */
+        /** The line and the message of each finding in the last reply, which the next prompt gets as a note. */
         val reply: List<String> = emptyList(),
         /** The commit at HEAD of each worktree by its root at the last prompt of the user, which starts the turn. */
         val starts: Map<String, String> = emptyMap(),

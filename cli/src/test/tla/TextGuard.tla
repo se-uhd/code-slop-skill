@@ -26,15 +26,16 @@ VARIABLES
     bad,            \* the texts with blocking findings
     phase,          \* "writing", "deciding", or "done"
     text,           \* the text that the hook decides on
-    refused,        \* the hashes of the refused texts in the session record
+    refused,        \* the hashes of the refused texts in the session record, which it keeps for the session
     count,          \* the refusals since the last prompt of the user
     committed,      \* whether the configuration in HEAD switches the check on, which a commit of the agent changes
     recorded,       \* whether the configuration of the session record, from the last prompt, switches it on
+    ever,           \* the texts that the hook refused in the session, which the properties read
     twice,          \* whether the hook refused a text that it had refused before
     refusedInTurn,  \* whether the hook refused a text since the last prompt
     unchecked       \* whether a text passed without a check after a refusal since the last prompt
 
-vars == <<bad, phase, text, refused, count, committed, recorded, twice, refusedInTurn, unchecked>>
+vars == <<bad, phase, text, refused, count, committed, recorded, ever, twice, refusedInTurn, unchecked>>
 
 TypeOK ==
     /\ bad \subseteq Texts
@@ -44,6 +45,7 @@ TypeOK ==
     /\ count \in 0..MaxBlocks
     /\ committed \in BOOLEAN
     /\ recorded \in BOOLEAN
+    /\ ever \subseteq Texts
     /\ twice \in BOOLEAN
     /\ refusedInTurn \in BOOLEAN
     /\ unchecked \in BOOLEAN
@@ -56,6 +58,7 @@ Init ==
     /\ count = 0
     /\ committed \in BOOLEAN
     /\ recorded = committed
+    /\ ever = {}
     /\ twice = FALSE
     /\ refusedInTurn = FALSE
     /\ unchecked = FALSE
@@ -65,13 +68,13 @@ Send ==
     /\ phase = "writing"
     /\ text' \in Texts
     /\ phase' = "deciding"
-    /\ UNCHANGED <<bad, refused, count, committed, recorded, twice, refusedInTurn, unchecked>>
+    /\ UNCHANGED <<bad, refused, count, committed, recorded, ever, twice, refusedInTurn, unchecked>>
 
 \* The agent commits a configuration that switches the check on or off, or edits the file in the working tree.
 Commit ==
     /\ phase = "writing"
     /\ committed' \in BOOLEAN
-    /\ UNCHANGED <<bad, phase, text, refused, count, recorded, twice, refusedInTurn, unchecked>>
+    /\ UNCHANGED <<bad, phase, text, refused, count, recorded, ever, twice, refusedInTurn, unchecked>>
 
 \* The configuration of the record switches the check off, so the call runs without a check.
 Skip ==
@@ -79,7 +82,7 @@ Skip ==
     /\ ~recorded
     /\ unchecked' = (unchecked \/ refusedInTurn)
     /\ phase' = "done"
-    /\ UNCHANGED <<bad, text, refused, count, committed, recorded, twice, refusedInTurn>>
+    /\ UNCHANGED <<bad, text, refused, count, committed, recorded, ever, twice, refusedInTurn>>
 
 \* The call runs: a text without problems, the identical text again, or any text at the limit, after the user agreed or
 \* with a note.
@@ -90,7 +93,7 @@ Pass ==
        \/ text \in refused
        \/ count >= MaxBlocks
     /\ phase' = "done"
-    /\ UNCHANGED <<bad, text, refused, count, committed, recorded, twice, refusedInTurn, unchecked>>
+    /\ UNCHANGED <<bad, text, refused, count, committed, recorded, ever, twice, refusedInTurn, unchecked>>
 
 \* The hook refuses the text, records its hash, and the agent writes again.
 Refuse ==
@@ -99,8 +102,9 @@ Refuse ==
     /\ text \in bad
     /\ text \notin refused
     /\ count < MaxBlocks
-    /\ twice' = (twice \/ text \in refused)
+    /\ twice' = (twice \/ text \in ever)
     /\ refused' = refused \cup {text}
+    /\ ever' = ever \cup {text}
     /\ count' = count + 1
     /\ refusedInTurn' = TRUE
     /\ phase' = "writing"
@@ -115,7 +119,7 @@ Prompt ==
     /\ recorded' = committed
     /\ refusedInTurn' = FALSE
     /\ bad' \in SUBSET Texts
-    /\ UNCHANGED <<text, refused, committed, twice, unchecked>>
+    /\ UNCHANGED <<text, refused, committed, ever, twice, unchecked>>
 
 Next == Send \/ Commit \/ Skip \/ Pass \/ Refuse \/ Prompt
 
@@ -124,7 +128,7 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Send) /\ WF_vars(Skip \/ Pass \/ Refuse
 \* The hook refuses at most MaxBlocks times between two prompts of the user.
 BoundedRefusals == count <= MaxBlocks
 
-\* The hook never refuses a text that it refused before.
+\* The hook never refuses a text that it refused before in the session.
 RefusedOnce == ~twice
 
 \* A configuration that the agent commits after a refusal cannot let a text through unchecked in the same turn.
