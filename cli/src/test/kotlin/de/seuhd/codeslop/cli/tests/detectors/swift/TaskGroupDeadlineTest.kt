@@ -43,4 +43,39 @@ class TaskGroupDeadlineTest {
 
         assertThat(RepositoryScan(root).errors("I5", "Tests/ClientTests.swift", text)).containsExactly(18, 22)
     }
+
+    @Test
+    fun `keeps a sleep of a group without next or cancelAll and of a child task outside a group`() {
+        val text =
+            """
+            import XCTest
+
+            final class ClientTests: XCTestCase {
+                func testNoNext() async throws {
+                    try await withThrowingTaskGroup(of: Void.self) { group in
+                        group.addTask { try await client.answer() }
+                        group.addTask { try await Task.sleep(nanoseconds: 1) }
+                        group.cancelAll()
+                    }
+                }
+
+                func testNoCancel() async throws {
+                    try await withThrowingTaskGroup(of: Void.self) { group in
+                        group.addTask { try await client.answer() }
+                        group.addTask { try await Task.sleep(nanoseconds: 1) }
+                        try await group.next()
+                    }
+                }
+
+                func testNoGroup() async throws {
+                    queue.addTask { try await client.answer() }
+                    queue.addTask { try await Task.sleep(nanoseconds: 1) }
+                    try await queue.next()
+                    queue.cancelAll()
+                }
+            }
+            """.trimIndent()
+
+        assertThat(RepositoryScan(root).errors("I5", "Tests/ClientTests.swift", text)).containsExactly(7, 15, 22)
+    }
 }

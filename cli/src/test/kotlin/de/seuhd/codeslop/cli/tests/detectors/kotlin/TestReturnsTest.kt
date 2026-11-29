@@ -42,6 +42,7 @@ class TestReturnsTest {
                 load()
                 42
             }
+            val square: (Int) -> Int = { it * it }
             fun i() = run { }
             fun j() = x.let { item -> }
             fun k() = x.let { item:

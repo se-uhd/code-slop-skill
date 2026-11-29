@@ -57,4 +57,17 @@ class StatementScopeTest {
         assertThat(covered("a.test.ts", script)).containsExactly(1, 2)
         assertThat(covered("src/test/kotlin/BTest.kt", single)).containsExactly(1, 2)
     }
+
+    @Test
+    fun `covers the head of a class after annotations on its line, over parameters, and at the end of the file`() {
+        val arguments = comment + "@Tag(\"x\") class A {\n    @Disabled\n    fun c() {}\n}\n"
+        val bare = comment + "@Nested @Tag internal class B {\n    fun d() {}\n}\n"
+        val wrapped = comment + "class C(\n    val b: Int = 1 +\n        2\n) {\n    fun e() {}\n}\n"
+        val last = comment + "object D"
+
+        assertThat(covered("src/test/kotlin/ATest.kt", arguments)).containsExactly(1, 2)
+        assertThat(covered("src/test/kotlin/BTest.kt", bare)).containsExactly(1, 2)
+        assertThat(covered("src/test/kotlin/CTest.kt", wrapped)).containsExactly(1, 2, 3, 4, 5)
+        assertThat(covered("src/test/kotlin/DTest.kt", last)).containsExactly(1, 2)
+    }
 }

@@ -47,6 +47,7 @@ class IndentedBodyTest {
         assertThat(original).hasSize(12)
         assertThat(hash(text.replace("x = 1", "x = 2"))).isEqualTo(original)
         assertThat(hash(text.replace("return sum(items)", "return sum(items) + 1"))).isNotEqualTo(original)
+        assertThat(hash(text.replace("sum(items)", "max(items)"))).isNotEqualTo(original)
         assertThat(hash(text.replace("The rate scales it.", "The rate scales the total."))).isNotEqualTo(original)
         assertThat(hash("def total(items)\n    return 1\n")).isNull()
     }

@@ -23,6 +23,13 @@ class KeyPathsTest {
     }
 
     @Test
+    fun `takes a number without a key only as the text of an XML element`() {
+        val text = "{\n  \"ports\": [8080, 8081]\n}\nlimits:\n  - 5\n<rule>4</rule>\n"
+
+        assertThat(KeyPaths.numbers(text)).containsExactly("rule" to 4.0)
+    }
+
+    @Test
     fun `follows the braces of JSON and of a build script, with and without a key before them`() {
         val text =
             "{\n  \"nyc\": { \"lines\": 90 },\n  \"next\": 2\n}\nkover {\n  verify { minBound = 80 }\n}\n" +
