@@ -54,7 +54,9 @@ pi install git:github.com/se-uhd/code-slop-skill@<tag>
 
 ## Use it in a repository
 
-A repository pins one version of the jar in `mise.toml`, with its checksum, as it pins other tools:
+A repository pins one version of the jar in `mise.toml`, with its checksum, as it pins other tools. The jar needs Java
+17 or later, and the launchers of the hooks take the Java that `mise.toml` pins when it is new enough. Without mise,
+`CODE_SLOP_JAR` names the jar ([docs/consumers.md](docs/consumers.md)):
 
 ```toml
 "http:code-slop-cli" = { version = "2026-11", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }

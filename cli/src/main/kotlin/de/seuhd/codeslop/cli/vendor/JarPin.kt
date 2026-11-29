@@ -1,14 +1,16 @@
 package de.seuhd.codeslop.cli.vendor
 
 import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.config.Toml
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 
 /**
- * Compares the jar of code-slop that runs with the pin of `http:code-slop-cli` in `mise.toml`. mise checks the checksum
- * only when it installs a version, so a jar that stays installed after the pin changed would differ from the jar that
- * Gradle resolves. A checksum never changes without a new version (`docs/release.md`).
+ * Compares the jar of code-slop that runs with the pin of `http:code-slop-cli` in the first mise configuration of the
+ * root that pins it, in the order in which the runner `code-slop.sh` reads the files. mise checks the checksum only
+ * when it installs a version, so a jar that stays installed after the pin changed would differ from the jar that Gradle
+ * resolves. A checksum never changes without a new version (`docs/release.md`).
  *
  * @param jar the jar that runs, or null when the classes come from a directory, as in the tests of code-slop
  */
@@ -19,11 +21,15 @@ class JarPin(
     /** The violations of the running jar against the pin, or none when the repository pins no jar or none runs. */
     fun violations(version: String): List<Violation> {
         val running = jar?.takeIf { Files.isRegularFile(it) }
-        val pin = pin()
+        val pin = running?.let { CONFIGS.asSequence().mapNotNull(::pin).firstOrNull() }
         if (running == null || pin == null) return emptyList()
         val actual = sha256(running)
         val message =
             when {
+                pin.problem != null -> {
+                    "cannot be read, so the pin of code-slop is unknown: ${pin.problem}"
+                }
+
                 pin.version != version -> {
                     "pins code-slop ${pin.version}, but code-slop $version runs. Run `mise install`."
                 }
@@ -37,29 +43,50 @@ class JarPin(
                     null
                 }
             }
-        return listOfNotNull(message?.let { Violation(MISE, null, it) })
+        return listOfNotNull(message?.let { Violation(pin.file, null, it) })
     }
 
-    private fun pin(): Pin? {
-        val file = root.resolve(MISE).takeIf { Files.isRegularFile(it) } ?: return null
-        return Files.readAllLines(file).firstNotNullOfOrNull { line ->
-            ENTRY.find(line)?.let { entry ->
-                val version = VERSION.find(entry.groupValues[1])?.groupValues?.get(1) ?: return@let null
-                Pin(version, CHECKSUM.find(entry.groupValues[1])?.groupValues?.get(1))
-            }
+    private fun pin(config: String): Pin? {
+        val file = root.resolve(config).takeIf { Files.isRegularFile(it) } ?: return null
+        return try {
+            pin(config, Toml.parse(Files.readString(file))["tools"] as? Map<*, *>)
+        } catch (e: Toml.TomlException) {
+            Pin(config, problem = e.message)
         }
     }
 
-    private data class Pin(
-        val version: String,
-        val checksum: String?
+    private fun pin(
+        config: String,
+        tools: Map<*, *>?
+    ): Pin? =
+        when (val entry = tools?.get(TOOL)) {
+            is String -> Pin(config, entry)
+            is Map<*, *> -> (entry["version"] as? String)?.let { Pin(config, it, checksum(entry["checksum"])) }
+            else -> null
+        }
+
+    private fun checksum(value: Any?): String? =
+        (value as? String)?.let { CHECKSUM.matchEntire(it)?.groupValues?.get(1) }
+
+    private class Pin(
+        val file: String,
+        val version: String? = null,
+        val checksum: String? = null,
+        val problem: String? = null
     )
 
     companion object {
-        private const val MISE = "mise.toml"
-        private val ENTRY = Regex("""^\s*["']http:code-slop-cli["']\s*=\s*\{(.*)}""")
-        private val VERSION = Regex("""\bversion\s*=\s*["']([^"']+)["']""")
-        private val CHECKSUM = Regex("""\bchecksum\s*=\s*["']sha256:([0-9a-f]{64})["']""")
+        private val CONFIGS =
+            listOf(
+                "mise.toml",
+                ".mise.toml",
+                "mise/config.toml",
+                ".mise/config.toml",
+                ".config/mise.toml",
+                ".config/mise/config.toml"
+            )
+        private const val TOOL = "http:code-slop-cli"
+        private val CHECKSUM = Regex("""sha256:([0-9a-f]{64})""")
 
         /** The jar that holds this class, or null when the class comes from a directory. */
         fun running(): Path? =

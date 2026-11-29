@@ -51,10 +51,19 @@ The fork of a student then builds as before, also after the student edits a vend
 ## Run a check from a script or a Git hook
 
 `vendor` copies the runner `.claude/hooks/code-slop.sh` next to the hook launcher. It runs a command of code-slop with
-the Java and the jar that `mise.toml` pins, and passes the exit code on. It finds both in the data directory of mise, so
-a commit from the dialog of an IDE without mise on the `PATH` checks its message as well. When Java or the jar is
-missing, or the installed jar does not match the checksum in `mise.toml`, it prints a note and exits 0, because CI runs
-the same check. With `CI` set, it exits 1. A script of the repository keeps its name and usage and delegates to it:
+Java 17 or later and the jar that the mise configuration of the repository pins, and passes the exit code on. The
+runner reads the pin of `http:code-slop-cli` from the first of `mise.toml`, `.mise.toml`, `mise/config.toml`,
+`.mise/config.toml`, `.config/mise.toml`, and `.config/mise/config.toml` that names the tool, as an inline table or as
+a table `[tools."http:code-slop-cli"]` of its own. It finds the jar and the pinned Java in the data directory of mise,
+so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well.
+
+The runner takes the first Java of version 17 or later: the Java that mise pins, then the Java of `mise which java`,
+then `JAVA_HOME`, then the `java` of the `PATH`. It skips a Java that the file `release` of its home names as older.
+When the check cannot run, the runner prints a note that names the cause and exits 1. The causes are a missing Java 17,
+a missing jar, a jar that differs from the checksum of the pin, and a machine without `sha256sum` and `shasum`. A Git
+hook then stops the commit, and Claude Code, Codex, and the pi extension show the note to the user. CI runs the same
+check. Without mise, set `CODE_SLOP_JAR` to the jar or to the directory that holds it, and `JAVA_HOME` to a Java 17 or
+later. A script of the repository keeps its name and usage and delegates to the runner:
 
 ```bash
 #!/usr/bin/env bash
@@ -67,8 +76,7 @@ if [[ ${1:-} == --range && $# -eq 2 ]]; then target=(--range "$2"); else target=
 mise checks the checksum of a jar only when it installs a version. The runner compares the installed jar with the
 checksum in `mise.toml` before each run, and `vendor --check` compares the jar that runs with the version and the
 checksum of the pin, so a stale jar fails CI with the command that reinstalls it. A checksum never changes without a
-new version ([release.md](release.md)). Without `sha256sum` and `shasum`, the runner cannot compare the checksum, so it
-skips the run with a note as well.
+new version ([release.md](release.md)).
 
 ## Take the avoided words from the glossary
 

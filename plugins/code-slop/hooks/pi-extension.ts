@@ -18,6 +18,8 @@
  *   code-slop.toml. These are the briefs of the subagent tools, and the last reply of the agent at the end of a run.
  *   The next run gets the findings of that reply as a message before it starts. Without a switch, the launcher exits
  *   at once.
+ * - The launcher exits 1 when a check cannot run, such as without Java 17 or the jar. The stderr of such a run goes to
+ *   the user with ctx.ui.notify, as Claude Code and Codex show a hook that failed.
  *
  * Pi loads this file from .pi/extensions/ once the project is trusted.
  */
@@ -115,6 +117,18 @@ function text(message: { content?: unknown }): string {
 		.join("\n");
 }
 
+interface Notifier {
+	hasUI: boolean;
+	ui: { notify(message: string, level: "info" | "warning" | "error"): void };
+}
+
+/** Shows the user the stderr of a run that could not check, which neither blocks nor passes a finding. */
+function warnOnFailure(result: HookResult, ctx: Notifier): void {
+	const stderr = result.stderr.trim();
+	if (result.code === 0 || result.code === 2 || !stderr || !ctx.hasUI) return;
+	ctx.ui.notify(stderr.startsWith("code-slop:") ? stderr : `code-slop: ${stderr}`, "warning");
+}
+
 function hookOutput(result: HookResult): Record<string, unknown> | undefined {
 	return json(result.stdout)?.hookSpecificOutput as Record<string, unknown> | undefined;
 }
@@ -129,8 +143,10 @@ export default function (pi: ExtensionAPI) {
 		if (event.source !== "extension") stopHookActive = false;
 		const sessionId = ctx.sessionManager.getSessionId();
 		const hookEvent = { hook_event_name: "UserPromptSubmit", session_id: sessionId, cwd: ctx.cwd };
-		await runHook(hookEvent, ctx.cwd, ctx.signal);
-		const context = hookOutput(await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]))?.additionalContext;
+		warnOnFailure(await runHook(hookEvent, ctx.cwd, ctx.signal), ctx);
+		const session = await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]);
+		warnOnFailure(session, ctx);
+		const context = hookOutput(session)?.additionalContext;
 		replyNote = typeof context === "string" && context.trim() ? context.trim() : undefined;
 		return { action: "continue" as const };
 	});
@@ -162,6 +178,7 @@ export default function (pi: ExtensionAPI) {
 			cwd: ctx.cwd,
 		};
 		const result = await runHook(hookEvent, ctx.cwd, ctx.signal, brief ? ["--session"] : []);
+		warnOnFailure(result, ctx);
 		const output = hookOutput(result);
 		const message = json(result.stdout)?.systemMessage;
 		if (typeof message === "string" && ctx.hasUI) ctx.ui.notify(message, "warning");
@@ -191,9 +208,7 @@ export default function (pi: ExtensionAPI) {
 				: result?.code === 0 && typeof context === "string"
 					? context.trim()
 					: "";
-		if (result && !after && result.code !== 0 && result.code !== 2 && result.stderr.trim() && ctx.hasUI) {
-			ctx.ui.notify(`code-slop: ${result.stderr.trim()}`, "warning");
-		}
+		if (result) warnOnFailure(result, ctx);
 		const added = [before, after].filter((part): part is string => Boolean(part));
 		if (added.length === 0) return undefined;
 		return {
@@ -212,8 +227,10 @@ export default function (pi: ExtensionAPI) {
 			last_assistant_message: lastReply,
 			cwd: ctx.cwd,
 		};
-		const output = json((await runHook(hookEvent, ctx.cwd, ctx.signal)).stdout);
-		await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]);
+		const result = await runHook(hookEvent, ctx.cwd, ctx.signal);
+		warnOnFailure(result, ctx);
+		const output = json(result.stdout);
+		warnOnFailure(await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]), ctx);
 		if (output?.decision === "block" && typeof output.reason === "string") {
 			stopHookActive = true;
 			return {

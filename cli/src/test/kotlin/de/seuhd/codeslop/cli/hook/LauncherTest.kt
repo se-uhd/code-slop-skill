@@ -32,7 +32,8 @@ class LauncherTest {
         args: List<String> = emptyList(),
         config: String? = null,
         working: String? = null,
-        record: String? = null
+        record: String? = null,
+        withoutRunner: Boolean = false
     ): Pair<Int, String> {
         val repository = Repository(Files.createTempDirectory(work, "repo"))
         repository.write("README.md", "x\n")
@@ -43,7 +44,7 @@ class LauncherTest {
         val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
         Files.createDirectories(copy.parent)
         Files.copy(launcher, copy)
-        Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
+        if (!withoutRunner) Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
         val process = ProcessBuilder(listOf("sh", copy.toString()) + args).redirectErrorStream(true)
         process.environment()["CLAUDE_PROJECT_DIR"] = repository.root.toString()
         process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
@@ -80,10 +81,10 @@ class LauncherTest {
             """{"hook_event_name":"UserPromptSubmit","prompt":"Fix the parser"}"""
         ]
     )
-    fun `names the missing jar and exits with 0 for an event that a check needs`(event: String) {
+    fun `names the missing jar and exits with 1 for an event that a check needs`(event: String) {
         val (code, output) = run(event)
 
-        assertThat(code).isEqualTo(0)
+        assertThat(code).isEqualTo(1)
         assertThat(output).startsWith("code-slop:")
     }
 
@@ -308,13 +309,28 @@ class LauncherTest {
         )
 
     @Test
-    fun `turns a Java that is too old for the jar into a note`() {
-        fake("java", "java.lang.UnsupportedClassVersionError: class file version 69.0", 1)
+    fun `turns a Java that is too old for the jar into a note and exit code 1`() {
+        fake("java", "java.lang.UnsupportedClassVersionError: class file version 61.0", 1)
 
         val (code, output) = run(STOP, fakeEnvironment(javaHome = null))
 
-        assertThat(code).isEqualTo(0)
-        assertThat(output).startsWith("code-slop:").contains("Java 25")
+        assertThat(code).isEqualTo(1)
+        assertThat(output).startsWith("code-slop:").contains("Java 17")
+    }
+
+    @Test
+    fun `names the missing runner and exits with 1, also with --session`() {
+        val config = "[session]\nreplies = true\n"
+
+        val results =
+            listOf(emptyList(), listOf("--session")).map { args ->
+                run(STOP, args = args, config = config, withoutRunner = true)
+            }
+
+        assertThat(results).allSatisfy { (code, output) ->
+            assertThat(code).isEqualTo(1)
+            assertThat(output).startsWith("code-slop:").contains("code-slop.sh")
+        }
     }
 
     @Test

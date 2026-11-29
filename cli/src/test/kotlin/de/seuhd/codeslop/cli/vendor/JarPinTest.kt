@@ -3,6 +3,8 @@ package de.seuhd.codeslop.cli.vendor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -56,5 +58,29 @@ class JarPinTest {
         pin("2026-12", "0".repeat(64))
 
         assertThat(JarPin(root, null).violations("2026-11")).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = [".mise.toml", ".config/mise.toml", ".config/mise/config.toml", "table"])
+    fun `reads the pin from each configuration file of mise, also as a table of its own`(spelling: String) {
+        val table = "[tools.\"http:code-slop-cli\"]\nversion = \"2026-12\"\nchecksum = \"sha256:${"0".repeat(64)}\"\n"
+        val path = if (spelling == "table") "mise.toml" else spelling
+        val text = if (spelling == "table") table else "[tools]\n\"http:code-slop-cli\" = \"2026-12\"\n"
+        Files.createDirectories(root.resolve(path).parent)
+        Files.writeString(root.resolve(path), text)
+
+        assertThat(JarPin(root, jar).violations("2026-11")).singleElement().satisfies({
+            assertThat(it.path).isEqualTo(path)
+            assertThat(it.message).contains("2026-12")
+        })
+    }
+
+    @Test
+    fun `a configuration of mise that is no TOML fails, because the pin is unknown`() {
+        Files.writeString(root.resolve("mise.toml"), "[tools\n\"http:code-slop-cli\" = \"2026-11\"\n")
+
+        assertThat(JarPin(root, jar).violations("2026-11")).singleElement().satisfies({
+            assertThat(it.path).isEqualTo("mise.toml")
+        })
     }
 }

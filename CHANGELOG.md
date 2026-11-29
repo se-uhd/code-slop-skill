@@ -139,6 +139,10 @@ in the README. Every release is also a Git tag.
   the jars of detekt and of the models run in a repository that pins Java 17 or 21 (ADR 001).
 - ADR 008 and `models/README.md` name the Kotlin standard library among the dependencies that a repository declares
   for `code-slop-models`.
+- The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
+  commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
+- The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table
+  `[tools."http:code-slop-cli"]`, and `vendor --check` fails on a configuration that is no TOML.
 - `mutation --tool pit --targets` follows a test class that moved to another file and the subclasses of a changed
   test class (ADR 011).
 - `--targets` chooses the classes that Kotlin generates for an inlined lambda, and a class with a mutant without a test

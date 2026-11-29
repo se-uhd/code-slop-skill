@@ -133,15 +133,17 @@ dependencyResolutionManagement {
 
 A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name, such as `markdownLimits`, and a
 subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML and the keys in
-any order. A repository that needs only the library and makes the models optional reads the pin only when it includes
-the subproject, as `models/README.md` shows, so that a build without the models does not depend on the spelling of the
-pin. Because of the classifier in the pattern of the Ivy repository, a request of IntelliJ for a sources jar asks for a
-file that the release does not have. Without the classifier, the request would return the jar under the name of the
-sources jar, which fails the dependency verification. A consumer with a local Ivy repository of the same layout resolved
-the jar this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the launcher looks
-for. `gradle localRelease` writes such a repository with the three jars to `build/release`, which a consumer passes as
-`-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the first release. The
-jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
+any order. It reads only an inline table in `mise.toml`, while the runner and `vendor --check` also read the other
+configuration files of mise and a table `[tools."http:code-slop-cli"]` (consumers.md), so a repository with such a pin
+adapts the expression. A repository that needs only the library and makes the models optional reads the pin only when it
+includes the subproject, as `models/README.md` shows, so that a build without the models does not depend on the spelling
+of the pin. Because of the classifier in the pattern of the Ivy repository, a request of IntelliJ for a sources jar asks
+for a file that the release does not have. Without the classifier, the request would return the jar under the name of
+the sources jar, which fails the dependency verification. A consumer with a local Ivy repository of the same layout
+resolved the jar this way on 2026-11-27, and mise installed it as `code-slop-cli-<version>.jar`, the name that the
+launcher looks for. `gradle localRelease` writes such a repository with the three jars to `build/release`, which a
+consumer passes as `-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the
+first release. The jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
 
 `vendor` writes the skills to `.claude/skills/` (`[vendor] skills-dir`), and one copy of the catalogs, its manifest
 `vendor.tsv` (`[vendor] manifest`, default `.claude/code-slop/vendor.tsv`), and optionally the configuration
@@ -150,7 +152,8 @@ jars are reproducible, so a build of the commit of a release has the checksum of
 profiles and of the mutation tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path
 leaves the file out. A skill that reads the files of another skill, such as `review-tests-diff` those of `review-tests`,
 needs that skill in `skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner,
-which finds Java and the jar that `mise.toml` pins in the data directory of mise, so a launcher needs its runner.
+which finds Java 17 or later and the jar that the mise configuration pins in the data directory of mise, so a launcher
+needs its runner.
 `vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the
 templates of the plugin, because `vendor` does not rewrite them. A group of an event has to reach at least the tools of
 the group of the template, and a matcher `*`, an empty one, or none reaches every tool. Next to the launcher and the
