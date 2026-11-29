@@ -83,7 +83,9 @@ data class AdrSettings(
     val bullets: List<String> = listOf("- ", "* "),
     /** The message of an invalid status, or null for the default. */
     val statusMessage: String? = null,
-    val fileName: String = FILE_NAME
+    val fileName: String = FILE_NAME,
+    /** Whether the numbers of the records of a folder run from 1 without a gap (MD7). */
+    val numbered: Boolean = true
 ) {
     companion object {
         /** A number of three or more digits and words in kebab case, as in `001-name.md` and `0001-name.md`. */

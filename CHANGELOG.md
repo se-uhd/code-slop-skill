@@ -425,3 +425,4 @@ in the README. Every release is also a Git tag.
 - CM3 applies only with `[comments] max-doc-lines` or `max-package-lines`, because no default limit fits the doc
   comments of third-party code, and `rules` with CM3 and without a limit is a failure.
 - `code-slop writing` and `check-messages` leave out a source file that a generator marks, as `check-comments` does.
+- `numbered: false` of an `adr` entry leaves out MD7 for records named by their date, such as `20260101-name.md`.

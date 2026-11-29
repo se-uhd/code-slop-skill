@@ -97,7 +97,7 @@ checked-by = ["check-markdown"]
 principle = "The numbers of the decision records in a folder run from 1 to the highest without a gap or a duplicate."
 rationale = "A pointer names a record by its number, so a duplicate makes the pointer ambiguous."
 fix = "Renumber the new record."
-exemption = "None."
+exemption = "A folder of records named by their date sets `numbered: false` in its entry."
 references = ["coffee-kitty, doc/adr/016-structure-of-an-adr.md"]
 
 [[rule]]

@@ -78,10 +78,11 @@ numbers from left to right, and a version that extends another one is newer, suc
 When the parts without digits differ, such as in two code names, the dates of the headings set the order. A heading
 that the check cannot read gives one violation, and the check still reads its sections.
 
-`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, and `fileName`, the
-pattern of the name of a record. By default, the name is a number of three or more digits and words in kebab case,
-such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap (MD7). The check reads
-the structure of a record from its template:
+`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, `fileName`, the
+pattern of the name of a record, and `numbered`. By default, the name is a number of three or more digits and words in
+kebab case, such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap (MD7).
+`numbered: false` leaves out MD7 for records named by their date, such as `20260101-name.md` of log4brains. The check
+reads the structure of a record from its template:
 
 - the sections in their order. A heading that ends with `(optional)`, or that follows an HTML comment with the word
   optional, as in MADR, may be missing.

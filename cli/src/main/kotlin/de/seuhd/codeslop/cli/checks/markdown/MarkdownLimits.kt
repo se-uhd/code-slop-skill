@@ -34,7 +34,7 @@ class MarkdownLimits(
                 (if (entry.lineLength) checkLineLength(path, lines) else emptyList()) +
                     checkEntry(path, lines, entry, files) + checkAdr(path, lines, entry, files, adrs)
             }
-        } + checkTogether(files) + AdrStructure.checkNumbering(adrs)
+        } + checkTogether(files) + AdrStructure.checkNumbering(adrs.filter { entryFor(it)?.adr?.numbered != false })
     }
 
     private fun checkTogether(files: Map<String, List<String>>): List<Violation> =
@@ -266,7 +266,8 @@ class MarkdownLimits(
                 minOptions = value.typed("minOptions", where) ?: 0,
                 maxOptions = value.typed("maxOptions", where),
                 maxSectionLines = sections(value.typed("maxSectionLines", where), "$where, maxSectionLines"),
-                fileName = pattern(value.typed("fileName", where), "fileName", where) ?: AdrSettings.FILE_NAME
+                fileName = pattern(value.typed("fileName", where), "fileName", where) ?: AdrSettings.FILE_NAME,
+                numbered = value.typed("numbered", where) ?: true
             )
 
         private fun sections(

@@ -118,7 +118,7 @@ Why: A pointer names a record by its number, so a duplicate makes the pointer am
 
 Fix: Renumber the new record.
 
-Exemption: None.
+Exemption: A folder of records named by their date sets `numbered: false` in its entry.
 
 References:
 
