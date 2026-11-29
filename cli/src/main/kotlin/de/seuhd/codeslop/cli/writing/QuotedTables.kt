@@ -34,7 +34,8 @@ object QuotedTables {
                     .orEmpty()
                     .trim('|')
             ).split(' ')
-            .count { it.any(Char::isLetterOrDigit) } <= MAX_LABEL_WORDS
+            .filter { it.any(Char::isLetterOrDigit) }
+            .size <= MAX_LABEL_WORDS
 
     private const val MAX_LABEL_WORDS = 4
 }

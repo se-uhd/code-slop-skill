@@ -71,17 +71,13 @@ private class Run(
 
 private fun runs(passages: List<Passage>): List<Run> =
     passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->
-        val runs = mutableListOf<Run>()
-        var start = 0
-        for (index in 0..passage.prose.size) {
-            if (index == passage.prose.size || passage.prose[index].isBlank()) {
-                if (index > start) {
-                    runs += Run(passage, passage.line + start, passage.prose.subList(start, index).joinToString("\n"))
-                }
-                start = index + 1
-            }
+        val paragraphs = mutableListOf(mutableListOf<IndexedValue<String>>())
+        for (line in passage.prose.withIndex()) {
+            if (line.value.isBlank()) paragraphs += mutableListOf<IndexedValue<String>>() else paragraphs.last() += line
         }
-        runs
+        paragraphs.filter { it.isNotEmpty() }.map { lines ->
+            Run(passage, passage.line + lines.first().index, lines.joinToString("\n") { it.value })
+        }
     }
 
 /**
@@ -130,15 +126,9 @@ private fun specification(
     text: String,
     range: IntRange
 ): Boolean {
-    val start =
-        SENTENCE_END
-            .findAll(text.substring(0, range.first))
-            .lastOrNull()
-            ?.range
-            ?.last
-            ?.plus(1) ?: 0
-    val end = SENTENCE_END.find(text, range.last)?.range?.first ?: text.length
-    return BCP14.containsMatchIn(text.substring(start, end))
+    val before = text.substring(0, range.first).split(SENTENCE_END).last()
+    val after = text.substring(range.first).split(SENTENCE_END).first()
+    return BCP14.containsMatchIn(before + after)
 }
 
 private val SENTENCE_END = Regex("""[.!?](?=\s|$)""")

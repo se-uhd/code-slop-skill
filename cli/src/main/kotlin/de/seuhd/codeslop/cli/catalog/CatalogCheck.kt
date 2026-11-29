@@ -30,6 +30,9 @@ class CatalogCheck(
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
     private val ids = catalog.rules.map { it.id }.toSet()
+    private val profileIds = profiles.map { it.id }.toSet()
+    private val languageIds = languages.map { it.id }.toSet()
+    private val detectedRules = detectors.map { it.rule }.toSet()
     private val texts = CatalogTexts(resources, catalog, profiles)
 
     /** Checks the layers, and compares [documents], the files of `docs/catalog/` by path, with the rendered ones. */
@@ -47,7 +50,7 @@ class CatalogCheck(
             listOfNotNull(
                 Violation(name, null, "names the unknown rule ${detector.rule}").takeIf { detector.rule !in ids },
                 Violation(name, null, "names the unknown profile ${detector.profile}").takeIf {
-                    detector.profile != Detector.ANY && profiles.none { it.id == detector.profile }
+                    detector.profile != Detector.ANY && detector.profile !in profileIds
                 }
             )
         } +
@@ -64,7 +67,7 @@ class CatalogCheck(
                     Violation(path, null, "${rule.id}: the detection class '$value' is none of $CLASSES")
                 }
 
-                rule.detection == Detection.JUDGMENT && detectors.any { it.rule == rule.id } -> {
+                rule.detection == Detection.JUDGMENT && rule.id in detectedRules -> {
                     Violation(path, null, "${rule.id}: a judgment rule has a detector")
                 }
 
@@ -96,7 +99,7 @@ class CatalogCheck(
             val path = "profiles/${profile.id}/profile.toml"
             val covered = profile.config.tables("native").flatMap { it.strings("covers").orEmpty() }
             val unknown = (profile.entries + profile.notApplicable + covered).filter { it !in ids }
-            val language = profile.language.takeIf { id -> languages.none { it.id == id } }
+            val language = profile.language.takeIf { it !in languageIds }
             unknown.map { Violation(path, null, "names the unknown rule $it") } +
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
         }
@@ -107,7 +110,7 @@ class CatalogCheck(
                 if (detector.profile == Detector.ANY) {
                     listOf(
                         Violation("profiles/", null, "has no bad and good example of ${detector.rule}").takeIf {
-                            profiles.none { complete(it, detector.rule) }
+                            profiles.asSequence().none { complete(it, detector.rule) }
                         }
                     )
                 } else {
@@ -123,18 +126,20 @@ class CatalogCheck(
         profile: Profile,
         rule: String
     ): Boolean =
-        profile.config.tables("rule").any {
+        profile.config.tables("rule").asSequence().any {
             it.string("id") == rule && it.string("bad") != null && it.string("good") != null
         }
 
     private fun writing(): List<Violation> {
         val rules = WritingRule.of(catalog)
         val path = "rules/${WritingRule.CATALOG}.toml"
+        val detectorNames = writingDetectors.map { it.name }.toSet()
+        val namedDetectors = rules.map { it.detector }.toSet()
         return rules.flatMap { rule ->
             val detector =
                 Violation(path, null, "${rule.id}: names the detector ${rule.detector}, which no writing detector has")
                     .takeIf {
-                        rule.detection != Detection.JUDGMENT && writingDetectors.none { it.name == rule.detector }
+                        rule.detection != Detection.JUDGMENT && rule.detector !in detectorNames
                     }
             val kinds =
                 rule.unknownKinds.map {
@@ -147,7 +152,7 @@ class CatalogCheck(
             val examples =
                 rule.kinds
                     .filter { kind ->
-                        rule.examples.none {
+                        rule.examples.asSequence().none {
                             it.kind in WritingRule.exampleKinds(kind) && it.bad != null &&
                                 it.good != null
                         }
@@ -160,7 +165,7 @@ class CatalogCheck(
         } +
             writingDetectors
                 .filter { detector ->
-                    rules.isNotEmpty() && rules.none { it.detector == detector.name }
+                    rules.isNotEmpty() && detector.name !in namedDetectors
                 }.map {
                     Violation(it.javaClass.name, null, "is the writing detector ${it.name}, which no rule names")
                 }

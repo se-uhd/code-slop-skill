@@ -60,12 +60,13 @@ class MentionsTest {
                     1,
                     listOf(
                         "Implementations SHOULD utilize UUID version 7 over versions 1 and 6.",
-                        "The generator utilizes the clock. It should utilize the clock."
+                        "The generator utilizes the clock. It should utilize the clock.",
+                        "It MUST stop. The generator utilizes the clock. It SHOULD stop."
                     )
                 )
             )
 
-        assertThat(found("W18", comments)).containsExactly(2, 2)
+        assertThat(found("W18", comments)).containsExactly(2, 2, 3)
     }
 
     @Test

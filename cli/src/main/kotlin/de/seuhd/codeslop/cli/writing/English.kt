@@ -12,11 +12,12 @@ object English {
     fun reads(lines: List<String>): Boolean? {
         val text = lines.joinToString(" ")
         val letters = text.codePoints().filter(Character::isLetter).toArray()
-        val latin = letters.count { Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN }
+        val latin = letters.filter { Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN }.size
         val words = WORD.findAll(text.lowercase()).map { it.value }.toList()
-        val english = words.count { it in ENGLISH }
-        val marked = words.count { word -> word.any { it in MARKED } } + ELISION.findAll(text.lowercase()).count()
-        val other = marked + OTHERS.maxOf { language -> words.count { it in language } }
+        val english = words.filter { it in ENGLISH }.size
+        val marked =
+            words.filter { word -> word.any { it in MARKED } }.size + ELISION.findAll(text.lowercase()).toList().size
+        val other = marked + OTHERS.maxOf { language -> words.filter { it in language }.size }
         return when {
             latin * 2 < letters.size || (other >= MIN_WORDS && other > english) -> false
             english >= MIN_WORDS -> true
