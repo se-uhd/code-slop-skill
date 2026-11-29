@@ -59,7 +59,8 @@ class MarkdownCheck : Check {
                     adrStatusMessage = config.string("adr-status-message"),
                     prefaceSection = config.bool("preface-is-section") ?: false,
                     skipSingleWords = config.bool("line-length-skips-single-words") ?: false
-                )
+                ),
+                RuleIndexSettings.folder(config)
             )
         val ruleIndex = RuleIndexSettings.from(config)
         val (stale, unmatched) =
@@ -117,7 +118,12 @@ class MarkdownCheck : Check {
             (request.target as? CheckTarget.Files)?.paths.orEmpty().map {
                 RepositoryPaths.relative(request.root, it)
             }
-        return if (requested.isEmpty()) violations else violations.filter { related(it, requested, limits, ruleIndex) }
+        val folder = RuleIndexSettings.folder(config)
+        return if (requested.isEmpty()) {
+            violations
+        } else {
+            violations.filter { related(it, requested, limits, ruleIndex, folder) }
+        }
     }
 
     private fun staleLists(
@@ -199,13 +205,10 @@ class MarkdownCheck : Check {
         violation: Violation,
         requested: List<String>,
         limits: MarkdownLimits,
-        ruleIndex: RuleIndexSettings?
+        ruleIndex: RuleIndexSettings?,
+        folder: String
     ): Boolean {
-        val rule =
-            requested.any {
-                it.startsWith(ruleIndex?.folder ?: MarkdownLimits.RULES) ||
-                    it.startsWith(MarkdownLimits.RULES)
-            }
+        val rule = requested.any { it.startsWith(folder) }
         return violation.path in requested ||
             violation.path.split(" and ").any { it in requested } ||
             requested.any { it.startsWith(violation.path + "/") } ||

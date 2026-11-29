@@ -75,6 +75,16 @@ class WritingCliTest {
 
         assertThat(run("glossary", "--root", repository.root.toString())).isEqualTo(0)
         assertThat(out.toString()).startsWith("term\t")
+        assertThat(err.toString()).isEmpty()
+        repository.write("GLOSSARY.md", "# Glossary\n\n| Word | Note |\n|---|---|\n| a | b |\n")
+        assertThat(run("glossary", "--check", "--root", repository.root.toString())).isEqualTo(0)
+        assertThat(err.toString()).startsWith("code-slop glossary: GLOSSARY.md:3: ")
+        err.reset()
+        repository.write(
+            "GLOSSARY.md",
+            "# Glossary\n\n## Vocabulary to avoid\n\n| Avoid | Use instead | Scope and reason |\n|---|---|---|\n" +
+                "| hatch | exemption | Retired. |\n"
+        )
         assertThat(
             run("glossary", "--check", "--root", repository.root.toString())
         ).isEqualTo(CheckResult.EXIT_VIOLATIONS)

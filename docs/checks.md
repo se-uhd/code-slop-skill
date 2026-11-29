@@ -51,10 +51,11 @@ differences over 683 messages and 120 commits.
 | `preface-is-section` | `false` | whether the lines before the first heading count as a section, reported at line 1 |
 | `line-length-skips-single-words` | `false` | whether a long line without two words, such as a link, passes |
 
-The limits file has `lineLength` and a list `files` of entries with `path` or `glob`, `maxLines`, `maxSectionLines`,
-`includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file applies to it. An entry
-with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program reads as it is, and
-`maxLinesTogether` limits the lines of all files that the entry names, counted together, such as `{AGENTS,CLAUDE}.md`.
+The limits file has `lineLength`, 120 by default, and a list `files` of entries with `path` or `glob`, `maxLines`,
+`maxSectionLines`, `includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file
+applies to it. An entry with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program
+reads as it is, and `maxLinesTogether` limits the lines of all files that the entry names, counted together, such as
+`{AGENTS,CLAUDE}.md`.
 `changelog` is `true` with `maxBulletLines`, or a map with these keys:
 
 | Key | Default | Meaning |
@@ -68,17 +69,45 @@ with `lineLength: false` keeps its long lines, such as a prompt or a test input 
 | `maxBulletSentences` | none | the sentences of a bullet, as pi-mail counted them |
 | `sentencesAfter` | none | the release after which `maxBulletSentences` applies |
 | `sentencesInFirstLine` | `false` | whether `maxBulletSentences` counts the first line of a bullet only, as the textcheck of mattermost-plugins did |
+| `versionPattern` | SemVer and CalVer | the pattern of the version in a release heading, such as `\d+\.\d+\.\d+` for three numbers |
 
-`adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
-that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
+A release heading is `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows ` [YANKED]` after the date. The default
+pattern takes a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`,
+`2026-11`, and `2026-11_rev1`. Two SemVer versions follow the precedence of SemVer 2.0.0. Other versions follow their
+numbers from left to right, and a version that extends another one is newer, such as `2026-11_rev1` after `2026-11`.
+When the parts without digits differ, such as in two code names, the dates of the headings set the order. A heading
+that the check cannot read gives one violation, and the check still reads its sections.
+
+`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, and `fileName`, the
+pattern of the name of a record. By default, the name is a number of three or more digits and words in kebab case,
+such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap (MD7). The check reads
+the structure of a record from its template:
+
+- the sections in their order. A heading that ends with `(optional)`, or that follows an HTML comment with the word
+  optional, as in MADR, may be missing.
+- the headings below `## Decision Metadata`, and the people below `### Involved`.
+- the status below `## Status` or `### Status`, or in the key `status` of the front matter, as in MADR. A status line
+  with values between `/` or `|` lists the statuses, and a placeholder such as `STATUS` allows any status. `Superseded`
+  takes a link to its successor, and the form `superseded by ADR-0123` of MADR also passes where the template shows
+  it.
+- the date below a heading `Date`, after `Date:` as in the template of Michael Nygard, or in the key `date` of the
+  front matter. A key of the front matter may be missing when a comment in the front matter of the template calls the
+  keys optional, as MADR does.
+- the options below `## Considered Options`.
+
+A part that the template does not have is not checked. The check lists the Markdown files that Git tracks or would
+track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
 `adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares the result with the
 output of that check. `PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and
 mattermost-plugins.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
 `AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact`, `spaced` for `| --- |`, or `aligned`), `blank-lines`,
-`begin` and `end` (the marker lines around a list), and `command` (`gradle ruleIndex`), which the message of a stale
-list names. With `check-paths`, each path of a rule must match a file, except the paths of `absent-paths`.
+`begin` and `end` (the marker lines around a list), and `command` (`code-slop check-markdown --fix`), which the
+message of a stale list names. The default `begin` names the command and the folder, so `command = "gradle ruleIndex"`
+gives `<!-- Generated by gradle ruleIndex from the front matter of .claude/rules/*.md. -->`. An entry with
+`includeUnscopedRules` counts the rule files of `folder` without `paths`, also without the table. With `check-paths`,
+each path of a rule must match a file, except the paths of `absent-paths`.
 `check-markdown --fix` writes the lists before it checks, and the hook runs it after an edit of a Markdown file. With
 `in-limits = false`, only `check-markdown --only rule-index` reports a stale list, so that a build can run it as a
 separate task, and `stale-message` sets one message for all files, with `{targets}` for their names, such as the message
@@ -208,7 +237,9 @@ Markdown files, the string literals with prose, and the identifiers of a reposit
 Without `--check`, it prints a table of the terms of the glossary and the compounds of the identifiers that the prose
 uses. With `--check`, it fails on an avoided word that is also a term and on a use of a word that a row avoids in every
 sense, and it prints the candidates of the review, as `GlossaryCheck` describes them. `[glossary] exclude` keeps
-records and data out.
+records and data out. The glossary reads the concept tables whose first header is `Term`, `Preferred term`, or
+`Concept`, a table with the column `Accepted form` as the variants of its terms, the value tables, and the table of
+vocabulary to avoid. Both commands name each other table of the glossary on stderr, with its line and its header.
 
 `code-slop tropes [--file <file>...]` prints the trope catalog of tropes.fyi, which it fetches and checks as
 `fetch_tropes.py` of ai-slop does, and it prints the size, the count of trope headings, and the start of the SHA-256 on

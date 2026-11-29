@@ -3,22 +3,25 @@ package de.seuhd.codeslop.cli.checks.markdown
 import de.seuhd.codeslop.cli.check.Violation
 
 /**
- * The structure of a changelog after Keep a Changelog 1.1.0: a version heading per release, newest first, the sections
- * of [ChangelogSettings.sections] in their order, each once, and only bullets in each section. A line indented by two
- * spaces continues the bullet above it, also after a blank line, as in Markdown. A release up to `lastReleaseBeforeCap`
- * may open with a paragraph before its first section, and the cap of `maxBulletLines` lines per bullet applies only to
- * the later releases, because the released entries are a record. The other settings of [ChangelogSettings] change these
- * rules, such as to allow the sections in any order.
+ * The structure of a changelog after Keep a Changelog 1.1.0. Each release has a version heading, newest first in the
+ * order of [Versions]. A version has the sections of [ChangelogSettings.sections] in their order, each once, and only
+ * bullets in each section. A line indented by two spaces continues the bullet above it, also after a blank line. A
+ * release up to `lastReleaseBeforeCap` may open with a paragraph, and the cap of `maxBulletLines` lines per bullet
+ * applies only to the later releases, because the released entries are a record.
  */
 class ChangelogStructure(
     private val settings: ChangelogSettings,
     private val source: String
 ) {
+    private val pattern = Regex(settings.versionPattern)
+    private var dates = mapOf<String, String>()
+
     /** Returns the violations of the changelog at [path] with the [lines]. */
     fun check(
         path: String,
         lines: List<String>
     ): List<Violation> {
+        dates = lines.mapNotNull { HEADING.matchEntire(it) }.associate { it.groupValues[1] to it.groupValues[2] }
         val scan = Scan(path)
         if (lines.firstOrNull() != "# Changelog") scan.fail(0, "the file starts with the heading '# Changelog'.")
         lines
@@ -31,12 +34,18 @@ class ChangelogStructure(
         return scan.violations
     }
 
+    private data class Release(
+        val name: String,
+        val date: String
+    )
+
     private inner class Scan(
         private val path: String
     ) {
         val violations = mutableListOf<Violation>()
-        private var versions = listOf<String>()
-        private var date = ""
+        private var inVersion = false
+        private var release: Release? = null
+        private var last: Release? = null
         private var section = -1
         private var name = ""
         private var seen = setOf<String>()
@@ -66,36 +75,40 @@ class ChangelogStructure(
                 line.isBlank() && settings.blankLineEndsBullet -> endBullet()
                 line.startsWith("## ") -> readVersion(index, line)
                 line.startsWith("### ") -> readSection(index, line)
-                versions.isNotEmpty() && section < 0 && settings.versionText -> readText(index, line)
-                versions.isNotEmpty() && (section >= 0 || capped()) -> readEntry(index, line)
+                inVersion && section < 0 && settings.versionText -> readText(index, line)
+                inVersion && (section >= 0 || capped()) -> readEntry(index, line)
             }
         }
 
         private fun capped() =
             settings.lastReleaseBeforeCap == null ||
-                versions.lastOrNull()?.let { newer(it, settings.lastReleaseBeforeCap) } ?: false
+                release?.let { newer(it, named(settings.lastReleaseBeforeCap)) } ?: false
 
         private fun record() =
-            settings.recordDate != null && versions.lastOrNull() != UNRELEASED && date <= settings.recordDate
+            settings.recordDate != null &&
+                release?.let { it.name != UNRELEASED && it.date <= settings.recordDate } == true
 
         private fun readVersion(
             index: Int,
             line: String
         ) {
             endSection(index)
-            val version = VERSION.matchEntire(line)
-            val dated = version?.groupValues?.get(2)?.isNotEmpty() == true
-            val unreleased = version?.groupValues?.get(1) == UNRELEASED
-            if (version == null || dated == unreleased) {
-                fail(index, "a version heading is '## [Unreleased]' or '## [x.y.z] - YYYY-MM-DD'.")
+            val heading = HEADING.matchEntire(line)
+            if (heading == null || !valid(heading.groupValues[1], heading.groupValues[2])) {
+                fail(
+                    index,
+                    "a version heading is '## [Unreleased]' or '## [<version>] - YYYY-MM-DD', and a version matches " +
+                        "'${settings.versionPattern}'."
+                )
             }
-            version?.groupValues?.get(1)?.let { name ->
-                if (versions.isNotEmpty() && !newer(versions.last(), name)) {
-                    fail(index, "the version $name is not older than the version above it.")
+            release = heading?.let { Release(it.groupValues[1], it.groupValues[2]) }
+            release?.let { current ->
+                if (last?.let { newer(it, current) } == false) {
+                    fail(index, "the version ${current.name} is not older than the version above it.")
                 }
-                versions = versions + name
-                date = version.groupValues[2]
+                last = current
             }
+            inVersion = true
             section = -1
             seen = emptySet()
             bullets = 0
@@ -111,7 +124,7 @@ class ChangelogStructure(
             val next = settings.sections.indexOf(heading)
             val ordered = !settings.anyOrder && !record()
             val misplaced = heading in seen || (ordered && next <= section)
-            if (versions.isEmpty() || next < 0 || misplaced) {
+            if (!inVersion || next < 0 || misplaced) {
                 val order = if (settings.anyOrder) "" else ", in this order"
                 fail(index, "the sections of a version are ${settings.sections.joinToString()}$order, each once.")
             }
@@ -161,7 +174,7 @@ class ChangelogStructure(
 
         private fun endBullet() {
             val max = settings.maxBulletSentences
-            val counted = settings.sentencesAfter?.let { after -> versions.lastOrNull()?.let { newer(it, after) } }
+            val counted = settings.sentencesAfter?.let { after -> release?.let { newer(it, named(after)) } }
             val checked = counted != false && !record()
             if (bulletStart >= 0 && max != null && checked) {
                 val count = Sentences.count(if (settings.sentencesInFirstLine) bulletFirstLine else bulletText)
@@ -171,28 +184,26 @@ class ChangelogStructure(
         }
     }
 
+    private fun valid(
+        version: String,
+        date: String
+    ): Boolean = if (version == UNRELEASED) date.isEmpty() else date.isNotEmpty() && pattern.matches(version)
+
+    private fun named(version: String) = Release(version, dates[version].orEmpty())
+
     private fun newer(
-        above: String,
-        below: String
+        above: Release,
+        below: Release
     ): Boolean =
         when {
-            above == UNRELEASED -> {
-                below != UNRELEASED
-            }
-
-            below == UNRELEASED -> {
-                false
-            }
-
-            else -> {
-                val (a, b) = listOf(above, below).map { version -> version.split(".").map { it.toInt() } }
-                a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x > y } ?: false
-            }
+            above.name == UNRELEASED -> below.name != UNRELEASED
+            below.name == UNRELEASED -> false
+            else -> Versions.compare(above.name, below.name)?.let { it > 0 } ?: (above.date >= below.date)
         }
 
     private companion object {
         const val UNRELEASED = "Unreleased"
-        val VERSION = Regex("""^## \[(Unreleased|\d+\.\d+\.\d+)](?: - (\d{4}-\d{2}-\d{2}))?$""")
+        val HEADING = Regex("""^## \[([^]]+)](?: - (\d{4}-\d{2}-\d{2}))?(?: \[YANKED])?$""")
     }
 }
 

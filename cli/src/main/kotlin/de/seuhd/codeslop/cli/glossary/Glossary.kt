@@ -2,8 +2,8 @@ package de.seuhd.codeslop.cli.glossary
 
 /**
  * A `GLOSSARY.md` in the format of `rules/ai-slop/glossary-format.md`: the scope paragraph, the concept tables with
- * the columns Term, Definition, Code, and Source, and the table of vocabulary to avoid. Older formats are read where
- * their tables have the same first columns.
+ * the columns Term, Definition, Code, and Source, the value tables, and the table of vocabulary to avoid. The concept
+ * tables of older formats start with Preferred term or Concept, and their accepted forms are variants of a term.
  */
 class Glossary(
     val path: String,
@@ -30,9 +30,22 @@ class Glossary(
         val line: Int
     )
 
+    /** A table that the parser does not read, at the [line] of its [header]. */
+    data class Skipped(
+        private val path: String,
+        val line: Int,
+        val header: List<String>
+    ) {
+        override fun toString(): String =
+            "$path:$line: code-slop glossary does not read the table with the header ${header.joinToString(" | ")}. " +
+                "It reads the tables whose first header is Term, Preferred term, Concept, Value, Avoid, Do not " +
+                "use, or Retired."
+    }
+
     private val lines = text.lines()
     val concepts: List<Concept>
     val avoided: List<Avoided>
+    val skipped: List<Skipped>
 
     /** The paragraph between the title and the first section, which names what the glossary covers and skips. */
     val scope: String =
@@ -46,6 +59,7 @@ class Glossary(
     init {
         val concepts = mutableListOf<Concept>()
         val avoided = mutableListOf<Avoided>()
+        val skipped = mutableListOf<Skipped>()
         var section = ""
         var index = 0
         while (index < lines.size) {
@@ -54,19 +68,21 @@ class Glossary(
             val header = cells(line)
             if (header != null && lines.getOrNull(index + 1)?.let(::separator) == true) {
                 val rows = mutableListOf<Pair<Int, List<String>>>()
+                val start = index + 1
                 index += 2
                 while (index < lines.size) {
                     val row = cells(lines[index]) ?: break
                     rows += index + 1 to row
                     index++
                 }
-                table(header, rows, section, concepts, avoided)
+                if (!table(header, rows, section, concepts, avoided)) skipped += Skipped(path, start, header)
             } else {
                 index++
             }
         }
         this.concepts = concepts
         this.avoided = avoided
+        this.skipped = skipped
     }
 
     /** Every name of every concept, in lowercase. */
@@ -78,11 +94,16 @@ class Glossary(
         section: String,
         concepts: MutableList<Concept>,
         avoided: MutableList<Avoided>
-    ) {
+    ): Boolean {
         val first = header.first().lowercase()
+        val column = { name: String -> header.indexOfFirst { it.equals(name, ignoreCase = true) } }
+        val accepted = column("Accepted form")
         when {
-            first == "term" -> {
-                val column = { name: String -> header.indexOfFirst { it.equals(name, ignoreCase = true) } }
+            first in CONCEPT_HEADERS && accepted > 0 -> {
+                rows.forEach { (line, cells) -> variants(cells, accepted, section, line, concepts) }
+            }
+
+            first in CONCEPT_HEADERS -> {
                 rows.forEach { (line, cells) ->
                     val (term, variants) = names(cells[0])
                     concepts +=
@@ -105,12 +126,34 @@ class Glossary(
 
             AVOID_HEADERS.any { first.startsWith(it) } -> {
                 val instead = header.indexOfFirst { cell -> INSTEAD_HEADERS.any { cell.lowercase().contains(it) } }
-                val column = if (instead > 0) instead else 1
+                val replacement = if (instead > 0) instead else 1
                 rows.forEach { (line, cells) ->
-                    val scope = cells.filterIndexed { i, _ -> i != 0 && i != column }.joinToString(" ").trim()
-                    avoided += Avoided(words(cells[0]), cells.getOrNull(column).orEmpty(), scope, line)
+                    val scope = cells.filterIndexed { i, _ -> i != 0 && i != replacement }.joinToString(" ").trim()
+                    avoided += Avoided(words(cells[0]), cells.getOrNull(replacement).orEmpty(), scope, line)
                 }
             }
+
+            first != VALUE -> {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun variants(
+        cells: List<String>,
+        column: Int,
+        section: String,
+        line: Int,
+        concepts: MutableList<Concept>
+    ) {
+        val term = names(cells[0]).first
+        val forms = words(cells.getOrNull(column).orEmpty()).filter { form -> form.any(Char::isLetter) }
+        val index = concepts.indexOfFirst { it.term.equals(term, ignoreCase = true) }
+        if (index < 0) {
+            concepts += Concept(term, forms, "", emptyList(), "", section, line)
+        } else {
+            concepts[index] = concepts[index].let { it.copy(variants = it.variants + forms) }
         }
     }
 
@@ -118,6 +161,8 @@ class Glossary(
         /** The words of a scope that limit a row to one spelling of capitals. */
         val CASE = Regex("""capital|lowercase|uppercase|\bcase\b""", RegexOption.IGNORE_CASE)
         private val CODE = Regex("`([^`]+)`")
+        private val CONCEPT_HEADERS = setOf("term", "preferred term", "concept")
+        private const val VALUE = "value"
         private val AVOID_HEADERS = listOf("avoid", "do not use", "retired", "draft wording", "original wording")
         private val INSTEAD_HEADERS = listOf("instead", "treatment", "replacement", "preferred")
         private val SEPARATOR = Regex("""^\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$""")

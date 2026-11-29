@@ -399,3 +399,16 @@ in the README. Every release is also a Git tag.
   before an ellipsis, and a line in another language leaves the rules also inside an English passage.
 - `a classic` of W8 and the bare `delve` of W18 give candidates, an emoji after an article names the symbol for W2,
   and `docs/measurements.md` measures the writing rules on third-party text and eight public repositories.
+- MD5 accepts SemVer and CalVer versions, such as `2026-11_rev1`, and `versionPattern` of a changelog sets another
+  pattern. The versions follow SemVer, their numbers, or the dates of their headings.
+- A changelog heading that MD5 cannot read gives one violation, and MD5 still reads the sections below it.
+- A limits file without `lineLength` allows 120 characters per line, as MD2 states.
+- MD6 reads the status, the date, the people, and the options only where the template has them, also from the front
+  matter of MADR or the `Date:` line of Michael Nygard, and the templates of both no longer stop the check.
+- An optional section of the template may be missing from a record, and `fileName` of an `adr` entry sets the
+  pattern of the name, by default a number of three or more digits, so MD7 also numbers `0001-name.md`.
+- The rule index names `code-slop check-markdown --fix` by default, and its default marker line names the command and
+  the folder, so a repository with `command = "gradle ruleIndex"` keeps the marker of Coffee Kitty and campus.
+- `includeUnscopedRules` counts the rule files of `[markdown.rule-index] folder`, and the advice of MD3 names no folder.
+- `code-slop glossary` reads the concept tables headed `Preferred term` or `Concept` and the accepted forms of an
+  older glossary of ai-slop, and it names each table that it does not read on stderr.
