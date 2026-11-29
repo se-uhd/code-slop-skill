@@ -57,6 +57,30 @@ class BatsFormsTest {
     }
 
     @Test
+    fun `reads a command substitution in the body of a heredoc without a quoted delimiter as code`() {
+        val text =
+            """
+            @test "stamps" {
+                cat > a <<EOF
+            at ${'$'}(date +%s)
+            EOF
+                cat > b <<'EOF'
+            at ${'$'}(date +%s)
+            EOF
+                cat > c <<-EOF
+            	at `sleep 1` and ${'$'}(date)
+            	EOF
+                cat > d <<EOF
+            sleep 1 and \${'$'}(date)
+            EOF
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsClock(), text)).containsExactly(3, 9)
+        assertThat(lines(BatsSleep(), text)).containsExactly(9)
+    }
+
+    @Test
     fun `reports a sleep in the background as a candidate and not as an error`() {
         val text =
             """

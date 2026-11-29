@@ -296,11 +296,13 @@ disk without the generated ones and says so, and a root that does not exist is a
 and a byte that is no UTF-8 becomes the replacement character. The lexer of its language blanks the comments and the
 text of the string literals, so that the detectors match only code. The code of an interpolation of a template stays
 code, such as `Thread.sleep(100)` in `"${Thread.sleep(100)}"` or `"$name"` of Kotlin, `` `${...}` `` of TypeScript,
-`"\(...)"` of Swift, the replacement fields `{...}` of an f-string or a t-string of Python, and `"$(...)"` and
-`` "`...`" `` of the shell, and each literal part of the template is a string literal. An expansion of a variable in a
-string of the shell, such as `"${x:-y}"`, stays text. In a field of Python, the code ends at a conversion such as `!r`,
-at the `=` of the debug form, or at the `:` of a format spec, which is text except for its fields, and `{{` and `}}`
-are text. A prefix of a Python string, such as `rf`, opens it only where a word starts. The scan skips a test
+`"\(...)"` of Swift, the replacement fields `{...}` of an f-string or a t-string of Python, and `$(...)` and
+`` `...` `` in double quotes and in the body of a heredoc whose delimiter has no quote, such as `<<EOF`, and each
+literal part of the template is a string literal. An expansion of a variable in a string of the shell, such as
+`"${x:-y}"`, stays text. In a field of Python, the code ends at a conversion such as `!r`, at the `=` of the debug form,
+or at the `:` of a format spec, which is text except for its fields, and `{{` and `}}` are text. A prefix of a Python
+string, such as `rf`, opens it only where a word starts. The body of a heredoc ends at the line that is its delimiter,
+after the tabs at its start for `<<-`, and it is a string token also without substitutions. The scan skips a test
 file that is a symbolic link with a note, and a full scan skips a test file that Git lists but the working tree no
 longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.

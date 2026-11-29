@@ -129,6 +129,16 @@ class GlossaryEdgesTest {
     }
 
     @Test
+    fun `the body of a heredoc is one line of prose as written, with its substitutions`() {
+        val terms = Terms(Config.EMPTY)
+        val body = "Usage: tool reads \$(basename \"\$f\") once\n"
+        terms.add("tool.sh", "cat <<EOF\n${body}EOF\ncat <<'EOF'\nThe plain body\nEOF\n")
+
+        assertThat(terms.lines.map { it.text }).containsExactly(body, "The plain body\n")
+        assertThat(terms.identifiers.map { it.name }).contains("basename")
+    }
+
+    @Test
     fun `the command leaves out generated files, and a layer ends its last rule at the end of the file`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("build/Gen.kt", "class ExemptionComment\n// an exemption comment\n// an exemption comment\n")

@@ -50,7 +50,7 @@ class ShellLexerTest {
 
     @Test
     fun `reads the bodies of two heredocs that one line opens in their order`() {
-        assertThat(strings("cat <<A <<'B'\none\nA\ntwo\nB\necho").map(String::trim)).containsExactly("one", "two")
+        assertThat(strings("cat <<A <<'B'\none\nA\ntwo\nB\necho")).containsExactly("one\n", "two\n")
     }
 
     @Test

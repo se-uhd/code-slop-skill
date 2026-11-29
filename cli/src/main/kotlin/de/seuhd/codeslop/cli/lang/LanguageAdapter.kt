@@ -75,6 +75,11 @@ sealed interface Syntax {
         }
     }
 
+    /**
+     * The shell: `#` comments, quotes, and heredocs. The command substitutions of a double-quoted string and of the
+     * body of a heredoc whose delimiter has no quote, such as `<<EOF`, are code. The body ends at the line that is the
+     * delimiter, after the tabs at its start for `<<-`, and the bodies of the heredocs of one line follow each other.
+     */
     data object Shell : Syntax
 }
 

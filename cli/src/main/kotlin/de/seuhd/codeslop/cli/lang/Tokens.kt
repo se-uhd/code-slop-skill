@@ -21,7 +21,8 @@ data class Token(
  * The tokens of the code of a source file, from the output of the lexer: words, numbers, string literals, and symbols.
  * Comments, whitespace, and line breaks separate tokens and leave no token of their own, so that a rule that matches
  * tokens does not depend on them. [partner] gives the bracket that pairs with a bracket. A template with interpolations
- * is a string token for each literal part, with the tokens of the code of each interpolation between them.
+ * is a string token for each literal part, with the tokens of the code of each interpolation between them. The body
+ * of a heredoc is a template too, or one string token without substitutions.
  */
 class Tokens(
     val file: SourceFile
@@ -160,6 +161,7 @@ private class Tokenizer(
     private val code = file.code
     private val strings = file.strings.associateBy { it.start }
     private val parts = file.parts.associateByTo(HashMap()) { it.token.start }
+    private val unquoted = file.unquoted.associateByTo(HashMap()) { it.start }
     private val members = LinkedHashMap<Span, MutableList<Int>>()
     private val tokens = mutableListOf<Token>()
     private var pos = 0
@@ -168,8 +170,10 @@ private class Tokenizer(
         while (pos < code.length) {
             val c = code[pos]
             val part = parts.remove(pos)
+            val bare = unquoted.remove(pos)
             when {
-                part != null -> part(part)
+                part != null -> literal(part.token, part.content, part.template)
+                bare != null -> literal(bare, bare, null)
                 c.isWhitespace() -> pos++
                 c in QUOTES && string() -> Unit
                 c == '`' -> quotedName()
@@ -189,10 +193,14 @@ private class Tokenizer(
                 indices.map { it to (range to template) }
             }.toMap()
 
-    private fun part(part: TemplatePart) {
-        members.getOrPut(part.template) { mutableListOf() } += tokens.size
-        tokens += Token(Token.Kind.STRING, part.token.start, part.token.end, file.text.substring(part.content.range))
-        pos = part.token.end
+    private fun literal(
+        token: Span,
+        content: Span,
+        template: Span?
+    ) {
+        if (template != null) members.getOrPut(template) { mutableListOf() } += tokens.size
+        tokens += Token(Token.Kind.STRING, token.start, token.end, file.text.substring(content.range))
+        pos = token.end
     }
 
     private fun word(from: Int): Int {

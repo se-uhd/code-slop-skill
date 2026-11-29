@@ -9,11 +9,16 @@ package de.seuhd.codeslop.cli.lang
  * no valid element, such as the generic `<T,>(x) =>` or text with `>` or `}`, stays a symbol.
  */
 object Lexer {
+    /**
+     * The output of the lexer. [unquoted] holds the string literals that no quote opens, such as the bodies of the
+     * heredocs of a shell script, each a string token of its whole text.
+     */
     class Result(
         val code: String,
         val comments: List<Span>,
         val strings: List<Span>,
-        val parts: List<TemplatePart> = emptyList()
+        val parts: List<TemplatePart> = emptyList(),
+        val unquoted: List<Span> = emptyList()
     )
 
     fun lex(
@@ -55,6 +60,9 @@ private abstract class BaseLexer(
     private val strings = mutableListOf<Span>()
     private val parts = mutableListOf<TemplatePart>()
     var pos = 0
+
+    /** The end of the text that the lexer reads, such as the end of the heredoc body whose substitutions it reads. */
+    var limit = text.length
 
     /** Blanks the text from [start] to [end], such as the text of a JSX element, which is no string literal. */
     fun hide(
@@ -147,12 +155,13 @@ private abstract class BaseLexer(
         opening: Int = form.open.length
     ) {
         val contentStart = pos + opening
-        val end = closingQuote(text, contentStart, form)
+        val end = closingQuote(text, contentStart, form, limit)
         string(contentStart, end, form.literal)
-        pos = minOf(end + form.close.length, text.length)
+        pos = minOf(end + form.close.length, limit)
     }
 
-    fun result(): Lexer.Result = Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts)
+    fun result(unquoted: List<Span> = emptyList()): Lexer.Result =
+        Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts, unquoted)
 }
 
 private class CLexer(
@@ -573,14 +582,15 @@ private class JsxElements(
 private fun closingQuote(
     text: String,
     from: Int,
-    form: StringForm
+    form: StringForm,
+    limit: Int
 ): Int {
     var i = from
-    while (i < text.length && !text.startsWith(form.close, i)) {
+    while (i < limit && !text.startsWith(form.close, i)) {
         if (!form.multiLine && text[i] == '\n') return i
         i += if (form.escapes && text[i] == '\\') 2 else 1
     }
-    return minOf(lastOfRun(text, i, form), text.length)
+    return minOf(lastOfRun(text, i, form), limit)
 }
 
 private fun opening(
@@ -690,28 +700,82 @@ private const val REGEX_AFTER = "(,=:[!&|?{};+-*%<>~^"
 private val REGEX_KEYWORDS =
     setOf("return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await")
 
+private class Heredoc(
+    private val delimiter: String,
+    private val tabs: Boolean,
+    val expands: Boolean
+) {
+    fun closes(line: String): Boolean = (if (tabs) line.trimStart('\t') else line) == delimiter
+}
+
+private class Heredocs(
+    private val lexer: ShellLexer
+) {
+    private val text = lexer.text
+    private val pending = ArrayDeque<Heredoc>()
+    val bodies = mutableListOf<Span>()
+    val waiting: Boolean get() = pending.isNotEmpty()
+
+    fun open(match: MatchResult) {
+        val delimiter = match.groups["delimiter"]?.value.orEmpty()
+        pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", match.groups["quoting"]?.value == ""))
+    }
+
+    fun read() {
+        lexer.pos++
+        while (pending.isNotEmpty()) {
+            val heredoc = pending.removeFirst()
+            val start = lexer.pos
+            while (lexer.pos < lexer.limit && !heredoc.closes(text.substring(lexer.pos, lexer.lineEnd(lexer.pos)))) {
+                lexer.pos = lexer.lineEnd(lexer.pos) + 1
+            }
+            val end = minOf(lexer.pos, lexer.limit)
+            if (heredoc.expands) body(start, end) else lexer.string(start, end)
+            bodies += Span(start, end)
+            lexer.pos = minOf(lexer.lineEnd(end) + 1, lexer.limit)
+        }
+    }
+
+    private fun body(
+        start: Int,
+        end: Int
+    ) {
+        val later = pending.toList()
+        val outer = lexer.limit
+        pending.clear()
+        lexer.limit = end
+        lexer.pos = start
+        val interpolations = lexer.substitutions { false }
+        pending.clear()
+        pending.addAll(later)
+        lexer.limit = outer
+        lexer.literal(start, start, end, end, interpolations)
+    }
+}
+
 private class ShellLexer(
     text: String
 ) : BaseLexer(text) {
-    private val heredoc = Regex("""<<-?\s*\\?(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1""")
+    private val heredoc =
+        Regex("""<<(?<tabs>-?)[ \t]*(?<quoting>\\?(?<quote>['"]?))(?<delimiter>[A-Za-z_]\w*)\k<quote>""")
     private val single = StringForm("'", escapes = false, multiLine = true)
     private val ansiC = StringForm("'", multiLine = true)
-    private val pending = ArrayDeque<String>()
+    private val heredocs = Heredocs(this)
 
     fun run(): Lexer.Result {
         code(null)
-        return result()
+        return result(heredocs.bodies)
     }
 
     private fun code(stop: Char?) {
         var depth = 0
-        while (pos < text.length && !(text[pos] == stop && depth == 0)) depth += token(stop)
+        while (pos < limit && !(text[pos] == stop && depth == 0)) depth += token(stop)
     }
 
     private fun token(stop: Char?): Int {
         val c = text[pos]
         when {
-            c == '\n' && pending.isNotEmpty() -> heredocBodies()
+            c == '\n' && heredocs.waiting -> heredocs.read()
             c == '#' && commentStarts(text, pos) -> lineComment()
             c == '$' || c == '\'' || c == '"' -> quote(c)
             c == '\\' -> pos += 2
@@ -765,9 +829,17 @@ private class ShellLexer(
     private fun doubleQuoted() {
         val open = pos
         val contentStart = pos + 1
-        val interpolations = mutableListOf<Interpolation>()
         pos = contentStart
-        while (pos < text.length && text[pos] != '"') {
+        val interpolations = substitutions { text[pos] == '"' }
+        val end = minOf(pos, limit)
+        val tokenEnd = minOf(end + 1, limit)
+        literal(open, contentStart, end, tokenEnd, interpolations)
+        pos = tokenEnd
+    }
+
+    fun substitutions(ends: () -> Boolean): List<Interpolation> {
+        val interpolations = mutableListOf<Interpolation>()
+        while (pos < limit && !ends()) {
             when {
                 text.startsWith("$(", pos) -> interpolations += substitution(2, ')')
                 text[pos] == '`' -> interpolations += substitution(1, '`')
@@ -775,10 +847,7 @@ private class ShellLexer(
                 else -> pos++
             }
         }
-        val end = minOf(pos, text.length)
-        val tokenEnd = minOf(end + 1, text.length)
-        literal(open, contentStart, end, tokenEnd, interpolations)
-        pos = tokenEnd
+        return interpolations
     }
 
     private fun substitution(
@@ -788,13 +857,13 @@ private class ShellLexer(
         val start = pos
         pos += marker
         code(stop)
-        pos = minOf(pos + 1, text.length)
+        pos = minOf(pos + 1, limit)
         return Interpolation(start, start, pos, pos)
     }
 
     private fun arithmetic() {
         var depth = 0
-        while (pos < text.length) {
+        while (pos < limit) {
             when (text[pos]) {
                 '(' -> depth++
                 ')' -> depth--
@@ -808,19 +877,8 @@ private class ShellLexer(
         val match = heredoc.matchAt(text, pos)
         when {
             text.startsWith("<<<", pos) -> pos += HERE_STRING.length
-            match != null -> pending.addLast(match.groupValues[2]).also { pos = match.range.last + 1 }
+            match != null -> heredocs.open(match).also { pos = match.range.last + 1 }
             else -> pos++
-        }
-    }
-
-    private fun heredocBodies() {
-        pos++
-        while (pending.isNotEmpty()) {
-            val delimiter = pending.removeFirst()
-            val start = pos
-            while (pos < text.length && text.substring(pos, lineEnd(pos)).trim() != delimiter) pos = lineEnd(pos) + 1
-            string(start, minOf(pos, text.length))
-            pos = minOf(lineEnd(pos), text.length)
         }
     }
 
