@@ -428,3 +428,5 @@ in the README. Every release is also a Git tag.
   nested key of JSON or JavaScript, and YAML, and `thresholds` of `[diff]` names the keys of nyc.
 - N5 finds `@Ignore` of kotlin.test, I2 the bounds `atLeast` and `atMost` of Mockito and MockK and a count of
   `.mock.calls.length` of Jest or Vitest, and N9 of testify any error through `assert.New(t)` and a suite.
+- `docs/design.md` lists the frameworks without a profile, such as pytest, Kotest, Mocha, and swift-testing, what the
+  scanner does with their tests now, and the forms that the profiles miss.

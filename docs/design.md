@@ -296,7 +296,8 @@ and the indented blocks of Python. The profile of Bats applies to a file with `@
 test of shunit2, such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the
 tests of Lua, which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
 I1 cannot read its assertions, and T6c cannot find the `end` of a function of Lua. A scan of the tests of Lua would
-apply I1 to some of its assertions only.
+apply I1 to some of its assertions only. [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks
+without a profile.
 
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
@@ -402,6 +403,37 @@ fail a scan nor count against the baseline, and the Stop hook blocks only on the
 `"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
 that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than
 4.1, which ignores such a failed check.
+
+### Limits of the test scanner
+
+The profiles cover the frameworks of the repositories that tuned the scanner. The frameworks below have no profile in
+this release, so the scanner applies only the rules of every language and of the profiles that apply, such as the
+profile of the JVM or of Node.js. A later release adds their profiles.
+
+| Framework | What the scanner does with its tests now |
+| --- | --- |
+| pytest and unittest | I1, I1b, and T6c with `assert` of Python and the assertions of unittest. No rule finds `assert True`, `time.sleep`, `pytest.mark.skip`, `pytest.raises(Exception)`, or `match=`, and A2 counts no assertion of Python. Django `tests.py` and unittest `test*.py` without `_` are no test files. |
+| Kotest | The rules of the JVM, such as I5 for `Thread.sleep`. N6, N5, T3, N9, and I1 miss `shouldBe`, `xtest`, and `shouldThrow`, and A2 counts no assertion of Kotest. |
+| Hamcrest and Truth | The rules of the JVM. T3 and N4 miss `assertThat(1, equalTo(1))` and `assertThat(true).isTrue()` of Truth. |
+| JUnit 4 | The rules of JUnit 5 that read `org.junit.` and the JVM. N9 misses `@Test(expected = Exception::class)` and `ExpectedException`, and N2 misses `org.junit.Test` in a project with the Jupiter engine only. |
+| Mocha, Chai, Jasmine, and `require('assert')` | The rules of Node.js. N6, N5, T3, N9, and N8 miss `describe.only`, `this.retries`, `expect(1).to.equal(1)`, `fdescribe`, and `assert.equal(1, 1)` without a marker of `node:test`. |
+| Cypress | No test file, because Cypress names its tests `*.cy.ts`. |
+| The default names of `node:test` | `order-test.js`, `order_test.mjs`, `test-order.js`, and the files under `test/` are no test files. |
+| gotest.tools, is, quicktest, and gomock | The rules of the testing package. T3 misses their assertions and `cmp.Diff` of a value with itself, and I2 misses `.Times(3)` and `gomock.InOrder`. |
+| swift-testing | I1, I1b, and T6c. T3, N5, and I5 miss `#expect(true)`, `@Test(.disabled())`, and `Task.sleep` in a file without `import XCTest`. |
+| shunit2 and other shell tests | I1, I1b, and T6c, with the first two arguments of an assertion such as `assertEquals`, which may be its message in shunit2. |
+| busted of Lua | No test file, as [Test scanner](#test-scanner) says. |
+
+The profiles that exist miss these forms too:
+
+- I3 misses `Whitebox.setInternalState` of PowerMock, `ReflectionHelpers.setField` of Robolectric, and the private
+  calls of a spy of MockK. I6 misses the source sets of Kotlin Multiplatform, such as `src/commonMain`.
+- F6 misses the retries of the Gradle plugin `org.gradle.test-retry`, of Surefire, and of `test.retry` in a
+  configuration of Vitest, because the scanner reads no build file for F6.
+- N2 of Go does not report an example without `// Output:`, which `go test` compiles but does not run, because such
+  an example often only documents the API, as two examples of cobra do.
+- I2 misses the counts of Sinon, such as `sinon.assert.callCount`.
+- I1 counts a string in the arguments of a call inside the actual value, such as `count("a b c")`, as compared text.
 
 ## Writing rules
 
