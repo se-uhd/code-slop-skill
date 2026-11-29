@@ -88,6 +88,7 @@ class StopGuardTest {
                         ?.toInt()
                 }
 
+        // code-slop: allow T2b the models of TLC have to cover the default limit of the production code
         assertThat(limits).contains(0, 1, StopGuard.DEFAULT_MAX_BLOCKS)
     }
 

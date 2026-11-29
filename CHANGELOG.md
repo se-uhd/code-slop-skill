@@ -416,3 +416,5 @@ in the README. Every release is also a Git tag.
   rules and the advice of Bats, such as T11 on `[ -f a ] && [ -f b ]`.
 - N11 finds the status matchers of Spring, such as `is2xxSuccessful()`, in the profile of Spring with the new
   detector `SpringWeakStatus`, also in a test without AssertJ, and the profile of AssertJ no longer knows them.
+- T2b finds a constant by a word of a limit at any place of its name, such as `NAME_LENGTH_MAX`, but not a string, and
+  `prefixes` adds the prefixes of a repository instead of replacing `MAX_` and `MIN_`.

@@ -248,7 +248,7 @@ class KotlinDetectorsTest {
         val production =
             mapOf(
                 "src/main/kotlin/Limits.kt" to
-                    "package shop\n\nobject Bounds {\n    const val MAX_ITEMS = 5\n    const val LIMIT = 9\n}\n"
+                    "package shop\n\nobject Bounds {\n    const val MAX_ITEMS = 5\n    const val CAP = 9\n}\n"
             )
         val text =
             """
@@ -256,14 +256,14 @@ class KotlinDetectorsTest {
             import shop.Bounds
 
             val many = Bounds.MAX_ITEMS + 1
-            val other = Bounds.LIMIT
+            val other = Bounds.CAP
             val bare = MAX_ITEMS - 1
             val foreign = Other.MAX_ITEMS
             val unknown = MIN_PRICE
             """.trimIndent()
 
         assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(4, 6)
-        assertThat(lines(JvmConstraintConstant(), text, production, prefixes("LIMIT"))).containsExactly(5)
+        assertThat(lines(JvmConstraintConstant(), text, production, prefixes("CAP"))).containsExactly(4, 5, 6)
     }
 
     @Test

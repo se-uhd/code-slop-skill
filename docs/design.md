@@ -389,11 +389,12 @@ gives one finding per line where the detectors of two profiles of a file find it
 
 The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
 `{ path = "<glob>", reason = "<reason>" }`, and `[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a
-detector, such as `min-words` of I1. Each key that removes findings needs a reason of at least two words: an entry of
-`[tests] exclude` its own `reason`, and a rule that `enabled = false` turns off, `exclude` narrows, `prefixes` of T2b
-narrows by a default prefix, or `min-words` raises above its default the `reason` of its table. A scan fails without
-it, a plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each decision
-about a rule, with its reason.
+detector, such as `min-words` of I1 or `prefixes` of T2b, which adds the prefixes of the constants of a limit in a
+repository to the words of a limit that T2b finds in any name, such as `MAX` and `LIMIT`. Each key that removes
+findings needs a reason of at least two words: an entry of `[tests] exclude` its own `reason`, and a rule that `enabled
+= false` turns off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table. A scan fails
+without it, a plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each
+decision about a rule, with its reason.
 `heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
 fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
 `"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash

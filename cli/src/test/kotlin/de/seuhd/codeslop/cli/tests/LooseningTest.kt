@@ -53,16 +53,12 @@ class LooseningTest {
     }
 
     @Test
-    fun `finds the defaults of T2b and of min-words dropped or raised by a configuration`() {
+    fun `finds a default of min-words raised by a configuration, and no loosening by added prefixes of T2b`() {
         val current = "[tests.rules.T2b]\nprefixes = [\"MIN_\", \"LIMIT_\"]\n[tests.rules.I1b]\nmin-words = 6\n"
 
         val other = "[tests.rules.N5]\nmin-words = 2\nprefixes = [\"A_\"]\n"
 
-        assertThat(changes("", current))
-            .containsExactly(
-                "raises [tests.rules.I1b] min-words from 5 to 6",
-                "drops MAX_ from [tests.rules.T2b] prefixes"
-            )
+        assertThat(changes("", current)).containsExactly("raises [tests.rules.I1b] min-words from 5 to 6")
         assertThat(changes(other, "[tests.rules.N5]\nmin-words = 9\n")).isEmpty()
     }
 

@@ -6,7 +6,7 @@ import java.nio.file.Path
 
 /**
  * The keys of the configuration that remove findings: the entries of `[tests] exclude`, and a rule that `enabled` turns
- * off, `exclude` narrows, `prefixes` of T2b narrows, or `min-words` raises. Each needs a reason of at least two words,
+ * off, `exclude` narrows, or `min-words` raises. Each needs a reason of at least two words,
  * so that the decision shows in a review. The [notes] name it in a full scan, and [violations] fail a scan for a
  * decision without its reason.
  */
@@ -47,13 +47,10 @@ class Decisions(
         rule: Config
     ): List<String> {
         val excluded = rule.strings("exclude").orEmpty()
-        val prefixes = rule.strings("prefixes")
-        val dropped = if (id == T2B && prefixes != null) PREFIXES - prefixes.toSet() else emptyList()
         val words = rule.int("min-words")?.takeIf { words -> MIN_WORDS[id]?.let { words > it } == true }
         return listOfNotNull(
             "turns off $id".takeIf { rule.bool("enabled") == false },
             "excludes ${excluded.joinToString(", ")} from $id".takeIf { excluded.isNotEmpty() },
-            "drops the prefixes ${dropped.joinToString(", ")} of $id".takeIf { dropped.isNotEmpty() },
             words?.let { "raises min-words of $id to $it" }
         )
     }
@@ -61,11 +58,7 @@ class Decisions(
     companion object {
         private val WORD = Regex("[A-Za-z]{2,}")
         private const val MIN_REASON_WORDS = 2
-        private const val T2B = "T2b"
         private const val I1B_MIN_WORDS = 5
-
-        /** The prefixes of the constants that T2b finds without `prefixes`. */
-        val PREFIXES = listOf("MAX_", "MIN_")
 
         /** The `min-words` of the rules that have the option, without a configuration. */
         val MIN_WORDS = mapOf(AssertedTexts.I1 to AssertedTexts.I1_MIN_WORDS, "I1b" to I1B_MIN_WORDS)
