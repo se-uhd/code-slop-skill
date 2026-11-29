@@ -424,3 +424,5 @@ in the README. Every release is also a Git tag.
   calls `cancelAll()` for the deadline of a wait, not for a fixed wait.
 - I1 reads `expect(screen.queryByText(x)).not.toBeInTheDocument()` of Testing Library as a check of absence. The
   profiles of Jest and Vitest name the queries and the matcher in their new table `[searches]`.
+- A2 reads a threshold of a build file by the path of its keys, also in an element of XML such as `<minimum>`, a
+  nested key of JSON or JavaScript, and YAML, and `thresholds` of `[diff]` names the keys of nyc.

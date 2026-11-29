@@ -495,7 +495,10 @@ definitions.
   findings that remain, and exits with 0 in both cases.
 - A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
   files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
-  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. An assertion or a skip
+  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. A2 reads a number of a
+  build file by the path of the keys and elements around it, in XML, in braces as in JSON, and by the indentation of
+  YAML, such as `coverageThreshold.global.lines`. `thresholds` of `[diff]` adds the paths of a tool, such as `lines` of
+  nyc. An assertion or a skip
   is a match of a pattern in `[diff]` of a profile that applies to the old or the new version of the file, and a build
   file is a file that `[diff]` of a profile names.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the

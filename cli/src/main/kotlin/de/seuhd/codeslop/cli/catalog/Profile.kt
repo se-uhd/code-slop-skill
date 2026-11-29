@@ -43,12 +43,14 @@ data class Profile(
     /**
      * The syntax of a framework that A2 counts in a change. Each match of [assertions] in the code of a test file is an
      * assertion, and each match of [skips] is a skip, with `^` and `$` at the lines. [buildFiles] are the globs of the
-     * build files of its tools whose thresholds a change must not lower.
+     * build files of its tools whose thresholds a change must not lower. [thresholds] match the paths of the keys of
+     * the thresholds of its tools whose names hold no word of a threshold, such as `lines` of nyc.
      */
     data class Diff(
         val assertions: List<Regex>,
         val skips: List<Regex>,
-        val buildFiles: List<String>
+        val buildFiles: List<String>,
+        val thresholds: List<Regex> = emptyList()
     ) {
         /** Whether the profile names what a test file loses in a change, so that it covers a rule checked by `diff`. */
         val declared: Boolean get() = assertions.isNotEmpty() || skips.isNotEmpty()
@@ -59,7 +61,8 @@ data class Profile(
                 Diff(
                     config.strings("assertions").orEmpty().map { Regex(it, RegexOption.MULTILINE) },
                     config.strings("skips").orEmpty().map { Regex(it, RegexOption.MULTILINE) },
-                    config.strings("build-files").orEmpty()
+                    config.strings("build-files").orEmpty(),
+                    config.strings("thresholds").orEmpty().map(::Regex)
                 )
         }
     }

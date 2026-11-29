@@ -108,3 +108,5 @@ reason = "An empty catch around an assertion is rare, and the review judges it."
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']
 build-files = ["package.json", ".nycrc*", "stryker.config.*", "codecov.yml", "codecov.yaml"]
+# The thresholds of nyc in `.nycrc` or under `nyc` in package.json, whose keys hold no word of a threshold.
+thresholds = ['(?:nyc\.)?(?:lines|branches|functions|statements)']

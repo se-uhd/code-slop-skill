@@ -74,7 +74,10 @@ class ProfileDocs(
         val parts =
             listOfNotNull(
                 counted.takeIf { it.isNotEmpty() }?.let { "counts ${it.joinToString(" and ")}" },
-                diff.buildFiles.takeIf { it.isNotEmpty() }?.let { "compares the thresholds in ${series(it, "and")}" }
+                diff.buildFiles.takeIf { it.isNotEmpty() }?.let { "compares the thresholds in ${series(it, "and")}" },
+                diff.thresholds.takeIf { it.isNotEmpty() }?.let { keys ->
+                    "takes the keys that match ${series(keys.map { it.pattern }, "or")} for thresholds as well"
+                }
             )
         return if (parts.isEmpty()) null else "In a change, A2 ${parts.joinToString(", and it ")}."
     }

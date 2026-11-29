@@ -1266,7 +1266,8 @@ it('sends the mail', async () => {
 The profile applies to every test file of typescript.
 
 In a change, A2 counts the assertions that match `\bassert(?:\.\w+)*\s*\(`, and it compares the thresholds in
-`package.json`, `.nycrc*`, `stryker.config.*`, `codecov.yml`, and `codecov.yaml`.
+`package.json`, `.nycrc*`, `stryker.config.*`, `codecov.yml`, and `codecov.yaml`, and it takes the keys that match
+`(?:nyc\.)?(?:lines|branches|functions|statements)` for thresholds as well.
 
 ### I5
 

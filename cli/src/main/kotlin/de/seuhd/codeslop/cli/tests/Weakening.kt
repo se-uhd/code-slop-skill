@@ -15,7 +15,9 @@ import java.nio.file.Path
 /**
  * A2 in diff mode: what a change since [base] weakens in [paths], relative to [root]. A test file with fewer assertions
  * or more skips and a build file with a lower threshold each give a violation. The syntax of the assertions, the skips,
- * and the build files is that of the `[diff]` tables of the [profiles] that apply. [BaselineGuard] checks the baseline.
+ * and the build files is that of the `[diff]` tables of the [profiles] that apply. A threshold is a number whose path
+ * of keys holds threshold, minimum, or coverage, or matches `thresholds` of a profile. [BaselineGuard] checks the
+ * baseline.
  */
 class Weakening(
     private val root: Path,
@@ -32,6 +34,7 @@ class Weakening(
             .flatMap { it.diff.buildFiles }
             .distinct()
             .map(::Glob)
+    private val thresholds = this.profiles.flatMap { it.diff.thresholds }
 
     fun violations(paths: List<String>): List<Violation> =
         paths.distinct().sorted().flatMap { path ->
@@ -87,14 +90,12 @@ class Weakening(
     }
 
     private fun numbers(text: String): Map<String, Double> =
-        text
-            .lines()
-            .mapNotNull { line -> THRESHOLD.find(line) }
-            .groupBy { it.groupValues[1] }
-            .flatMap { (name, matches) ->
-                matches.mapIndexed { index, match ->
-                    (if (matches.size == 1) name else "$name (${index + 1})") to match.groupValues[2].toDouble()
-                }
+        KeyPaths
+            .numbers(text)
+            .filter { (path, _) -> THRESHOLD.containsMatchIn(path) || thresholds.any { it.matches(path) } }
+            .groupBy({ it.first }, { it.second })
+            .flatMap { (path, values) ->
+                values.mapIndexed { index, value -> (if (values.size == 1) path else "$path (${index + 1})") to value }
             }.toMap()
 
     private fun old(path: String): String? = Git.run(root, "show", "$base:$path")
@@ -107,7 +108,6 @@ class Weakening(
 
     companion object {
         const val RULE = "A2"
-        private val THRESHOLD =
-            Regex("""(?i)([\w."\-]*(?:threshold|minimum|coverage)[\w."\-]*)\s*[:=]\s*["']?(\d+(?:\.\d+)?)""")
+        private val THRESHOLD = Regex("(?i)threshold|minimum|coverage")
     }
 }
