@@ -349,6 +349,20 @@ gives one finding per line where the detectors of two profiles of a file find it
   template is a string of its own, in the tests as in the production code. The name of a test, the message of an
   assertion, and a check that a text is absent do not count as compared text. The fixtures and helpers in a directory
   such as `test`, `e2e`, or `testdata` do not count as production code.
+  - A check is one of absence when it passes without its text. `AbsentTexts` reads the text of a search, such as
+    `strings.Contains`, `includes`, `has`, or `in`, and the operands of `==` and `!=`, in a condition whose value an
+    assertion or an `if` sets: `true` for `assertTrue` or `assert.ok`, `false` for `assertFalse`, `assert.False` of
+    testify, also of `assert.New(t)` or a suite, an equality with `false`, `isFalse()`, `toBeFalsy()`, or the body of
+    an `if` of Go that calls `t.Error`, `t.Errorf`, `t.Fatal`, or `t.Fatalf` of a `*testing.T` or `testing.TB`. `.not`
+    of `expect`, `!`, `not`, `.not()`, a comparison with `false`, and `!=` turn the value over, and `&&` and `||` keep
+    it for their operands. A test command of Bats with one comparison is a check of absence with `!=` or with `!`,
+    such as `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of
+    Kotlin, counts as compared text.
+  - A string inside a call within a compared value, such as `assert.equal(words("a b c"), 3)` or
+    `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
+    apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
+  - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
+    code, so a test that shares a text with its driver gets a finding of I1.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 

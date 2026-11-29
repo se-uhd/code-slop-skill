@@ -380,3 +380,5 @@ in the README. Every release is also a Git tag.
   refuses in the build of a consumer, and `ShippedMarkdownTest` fails on such a span.
 - The launcher matches the names of the shell tools in any case, without a bracket expression inside a word, which
   codespell read as a misspelling in the copy that `vendor` writes.
+- I1 leaves out the text of a check that passes without it, such as `strings.Contains` in an `if` of Go that fails
+  the test, `assert.False` of testify, `assert.ok(!s.includes(x))`, `isFalse()`, and `[[ $output != *x* ]]` of Bats.

@@ -14,6 +14,9 @@ func TestSummary(t *testing.T) {
 	if got := Summary(3); !strings.Contains(got, "changes are not listed here.") { // variant M7e I1
 		t.Fatal("the summary lacks the count")
 	}
+	if got := Summary(4); strings.Contains(got, "changes are not listed here.") {
+		t.Errorf("got %q, which still holds the old text", got)
+	}
 	if !slices.Equal([]string{Find("x")}, []string{"the user was not found"}) { // variant M7f I1
 		t.Fatal("the user was found")
 	}
