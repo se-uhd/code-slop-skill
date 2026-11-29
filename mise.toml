@@ -6,7 +6,7 @@ node = '24'
 # actionlint and zizmor check the workflows of .github/ in CI, and actionlint checks the shell of each `run:` with
 # shellcheck.
 actionlint = '1.7.12'
-zizmor = '1.31.1'
+zizmor = '1.33.1'
 shellcheck = '0.11.0'
 # TLC, the model checker of TLA+, for the model of the Stop hook (scripts/check-models.sh). mise checks the jar against
 # the checksum.
