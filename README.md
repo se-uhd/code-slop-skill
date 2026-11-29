@@ -10,7 +10,9 @@ one command line runs the checks of commit messages, Markdown files, and comment
   profiles that show each rule in a framework with a bad and a good example.
   [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
 - `code-slop-cli`, a self-contained jar that needs only a JDK:
-  - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
+  - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog, and
+    those of Python against the rules of every language, I1, I1b, and T6c
+    ([docs/design.md](docs/design.md#test-scanner));
   - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
     agent edited have findings, at most three times after a prompt. A repository can switch on the checks of the texts
     that an agent posts, hands to a subagent, or replies ([docs/consumers.md](docs/consumers.md));

@@ -18,6 +18,12 @@ interface LanguageAdapter {
     /** The patterns of the paths of test files, relative to the root of a repository. */
     val testPatterns: List<Regex>
 
+    /**
+     * Whether the test scanner reads the test files of the language. The other checks use the [testPatterns] in either
+     * case, such as `check-messages`, which leaves out the messages of the tests.
+     */
+    val scanned: Boolean get() = true
+
     /** A path of a test file that [testPatterns] match, where the test of the profiles puts each example. */
     val exampleTestPath: String? get() = null
     val syntax: Syntax

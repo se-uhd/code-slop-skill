@@ -288,6 +288,13 @@ of its text, and skips the lines that an exemption comment covers.
 error as `path:line: [ID] message`. A detector runs on a test file when the file has the language of its profile and
 the profile applies to the file. The exit codes are those of the checks.
 
+The scanner reads the test files of Kotlin, Go, TypeScript and JavaScript, Swift, the shell, and Python. Each test file
+gets the rules of every language, I1, I1b, and T6c, and the rules of the profiles that apply to it. Python has no
+profile yet, so its tests get only the rules of every language. These rules read the `assert` statement, the
+docstrings, and the indented blocks of Python. The scanner does not read the tests of Lua, which a language adapter
+declares with `scanned`. No profile knows busted, the test framework of Lua, so I1 cannot read its assertions, and T6c
+cannot find the `end` of a function of Lua. A scan of the tests of Lua would apply I1 to some of its assertions only.
+
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
 for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages

@@ -24,9 +24,9 @@ class TestFiles(
     private val include = config.strings("tests.include").orEmpty().map(::Glob)
     private val exclude = exclusions(config).filter { it.reason != null }.map { Glob(it.path) }
 
-    /** The language of [path] if it is a test file that the scanner reads, or null. */
+    /** The language of [path] if it is a test file that the scanner reads, also by `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
-        val language = Languages.of(path, languages) ?: return null
+        val language = Languages.of(path, languages)?.takeIf { it.scanned } ?: return null
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
         return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(language, path) }
     }

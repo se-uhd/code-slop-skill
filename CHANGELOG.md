@@ -406,3 +406,5 @@ in the README. Every release is also a Git tag.
   and goes on over several lines, and in Python the indented block of a statement that ends with `:`.
 - T6c finds the body of a Python function by its indented block, so a change of another function of the file no
   longer changes its hash.
+- The scanner reads the tests of Python with the rules of every language, as the README now says, and leaves out the
+  tests of Lua, whose assertions of busted no detector reads. A language adapter declares it with `scanned`.
