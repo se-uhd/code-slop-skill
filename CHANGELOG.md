@@ -430,3 +430,5 @@ in the README. Every release is also a Git tag.
   `.mock.calls.length` of Jest or Vitest, and N9 of testify any error through `assert.New(t)` and a suite.
 - `docs/design.md` lists the frameworks without a profile, such as pytest, Kotest, Mocha, and swift-testing, what the
   scanner does with their tests now, and the forms that the profiles miss.
+- I1 leaves the files in a directory whose name starts with a dot, such as a fake server in `.cursor`, out of the
+  production code, as it leaves out the fixtures in `test` or `e2e`.
