@@ -19,9 +19,13 @@ internal class Contents(
         layout.runner?.let { files[it] = plugin.read("hooks/code-slop.sh") }
         // ADR-001 sh fails on CRLF with exit code 2, which Codex reads as a block, and core.autocrlf writes CRLF
         layout.lineEndings.forEach { (path, scripts) -> files[path] = lineEndings(scripts) }
-        layout.piExtension?.let { files[it] = plugin.read("hooks/pi-extension.ts") }
-        for (skill in layout.skills) {
-            plugin.list("skills/$skill").forEach { (path, text) -> files["${layout.skillsDir}/$skill/$path"] = text }
+        layout.piExtension?.let { files[it] = layout.withLauncher(plugin.read("hooks/pi-extension.ts")) }
+        for (dir in layout.skillsDirs) {
+            for (skill in layout.skills) {
+                plugin.list("skills/$skill").forEach { (path, text) ->
+                    files["$dir/$skill/$path"] = layout.skillText(dir, skill, text)
+                }
+            }
         }
         catalog(languages).forEach { (path, text) -> files["${Layout.CATALOG}/$path"] = text }
         return files

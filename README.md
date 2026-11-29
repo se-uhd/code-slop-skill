@@ -64,10 +64,12 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 
 Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills `review-tests` and
 `review-tests-diff`, or those of `[vendor] skills`, the launcher `.claude/hooks/code-slop-hook.sh`, and the pi extension
-into the repository, with one shared copy of the catalogs and the manifest of hashes in `.claude/code-slop/`.
-`vendor --check` in CI fails when a vendored file was edited, deleted, renamed, or added, or comes from another version,
-as [docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM only for an event that a check needs.
-Register it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
+into the repository, with one shared copy of the catalogs and the manifest of hashes in `.claude/code-slop/`. Claude
+Code reads the copy of the skills in `.claude/skills/`, and Codex 0.172 and pi 1.6.1 read the copy in `.agents/skills/`
+once the project is trusted. Each copy names the path of the shared catalog relative to itself. `vendor --check` in CI
+fails when a vendored file was edited, deleted, renamed, or added, or comes from another version, as
+[docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM only for an event that a check needs. Register
+it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
 `codex-hooks.json` show. A Gradle build resolves the same jar from the release, as [docs/design.md](docs/design.md)
 describes.
 

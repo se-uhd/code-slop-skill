@@ -3,6 +3,8 @@ package de.seuhd.codeslop.cli.vendor
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import java.nio.file.Path
+import kotlin.io.path.invariantSeparatorsPathString
 
 internal class Layout(
     vendor: Config,
@@ -11,12 +13,19 @@ internal class Layout(
 ) {
     val manifest: String = vendor.string("manifest") ?: "${Vendor.DATA_DIR}/vendor.tsv"
     val launcher: String? = vendor.string("launcher").orDefault(DEFAULT_LAUNCHER)
-    val runner: String? = vendor.string("runner").orDefault(DEFAULT_RUNNER)
+
+    private val configuredRunner = vendor.string("runner")
+
+    /** The runner, by default next to the launcher, where the launcher looks for it. */
+    val runner: String? = configuredRunner.orDefault(launcher?.let(::runnerOf) ?: DEFAULT_RUNNER)
     val registrations: List<String> = vendor.strings("registrations") ?: listOf("claude", "codex")
 
     val lineEndings: Map<String, List<String>> = lineEndingsOf(listOfNotNull(launcher, runner))
     val piExtension: String? = vendor.string("pi-extension").orDefault(DEFAULT_PI_EXTENSION)
-    val skillsDir: String = vendor.string("skills-dir") ?: ".claude/skills"
+
+    /** The directories of the copies of the skills, one for each client that reads its own directory. */
+    val skillsDirs: List<String> =
+        (vendor.strings("skills-dir") ?: vendor.string("skills-dir")?.let(::listOf) ?: DEFAULT_SKILLS_DIRS).distinct()
     val parts: List<String> = vendor.strings("catalog") ?: listOf("rules", PROFILES, MUTATION)
     val languages: List<String>? = vendor.strings("languages")
     private val skillFiles = plugin.list("skills")
@@ -37,10 +46,9 @@ internal class Layout(
         listOf(
             "manifest" to manifest,
             "launcher" to launcher,
-            "runner" to runner,
-            "pi-extension" to piExtension,
-            "skills-dir" to skillsDir
-        ).mapNotNull { (key, path) ->
+            "runner" to runner.takeIf { configuredRunner != null },
+            "pi-extension" to piExtension
+        ).plus(skillsDirs.map { "skills-dir" to it }).mapNotNull { (key, path) ->
             path?.let(RepositoryPaths::problem)?.let { "[vendor] $key = \"$path\" $it." }
         } +
             configured.orEmpty().filterNot { it in bundled }.map {
@@ -52,16 +60,45 @@ internal class Layout(
             listOfNotNull(
                 "[vendor] runner = \"\" leaves out the runner, which the launcher needs.".takeIf {
                     launcher != null && runner == null
-                }
+                },
+                "[vendor] launcher = \"\" leaves out the launcher, which the pi extension runs.".takeIf {
+                    launcher == null && piExtension != null
+                },
+                "[vendor] runner = \"$runner\" is not next to the launcher, which runs ${launcher?.let(::runnerOf)}."
+                    .takeIf {
+                        configuredRunner != null && launcher != null && runner != null &&
+                            runner != runnerOf(launcher)
+                    },
+                "[vendor] launcher = \"$launcher\" has a character that is no letter, digit, '.', '_', '-', or '/'."
+                    .takeIf { launcher != null && !TEMPLATE_PATH.matches(launcher) }
             )
 
-    val directories: List<String> = skills.map { "$skillsDir/$it" } + CATALOG
+    val directories: List<String> = skillsDirs.flatMap { dir -> skills.map { "$dir/$it" } } + CATALOG
 
     fun manages(path: String): Boolean =
         path in setOfNotNull(launcher, runner, piExtension, DEFAULT_LAUNCHER, DEFAULT_RUNNER, DEFAULT_PI_EXTENSION) ||
             path in lineEndings || path in lineEndingsOf(listOf(DEFAULT_LAUNCHER, DEFAULT_RUNNER)) ||
             path.startsWith("$CATALOG/") ||
-            (bundled + DEFAULT_SKILLS).any { path.startsWith("$skillsDir/$it/") }
+            skillsDirs.any { dir -> (bundled + DEFAULT_SKILLS).any { path.startsWith("$dir/$it/") } }
+
+    /**
+     * The text of [text], a file of a skill in the skills directory [dir], with the path of the shared catalog relative
+     * to the directory of the skill, which the plugin writes as `<skill-dir>/../../code-slop/catalog/`.
+     */
+    fun skillText(
+        dir: String,
+        skill: String,
+        text: String
+    ): String {
+        val catalog = Path.of("$dir/$skill").relativize(Path.of(CATALOG)).invariantSeparatorsPathString
+        return text.replace(PLUGIN_CATALOG, "<skill-dir>/$catalog/")
+    }
+
+    /** [text], a template of the plugin, with the configured launcher in place of [DEFAULT_LAUNCHER]. */
+    fun withLauncher(text: String): String = launcher?.let { text.replace(DEFAULT_LAUNCHER, it) } ?: text
+
+    private fun runnerOf(launcher: String): String =
+        if ('/' in launcher) "${launcher.substringBeforeLast('/')}/$RUNNER_NAME" else RUNNER_NAME
 
     private fun lineEndingsOf(scripts: List<String>): Map<String, List<String>> =
         scripts
@@ -79,8 +116,17 @@ internal class Layout(
         const val CATALOG = "${Vendor.DATA_DIR}/catalog"
         const val PROFILES = "profiles"
         const val MUTATION = "mutation"
-        private const val DEFAULT_LAUNCHER = ".claude/hooks/code-slop-hook.sh"
+
+        /** The launcher that the templates of the plugin run, which `vendor` replaces with the configured one. */
+        const val DEFAULT_LAUNCHER = ".claude/hooks/code-slop-hook.sh"
+        private const val PLUGIN_CATALOG = "<skill-dir>/../../code-slop/catalog/"
+
+        // External: https://code.claude.com/docs/en/skills Claude Code reads .claude/skills, and Codex and pi read
+        // .agents/skills, the project directory of the Agent Skills (docs/design.md, version of code-slop)
+        private val DEFAULT_SKILLS_DIRS = listOf(".claude/skills", ".agents/skills")
         private const val DEFAULT_RUNNER = ".claude/hooks/code-slop.sh"
+        private const val RUNNER_NAME = "code-slop.sh"
+        private val TEMPLATE_PATH = Regex("[A-Za-z0-9._/-]+")
         private const val DEFAULT_PI_EXTENSION = ".pi/extensions/code-slop.ts"
         private val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
         private val SIBLING = Regex("""<skill-dir>/\.\./([a-z0-9][a-z0-9-]*)""")

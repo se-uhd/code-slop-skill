@@ -146,6 +146,11 @@ in the README. Every release is also a Git tag.
 - A message that Git writes for a revert, a fixup, a squash, or an amend passes the commit check, a footer
   `BREAKING CHANGE: ...` or `Refs #12` is a trailer, and a message names the scope when only the scope is wrong.
 - The note on Git hooks that are off names `git config core.hooksPath` instead of `mise install`.
+- `vendor` copies the skills to `.claude/skills/` for Claude Code and to `.agents/skills/` for Codex and pi, and each
+  copy names the shared catalog by its path relative to the skill. `[vendor] skills-dir` takes a list.
+- `vendor` writes a launcher of `[vendor] launcher` into the pi extension and the snippets of `vendor --check`, which
+  compares the whole path, and puts the runner next to the launcher.
+- `vendor` notes each copy that Git ignores, and `vendor --check` fails on it, because a clone lacks the file.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table

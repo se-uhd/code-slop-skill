@@ -26,6 +26,7 @@ without `install_args` or with `http:code-slop-cli` among them:
 The step fails in these cases:
 
 - a vendored file was edited, deleted, renamed, or added to a vendored directory, or the launcher is not executable;
+- Git ignores a vendored file, so that a clone lacks it, which `vendor` also notes when it writes the file;
 - the manifest names a path that `vendor` does not manage or that leads out of the repository, or a vendored path is a
   symbolic link;
 - the manifest comes from another version of code-slop than the one that `mise.toml` pins, because `vendor` writes its

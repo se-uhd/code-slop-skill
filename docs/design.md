@@ -145,15 +145,20 @@ launcher looks for. `gradle localRelease` writes such a repository with the thre
 consumer passes as `-PcodeSlopReleases=file://...`. The redirect of the download URL of GitHub is untested until the
 first release. The jars are reproducible, so a build of the commit of a release has the checksum of the release asset.
 
-`vendor` writes the skills to `.claude/skills/` (`[vendor] skills-dir`), and one copy of the catalogs, its manifest
-`vendor.tsv` (`[vendor] manifest`, default `.claude/code-slop/vendor.tsv`), and optionally the configuration
-`code-slop.toml` to `.claude/code-slop/`, so that the root holds none of these files. `[vendor]` sets `skills` (default
-`review-tests` and `review-tests-diff`), `catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the
-profiles and of the mutation tools), `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path
-leaves the file out. A skill that reads the files of another skill, such as `review-tests-diff` those of `review-tests`,
-needs that skill in `skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner,
-which finds Java 17 or later and the jar that the mise configuration pins in the data directory of mise, so a launcher
-needs its runner.
+`vendor` writes the skills to `.claude/skills/` for Claude Code and to `.agents/skills/` for Codex and pi (`[vendor]
+skills-dir`, a path or a list of paths), and one copy of the catalogs, its manifest `vendor.tsv` (`[vendor] manifest`,
+default `.claude/code-slop/vendor.tsv`), and optionally the configuration `code-slop.toml` to `.claude/code-slop/`, so
+that the root holds none of these files. `[vendor]` sets `skills` (default `review-tests` and `review-tests-diff`),
+`catalog` (the parts `rules`, `profiles`, and `mutation`), `languages` (of the profiles and of the mutation tools),
+`launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. The runner stays
+next to the launcher, where the launcher looks for it, and `vendor` writes the path of the launcher into the pi
+extension and into the snippets of `vendor --check`. Each copy of a skill names the shared catalog by its path relative
+to the directory of the skill, such as `<skill-dir>/../../../.claude/code-slop/catalog/` in `.agents/skills/`. Claude
+Code reads only `.claude/skills/`, and pi 1.6.1 and Codex 0.172 read `.agents/skills/` but not `.claude/skills/`, which
+`codex debug prompt-input` and the resolver of pi showed on 2026-11-29, so no client sees two copies of a skill. A skill
+that reads the files of another skill, such as `review-tests-diff` those of `review-tests`, needs that skill in
+`skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner, which finds Java 17 or
+later and the jar that the mise configuration pins in the data directory of mise, so a launcher needs its runner.
 `vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the
 templates of the plugin, because `vendor` does not rewrite them. A group of an event has to reach at least the tools of
 the group of the template, and a matcher `*`, an empty one, or none reaches every tool. Next to the launcher and the
