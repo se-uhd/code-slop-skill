@@ -2,7 +2,8 @@
 title = "Comments in Swift"
 kind = "comments"
 doc-markers = ["/**", "///"]
-directives = ['^//\s?(swiftlint:|MARK: )']
+# The directives of SwiftLint, SwiftFormat, swift-format, Periphery, and Sourcery, and the marks of Xcode.
+directives = ['^/[/*]\s?(?:swiftlint:|swiftformat:|swift-format-ignore\b|periphery:ignore\b|sourcery:|MARK:)']
 
 [[rule]]
 id = "CM1"

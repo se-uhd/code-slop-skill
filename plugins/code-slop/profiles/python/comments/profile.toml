@@ -3,7 +3,13 @@
 title = "Comments in Python"
 kind = "comments"
 doc-markers = []
-directives = ['^#\s?(noqa|type:|pragma|-\*- coding)']
+# The directives of Python, flake8, Ruff, Pylint, Black, isort, mypy, Pyright, Pyre, pytype, Bandit, coverage.py, and
+# the encoding line of PEP 263, also as a modeline of Vim.
+directives = [
+  '^#\s?(?:noqa\b|type:|pragma\b|nosec\b|pylint:|fmt: ?(?:off|on|skip)\b|isort: ?\w)',
+  '^#\s?(?:mypy:|pyright:|ruff:|pyre-|pytype:)',
+  '^#\s?(?:-\*-\s*)?(?:en)?coding[:=]', '^#\s?vim?:',
+]
 
 [[rule]]
 id = "CM1"

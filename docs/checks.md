@@ -98,6 +98,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
+| `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
 | `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
 
 The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
@@ -110,9 +111,14 @@ prose for the writing rules: the first comment of a file with a copyright line, 
 text of a common license, such as "Permission is hereby granted" of the MIT license.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
-the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A shebang
-is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): A consumer
-loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+the markers of a doc comment, the keyword of a function, whose body `check-comments` finds by its brackets, and the
+directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
+`// +build` of Go, and `biome-ignore` of TypeScript. A directive is no comment for the comment rules and no prose for
+the writing rules, also in `code-slop writing`. A shebang is a directive only on the first line. A file that a
+generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
+out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
+(ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its
+`detekt.yml`.
 
 ## `[vocabulary]`
 

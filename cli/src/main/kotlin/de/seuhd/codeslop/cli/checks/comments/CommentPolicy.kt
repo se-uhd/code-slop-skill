@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
+import java.util.regex.PatternSyntaxException
 
 /**
  * The settings of the comment rules from the table `[comments]` of `code-slop.toml`.
@@ -12,6 +14,7 @@ import de.seuhd.codeslop.cli.config.Config
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
+ * @property directives the patterns of directives that a repository adds to those of each comment profile
  */
 data class CommentPolicy(
     val languages: List<String>?,
@@ -25,11 +28,30 @@ data class CommentPolicy(
     val directiveExemptsGroup: Boolean,
     val countBlankDocLines: Boolean,
     val draftFlag: Boolean = false,
-    val rules: Set<String> = RULES
+    val rules: Set<String> = RULES,
+    private val directives: List<String> = emptyList()
 ) {
     /** The policy of a run with `--drafts` when [drafts] is set, which accepts drafts when [draftFlag] allows it. */
     fun withDrafts(drafts: Boolean): CommentPolicy =
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
+
+    /** The problems of the table: a rule that `check-comments` does not know, or a directive that is no pattern. */
+    fun problems(): List<String> =
+        listOfNotNull(
+            "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() }
+        ) + directives.mapNotNull(::invalid)
+
+    /** The patterns of [directives]. Throws [ConfigException] for a pattern that is no regular expression. */
+    fun directivePatterns(): List<Regex> =
+        directives.map { pattern -> invalid(pattern)?.let { throw ConfigException(it) } ?: Regex(pattern) }
+
+    private fun invalid(pattern: String): String? =
+        try {
+            Regex(pattern)
+            null
+        } catch (e: PatternSyntaxException) {
+            "[comments] directives holds \"$pattern\", which is no regular expression: ${e.description}."
+        }
 
     companion object {
         fun from(config: Config): CommentPolicy {
@@ -46,7 +68,8 @@ data class CommentPolicy(
                 directiveExemptsGroup = config.bool("directive-exempts-group") ?: false,
                 countBlankDocLines = config.bool("count-blank-doc-lines") ?: false,
                 draftFlag = config.bool("draft-flag") ?: false,
-                rules = config.strings("rules")?.toSet() ?: RULES
+                rules = config.strings("rules")?.toSet() ?: RULES,
+                directives = config.strings("directives").orEmpty()
             )
         }
 

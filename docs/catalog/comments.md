@@ -36,9 +36,9 @@ record and point to it with its number and the part that applies, or name the ex
 reason that the code cannot change it.
 
 Exemption: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile
-lists the directive prefixes of its language. A license notice is not a comment for CM1 to CM3 either: the first comment
-of a file with a copyright line, and a comment with an SPDX line or the text of a license. Its authors wrote it, and the
-license requires that it stays.
+lists the directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice
+is not a comment for CM1 to CM3 either: the first comment of a file with a copyright line, and a comment with an SPDX
+line or the text of a license. Its authors wrote it, and the license requires that it stays.
 
 References:
 
