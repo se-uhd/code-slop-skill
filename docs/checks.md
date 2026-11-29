@@ -90,8 +90,9 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | --- | --- | --- |
 | `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
 | `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
-| `adr-directory` | `doc/adr` | the folder of the decision records that a pointer names |
+| `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
+| `external-prefix` | `External: ` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
 | `max-doc-lines`, `max-package-lines` | 5, and the value of `max-doc-lines` | the lines of a doc comment and of a package comment (CM3) |
@@ -100,6 +101,12 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
 | `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
 | `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
+
+A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names the record of `adr-directory` with that
+number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
+first of the folders in the table that exists. A pointer of the form `doc` names a Markdown file of the repository,
+with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#cache`. A pointer of the form
+`external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `External: `.
 
 The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
 comments. Each table turns on only its own rules. CM1 to CM3 require that a comment outside a doc comment points to a

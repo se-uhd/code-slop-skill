@@ -385,3 +385,6 @@ in the README. Every release is also a Git tag.
 - The comment profiles name the directives of the common tools of each language, such as `# pylint:`, `// +build`,
   and `biome-ignore`, and `[comments] directives` adds the patterns of a repository.
 - A file that a generator marks, such as with `// Code generated ... DO NOT EDIT.` of Go, stays out of `check-comments`.
+- A pointer of CM1 names a record as `ADR-1`, `ADR 1`, or `ADR-0001` and a document as any Markdown file of the
+  repository, and `check-comments` finds the folder of the records among `docs/adr`, `doc/adr`, and `docs/decisions`.
+- `[comments] external-prefix` sets the text before the link of a pointer to an external constraint.

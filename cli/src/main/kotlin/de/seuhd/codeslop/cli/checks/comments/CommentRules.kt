@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.isDirectory
@@ -10,14 +11,18 @@ import kotlin.io.path.readText
 
 /**
  * The detectors of the comment rules CM1 to CM3 for every language without a native tool. A doc comment is short,
- * and any other comment is a short pointer to a decision record, a document, or an external constraint. A rule that
- * `[comments] rules` leaves out is not checked.
+ * and any other comment is a short pointer to a decision record, a document, or an external constraint. A pointer
+ * names a record by the value of its number, so `ADR-1` names `0001-cache.md`. A rule that `[comments] rules` leaves
+ * out is not checked.
  */
 class CommentRules(
     private val root: Path,
     private val policy: CommentPolicy
 ) {
-    private val adrFolder = RepositoryPaths.resolve(root, policy.adrDirectory, "[comments] adr-directory")
+    private val adrDirectory =
+        policy.adrDirectory ?: CommentPolicy.ADR_DIRECTORIES.firstOrNull { root.resolve(it).isDirectory() }
+    private val adrFolder = adrDirectory?.let { RepositoryPaths.resolve(root, it, "[comments] adr-directory") }
+    private val external = Regex("^" + Regex.escape(policy.externalPrefix) + """https?://\S+ \S""")
     private val adrIds: Set<String> by lazy { adrIds() }
     private val anchors = mutableMapOf<String, Set<String>>()
 
@@ -39,7 +44,7 @@ class CommentRules(
         val max = if (group.kind == CommentGroup.Kind.PACKAGE_DOC) policy.maxPackageLines else policy.maxDocLines
         return if (count > max) {
             "the doc comment has $count lines, more than $max. Delete what the code or the name already says, and " +
-                "move a decision into an ADR (CM3)."
+                "move a decision into a decision record (CM3)."
         } else {
             null
         }
@@ -47,7 +52,7 @@ class CommentRules(
 
     private fun pointer(lines: List<String>): String? {
         val first = lines.firstOrNull().orEmpty()
-        val external = "external" in policy.pointers && EXTERNAL.containsMatchIn(first)
+        val external = "external" in policy.pointers && this.external.containsMatchIn(first)
         val broken = if (external || "CM1" !in policy.rules) null else target(first)
         val max = if (policy.onePointerLine && !external) 1 else policy.maxPointerLines
         return when {
@@ -71,8 +76,7 @@ class CommentRules(
         val doc = if ("doc" in policy.pointers) DOC.find(first) else null
         return when {
             adr != null && "adr" in policy.pointers -> {
-                val id = adr.groupValues[1]
-                if (id in adrIds) null else "the pointer names ADR-$id, which ${policy.adrDirectory}/ does not hold"
+                record(adr)
             }
 
             doc != null -> {
@@ -86,13 +90,36 @@ class CommentRules(
         }
     }
 
+    private fun record(adr: MatchResult): String? {
+        val id = key(adr.groupValues.drop(1).first { it.isNotEmpty() })
+        return when {
+            adrDirectory == null -> {
+                "the pointer names ${adr.value}, but none of ${CommentPolicy.ADR_DIRECTORIES.joinToString()} " +
+                    "exists. Set [comments] adr-directory to the folder of the decision records"
+            }
+
+            id in adrIds -> {
+                null
+            }
+
+            else -> {
+                "the pointer names ${adr.value}, which $adrDirectory/ does not hold"
+            }
+        }
+    }
+
     private fun document(
         path: String,
         anchor: String
     ): String? {
-        val file = root.resolve(path)
+        val file =
+            try {
+                RepositoryPaths.resolve(root, path, "the pointer")
+            } catch (_: UnsafePathException) {
+                null
+            }
         return when {
-            !file.isRegularFile() -> {
+            file == null || !file.isRegularFile() -> {
                 "the pointer names $path, which does not exist"
             }
 
@@ -108,14 +135,14 @@ class CommentRules(
 
     private fun forms(): String =
         listOfNotNull(
-            "'ADR-NNN <text>'".takeIf { "adr" in policy.pointers },
-            "'docs/<file>.md#<anchor>'".takeIf { "doc" in policy.pointers },
-            "'External: <link> <reason>'".takeIf { "external" in policy.pointers }
+            "'ADR-<number> <text>'".takeIf { "adr" in policy.pointers },
+            "'<file>.md#<anchor> <text>'".takeIf { "doc" in policy.pointers },
+            "'${policy.externalPrefix}<link> <reason>'".takeIf { "external" in policy.pointers }
         ).let { if (it.size > 1) it.dropLast(1).joinToString() + " or " + it.last() else it.joinToString() }
 
     private fun adrIds(): Set<String> {
         val folder = adrFolder
-        if (!folder.isDirectory()) return emptySet()
+        if (folder == null || !folder.isDirectory()) return emptySet()
         val drafts = folder.resolve("drafts")
         val names =
             Files.list(folder).use { it.map { path -> path.name }.toList() } +
@@ -130,23 +157,18 @@ class CommentRules(
                     emptyList()
                 }
         return names
-            .mapNotNull {
-                ADR_FILE
-                    .find(
-                        it
-                    )?.groupValues
-                    ?.get(1) ?: DRAFT_FILE.find(it)?.groupValues?.get(1)
-            }.toSet()
+            .mapNotNull { (ADR_FILE.find(it) ?: DRAFT_FILE.find(it))?.groupValues?.get(1)?.let(::key) }
+            .toSet()
     }
 
+    private fun key(id: String): String = if (id.all(Char::isDigit)) id.trimStart('0').ifEmpty { "0" } else id
+
     companion object {
-        private val ADR = Regex("""^ADR-(\d{3})\b""")
-        private val ADR_OR_DRAFT = Regex("""^ADR-(\d{3}|[a-z][a-z0-9-]*-\d{2})\b""")
-        private val ADR_FILE = Regex("""^(\d{3})-.*\.md$""")
+        private val ADR = Regex("""^ADR[- ](\d+)\b""")
+        private val ADR_OR_DRAFT = Regex("""^ADR(?:[- ](\d+)|-([a-z][a-z0-9-]*-\d{2}))\b""")
+        private val ADR_FILE = Regex("""^(\d+)-.*\.md$""")
         private val DRAFT_FILE = Regex("""^([a-z][a-z0-9-]*-\d{2})-[a-z0-9-]+\.md$""")
-        private val DOC =
-            Regex("""^((?:docs/[\w./-]+|models/[\w./-]+|README|GLOSSARY|AGENTS|CHANGELOG)\.md)(?:#([\w-]+))?(?:\s|$)""")
-        private val EXTERNAL = Regex("""^External: https?://\S+ \S""")
+        private val DOC = Regex("""^([\w./-]+\.md)(?:#([\w-]+))?(?:\s|$)""")
         private val FENCE = Regex("""^\s*(```|~~~)""")
         private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
         private val NOT_SLUG = Regex("""[^\p{L}\p{N}\s_-]""")
