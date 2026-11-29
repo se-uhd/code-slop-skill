@@ -114,12 +114,16 @@ fun javaCommand(): String =
  * of `http:tla2tools` in the nearest mise.toml, or the jar of `mise where http:tla2tools`. The second needs no mise on
  * the `PATH`, as in a build that an IDE starts.
  */
-fun tla2tools(): Path {
-    val environment = System.getenv()
-    return environment["TLA2TOOLS"]?.let { Path.of(it) }
-        ?: installedTla2tools(environment, Path.of("").toAbsolutePath())
-        ?: miseWhereTla2tools()
-}
+fun tla2tools(): Path = tla2tools(System.getenv(), Path.of("").toAbsolutePath())
+
+internal fun tla2tools(
+    environment: Map<String, String>,
+    directory: Path,
+    mise: String = "mise"
+): Path =
+    environment["TLA2TOOLS"]?.let { Path.of(it) }
+        ?: installedTla2tools(environment, directory)
+        ?: miseWhereTla2tools(mise)
 
 internal fun miseWhereTla2tools(mise: String = "mise"): Path {
     val help = "Run `mise install` in the repository, or set TLA2TOOLS to the path of tla2tools.jar."
