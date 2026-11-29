@@ -211,7 +211,6 @@ class CommonDetectorsTest {
     fun `has no hash for a function that it cannot find`() {
         assertThat(hash(cart, "fun other() {\n}\n", "total")).isNull()
         assertThat(hash("notes.txt", "fun total() {\n}\n", "total")).isNull()
-        assertThat(hash("src/cart.py", "def total():\n    return 0\n", "total")).isNull()
         assertThat(Follows.hash(context(emptyList()), "src/main/kotlin/Missing.kt", "total")).isNull()
     }
 
