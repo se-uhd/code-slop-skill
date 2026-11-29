@@ -1,0 +1,109 @@
+package de.seuhd.codeslop.cli.checks.comments
+
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.CommentCheck
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/** The rules that `check-comments` applies: the comment rules of `[comments]` and the writing rules of `[writing]`. */
+class CommentScopeTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    private fun result(
+        files: Map<String, String>,
+        toml: String
+    ): CheckResult {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        files.forEach { (path, text) -> repository.write(path, text) }
+        return CommentCheck().check(
+            CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
+        )
+    }
+
+    private fun check(
+        files: Map<String, String>,
+        toml: String
+    ): List<String> =
+        result(files, toml).violations.map {
+            "${it.path}:${it.line} ${RULE.find(it.message)?.groupValues?.get(1) ?: "-"}"
+        }
+
+    @Test
+    fun `the writing rules of comments apply without the comment table, in every language with a profile`() {
+        val files =
+            mapOf(
+                "src/a.ts" to "// The cache — the copy.\n// A plain comment.\nconst a = 1;\n",
+                "p/p.go" to "package p\n\nfunc F() {\n\t// The cache — the copy.\n\tg()\n}\n",
+                "bin/run" to "#!/usr/bin/env python3\n# The cache — the copy.\nx = 1\n",
+                "src/A.kt" to "// The cache — the copy.\nval a = 1\n"
+            )
+
+        val violations = check(files, WRITING)
+
+        assertThat(violations).containsExactly("bin/run:2 W1", "p/p.go:4 W1", "src/A.kt:1 W1", "src/a.ts:1 W1")
+    }
+
+    @Test
+    fun `the comment rules apply only to the languages of the comment table, and the writing rules to every one`() {
+        val files =
+            mapOf(
+                "src/a.ts" to "// The cache — the copy.\nconst a = 1;\n",
+                "p/p.go" to "package p\n\nfunc F() {\n\t// A plain comment.\n\tg()\n}\n"
+            )
+
+        val violations = check(files, "[comments]\nlanguages = [\"go\"]\n$WRITING")
+
+        assertThat(violations).containsExactly("p/p.go:4 CM1", "src/a.ts:1 W1")
+    }
+
+    @Test
+    fun `a writing rule keeps a word that the repository avoids where CM13 does not run on the file`() {
+        val files =
+            mapOf(
+                "src/a.ts" to "// Under the hood, the cache.\nconst a = 1;\n",
+                "p/p.go" to "package p\n\n// Under the hood, the cache.\nfunc F() {}\n"
+            )
+        val avoid = "[vocabulary.avoid]\n\"under the hood\" = \"inside\"\n"
+
+        val alone = check(files, WRITING + avoid)
+        val go = check(files, "[comments]\nlanguages = [\"go\"]\nrules = [\"CM13\"]\n$WRITING$avoid")
+
+        assertThat(alone).containsExactly("p/p.go:3 W22", "src/a.ts:1 W22")
+        assertThat(go).containsExactly("p/p.go:3 CM13", "src/a.ts:1 W22")
+    }
+
+    @Test
+    fun `a glob of the exclude list of the comment table leaves the file out of the writing rules as well`() {
+        val files =
+            mapOf(
+                "src/a.ts" to "// The cache — the copy.\nconst a = 1;\n",
+                "vendor/b.ts" to "// The cache — the copy.\nconst b = 1;\n"
+            )
+
+        val violations = check(files, "[comments]\nexclude = [\"vendor/**\"]\n$WRITING")
+
+        assertThat(violations).containsExactly("src/a.ts:1 W1")
+    }
+
+    @Test
+    fun `without the languages of the comment table and without comments in the kinds, the check says so`() {
+        val result = result(mapOf("src/a.ts" to "// The cache — the copy.\nconst a = 1;\n"), DOC_ONLY)
+
+        assertThat(result.violations).isEmpty()
+        assertThat(result.notes.single()).contains("[comments] languages", "[writing] kinds")
+    }
+
+    private companion object {
+        val RULE = Regex("""\((W\d+|CM\d+)[:)]""")
+        const val WRITING = "[writing]\nkinds = [\"comment\"]\n"
+        const val DOC_ONLY = "[writing]\nkinds = [\"doc\"]\n"
+    }
+}

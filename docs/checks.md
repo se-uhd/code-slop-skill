@@ -88,8 +88,8 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `languages` | none | the languages to check; without them, `check-comments` checks nothing and says so |
-| `exclude` | none | globs of files to leave out |
+| `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
+| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
 | `adr-directory` | `doc/adr` | the folder of the decision records that a pointer names |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
@@ -99,6 +99,13 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
 | `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
+
+The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
+comments. Each table turns on only its own rules. CM1 to CM3 require that a comment outside a doc comment points to a
+decision record, a document, or an external constraint, and that doc comments are short. A repository without this
+convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the writing rules, to the
+comments of every language that code-slop reads. The comment rules apply only to the languages of `languages`. Without
+both tables, `check-comments` checks nothing and says so.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A shebang
@@ -143,7 +150,8 @@ W4 of `rules/writing.toml` applies the same words to commit messages, messages, 
 
 The writing rules of `plugins/code-slop/rules/writing.toml` apply to the kinds of text that `kinds` names. A
 deterministic rule fails the check of its kind of text, and a heuristic rule only gives candidates to
-`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment`,
+`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment` to the
+comments of every language, also without `[comments]`,
 `check-markdown` those of `doc`, `check-commit` those of `commit`, and `check-messages` those of `message`. Without the
 table, nothing of it fails.
 

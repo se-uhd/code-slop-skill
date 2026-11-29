@@ -378,3 +378,5 @@ in the README. Every release is also a Git tag.
   jar in `cli/build/libs` cannot check a message with older rules.
 - The full runs of PIT in CI leave out the full mutation matrix, because the choice of the classes of a change needs
   only the first test that killed a mutant.
+- `[writing] kinds = ["comment"]` alone applies the writing rules to the comments of every language, and only
+  `[comments] languages` turns on the comment rules CM1 to CM3 and CM13.
