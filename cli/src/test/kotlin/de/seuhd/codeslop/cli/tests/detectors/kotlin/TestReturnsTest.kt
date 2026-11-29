@@ -15,21 +15,23 @@ class TestReturnsTest {
     }
 
     @Test
-    fun `reads a declared type, a block body, an empty expression, and a missing parameter list`() {
-        val text = "fun a(): Int = 1\nfun b(): kotlin.Unit = c()\nfun d() {\n}\nfun f() = \nfun g"
+    fun `reads a declared type, a block body, a body on the next line, an empty expression, and no parameter list`() {
+        val text = "fun a(): Int = 1\nfun b(): kotlin.Unit = c()\nfun d() {\n}\nfun e()\n    = 2\nfun f() = \nfun g"
 
         assertThat(kinds(text))
             .containsExactly(
                 TestReturns.Kind.VALUE,
                 TestReturns.Kind.UNIT,
                 TestReturns.Kind.UNIT,
+                TestReturns.Kind.VALUE,
                 TestReturns.Kind.UNKNOWN,
                 null
             )
+        assertThat(kinds("fun h() =")).containsExactly(TestReturns.Kind.UNKNOWN)
     }
 
     @Test
-    fun `reads the last statement of a scope function after its parameters, a loop, and a declaration`() {
+    fun `reads the last statement of a scope function after its parameters, a loop, or a declaration`() {
         val text =
             """
             fun a() = run { for (i in 1..2) check(i) }
@@ -40,6 +42,10 @@ class TestReturnsTest {
                 load()
                 42
             }
+            fun i() = run { }
+            fun j() = x.let { item -> }
+            fun k() = x.let { item:
+                Item -> 42 }
             fun f() = load().size
             fun g() = runBlocking<String> { "a" }
             fun h() = x.runTest { }
@@ -50,6 +56,9 @@ class TestReturnsTest {
                 TestReturns.Kind.UNIT,
                 TestReturns.Kind.UNIT,
                 TestReturns.Kind.UNKNOWN,
+                TestReturns.Kind.UNIT,
+                TestReturns.Kind.VALUE,
+                TestReturns.Kind.UNIT,
                 TestReturns.Kind.UNIT,
                 TestReturns.Kind.VALUE,
                 TestReturns.Kind.UNKNOWN,

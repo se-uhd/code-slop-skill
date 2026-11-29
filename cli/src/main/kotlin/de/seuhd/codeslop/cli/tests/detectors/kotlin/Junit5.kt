@@ -188,12 +188,7 @@ internal object TestReturns {
         val type = Expressions.simpleType(tokens.render((close + 2) until end).replace(" ", ""))
         return when {
             typed -> if (type == "Unit") Kind.UNIT else Kind.VALUE
-
-            tokens.isSymbol(
-                end,
-                "="
-            ) && end + 1 < tokens.size -> expression(file, end + 1, tokens.statementEnd(end + 1))
-
+            tokens.isSymbol(end, "=") -> expression(file, end + 1, tokens.statementEnd(end + 1))
             else -> Kind.UNIT
         }
     }
@@ -254,7 +249,6 @@ internal object TestReturns {
         val parameters =
             tokens
                 .forward(body.first)
-                .takeWhile { it <= body.last && tokens.line(it) == tokens.line(body.first) }
                 .takeWhile { tokens[it].kind == Token.Kind.WORD || tokens[it].text in PARAMETERS }
                 .firstOrNull { tokens.isSymbol(it, "->") }
         val starts =
