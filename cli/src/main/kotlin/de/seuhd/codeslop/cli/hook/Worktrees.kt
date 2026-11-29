@@ -12,6 +12,7 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.writing.TextKind
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -113,9 +114,17 @@ internal fun textChecks(
 internal fun Config.hookEnabled(key: String): Boolean =
     bool("hook.$key") != false &&
         when (key) {
-            "comments" -> strings("comments.languages") != null
-            "commit" -> CommitCheck.configured(this)
-            else -> true
+            "comments" -> {
+                strings("comments.languages") != null || TextKind.COMMENT.key in strings("writing.kinds").orEmpty()
+            }
+
+            "commit" -> {
+                CommitCheck.configured(this)
+            }
+
+            else -> {
+                true
+            }
         }
 
 internal fun weakened(

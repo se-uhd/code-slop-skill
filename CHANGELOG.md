@@ -488,3 +488,5 @@ in the README. Every release is also a Git tag.
   comments of third-party code, and `rules` with CM3 and without a limit is a failure.
 - `code-slop writing` and `check-messages` leave out a source file that a generator marks, as `check-comments` does.
 - `numbered: false` of an `adr` entry leaves out MD7 for records named by their date, such as `20260101-name.md`.
+- The hook runs `check-comments` after an edit also when `[writing] kinds` holds `comment` without
+  `[comments] languages`, as `docs/design.md` states, so the writing rules of comments give feedback.
