@@ -351,7 +351,7 @@ class WritingEdgesTest {
         val findings =
             WritingReport(
                 repository.root,
-                Config.EMPTY
+                Config(Toml.parse("[writing]\nconventions = ['W11']\n"))
             ).findings(TextKind.entries.toSet(), emptyList(), "HEAD", null, candidates = false)
 
         assertThat(findings.map { it.rule }).contains("W11", "W6")
@@ -409,7 +409,8 @@ class WritingEdgesTest {
                 Passage(TextKind.COMMENT, "a.kt", 1, listOf("The events need only the Kotlin module")),
                 Passage(TextKind.COMMENT, "a.kt", 2, listOf("The caller need not close it"))
             )
-        val writing = Writing(listOf(rules.getValue("W23"), rules.getValue("W47")))
+        val writing =
+            Writing(listOf(rules.getValue("W23"), rules.getValue("W47")), WritingContext(conventions = setOf("W23")))
 
         assertThat(writing.findings(passages).map { it.rule to it.line }).containsExactly("W23" to 2)
         assertThat(

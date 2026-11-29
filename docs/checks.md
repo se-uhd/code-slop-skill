@@ -152,6 +152,7 @@ table, nothing of it fails.
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
 | `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
 | `max-sentence-words` | 35 | the words of a sentence of W3; above 35 as `{ words = <n>, reason = "<reason>" }` |
+| `conventions` | none | the rules of a convention that the repository follows, such as `W11`, which then fail |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
@@ -167,6 +168,10 @@ only English: A passage is in another language when most of its letters are of a
 holds two or more function words of German, French, Spanish, Italian, Portuguese, or Dutch and more of them than of
 English. A GitHub alert such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a
 Markdown file, an exemption comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
+
+W11, the sentence case of headings, and W23, the plain forms of the phrases of ai-slop, state conventions, not marks
+of generated text: People who write title case or `need not` follow another style guide. These rules give candidates
+until `conventions` names them, and then they fail as the other deterministic rules do.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, and a

@@ -393,3 +393,5 @@ in the README. Every release is also a Git tag.
   as a table of vocabulary to avoid does.
 - W2 finds an emoji by its Unicode properties, so a symbol of text such as U+2718 passes, and the rules of words keep
   the words of a sentence with a keyword of BCP 14, such as SHOULD.
+- W11 and W23 state conventions of ai-slop, so they give candidates until `[writing] conventions` names them, as
+  `config/code-slop.toml` of this repository does.

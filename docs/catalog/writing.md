@@ -15,7 +15,7 @@ files instead.
 | W8 | The text does not appeal to what everyone knows | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | W9 | The text does not advertise | deterministic | `check-markdown`, `check-messages` |
 | W10 | A heading names its topic instead of asking a question | deterministic | `check-markdown` |
-| W11 | A heading is in sentence case | deterministic | `check-markdown` |
+| W11 | A heading is in sentence case | deterministic, convention | `check-markdown` |
 | W12 | The text says where a thing is without saying that it lives there | deterministic | `check-comments`, `check-markdown` |
 | W13 | The text uses no suspense transition | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | W14 | The text uses no ornate noun for a field or a whole | deterministic | `check-markdown` |
@@ -27,7 +27,7 @@ files instead.
 | W20 | The text does not walk the reader through the steps | deterministic | `check-comments`, `check-markdown` |
 | W21 | A comment or a commit message does not announce a summary | deterministic | `check-comments`, `check-commit` |
 | W22 | The text uses plain words instead of figurative jargon | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
-| W23 | The text uses none of the stock phrases of ai-slop | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
+| W23 | The text uses none of the stock phrases of ai-slop | deterministic, convention | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | W30 | The text does not correct a claim that nobody made | heuristic |  |
 | W31 | The text does not break into short fragments | heuristic |  |
 | W32 | A comment does not narrate the code as we | heuristic |  |
@@ -234,6 +234,8 @@ like names.
 
 Fix: Write the heading in sentence case, and keep the capitals of the proper nouns.
 
+Convention: the sentence case of headings. A finding is a candidate until `[writing] conventions` names it.
+
 Exemption: A word that a Markdown file of the repository writes with a capital in the middle of a sentence counts as a
 proper noun, such as the name of a product, and a heading with a word in lowercase besides the short ones is in sentence
 case. A part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count, and
@@ -430,6 +432,9 @@ Why: The phrases read as filler or as a stilted register, and their plain forms 
 their replacements in G.phrases-to-avoid.
 
 Fix: Write the replacement that the message names.
+
+Convention: the plain forms of the phrases that ai-slop avoids, such as `does not have to` for `need not`. A finding is
+a candidate until `[writing] conventions` names it.
 
 Exemption: A code span and a quotation keep their words.
 

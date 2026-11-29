@@ -26,6 +26,12 @@ class WritingRule(
             .mapNotNull(TextKind::of)
             .toSet()
 
+    /**
+     * The convention that the rule states, such as the sentence case of headings, or null for a rule that finds a mark
+     * of generated text. A finding of a convention is a candidate unless the repository follows it.
+     */
+    val convention: String? = config.string("convention")
+
     /** The kinds of text in which a finding of the rule is only a candidate, which never blocks. */
     val candidateKinds: Set<TextKind> =
         config

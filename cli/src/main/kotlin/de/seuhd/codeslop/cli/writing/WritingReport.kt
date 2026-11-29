@@ -42,7 +42,11 @@ class WritingReport(
     private val writing by lazy {
         Writing(
             WritingRule.of(catalog),
-            WritingContext(AvoidedWords.forRepository(config, root), WritingSettings.maxSentenceWords(table))
+            WritingContext(
+                AvoidedWords.forRepository(config, root),
+                WritingSettings.maxSentenceWords(table),
+                conventions = files.conventions
+            )
         )
     }
 

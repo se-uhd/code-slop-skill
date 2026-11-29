@@ -22,7 +22,9 @@ data class WritingContext(
     /** The words that the Markdown files of the repository write with a capital in the middle of a sentence. */
     val properNouns: Set<String> = emptySet(),
     /** The kinds of text whose avoided words a check outside the writing rules fails, such as CM13 for comments. */
-    val vocabularyKinds: Set<TextKind> = emptySet()
+    val vocabularyKinds: Set<TextKind> = emptySet(),
+    /** The IDs of the rules of a convention that the repository follows, from `[writing] conventions`. */
+    val conventions: Set<String> = emptySet()
 )
 
 /** The rules of the writing catalog, applied by their detectors to the passages of one file or one commit. */
@@ -33,7 +35,8 @@ class Writing(
 ) {
     /**
      * The findings in the English passages of [all] of the rules of [detections] for their kinds. A candidate counts
-     * only with [Detection.HEURISTIC], and a word that the repository avoids gives way where its own check fails.
+     * only with [Detection.HEURISTIC], also a finding of a convention that the repository does not follow. A word that
+     * the repository avoids gives way where its own check fails.
      */
     fun findings(
         all: List<Passage>,
@@ -53,7 +56,12 @@ class Writing(
             .filter { it.detection in detections && it.kinds.any(kinds::contains) }
             .flatMap { rule ->
                 val detector = detectors.firstOrNull { it.name == rule.detector }
-                detector?.find(rule, passages.filter { it.kind in rule.kinds }, context).orEmpty()
+                val found = detector?.find(rule, passages.filter { it.kind in rule.kinds }, context).orEmpty()
+                if (rule.convention == null || rule.id in context.conventions) {
+                    found
+                } else {
+                    found.map { it.copy(candidate = true) }
+                }
             }.filter { !it.candidate || Detection.HEURISTIC in detections }
             .distinct()
             .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
@@ -65,10 +73,10 @@ class Writing(
 }
 
 /**
- * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`.
- * `kinds` opts in per kind of text, `exclude` keeps files out with a reason, and `max-sentence-words` sets the length
- * of a sentence, above the maximum of W3 with a reason. `[writing.rules.<ID>]` turns a rule off with `enabled = false`
- * and a `reason` of at least two words.
+ * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`:
+ * `kinds` per kind of text, `exclude` with a reason, `max-sentence-words` above the maximum of W3 with a reason, and
+ * `conventions` for the rules of a convention that the repository follows. `[writing.rules.<ID>]` turns a rule off
+ * with `enabled = false` and a `reason` of at least two words.
  * The files that `vendor` manages are copies, test data is data, and nobody writes a generated file, so all of them
  * keep their wording, in the checks as in [WritingReport].
  */
@@ -99,7 +107,13 @@ class WritingChecks(
             it.bool("enabled") == false
         }
 
-    /** The problems of the configuration: an unknown kind, an unknown rule, or a rule turned off without a reason. */
+    /** The rules of a convention that the repository follows, from `conventions`. */
+    val conventions: Set<String> = table.strings("conventions").orEmpty().toSet()
+
+    /**
+     * The problems of the configuration: an unknown kind, an unknown rule, a rule turned off without a reason, or a
+     * convention that names no rule of a convention.
+     */
     val problems: List<String> =
         table.strings("kinds").orEmpty().filter { TextKind.of(it) == null }.map {
             "[writing] kinds names \"$it\", which is none of ${TextKind.entries.joinToString(
@@ -120,6 +134,9 @@ class WritingChecks(
                     ) < MIN_REASON_WORDS
                 }.keys
                 .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." } +
+            conventions.filter { id -> rules.none { it.id == id && it.convention != null } }.map {
+                "[writing] conventions names $it, which is no rule of a convention, such as W11."
+            } +
             WritingExclusion.problems(table) +
             WritingSettings.problems(
                 table,
@@ -132,7 +149,8 @@ class WritingChecks(
             WritingContext(
                 AvoidedWords.forRepository(config, root),
                 WritingSettings.maxSentenceWords(table),
-                vocabularyKinds = vocabularyKinds
+                vocabularyKinds = vocabularyKinds,
+                conventions = conventions
             )
         )
 

@@ -1,7 +1,8 @@
 # The writing rules that refuse a text of each kind that the hooks check outside of the files of a repository
 # (docs/design.md, hooks of the texts). Every other deterministic rule of the kind gives a note, which never blocks. A
 # rule is in a list only when the measurement of docs/measurements.md found no false positive of it in texts of the
-# kind. A reply never blocks, so its list is empty.
+# kind. A rule of a convention, such as W23, blocks only in a repository that names it in [writing] conventions. A
+# reply never blocks, so its list is empty.
 
 [post]
 blocking = ["W1", "W7", "W8", "W9", "W10", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W22", "W23"]
