@@ -78,8 +78,25 @@ numbers from left to right, and a version that extends another one is newer, suc
 When the parts without digits differ, such as in two code names, the dates of the headings set the order. A heading
 that the check cannot read gives one violation, and the check still reads its sections.
 
-`adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
-that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
+`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, and `fileName`, the
+pattern of the name of a record. By default, the name is a number of three or more digits and words in kebab case,
+such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap (MD7). The check reads
+the structure of a record from its template:
+
+- the sections in their order. A heading that ends with `(optional)`, or that follows an HTML comment with the word
+  optional, as in MADR, may be missing.
+- the headings below `## Decision Metadata`, and the people below `### Involved`.
+- the status below `## Status` or `### Status`, or in the key `status` of the front matter, as in MADR. A status line
+  with values between `/` or `|` lists the statuses, and a placeholder such as `STATUS` allows any status. `Superseded`
+  takes a link to its successor, and the form `superseded by ADR-0123` of MADR also passes where the template shows
+  it.
+- the date below a heading `Date`, after `Date:` as in the template of Michael Nygard, or in the key `date` of the
+  front matter. A key of the front matter may be missing when a comment in the front matter of the template calls the
+  keys optional, as MADR does.
+- the options below `## Considered Options`.
+
+A part that the template does not have is not checked. The check lists the Markdown files that Git tracks or would
+track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
 `adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares the result with the
 output of that check. `PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and
 mattermost-plugins.

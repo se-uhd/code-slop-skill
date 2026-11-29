@@ -382,3 +382,7 @@ in the README. Every release is also a Git tag.
   pattern. The versions follow SemVer, their numbers, or the dates of their headings.
 - A changelog heading that MD5 cannot read gives one violation, and MD5 still reads the sections below it.
 - A limits file without `lineLength` allows 120 characters per line, as MD2 states.
+- MD6 reads the status, the date, the people, and the options only where the template has them, also from the front
+  matter of MADR or the `Date:` line of Michael Nygard, and the templates of both no longer stop the check.
+- An optional section of the template may be missing from a record, and `fileName` of an `adr` entry sets the
+  pattern of the name, by default a number of three or more digits, so MD7 also numbers `0001-name.md`.

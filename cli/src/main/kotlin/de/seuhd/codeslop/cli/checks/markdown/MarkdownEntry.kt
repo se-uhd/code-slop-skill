@@ -72,14 +72,21 @@ data class ChangelogSettings(
  * @property template the path of the template, relative to the root of the repository
  * @property maxOptions the most considered options, or null for no limit
  * @property maxSectionLines the most lines with text in a section, by the name of its heading, such as `Context`
+ * @property fileName the pattern of the name of a record, a number of three or more digits and kebab case by default
  */
 data class AdrSettings(
     val template: String,
-    val minOptions: Int,
-    val maxOptions: Int?,
-    val maxSectionLines: Map<String, Int>,
+    val minOptions: Int = 0,
+    val maxOptions: Int? = null,
+    val maxSectionLines: Map<String, Int> = emptyMap(),
     /** The markers of a bullet of Involved and Considered Options. */
     val bullets: List<String> = listOf("- ", "* "),
     /** The message of an invalid status, or null for the default. */
-    val statusMessage: String? = null
-)
+    val statusMessage: String? = null,
+    val fileName: String = FILE_NAME
+) {
+    companion object {
+        /** A number of three or more digits and words in kebab case, as in `001-name.md` and `0001-name.md`. */
+        const val FILE_NAME = """\d{3,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md"""
+    }
+}

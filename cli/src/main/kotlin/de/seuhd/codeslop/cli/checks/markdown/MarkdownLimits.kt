@@ -222,8 +222,10 @@ class MarkdownLimits(
                         versionPattern =
                             pattern(
                                 value.typed("versionPattern", "$where, changelog"),
+                                "versionPattern",
                                 "$where, changelog"
                             )
+                                ?: ChangelogSettings.VERSION_PATTERN
                     )
                 }
 
@@ -234,18 +236,19 @@ class MarkdownLimits(
 
         private fun pattern(
             value: String?,
+            key: String,
             where: String
-        ): String =
+        ): String? =
             value?.also {
                 try {
                     Regex(it)
                 } catch (e: IllegalArgumentException) {
                     throw IllegalArgumentException(
-                        "$where: versionPattern is no valid pattern: ${e.message?.lineSequence()?.first()}",
+                        "$where: $key is no valid pattern: ${e.message?.lineSequence()?.first()}",
                         e
                     )
                 }
-            } ?: ChangelogSettings.VERSION_PATTERN
+            }
 
         private fun text(value: Any?): String? =
             when (value) {
@@ -260,10 +263,10 @@ class MarkdownLimits(
         ): AdrSettings =
             AdrSettings(
                 template = value.typed("template", where) ?: throw IllegalArgumentException("$where has no template."),
-                minOptions =
-                    value.typed("minOptions", where) ?: throw IllegalArgumentException("$where has no minOptions."),
+                minOptions = value.typed("minOptions", where) ?: 0,
                 maxOptions = value.typed("maxOptions", where),
-                maxSectionLines = sections(value.typed("maxSectionLines", where), "$where, maxSectionLines")
+                maxSectionLines = sections(value.typed("maxSectionLines", where), "$where, maxSectionLines"),
+                fileName = pattern(value.typed("fileName", where), "fileName", where) ?: AdrSettings.FILE_NAME
             )
 
         private fun sections(

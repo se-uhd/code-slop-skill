@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.checks.markdown
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -209,8 +208,8 @@ class StructureTest {
 
     @Test
     fun `the name of an ADR is a number and kebab case`() {
-        assertThat(structure.check("doc/adr/2-Two.md", adr("Accepted", 2), adrs).map { it.message })
-            .containsExactly("the name of an ADR is NNN-name-in-kebab-case.md.")
+        assertThat(structure.check("doc/adr/2-Two.md", adr("Accepted", 2), adrs).single().message)
+            .startsWith("the name of an ADR matches")
     }
 
     @Test
@@ -229,10 +228,12 @@ class StructureTest {
     }
 
     @Test
-    fun `a template without a status line cannot check an ADR`() {
-        assertThatThrownBy { AdrStructure(template.filterNot { it.startsWith("Proposed/") }, settings, "test") }
-            .isInstanceOf(IllegalStateException::class.java)
-            .hasMessage("doc/adr/template.md has no status line.")
+    fun `a status heading without a status line in the template allows any status, but not an empty one`() {
+        val open = AdrStructure(template.filterNot { it.startsWith("Proposed/") }, settings, "test")
+
+        assertThat(open.check("doc/adr/002-two.md", adr("Approved", 2), adrs)).isEmpty()
+        assertThat(open.check("doc/adr/002-two.md", adr("", 2), adrs).single().message)
+            .startsWith("the ADR has a status")
     }
 
     @Test
