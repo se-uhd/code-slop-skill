@@ -75,7 +75,7 @@ differences over 683 messages and 120 commits.
 | `files` | `git` | `tree` reads every Markdown file of the working tree, also an ignored one, outside `tree-exclude` |
 | `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |
 | `changelog-blank-line-ends-bullet` | `false` | whether a blank line ends a bullet of the changelog |
-| `adr-bullets` | `- `, `* ` | the markers of a bullet of Involved and Considered Options |
+| `adr-bullets` | `"- "`, `"* "` | the markers of a bullet of Involved and Considered Options |
 | `adr-status-message` | the generic message | the message of an invalid status of an ADR |
 | `preface-is-section` | `false` | whether the lines before the first heading count as a section, reported at line 1 |
 | `line-length-skips-single-words` | `false` | whether a long line without two words, such as a link, passes |
@@ -100,12 +100,12 @@ reads as it is, and `maxLinesTogether` limits the lines of all files that the en
 | `sentencesInFirstLine` | `false` | whether `maxBulletSentences` counts the first line of a bullet only, as the textcheck of mattermost-plugins did |
 | `versionPattern` | SemVer and CalVer | the pattern of the version in a release heading, such as `\d+\.\d+\.\d+` for three numbers |
 
-A release heading is `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows ` [YANKED]` after the date. The default
-pattern takes a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`,
-`2026-11`, and `2026-11_rev1`. Two SemVer versions follow the precedence of SemVer 2.0.0. Other versions follow their
-numbers from left to right, and a version that extends another one is newer, such as `2026-11_rev1` after `2026-11`.
-When the parts without digits differ, such as in two code names, the dates of the headings set the order. A heading
-that the check cannot read gives one violation, and the check still reads its sections.
+A release heading is `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows a space and `[YANKED]` after the date.
+The default pattern takes a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as
+`1.0.0-rc.1`, `2026-11`, and `2026-11_rev1`. Two SemVer versions follow the precedence of SemVer 2.0.0. Other versions
+follow their numbers from left to right, and a version that extends another one is newer, such as `2026-11_rev1` after
+`2026-11`. When the parts without digits differ, such as in two code names, the dates of the headings set the order. A
+heading that the check cannot read gives one violation, and the check still reads its sections.
 
 `adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, `fileName`, the
 pattern of the name of a record, and `numbered`. By default, the name is a number of three or more digits and words in
@@ -151,7 +151,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
-| `external-prefix` | `External: ` | the text before the link of a pointer to an external constraint |
+| `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
 | `max-doc-lines` | none | the lines of a doc comment (CM3), which applies only with this key or the next one |
@@ -166,7 +166,7 @@ A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names th
 number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
 first of the folders in the table that exists. A pointer of the form `doc` names a Markdown file of the repository,
 with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#cache`. A pointer of the form
-`external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `External: `.
+`external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `"External: "`.
 
 CM3 has no default limit, because the doc comments of other repositories differ too much
 ([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository sets the limits from the

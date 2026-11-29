@@ -340,7 +340,7 @@ gives one finding per line where the detectors of two profiles of a file find it
   their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
   and an unknown ID and an exemption of a rule that the scan checks in the file but that covers no finding are errors of
   their own (`ALLOW`). `check-comments` keeps the exemption of a class for its body. The exemption comment starts the
-  text of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with
+  text of its comment line, or follows a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`, in a repository with
   comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for
   `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)

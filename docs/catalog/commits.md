@@ -75,8 +75,8 @@ References:
 
 ### CO5: A body of bullets holds only bullets and their continuation lines
 
-In a repository that chooses a body of bullets, each line of the body after the summary (CO10) starts a bullet with `- `
-or continues the bullet above it with two spaces. A blank line separates only the summary and the trailers.
+In a repository that chooses a body of bullets, each line of the body after the summary (CO10) starts a bullet with
+`"- "` or continues the bullet above it with two spaces. A blank line separates only the summary and the trailers.
 
 Why: Bullets keep each reason short and separate, and a check can count them.
 
