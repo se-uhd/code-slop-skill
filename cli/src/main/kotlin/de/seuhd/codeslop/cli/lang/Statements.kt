@@ -62,3 +62,25 @@ fun Tokens.statementEnd(
     while (end < limit && !isSymbol(end + 1, ";") && continues(end, end + 1)) end = minOf(group(end + 1).last, limit)
     return end
 }
+
+/**
+ * The spans among [strings] of the string literals that are statements of their own, such as the docstrings of Python.
+ * No bracket is open around such a literal, and a statement ends before it and after it. A prefix such as `r` belongs
+ * to the literal.
+ */
+fun Tokens.documentation(strings: List<Span>): Set<Span> =
+    indices
+        .filter { this[it].kind == Token.Kind.STRING && literals.of(it).first == it }
+        .map { literals.of(it) }
+        .filter { alone(it) }
+        .flatMap { range -> strings.filter { it.start >= this[range.first].start && it.end <= this[range.last].end } }
+        .toSet()
+
+private fun Tokens.alone(literal: IntRange): Boolean {
+    val prefix = literal.first - 1
+    val start = if (word(prefix) != null && this[prefix].end == this[literal.first].start) prefix else literal.first
+    val after = literal.last + 1
+    val opens = start == 0 || isSymbol(start - 1, ";") || !continues(start - 1, start)
+    val closes = after == size || isSymbol(after, ";") || !continues(literal.last, after)
+    return enclosing(start) == null && opens && closes
+}

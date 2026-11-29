@@ -36,6 +36,14 @@ class SourceFile(
     /** The loops, each with its header and body. */
     val loops: Loops by lazy { Loops(tokens) }
 
+    /**
+     * The string literals among [strings] that document the code, such as the docstrings of Python, in a language whose
+     * syntax has them: Each is a statement of its own.
+     */
+    val documentation: Set<Span> by lazy {
+        if ((language.syntax as? Syntax.CLike)?.docstrings == true) tokens.documentation(strings) else emptySet()
+    }
+
     private val lineStarts: IntArray =
         IntArray(lines.size).also { starts ->
             var offset = 0

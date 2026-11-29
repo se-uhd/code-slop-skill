@@ -398,3 +398,5 @@ in the README. Every release is also a Git tag.
   of absence such as `not in` under it. `assert` of Python is no call.
 - I1 compares the first two arguments of an assertion of the shell that no framework declares, as in the other
   languages, so the message of a helper such as `assert_eq` gives no finding. bats-assert compares every argument.
+- I1 leaves the docstrings of Python out of the texts of the production code, as it leaves out the comments of the
+  other languages. A language adapter declares them with `docstrings`.

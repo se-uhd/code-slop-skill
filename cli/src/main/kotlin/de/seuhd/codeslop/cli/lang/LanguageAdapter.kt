@@ -64,7 +64,9 @@ sealed interface Syntax {
          */
         val rawHashes: Boolean = false,
         /** The file extensions in which a `<` where an expression starts opens a JSX element, such as `tsx`. */
-        val jsx: Set<String> = emptySet()
+        val jsx: Set<String> = emptySet(),
+        /** Whether a string literal that is a statement of its own documents the code, as a docstring of Python. */
+        val docstrings: Boolean = false
     ) : Syntax {
         /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
         fun blockDelimiters(raw: String): Pair<String, String>? {

@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Python: `#` comments, triple-quoted strings, and tests in `test_*.py` or `*_test.py` files. The replacement fields
- * of an f-string or a t-string are code.
+ * of an f-string or a t-string are code, and a string literal that is a statement of its own is a docstring.
  */
 class PythonLanguage : LanguageAdapter {
     override val id = "python"
@@ -40,7 +40,8 @@ class PythonLanguage : LanguageAdapter {
             lineComments = listOf("#"),
             blockComment = null,
             nestedBlockComments = false,
-            strings = QUOTES.flatMap { forms(it) }
+            strings = QUOTES.flatMap { forms(it) },
+            docstrings = true
         )
 
     private fun forms(quote: String): List<StringForm> {

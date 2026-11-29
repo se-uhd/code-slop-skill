@@ -126,12 +126,13 @@ class ScanContext(
                 .mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 
-    /** The normalized phrases of the string literals of the production files of [language]. */
+    /** The normalized phrases of the string literals of the production files of [language], without documentation. */
     fun productionPhrases(language: String): Set<String> =
         phrases.getOrPut(language) {
             production(language)
-                .flatMap { file -> file.strings.flatMap { Phrases.fragments(file.text.substring(it.range)) } }
-                .toSet()
+                .flatMap { file ->
+                    (file.strings - file.documentation).flatMap { Phrases.fragments(file.text.substring(it.range)) }
+                }.toSet()
         }
 
     /** The production phrases of [language] with at least [minWords] words, indexed once per scan. */
