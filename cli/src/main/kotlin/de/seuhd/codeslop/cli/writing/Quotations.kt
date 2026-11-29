@@ -4,7 +4,8 @@ package de.seuhd.codeslop.cli.writing
  * The quotations of a line in straight, single, or typographic quotes. A quote opens after a space, a bracket, or the
  * start of the line and before a character, and it closes an open quotation of its kind before a space, a mark, or the
  * end. So a quotation can hold another one, and neither the apostrophe of `it's` or `'90s` nor the mark of inches in
- * `12" wide` opens one. A guillemet opens also before a space, as French writes it, and German closes `„` with `“`.
+ * `12" wide` opens one, while `'...` does. A guillemet opens also before a space, as French writes it, and German
+ * closes `„` with `“`.
  */
 object Quotations {
     /**
@@ -57,7 +58,7 @@ object Quotations {
     ) {
         /** Whether the quote opens before [after]: a guillemet also before a space, an apostrophe before a letter. */
         fun opens(after: Char): Boolean =
-            (open in GUILLEMETS || !after.isWhitespace()) && (open != '\'' || after.isLetter())
+            (open in GUILLEMETS || !after.isWhitespace()) && (open != '\'' || after.isLetter() || after in ELLIPSIS)
     }
 
     private class Scan(
@@ -109,19 +110,20 @@ object Quotations {
         return scan
     }
 
-    private const val GUILLEMETS = "«»‹›"
+    private const val GUILLEMETS = "\u00ab\u00bb\u2039\u203a"
+    private const val ELLIPSIS = ".\u2026"
     private val KINDS =
         listOf(
             Kind('"', '"'),
             Kind('\'', '\''),
-            Kind('“', '”'),
-            Kind('‘', '’'),
-            Kind('„', '“'),
-            Kind('‚', '‘'),
-            Kind('«', '»'),
-            Kind('»', '«'),
-            Kind('‹', '›'),
-            Kind('›', '‹')
+            Kind('\u201c', '\u201d'),
+            Kind('\u2018', '\u2019'),
+            Kind('\u201e', '\u201c'),
+            Kind('\u201a', '\u2018'),
+            Kind('\u00ab', '\u00bb'),
+            Kind('\u00bb', '\u00ab'),
+            Kind('\u2039', '\u203a'),
+            Kind('\u203a', '\u2039')
         )
     private val QUOTES = KINDS.flatMap { listOf(it.open, it.close) }.toSet()
 }

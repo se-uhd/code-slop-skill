@@ -67,4 +67,18 @@ class MentionsTest {
 
         assertThat(found("W18", comments)).containsExactly(2, 2)
     }
+
+    @Test
+    fun `an emoji after an article or of names the symbol, and the text of a key element is code`() {
+        val commit =
+            Sources.commit(
+                "c",
+                "docs: add the notes\n\n- The section of \u26a0\ufe0f entries, and a \u26a0\ufe0f entry per change\n" +
+                    "- \u26a0\ufe0f Fix the build"
+            )
+        val keys = doc("Press <kbd>\u2192</kbd> or <kbd>End</kbd> to accept, and <code>a \u2014 b</code> stays.")
+
+        assertThat(found("W2", commit)).containsExactly(4)
+        assertThat(found("W1", keys)).isEmpty()
+    }
 }

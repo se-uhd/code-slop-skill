@@ -1,25 +1,33 @@
 package de.seuhd.codeslop.cli.writing
 
 /**
- * Whether a passage is in English, the language of the writing rules. A passage is in another language when most of
- * its letters belong to another script than Latin. It is also in another language when it holds at least [MIN_WORDS]
- * function words of German, French, Spanish, Italian, Portuguese, or Dutch, and more of them than of English. Code
- * spans and quotations are no words of the passage.
+ * Whether a text is in English, the language of the writing rules. A text is in another language when most of its
+ * letters belong to another script than Latin. It is also in another language when it holds at least [MIN_WORDS]
+ * words of another language and more of them than function words of English. Such a word is a function word of
+ * German, French, Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a
+ * letter such as `ß` or `é`. Code spans and quotations are no words of the text.
  */
 object English {
-    /** Whether the cleaned [lines] of a passage are in English, or too short to tell. */
-    fun reads(lines: List<String>): Boolean {
+    /** Whether the cleaned [lines] are in English, or null when they hold too few function words to tell. */
+    fun reads(lines: List<String>): Boolean? {
         val text = lines.joinToString(" ")
         val letters = text.codePoints().filter(Character::isLetter).toArray()
         val latin = letters.count { Character.UnicodeScript.of(it) == Character.UnicodeScript.LATIN }
         val words = WORD.findAll(text.lowercase()).map { it.value }.toList()
         val english = words.count { it in ENGLISH }
-        val other = OTHERS.maxOf { language -> words.count { it in language } }
-        return latin * 2 >= letters.size && (other < MIN_WORDS || other <= english)
+        val marked = words.count { word -> word.any { it in MARKED } } + ELISION.findAll(text.lowercase()).count()
+        val other = marked + OTHERS.maxOf { language -> words.count { it in language } }
+        return when {
+            latin * 2 < letters.size || (other >= MIN_WORDS && other > english) -> false
+            english >= MIN_WORDS -> true
+            else -> null
+        }
     }
 
     private const val MIN_WORDS = 2
     private val WORD = Regex("""\p{L}+""")
+    private val ELISION = Regex("""(?<![\p{L}'])(?:[cdjlmnst]|qu)'(?=\p{L})""")
+    private const val MARKED = "àâäãåæçèéêëìíîïñòóôõöøœùúûüÿß"
 
     private fun words(text: String): Set<String> = text.split(' ').toSet()
 

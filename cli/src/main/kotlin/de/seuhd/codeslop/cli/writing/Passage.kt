@@ -48,8 +48,25 @@ data class Passage(
     /** The lines without code spans, links, URLs, and quotations, each replaced by one word, as [Prose.clean] does. */
     val prose: List<String> by lazy { Prose.clean(lines, values = kind == TextKind.MESSAGE) }
 
-    /** Whether the passage is in English, the language of the writing rules, as [English] tells. */
-    val english: Boolean by lazy { English.reads(prose) }
+    /** Whether the passage is in English, or too short to tell, as [English] reads it. */
+    val english: Boolean by lazy { English.reads(prose) != false }
+
+    /**
+     * The lines in another language than English, such as the original above its translation. A line too short to tell
+     * takes the language of the passage.
+     */
+    val otherLines: Set<Int> by lazy {
+        prose
+            .withIndex()
+            .filter {
+                (
+                    English.reads(
+                        listOf(it.value)
+                    ) ?: english
+                ) == false
+            }.map { line + it.index }
+            .toSet()
+    }
 
     /** The sentences of the passage with their lines. A `\\n` of a message breaks its line. */
     val sentences: List<Sentence> by lazy {
@@ -88,6 +105,7 @@ object Prose {
     const val PLACEHOLDER = "X"
 
     private val CODE = Regex("`+[^`]*`+")
+    private val HTML_CODE = Regex("""<(code|kbd|samp|var)\b[^>]*>.*?</\1>""")
     private val LINK = Regex("""\[([^]]*)]\([^)]*\)""")
     private val REFERENCE = Regex("""\{@\w+ [^}]*}|\[[\w.#]+]""")
     private val URL = Regex("""\bhttps?://\S+?(?=[.,;:!?)\]'"]*(?:\s|$))""")
@@ -95,9 +113,9 @@ object Prose {
     private val VALUE = Regex("""\$\{[^}]*}|\$\w+|%[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z]|\{\d*}""")
 
     /**
-     * [line] with each code span, URL, quotation, and reference of a doc comment replaced by one word, and the text of
-     * a link without its target. A quotation keeps the mark that ends it, and a URL keeps none of the marks after it.
-     * With [values], a placeholder of a value in a message, such as `%s`, is one word too.
+     * [line] with each code span, HTML element of code such as `<kbd>`, URL, quotation, and reference of a doc comment
+     * replaced by one word, and the text of a link without its target. A quotation keeps the mark that ends it, and a
+     * URL keeps none of the marks after it. With [values], a placeholder of a value in a message is one word too.
      */
     fun clean(
         line: String,
@@ -106,6 +124,7 @@ object Prose {
         val text =
             line
                 .replace(INVISIBLE, "")
+                .replace(HTML_CODE, PLACEHOLDER)
                 .replace(CODE, PLACEHOLDER)
                 .replace(LINK, "$1")
                 .replace(URL, PLACEHOLDER)

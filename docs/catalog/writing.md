@@ -83,7 +83,8 @@ and renders differently in each terminal.
 Fix: Delete the emoji, and state the status or the kind of change in words.
 
 Exemption: A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text,
-such as the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji.
+such as the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji, and an emoji
+after an article or after of names the symbol, as in `a ⚠️ entry`.
 
 References:
 

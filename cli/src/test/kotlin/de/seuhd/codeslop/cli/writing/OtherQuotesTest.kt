@@ -59,4 +59,34 @@ class OtherQuotesTest {
         assertThat(found("W1", other) + found("W9", other)).isEmpty()
         assertThat(found("W1", english) + found("W9", english)).containsExactly(1, 1, 1)
     }
+
+    @Test
+    fun `a single quote opens a quotation before a letter or an ellipsis`() {
+        val quoted =
+            doc("The video goes from '... that is the thing under the hood' to the next part, under the hood.")
+
+        assertThat(found("W22", quoted)).containsExactly(1)
+        assertThat(Prose.clean("from '... under the hood' to it", values = false)).isEqualTo("from X to it")
+    }
+
+    @Test
+    fun `a line in another language keeps its typography in an English passage, as above its translation`() {
+        val item =
+            doc(
+                "- Eine Anforderung wie \u201eeinfach zu verwenden\u201c ist ohne ein Kriterium nicht " +
+                    "zu pr\u00fcfen.\n" +
+                    "  A requirement such as \"easy to use\" \u2014 cannot be checked without a criterion."
+            )
+
+        assertThat(found("W1", item)).containsExactly(2)
+    }
+
+    @Test
+    fun `a short sentence in another language counts its elisions and its marked letters`() {
+        val short = doc("Die Datei hei\u00dft \u201eREADME\u201c.\n\nLe fichier s'appelle \u00abREADME\u00bb.")
+        val english = doc("The caf\u00e9 is open \u2014 and the menu is new.")
+
+        assertThat(found("W1", short)).isEmpty()
+        assertThat(found("W1", english)).containsExactly(1)
+    }
 }

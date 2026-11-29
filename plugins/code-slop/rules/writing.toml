@@ -64,7 +64,8 @@ renders differently in each terminal.\
 fix = "Delete the emoji, and state the status or the kind of change in words."
 exemption = """
 A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text, such as \
-the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji.\
+the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji, and an emoji after an \
+article or after of names the symbol, as in `a \u26a0\ufe0f entry`.\
 """
 references = ["tropes.fyi, Unicode decoration"]
 emoji = true
@@ -239,6 +240,11 @@ ai-slop lists the same phrases in G.phrases-to-avoid.\
 fix = "State the claim with its source or its measurement, or drop the appeal."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)", "tropes.fyi, Appeal to familiarity"]
+candidate-words = ["a classic"]
+candidate-reason = """
+`a classic` also names a kind, such as the classic OAuth app of a hosting service or the classic API of a library, so \
+a review judges each use.\
+"""
 words = { famously = "the claim and its source", notoriously = "the claim and its source", "as is well known" = "the claim and its source", "a classic" = "the name of the pattern", "as everyone knows" = "the claim and its source", "as we all know" = "the claim and its source" }
 examples = [
   { kind = "comment", bad = "A classic double-checked lock", good = "A double-checked lock, see ADR-004" },
@@ -513,7 +519,12 @@ A code span and a quotation keep their words. A test harness is no use of an inf
 a resource, such as the memory, is a measurement, so neither word is in the list.\
 """
 references = ["ai-slop-skill, rules-general.md (G.restricted-words)", "tropes.fyi, \"Delve\" and friends"]
-words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", leverages = "uses", leveraged = "used", leveraging = "using" }
+candidate-words = ["delve", "delves", "delved", "delving"]
+candidate-reason = """
+Delve is also the name of a debugger, so a review judges the bare verb, and the check fails on `delve into` and its \
+forms.\
+"""
+words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", "delve into" = "look into", "delves into" = "looks into", "delved into" = "looked into", "delving into" = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", leverages = "uses", leveraged = "used", leveraging = "using" }
 examples = [
   { kind = "comment", bad = "Utilizes the cache of the lexer", good = "Uses the cache of the lexer" },
   { kind = "commit", bad = "perf(scanner): reuse the lexer\n\n- Leverage the cache by leveraging the lexer", good = "perf(scanner): reuse the lexer\n\n- Reuse the lexer and its cache" },

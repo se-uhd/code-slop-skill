@@ -34,12 +34,12 @@ class Writing(
     private val detectors: List<WritingDetector> = WritingDetectors.all
 ) {
     /**
-     * The findings in the English passages of [all] of the rules of [detections] for their kinds. A candidate counts
-     * only with [Detection.HEURISTIC], also a finding of a convention that the repository does not follow. A word that
-     * the repository avoids gives way where its own check fails.
+     * The findings in [passages] of the rules of [detections], outside the lines in another language than English. A
+     * candidate counts only with [Detection.HEURISTIC], also a finding of a convention that the repository does not
+     * follow. A word that the repository avoids gives way where its own check fails.
      */
     fun findings(
-        all: List<Passage>,
+        passages: List<Passage>,
         detections: Set<Detection> = setOf(Detection.DETERMINISTIC),
         properNouns: Set<String> = emptySet()
     ): List<WritingFinding> {
@@ -50,7 +50,7 @@ class Writing(
                     .flatMap { it.kinds - it.candidateKinds }
         val context =
             context.copy(properNouns = properNouns.ifEmpty { context.properNouns }, vocabularyKinds = vocabularyKinds)
-        val passages = all.filter { it.english }
+        val others = passages.flatMap { passage -> passage.otherLines.map { passage.path to it } }.toSet()
         val kinds = passages.map { it.kind }.toSet()
         return rules
             .filter { it.detection in detections && it.kinds.any(kinds::contains) }
@@ -62,7 +62,7 @@ class Writing(
                 } else {
                     found.map { it.copy(candidate = true) }
                 }
-            }.filter { !it.candidate || Detection.HEURISTIC in detections }
+            }.filter { (!it.candidate || Detection.HEURISTIC in detections) && (it.path to it.line) !in others }
             .distinct()
             .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
     }

@@ -395,3 +395,7 @@ in the README. Every release is also a Git tag.
   the words of a sentence with a keyword of BCP 14, such as SHOULD.
 - W11 and W23 state conventions of ai-slop, so they give candidates until `[writing] conventions` names them, as
   `config/code-slop.toml` of this repository does.
+- The text of an HTML element of code, such as `<kbd>`, is code for the writing rules, a single quote opens a quotation
+  before an ellipsis, and a line in another language leaves the rules also inside an English passage.
+- `a classic` of W8 and the bare `delve` of W18 give candidates, an emoji after an article names the symbol for W2,
+  and `docs/measurements.md` measures the writing rules on third-party text and eight public repositories.

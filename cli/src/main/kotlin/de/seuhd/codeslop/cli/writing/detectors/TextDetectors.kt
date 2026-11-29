@@ -10,7 +10,8 @@ import de.seuhd.codeslop.cli.writing.WritingRule
 /**
  * The characters and the ranges of code points of a rule, outside code spans and quotations (rules W1 and W2). With
  * [WritingRule.emoji], an emoji counts as Unicode defines it: a character that shows as an emoji by default, or that
- * the variation selector U+FE0F turns into one.
+ * the variation selector U+FE0F turns into one. An emoji after an article or after of names the symbol, as in
+ * `a ⚠️ entry`, and decorates nothing.
  */
 class CharactersDetector : WritingDetector {
     override val name = "characters"
@@ -23,10 +24,12 @@ class CharactersDetector : WritingDetector {
         proseLines(passages).flatMap { (passage, number, line) ->
             val codes = line.codePoints().toArray()
             codes
-                .filterIndexed { index, code ->
+                .withIndex()
+                .filter { (index, code) ->
                     code in rule.characters || rule.ranges.any { code in it } ||
-                        (rule.emoji && emoji(code, codes.getOrNull(index + 1)))
-                }.distinct()
+                        (rule.emoji && emoji(code, codes.getOrNull(index + 1)) && !named(codes, index))
+                }.map { it.value }
+                .distinct()
                 .map { code ->
                     val name = Character.getName(code) ?: "U+%04X".format(code)
                     rule.finding(passage, number, "uses U+%04X %s".format(code, name))
@@ -38,10 +41,20 @@ class CharactersDetector : WritingDetector {
         next: Int?
     ): Boolean = Character.isEmojiPresentation(code) || (Character.isEmoji(code) && next == EMOJI_SELECTOR)
 
+    private fun named(
+        codes: IntArray,
+        index: Int
+    ): Boolean {
+        val before = String(codes, 0, index).trimEnd()
+        return before.length < String(codes, 0, index).length && before.substringAfterLast(' ').lowercase() in NAMING
+    }
+
     private companion object {
         const val EMOJI_SELECTOR = 0xFE0F
     }
 }
+
+private val NAMING = setOf("a", "an", "the", "of", "each", "every")
 
 private fun proseLines(passages: List<Passage>): List<Triple<Passage, Int, String>> =
     passages.filter { it.role != Passage.Role.QUOTE }.flatMap { passage ->

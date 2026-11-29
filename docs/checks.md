@@ -163,11 +163,14 @@ comment stays the only exemption. The copies that `vendor` manages, test data in
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
 their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
 quotation in straight, single, or typographic quotes are no prose of the writer, also when they span lines of a
-paragraph, but W1 still finds the typographic quotes. An apostrophe, as in `it's`, opens no quotation. The rules read
-only English: A passage is in another language when most of its letters are of another script than Latin, or when it
-holds two or more function words of German, French, Spanish, Italian, Portuguese, or Dutch and more of them than of
-English. A GitHub alert such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a
-Markdown file, an exemption comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
+paragraph, but W1 still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no quotation, and
+an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a passage is in another
+language when most of its letters are of another script than Latin, or when it holds two or more words of another
+language and more of them than function words of English. Such a word is a function word of German, French, Spanish,
+Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as `ß` or `é`. A
+line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of an
+HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the ID of a writing rule
+exempts the lines that `[exemptions]` describes.
 
 W11, the sentence case of headings, and W23, the plain forms of the phrases of ai-slop, state conventions, not marks
 of generated text: People who write title case or `need not` follow another style guide. These rules give candidates

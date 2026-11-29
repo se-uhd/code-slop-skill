@@ -118,4 +118,17 @@ class RuleSensesTest {
             .singleElement()
             .matches { "shiny" in it && "sleek" !in it }
     }
+
+    @Test
+    fun `the holdout text names a kind with classic and a debugger with Delve, which give candidates`() {
+        val names =
+            doc(
+                "It is a classic OAuth app, and the bundle of a classic fixture is smaller.\n\n" +
+                    "- [Delve](https://github.com/go-delve/delve)\n\nThe size of Delve's executable."
+            )
+        val meant = doc("The app follows a classic layered design.\n\nThe guide delves into the layers.")
+
+        assertThat(found("W8", names) + found("W18", names)).containsExactly(1 to true, 3 to true, 5 to true)
+        assertThat(found("W8", meant) + found("W18", meant)).containsExactly(1 to true, 3 to false)
+    }
 }
