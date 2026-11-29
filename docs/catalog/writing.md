@@ -58,14 +58,14 @@ return keys, is no arrow of prose.
 
 Why: The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them
 the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed hyphen
-into an em dash, but a generator writes such characters, and text that a person pastes from a word processor brings them
-as well. A check finds every one.
+into an em dash. Typographic characters come from a generator or from text that a person copies from a word processor. A
+check finds every one.
 
 Fix: Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a
 colon where it fits.
 
 Exemption: A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their
-characters, but the typographic quotes of a quotation count. A passage in another language than English keeps its
+characters. The typographic quotes around a quotation still count. A passage in another language than English keeps its
 typography. A file whose text keeps its typography, such as a copy of a third-party text, goes into `[writing] exclude`.
 
 References:
@@ -83,8 +83,8 @@ and renders differently in each terminal.
 Fix: Delete the emoji, and state the status or the kind of change in words.
 
 Exemption: A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text,
-such as the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji, and an emoji
-after an article or after of names the symbol, as in `a ⚠️ entry`.
+such as the ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is no emoji. An emoji
+after an article or after `of` names the symbol, as in `a ⚠️ entry`.
 
 References:
 
@@ -217,9 +217,10 @@ reader the topic without the detour of a question.
 Fix: Name the topic, as in `Design of the hook` instead of `How the hook works`.
 
 Exemption: A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that
-asks a direct question keeps its question: It ends with a question mark, or a verb such as do, is, or has follows the
-question word in any case, also with not, as in `Why doesn't the hook block` or `How Has This Been Tested`. The title of
-a document, such as the question of a decision record, keeps its question too.
+asks a direct question keeps its question. A direct question ends with a question mark, or its question word has `not`
+or a verb such as `do`, `is`, or `has` after it. The verb can be negative and in any case, as in
+`Why doesn't the hook block` or `How Has This Been Tested`. The title of a document, such as the question of a decision
+record, keeps its question too.
 
 References:
 
@@ -350,8 +351,9 @@ says the same. ai-slop restricts them in G.restricted-words, and this rule takes
 
 Fix: Write the plain verb that the message names.
 
-Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, and the
-utilization of a resource, such as the memory, is a measurement, so neither word is in the list.
+Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, so `harness` is
+not in the list. The noun `utilization` names a measurement of a resource, such as the memory, so it is not in the list
+either.
 
 References:
 
@@ -434,8 +436,8 @@ their replacements in G.phrases-to-avoid.
 
 Fix: Write the replacement that the message names.
 
-Convention: the plain forms of the phrases that ai-slop avoids, such as `does not have to` for `need not`. A finding is
-a candidate until `[writing] conventions` names it.
+Convention: the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`. A
+finding is a candidate until `[writing] conventions` names it.
 
 Exemption: A code span and a quotation keep their words.
 

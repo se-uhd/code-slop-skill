@@ -81,7 +81,7 @@ References:
 
 The changelog starts with its title and has a heading per version with the newest first. A version follows the pattern
 of its entry, SemVer or CalVer by default. Each version has the sections Added, Changed, Deprecated, Removed, Fixed, and
-Security in this order, each once and with a bullet, and only bullets of at most the lines of its entry.
+Security in this order, each once and with a bullet. A bullet has at most the lines that the entry allows.
 
 Why: A fixed structure lets a reader and a release tool find a change.
 
@@ -96,9 +96,9 @@ References:
 ### MD6: A decision record has the structure of its template
 
 A decision record has a file name with its number, one title, and the sections and metadata headings of its template in
-their order. Where the template has them, the record has a status of the template with links to the records that amend
-or supersede it, a date, the people involved, the number of considered options that its entry allows, and sections
-within their limits.
+their order. Where the template has them, the record has a status, a date, and the people involved. The status comes
+from the template and links to the records that amend or supersede it. The record has the number of considered options
+that its entry allows, and each section is within its limit.
 
 Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors.
 
@@ -118,7 +118,7 @@ Why: A pointer names a record by its number, so a duplicate makes the pointer am
 
 Fix: Renumber the new record.
 
-Exemption: A folder of records named by their date sets `numbered: false` in its entry.
+Exemption: The entry of a folder of records named by their date has `numbered: false`.
 
 References:
 

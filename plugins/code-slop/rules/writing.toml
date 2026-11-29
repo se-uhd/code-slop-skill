@@ -26,17 +26,18 @@ shift, tab, and return keys, is no arrow of prose.\
 rationale = """
 The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them \
 the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed \
-hyphen into an em dash, but a generator writes such characters, and text that a person pastes from a word processor \
-brings them as well. A check finds every one.\
+hyphen into an em dash. Typographic characters come from a generator or from text that a person copies from a word \
+processor. A check finds every one.\
 """
 fix = """
 Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a colon \
 where it fits.\
 """
 exemption = """
-A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their characters, \
-but the typographic quotes of a quotation count. A passage in another language than English keeps its typography. A \
-file whose text keeps its typography, such as a copy of a third-party text, goes into `[writing] exclude`.\
+A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their characters. \
+The typographic quotes around a quotation still count. A passage in another language than English keeps its \
+typography. A file whose text keeps its typography, such as a copy of a third-party text, goes into \
+`[writing] exclude`.\
 """
 references = ["ai-slop-skill, rules-general.md (G.em-dash-glyphs)", "tropes.fyi, Em-dash addiction and Unicode decoration"]
 characters = ["\u2014", "\u2018", "\u2019", "\u201a", "\u201c", "\u201d", "\u201e", "\u00ab", "\u00bb", "\u2039", "\u203a", "\u2026"]
@@ -64,8 +65,8 @@ renders differently in each terminal.\
 fix = "Delete the emoji, and state the status or the kind of change in words."
 exemption = """
 A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text, such as \
-the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji, and an emoji after an \
-article or after of names the symbol, as in `a \u26a0\ufe0f entry`.\
+the ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is no emoji. An emoji after \
+an article or after `of` names the symbol, as in `a \u26a0\ufe0f entry`.\
 """
 references = ["tropes.fyi, Unicode decoration"]
 emoji = true
@@ -273,8 +274,9 @@ exemption = "A code span, a quotation, and the name of a product keep their word
 references = ["tropes.fyi, Promotional language"]
 candidate-words = ["seamless", "elegant", "cutting-edge"]
 candidate-reason = """
-`seamless` also states that a cut or a join has no visible seam, `elegant` is part of the term elegant variation, and \
-`cutting-edge` also names the development version of a project, so a review judges each use.\
+`seamless` also states that a cut or a join has no visible seam, and `elegant` is part of the term \
+`elegant variation`. `cutting-edge` also names the development version of a project. Because of these senses, a \
+review judges each use.\
 """
 words = { "blazing fast" = "a measurement", "blazing-fast" = "a measurement", "lightning-fast" = "a measurement", "lightning fast" = "a measurement", seamless = "a description of what works together", elegant = "a description of the design", "game-changing" = "the change and its effect", "enterprise-grade" = "the property that it names", "production-ready" = "the checks that it passes", "best-in-class" = "a comparison with its source", "cutting-edge" = "the version or the method", "world-class" = "a comparison with its source" }
 examples = [
@@ -302,9 +304,10 @@ the topic without the detour of a question.\
 fix = "Name the topic, as in `Design of the hook` instead of `How the hook works`."
 exemption = """
 A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that asks a \
-direct question keeps its question: It ends with a question mark, or a verb such as do, is, or has follows the \
-question word in any case, also with not, as in `Why doesn't the hook block` or `How Has This Been Tested`. \
-The title of a document, such as the question of a decision record, keeps its question too.\
+direct question keeps its question. A direct question ends with a question mark, or its question word has `not` or a \
+verb such as `do`, `is`, or `has` after it. The verb can be negative and in any case, as in \
+`Why doesn't the hook block` or `How Has This Been Tested`. The title of a document, such as the question of a \
+decision record, keeps its question too.\
 """
 references = ["tropes.fyi, \"Where / What / Why\" headers"]
 scope = "heading"
@@ -368,9 +371,9 @@ exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.plain-words)", "tropes.fyi, \"Where it actually lives\""]
 candidate-words = ["lives in", "live in"]
 candidate-reason = """
-People write `lives in` for the place of a file, as in `Test files live in spec/`, and `live in` also takes the \
-adjective, as in `leaves the backend live in offline mode`, so a review judges each use. `actually lives` is the form \
-of the trope.\
+People write `lives in` for the place of a file, as in `Test files live in spec/`. `live in` also takes the \
+adjective, as in `leaves the backend live in offline mode`. A review judges each of these uses, and the check fails \
+on `actually lives`, the form of the trope.\
 """
 words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined", "actually live" = "are defined" }
 examples = [
@@ -515,13 +518,14 @@ the same. ai-slop restricts them in G.restricted-words, and this rule takes the 
 """
 fix = "Write the plain verb that the message names."
 exemption = """
-A code span and a quotation keep their words. A test harness is no use of an inflated verb, and the utilization of \
-a resource, such as the memory, is a measurement, so neither word is in the list.\
+A code span and a quotation keep their words. A test harness is no use of an inflated verb, so `harness` is not in \
+the list. The noun `utilization` names a measurement of a resource, such as the memory, so it is not in the list \
+either.\
 """
 references = ["ai-slop-skill, rules-general.md (G.restricted-words)", "tropes.fyi, \"Delve\" and friends"]
 candidate-words = ["delve", "delves", "delved", "delving"]
 candidate-reason = """
-Delve is also the name of a debugger, so a review judges the bare verb, and the check fails on `delve into` and its \
+`Delve` is also the name of a debugger, so a review judges the bare verb. The check fails on `delve into` and its \
 forms.\
 """
 words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", "delve into" = "look into", "delves into" = "looks into", "delved into" = "looked into", "delving into" = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", leverages = "uses", leveraged = "used", leveraging = "using" }
@@ -639,7 +643,7 @@ examples = [
 id = "W23"
 title = "The text uses none of the stock phrases of ai-slop"
 detection = "deterministic"
-convention = "the plain forms of the phrases that ai-slop avoids, such as `does not have to` for `need not`"
+convention = "the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`"
 detector = "words"
 kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]

@@ -37,8 +37,9 @@ reason that the code cannot change it.
 
 Exemption: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile
 lists the directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice
-is not a comment for CM1 to CM3 either: the first comment of a file with a copyright line, and a comment with an SPDX
-line or the text of a license. Its authors wrote it, and the license requires that it stays.
+is not a comment for CM1 to CM3 either. A license notice is the first comment of a file with a copyright line, or a
+comment with an `SPDX-License-Identifier` line or the text of a license. Its authors wrote it, and the license requires
+that it stays.
 
 References:
 
@@ -65,13 +66,14 @@ References:
 
 ### CM3: A doc comment is short
 
-A doc comment states the contract of a declaration in a few lines, within the limits that a repository sets from the
-distribution of its doc comments, and in one line for each tag. Without these limits, the rule checks no length.
+A doc comment states the contract of a declaration in a few lines, and in one line for each tag. The limits are in the
+configuration of a repository and come from the distribution of its doc comments. Without limits, the rule checks no
+length.
 
 Why: A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that
-belongs in a decision record. Two consumer repositories took their limits of 4 and 5 lines from the 90th percentile of
-their doc comments. In third-party repositories, that percentile is between 3 and 10 lines, and the longer doc comments
-mostly hold examples, lists, or notes of the contract, so each repository measures its own limits.
+belongs in a decision record. The limits of two consumer repositories, 4 and 5 lines, are the 90th percentile of their
+doc comments. In third-party repositories, that percentile is between 3 and 10 lines. The longer doc comments mostly
+hold examples, lists, or notes of the contract, so the maintainers of each repository measure its limits.
 
 Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
 wraps, or shorten its text.
