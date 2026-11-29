@@ -22,6 +22,8 @@ in the README. Every release is also a Git tag.
 - The skills `/code-slop:review-writing` and `/code-slop:glossary`, and the trope catalog in `review-comments`.
 - The skills `/code-slop:adversarial-review` and `/code-slop:adversarial-review-diff` review a repository or a change
   with one reviewer per area of `rules/review.toml` and a pass that tries to disprove each finding.
+- The adversarial review has a reviewer for fixes at the root cause. It reports workarounds, shortcuts, weakened
+  checks, and detours, and each fix that the review proposes removes the cause of its defect.
 - `vendor` refuses a list of skills that names a skill without the skill that it reads, such as `review-tests-diff`
   without `review-tests`.
 - `[vocabulary] glossary` adds the rows of a glossary whose scope starts with `Retired`, the word of ai-slop for

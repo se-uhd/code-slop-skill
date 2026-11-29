@@ -33,6 +33,10 @@ files instead.
 | RD1 | The text that a reader needs exists where the reader looks | judgment |  |
 | RD2 | The documentation agrees with the code | judgment |  |
 | RD3 | The documentation does not repeat the code or itself | judgment |  |
+| RF1 | A fix removes the cause of the defect | judgment |  |
+| RF2 | A fix does not weaken a check | judgment |  |
+| RF3 | The design does not go around a constraint that a change in the repository can remove | judgment |  |
+| RF4 | A fix changes every place that has the cause | judgment |  |
 
 ## RC: Functional correctness
 
@@ -396,3 +400,71 @@ Fix: Delete the repetition, and point to the one place that holds the text.
 
 Exemption: A doc comment of a public interface that a reader of the generated reference needs, although it looks obvious
 in the source, is no finding.
+
+## RF: Fixes at the root cause
+
+Evidence of a finding: The lines of the workaround, the weakened check, or the detour, and the place where the cause
+starts. For a cause that still fails, a reproduction in a scratch copy, such as an input that a special case does not
+cover. For a weakened check, the commit that weakened it.
+
+### RF1: A fix removes the cause of the defect
+
+A fix changes the code that causes the defect. Such code gives a wrong value, misses a check, or depends on a wrong
+assumption. Some changes only hide the defect, and the cause stays. Examples are a catch that drops an error, a retry or
+a sleep around a race, and a special case for the input that failed. A default value that hides a missing value and a
+longer timeout for a step that hangs also hide the defect.
+
+Why: The cause stays in the code and fails again at another place or at a later time. The change also removes the
+symptom that showed the cause, so the cause is harder to find.
+
+Fix: Find the cause and fix it where it starts. Remove the change that hides the defect. Add a test that fails because
+of the cause, not only for the input that showed the defect.
+
+Exemption: Sometimes the cause is outside the repository, such as a bug in a dependency or in a platform, and no change
+in the repository can remove it. A workaround for such a cause is no finding when a comment at the workaround names the
+cause, links the report to its owner, and states when to remove the workaround.
+
+### RF2: A fix does not weaken a check
+
+A change must not make a failing check pass by weakening the check. Examples are a skipped, deleted, or less strict
+test, and an expected value that the author copied from the output. Other examples are a higher threshold, a larger
+baseline, an exemption without a valid reason, a disabled rule of a linter, and a check that only warns. A bypass such
+as `--no-verify` or `|| true` also weakens a check.
+
+Why: The check exists to find the defect. With a weaker check, the defect stays in the code, and nobody sees that the
+check found it.
+
+Fix: Restore the check and fix the code that it found. Change a check only when its rule is wrong, and state why the
+rule is wrong, not that the code fails it.
+
+Exemption: A change that corrects a wrong check is no finding when the change or a decision record states why the rule
+was wrong.
+
+### RF3: The design does not go around a constraint that a change in the repository can remove
+
+Code, structure, or configuration must not exist only to avoid a change elsewhere in the repository. Such a part is a
+detour. Examples are a copy of a function that was hard to change, a wrapper that undoes a bad interface, and a flag
+that turns off a broken path. A new module that avoids a conflict in the build and a second configuration next to the
+wrong one are also detours. A harder fix, or a fix that changes more files, is no reason for a detour.
+
+Why: The detour exists only because of the fix that it avoids. It stays after its reason is gone, and a developer who
+changes the code later must work around the detour and the constraint.
+
+Fix: Fix the constraint where it starts, and remove the detour.
+
+Exemption: A detour is no finding when a decision record states why the maintainers chose it over the fix, and what each
+of the two costs.
+
+### RF4: A fix changes every place that has the cause
+
+A cause can occur at several places, such as sibling functions, other implementations of an interface, or other
+languages of a feature. The fix changes each of these places or the code that they share. A fix of only the reported
+place leaves the defect at the other places. A TODO, a "for now", or a "quick fix" also leaves the defect when nobody
+tracks the follow-up.
+
+Why: The skipped places fail in the same way later, and the fix makes a reader think that the defect is gone.
+
+Fix: Find the other places that have the cause. Fix each place or the shared code, and add a test for each place.
+
+Exemption: A place that no input reaches is no finding. A follow-up is no finding when an issue tracks it with its
+scope.

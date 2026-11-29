@@ -1,6 +1,6 @@
 ---
 name: adversarial-review
-description: Review the code of a whole repository adversarially for defects of functional correctness, safety and security, robustness, maintainability and readability, architecture, and documentation, and report only the defects that a reproduction or the exact lines show. Use when the user asks for an adversarial, critical, deep, or security review of a repository or a code base, asks to find the bugs or the weak points of a project, wants an audit before a release, or runs `/code-slop:adversarial-review`. Runs the deterministic checks of code-slop first, gives each area to an independent reviewer (a subagent in Claude Code and Codex), lets a second pass try to disprove each finding, and writes `build/code-slop/adversarial-review.md`. Changes nothing in the repository. For a change, a branch, a commit range, or a pull request, use `/code-slop:adversarial-review-diff`.
+description: Review the code of a whole repository adversarially for defects of functional correctness, safety and security, robustness, maintainability and readability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause, and report only the defects that a reproduction or the exact lines show. Use when the user asks for an adversarial, critical, deep, or security review of a repository or a code base, asks to find the bugs or the weak points of a project, wants an audit before a release, or runs `/code-slop:adversarial-review`. Runs the deterministic checks of code-slop first, gives each area to an independent reviewer (a subagent in Claude Code and Codex), lets a second pass try to disprove each finding, and writes `build/code-slop/adversarial-review.md`. Changes nothing in the repository. For a change, a branch, a commit range, or a pull request, use `/code-slop:adversarial-review-diff`.
 license: MIT
 metadata:
   version: "2026-11"
@@ -11,8 +11,10 @@ metadata:
 
 This skill tries to break the code of a repository and reports only the defects that it can show. One reviewer per
 area looks for defects without the findings of the other reviewers, a second pass tries to disprove each finding, and
-the report keeps the findings that survive, the most severe first. The review changes nothing in the repository: It
-writes its report and works in scratch copies outside the repository.
+the report keeps the findings that survive, the most severe first. Each finding names the cause of its defect, and
+its fix removes that cause where it starts. The review reports a workaround, a shortcut, or a weakened check as a
+defect, and it never proposes one as a fix. The review changes nothing in the repository: It writes its report and
+works in scratch copies outside the repository.
 
 ## Client and paths
 
@@ -113,7 +115,7 @@ A subagent knows only its brief, so every brief repeats these rules.
 
    The report lists these results, so no reviewer reports them again. Exit code 1 means that a check could not run.
 
-4. **Reviewers.** Start one reviewer per group of `rules/review.toml`, six in all, at the same time, each with its
+4. **Reviewers.** Start one reviewer per group of `rules/review.toml`, seven in all, at the same time, each with its
    brief and the examples of `references/briefs.md`. When the client limits the subagents, start the others as soon as
    a reviewer ends. In Claude Code, start each with the Agent tool, and in Codex with spawn_agent. Give a reviewer its
    brief and the examples and nothing else, and never the findings of another reviewer, which would steer its search
@@ -128,9 +130,9 @@ A subagent knows only its brief, so every brief repeats these rules.
 
 6. **Disproving pass.** Give the merged findings to new subagents with the disproving brief of
    `references/briefs.md`, because a reviewer tends to defend its own findings. Three disprovers check the findings of
-   RC and RS, of RR and RM, and of RA and RD, so that a run has at most nine subagents, and `--disprovers <n>` splits
-   the areas among another number. A finding goes with the area of its rule. Start a disprover as soon as its areas
-   have returned, and put a long batch into a file of the scratch directory that the brief names. Each disprover
+   RC and RS, of RR and RM, and of RA, RD, and RF, so that a run has at most ten subagents, and `--disprovers <n>`
+   splits the areas among another number. A finding goes with the area of its rule. Start a disprover as soon as its
+   areas have returned, and put a long batch into a file of the scratch directory that the brief names. Each disprover
    reruns every reproduction in its own clone of `<scratch>/base` and returns a verdict for each finding. Keep the
    confirmed findings, with the severity, the fix, and the part that the disprover confirmed.
 

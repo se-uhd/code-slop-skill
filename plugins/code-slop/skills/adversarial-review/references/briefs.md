@@ -52,7 +52,8 @@ Return your result as your final message, with these sections:
    - Location: `path:line`, and the other places
    - Evidence: the commands and their output, or the quoted lines and their cost for a reader
    - Requirement: the document, the decision, or the contract that the code breaks, or "none stated"
-   - Fix: the smallest change that removes the defect
+   - Fix: the change that removes the cause of the defect where the cause starts. Do not propose a workaround, a
+     weaker check, or a detour.
 2. Questions: at most five, each with its place and the intention that it asks about.
 3. What held up: one line for each attempt that did not break the code.
 4. Not read: the parts of the scope that you did not read.
@@ -113,12 +114,14 @@ For each finding:
    input; a document or a decision record states the behavior as intended; checks.txt already reports it; the
    expected behavior comes from taste and not from a requirement; the cost for a reader is not concrete; or the fix
    breaks a stated requirement.
-3. Check the severity against this scale: <the severity scale of the brief of a reviewer>.
+3. Check that the fix removes the cause of the defect. If the fix only hides the defect, weakens a check, or goes
+   around the cause, write a fix that removes the cause. Test that fix with your reproduction.
+4. Check the severity against this scale: <the severity scale of the brief of a reviewer>.
 
 Output
 Return one section per finding as your final message:
 ### <ID>: confirmed, confirmed as <severity>, confirmed in part, or refuted
 - Reason: one or two sentences, and for "confirmed in part" the part that holds
-- Fix: "as proposed", or the fix that your reproduction showed to work
+- Fix: "as proposed", or the fix that removed the cause in your reproduction
 - Reproduction: the commands that you ran and their output
 ```
