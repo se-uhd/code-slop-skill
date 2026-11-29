@@ -126,6 +126,16 @@ class LauncherTest {
         assertThat(run(event).second).startsWith("code-slop:")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["Bash", "bash", "PowerShell", "powershell"])
+    fun `reads each spelling of the shell tools before a call`(tool: String) {
+        val post = """{"hook_event_name":"PreToolUse","tool_name":"$tool","tool_input":{"command":"gh pr create"}}"""
+        val list = """{"hook_event_name":"PreToolUse","tool_name":"$tool","tool_input":{"command":"ls -la"}}"""
+
+        assertThat(run(post).second).startsWith("code-slop:")
+        assertThat(run(list)).isEqualTo(0 to "")
+    }
+
     private fun shell(command: String): String =
         Json.write(
             mapOf(

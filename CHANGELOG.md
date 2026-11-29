@@ -378,3 +378,5 @@ in the README. Every release is also a Git tag.
   only the first test that killed a mutant.
 - No Markdown file of the plugin has a code span with a space next to its backticks, which MD038 of markdownlint
   refuses in the build of a consumer, and `ShippedMarkdownTest` fails on such a span.
+- The launcher matches the names of the shell tools in any case, without a bracket expression inside a word, which
+  codespell read as a misspelling in the copy that `vendor` writes.
