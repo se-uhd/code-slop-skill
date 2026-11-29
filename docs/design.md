@@ -373,12 +373,14 @@ gives one finding per line where the detectors of two profiles of a file find it
   - A check is one of absence when it passes without its text. `AbsentTexts` reads the text of a search, such as
     `strings.Contains`, `includes`, `has`, or `in`, and the operands of `==` and `!=`, in a condition whose value an
     assertion or an `if` sets: `true` for `assertTrue` or `assert.ok`, `false` for `assertFalse`, `assert.False` of
-    testify, also of `assert.New(t)` or a suite, an equality with `false`, `isFalse()`, `toBeFalsy()`, or the body of
-    an `if` of Go that calls `t.Error`, `t.Errorf`, `t.Fatal`, or `t.Fatalf` of a `*testing.T` or `testing.TB`. `.not`
-    of `expect`, `!`, `not`, `.not()`, a comparison with `false`, and `!=` turn the value over, and `&&` and `||` keep
-    it for their operands. A test command of Bats with one comparison is a check of absence with `!=` or with `!`,
-    such as `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of
-    Kotlin, counts as compared text.
+    testify, also of `assert.New(t)` or a suite, an equality with `false`, `isFalse()`, `toBeFalsy()`, or the body of an
+    `if` of Go that calls `t.Error`, `t.Errorf`, `t.Fatal`, or `t.Fatalf` of a `*testing.T` or `testing.TB`. `.not` of
+    `expect`, `!`, `not`, `.not()`, a comparison with `false`, and `!=` turn the value over, and `&&` and `||` keep it
+    for their operands. `[searches]` of a profile adds the searches of a library and its matchers of presence, such as
+    `queryByText` of Testing Library and `toBeInTheDocument`, so `.not.toBeInTheDocument()` checks an absence. A test
+    command of Bats with one comparison is a check of absence with `!=` or with `!`, such as
+    `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of Kotlin,
+    counts as compared text.
   - A string inside a call within a compared value, such as `assert.equal(words("a b c"), 3)` or
     `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
     apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.

@@ -422,3 +422,5 @@ in the README. Every release is also a Git tag.
   a text in Cyrillic reaches `min-words`. N5 takes a reason of a disabled test in any script.
 - I5 of XCTest takes `Task.sleep` in a child task of a task group that takes the first result with `next()` and then
   calls `cancelAll()` for the deadline of a wait, not for a fixed wait.
+- I1 reads `expect(screen.queryByText(x)).not.toBeInTheDocument()` of Testing Library as a check of absence. The
+  profiles of Jest and Vitest name the queries and the matcher in their new table `[searches]`.

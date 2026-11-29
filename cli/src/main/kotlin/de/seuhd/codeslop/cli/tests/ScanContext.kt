@@ -101,6 +101,12 @@ class ScanContext(
         return marked || profile.everyFile || profile.id in declaredProfiles
     }
 
+    /** The searches of a text of the profiles that apply to [file], which I1 reads for its checks of absence. */
+    fun searches(file: SourceFile): Profile.Searches =
+        profiles
+            .filter { it.kind == Profile.TESTS && it.language == file.language.id && applies(it.id, file) }
+            .fold(Profile.Searches.NONE) { all, profile -> all + profile.searches }
+
     /**
      * The text of [path] relative to the root, or null when it cannot be read. A byte that is no UTF-8 becomes the
      * replacement character, so that a file in another encoding is still scanned.

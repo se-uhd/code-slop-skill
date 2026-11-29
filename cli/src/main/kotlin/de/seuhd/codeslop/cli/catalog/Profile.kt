@@ -22,7 +22,9 @@ data class Profile(
     val notApplicable: List<String>,
     val config: Config,
     /** What A2 counts in a change of a test file of the profile, from the table `[diff]`. */
-    val diff: Diff = Diff.of(config.table(DIFF))
+    val diff: Diff = Diff.of(config.table(DIFF)),
+    /** The searches of a text that I1 reads for its checks of absence, from the table `[searches]`. */
+    val searches: Searches = Searches.of(config.table(SEARCHES))
 ) {
     /** Whether the profile applies to every test file of its language, because it has no markers. */
     val everyFile: Boolean get() = markers.isEmpty() && buildMarkers.isEmpty()
@@ -62,6 +64,33 @@ data class Profile(
         }
     }
 
+    /**
+     * The searches of a library. A call whose name matches [calls] searches the text of its first argument, such as
+     * `queryByText` of Testing Library. A matcher of [present], such as `toBeInTheDocument`, passes when the search
+     * finds its text. With `.not` before such a matcher, I1 reads the check as one of absence.
+     */
+    data class Searches(
+        val calls: List<Regex>,
+        val present: Set<String>
+    ) {
+        /** Whether the call [name] searches the text of its first argument. */
+        fun searches(name: String): Boolean = calls.any { it.matches(name) }
+
+        /** The searches of these and of [other]. */
+        operator fun plus(other: Searches): Searches = Searches(calls + other.calls, present + other.present)
+
+        companion object {
+            val NONE = Searches(emptyList(), emptySet())
+
+            /** The searches of the table [config], the `[searches]` of a profile. */
+            fun of(config: Config): Searches =
+                Searches(
+                    config.strings("calls").orEmpty().map(::Regex),
+                    config.strings("present").orEmpty().toSet()
+                )
+        }
+    }
+
     companion object {
         fun load(resources: Resources): List<Profile> =
             resources.list("profiles").filterKeys { it.endsWith("/profile.toml") }.map { (name, text) ->
@@ -88,5 +117,6 @@ data class Profile(
         const val TESTS = "tests"
 
         private const val DIFF = "diff"
+        private const val SEARCHES = "searches"
     }
 }

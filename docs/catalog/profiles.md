@@ -1101,6 +1101,10 @@ In a change, A2 counts the assertions that match `\bexpect\s*[(.]` and the skips
 `\b(?:it|test|describe)\.skip\s*\(` or `\bx(?:it|test|describe)\s*\(`, and it compares the thresholds in
 `jest.config.*`.
 
+I1 reads a call whose name matches
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the text of
+its first argument, and `toBeInTheDocument` as a check that the search finds it.
+
 ### N6
 
 Bad:
@@ -1596,6 +1600,10 @@ matches.
 In a change, A2 counts the assertions that match `\bexpect\w*\s*[(.]` or `\bassert\w*\s*[(.]` and the skips that match
 `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or `\b(?:ctx|context)\.skip\s*\(`, and it compares the
 thresholds in `vitest.config.*` and `vite.config.*`.
+
+I1 reads a call whose name matches
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the text of
+its first argument, and `toBeInTheDocument` as a check that the search finds it.
 
 ### N6
 

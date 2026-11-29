@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.common
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -45,7 +46,9 @@ internal object AssertedTexts {
         spelled: Boolean
     ): List<Pair<Span, String>> {
         val productionMinWords = context.ruleConfig(I1).int("min-words") ?: I1_MIN_WORDS
-        val asserted = literals(file).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }
+        val searches = context.searches(file)
+        val asserted =
+            literals(file, searches).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }
         if (asserted.isEmpty()) return emptyList()
         val production = context.phraseIndex(file.language.id, productionMinWords)
         return asserted.mapNotNull { parts ->
@@ -57,11 +60,14 @@ internal object AssertedTexts {
         }
     }
 
-    private fun literals(file: SourceFile): List<List<Pair<Span, String>>> {
+    private fun literals(
+        file: SourceFile,
+        searches: Profile.Searches
+    ): List<List<Pair<Span, String>>> {
         val shell = file.language.syntax is Syntax.Shell
         val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
         val ranges = Ranges(if (shell) shell(file) else code(file, testify))
-        val absent = Ranges(AbsentTexts.of(file, testify))
+        val absent = Ranges(AbsentTexts.of(file, testify, searches))
         val templates = file.parts.map { it.template }.distinct()
         return file.strings
             .filter { span -> span.start in ranges && span.start !in absent }
