@@ -10,12 +10,15 @@ import de.seuhd.codeslop.cli.lang.Tokens
 
 /** The passages of the kinds of text: comment groups, Markdown files, commit messages, and messages of a program. */
 object Sources {
-    /** One passage per comment group, without the lines of tool directives, exemption comments, and code. */
+    /**
+     * One passage per comment group, without the lines of tool directives, exemption comments, and code. A license
+     * notice is the text of its authors, so it gives no passage.
+     */
     fun comments(
         path: String,
         groups: List<CommentGroup>
     ): List<Passage> =
-        groups.mapNotNull { group ->
+        groups.filterNot { it.license }.mapNotNull { group ->
             val lines =
                 group.lines.mapIndexed { index, line ->
                     if (group.directives[index] || group.exemptions[index] || group.code[index]) "" else line

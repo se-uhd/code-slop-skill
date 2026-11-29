@@ -117,22 +117,49 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `languages` | none | the languages to check; without them, `check-comments` checks nothing and says so |
-| `exclude` | none | globs of files to leave out |
-| `adr-directory` | `doc/adr` | the folder of the decision records that a pointer names |
+| `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
+| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
+| `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
+| `external-prefix` | `External: ` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
-| `max-doc-lines`, `max-package-lines` | 5, and the value of `max-doc-lines` | the lines of a doc comment and of a package comment (CM3) |
+| `max-doc-lines` | none | the lines of a doc comment (CM3), which applies only with this key or the next one |
+| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (CM3) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
+| `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
 | `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
 
+A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names the record of `adr-directory` with that
+number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
+first of the folders in the table that exists. A pointer of the form `doc` names a Markdown file of the repository,
+with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#cache`. A pointer of the form
+`external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `External: `.
+
+CM3 has no default limit, because the doc comments of other repositories differ too much
+([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository sets the limits from the
+distribution of its own doc comments, and a table that names CM3 in `rules` without a limit is a failure of the check.
+
+The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
+comments. Each table turns on only its own rules. CM1 to CM3 require that a comment outside a doc comment points to a
+decision record, a document, or an external constraint, and that doc comments are short. A repository without this
+convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the writing rules, to the
+comments of every language that code-slop reads. The comment rules apply only to the languages of `languages`. Without
+both tables, `check-comments` checks nothing and says so. A license notice is no comment for the comment rules and no
+prose for the writing rules: the first comment of a file with a copyright line, and a comment with an SPDX line or the
+text of a common license, such as "Permission is hereby granted" of the MIT license.
+
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
-the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A shebang
-is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): A consumer
-loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+the markers of a doc comment, the keyword of a function, whose body `check-comments` finds by its brackets, and the
+directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
+`// +build` of Go, and `biome-ignore` of TypeScript. A directive is no comment for the comment rules and no prose for
+the writing rules, also in `code-slop writing`. A shebang is a directive only on the first line. A file that a
+generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
+out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
+(ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its
+`detekt.yml`.
 
 ## `[vocabulary]`
 
@@ -172,7 +199,8 @@ W4 of `rules/writing.toml` applies the same words to commit messages, messages, 
 
 The writing rules of `plugins/code-slop/rules/writing.toml` apply to the kinds of text that `kinds` names. A
 deterministic rule fails the check of its kind of text, and a heuristic rule only gives candidates to
-`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment`,
+`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment` to the
+comments of every language, also without `[comments]`,
 `check-markdown` those of `doc`, `check-commit` those of `commit`, and `check-messages` those of `message`. Without the
 table, nothing of it fails.
 

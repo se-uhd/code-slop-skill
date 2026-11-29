@@ -383,6 +383,75 @@ that only records its arguments:
 The recorded events of Codex 0.172 show that it denies a call on `"deny"`, runs it without a word on `"ask"`, and gives
 `additionalContext` to the model, so Codex gets the note instead of the question.
 
+## Comment rules on third-party code
+
+The review of 2026-11-29 found that the comment rules fail the license notices and the directives of common tools in
+code that the consumers did not write, and that the limit of CM3 came from the doc comments of the consumers. On the
+same day, `check-comments` ran read-only before and after the fixes, with `[comments] languages` of all seven
+languages and `**/_vendor/**` left out, as `configs/comments-own.toml` of the review sets it. The vendored Python ran
+with `[comments] languages = ["python", "shell"]`. The corpora were:
+
+- 267 Go files of 13 modules of `~/go/pkg/mod`, such as testify, logrus, go-cmp, and go-plugin;
+- the 369 vendored Python files of pymarkdown-skill (`src/_vendor`), such as pymarkdown, wcwidth, and yaml;
+- 397 JavaScript files of 20 packages of npm, such as lru-cache, semver, and marked, only for the doc comments;
+- eight public repositories that no agent of the group wrote, each a clone of about 200 commits: spf13/cobra
+  (adbc881), square/okio (f0e3f47), apple/swift-argument-parser (d225b6f), colinhacks/zod (d40c329),
+  mattermost/mattermost-plugin-github (a4650a1), spring-petclinic/spring-petclinic-kotlin (9823b3a), rbenv/rbenv
+  (07e9b1e), and psf/requests (3c7baaa).
+
+| Corpus | CM1 | CM3 | On a license notice | On a directive |
+| --- | --- | --- | --- | --- |
+| 13 Go modules | 1,383 -> 1,170 | 217 -> 0 | 160 -> 0 | 39 -> 0 |
+| vendored Python | 7,114 -> 6,085 | 1 -> 0 | 6 -> 0 | 1,036 -> 13 |
+| swift-argument-parser | 928 -> 577 | 166 -> 0 | 174 -> 0 | 209 -> 30 |
+| zod | 4,869 -> 4,860 | 20 -> 0 | 0 | 10 -> 0 |
+| mattermost-plugin-github | 809 -> 640 | 12 -> 0 | 167 -> 0 | 2 -> 0 |
+| requests | 574 -> 572 | 0 | 1 -> 1 | 2 -> 0 |
+| rbenv | 46 -> 46 | 10 -> 0 | 0 | 0 |
+| cobra | 512 -> 473 | 11 -> 0 | 36 -> 0 | 4 -> 0 |
+| spring-petclinic-kotlin | 79 -> 55 | 10 -> 0 | 25 -> 0 | 1 -> 0 |
+| okio | 1,658 -> 1,318 | 144 -> 0 | 307 -> 0 | 37 -> 0 |
+
+CM2 had no finding before or after. A finding on a license notice is a finding whose comment holds a copyright line,
+an SPDX line, or the text of a license. A finding on a directive is a finding on the line of a directive of a tool
+that the profiles now name, such as `// swift-format-ignore`, `/* ktlint-disable */`, `// +build`, or `# pylint:`.
+The remaining 43 findings on a directive are groups in which a comment follows the directive, such as
+`// swift-format-ignore: NeverForceUnwrap` above `// Statically known valid raw value.`, and CM1 means that comment.
+The remaining finding on a license notice is `docs/conf.py:204` of requests, a comment about the copyright line of
+the documentation, which CM1 means. In the Go modules, the generated files, such as the assertion functions of
+testify, held 28 findings of CM1 and 49 of CM3, and they now stay out of the check.
+
+A sample of 22 of the remaining CM1 findings, two or three per repository, holds 20 comments that state a step, a
+reason, or a value, such as `// Pass an array to subcommands to set up a nested tree of subcommands.`, which the
+pointer convention of CM1 moves out of the code. The other two are in `gradlew` of spring-petclinic-kotlin, a copy of
+the Gradle wrapper, which `[comments] exclude` leaves out. These repositories do not follow the convention, so only
+`[comments] languages` turns on CM1 to CM3. With only `[writing] kinds = ["comment"]`, the eight repositories get no
+finding of CM1 to CM3.
+
+### Length of the doc comments
+
+`check-comments` with `max-doc-lines = 0` printed the length of every doc comment, counted without its blank lines.
+The docstrings of Python are strings, so requests has no doc comment.
+
+| Corpus | Doc comments | Median | 90th percentile | 99th percentile | More than five lines |
+| --- | --- | --- | --- | --- | --- |
+| 13 Go modules | 2,701 | 2 | 5 | 17 | 217 (8%) |
+| 20 npm packages | 768 | 2 | 5 | 14 | 76 (10%) |
+| swift-argument-parser | 630 | 2 | 10 | 34 | 164 (26%) |
+| zod | 477 | 1 | 3 | 12 | 20 (4%) |
+| mattermost-plugin-github | 298 | 1 | 3 | 9 | 12 (4%) |
+| rbenv | 34 | 3 | 8 | 14 | 10 (29%) |
+| cobra | 329 | 1 | 4 | 8 | 11 (3%) |
+| spring-petclinic-kotlin | 50 | 3 | 7 | 8 | 9 (18%) |
+| okio | 889 | 2 | 10 | 25 | 143 (16%) |
+
+The 90th percentile is between 3 and 10 lines, and 3 to 29 percent of the doc comments of a corpus have more than five
+lines. A sample of 19 doc comments with more than five lines, 9 of the Go modules and 10 of the npm packages, holds 17
+contracts with examples, lists, or notes, such as `NotSubsetf` of testify with four calls as examples. The other two
+are one comment of lru-cache that repeats its first sentence, in two of its builds. No default limit fits these
+corpora, so CM3 applies only with `max-doc-lines` or `max-package-lines`, which each repository sets from its own doc
+comments, as mattermost-plugins (4) and pi-mail (5) do.
+
 ## Equivalent mutants of PIT
 
 On 2026-11-27, the tests of the branches `kill-lang`, `kill-lang2`, `kill-ts`, `kill-kotlin`, `kill-go-core`, and

@@ -195,7 +195,7 @@ class CommentCheckCasesTest {
     @Test
     fun `a pointer to a draft names a file of the drafts folder when the configuration allows drafts`() {
         val code = "# ADR-auth-flow-01 the login flow\nx = 1\n# ADR-auth-flow-02 a missing draft\ny = 2\n"
-        val files = mapOf("doc/adr/drafts/auth-flow-01-login.md" to "# Login\n", "src/p.py" to code)
+        val files = mapOf("docs/adr/drafts/auth-flow-01-login.md" to "# Login\n", "src/p.py" to code)
 
         val drafts = check(files, "[comments]\nlanguages = [\"python\"]\npointers = [\"adr\", \"adr-draft\"]\n")
         val records = check(files, "[comments]\nlanguages = [\"python\"]\n")
@@ -247,8 +247,8 @@ class CommentCheckCasesTest {
             /**/
             """.trimIndent()
 
-        val skipped = check(mapOf("src/f.ts" to code), TYPESCRIPT)
-        val counted = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}count-blank-doc-lines = true\n")
+        val skipped = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}max-doc-lines = 5\n")
+        val counted = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}max-doc-lines = 5\ncount-blank-doc-lines = true\n")
 
         assertThat(skipped).isEmpty()
         assertThat(counted).containsExactly("src/f.ts:1 CM3")
@@ -290,7 +290,8 @@ class CommentCheckCasesTest {
         const val TYPESCRIPT = "[comments]\nlanguages = [\"typescript\"]\n"
         const val PI_MAIL =
             "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
-                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\ndirective-exempts-group = true\n"
+                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\n" +
+                "directive-exempts-group = true\nmax-doc-lines = 5\n"
         const val MATTERMOST =
             "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\n" +
                 "count-blank-doc-lines = true\n"

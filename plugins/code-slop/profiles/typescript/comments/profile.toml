@@ -2,7 +2,13 @@
 title = "Comments in TypeScript and JavaScript"
 kind = "comments"
 doc-markers = ["/**"]
-directives = ['^/[/*]+\s?(@ts-|<reference |eslint-|prettier-|#region|#endregion)', '^///\s?<reference ']
+# The directives of TypeScript, ESLint, Prettier, Biome, Istanbul, c8, Vitest, Deno, TSLint, JSX, Flow, Vite, webpack,
+# and source maps, and the comments of ESLint and JSHint that only a block comment holds.
+directives = [
+  '^/[/*]+\s?(?:@ts-|<reference |eslint\b|prettier-|#region|#endregion|biome-ignore\b|istanbul ignore\b|c8 ignore\b)',
+  '^/[/*]+\s?(?:v8 ignore\b|deno-(?:lint|fmt)-ignore|tslint:|@jsx|@flow\b|@vite-ignore|webpack[A-Z]\w*:)',
+  '^/\*\s*(?:global|globals|exported|jshint|jslint)\s', '^///\s?<reference ', '^//[#@] source(?:Mapping)?URL=',
+]
 
 [[rule]]
 id = "CM1"

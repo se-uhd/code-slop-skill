@@ -11,7 +11,10 @@ type-braces = ["struct", "interface"]
 # A comment after a field or a spec outside a function body documents it, except after an import path.
 trailing-doc = true
 trailing-doc-except = '^\s*(import\s+)?([A-Za-z_.][A-Za-z0-9_]*\s+)?"'
-directives = ['^//(go:|lint:|nolint|line |export |extern |\+build)']
+# A directive of Go is `//line `, `//export `, `//extern `, or `//` with a name, a colon, and a letter or digit, as
+# go/ast defines it, such as `//go:build` and `//nolint:errcheck`. The old build constraint `// +build` and `#nosec` of
+# gosec are directives as well.
+directives = ['^//(?:[a-z0-9]+:[a-z0-9]|nolint\b|line |export |extern )', '^//\s?\+build\b', '^//\s?#nosec\b']
 
 [[rule]]
 id = "CM1"

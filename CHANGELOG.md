@@ -412,3 +412,15 @@ in the README. Every release is also a Git tag.
 - `includeUnscopedRules` counts the rule files of `[markdown.rule-index] folder`, and the advice of MD3 names no folder.
 - `code-slop glossary` reads the concept tables headed `Preferred term` or `Concept` and the accepted forms of an
   older glossary of ai-slop, and it names each table that it does not read on stderr.
+- `[writing] kinds = ["comment"]` alone applies the writing rules to the comments of every language, and only
+  `[comments] languages` turns on the comment rules CM1 to CM3 and CM13.
+- A license notice is no comment for CM1 to CM3 and no prose for the writing rules, so the checks never tell an agent
+  to delete a copyright line, an SPDX line, or the text of a license.
+- The comment profiles name the directives of the common tools of each language, such as `# pylint:`, `// +build`,
+  and `biome-ignore`, and `[comments] directives` adds the patterns of a repository.
+- A file that a generator marks, such as with `// Code generated ... DO NOT EDIT.` of Go, stays out of `check-comments`.
+- A pointer of CM1 names a record as `ADR-1`, `ADR 1`, or `ADR-0001` and a document as any Markdown file of the
+  repository, and `check-comments` finds the folder of the records among `docs/adr`, `doc/adr`, and `docs/decisions`.
+- `[comments] external-prefix` sets the text before the link of a pointer to an external constraint.
+- CM3 applies only with `[comments] max-doc-lines` or `max-package-lines`, because no default limit fits the doc
+  comments of third-party code, and `rules` with CM3 and without a limit is a failure.

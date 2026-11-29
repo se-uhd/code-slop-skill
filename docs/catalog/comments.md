@@ -36,7 +36,9 @@ record and point to it with its number and the part that applies, or name the ex
 reason that the code cannot change it.
 
 Exemption: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile
-lists the directive prefixes of its language.
+lists the directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice
+is not a comment for CM1 to CM3 either: the first comment of a file with a copyright line, and a comment with an SPDX
+line or the text of a license. Its authors wrote it, and the license requires that it stays.
 
 References:
 
@@ -54,7 +56,7 @@ the code.
 
 Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
 
-Exemption: None.
+Exemption: A license notice, as CM1 describes it.
 
 References:
 
@@ -63,18 +65,19 @@ References:
 
 ### CM3: A doc comment is short
 
-A doc comment states the contract of a declaration in a few lines: at most six lines of description on a type and three
-on a member in the default limits, and one line for each tag. A repository sets its own limits from the distribution of
-its doc comments.
+A doc comment states the contract of a declaration in a few lines, within the limits that a repository sets from the
+distribution of its doc comments, and in one line for each tag. Without these limits, the rule checks no length.
 
 Why: A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that
-belongs in a decision record. The limits of the consumer repositories came from the median and the 90th percentile of
-their doc comments.
+belongs in a decision record. Two consumer repositories took their limits of 4 and 5 lines from the 90th percentile of
+their doc comments. In third-party repositories, that percentile is between 3 and 10 lines, and the longer doc comments
+mostly hold examples, lists, or notes of the contract, so each repository measures its own limits.
 
 Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
 wraps, or shorten its text.
 
-Exemption: A repository raises the limit for a kind of declaration in its configuration, with the measurement.
+Exemption: A repository raises the limit for a kind of declaration in its configuration, with the measurement. A license
+notice that documents a package, as CM1 describes it, has no limit.
 
 References:
 

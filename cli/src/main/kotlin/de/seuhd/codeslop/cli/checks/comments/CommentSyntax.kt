@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.checks.comments
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.config.Config
 
 /**
@@ -25,6 +26,19 @@ data class CommentSyntax(
 ) {
     companion object {
         val NONE = CommentSyntax(emptyList(), null, null, false, null, emptySet(), false, null, emptyList())
+
+        /** The conventions of the comment profile of [language], with [directives] after those of the profile. */
+        fun of(
+            language: String,
+            directives: List<Regex>
+        ): CommentSyntax {
+            val syntax =
+                Profile.bundled
+                    .firstOrNull { it.id == "$language/comments" }
+                    ?.config
+                    ?.let(::from) ?: NONE
+            return syntax.copy(directives = syntax.directives + directives)
+        }
 
         fun from(profile: Config): CommentSyntax =
             CommentSyntax(
