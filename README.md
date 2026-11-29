@@ -84,9 +84,10 @@ exclude = ["models/**"]
 reason = "the models read the constants by design"
 ```
 
-A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the
-existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in
-five repositories.
+The scanner reads every test file that Git lists, also a vendored copy of a package of another project, such as in
+`_vendor/`, so an entry of `[tests] exclude` leaves such a folder out with its reason. A justified case takes a comment
+`code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the existing errors once, so that only new
+ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in five repositories.
 
 The hooks and `check-commit` check the format of a commit message only in a repository that chooses one with a table
 `[commit]`. A table without keys checks Conventional Commits 1.0.0: a subject `type(scope): description` of at most 72

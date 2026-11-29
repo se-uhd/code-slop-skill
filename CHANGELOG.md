@@ -169,6 +169,8 @@ in the README. Every release is also a Git tag.
   of a diagram whose multiplicities at the source ends are wrong.
 - M7, M8, M10, M11, and M12 need judgment, because a test of the repository checks them, and M1, M5, and M7 give
   examples of no one repository.
+- A full scan that finds no test file says so and names the languages that the scanner reads, so a repository with
+  tests in another language, such as Java, no longer passes without a word.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table

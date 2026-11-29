@@ -29,6 +29,21 @@ class ScannerTest {
     private fun ScanResult.lines() = errors.map { it.rule to it.line }
 
     @Test
+    fun `a full scan that finds no test file says so and names the languages that it reads`() {
+        repository.write("application/src/test/java/demo/AppTest.java", "class AppTest {}\n")
+        repository.write("README.md", "x\n")
+        repository.commit()
+
+        val notes = Scanner(repository.root, Config.EMPTY).scan(null).notes
+        repository.write("src/test/kotlin/ATest.kt", "class ATest\n")
+        repository.commit()
+        val found = Scanner(repository.root, Config.EMPTY).scan(null).notes
+
+        assertThat(notes).singleElement().asString().contains("no test file", "Kotlin", "Go")
+        assertThat(found).isEmpty()
+    }
+
+    @Test
     fun `reports an error with its rule and line`() {
         assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n").lines()).containsExactly("I5" to 2)
     }
