@@ -182,11 +182,14 @@ mise exec -- gradle build -Pmodels -PcodeSlopReleases="file://<path of code-slop
 
 ## Effect on the students of Coffee Kitty
 
-Measured on 2026-11-27 on the branch `code-slop-models` of Coffee Kitty (`649af11`) against a local mirror of the
-release, with isolated directories for mise:
+Measured on 2026-11-29 on the branch `code-slop` of Coffee Kitty (`d811316`) from a fresh clone, with empty directories
+for mise and Gradle and the jars of the release served from a local mirror:
 
-- `mise install` installs one more tool, `http:code-slop-cli@2026-11`, a jar of 2.4 MB, and prints one more line.
-- `gradle build` without `-Pmodels` runs the same 192 tasks as on `main`, downloads nothing new, and prints the same
-  output apart from the order of parallel tasks and the notes of the Gradle daemon.
+- `mise install` installs three more tools and prints no warning: `http:code-slop-cli@2026-11`, a jar of 4.3 MB, and
+  actionlint and zizmor, which check the workflows of the repository.
+- `gradle build` without `-Pmodels` runs 150 tasks where `main` runs 179 (`gradle build --dry-run`). The subproject
+  `detekt-rules` and the tests of `build-logic` are gone, because code-slop provides them, and `scanTests` is new. The
+  tests drop from 366 to 345, the 21 tests of `detekt-rules`, and the coverage stays at 783 of 806 lines and 195 of
+  238 branches.
 - Claude Code offers the new skill `/domain-model` and the general version of `/statechart`, and asks for nothing.
 - The fork of a student builds as before when the step above runs only in `se-uhd/coffee-kitty`.
