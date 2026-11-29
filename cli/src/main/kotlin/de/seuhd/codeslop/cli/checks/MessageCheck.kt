@@ -10,6 +10,7 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
+import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
@@ -22,8 +23,9 @@ import kotlin.io.path.readText
  * Checks the messages that the code prints or logs against the deterministic writing rules, in a repository whose
  * `[writing] kinds` names `message`. A message is a string literal in a call that the comment profile of its language
  * names in `[messages] calls`, or that `[messages] calls` of `code-slop.toml` adds, such as the constructor of a
- * violation. The languages are those of `[messages] languages`, or of `[comments] languages`, and test files have no
- * messages. An exemption comment with the ID of a rule covers its line, or the next statement and its block.
+ * violation. The languages are those of `[messages] languages`, or of `[comments] languages`, and test files and the
+ * files that a generator marks have no messages. An exemption comment with the ID of a rule covers its line, or the
+ * next statement and its block.
  */
 class MessageCheck : Check {
     override val name = "check-messages"
@@ -77,12 +79,17 @@ class MessageCheck : Check {
             paths.sorted().flatMap { path ->
                 val language = Languages.of(path, languages)
                 val file = request.root.resolve(path)
-                if (language != null && message(path, language, writing) && file.isRegularFile()) {
-                    val source = SourceFile(path, language, file.readText())
+                val source =
+                    if (language != null && message(path, language, writing) && file.isRegularFile()) {
+                        SourceFile(path, language, file.readText())
+                    } else {
+                        null
+                    }
+                if (source == null || Scanner.generated(source.text)) {
+                    emptyList()
+                } else {
                     val allowances = Allowances(source, exemptionComment)
                     writing.violations(Sources.messages(source, calls), exempt = allowances::covers)
-                } else {
-                    emptyList()
                 }
             }
         return CheckResult(violations)

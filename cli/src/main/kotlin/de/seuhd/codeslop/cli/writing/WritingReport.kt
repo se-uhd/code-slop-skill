@@ -14,6 +14,7 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
+import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Path
@@ -24,8 +25,8 @@ import kotlin.io.path.readText
  * The findings of every writing rule in the text of a repository, for the review skills and for a measurement. The
  * text is the comments and the messages of every language, the Markdown files, and the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
- * It reads the files that the checks read ([WritingChecks.reads]). As in the checks, an exemption comment with the ID
- * of a rule exempts its lines of a comment or a Markdown file.
+ * It reads the files that the checks read ([WritingChecks.reads]), without a source file that a generator marks. As in
+ * the checks, an exemption comment with the ID of a rule exempts its lines of a comment or a Markdown file.
  */
 class WritingReport(
     private val root: Path,
@@ -144,7 +145,7 @@ class WritingReport(
                 }
             }
 
-            language == null -> {
+            language == null || Scanner.generated(text) -> {
                 emptyList()
             }
 

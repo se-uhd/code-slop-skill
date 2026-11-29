@@ -424,3 +424,4 @@ in the README. Every release is also a Git tag.
 - `[comments] external-prefix` sets the text before the link of a pointer to an external constraint.
 - CM3 applies only with `[comments] max-doc-lines` or `max-package-lines`, because no default limit fits the doc
   comments of third-party code, and `rules` with CM3 and without a limit is a failure.
+- `code-slop writing` and `check-messages` leave out a source file that a generator marks, as `check-comments` does.
