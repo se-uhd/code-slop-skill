@@ -42,6 +42,8 @@ class CommonDetectorsTest {
         return Follows.hash(context(listOf(file)), file, symbol)
     }
 
+    private fun source(path: String) = mapOf(path to "let empty = \"the cart is empty and closed\"\n")
+
     private fun context(files: List<String>) =
         ScanContext(root, Config.EMPTY, TestFiles(Config.EMPTY), emptyList(), files)
 
@@ -94,6 +96,73 @@ class CommonDetectorsTest {
             """.trimIndent()
 
         assertThat(lines(TextSpelledTwice(), text)).containsExactly(1, 2)
+    }
+
+    @Test
+    fun `reads the values of a testify assertion from its signature, also of its format form`() {
+        val files = mapOf("app/cart.go" to "package app\n\nvar closed = errors.New(\"the cart is empty and closed\")\n")
+        val text =
+            """
+            func TestCart(t *testing.T) {
+                assert.EqualError(t, Checkout(), "the cart is empty and closed")
+                require.EqualErrorf(t, Checkout(), "the cart is empty and closed", "run %d", 1)
+                assert.Truef(t, ok, "the cart is empty and closed")
+                assert.Errorf(t, Checkout(), "the cart is empty and closed")
+                assert.Fail(t, "the cart is empty and closed")
+                assert.Panics(t, func() { Close("the cart is empty and closed") })
+                assert.HTTPBodyContains(t, h, "GET", "/the cart is empty and closed", nil, "ok")
+                assert.HTTPBodyContains(t, h, "GET", "/", nil, "the cart is empty and closed")
+                assertCart(t, Checkout(), 3, "the cart is empty and closed")
+                assertCart(t, Checkout(), "the cart is empty and closed")
+            }
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(TextSpelledTwice(), "app/cart_test.go", text, files))
+            .containsExactly(2, 3, 9, 11)
+    }
+
+    @Test
+    fun `reads the values of a Kotlin assertion from its signature, without its message, its code, or its type`() {
+        val text =
+            """
+            assertTrue("The cart holds 3 items and no more.") { full() }
+            assertTrue { message(3).contains("items and no more") }
+            assertThrows<IllegalStateException>("The cart holds 3 items and no more.") { add(4) }
+            assertThrows<IllegalStateException> { parse("The cart holds 3 items and no more.") }
+            assertFailsWith(IllegalStateException::class, "The cart holds 3 items and no more.") { add(4) }
+            assertEquals(3, count()) { "The cart holds 3 items and no more." }
+            assert(full()) { "The cart holds 3 items and no more." }
+            assertIs<Cart>(cart, "The cart holds 3 items and no more.")
+            assertEquals("The cart holds 3 items and no more.", message(3))
+            assertRendered(cart, "a label", "The cart holds 3 items and no more.")
+            assertRendered(cart, "The cart holds 3 items and no more.") { "a label" }
+            assertRendered(cart) { "The cart holds 3 items and no more." }
+            """.trimIndent()
+
+        assertThat(lines(TextSpelledTwice(), text)).containsExactly(2, 9, 11, 12)
+    }
+
+    @Test
+    fun `reads the values of the assertions of XCTest, node, and unittest from their signatures`() {
+        val text = "the cart is empty and closed"
+        val swift =
+            "XCTAssert(cart.isEmpty, \"$text\")\nXCTAssertThrowsError(try cart.close(\"$text\")) { _ in }\n" +
+                "XCTAssertNoThrow(try cart.open(), \"$text\")\nXCTAssertEqual(cart.message, \"$text\")\n"
+        val node =
+            "assert.fail(\"$text\");\nassert.ok(cart.empty, \"$text\");\n" +
+                "assert.throws(() => close(\"$text\"), /closed/);\nassert.equal(cart.message, \"$text\");\n"
+        val python =
+            "self.assertIsNone(cart.error, \"$text\")\nself.assertRaises(ValueError, close, \"$text\")\n" +
+                "self.assertRaisesRegex(ValueError, \"$text\", close)\n" +
+                "self.assertEqual(cart.message, \"$text\", \"m\")\n"
+
+        assertThat(
+            Detection(root).lines(TextSpelledTwice(), "Tests/CartTests.swift", swift, source("Sources/Cart.swift"))
+        ).containsExactly(4)
+        assertThat(Detection(root).lines(TextSpelledTwice(), "test/cart.test.ts", node, source("src/cart.ts")))
+            .containsExactly(4)
+        assertThat(Detection(root).lines(TextSpelledTwice(), "test_cart.py", python, source("shop/cart.py")))
+            .containsExactly(3, 4)
     }
 
     @Test

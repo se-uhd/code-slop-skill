@@ -317,6 +317,11 @@ in the README. Every release is also a Git tag.
 - The lexers read the interpolations `"${...}"` and `"$name"` of Kotlin, `` `${...}` `` of TypeScript, `"\(...)"` of
   Swift, and `"$(...)"` and `` "`...`" `` of the shell. T3 takes a template for a value that is never null.
 - `check-messages`, the glossary, and the reasons of a skip read a template as written, with its interpolations.
+- I1 takes the values of an assertion from its signature, as testify, JUnit, kotlin.test, XCTest, `node:assert`, and
+  unittest document it, instead of from the end of its name, so it finds the text of `EqualError` and `EqualErrorf`.
+- I1 leaves out the message of `Truef`, `Errorf`, `Fail`, `XCTAssert`, `assert.fail`, or `assertTrue(message) { ... }`,
+  the code of `assertThrows`, `Panics`, or `XCTAssertThrowsError`, and the request of `HTTPBodyContains`.
+- I1 reads the first two arguments and the lambda of a helper of the tests, whatever its name ends with.
 - I5 of Go finds a receive from `time.NewTimer`, `time.NewTicker`, or `time.Tick`, a `select` with one `time.After`,
   `Sleep` after a dot import of `time`, and `time.Sleep` as a function value.
 - T3 of Go finds `if v := f(); v != v` and a negated `reflect.DeepEqual` of a value with itself, and T3c an error check
