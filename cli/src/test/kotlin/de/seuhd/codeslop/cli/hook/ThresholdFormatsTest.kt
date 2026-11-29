@@ -21,7 +21,7 @@ class ThresholdFormatsTest {
             "jest.config.js" to
                 "module.exports = {\n  coverageThreshold: { global: { lines: 90, branches: 80 } },\n}\n",
             "codecov.yml" to "coverage:\n  status:\n    project:\n      default:\n        target: 80%\n",
-            ".nycrc" to "{\n  \"check-coverage\": true,\n  \"lines\": 90\n}\n",
+            ".nycrc" to "{\n  \"check-coverage\": true,\n  \"lines\": 90,\n  \"version\": 3\n}\n",
             "stryker.config.json" to "{\n  \"thresholds\": { \"high\": 80, \"low\": 60, \"break\": 50 }\n}\n"
         )
 
@@ -34,7 +34,7 @@ class ThresholdFormatsTest {
                 "pom.xml" to "0.90" to "0.80",
                 "jest.config.js" to "branches: 80" to "branches: 70",
                 "codecov.yml" to "80%" to "70%",
-                ".nycrc" to "90" to "85",
+                ".nycrc" to "90,\n  \"version\": 3" to "85,\n  \"version\": 2",
                 "stryker.config.json" to "50" to "40"
             )
         after.forEach { (change, new) ->

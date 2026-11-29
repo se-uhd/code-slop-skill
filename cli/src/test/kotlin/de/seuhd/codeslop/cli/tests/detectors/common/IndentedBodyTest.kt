@@ -14,8 +14,10 @@ class IndentedBodyTest {
     @TempDir
     lateinit var root: Path
 
-    private fun hash(text: String): String? {
-        val file = "shop/totals.py"
+    private fun hash(
+        text: String,
+        file: String = "shop/totals.py"
+    ): String? {
         Files.createDirectories(root.resolve(file).parent)
         Files.writeString(root.resolve(file), text)
         val context = ScanContext(root, Config.EMPTY, TestFiles(Config.EMPTY), emptyList(), listOf(file))
@@ -47,5 +49,22 @@ class IndentedBodyTest {
         assertThat(hash(text.replace("return sum(items)", "return sum(items) + 1"))).isNotEqualTo(original)
         assertThat(hash(text.replace("The rate scales it.", "The rate scales the total."))).isNotEqualTo(original)
         assertThat(hash("def total(items)\n    return 1\n")).isNull()
+    }
+
+    @Test
+    fun `hashes an expression body over its indented lines in Kotlin and TypeScript`() {
+        val kotlin = "fun total(x: Int) =\n    x +\n        1\nfun other() = 2\n"
+        val script = "const total = (xs) =>\n  xs.length\nconst other = 1\n"
+        val go = "func (c *Cart) total() int {\n\treturn 1\n}\nfunc other() int { return 2 }\n"
+
+        assertThat(hash(kotlin, "src/main/kotlin/Totals.kt"))
+            .isEqualTo(hash(kotlin.replace("= 2", "= 3"), "src/main/kotlin/Totals.kt"))
+            .isNotEqualTo(hash(kotlin.replace("1\n", "2\n"), "src/main/kotlin/Totals.kt"))
+        assertThat(hash(script, "src/totals.ts"))
+            .isEqualTo(hash(script.replace("= 1", "= 2"), "src/totals.ts"))
+            .isNotEqualTo(hash(script.replace("xs.length", "xs.size"), "src/totals.ts"))
+        assertThat(hash(go, "totals.go"))
+            .isEqualTo(hash(go.replace("return 2", "return 3"), "totals.go"))
+            .isNotEqualTo(hash(go.replace("return 1", "return 4"), "totals.go"))
     }
 }

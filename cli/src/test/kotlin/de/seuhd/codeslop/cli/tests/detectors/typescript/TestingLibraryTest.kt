@@ -28,10 +28,11 @@ class TestingLibraryTest {
               render(greeting())
               expect(screen.queryByText('welcome to the old system')).not.toBeInTheDocument()
               expect(screen.getByText('welcome to the new system')).toBeInTheDocument()
+              expect(lookup('welcome to the new system')).not.toBeInTheDocument()
             })
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("I1", "src/greet.test.ts", text, production)).containsExactly(7)
+        assertThat(RepositoryScan(root).errors("I1", "src/greet.test.ts", text, production)).containsExactly(7, 8)
     }
 
     @Test

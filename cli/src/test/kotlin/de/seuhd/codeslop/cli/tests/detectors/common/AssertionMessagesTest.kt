@@ -40,8 +40,8 @@ class AssertionMessagesTest {
         val text =
             """
             @test "names the order" {
-                run order
-                assert_eq "${'$'}output" "the order is empty" "the message of the order is wrong"
+                run printf "the message of the order is wrong"
+                run order; assert_eq "${'$'}output" "the order is empty" "the message of the order is wrong"
                 assert_output --partial "the message of the order is wrong"
                 refute_output "the order is empty"
             }
