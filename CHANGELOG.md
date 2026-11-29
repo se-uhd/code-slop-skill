@@ -380,3 +380,5 @@ in the README. Every release is also a Git tag.
   only the first test that killed a mutant.
 - `[writing] kinds = ["comment"]` alone applies the writing rules to the comments of every language, and only
   `[comments] languages` turns on the comment rules CM1 to CM3 and CM13.
+- A license notice is no comment for CM1 to CM3 and no prose for the writing rules, so the checks never tell an agent
+  to delete a copyright line, an SPDX line, or the text of a license.

@@ -6,7 +6,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. A line
- * that holds only a valid exemption comment, as [exemptionComment] parses it, is no comment text.
+ * that holds only a valid exemption comment, as [exemptionComment] parses it, is no comment text. A group can be the
+ * license notice of the file.
  */
 class CommentExtractor(
     private val syntax: CommentSyntax,
@@ -36,7 +37,11 @@ class CommentExtractor(
                     indents = texts.map { it.second }
                 )
             }
-        return merge(single).map { lead(it, file, bodies) }
+        val groups = merge(single).map { lead(it, file, bodies) }
+        val first = groups.indexOfFirst { group -> group.text.any { it.isNotBlank() } }
+        return groups.mapIndexed { index, group ->
+            group.copy(license = LicenseNotice.holds(group.text, index == first))
+        }
     }
 
     private fun exempt(line: String): Boolean =

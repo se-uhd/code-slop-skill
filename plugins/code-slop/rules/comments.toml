@@ -27,7 +27,9 @@ the reason that the code cannot change it.\
 """
 exemption = """
 A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists \
-the directive prefixes of its language.\
+the directive prefixes of its language. A license notice is not a comment for CM1 to CM3 either: the first comment \
+of a file with a copyright line, and a comment with an SPDX line or the text of a license. Its authors wrote it, and \
+the license requires that it stays.\
 """
 references = [
   "coffee-kitty, doc/adr/013-limits-for-text.md and doc/adr/023-static-analysis-in-the-build.md",
@@ -49,7 +51,7 @@ Three lines hold a link and a reason. More lines turn the pointer back into an e
 the code.\
 """
 fix = "Move the explanation into the decision record or the document, and keep the pointer and its reason."
-exemption = "None."
+exemption = "A license notice, as CM1 describes it."
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]
@@ -71,7 +73,10 @@ fix = """
 Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that \
 wraps, or shorten its text.\
 """
-exemption = "A repository raises the limit for a kind of declaration in its configuration, with the measurement."
+exemption = """
+A repository raises the limit for a kind of declaration in its configuration, with the measurement. A license notice \
+that documents a package, as CM1 describes it, has no limit.\
+"""
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]

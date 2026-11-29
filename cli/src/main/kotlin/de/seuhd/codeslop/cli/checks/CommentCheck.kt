@@ -33,8 +33,8 @@ import kotlin.io.path.readText
  * Checks the comments of the code files that Git tracks or would track, or of the files of the request. The comment
  * rules of `[comments] rules`, CM1 to CM3 and CM13 by default, apply in the languages of `[comments] languages`, with
  * the conventions of `profiles/<language>/comments`. The writing rules apply in every language when `[writing] kinds`
- * names `comment`. `[comments] exclude` leaves a file out of both, and an exemption comment exempts the lines that
- * `CommentExemptions` names from the rules that it names, except CM1 to CM3, which have exemptions of their own.
+ * names `comment`. `[comments] exclude` leaves a file out of both, and neither reads a license notice. An exemption
+ * comment exempts the lines of `CommentExemptions` from the rules that it names, except CM1 to CM3.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -110,7 +110,7 @@ class CommentCheck : Check {
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
             val own =
                 if (commented) {
-                    groups.flatMap { group ->
+                    groups.filterNot { it.license }.flatMap { group ->
                         listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
                             if (words.isEmpty) emptyList() else vocabulary(file, group, words, allowances)
                     }

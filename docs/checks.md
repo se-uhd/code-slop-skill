@@ -105,7 +105,9 @@ comments. Each table turns on only its own rules. CM1 to CM3 require that a comm
 decision record, a document, or an external constraint, and that doc comments are short. A repository without this
 convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the writing rules, to the
 comments of every language that code-slop reads. The comment rules apply only to the languages of `languages`. Without
-both tables, `check-comments` checks nothing and says so.
+both tables, `check-comments` checks nothing and says so. A license notice is no comment for the comment rules and no
+prose for the writing rules: the first comment of a file with a copyright line, and a comment with an SPDX line or the
+text of a common license, such as "Permission is hereby granted" of the MIT license.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A shebang
