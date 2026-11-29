@@ -84,6 +84,19 @@ typeResolved.configureEach {
 }
 tasks.named("check") { dependsOn(typeResolved) }
 
+// ADR-002 detekt reads its friend paths, but no task dependency orders it after the tasks that write them. A jar
+// among them is read while it is written, as the jar of shadowJar was. gradle.properties keeps the jars out.
+tasks.withType<Detekt>().configureEach {
+    val friends = friendPaths
+    doFirst {
+        val jars = friends.filter { it.extension == "jar" }.files
+        check(jars.isEmpty()) {
+            "detekt reads these jars as friend paths before the tasks that write them end: $jars. Set " +
+                "kotlin.build.archivesTaskOutputAsFriendModule=false in gradle.properties."
+        }
+    }
+}
+
 jacoco {
     toolVersion = libs.findVersion("jacoco").get().requiredVersion
 }
