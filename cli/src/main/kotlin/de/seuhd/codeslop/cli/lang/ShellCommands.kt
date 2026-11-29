@@ -1,8 +1,9 @@
 package de.seuhd.codeslop.cli.lang
 
 /**
- * The simple commands of the lines of a shell file, with the quoted words kept and the comments and the bodies of
- * heredocs removed. A line splits at `;`, `&&`, `||`, `|`, and `&` outside quotes, `[[ ]]`, `(( ))`, and `$( )`.
+ * The simple commands of the lines of a shell file, with the quoted words kept and the comments and the text of the
+ * heredoc bodies removed. The command substitutions of a body stay, as words of its line. A line splits at `;`, `&&`,
+ * `||`, `|`, and `&` outside quotes, `[[ ]]`, `(( ))`, and `$( )`.
  */
 class ShellCommands(
     file: SourceFile
@@ -26,16 +27,15 @@ class ShellCommands(
         val arguments: List<String> get() = command.drop(1)
     }
 
-    /** The text of each line without comments and heredoc bodies. */
+    /** The text of each line without comments and the text of heredoc bodies. */
     val lines: List<String>
 
     private val starts: IntArray
 
     init {
         val text = StringBuilder(file.text)
-        val parts = file.parts.map { it.content }.toSet()
-        val bodies = file.strings.filter { it !in parts && (it.start == 0 || file.text[it.start - 1] !in "'\"") }
-        val spans = file.comments + bodies
+        val parts = file.parts.groupBy { it.template }
+        val spans = file.comments + file.unquoted.flatMap { body -> parts[body]?.map { it.token } ?: listOf(body) }
         for (span in spans) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
         starts = IntArray(lines.size)

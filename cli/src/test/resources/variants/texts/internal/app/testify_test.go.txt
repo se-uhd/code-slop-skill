@@ -32,3 +32,18 @@ func (s *CartSuite) TestCheckout() {
 func TestCartSuite(t *testing.T) {
 	suite.Run(t, new(CartSuite))
 }
+
+func TestCheckoutError(t *testing.T) {
+	assert.EqualError(t, Checkout(), "the cart is empty") // variant M7k I1: EqualError compares a text
+	require.EqualErrorf(t, Checkout(), "the cart is empty", "run %d", 1) // variant M7l I1: the format form
+	a := assert.New(t)
+	a.EqualError(Checkout(), "the cart is empty") // variant M7m I1: EqualError of an object of assert.New
+	assert.Truef(t, Checkout() != nil, "the cart is empty")
+	assert.Errorf(t, Checkout(), "the cart is empty")
+	assert.Fail(t, "the cart is empty")
+}
+
+func (s *CartSuite) TestCheckoutError() {
+	s.EqualError(Checkout(), "the cart is empty") // variant M7n I1: EqualError of a suite
+	s.Require().EqualError(Checkout(), "the cart is empty") // variant M7o I1: EqualError of the Require of a suite
+}

@@ -18,6 +18,9 @@ class SourceFile(
 
     /** The literal parts of the templates with interpolations, whose contents are among [strings]. */
     val parts: List<TemplatePart> = lexed.parts
+
+    /** The string literals that no quote opens, such as the bodies of heredocs, each a string token of its text. */
+    val unquoted: List<Span> = lexed.unquoted
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 

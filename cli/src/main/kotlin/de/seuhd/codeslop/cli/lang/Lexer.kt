@@ -9,11 +9,16 @@ package de.seuhd.codeslop.cli.lang
  * no valid element, such as the generic `<T,>(x) =>` or text with `>` or `}`, stays a symbol.
  */
 object Lexer {
+    /**
+     * The output of the lexer. [unquoted] holds the string literals that no quote opens, such as the bodies of the
+     * heredocs of a shell script, each a string token of its whole text.
+     */
     class Result(
         val code: String,
         val comments: List<Span>,
         val strings: List<Span>,
-        val parts: List<TemplatePart> = emptyList()
+        val parts: List<TemplatePart> = emptyList(),
+        val unquoted: List<Span> = emptyList()
     )
 
     fun lex(
@@ -55,6 +60,9 @@ private abstract class BaseLexer(
     private val strings = mutableListOf<Span>()
     private val parts = mutableListOf<TemplatePart>()
     var pos = 0
+
+    /** The end of the text that the lexer reads, such as the end of the heredoc body whose substitutions it reads. */
+    var limit = text.length
 
     /** Blanks the text from [start] to [end], such as the text of a JSX element, which is no string literal. */
     fun hide(
@@ -141,14 +149,19 @@ private abstract class BaseLexer(
 
     fun lineEnd(from: Int): Int = text.indexOf('\n', from).let { if (it < 0) text.length else it }
 
-    open fun quoted(form: StringForm) {
-        val contentStart = pos + form.open.length
-        val end = closingQuote(text, contentStart, form)
+    /** Reads the literal of [form] whose opening, with its prefix, is [opening] characters long. */
+    open fun quoted(
+        form: StringForm,
+        opening: Int = form.open.length
+    ) {
+        val contentStart = pos + opening
+        val end = closingQuote(text, contentStart, form, limit)
         string(contentStart, end, form.literal)
-        pos = minOf(end + form.close.length, text.length)
+        pos = minOf(end + form.close.length, limit)
     }
 
-    fun result(): Lexer.Result = Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts)
+    fun result(unquoted: List<Span> = emptyList()): Lexer.Result =
+        Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts, unquoted)
 }
 
 private class CLexer(
@@ -157,6 +170,7 @@ private class CLexer(
     jsx: Boolean
 ) : BaseLexer(text) {
     private val elements = if (jsx) JsxElements(this) else null
+    private val templates = Templates(this)
 
     fun run(): Lexer.Result {
         code(null)
@@ -175,8 +189,8 @@ private class CLexer(
         }
     }
 
-    private fun token() {
-        val form = syntax.strings.firstOrNull { text.startsWith(it.open, pos) }
+    fun token() {
+        val form = syntax.strings.firstNotNullOfOrNull { form -> opening(text, pos, form)?.let { form to it } }
         val block = syntax.blockComment
         val level = if (syntax.longBrackets) longBracket(text, pos) else null
         val hashes = if (syntax.rawHashes) rawHashes(text, pos) else null
@@ -186,7 +200,7 @@ private class CLexer(
             expressionLiteral() -> Unit
             level != null -> longString(level)
             hashes != null -> rawString(hashes)
-            form != null -> quoted(form)
+            form != null -> quoted(form.first, form.second)
             else -> pos++
         }
     }
@@ -203,7 +217,7 @@ private class CLexer(
         pos = contentStart
         while (pos < text.length && !ends()) {
             when {
-                text.startsWith("$escape(", pos) -> interpolations += interpolate("$escape(" to ")")
+                text.startsWith("$escape(", pos) -> interpolations += templates.interpolate("$escape(" to ")")
                 text.startsWith(escape, pos) -> pos += escape.length + 1
                 else -> pos++
             }
@@ -235,36 +249,19 @@ private class CLexer(
         pos = minOf(close + level + 2, text.length)
     }
 
-    override fun quoted(form: StringForm) {
-        val interpolation = form.interpolation ?: return super.quoted(form)
-        val open = pos
-        val contentStart = pos + form.open.length
-        val interpolations = mutableListOf<Interpolation>()
+    override fun quoted(
+        form: StringForm,
+        opening: Int
+    ) {
+        val interpolation = form.interpolation ?: return super.quoted(form, opening)
+        val contentStart = pos + opening
+        val open = contentStart - form.open.length
         pos = contentStart
-        while (pos < text.length && !text.startsWith(form.close, pos)) {
-            val name = name(text, pos, form.names)
-            when {
-                text.startsWith(interpolation.first, pos) -> interpolations += interpolate(interpolation)
-                name != null -> interpolations += name.also { pos = it.end }
-                !form.multiLine && text[pos] == '\n' -> break
-                form.escapes && text[pos] == '\\' -> pos += 2
-                else -> pos++
-            }
-        }
+        val interpolations = templates.read(form, interpolation)
         val end = minOf(lastOfRun(text, pos, form), text.length)
         val tokenEnd = minOf(end + if (text.startsWith(form.close, end)) form.close.length else 0, text.length)
         literal(open, contentStart, end, tokenEnd, interpolations, form.literal)
         pos = tokenEnd
-    }
-
-    private fun interpolate(interpolation: Pair<String, String>): Interpolation {
-        val start = pos
-        pos += interpolation.first.length
-        val codeStart = pos
-        code(interpolation.second.single())
-        val codeEnd = minOf(pos, text.length)
-        pos = minOf(pos + 1, text.length)
-        return Interpolation(start, codeStart, codeEnd, pos)
     }
 
     private fun expressionLiteral(): Boolean {
@@ -313,6 +310,152 @@ private class CLexer(
     private companion object {
         private val OPENING = mapOf('}' to '{', ')' to '(', ']' to '[')
         const val POSTFIX = "!+-"
+    }
+}
+
+private class Templates(
+    private val lexer: CLexer
+) {
+    private val text = lexer.text
+    private val fields = FormatFields(lexer)
+
+    fun read(
+        form: StringForm,
+        interpolation: Pair<String, String>
+    ): List<Interpolation> {
+        val interpolations = mutableListOf<Interpolation>()
+        while (lexer.pos < text.length && !text.startsWith(form.close, lexer.pos)) {
+            val name = name(text, lexer.pos, form.names)
+            when {
+                form.fields && fields.read(form, interpolation, interpolations) -> Unit
+                text.startsWith(interpolation.first, lexer.pos) -> interpolations += interpolate(interpolation)
+                name != null -> interpolations += name.also { lexer.pos = it.end }
+                !form.multiLine && text[lexer.pos] == '\n' -> break
+                form.escapes && text[lexer.pos] == '\\' -> lexer.pos += 2
+                else -> lexer.pos++
+            }
+        }
+        return interpolations
+    }
+
+    fun interpolate(interpolation: Pair<String, String>): Interpolation {
+        val start = lexer.pos
+        lexer.pos += interpolation.first.length
+        val codeStart = lexer.pos
+        lexer.code(interpolation.second.single())
+        val codeEnd = minOf(lexer.pos, text.length)
+        lexer.pos = minOf(lexer.pos + 1, text.length)
+        return Interpolation(start, codeStart, codeEnd, lexer.pos)
+    }
+}
+
+private class FormatFields(
+    private val lexer: CLexer
+) {
+    private val text = lexer.text
+
+    /** Reads a doubled bracket, a field, or an escape at the position as a format string does, or gives false. */
+    fun read(
+        form: StringForm,
+        interpolation: Pair<String, String>,
+        interpolations: MutableList<Interpolation>
+    ): Boolean {
+        val escape = form.escapes && text[lexer.pos] == '\\'
+        when {
+            doubled(interpolation) -> lexer.pos += 2
+            text.startsWith(interpolation.first, lexer.pos) -> interpolations += field(form, interpolation)
+            escape -> lexer.pos += escape(form, interpolation)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun ends(
+        form: StringForm,
+        close: String
+    ): Boolean {
+        val pos = lexer.pos
+        val line = !form.multiLine && text.getOrNull(pos) == '\n'
+        return pos >= text.length || line || text.startsWith(close, pos) || text.startsWith(form.close, pos)
+    }
+
+    private fun doubled(interpolation: Pair<String, String>): Boolean =
+        text.startsWith(interpolation.first.repeat(2), lexer.pos) ||
+            text.startsWith(interpolation.second.repeat(2), lexer.pos)
+
+    private fun escape(
+        form: StringForm,
+        interpolation: Pair<String, String>
+    ): Int {
+        val named = if (form.namedEscapes) NAMED_ESCAPE.matchAt(text, lexer.pos) else null
+        val next = lexer.pos + 1
+        val bracket = text.startsWith(interpolation.first, next) || text.startsWith(interpolation.second, next)
+        return when {
+            named != null -> named.value.length
+            bracket -> 1
+            else -> 2
+        }
+    }
+
+    private fun field(
+        form: StringForm,
+        interpolation: Pair<String, String>
+    ): List<Interpolation> {
+        val start = lexer.pos
+        val codes = mutableListOf<Span>()
+        replacement(form, interpolation, codes)
+        return codes.mapIndexed { index, code ->
+            val open = if (index == 0) start else code.start
+            Interpolation(open, code.start, code.end, codes.getOrNull(index + 1)?.start ?: lexer.pos)
+        }
+    }
+
+    private fun replacement(
+        form: StringForm,
+        interpolation: Pair<String, String>,
+        codes: MutableList<Span>
+    ) {
+        val (open, close) = interpolation
+        lexer.pos += open.length
+        val codeStart = lexer.pos
+        code(close)
+        codes += Span(codeStart, lexer.pos)
+        while (!ends(form, close)) {
+            if (text.startsWith(open, lexer.pos)) replacement(form, interpolation, codes) else lexer.pos++
+        }
+        if (text.startsWith(close, lexer.pos)) lexer.pos += close.length
+    }
+
+    private fun code(close: String) {
+        var depth = 0
+        while (lexer.pos < text.length && !(depth == 0 && codeEnds(close))) {
+            when (text[lexer.pos]) {
+                in OPENING -> depth++
+                in CLOSING -> depth = maxOf(depth - 1, 0)
+            }
+            lexer.token()
+        }
+    }
+
+    private fun codeEnds(close: String): Boolean =
+        when (text[lexer.pos]) {
+            ':' -> true
+            '!' -> text.getOrNull(lexer.pos + 1) != '='
+            '=' -> debug(close)
+            else -> text.startsWith(close, lexer.pos)
+        }
+
+    private fun debug(close: String): Boolean {
+        var next = lexer.pos + 1
+        while (next < text.length && text[next].isWhitespace()) next++
+        return text.startsWith(close, next) || text.getOrNull(next) in FIELD_PARTS
+    }
+
+    private companion object {
+        const val OPENING = "([{"
+        const val CLOSING = ")]}"
+        private val FIELD_PARTS = setOf('!', ':')
+        private val NAMED_ESCAPE = Regex("""\\N\{[\w -]+}""")
     }
 }
 
@@ -431,14 +574,29 @@ private class JsxElements(
 private fun closingQuote(
     text: String,
     from: Int,
-    form: StringForm
+    form: StringForm,
+    limit: Int
 ): Int {
     var i = from
-    while (i < text.length && !text.startsWith(form.close, i)) {
+    while (i < limit && !text.startsWith(form.close, i)) {
         if (!form.multiLine && text[i] == '\n') return i
         i += if (form.escapes && text[i] == '\\') 2 else 1
     }
-    return minOf(lastOfRun(text, i, form), text.length)
+    return minOf(lastOfRun(text, i, form), limit)
+}
+
+private fun opening(
+    text: String,
+    at: Int,
+    form: StringForm
+): Int? {
+    if (form.prefixes.isEmpty()) return form.open.length.takeIf { text.startsWith(form.open, at) }
+    val prefix =
+        form.prefixes.firstOrNull {
+            text.regionMatches(at, it, 0, it.length, ignoreCase = true) && text.startsWith(form.open, at + it.length)
+        }
+    val word = text.getOrNull(at - 1)?.let { it.isLetterOrDigit() || it == '_' } == true
+    return prefix?.takeIf { !word }?.let { it.length + form.open.length }
 }
 
 private fun name(
@@ -534,28 +692,81 @@ private const val REGEX_AFTER = "(,=:[!&|?{};+-*%<>~^"
 private val REGEX_KEYWORDS =
     setOf("return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await")
 
+private class Heredoc(
+    private val delimiter: String,
+    private val tabs: Boolean,
+    val expands: Boolean
+) {
+    fun closes(line: String): Boolean = (if (tabs) line.trimStart('\t') else line) == delimiter
+}
+
+private class Heredocs(
+    private val lexer: ShellLexer
+) {
+    private val text = lexer.text
+    private val pending = ArrayDeque<Heredoc>()
+    val bodies = mutableListOf<Span>()
+
+    fun open(match: MatchResult) {
+        val delimiter = match.groups["delimiter"]?.value.orEmpty()
+        pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", match.groups["quoting"]?.value == ""))
+    }
+
+    fun read() {
+        lexer.pos++
+        while (pending.isNotEmpty()) {
+            val heredoc = pending.removeFirst()
+            val start = lexer.pos
+            while (lexer.pos < lexer.limit && !heredoc.closes(text.substring(lexer.pos, lexer.lineEnd(lexer.pos)))) {
+                lexer.pos = lexer.lineEnd(lexer.pos) + 1
+            }
+            val end = minOf(lexer.pos, lexer.limit)
+            if (heredoc.expands) body(start, end) else lexer.string(start, end)
+            bodies += Span(start, end)
+            lexer.pos = minOf(lexer.lineEnd(end) + 1, lexer.limit)
+        }
+    }
+
+    private fun body(
+        start: Int,
+        end: Int
+    ) {
+        val later = pending.toList()
+        val outer = lexer.limit
+        pending.clear()
+        lexer.limit = end
+        lexer.pos = start
+        val interpolations = lexer.substitutions { false }
+        pending.clear()
+        pending.addAll(later)
+        lexer.limit = outer
+        lexer.literal(start, start, end, end, interpolations)
+    }
+}
+
 private class ShellLexer(
     text: String
 ) : BaseLexer(text) {
-    private val heredoc = Regex("""<<-?\s*\\?(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1""")
+    private val heredoc =
+        Regex("""<<(?<tabs>-?)[ \t]*(?<quoting>\\?(?<quote>['"]?))(?<delimiter>[A-Za-z_]\w*)\k<quote>""")
     private val single = StringForm("'", escapes = false, multiLine = true)
     private val ansiC = StringForm("'", multiLine = true)
-    private val pending = ArrayDeque<String>()
+    private val heredocs = Heredocs(this)
 
     fun run(): Lexer.Result {
         code(null)
-        return result()
+        return result(heredocs.bodies)
     }
 
     private fun code(stop: Char?) {
         var depth = 0
-        while (pos < text.length && !(text[pos] == stop && depth == 0)) depth += token(stop)
+        while (pos < limit && !(text[pos] == stop && depth == 0)) depth += token(stop)
     }
 
     private fun token(stop: Char?): Int {
         val c = text[pos]
         when {
-            c == '\n' && pending.isNotEmpty() -> heredocBodies()
+            c == '\n' -> heredocs.read()
             c == '#' && commentStarts(text, pos) -> lineComment()
             c == '$' || c == '\'' || c == '"' -> quote(c)
             c == '\\' -> pos += 2
@@ -609,9 +820,17 @@ private class ShellLexer(
     private fun doubleQuoted() {
         val open = pos
         val contentStart = pos + 1
-        val interpolations = mutableListOf<Interpolation>()
         pos = contentStart
-        while (pos < text.length && text[pos] != '"') {
+        val interpolations = substitutions { text[pos] == '"' }
+        val end = minOf(pos, limit)
+        val tokenEnd = minOf(end + 1, limit)
+        literal(open, contentStart, end, tokenEnd, interpolations)
+        pos = tokenEnd
+    }
+
+    fun substitutions(ends: () -> Boolean): List<Interpolation> {
+        val interpolations = mutableListOf<Interpolation>()
+        while (pos < limit && !ends()) {
             when {
                 text.startsWith("$(", pos) -> interpolations += substitution(2, ')')
                 text[pos] == '`' -> interpolations += substitution(1, '`')
@@ -619,10 +838,7 @@ private class ShellLexer(
                 else -> pos++
             }
         }
-        val end = minOf(pos, text.length)
-        val tokenEnd = minOf(end + 1, text.length)
-        literal(open, contentStart, end, tokenEnd, interpolations)
-        pos = tokenEnd
+        return interpolations
     }
 
     private fun substitution(
@@ -632,13 +848,13 @@ private class ShellLexer(
         val start = pos
         pos += marker
         code(stop)
-        pos = minOf(pos + 1, text.length)
+        pos = minOf(pos + 1, limit)
         return Interpolation(start, start, pos, pos)
     }
 
     private fun arithmetic() {
         var depth = 0
-        while (pos < text.length) {
+        while (pos < limit) {
             when (text[pos]) {
                 '(' -> depth++
                 ')' -> depth--
@@ -652,19 +868,8 @@ private class ShellLexer(
         val match = heredoc.matchAt(text, pos)
         when {
             text.startsWith("<<<", pos) -> pos += HERE_STRING.length
-            match != null -> pending.addLast(match.groupValues[2]).also { pos = match.range.last + 1 }
+            match != null -> heredocs.open(match).also { pos = match.range.last + 1 }
             else -> pos++
-        }
-    }
-
-    private fun heredocBodies() {
-        pos++
-        while (pending.isNotEmpty()) {
-            val delimiter = pending.removeFirst()
-            val start = pos
-            while (pos < text.length && text.substring(pos, lineEnd(pos)).trim() != delimiter) pos = lineEnd(pos) + 1
-            string(start, minOf(pos, text.length))
-            pos = minOf(lineEnd(pos), text.length)
         }
     }
 

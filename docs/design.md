@@ -296,8 +296,13 @@ disk without the generated ones and says so, and a root that does not exist is a
 and a byte that is no UTF-8 becomes the replacement character. The lexer of its language blanks the comments and the
 text of the string literals, so that the detectors match only code. The code of an interpolation of a template stays
 code, such as `Thread.sleep(100)` in `"${Thread.sleep(100)}"` or `"$name"` of Kotlin, `` `${...}` `` of TypeScript,
-`"\(...)"` of Swift, and `"$(...)"` and `` "`...`" `` of the shell, and each literal part of the template is a string
-literal. An expansion of a variable in a string of the shell, such as `"${x:-y}"`, stays text. The scan skips a test
+`"\(...)"` of Swift, the replacement fields `{...}` of an f-string or a t-string of Python, and `$(...)` and
+`` `...` `` in double quotes and in the body of a heredoc whose delimiter has no quote, such as `<<EOF`, and each
+literal part of the template is a string literal. An expansion of a variable in a string of the shell, such as
+`"${x:-y}"`, stays text. In a field of Python, the code ends at a conversion such as `!r`, at the `=` of the debug form,
+or at the `:` of a format spec, which is text except for its fields, and `{{` and `}}` are text. A prefix of a Python
+string, such as `rf`, opens it only where a word starts. The body of a heredoc ends at the line that is its delimiter,
+after the tabs at its start for `<<-`, and it is a string token also without substitutions. The scan skips a test
 file that is a symbolic link with a note, and a full scan skips a test file that Git lists but the working tree no
 longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
@@ -336,7 +341,11 @@ gives one finding per line where the detectors of two profiles of a file find it
   to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
 - I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, the
   assertion functions, the assertions of testify that T3 reads, also through `assert.New(t)`, `require.New(t)`, or a
-  suite, and a string next to `==`, with the strings of the production code at word boundaries. Each literal part of a
+  suite, and a string next to `==`, with the strings of the production code at word boundaries. The signature of an
+  assertion function, as testify, JUnit, kotlin.test, XCTest, `node:assert`, or unittest documents it, decides which of
+  its arguments are values: not its message, such as that of `Truef`, the code that it runs, such as the block of
+  `assertThrows`, or the request of `HTTPBodyContains`. A function that no framework declares, such as a helper of the
+  tests, compares its first two arguments and its trailing lambda. Each literal part of a
   template is a string of its own, in the tests as in the production code. The name of a test, the message of an
   assertion, and a check that a text is absent do not count as compared text. The fixtures and helpers in a directory
   such as `test`, `e2e`, or `testdata` do not count as production code.

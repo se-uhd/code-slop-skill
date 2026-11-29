@@ -317,6 +317,21 @@ in the README. Every release is also a Git tag.
 - The lexers read the interpolations `"${...}"` and `"$name"` of Kotlin, `` `${...}` `` of TypeScript, `"\(...)"` of
   Swift, and `"$(...)"` and `` "`...`" `` of the shell. T3 takes a template for a value that is never null.
 - `check-messages`, the glossary, and the reasons of a skip read a template as written, with its interpolations.
+- I1 takes the values of an assertion from its signature, as testify, JUnit, kotlin.test, XCTest, `node:assert`, and
+  unittest document it, instead of from the end of its name, so it finds the text of `EqualError` and `EqualErrorf`.
+- I1 leaves out the message of `Truef`, `Errorf`, `Fail`, `XCTAssert`, `assert.fail`, or `assertTrue(message) { ... }`,
+  the code of `assertThrows`, `Panics`, or `XCTAssertThrowsError`, and the request of `HTTPBodyContains`.
+- I1 reads the first two arguments and the lambda of a helper of the tests, whatever its name ends with.
+- The Python lexer reads the replacement fields of an f-string or a t-string as code, and each literal part is a string
+  literal. A prefix such as `rf` opens a string only where a word starts.
+- The code of a field of Python ends at a conversion such as `!r`, at the `=` of the debug form, or at the `:` of a
+  format spec with fields of its own, and holds the quotes and f-strings of Python 3.12. `{{` and `}}` are text.
+- The shell lexer reads `$(...)` and `` `...` `` in the body of a heredoc with an unquoted delimiter as code, and the
+  lines of the shell commands keep them as words without the text of the body, so I5 finds a sleep there.
+- The body of `<<` ends only at a line that is its delimiter, and that of `<<-` also after tabs. A second body of a
+  line no longer starts with the line break of the first delimiter line.
+- The body of a heredoc is a string token, and `check-messages` reads the strings of a command in a substitution only
+  up to the end of the substitution.
 - I5 of Go finds a receive from `time.NewTimer`, `time.NewTicker`, or `time.Tick`, a `select` with one `time.After`,
   `Sleep` after a dot import of `time`, and `time.Sleep` as a function value.
 - T3 of Go finds `if v := f(); v != v` and a negated `reflect.DeepEqual` of a value with itself, and T3c an error check

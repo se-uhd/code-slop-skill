@@ -18,7 +18,6 @@ internal object AssertedTexts {
     private val MESSAGES = setOf("as", "describedAs", "withFailMessage", "overridingErrorMessage")
     private val ABSENT =
         Regex("""^(?:not|doesNot|isNot|hasNo|Not|No|assertNot|assertFalse|XCTAssertNot|XCTAssertFalse|refute)\w*$""")
-    private val SINGLE = Regex("""(?:True|False|Null|Nil|Empty|ok|Error|Zero|assert)$""")
     private val CONTAINS = setOf("strings.Contains", "strings.HasPrefix", "strings.HasSuffix", "bytes.Contains")
     private val EXPECTATIONS = setOf("andExpect", "andExpectAll")
     private val EQUALITY = setOf("slices.Equal", "reflect.DeepEqual", "cmp.Equal", "cmp.Diff", "maps.Equal")
@@ -166,9 +165,9 @@ internal object AssertedTexts {
         val tokens = file.tokens
         val arguments = asserted ?: call.arguments.drop(if (file.language.id == GO) 1 else 0)
         val values = arguments.filter { !(tokens.isWord(it.first, "message") && tokens.isSymbol(it.first + 1, "=")) }
-        val count = if (SINGLE.containsMatchIn(call.simpleName)) 1 else 2
         val lambda = call.link.lambda?.let { tokens.inside(it) }
-        return values.take(count) + listOfNotNull(lambda)
+        val signature = AssertionSignatures.of(file.language.id, call.simpleName, testify = asserted != null)
+        return signature.values(values, lambda)
     }
 
     private fun shell(file: SourceFile): List<IntRange> {

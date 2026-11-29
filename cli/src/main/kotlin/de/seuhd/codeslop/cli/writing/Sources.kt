@@ -125,8 +125,8 @@ object Sources {
 
     /**
      * The messages of a source file: the string literals in the arguments and the trailing lambda of a call whose name
-     * matches `calls` of `[messages]` of the comment profile of its language, or [extra]. The string literals after a
-     * command of `commands`, such as `echo` in a shell script, are messages too.
+     * matches `calls` of `[messages]` of the comment profile of its language, or [extra]. The strings after a command
+     * of `commands`, such as `echo`, are messages up to its end, which in a substitution is the bracket that closes it.
      */
     fun messages(
         file: SourceFile,
@@ -174,8 +174,10 @@ object Sources {
                 token.kind == Token.Kind.WORD && token.text in commands && startsCommand(tokens, index)
             }.flatMap { index ->
                 (index + 1 until tokens.size)
-                    .takeWhile { tokens.line(it) == tokens.line(index) && tokens[it].text !in SEPARATORS }
-                    .filter { tokens[it].kind == Token.Kind.STRING }
+                    .takeWhile {
+                        tokens.line(it) == tokens.line(index) && tokens[it].text !in SEPARATORS &&
+                            tokens.partner(it) !in 0 until index
+                    }.filter { tokens[it].kind == Token.Kind.STRING }
             }
 
     private fun startsCommand(

@@ -130,6 +130,27 @@ class WritingEdgesTest {
     }
 
     @Test
+    fun `an f-string is one message as written, with the code of its fields`() {
+        val text = "Read {len(xs)} of {', '.join(xs)} files."
+        val file = SourceFile("a.py", Languages.byId("python")!!, "print(f\"$text\")\n")
+
+        assertThat(Sources.messages(file).map { it.lines.single() }).containsExactly(text)
+    }
+
+    @Test
+    fun `the strings of a command in a substitution end at the bracket that closes the substitution`() {
+        fun messages(text: String) =
+            Sources.messages(SourceFile("a.sh", Languages.byId("shell")!!, text)).map { it.lines.joinToString("\n") }
+
+        assertThat(messages("cat <<EOF\nVersion \$(echo \"\$v\") is the one we need\nEOF\n")).isEmpty()
+        assertThat(messages("x=\"\$(echo a) is the rest of the line\"\n")).isEmpty()
+        assertThat(messages("(echo \"Read the docs now\") > \"the output file\"\n"))
+            .containsExactly("Read the docs now")
+        assertThat(messages("echo \"Version \$(cat VERSION) is the one we need\"\n"))
+            .containsExactly("Version \$(cat VERSION) is the one we need")
+    }
+
+    @Test
     fun `a list ends at other text, the proper nouns of the context count, and findings sort by rule number`() {
         val sentence = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("We utilize the cache for all of them.")))
         val both = Writing(listOf(rules.getValue("W18"), rules.getValue("W3")), WritingContext(maxSentenceWords = 3))
