@@ -36,7 +36,7 @@ The keys below change each rule.
 | `skip-authors` | `*[bot]@users.noreply.github.com` | globs over the author email of the commits that a range leaves out |
 | `check-merges` | `false` | whether a message file is checked while Git records a merge |
 | `collapse-blank-lines` | `false` | whether leading blank lines are dropped and each run of blank lines counts as one |
-| `trailer-pattern` | a token and `: ` or ` #`, with `BREAKING CHANGE` as a token | the pattern of a trailer line |
+| `trailer-pattern` | a token, then a colon and a space or a space and `#`, with `BREAKING CHANGE` as a token | the pattern of a trailer line |
 | `trailers-after-subject` | `false` | whether the paragraph right after the subject can be the trailers |
 | `advice`, `example` | none | the lines after the violations, such as the record that describes the format |
 | `comment-lines` | `message-file` | `always` drops `#` lines from a stored message as well |

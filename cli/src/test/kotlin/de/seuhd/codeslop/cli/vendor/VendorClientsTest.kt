@@ -91,4 +91,19 @@ class VendorClientsTest {
             assertThat(it.message).contains(".gitignore:2")
         })
     }
+
+    @Test
+    fun `names how many more copies a rule of Git ignores`() {
+        repository.write(".gitignore", ".pi/\n.agents/skills/review-tests/\n")
+        repository.write("src/test/kotlin/ATest.kt", "class ATest\n")
+        repository.commit()
+
+        val notes = vendor("registrations" to emptyList<String>()).write().notes.filter { it.startsWith("Git ignores") }
+
+        val skill = notes.single { ".gitignore:2: .agents/skills/review-tests/" in it }
+
+        assertThat(notes).hasSize(2)
+        assertThat(notes.single { ".gitignore:1: .pi/" in it }).doesNotContain(" more ")
+        assertThat(skill).contains(".agents/skills/review-tests/SKILL.md", " 1 more ").doesNotContain("report-template")
+    }
 }

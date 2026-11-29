@@ -111,7 +111,11 @@ class Vendor(
             .mapValues { it.value.sorted() }
 
     private fun more(paths: List<String>): String =
-        if (paths.size > 1) ", as are ${paths.size - 1} more files of code-slop vendor" else ""
+        when (val others = paths.size - 1) {
+            0 -> ""
+            1 -> ", as is 1 more file of code-slop vendor"
+            else -> ", as are $others more files of code-slop vendor"
+        }
 
     private fun refusals(
         manifest: Manifest,
