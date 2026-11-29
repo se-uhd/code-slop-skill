@@ -1,14 +1,16 @@
 # The general rules for models of the code: a behavior model of one flow, which a model checker explores and a
 # statechart shows, and a structure model of the stored classes, which a model finder checks and a class diagram
-# shows. docs/models/ and the subproject models describe how a build on the JVM follows them.
+# shows. docs/models/ and the subproject models describe how a build on the JVM follows them. A rule that a test of the
+# repository checks, such as a replay test, needs judgment, because code-slop cannot see whether the test exists. The
+# library code-slop-models provides the parts of such a test.
 
 [[rule]]
 id = "M1"
 title = "Model a flow whose correctness depends on the order of its steps"
 detection = "judgment"
 principle = """
-When the behavior of a feature depends on the order of the steps of one or more actors, such as adding, undoing, and
-correcting a count, write a behavior model of the flow and let a model checker explore every state that the steps
+When the behavior of a feature depends on the order of the steps of one or more actors, such as placing, paying, and
+canceling an order, write a behavior model of the flow and let a model checker explore every state that the steps
 reach. One model covers one flow, and its header names the requirements and the code that it follows.
 """
 rationale = """
@@ -98,7 +100,7 @@ principle = """
 The reader judges the behavior: the stakeholder of a requirement, a student, or a reviewer. A state label states the
 property that defines the state, in the terms of the glossary, not the names of variables. Model states with the
 same label form one chart state. A step label names the actor in the third person with an indefinite article, such
-as \"a user adds a coffee\", and never says \"you\". A view may hide a step. The title names the flow and its
+as \"a customer cancels an order\", and never says \"you\". A view may hide a step. The title names the flow and its
 requirements, and the caption names the model as the source of the chart. Each rule has the sentence that the
 stakeholder accepted, and the chart marks each state that breaks a rule. A chart with more than about 20 arrows is
 split into panels or merges the states that behave the same for the reader. Two states that break different rules
@@ -139,14 +141,14 @@ references = []
 [[rule]]
 id = "M7"
 title = "Replay every step of the model on the code"
-detection = "deterministic"
-checked-by = ["models:parseDot", "test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
+detection = "judgment"
 principle = """
-A model of existing code has a replay test. The checker writes the complete state graph, with a larger bound than
-the chart. For each step, the test builds the state before the step in the code in several ways, such as at the last
-instant of a period, calls the function that the action names, and compares the state of the code with the state
-after the step. A refused request must fail with the error of its action and change nothing. Random walks start at
-an initial state and let the code build its own state.
+A model of existing code has a replay test, which the repository writes. The checker writes the complete state
+graph, with a larger bound than the chart. For each step, the test builds the state before the step in the code in
+several ways, such as through other orders of the earlier steps or with a value at a limit of the code, calls the
+function that the action names, and compares the state of the code with the state after the step. A refused request
+must fail with the error of its action and change nothing. Random walks start at an initial state and let the code
+build its own state.
 """
 rationale = """
 Without a replay, the model checks a design that the code may not follow, and the diagram shows behavior that the
@@ -164,12 +166,12 @@ references = []
 [[rule]]
 id = "M8"
 title = "Map each action to a function, and each function to an action or a reason"
-detection = "deterministic"
-checked-by = ["models:nextActions", "models:functionNames", "models:annotatedActions"]
+detection = "judgment"
 principle = """
-The mapping between the model and the code is complete in both directions. Each action of the next-state relation
-names the function that takes the step. Each function of the interface of the modeled unit is an action, a query
-that changes nothing, or left out with a reason. Two tests fail when either side has no counterpart.
+The mapping between the model and the code is complete in both directions, and the tests of the repository check it.
+Each action of the next-state relation names the function that takes the step. Each function of the interface of the
+modeled unit is an action, a query that changes nothing, or left out with a reason. Two tests fail when either side
+has no counterpart.
 """
 rationale = """
 The replay does not cover a new function without an action in the model, or an action that no function takes.
@@ -206,12 +208,11 @@ references = []
 [[rule]]
 id = "M10"
 title = "Test each assumption that a model makes about the code"
-detection = "deterministic"
-checked-by = ["test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
+detection = "judgment"
 principle = """
-A model of concurrent requests assumes transactions, locks, versions, and an order of reads. A test checks each
-assumption in the code, and the checker shows that a rule breaks without each mechanism. Such a test may check an
-implementation detail, because the verdict of the model depends on it.
+A model of concurrent requests assumes mechanisms of the code, such as transactions, locks, versions, or an order of
+reads. A test checks each assumption in the code, and the checker shows that a rule breaks without each mechanism.
+Such a test may check an implementation detail, because the verdict of the model depends on it.
 """
 rationale = """
 A model that holds only with a lock proves nothing when the code does not take the lock.
@@ -227,13 +228,12 @@ references = []
 [[rule]]
 id = "M11"
 title = "Check a structure model against the classes in both directions"
-detection = "deterministic"
-checked-by = ["models:AlloyModel", "test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
+detection = "judgment"
 principle = """
 A structure model has an entity for each stored class, a field for each property except the metadata of storage, and
-an enumeration for each enum of a property. The test fails for a class without an entity and for an entity without a
-class, unless a list names the class with the reason, such as a view that a service computes. The multiplicity of a
-field matches the property: a required value, an optional value, or a collection.
+an enumeration for each enum of a property. A test of the repository fails for a class without an entity and for an
+entity without a class, unless a list names the class with the reason, such as a view that a service computes. The
+multiplicity of a field matches the property: a required value, an optional value, or a collection.
 """
 rationale = """
 A class diagram of a model that the code no longer follows documents a design that does not exist.
@@ -249,14 +249,13 @@ references = []
 [[rule]]
 id = "M12"
 title = "Check every place that states a value rule against the model"
-detection = "deterministic"
-checked-by = ["test:models/src/test/kotlin/de/seuhd/codeslop/models/GuideTest.kt"]
+detection = "judgment"
 principle = """
 The structure model states each value rule once: a predicate for the accepted values of a property and a named bound
-for each limit, such as a largest length. The test reads every place in the code that states a bound, such as a
-constant, an annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the
-database, and compares it with the bound of the model. It sends a value at each limit to the code and compares the
-refusal with the predicate.
+for each limit, such as a largest length. A test of the repository reads every place in the code that states a
+bound, such as a constant, an annotation of the API, a constraint of a domain class, the width of a column, or a
+constraint of the database, and compares it with the bound of the model. It sends a value at each limit to the code
+and compares the refusal with the predicate.
 """
 rationale = """
 A value that one layer accepts and another refuses passes every test of a single layer and fails in production.

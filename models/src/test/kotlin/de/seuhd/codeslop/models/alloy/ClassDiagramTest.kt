@@ -140,6 +140,45 @@ class ClassDiagramTest {
     }
 
     @Test
+    fun `check names the command of the option write-command, and without an option no build tool`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Toy.als").writeText(model)
+        val diagrams = dir.resolve("diagrams")
+        classDiagrams(arrayOf("write", "$models", "$diagrams"))
+        models.resolve("Toy.als").writeText("$model\nsig Extra {}")
+
+        val command =
+            classDiagrams(arrayOf("check", "$models", "$diagrams", "--write-command=mvn -q exec:java@diagrams"))
+        val plain = classDiagrams(arrayOf("check", "$models", "$diagrams"))
+
+        assertThat(command).hasSize(2).allSatisfy { assertThat(it).contains("`mvn -q exec:java@diagrams`") }
+        assertThat(
+            plain
+        ).hasSize(2).allSatisfy { assertThat(it).contains("write").doesNotContain("gradle", ":models:") }
+    }
+
+    @Test
+    fun `fails for a class without an instance, as a field of the built-in String gives, and writes no diagram`(
+        @TempDir dir: Path
+    ) {
+        val models = dir.resolve("alloy").createDirectories()
+        models.resolve("Library.als").writeText(
+            "sig Book { isbn: one String, title: one String }\nsig Loan { book: one Book }\n"
+        )
+        val diagrams = dir.resolve("diagrams")
+
+        val written = classDiagrams(arrayOf("write", "$models", "$diagrams"))
+
+        assertThat(written).isNotEmpty().allSatisfy { assertThat(it).contains("Library.als", "String", "Text") }
+        assertThat(written).anyMatch { "Book" in it }
+        assertThat(diagrams.resolve("Library.puml")).doesNotExist()
+        assertThatThrownBy { toClassDiagram("Library", models.resolve("Library.als").readText()) }
+            .hasMessageContaining("Book")
+    }
+
+    @Test
     fun `check fails for each assertion with a counterexample, and write only marks it in the legend`(
         @TempDir dir: Path
     ) {

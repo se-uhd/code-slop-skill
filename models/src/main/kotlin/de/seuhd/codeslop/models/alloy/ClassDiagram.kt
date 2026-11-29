@@ -15,19 +15,15 @@ import kotlin.system.exitProcess
 /** The scope of the Alloy runs that derive the multiplicity at the source end of an arrow. */
 const val REFERRER_SCOPE = 4
 
-/** The task that writes the diagrams, which a message about a stale diagram names unless `--write-task` does. */
-const val CLASS_DIAGRAM_TASK = ":models:classDiagrams"
-
 private const val POSITIONAL = 2
-
-private const val WRITE_TASK = "write-task"
 
 private const val MODEL_NAME_IN = "model-name-in"
 
 private const val VALUE_SIGS = "value-sigs"
 
 private const val USAGE =
-    "class-diagram <write|check> <model directory> <diagram directory> [--$WRITE_TASK=<task>] " +
+    "class-diagram <write|check> <model directory> <diagram directory> " +
+        "[--${Arguments.WRITE_COMMAND}=<command> | --${Arguments.WRITE_TASK}=<task>] " +
         "[--$MODEL_NAME_IN=title|caption] [--$VALUE_SIGS=<sig>,<sig>]"
 
 /** The place where a class diagram names the file of its Alloy model. */
@@ -51,7 +47,9 @@ data class ClassDiagramOptions(
 )
 
 /**
- * Runs [classDiagrams] and ends the JVM with exit code 1 when it reports a problem.
+ * Runs [classDiagrams] and ends the JVM with exit code 1 when it reports a problem. The options are
+ * `--write-command=<command>` or `--write-task=<task>`, `--model-name-in=title|caption`, and
+ * `--value-sigs=<sig>,<sig>`.
  *
  * @param args the arguments of [classDiagrams]
  */
@@ -64,15 +62,21 @@ fun main(args: Array<String>) {
 }
 
 /**
- * Writes or checks the class diagram of each Alloy model in a directory as PlantUML source and SVG. The mode `check`
- * reports each assertion with a counterexample, each diagram that differs from its model, and each diagram without a
- * model. The options are `--write-task=<task>`, `--model-name-in=title|caption`, and `--value-sigs=<sig>,<sig>`.
+ * Writes or checks the class diagram of each Alloy model in a directory as PlantUML source and SVG. A class sig without
+ * an instance fails both modes. The mode `check` reports each assertion with a counterexample, each diagram that
+ * differs from its model, and each diagram without a model. [main] describes the options.
  *
  * @param args the mode (`write` or `check`), the directories of the models and of the diagrams, and the options
  * @return the problems, or an empty list in the mode `write`
  */
 fun classDiagrams(args: Array<String>): List<String> {
-    val arguments = Arguments.parse(args, POSITIONAL, setOf(WRITE_TASK, MODEL_NAME_IN, VALUE_SIGS), USAGE)
+    val arguments =
+        Arguments.parse(
+            args,
+            POSITIONAL,
+            setOf(Arguments.WRITE_COMMAND, Arguments.WRITE_TASK, MODEL_NAME_IN, VALUE_SIGS),
+            USAGE
+        )
     val (models, diagrams) = arguments.positional.map { Path.of(it) }
     val place = arguments.option(MODEL_NAME_IN, ModelNameIn.CAPTION.name).uppercase()
     require(place in ModelNameIn.entries.map { it.name }) { "Unknown place $place. Usage: $USAGE" }
@@ -90,6 +94,15 @@ fun classDiagrams(args: Array<String>): List<String> {
         models.listDirectoryEntries("*.als").sorted().associate { model ->
             model.nameWithoutExtension to classDiagram(model.nameWithoutExtension, model.readText(), options)
         }
+    return results.values.flatMap { it.uninstantiated }.ifEmpty { writeOrCheck(arguments, models, diagrams, results) }
+}
+
+private fun writeOrCheck(
+    arguments: Arguments,
+    models: Path,
+    diagrams: Path,
+    results: Map<String, ClassDiagram>
+): List<String> {
     val files =
         results
             .flatMap { (name, result) ->
@@ -98,9 +111,8 @@ fun classDiagrams(args: Array<String>): List<String> {
                     diagrams.resolve("$name.svg") to EndLabelPlacement.place(renderSvg(result.source))
                 )
             }.toMap()
-    val task = arguments.option(WRITE_TASK, CLASS_DIAGRAM_TASK)
     val stale =
-        writeOrCompare(arguments.mode, diagrams, files).map { "$it differs from its model. Run `gradle $task`." }
+        writeOrCompare(arguments.mode, diagrams, files).map { "$it differs from its model. ${arguments.writeAdvice()}" }
     if (arguments.mode == "write") return stale
     val broken =
         results.flatMap { (name, result) ->
@@ -118,7 +130,8 @@ fun classDiagrams(args: Array<String>): List<String> {
 
 private class ClassDiagram(
     val source: String,
-    val brokenAssertions: List<String>
+    val brokenAssertions: List<String>,
+    val uninstantiated: List<String>
 )
 
 /**
@@ -129,12 +142,17 @@ private class ClassDiagram(
  * @param name the name of the model, such as `DomainModel`
  * @param text the source of the model
  * @param options the place of the file name and the value sigs
+ * @throws IllegalStateException if a class sig has no instance, so that the multiplicities stay unknown
  */
 fun toClassDiagram(
     name: String,
     text: String,
     options: ClassDiagramOptions = ClassDiagramOptions()
-): String = classDiagram(name, text, options).source
+): String {
+    val diagram = classDiagram(name, text, options)
+    check(diagram.uninstantiated.isEmpty()) { diagram.uninstantiated.joinToString(" ") }
+    return diagram.source
+}
 
 private fun classDiagram(
     name: String,
@@ -149,7 +167,19 @@ private fun classDiagram(
         classes.flatMap { sig ->
             sig.fields.filter { it.target in classNames }.map { Reference(sig.name, it.label, it.target, variables) }
         }
-    val model = AlloyModel.parse(text + references.joinToString("") { it.commands() }, options.valueSigs)
+    val instances =
+        classes.joinToString(
+            ""
+        ) { "\nrun ${INSTANCES}_${it.name} { some ${it.name} } for $REFERRER_SCOPE\n" }
+    val model = AlloyModel.parse(text + references.joinToString("") { it.commands() } + instances, options.valueSigs)
+    val empty = classes.filterNot { model.execute("${INSTANCES}_${it.name}").satisfiable() }
+    val uninstantiated =
+        empty.map {
+            "The class ${it.name} of the Alloy model $name.als has no instance in a scope of $REFERRER_SCOPE, so the " +
+                "Alloy Analyzer cannot derive the multiplicities of its arrows, and no diagram was written. A field " +
+                "of the built-in sig String has no value unless the model names a string literal, so give a text " +
+                "property a value sig such as Text, or relax the fact that rules out every instance."
+        }
     val arrows = references.map { it.arrow(model) }
     val checks =
         model.world.allCommands
@@ -177,8 +207,10 @@ private fun classDiagram(
             appendLine("caption ${caption(name, options.modelNameIn)}")
             appendLine("@enduml")
         }
-    return ClassDiagram(source, checks.filterValues { it }.keys.map { it.label })
+    return ClassDiagram(source, checks.filterValues { it }.keys.map { it.label }, uninstantiated)
 }
+
+private const val INSTANCES = "Instances"
 
 private fun AlloyModel.drawnClasses(): List<Sig> {
     val drawn = (classSigs + abstractClassSigs).toSet()

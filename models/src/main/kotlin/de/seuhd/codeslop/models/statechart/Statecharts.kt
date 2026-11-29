@@ -11,22 +11,18 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.system.exitProcess
 
-/** The task that writes the charts, which the message about a chart that differs names unless `--write-task` does. */
-const val STATECHART_TASK = ":models:statecharts"
-
 private const val POSITIONAL = 3
 
-private const val WRITE_TASK = "write-task"
-
 private const val USAGE =
-    "statechart <write|check> <model directory> <chart directory> <work directory> [--$WRITE_TASK=<task>]"
+    "statechart <write|check> <model directory> <chart directory> <work directory> " +
+        "[--${Arguments.WRITE_COMMAND}=<command> | --${Arguments.WRITE_TASK}=<task>]"
 
 private class Settings(
     val mode: String,
     val models: Path,
     val charts: Path,
     val work: Path,
-    val task: String
+    val advice: String
 )
 
 /**
@@ -52,7 +48,7 @@ fun runStatecharts(
  * PlantUML source and as SVG. The mode `check` reports each broken rule, each sentence of a view for a rule that the
  * configuration does not check, each chart that differs from its model, and each chart without a view.
  *
- * @param args the mode, the directories of the models, the charts, and the files of TLC, and optionally `--write-task`
+ * @param args the mode, the directories of the models, the charts, and the files of TLC, and `--write-command`
  * @param views the view of each model with a chart, by the name of the model
  * @param tlc creates the runner of TLC after the arguments are checked
  * @return the problems, or an empty list when each rule holds and each chart is current
@@ -62,9 +58,9 @@ fun statecharts(
     views: Map<String, ChartView>,
     tlc: () -> Tlc
 ): List<String> {
-    val arguments = Arguments.parse(args, POSITIONAL, setOf(WRITE_TASK), USAGE)
+    val arguments = Arguments.parse(args, POSITIONAL, setOf(Arguments.WRITE_COMMAND, Arguments.WRITE_TASK), USAGE)
     val (models, charts, work) = arguments.positional.map { Path.of(it) }
-    val settings = Settings(arguments.mode, models, charts, work, arguments.option(WRITE_TASK, STATECHART_TASK))
+    val settings = Settings(arguments.mode, models, charts, work, arguments.writeAdvice())
     val runner = tlc()
     val problems = views.flatMap { (name, view) -> process(name, view, settings, runner) }
     if (settings.mode == "write") return problems
@@ -97,7 +93,7 @@ private fun process(
     val stale = writeOrCompare(settings.mode, settings.charts, files)
     if (settings.mode == "write") return emptyList()
     val unchecked = view.rules.keys - result.rules.toSet() - BrokenRule.DEADLOCK
-    return stale.map { "$it differs from the model $name. Run `gradle ${settings.task}` and commit it." } +
+    return stale.map { "$it differs from the model $name. ${settings.advice}" } +
         result.broken.map { "The model $name breaks the rule ${it.name}. See $reportFile." } +
         unchecked.map {
             "The view of the model $name has a sentence for the rule $it, which $name.cfg does not check. " +

@@ -163,6 +163,12 @@ in the README. Every release is also a Git tag.
   `packages`, `classSuffixes`, and `classAnnotations` choose others, such as the package `ports`.
 - `profiles/kotlin/comments/detekt.yml` holds the patterns of `ForbiddenComment` for CM8, CM9, CM10, and CM12, which
   the profile names instead of the configuration of a consumer.
+- The commands of `code-slop-models` take `--write-command=<command>` for the message about a diagram that differs,
+  and without an option, the message names the mode `write` instead of the Gradle task of one repository.
+- `class-diagram` fails for a class sig without an instance, such as with a field of the built-in `String`, instead
+  of a diagram whose multiplicities at the source ends are wrong.
+- M7, M8, M10, M11, and M12 need judgment, because a test of the repository checks them, and M1, M5, and M7 give
+  examples of no one repository.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table
