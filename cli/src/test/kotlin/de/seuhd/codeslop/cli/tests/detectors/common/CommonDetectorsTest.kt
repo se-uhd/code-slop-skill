@@ -63,6 +63,18 @@ class CommonDetectorsTest {
     }
 
     @Test
+    fun `counts a template once, by the first literal part that the production code spells out`() {
+        val text =
+            "assertThat(message(n)).isEqualTo(\"The cart holds \${n} items and no more.\")\n" +
+                "assertThat(message(n)).isEqualTo(\"\${n} items and no more. The rest is prose of this test\")\n" +
+                "assertThat(message(n)).isEqualTo(\"\${n} words of prose that no production string has\")\n" +
+                "assertThat(message(n)).isEqualTo(\"The cart holds \${\"\${n} items and no more.\"}\")\n"
+
+        assertThat(lines(TextSpelledTwice(), text)).containsExactly(1, 2, 4)
+        assertThat(lines(ProseInAssertion(), text)).containsExactly(3)
+    }
+
+    @Test
     fun `takes the values of named arguments of an assertion and skips its named message`() {
         val text =
             """

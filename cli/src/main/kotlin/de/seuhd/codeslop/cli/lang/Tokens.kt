@@ -20,12 +20,14 @@ data class Token(
 /**
  * The tokens of the code of a source file, from the output of the lexer: words, numbers, string literals, and symbols.
  * Comments, whitespace, and line breaks separate tokens and leave no token of their own, so that a rule that matches
- * tokens does not depend on them. [partner] gives the bracket that pairs with a bracket.
+ * tokens does not depend on them. [partner] gives the bracket that pairs with a bracket. A template with interpolations
+ * is a string token for each literal part, with the tokens of the code of each interpolation between them.
  */
 class Tokens(
     val file: SourceFile
 ) {
-    private val list: List<Token> = Tokenizer(file).run()
+    private val tokenizer = Tokenizer(file)
+    private val list: List<Token> = tokenizer.run()
     private val partners: IntArray = pair(list)
     private val lines: IntArray = IntArray(list.size) { file.lineOf(list[it].start) }
 
@@ -41,6 +43,9 @@ class Tokens(
 
     /** The line of the token at [index], counted from 1. */
     fun line(index: Int): Int = lines[index]
+
+    /** The string literals of the tokens, each a string token or a template with its interpolations. */
+    val literals: Literals = Literals(this, tokenizer.templates())
 
     internal val innermost: IntArray by lazy { innermost(list, partners) }
 
@@ -154,13 +159,17 @@ private class Tokenizer(
 ) {
     private val code = file.code
     private val strings = file.strings.associateBy { it.start }
+    private val parts = file.parts.associateByTo(HashMap()) { it.token.start }
+    private val members = LinkedHashMap<Span, MutableList<Int>>()
     private val tokens = mutableListOf<Token>()
     private var pos = 0
 
     fun run(): List<Token> {
         while (pos < code.length) {
             val c = code[pos]
+            val part = parts.remove(pos)
             when {
+                part != null -> part(part)
                 c.isWhitespace() -> pos++
                 c in QUOTES && string() -> Unit
                 c == '`' -> quotedName()
@@ -170,6 +179,20 @@ private class Tokenizer(
             }
         }
         return tokens
+    }
+
+    /** The tokens of each template by the index of each of its parts, and the text of the template. */
+    fun templates(): Map<Int, Pair<IntRange, Span>> =
+        members.entries
+            .flatMap { (template, indices) ->
+                val range = indices.first()..indices.last()
+                indices.map { it to (range to template) }
+            }.toMap()
+
+    private fun part(part: TemplatePart) {
+        members.getOrPut(part.template) { mutableListOf() } += tokens.size
+        tokens += Token(Token.Kind.STRING, part.token.start, part.token.end, file.text.substring(part.content.range))
+        pos = part.token.end
     }
 
     private fun word(from: Int): Int {

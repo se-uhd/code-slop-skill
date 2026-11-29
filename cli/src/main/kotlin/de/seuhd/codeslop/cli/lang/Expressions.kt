@@ -121,3 +121,7 @@ object Expressions {
 
     private val CALLED_AFTER = setOf(")", "]", ">", "?.", "!!")
 }
+
+/** Whether [range] is a value that is never null: a literal other than `null` or `nil`, or a string template. */
+fun Tokens.neverNull(range: IntRange): Boolean =
+    (Expressions.literal(this, range) && !isWord(range.first, "null", "nil")) || range in literals

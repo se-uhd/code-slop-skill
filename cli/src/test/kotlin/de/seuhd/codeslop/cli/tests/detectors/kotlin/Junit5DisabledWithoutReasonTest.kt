@@ -27,4 +27,21 @@ class Junit5DisabledWithoutReasonTest {
 
         assertThat(lines).containsExactly(2)
     }
+
+    @Test
+    fun `reads a reason in a template as written`() {
+        val text =
+            "import org.junit.jupiter.api.Assumptions.assumeTrue\n" +
+                "import org.junit.jupiter.api.Disabled\n\n" +
+                "class CartTest {\n" +
+                "    @Disabled(\"\${ISSUE_URL}\")\n" +
+                "    fun total() = assumeTrue(false, \"Needs \${ENV_NAME}\")\n\n" +
+                "    @Disabled(\"\$x\")\n" +
+                "    fun price() = Unit\n" +
+                "}\n"
+
+        val lines = Detection(root).lines(Junit5DisabledWithoutReason(), "src/test/kotlin/CartTest.kt", text)
+
+        assertThat(lines).containsExactly(8)
+    }
 }

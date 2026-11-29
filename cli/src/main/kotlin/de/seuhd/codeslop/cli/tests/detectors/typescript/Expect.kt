@@ -83,10 +83,10 @@ abstract class SkippedTest(
         skip: Chain.Link
     ): Boolean {
         val arguments = chain.arguments(skip)
-        val reason = arguments.lastOrNull()?.takeIf { it.count() == 1 && tokens[it.first].kind == Token.Kind.STRING }
+        val reason = arguments.lastOrNull()?.takeIf { it in tokens.literals }
         val condition = arguments.firstOrNull()?.takeIf { tokens[it.first].kind != Token.Kind.STRING }
         return skip.calls.size == 1 && arguments.size >= 2 && condition != null && reason != null &&
-            tokens[reason.first].text.isNotBlank()
+            tokens.literals.text(reason).isNotBlank()
     }
 
     private fun constant(

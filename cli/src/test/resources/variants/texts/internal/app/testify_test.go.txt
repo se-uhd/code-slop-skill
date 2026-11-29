@@ -1,0 +1,34 @@
+package app
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+)
+
+func TestObjects(t *testing.T) {
+	a := assert.New(t)
+	a.Equal("the cart is empty", Checkout().Error()) // variant M7g I1: an object of assert.New
+	r := require.New(t)
+	r.Equal("the cart is empty", Checkout().Error()) // variant M7h I1: an object of require.New
+	a.NotEqual("the cart is empty", Find("x"))
+	a.Equal("a text of the test only", Find("x"))
+	other := struct{ Equal func(a, b string) }{}
+	other.Equal("the cart is empty", Find("x"))
+}
+
+type CartSuite struct {
+	suite.Suite
+}
+
+func (s *CartSuite) TestCheckout() {
+	s.Equal("the cart is empty", Checkout().Error()) // variant M7i I1: a method of a suite
+	s.Require().Equal("the cart is empty", Checkout().Error()) // variant M7j I1: the Require of a suite
+	s.NotEqual("the cart is empty", Find("x"))
+}
+
+func TestCartSuite(t *testing.T) {
+	suite.Run(t, new(CartSuite))
+}

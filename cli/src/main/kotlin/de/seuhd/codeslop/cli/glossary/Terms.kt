@@ -76,9 +76,12 @@ class Terms(
         Sources.comments(path, groups).forEach { add(it) { line -> exempt.covers(CM13, line) } }
         val test = language.testPatterns.any { it.containsMatchIn(path) }
         if (!test) {
-            file.tokens.indices
-                .filter { file.tokens[it].kind == Token.Kind.STRING && prose(file.tokens[it].text) }
-                .forEach { lines += Line(path, file.tokens.line(it), file.tokens[it].text, TextKind.MESSAGE) }
+            val tokens = file.tokens
+            tokens
+                .literals
+                .among(tokens.indices)
+                .filter { prose(tokens.literals.text(it)) }
+                .forEach { lines += Line(path, tokens.line(it.first), tokens.literals.text(it), TextKind.MESSAGE) }
         }
         file.tokens.indices.filter { file.tokens[it].kind == Token.Kind.WORD }.forEach { index ->
             val name = file.tokens[index].text

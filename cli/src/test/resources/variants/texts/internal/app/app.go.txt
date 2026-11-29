@@ -1,7 +1,12 @@
 package app
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 func Summary(n int) string { return fmt.Sprintf("In all, %d changes are not listed here.", n) }
 
 func Find(text string) string { return "the user was not found" }
+
+func Checkout() error { return errors.New("the cart is empty") }

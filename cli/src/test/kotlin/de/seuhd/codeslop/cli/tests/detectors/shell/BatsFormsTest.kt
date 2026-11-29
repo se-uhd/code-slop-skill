@@ -42,6 +42,21 @@ class BatsFormsTest {
     }
 
     @Test
+    fun `reads a command substitution in a double-quoted string as code`() {
+        val text =
+            """
+            @test "stamps" {
+                printf '%s\n' "${'$'}(date +%s)" > stamp
+                echo '${'$'}(date)'
+                echo "at \${'$'}(date)"
+                echo "${'$'}{x:-${'$'}(date)}"
+            }
+            """.trimIndent()
+
+        assertThat(lines(BatsClock(), text)).containsExactly(2, 5)
+    }
+
+    @Test
     fun `reports a sleep in the background as a candidate and not as an error`() {
         val text =
             """

@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.kotlin
 
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.lastBefore
 import de.seuhd.codeslop.cli.lang.pair
@@ -126,7 +125,7 @@ internal object Kotlin {
                 .firstOrNull { tokens.isWord(it.first, "value") && tokens.isSymbol(it.first + 1, "=") }
                 ?.let { (it.first + 2)..it.last }
                 ?: arguments.firstOrNull { !tokens.isSymbol(it.first + 1, "=") }
-        return value?.filter { tokens[it].kind == Token.Kind.STRING }?.joinToString("") { tokens[it].text }
+        return value?.let { tokens.literals.among(it) }?.joinToString("") { tokens.literals.text(it) }
     }
 
     /** The value of the argument [range] without the name of a named argument, such as `x` of `actual = x`. */

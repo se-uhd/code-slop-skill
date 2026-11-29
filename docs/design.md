@@ -293,10 +293,14 @@ tree, such as a Go package, holds sources and is scanned. It also skips a test f
 the comment `Code generated ... DO NOT EDIT.` of Go before its code or with `@generated` in a comment of its first ten
 lines, since nobody can fix a finding there. Outside a Git working tree, or without Git, the scanner walks the files on
 disk without the generated ones and says so, and a root that does not exist is a failure. A test file is read as UTF-8,
-and a byte that is no UTF-8 becomes the replacement character. The scan skips a test file that is a symbolic link with a
-note, and a full scan skips a test file that Git lists but the working tree no longer has. A test file that the scan
-cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule gives one finding per line where the
-detectors of two profiles of a file find it, such as Vitest and `node:test`.
+and a byte that is no UTF-8 becomes the replacement character. The lexer of its language blanks the comments and the
+text of the string literals, so that the detectors match only code. The code of an interpolation of a template stays
+code, such as `Thread.sleep(100)` in `"${Thread.sleep(100)}"` or `"$name"` of Kotlin, `` `${...}` `` of TypeScript,
+`"\(...)"` of Swift, and `"$(...)"` and `` "`...`" `` of the shell, and each literal part of the template is a string
+literal. An expansion of a variable in a string of the shell, such as `"${x:-y}"`, stays text. The scan skips a test
+file that is a symbolic link with a note, and a full scan skips a test file that Git lists but the working tree no
+longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
+gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next statement
   and the block that the statement opens. The statement ends at the bracket that pairs with its first bracket, or at its
@@ -330,10 +334,12 @@ detectors of two profiles of a file find it, such as Vitest and `node:test`.
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
   to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
-- I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, and the
-  assertion functions and a string next to `==`, with the strings of the production code at word boundaries. The name of
-  a test, the message of an assertion, and a check that a text is absent do not count as compared text. The fixtures and
-  helpers in a directory such as `test`, `e2e`, or `testdata` do not count as production code.
+- I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, the
+  assertion functions, the assertions of testify that T3 reads, also through `assert.New(t)`, `require.New(t)`, or a
+  suite, and a string next to `==`, with the strings of the production code at word boundaries. Each literal part of a
+  template is a string of its own, in the tests as in the production code. The name of a test, the message of an
+  assertion, and a check that a text is absent do not count as compared text. The fixtures and helpers in a directory
+  such as `test`, `e2e`, or `testdata` do not count as production code.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
