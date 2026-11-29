@@ -148,8 +148,8 @@ Exemption: `code-slop: allow T2b <reason>`
 
 ### T3: The test cannot fail
 
-The test has no assertion, an assertion that the types already guarantee, an assertion of a literal or of a value
-against itself, or an assertion in a loop over a collection that can be empty.
+The test has no assertion, or only an assertion that the types already guarantee. Another such test asserts a literal or
+a value against itself, or it asserts in a loop over a collection that can be empty.
 
 Why: Such a test passes whatever the code does, and it counts toward the coverage as if it checked something.
 
@@ -310,8 +310,8 @@ Exemption: `code-slop: allow T10 <reason>`
 
 ### T11: A check whose status the runner ignores
 
-A check is part of a command list whose status the runner ignores, such as a check before a logical and, or a check that
-the shell does not let fail the test unless it is the last command.
+A check is part of a command list whose status the runner ignores. Examples are a check before a logical and, and a
+check that fails the test only as the last command, because the shell ignores its status elsewhere.
 
 Why: The check never fails the test. In a review, an injected option passed all deploy tests because of one such line.
 

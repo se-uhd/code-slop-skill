@@ -62,9 +62,9 @@ Prose in a repository uses the characters that a keyboard types: a hyphen, a col
 curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and return keys, is no
 arrow of prose.
 
-Why: Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one, so these characters in source
-code, a commit message, or a Markdown file come from a generator. A check finds every one, and a reader who sees them
-stops trusting the text.
+Why: Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one. These characters in source
+code, a commit message, or a Markdown file therefore come from a generator. A check finds every one, and a reader who
+sees them stops trusting the text.
 
 Fix: Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a
 colon where it fits.
@@ -113,8 +113,8 @@ References:
 ### W4: A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids
 
 A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies use none of
-the words that the repository lists in `[vocabulary.avoid]` or in the table of vocabulary to avoid of its glossary. CM13
-is the same rule for comments and MD9 for Markdown files.
+the avoided words. The avoided words are the words of `[vocabulary.avoid]` and of the table of vocabulary to avoid of
+the glossary. The checks of comments and of Markdown files refuse the same words.
 
 Why: A glossary that names one term for a concept does not stop the next commit message or error message from naming it
 with another, and the reader then searches for two words. A check finds every use and names the term to use instead.
@@ -237,10 +237,10 @@ like names.
 
 Fix: Write the heading in sentence case, and keep the capitals of the proper nouns.
 
-Exemption: A word that a Markdown file of the repository writes with a capital in the middle of a sentence counts as a
-proper noun, such as the name of a product, and a heading with a word in lowercase besides the short ones is in sentence
-case. A part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count, and
-the title of a document, which often is the name of a product or a requirement, keeps its capitals.
+Exemption: In the Markdown files of the repository, a word with a capital in the middle of a sentence counts as a proper
+noun, such as the name of a product. A heading with a word in lowercase besides the short ones is in sentence case. A
+part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count. The title of a
+document keeps its capitals, because it is often the name of a product or a requirement.
 
 References:
 

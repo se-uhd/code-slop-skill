@@ -20,8 +20,8 @@ files instead.
 
 ### CO1: The subject is type(scope): description
 
-The subject starts with a type from the list of the repository, an optional scope in parentheses, an optional `!` for a
-breaking change, a colon and one space, and a description that does not start with a space.
+The subject starts with a type from the list of the repository and an optional scope in parentheses. An optional `!` for
+a breaking change, a colon, and one space follow, and then a description that does not start with a space.
 
 Why: The type sorts the history and the changelog, and a release tool reads the `!`.
 

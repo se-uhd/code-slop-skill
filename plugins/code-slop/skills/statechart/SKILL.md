@@ -46,8 +46,8 @@ These are the commands of the JVM library
 ([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop).
 `-Pmodels` includes the subproject in a repository with optional models, such as Coffee Kitty, and Gradle ignores it
 in a repository that always includes the subproject. The file `readme` names the commands of the repository.
-`checkStatecharts` fails when a rule breaks, when a view has a sentence for a rule that the configuration does not
-check, when a chart differs from its model, or when a chart has no model with a view (M2, M4). Commit the
+`checkStatecharts` fails when a rule breaks, or when a view has a sentence for a rule that the configuration does not
+check. It also fails when a chart differs from its model, or when a chart has no model with a view (M2, M4). Commit the
 `.puml` and the `.svg` together with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so
 the build needs no Graphviz.
 
@@ -110,7 +110,7 @@ A model of existing code gets a replay test (M7), which the file `readme` names 
 
 - The test runs TLC with a larger bound than the chart, in a configuration of its own, such as `<Model>Replay.cfg`. For
   each step, it builds the state before the step in the code in several ways, including the last instant of a grace
-  period, calls the function of the action, and compares the result with the state after the step.
+  period. Then it calls the function of the action and compares the result with the state after the step.
 - Random walks start at the initial state, let the code build its own state, and move the clock between the steps.
 - A mapping names the function of each action and the functions that change nothing. Two tests fail when an action of
   the model or a function of the port has no counterpart (M8).
@@ -122,8 +122,8 @@ A model of existing code gets a replay test (M7), which the file `readme` names 
 A model of concurrent requests has no chart. It extends the model of one request and computes the result of each
 request with its operators, which the replay test of the model of one request checks against the code. Its rule
 `Serializable` requires that the requests end in a state that some order of the same requests reaches one after
-another. Its test checks the model with and without each lock and checks each assumption of the model in the code, such
-as the transaction of each function and the function that reads a row with a lock (M10).
+another. Its test checks the model with and without each lock. It also checks each assumption of the model in the code,
+such as the transaction of each function and the function that reads a row with a lock (M10).
 
 [`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of
 code-slop shows how a JVM app connects its functions to the actions and how the tests find them.

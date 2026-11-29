@@ -32,12 +32,15 @@ or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slo
 commands.
 
 - `glossary` prints a table of terms: the terms of the glossary and the compounds of the identifiers, such as
-  `exemption comment` for `ExemptionComment`, with their uses in prose, their identifiers, their files, their status
-  in the glossary, and their first use. A compound needs `--min-uses <n>` uses in prose (default 2).
+  `exemption comment` for `ExemptionComment`. Each row has the uses in prose, the identifiers, the files, the status in
+  the glossary, and the first use. A compound needs `--min-uses <n>` uses in prose (default 2).
 - `glossary --check` checks the repository against the glossary. It fails on an avoided word that is also a term and
-  on a use of a word that a row avoids in every sense, and it prints the candidates: the uses of a word avoided in one
-  sense, the identifiers that contain an avoided word, the phrases that share the head noun of a term, the compounds
-  without an entry, and the definitions that a pattern marks as deficient.
+  on a use of a word that a row avoids in every sense. It prints these candidates:
+  - the uses of a word avoided in one sense;
+  - the identifiers that contain an avoided word;
+  - the phrases that share the head noun of a term;
+  - the compounds without an entry;
+  - the definitions that a pattern marks as deficient.
 - Both read the comments of every language that code-slop knows, the Markdown files, the string literals with prose of
   the files outside the tests, and the identifiers. `--exclude <glob>,<glob>` and `[glossary] exclude` keep files out,
   and `--glossary <file>` names another glossary.
@@ -50,7 +53,8 @@ commands.
 - `--convert`: rewrite the existing glossary into the format and its definitions into the form of ISO 704 before the
   check, as the section on existing glossaries of `rules/ai-slop/glossary-format.md` describes.
 - `--exclude=<glob>` (repeatable): skip records and data, such as `docs/adr/*`.
-- `--ste`: write the definitions and notes in STE, and apply `T.one-meaning` to the key words.
+- `--ste`: write the definitions and notes in Simplified Technical English (STE), and apply `T.one-meaning` to the key
+  words.
 
 The skill writes the glossary (not in check mode) and `build/code-slop/glossary-report.md`. It does not edit the other
 files of the repository.
@@ -83,9 +87,10 @@ files of the repository.
 
 4. **Vocabulary to avoid.** Put the competing names that the sources replace into the table of vocabulary to avoid, with
    the sense in which each is avoided. A row whose scope starts with `Retired`, the word of ai-slop for retired
-   vocabulary, avoids its words in every sense, and the checks of code-slop fail on every use of such a word in a
-   repository whose `code-slop.toml` names the glossary in `[vocabulary] glossary`: CM13 in comments, MD9 in Markdown
-   files, and W4 in commit messages and messages. `[vocabulary] glossary-scope` sets another pattern for such rows.
+   vocabulary, avoids its words in every sense. The `code-slop.toml` of a repository can name the glossary in
+   `[vocabulary] glossary`. Then the checks of code-slop fail on every use of such a word: CM13 in comments, MD9 in
+   Markdown files, and W4 in commit messages and messages. `[vocabulary] glossary-scope` sets another pattern for such
+   rows.
    Every other row avoids a word in one sense, which only a review judges. A term of the glossary is never vocabulary to
    avoid. MD9 leaves the words of the table to the glossary itself, so its notes can name the old terms. A word of
    `[vocabulary.avoid]` that the table does not list needs `<!-- code-slop: allow MD9 <reason> -->` on the line above
@@ -106,10 +111,13 @@ files of the repository.
    and the files under author judgment.
 
 6. **Report.** Write `build/code-slop/glossary-report.md` below the root, which Git and the Markdown checks of a build
-   ignore. It has the scope (the repository, the commit, the glossary, the excluded records and data, and the version
-   of code-slop), the findings grouped by file with the rule ID, the location, a verbatim quote, the suggested
-   revision, and the reason, the defects of the glossary, and the items requiring author judgment, with each proposed
-   definition written in full. State when no confirmed issue was found.
+   ignore. The report has these sections:
+   - the scope: the repository, the commit, the glossary, the excluded records and data, and the version of code-slop;
+   - the findings, grouped by file, each with the rule ID, the location, a verbatim quote, the suggested revision, and
+     the reason;
+   - the defects of the glossary;
+   - the items requiring author judgment, with each proposed definition written in full.
+   State when no confirmed issue was found.
 
 7. **Answer.** Tell the user the paths of the glossary and the report, the main decisions on terms, and the open
    questions. Stop without committing or changing other files.

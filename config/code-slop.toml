@@ -53,10 +53,11 @@ quietly = "the fact, or nothing"
 "→" = "to or becomes in prose, and -> in code"
 
 # The kinds of text whose deterministic writing rules of plugins/code-slop/rules/writing.toml fail the checks
-# (docs/checks.md). The copies of the rules of ai-slop quote the words and the characters that they replace, and the
-# checks leave out test data without a configuration.
+# (docs/checks.md). The kind instruction covers the skills, AGENTS.md, and the prose fields of the catalogs. The copies
+# of the rules of ai-slop quote the words and the characters that they replace, and the checks leave out test data
+# without a configuration.
 [writing]
-kinds = ["comment", "commit", "doc", "message"]
+kinds = ["comment", "commit", "doc", "message", "instruction"]
 exclude = [
     { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
 ]
