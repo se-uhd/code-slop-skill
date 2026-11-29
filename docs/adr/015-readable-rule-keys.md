@@ -43,6 +43,12 @@ form that no release had.
 * The field `id` of each rule and each group of `plugins/code-slop/rules/<catalog>.toml` holds the key. The field
   `group` of a rule names its group, and a rule of a catalog without groups has no field `group`. The rename keeps the
   order of the rules, and the findings of the writing rules on one line keep the order of the catalog.
+* The catalog check refuses a key that breaks its form, a key that two rules or groups share or that a reference of
+  `rules/references.toml` has, and a key with a common abbreviation of `define-abbreviations` in lowercase or with a
+  cardinal number word other than `one`, which also stands for a single thing. It also refuses a key with a phrase that
+  a deterministic writing rule of documents finds, a rule that names no group of its catalog, a group without a rule, an
+  entry of a list `blocking` of `hooks/texts.toml` that names no writing rule, and a word in the form of an old ID in
+  the files of the plugin.
 * An old ID in an exemption comment, a baseline, or a configuration is an unknown name, as any other name of no rule.
   An exemption comment with it is invalid, and the scan reports it as an error of `exemption-comment`, the name of the
   findings about an exemption comment itself.

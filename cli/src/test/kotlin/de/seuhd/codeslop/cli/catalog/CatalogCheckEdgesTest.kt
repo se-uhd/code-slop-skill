@@ -67,15 +67,15 @@ class CatalogCheckEdgesTest {
     fun `a detector of a known profile and a judgment rule without a detector pass beside the defects`() {
         write(
             "rules/tests.toml",
-            rule("runner-skips-test-form") + rule("J1", "judgment") + rule("J2", "judgment") +
+            rule("runner-skips-test-form") + rule("judged-first", "judgment") + rule("judged-second", "judgment") +
                 rule("runner-skips-test-form")
         )
-        write("profiles/kotlin/junit5/profile.toml", entry("runner-skips-test-form") + entry("J2"))
+        write("profiles/kotlin/junit5/profile.toml", entry("runner-skips-test-form") + entry("judged-second"))
         write("profiles/kotlin/kotest/profile.toml", "markers = ['io.kotest']\n" + entry("runner-skips-test-form"))
         val detectors =
             listOf(
                 Fake("runner-skips-test-form", "kotlin/junit5"),
-                Fake("J2", "kotlin/junit5"),
+                Fake("judged-second", "kotlin/junit5"),
                 Fake("runner-skips-test-form", "kotlin/kotest")
             )
 
@@ -83,10 +83,10 @@ class CatalogCheckEdgesTest {
 
         assertThat(
             violations.filter {
-                "runner-skips-test-form" in it || "J1" in it
+                "runner-skips-test-form" in it || "judged-first" in it
             }
         ).singleElement().asString().contains("runner-skips-test-form")
-        assertThat(violations).anyMatch { "J2" in it }.anyMatch { "kotlin/gone" in it }
+        assertThat(violations).anyMatch { "judged-second" in it }.anyMatch { "kotlin/gone" in it }
         assertThat(violations.filter { "kotlin/junit5" in it || "kotlin/kotest" in it }).isEmpty()
     }
 

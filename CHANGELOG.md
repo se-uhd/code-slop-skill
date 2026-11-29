@@ -9,6 +9,8 @@ in the README. Every release is also a Git tag.
 
 - Each rule and group of the catalogs has a key of words, such as `fixed-sleep`, which findings, exemption
   comments, baselines, and configurations name, and the field `group` names the group of a rule (ADR 015).
+- `catalog --check` refuses a key of a wrong form, a key that two rules share, a rule without its group, a list
+  `blocking` with an unknown rule, and a name in the form of an old rule ID in the files of the plugin.
 - The writing rules of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
   of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
 - The kind `instruction` covers the skills, `AGENTS.md`, `CLAUDE.md`, the rules of `.claude/`, and the prose fields of

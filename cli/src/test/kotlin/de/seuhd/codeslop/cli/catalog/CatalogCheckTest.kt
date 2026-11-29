@@ -198,7 +198,7 @@ class CatalogCheckTest {
                 rule(
                     "runner-skips-test-form",
                     "judgment",
-                    "principle = \"A Kotlin-style test\"\n" +
+                    "group = \"never-run\"\nprinciple = \"A Kotlin-style test\"\n" +
                         "exemption = \"code-slop: allow runner-skips-test-form in Go\"\n"
                 )
         )

@@ -102,13 +102,16 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `a judgment rule with the detector of another rule passes`() {
-        write("rules/tests.toml", rule("J1") + rule("runner-skips-test-form", extra = "checked-by = [\"profiles\"]\n"))
+        write(
+            "rules/tests.toml",
+            rule("judged-rule") + rule("runner-skips-test-form", extra = "checked-by = [\"profiles\"]\n")
+        )
         write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\ngood = 'b'\n")
 
-        fun judged(detector: Fake) = violations(listOf(detector)).filter { it.message.startsWith("J1:") }
+        fun judged(detector: Fake) = violations(listOf(detector)).filter { it.message.startsWith("judged-rule:") }
 
         assertThat(judged(Fake("runner-skips-test-form", "kotlin/jvm"))).isEmpty()
-        assertThat(judged(Fake("J1", "kotlin/jvm")).map { it.path }).containsExactly("rules/tests.toml")
+        assertThat(judged(Fake("judged-rule", "kotlin/jvm")).map { it.path }).containsExactly("rules/tests.toml")
     }
 
     @Test

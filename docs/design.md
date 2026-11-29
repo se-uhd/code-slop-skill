@@ -74,6 +74,13 @@ files that the class serves, but not for a detector of a heuristic rule.
   besides a judgment rule names a writing detector of the registry, which in turn serves a rule;
 - the prose fields of the rules and the groups of the catalogs pass the deterministic writing rules of the kind
   `instruction` when `[writing] kinds` of the repository names it (`CatalogInstructions`);
+- every key of a rule has 2 to 5 lowercase words with hyphens, and every key of a group 1 to 5, with one word only
+  for a title of one word (ADR 015). A key names one rule or group of all catalogs, differs from each ID of
+  `rules/references.toml`, and holds no number word other than `one` and no common abbreviation of
+  `define-abbreviations`. The words of a key give no finding of a deterministic writing rule of documents;
+- every rule of `rules/tests.toml` and `rules/review.toml` names a group of its catalog in `group`, every group has a
+  rule, and a rule of another catalog has no `group`. Every entry of a list `blocking` of `hooks/texts.toml` names a
+  writing rule, and no file of the plugin or of `docs/catalog/` names a rule in the form of an old ID, such as `I5`;
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
 
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows

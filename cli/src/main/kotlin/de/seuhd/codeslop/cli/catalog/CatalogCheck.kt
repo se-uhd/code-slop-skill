@@ -17,7 +17,7 @@ import de.seuhd.codeslop.cli.writing.WritingRule
  * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
  * [words] that the repository avoids, and the generated documents are current. Every writing rule names known kinds of
  * text with a bad and a good example of each, and candidate words that its words list. The prose fields of the
- * catalogs pass the writing rules of [instructions]. `docs/design.md` describes the check.
+ * catalogs pass the writing rules of [instructions], [Keys] checks the keys, and `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -46,7 +46,8 @@ class CatalogCheck(
                 references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
                     texts.vocabulary(Vocabulary(names() + repositories)) + texts.avoided(words) + writing() +
-                    documents(documents) + instructions?.violations().orEmpty()
+                    documents(documents) + Keys(resources, catalog, writingDetectors).violations(documents) +
+                    instructions?.violations().orEmpty()
         )
 
     private fun references(): List<Violation> =
