@@ -9,7 +9,7 @@ one command line runs the checks of commit messages, Markdown files, and comment
 - The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as T3 "The test cannot fail", and
   profiles that show each rule in a framework with a bad and a good example.
   [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
-- `code-slop-cli`, a self-contained jar that needs only a JDK:
+- `code-slop-cli`, a self-contained jar that needs only a JDK of Java 17 or later:
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
   - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
     agent edited have findings, at most three times after a prompt. A repository can switch on the checks of the texts

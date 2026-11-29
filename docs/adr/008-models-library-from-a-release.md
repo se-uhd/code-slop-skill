@@ -36,9 +36,11 @@ new.
 The third option, because it needs no account and no other service, and Gradle checks the jar against a checksum that
 the repository commits.
 
-* The jar `code-slop-models-<version>.jar` has no dependencies. A repository declares PlantUML and the Alloy Analyzer
-  itself, with the versions of its own version catalog, because an Ivy repository that serves only the jar gives Gradle
-  no metadata about dependencies.
+* The jar `code-slop-models-<version>.jar` contains no dependency. A repository declares PlantUML, the Alloy Analyzer,
+  and the Kotlin standard library itself, with the versions of its own version catalog, because an Ivy repository
+  that serves only the jar gives Gradle no metadata about dependencies. The Kotlin standard library needs at least the
+  version of `kotlin` in `gradle/libs.versions.toml` of the release. A Kotlin build declares it already, and a Java
+  build adds `org.jetbrains.kotlin:kotlin-stdlib`.
 * A repository declares the Ivy repository with the pattern `[revision]/[artifact]-[revision](-[classifier]).[ext]`
   below `https://github.com/se-uhd/code-slop-skill/releases/download`, as exclusive content for the group
   `de.seuhd.codeslop`, so that Gradle looks up no other dependency there. The classifier keeps a request for the

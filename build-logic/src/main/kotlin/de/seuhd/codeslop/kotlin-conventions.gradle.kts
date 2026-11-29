@@ -3,6 +3,7 @@ package de.seuhd.codeslop
 import dev.detekt.gradle.Detekt
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
 import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
 
@@ -16,13 +17,22 @@ plugins {
 
 val libs = the<VersionCatalogsExtension>().named("libs")
 val javaVersion = libs.findVersion("java").get().requiredVersion
+val javaTarget = libs.findVersion("java-target").get().requiredVersion
 
+// ADR-001 the build runs on the JDK of the toolchain and writes class files for the JDK of java-target, which the
+// code of a jar may call. The tests run on the toolchain and may use its API.
 kotlin {
     jvmToolchain(javaVersion.toInt())
     compilerOptions {
-        jvmTarget.set(JvmTarget.fromTarget(javaVersion))
+        jvmTarget.set(JvmTarget.fromTarget(javaTarget))
         allWarningsAsErrors.set(true)
     }
+}
+tasks.named<KotlinCompile>("compileKotlin") {
+    compilerOptions.freeCompilerArgs.add("-Xjdk-release=$javaTarget")
+}
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(javaTarget.toInt())
 }
 
 configure<KtlintExtension> {

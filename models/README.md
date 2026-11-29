@@ -114,6 +114,11 @@ trusts every other artifact and checks only this one:
 </configuration>
 ```
 
+The jar contains no dependency, and the Ivy repository gives Gradle no list of them (ADR 008). The repository declares
+PlantUML, the Alloy Analyzer, and the Kotlin standard library itself. A Kotlin build has the standard library already,
+and a Java build declares `org.jetbrains.kotlin:kotlin-stdlib` with at least the version of `kotlin` in
+`gradle/libs.versions.toml` of the release. The jar runs on Java 17 or later.
+
 In `models/build.gradle.kts`, the statechart task runs the `main` function of the repository, and the class diagram task
 runs the one of the library:
 
@@ -122,6 +127,7 @@ dependencies {
     implementation(codeSlop.models)
     implementation(libs.plantuml.mit)
     implementation(libs.alloy)
+    // in a Java build: implementation(libs.kotlin.stdlib)
 }
 
 fun JavaExec.runClassDiagram(mode: String) {

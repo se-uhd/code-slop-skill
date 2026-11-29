@@ -1,18 +1,27 @@
 package de.seuhd.codeslop.cli.mutation.pit
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.lang.classfile.AccessFlags
+import java.lang.classfile.AnnotationElement
+import java.lang.classfile.AnnotationValue
+import java.lang.classfile.Attributes
 import java.lang.classfile.ClassBuilder
 import java.lang.classfile.ClassFile
+import java.lang.classfile.ClassModel
 import java.lang.classfile.attribute.ModuleAttribute
 import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute
 import java.lang.classfile.attribute.SourceFileAttribute
+import java.lang.classfile.constantpool.ClassEntry
 import java.lang.constant.ClassDesc
 import java.lang.constant.ConstantDescs
 import java.lang.constant.MethodTypeDesc
 import java.lang.constant.ModuleDesc
 import java.lang.reflect.AccessFlag
+import java.net.URI
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.lang.classfile.Annotation as ClassAnnotation
@@ -20,6 +29,9 @@ import java.lang.classfile.Annotation as ClassAnnotation
 class ClassIndexTest {
     private companion object {
         const val OBJECT = "java.lang.Object"
+        const val MANY = 100
+        const val FIRST_CONSTANT_TAG = 10
+        const val UNUSED_TAG: Byte = 2
     }
 
     @TempDir
@@ -182,5 +194,124 @@ class ClassIndexTest {
 
         assertThat(compiled?.source).isEqualTo("de/seuhd/codeslop/cli/mutation/pit/ClassIndexTest.kt")
         assertThat(compiled?.test).isTrue()
+    }
+
+    @Test
+    fun `reads each class of the build and of the JDK as the class-file API of the JDK does`() {
+        val jdk = FileSystems.getFileSystem(URI.create("jrt:/")).getPath("modules", "java.base")
+        val files =
+            listOf(ClassIndex::class.java, ClassIndexTest::class.java)
+                .map {
+                    Path.of(
+                        it.protectionDomain.codeSource.location
+                            .toURI()
+                    )
+                }.flatMap { dir -> Files.walk(dir).use { paths -> paths.filter(::isClass).toList() } } +
+                listOf("java/lang/Math.class", "java/lang/invoke/MethodHandles.class", "module-info.class")
+                    .map(jdk::resolve)
+
+        assertThat(files).hasSizeGreaterThan(MANY)
+        files.forEach { file ->
+            val bytes = Files.readAllBytes(file)
+            assertThat(ClassIndex.read(bytes)).describedAs(file.toString()).isEqualTo(oracle(bytes))
+        }
+    }
+
+    @Test
+    fun `reads past the annotations of a method with each kind of element value`() {
+        val values =
+            listOf(
+                AnnotationValue.ofInt(1),
+                AnnotationValue.ofLong(2),
+                AnnotationValue.ofDouble(3.0),
+                AnnotationValue.ofString("s"),
+                AnnotationValue.ofEnum(ClassDesc.of("a.Kind"), "ONE"),
+                AnnotationValue.ofClass(ClassDesc.of("a.Value")),
+                AnnotationValue.ofAnnotation(ClassAnnotation.of(ClassDesc.of("a.Inner"))),
+                AnnotationValue.ofArray(AnnotationValue.ofBoolean(true), AnnotationValue.ofChar('c'))
+            )
+        val elements = values.mapIndexed { index, value -> AnnotationElement.of("v$index", value) }
+        val bytes =
+            bytes("a.T") { builder ->
+                builder.withMethod("x", noArguments, ClassFile.ACC_PUBLIC) { method ->
+                    method.with(
+                        RuntimeVisibleAnnotationsAttribute.of(
+                            ClassAnnotation.of(ClassDesc.of("a.Values"), elements),
+                            ClassAnnotation.of(ClassDesc.of("org.junit.jupiter.api.Test"))
+                        )
+                    )
+                    method.withCode { it.return_() }
+                }
+            }
+
+        assertThat(ClassIndex.read(bytes)?.test).isTrue()
+    }
+
+    @Test
+    fun `refuses bytes that are no class file`() {
+        val bytes = bytes("a.B")
+        val wrongMagic = bytes.copyOf().also { it[0] = 0 }
+        val unknownConstant = bytes.copyOf().also { it[FIRST_CONSTANT_TAG] = UNUSED_TAG }
+
+        assertThatThrownBy { ClassIndex.read(wrongMagic) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { ClassIndex.read(unknownConstant) }.isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    private fun isClass(path: Path): Boolean = path.fileName.toString().endsWith(".class")
+
+    private fun oracle(bytes: ByteArray): CompiledClass? {
+        val model = ClassFile.of().parse(bytes)
+        val internalName = model.thisClass().asInternalName()
+        if (internalName.substringAfterLast('/').endsWith("-info")) return null
+        val directory = internalName.substringBeforeLast('/', "")
+        val source =
+            model.findAttribute(Attributes.sourceFile()).map {
+                listOf(directory, it.sourceFile().stringValue()).filter(String::isNotEmpty).joinToString("/")
+            }
+        val name = internalName.replace('/', '.')
+        val supertypes = model.superclass().map { listOf(it) }.orElse(emptyList()) + model.interfaces()
+        val references =
+            model
+                .constantPool()
+                .filterIsInstance<ClassEntry>()
+                .mapNotNull(::referenced)
+                .toSet()
+        return CompiledClass(
+            name,
+            source.orElse(null),
+            test(model),
+            shared(model),
+            supertypes.map { it.asInternalName().replace('/', '.') },
+            references - name
+        )
+    }
+
+    private fun referenced(entry: ClassEntry): String? {
+        val name = entry.asInternalName().trimStart('[')
+        return when {
+            name == entry.asInternalName() -> name.replace('/', '.')
+            name.startsWith('L') && name.endsWith(';') -> name.substring(1, name.length - 1).replace('/', '.')
+            else -> null
+        }
+    }
+
+    private fun test(model: ClassModel): Boolean =
+        model.methods().any { method ->
+            method
+                .findAttribute(Attributes.runtimeVisibleAnnotations())
+                .map { attribute ->
+                    attribute.annotations().any { it.className().stringValue().startsWith("Lorg/junit/") }
+                }.orElse(false)
+        }
+
+    private fun shared(model: ClassModel): Boolean {
+        val visible = { flags: AccessFlags ->
+            !flags.has(AccessFlag.PRIVATE) && !flags.has(AccessFlag.SYNTHETIC)
+        }
+        return model.flags().has(AccessFlag.PUBLIC) &&
+            (
+                model.methods().any { visible(it.flags()) && it.methodName().stringValue() != "<clinit>" } ||
+                    model.fields().any { visible(it.flags()) }
+            )
     }
 }

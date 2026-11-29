@@ -16,7 +16,10 @@ import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Flow
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLException
@@ -209,8 +212,7 @@ class Tropes(
                         .timeout(Duration.ofSeconds(TIMEOUT_SECONDS))
                         .GET()
                         .build()
-                val body = HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_BYTES + 1L)
-                val future = client.sendAsync(request, body)
+                val future = client.sendAsync(request) { LimitedBody(MAX_BYTES + 1L) }
                 val response =
                     try {
                         future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -237,6 +239,43 @@ class Tropes(
                 Thread.currentThread().interrupt()
                 Response.Failure("interrupted")
             }
+    }
+}
+
+// ADR-001 the body up to its capacity, as BodyHandlers.limiting of Java 25 delivers it, and an IOException above it
+private class LimitedBody(
+    private val capacity: Long
+) : HttpResponse.BodySubscriber<ByteArray> {
+    private val body = CompletableFuture<ByteArray>()
+    private val bytes = ByteArrayOutputStream()
+    private var subscription: Flow.Subscription? = null
+
+    override fun getBody(): CompletionStage<ByteArray> = body
+
+    override fun onSubscribe(subscription: Flow.Subscription) {
+        this.subscription = subscription
+        subscription.request(Long.MAX_VALUE)
+    }
+
+    override fun onNext(item: List<ByteBuffer>) {
+        if (body.isDone) return
+        item.forEach { buffer ->
+            val chunk = ByteArray(buffer.remaining())
+            buffer.get(chunk)
+            bytes.write(chunk)
+        }
+        if (bytes.size() > capacity) {
+            subscription?.cancel()
+            body.completeExceptionally(IOException("the body has more than $capacity bytes"))
+        }
+    }
+
+    override fun onError(throwable: Throwable) {
+        body.completeExceptionally(throwable)
+    }
+
+    override fun onComplete() {
+        body.complete(bytes.toByteArray())
     }
 }
 

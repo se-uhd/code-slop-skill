@@ -135,6 +135,10 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- The three jars have the class files and the JDK API of Java 17, while the build runs on Java 25, so the hooks and
+  the jars of detekt and of the models run in a repository that pins Java 17 or 21 (ADR 001).
+- ADR 008 and `models/README.md` name the Kotlin standard library among the dependencies that a repository declares
+  for `code-slop-models`.
 - `mutation --tool pit --targets` follows a test class that moved to another file and the subclasses of a changed
   test class (ADR 011).
 - `--targets` chooses the classes that Kotlin generates for an inlined lambda, and a class with a mutant without a test

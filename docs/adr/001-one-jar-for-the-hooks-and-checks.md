@@ -36,6 +36,10 @@ Java 25, and Python or Node would be a new runtime for them.
 * `code-slop-cli-<version>.jar` holds the hook dispatcher, the checks, the test scanner, and `vendor`. It contains the
   Kotlin standard library and needs only a JDK. `code-slop-models-<version>.jar` holds the TLC and Alloy runners and
   the PlantUML rendering.
+* The build runs on Java 25, and the three jars have the class files and the JDK API of Java 17 (`java-target` in
+  `gradle/libs.versions.toml`). A repository runs the hooks on the Java that it pins, and it loads the jars of detekt
+  and of the models into its own Gradle and detekt, so a target of Java 25 would turn off every check in a repository
+  that pins Java 17 or 21. Java 17 is the oldest Java that the Alloy Analyzer supports.
 * Each release attaches both jars with their SHA-256 checksums. A Gradle build resolves them from the release, and mise
   pins the CLI jar with its checksum for the hooks.
 * A POSIX `sh` launcher filters the event of a hook with `grep` on its fields before it starts the JVM.

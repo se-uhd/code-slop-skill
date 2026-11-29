@@ -7,7 +7,7 @@ base {
     archivesName.set("code-slop-models")
 }
 
-// ADR-008 the jar has no dependencies, so a repository declares PlantUML and the Alloy Analyzer itself
+// ADR-008 the jar contains no dependency, so a repository declares PlantUML, the Alloy Analyzer, and kotlin-stdlib
 dependencies {
     compileOnly(libs.plantuml.mit)
     compileOnly(libs.alloy.core)
