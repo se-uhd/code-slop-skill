@@ -71,6 +71,8 @@ files that the class serves, but not for a detector of a heuristic rule.
   in `rules/writing.toml`, which lists the words that its rules detect;
 - every rule of `rules/writing.toml` names known kinds of text and a bad and a good example of each, and every rule
   besides a judgment rule names a writing detector of the registry, which in turn serves a rule;
+- the prose fields of the rules and the groups of the catalogs pass the deterministic writing rules of the kind
+  `instruction` when `[writing] kinds` of the repository names it (`CatalogInstructions`);
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
 
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
@@ -384,8 +386,8 @@ that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a 
 ## Writing rules
 
 The writing rules check the prose of a repository by its kind of text: comments, the messages of the code, commit
-messages, Markdown documents, and the texts of a session, such as the description of a pull request, which only the
-review skills and the hooks of these texts read. They have three parts (ADR 014):
+messages, Markdown documents, instructions, and the texts of a session, such as the description of a pull request,
+which only the review skills and the hooks of these texts read. They have three parts (ADR 014):
 
 - `plugins/code-slop/rules/ai-slop/` is a copy of rules of ai-slop-skill, its one source, which `gradle
   syncWritingRules` generates. `config/writing-rules.toml` pins the version and the commit, and selects the rules by
@@ -394,13 +396,30 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   `raw.githubusercontent.com` through an Ivy repository, and dependency verification checks their checksums.
   `writingRulesCheck`, which `gradle check` runs, renders the copy again and fails when the files differ. The copy has
   no other license than the repository, because the author of ai-slop licenses its rules to code-slop under MIT.
-- `plugins/code-slop/rules/writing.toml` holds the rules W1 to W47 of code-slop in its own words. Each names its
+- `plugins/code-slop/rules/writing.toml` holds the rules of code-slop in its own words: the deterministic rules W1 to
+  W24 and the heuristic rules W30 to W52. Each names its
   `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
   such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
   `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
   `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, with `candidate-reason`.
   `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
   to judgment.
+- The kind `instruction` is the text that tells an agent or a person what to do (`Instructions`): a `SKILL.md` and the
+  files under the `references/` of a skill, `AGENTS.md` and `CLAUDE.md` in any directory, and the Markdown files of
+  `.claude/rules/`, `.claude/agents/`, and `.claude/commands/`. The prose fields of the rules and the groups of a
+  catalog in `rules/<catalog>.toml` are instructions too, because the review skills follow them: `title`, `principle`,
+  `rationale`, `fix`, `exemption`, `detection-reason`, `candidate-reason`, and `evidence`. Every rule of `doc` also
+  names `instruction`, so an instruction gets the rules of documents and the rules below. An instruction in Markdown is
+  also a document, and with both kinds in `[writing] kinds`, `check-markdown` reports each finding once.
+  `catalog --check` applies the rules of `instruction` to the prose fields, which have no exemption comment, so a
+  finding there needs a new wording.
+- The rules of instructions and briefs follow the layer of Simplified Technical English (STE) of ai-slop. W3 limits a
+  sentence to 35 words, and W24 refuses a thing as the subject of a verb of a person, such as a repository that fixes
+  or a record that chooses. The heuristic rules report candidates: W48 a sentence of 26 to 35 words, W49 a light verb
+  with the noun of an action, W50 a passive verb without its actor, W51 a sentence that announces a list with a pronoun,
+  and W52 an abbreviation without a definition. W52 counts as defined an abbreviation in parentheses after its words,
+  an abbreviation before words with its initials, a term or a variant of the glossary of the repository, and the common
+  abbreviations of the rule.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
@@ -408,7 +427,8 @@ review skills and the hooks of these texts read. They have three parts (ADR 014)
   a `\n` of a message breaks its line. A Markdown block is the text of an HTML line or of a GitHub alert too, and a
   table of vocabulary to avoid quotes the words of its first column only. `Sources` makes the passages from the comment
   extractor, the lines of `MarkdownLines`, a commit message, and the string literals of the message calls of the
-  comment profiles.
+  comment profiles. `Instructions` makes one passage for each prose field of a catalog, at the line of its text, with
+  each line of a string that spans lines as a line of the passage.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
@@ -701,7 +721,8 @@ kind. The writing rules implement it as a service of `java.util.ServiceLoader` i
 | comment, message | `comment`, `message`: the STE subset and the tropes of comments | yes | refused (W5) |
 | commit | `commit`: the commit format and the tropes of commits | yes | refused (W5) |
 | post: pull request, merge request, issue, comment, chat | `doc` and `pr`: the general subset and the tropes of pull requests | yes | allowed |
-| brief, report, reply | `doc`: the general subset | yes | allowed |
+| brief | `doc`: the general subset, and the rules of instructions: W3 and W24, and W48 to W52 as candidates | yes | allowed |
+| report, reply | `doc`: the general subset | yes | allowed |
 
 `plugins/code-slop/hooks/texts.toml` lists for each kind the rules that refuse a text, from the measurement of
 [measurements.md](measurements.md#writing-rules-in-the-hooks). Every other deterministic finding is a note: the avoided

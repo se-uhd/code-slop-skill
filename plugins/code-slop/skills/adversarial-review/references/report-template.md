@@ -6,11 +6,16 @@ blocks.
 ## 1. Scope
 
 The status: `running`, `stopped`, or `complete`. The repository, the commit, and the state of the working tree, and for
-a diff the base, the target, and the count of changed files and lines. The version of code-slop, the client, whether the
-reviewers ran as subagents or one after another in one session, the number of reviewers and disprovers and the limit of
-the disprovers, the start time and the run time, the documents of requirements and design, and the hard constraints that
-the review followed, each with its file and how the review followed it, such as the container in which the tools ran. A
-stopped run that this run cleaned up, with the path of its scratch directory.
+a diff the base, the target, and the count of changed files and lines. The scope also names these facts:
+
+- the version of code-slop and the client;
+- whether the reviewers ran as subagents or one after another in one session;
+- the number of reviewers and disprovers, and the limit of the disprovers;
+- the start time and the run time;
+- the documents of requirements and design;
+- the hard constraints that the reviewers followed, each with its file and how they followed it, such as the container
+  in which the tools ran;
+- a stopped run that this run cleaned up, with the path of its scratch directory.
 
 ## 2. Summary
 
@@ -22,10 +27,10 @@ Count each finding once, under the area of its rule. The finding names the other
 
 ## 3. Findings
 
-The confirmed findings, the most severe first and then by area. Each one has the form of the brief of a reviewer, a
-number of the report (`F1`, `F2`, and so on) in place of the number of the reviewer, the areas that found it, and the
-verdict of the disproving pass. Quote the commands and the output of each reproduction, because the scratch directory
-is gone when the user reads the report.
+The confirmed findings, the most severe first and then by area. Each one has the form of the brief of a reviewer, with a
+number of the report (`F1`, `F2`, and so on) in place of the number of the reviewer. Each one also names the areas of
+the reviewers that found it and the verdict of the disproving pass. Quote the commands and the output of each
+reproduction, because the scratch directory is gone when the user reads the report.
 
 ## 4. Deterministic checks
 

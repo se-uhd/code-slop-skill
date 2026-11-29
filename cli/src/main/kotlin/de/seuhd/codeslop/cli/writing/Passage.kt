@@ -12,6 +12,9 @@ enum class TextKind(
     COMMIT("commit"),
     DOC("doc"),
     MESSAGE("message"),
+
+    /** A text that tells an agent or a person what to do, such as a skill, `AGENTS.md`, or a rule of a catalog. */
+    INSTRUCTION("instruction"),
     POST("post"),
     BRIEF("brief"),
     REPORT("report"),

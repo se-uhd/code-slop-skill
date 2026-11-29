@@ -383,6 +383,66 @@ that only records its arguments:
 The recorded events of Codex 0.172 show that it denies a call on `"deny"`, runs it without a word on `"ask"`, and gives
 `additionalContext` to the model, so Codex gets the note instead of the question.
 
+## Writing rules of instructions and briefs
+
+The branch `instruction-rules` added the kind `instruction` and the rules W3, W24, and W48 to W52 for instructions and
+briefs. On 2026-11-29, `code-slop writing --candidates` of that branch ran read-only over these texts:
+
+- the skills, `AGENTS.md`, `CLAUDE.md`, and the prose fields of the catalogs of code-slop (6e0ec74f, with
+  `--kinds instruction`);
+- the skills, `AGENTS.md`, and `CLAUDE.md` of ai-slop-skill (2f90fa8), and its rule files `shared/rules-*.md` with
+  `--as instruction`;
+- `AGENTS.md`, `CLAUDE.md`, and `.claude/rules/` of the branches of the five consumers that switch to code-slop:
+  coffee-kitty (d811316), campus-coffee-consumption (b3f255e7), mattermost-plugins (d74a4b7), pi-mail (09d643a), and
+  seuhd-infra (4a3ab12);
+- the 94 briefs of the Agent tool in the session that built this branch, with `--as brief` in an empty repository,
+  so that no glossary defined an abbreviation.
+
+A true finding is one that the principle of the rule covers. A false finding is one on text that the rule does not
+mean, such as a word in capitals that is no abbreviation. The repository holds the counts only, and no text of the
+session.
+
+| Rule | code-slop | ai-slop | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra | Briefs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| W3 more than 35 words | 72, now 0 | 137 | 6 | 136 | 37 | 2 | 0 | 169 |
+| W24 a thing as the actor | 3, now 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| W48 26 to 35 words | 164, now 192 | 269 | 38 | 235 | 80 | 5 | 1 | 264 |
+| W49 light verb and noun | 3, now 1 | 2 | 1 | 1 | 0 | 0 | 0 | 6 |
+| W50 passive without actor | 57, now 56 | 220 | 6 | 92 | 47 | 2 | 1 | 199 |
+| W51 colon setup | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 4 |
+| W52 abbreviation | 29, now 9 | 40 | 24 | 80 | 15 | 2 | 1 | 167 |
+
+| Rule | Judged | False | Decision |
+| --- | --- | --- | --- |
+| W3 | all 72 of code-slop, 25 of the consumers, 20 of ai-slop and the briefs, and 40 more of the briefs | 0 | fails in `instruction`, refuses a brief |
+| W24 | every hit: 3 of code-slop | 0 | fails in `instruction`, refuses a brief |
+| W48 | 20 | 9 with one point, which the rule keeps | candidate |
+| W49 | all 13 of the first run | 9: a causative `make`, as in `make a failing check pass`, and `give` with two objects | candidate |
+| W50 | 20 | 9: an adjective such as `is untrusted`, an idiom such as `what is left`, or an unknown actor | candidate |
+| W51 | all 6 | 2: `They` after the sentence that names its subject | candidate |
+| W52 | every distinct abbreviation of 338 hits | 4: `IntelliJ IDEA` twice, the level `AA` of WCAG, and the graph format `DOT` | candidate |
+
+The first run found false findings that the tuning removed. Each change has a test that failed before it:
+
+- W24 matched a denial that states the rule, as in `a repository cannot fix anything` in two briefs, and the command
+  `Record changes to` of mattermost-plugins. It now leaves out a modal with not and a singular noun without an article.
+  A probe over the other Markdown files of the repositories found three nouns after a preposition, as in `a change of
+  the template changes the check`, and W24 now leaves out a noun after a preposition.
+- W52 matched the key words of RFC 2119, the methods of HTTP, the levels of a log, a key word of the configuration of
+  TLC such as `INVARIANT`, and an identifier with a hyphen such as `CC-BY-4.0`. The list `capitals` names the words
+  that a convention writes in capitals, a word of more than five letters is no abbreviation, and an identifier with a
+  hyphen keeps its name. The four false findings that remain are names in capitals, which a list of words cannot tell
+  from an abbreviation, so W52 gives candidates. A repository can define such a name in its glossary.
+
+Every rule of documents names the kind `instruction` too. These rules gave no finding in the prose fields of the
+catalogs of code-slop. In the other instructions, they gave the findings of documents that the measurement above
+judged, such as W11 in the rules of campus, and in the briefs, W1, W10, and W22 found true findings, such as
+`escape hatch`.
+
+The findings of code-slop are rewritten, and `gradle check` passes with `instruction` in `[writing] kinds`. The
+remaining W52 candidates of code-slop are rule IDs, such as `CM13`, which a later change of the IDs replaces. The
+rewrite split long sentences into sentences of 26 to 35 words, so W48 has more candidates than before.
+
 ## Equivalent mutants of PIT
 
 On 2026-11-27, the tests of the branches `kill-lang`, `kill-lang2`, `kill-ts`, `kill-kotlin`, `kill-go-core`, and

@@ -22,8 +22,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
 - `rules/tests.toml` holds the general rules, one `[[rule]]` per ID, with the detection class, and
   `rules/references.toml` the sources that the rules cite.
 - `profiles/<language>/<framework>/profile.toml` shows how a rule appears in a framework, with a bad and a good
-  example, the rules that do not apply there, the native tool that already checks a rule, and the sources of the
-  profile.
+  example. It also names the rules that do not apply there, the native tool that already checks a rule, and the
+  sources of the profile.
 - `mutation/<tool>/README.md` tells how to run a mutation testing tool and read its report.
 
 The scanner is `code-slop scan-tests`. Run it as `java -jar "$JAR" scan-tests`, where `$JAR` is the file in
@@ -34,9 +34,9 @@ apply the deterministic rules by reading the code, with the examples of the prof
 ## Workflow
 
 1. **Scope.** Record the repository, `git rev-parse HEAD`, the parts that you review, and the test files and test
-   functions per language. Find the profiles that apply: A profile applies to a test file that contains one of its
-   `markers`, to every test file of its language when it has none, and to all test files when a build file matches
-   its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those.
+   functions per language. Find the profiles that apply. A profile applies to a test file that contains one of its
+   `markers`, and to every test file of its language when it has none. It applies to all test files when a build file
+   matches its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those.
 
 2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on stdout,
    both as `path:line: [ID] message`. Every error is a finding unless a test proves the scanner wrong. Report such an
@@ -60,15 +60,15 @@ apply the deterministic rules by reading the code, with the examples of the prof
    Report a pattern once with all its locations and the count.
 
 5. **Confirmation.** Confirm the strongest findings, at least one per category with findings, by running them:
-   create a detached worktree in a scratch directory (`git worktree add --detach <dir> HEAD`), make the change of the
+   create a detached worktree in a scratch directory (`git worktree add --detach <dir> HEAD`), apply the change of the
    finding there, run only the affected test, record whether it passed, and remove the worktree with
    `git worktree remove --force <dir>`. Never change the checkout of the user.
 
-6. **Deterministic checks.** For each pattern that you found, and for the patterns that the repository could easily
-   acquire, propose a check: a detector of `scan-tests`, or the native tool that the profile names, such as a detekt,
-   ESLint, or golangci-lint rule. State what it flags, its limits, the findings and false positives on the current
-   code (measured or estimated, and say which), and the exemption that it accepts. Say plainly when a pattern needs
-   judgment.
+6. **Deterministic checks.** For each pattern that you found, and for the patterns that a later change could easily add,
+   propose a check. The check is a detector of `scan-tests`, or the native tool that the profile names, such as a rule
+   of detekt, ESLint, or golangci-lint. State what it flags and its limits. State the findings and false positives on
+   the current code, measured or estimated, and say which. State the exemption that it accepts. Say plainly when a
+   pattern needs judgment.
 
 7. **Report.** Write `build/code-slop/review-tests.md` below the root of the repository with the template of
    `references/report-template.md`. Git and the Markdown checks of a build ignore `build/`, so the report stays out of

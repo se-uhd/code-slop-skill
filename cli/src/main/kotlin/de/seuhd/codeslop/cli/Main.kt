@@ -32,6 +32,7 @@ import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
+import de.seuhd.codeslop.cli.writing.CatalogInstructions
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.TropesCommand
 import de.seuhd.codeslop.cli.writing.WritingReport
@@ -345,9 +346,17 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
         val root = terminal.root(options)
         val resources = Resources.repository(root)
-        val words = AvoidedWords.from(terminal.config(options, root))
+        val config = terminal.config(options, root)
         val check =
-            CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root), words)
+            CatalogCheck(
+                resources,
+                Detectors.all,
+                MutationAdapters.all,
+                Languages.all,
+                Implementations(root),
+                AvoidedWords.from(config),
+                instructions = CatalogInstructions(config, root)
+            )
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
             docs.render().forEach { (path, text) ->

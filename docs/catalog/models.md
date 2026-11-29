@@ -22,11 +22,13 @@ files instead.
 
 ### M1: Model a flow whose correctness depends on the order of its steps
 
-When the behavior of a feature depends on the order of the steps of one or more actors, such as adding, undoing,
+The behavior of a feature can depend on the order of the steps of one or more actors, such as adding, undoing,
 and
-correcting a count, write a behavior model of the flow and let a model checker explore every state that the
-steps
-reach. One model covers one flow, and its header names the requirements and the code that it follows.
+correcting a count. For such a feature, write a behavior model of the flow, and let a model checker explore
+every
+state that the steps reach. One model covers one flow, and its header names the requirements and the code that
+it
+follows.
 
 
 Why: A reviewer reads one function at a time. The code does not show which states a user can reach and which steps
@@ -135,9 +137,11 @@ Exemption: None.
 
 ### M6: Hand the stakeholder the chart, each broken rule with its shortest path, and what the model leaves out
 
-A review of a model gets the chart, the sentence of each broken rule with the shortest path to a state that breaks
-it in
-the words of the chart, and the parts of the behavior that the model leaves out, such as its bounds.
+The reviewer of a model gets the chart and the sentence of each broken rule. Each broken rule comes with the
+shortest
+path to a state that breaks it, in the words of the chart. The reviewer also gets the parts of the behavior
+that the
+model leaves out, such as its bounds.
 
 
 Why: A stakeholder can judge a path of five steps but not a state graph, and a model that hides its bounds claims
@@ -157,11 +161,11 @@ A model of existing code has a replay test. The checker writes the complete stat
 the
 chart. For each step, the test builds the state before the step in the code in several ways, such as at the last
 instant
-of a period, calls the function that the action names, and compares the state of the code with the state
-after the step.
-A refused request must fail with the error of its action and change nothing. Random walks start at
-an initial state and
-let the code build its own state.
+of a period. Then the test calls the function that the action names, and it compares the state of the code
+with the
+state after the step. A refused request must fail with the error of its action and change nothing. Random walks start
+at
+an initial state and let the code build its own state.
 
 
 Why: Without a replay, the model checks a design that the code may not follow, and the diagram shows behavior that
@@ -257,13 +261,13 @@ Exemption: None.
 
 The structure model states each value rule once: a predicate for the accepted values of a property and a named bound
 for
-each limit, such as a largest length. The test reads every place in the code that states a bound, such as a
-constant, an
-annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the
-database, and
-compares it with the bound of the model. It sends a value at each limit to the code and compares the
-refusal with the
-predicate.
+each limit, such as a largest length. The test reads every place in the code that states a bound. Such a place
+is a
+constant, an annotation of the API, a constraint of a domain class, the width of a column, or a constraint of
+the
+database. The test compares each bound with the bound of the model. It sends a value at each limit to the code and
+compares the
+refusal with the predicate.
 
 
 Why: A value that one layer accepts and another refuses passes every test of a single layer and fails in production.

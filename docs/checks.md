@@ -144,12 +144,15 @@ W4 of `rules/writing.toml` applies the same words to commit messages, messages, 
 The writing rules of `plugins/code-slop/rules/writing.toml` apply to the kinds of text that `kinds` names. A
 deterministic rule fails the check of its kind of text, and a heuristic rule only gives candidates to
 `code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment`,
-`check-markdown` those of `doc`, `check-commit` those of `commit`, and `check-messages` those of `message`. Without the
-table, nothing of it fails.
+`check-markdown` those of `doc`, `check-commit` those of `commit`, and `check-messages` those of `message`.
+`check-markdown` also applies the rules of `instruction` to the instructions among the Markdown files: a `SKILL.md`,
+the files under the `references/` of a skill, `AGENTS.md`, `CLAUDE.md`, and the files of `.claude/rules/`,
+`.claude/agents/`, and `.claude/commands/`. In a checkout of code-slop, `catalog --check` applies them to the prose
+fields of the catalogs. Without the table, nothing of it fails.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, and `message` |
+| `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, `message`, and `instruction` |
 | `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
 | `max-sentence-words` | 35 | the words of a sentence of W3; above 35 as `{ words = <n>, reason = "<reason>" }` |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
@@ -168,7 +171,14 @@ comment with the ID of a writing rule exempts the lines that `[exemptions]` desc
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
 `candidate-reason` says why. `code-slop writing --as <kind> <file>...` reads files as texts of a kind, such as the
-description of a pull request as a post.
+description of a pull request as a post. With `--as instruction`, it reads a catalog in `rules/<catalog>.toml` by its
+prose fields and any other file as Markdown.
+
+To check one text before it goes out, such as a brief before an agent starts a subagent with it, write the text to a
+file and run `code-slop check-text --kind brief <file>`, or pass it on stdin. The command exits with 2 and lists the
+findings of the rules that refuse a brief, and it prints the other findings as notes. `code-slop writing --as brief
+--candidates <file>` also prints the candidates of the heuristic rules, such as W52 for an abbreviation without a
+definition.
 
 ## `[messages]`
 

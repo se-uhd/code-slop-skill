@@ -10,8 +10,8 @@ metadata:
 # Review of the tests of a change
 
 This skill reviews the tests of one change: the lines between a base and the working tree. It finds what the review of
-a whole repository finds in the changed tests, and two patterns that only a diff shows: an expected value that changes
-together with the code that it checks, and a change that weakens a test.
+a whole repository finds in the changed tests. It also finds two patterns that only a diff shows: an expected value
+that changes together with the code that it checks, and a change that weakens a test.
 
 ## Client and paths
 
@@ -49,9 +49,9 @@ Git repository, stop and suggest `/code-slop:review-tests`.
    that they depend on. For changed production code without a changed test, name the behavior that no test checks
    (G1 when stored data depends on it).
 
-5. **Confirmation.** In a detached scratch worktree of the working tree (commit nothing in the user's checkout; copy
-   the changed files into the worktree), revert or break each changed production line that a new test claims to
-   check, run the new test, and record whether it fails. A test that still passes is a T finding.
+5. **Confirmation.** Create a detached scratch worktree of the working tree, and copy the changed files into it.
+   Commit nothing in the checkout of the user. In the worktree, revert or break each changed production line that a new
+   test claims to check, run the new test, and record whether it fails. A test that still passes is a T finding.
 
 6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section and
    the A findings in a table of their own. Git and the Markdown checks ignore `build/`. Do not commit the report.

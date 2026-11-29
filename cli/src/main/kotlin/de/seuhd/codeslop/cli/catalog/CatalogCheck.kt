@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.mutation.MutationAdapter
 import de.seuhd.codeslop.cli.tests.Detector
+import de.seuhd.codeslop.cli.writing.CatalogInstructions
 import de.seuhd.codeslop.cli.writing.WritingDetector
 import de.seuhd.codeslop.cli.writing.WritingDetectors
 import de.seuhd.codeslop.cli.writing.WritingRule
@@ -15,7 +16,8 @@ import de.seuhd.codeslop.cli.writing.WritingRule
  * exists, and every rule has a known detection class. Every deterministic rule is detected or declared not applicable
  * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
  * [words] that the repository avoids, and the generated documents are current. Every writing rule names known kinds of
- * text with a bad and a good example of each. `docs/design.md` describes the check.
+ * text with a bad and a good example of each, and the prose fields of the catalogs pass the writing rules of
+ * [instructions]. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -24,11 +26,16 @@ class CatalogCheck(
     private val languages: List<LanguageAdapter>,
     private val implementations: Implementations = Implementations(null),
     private val words: AvoidedWords = AvoidedWords(emptyMap()),
-    private val writingDetectors: List<WritingDetector> = WritingDetectors.all
+    private val writingDetectors: List<WritingDetector> = WritingDetectors.all,
+    private val instructions: CatalogInstructions? = null
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
     private val ids = catalog.rules.map { it.id }.toSet()
+    private val profileIds = profiles.map { it.id }.toSet()
+    private val languageIds = languages.map { it.id }.toSet()
+    private val detectorRules = detectors.map { it.rule }.toSet()
+    private val writingDetectorNames = writingDetectors.map { it.name }.toSet()
     private val texts = CatalogTexts(resources, catalog, profiles)
 
     /** Checks the layers, and compares [documents], the files of `docs/catalog/` by path, with the rendered ones. */
@@ -37,7 +44,8 @@ class CatalogCheck(
             violations =
                 references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
-                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + writing() + documents(documents)
+                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + writing() + documents(documents) +
+                    instructions?.violations().orEmpty()
         )
 
     private fun references(): List<Violation> =
@@ -46,7 +54,7 @@ class CatalogCheck(
             listOfNotNull(
                 Violation(name, null, "names the unknown rule ${detector.rule}").takeIf { detector.rule !in ids },
                 Violation(name, null, "names the unknown profile ${detector.profile}").takeIf {
-                    detector.profile != Detector.ANY && profiles.none { it.id == detector.profile }
+                    detector.profile != Detector.ANY && detector.profile !in profileIds
                 }
             )
         } +
@@ -63,7 +71,7 @@ class CatalogCheck(
                     Violation(path, null, "${rule.id}: the detection class '$value' is none of $CLASSES")
                 }
 
-                rule.detection == Detection.JUDGMENT && detectors.any { it.rule == rule.id } -> {
+                rule.detection == Detection.JUDGMENT && rule.id in detectorRules -> {
                     Violation(path, null, "${rule.id}: a judgment rule has a detector")
                 }
 
@@ -95,7 +103,7 @@ class CatalogCheck(
             val path = "profiles/${profile.id}/profile.toml"
             val covered = profile.config.tables("native").flatMap { it.strings("covers").orEmpty() }
             val unknown = (profile.entries + profile.notApplicable + covered).filter { it !in ids }
-            val language = profile.language.takeIf { id -> languages.none { it.id == id } }
+            val language = profile.language.takeIf { it !in languageIds }
             unknown.map { Violation(path, null, "names the unknown rule $it") } +
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
         }
@@ -128,13 +136,12 @@ class CatalogCheck(
 
     private fun writing(): List<Violation> {
         val rules = WritingRule.of(catalog)
+        val named = rules.map { it.detector }.toSet()
         val path = "rules/${WritingRule.CATALOG}.toml"
         return rules.flatMap { rule ->
             val detector =
                 Violation(path, null, "${rule.id}: names the detector ${rule.detector}, which no writing detector has")
-                    .takeIf {
-                        rule.detection != Detection.JUDGMENT && writingDetectors.none { it.name == rule.detector }
-                    }
+                    .takeIf { rule.detection != Detection.JUDGMENT && rule.detector !in writingDetectorNames }
             val kinds =
                 rule.unknownKinds.map {
                     Violation(
@@ -154,9 +161,8 @@ class CatalogCheck(
             listOfNotNull(detector) + kinds + examples
         } +
             writingDetectors
-                .filter { detector ->
-                    rules.isNotEmpty() && rules.none { it.detector == detector.name }
-                }.map {
+                .filter { rules.isNotEmpty() && it.name !in named }
+                .map {
                     Violation(it.javaClass.name, null, "is the writing detector ${it.name}, which no rule names")
                 }
     }

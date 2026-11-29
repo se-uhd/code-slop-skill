@@ -9,9 +9,10 @@ line that asks for an action is a defect of the catalog to report. A rule ID nam
 applies the trope. A trope without a rule is a matter of judgment, which the review applies with the fetched catalog.
 
 The kinds of text are those of `rules/writing.toml`: `comment` (line, block, and doc comments), `commit` (subjects and
-bodies), `message` (output, logs, and errors of a program), `doc` (README, decision records, changelog, design notes,
-skills), and the texts of a session: `post` (pull requests, merge requests, issues, and their comments), `brief` and
-`report` (the texts to and from a subagent), and `reply` (the answers of an agent). Names, such as identifiers and test
+bodies), `message` (output, logs, and errors of a program), `doc` (README, decision records, changelog, design notes),
+`instruction` (skills, `AGENTS.md`, the rules of an agent, and the prose fields of the catalogs), and the texts of a
+session: `post` (pull requests, merge requests, issues, and their comments), `brief` and `report` (the texts to and from
+a subagent), and `reply` (the answers of an agent). Names, such as identifiers and test
 names, are a kind of their own, which only the review and the glossary check read.
 
 | Trope (status) | Kinds | How it looks there | code-slop |
@@ -21,10 +22,10 @@ names, are a kind of their own, which only the review and the glossary check rea
 | Short punchy fragments (rising) | doc, post, commit | `Fast. Simple. Tested.` in a README | W31, heuristic |
 | Reasoning leak (new) | comment, commit, post | `Let me fix this`, `As requested, ...`, `Now we call the parser` | W5; W32 for `now we`, heuristic |
 | Premise stacking (new) | post | three paragraphs of context before a one-line request | judgment |
-| Preamble (new) | commit, post, comment | `This commit updates ...`, `This function is responsible for` | W6; W46 in doc comments, heuristic |
+| Preamble (new) | commit, post, comment, instruction, brief | `This commit updates ...`, `This function is responsible for`, `These hide an effect:` before a list | W6; W46 in doc comments and W51 before a list, heuristic |
 | Grandiose stakes inflation (rising) | commit, post, doc | `a critical fix that greatly improves the reliability` | W33, heuristic |
 | Compulsive counting (new) | commit, post, doc | `This change makes three improvements:` | W34, heuristic |
-| Invented concept labels (rising) | comment, doc, name | `the retry paradox`, a test named after an invented label | candidates of `code-slop glossary --check` |
+| Invented concept labels (rising) | comment, doc, name, instruction, brief | `the retry paradox`, a test named after an invented label, `RW` for an area of a review | candidates of `code-slop glossary --check`; W52 for an abbreviation, heuristic |
 | Rule of Three (consistent) | doc, post | `fast, reliable, and secure` in a README | judgment |
 | Belaboring the unnecessary (new) | comment, post | a comment that defends an obvious choice at length | judgment |
 | Magic adverbs (consistent) | comment, commit, doc, message | `quietly drops the event`, `seamlessly` | W7 |

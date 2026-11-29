@@ -64,9 +64,9 @@ title = "The changelog follows Keep a Changelog"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-The changelog starts with its title, has a heading per version with the newest first, the sections Added, Changed, \
-Deprecated, Removed, Fixed, and Security in this order, each once and with a bullet, and only bullets of at most \
-the lines of its entry.\
+The changelog starts with its title and has a heading for each version, with the newest version first. A version \
+has the sections Added, Changed, Deprecated, Removed, Fixed, and Security in this order, each once and with a \
+bullet. A bullet has at most the lines that the entry of the changelog in the limits file names.\
 """
 rationale = "A fixed structure lets a reader and a release tool find a change."
 fix = "Move the entry into its section, split a long bullet, and order the versions."
@@ -79,9 +79,10 @@ title = "A decision record has the structure of its template"
 detection = "deterministic"
 checked-by = ["check-markdown"]
 principle = """
-A decision record has a file name with its number, one title, the sections and metadata headings of its template in \
-their order, a status of the template with links to the records that amend or supersede it, a date, the people \
-involved, between two and five considered options, and sections within their limits.\
+A decision record has a file name with its number and one title. It has the sections and the metadata headings of \
+its template in their order. Its status is a status of the template, with links to the records that amend or \
+supersede it. It names a date, the people involved, and two to five considered options, and each section stays \
+within its limit.\
 """
 rationale = "One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors."
 fix = "Follow the template, and move details that do not fit into a document that the record links."

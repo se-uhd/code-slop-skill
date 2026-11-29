@@ -58,8 +58,8 @@ its model, or when a diagram has no model. Commit the diagram together with the 
   `TextWithNul`, `BelowMin`, `Min`, `Max`, and `AboveMax`.
 - The predicate `valid<Sig><Field>` states which of these values the code accepts for a property, and a function
   without parameters, such as `fun userNameMaxLength: Int { 255 }`, states a bound (M12).
-- A fact states what the code keeps true, such as one consumption per user, and an assertion with a `check` command
-  states a rule that follows from the facts, such as that no text property accepts the NUL character. A broken
+- A fact states what the code keeps true, such as one consumption per user. An assertion with a `check` command
+  states a rule that follows from the facts, such as that no text property accepts the null character. A broken
   assertion is a finding (M2).
 
 ## Read the class diagram
@@ -81,7 +81,7 @@ its model, or when a diagram has no model. Commit the diagram together with the 
 When a property of a stored class is added or changed, change the model in the same step:
 
 1. Give the sig of the class a field for the property, and for a text or number property a predicate
-   `valid<Sig><Field>`. Add the predicate of a text property to the assertion about the NUL character, when the model
+   `valid<Sig><Field>`. Add the predicate of a text property to the assertion about the null character, when the model
    has one.
 2. Add the concrete values of the property to the tables of the conformance test, which fails until the model and the
    class match (M11, M12).
@@ -91,13 +91,15 @@ When a property of a stored class is added or changed, change the model in the s
 
 The conformance test checks (M11, M12):
 
-- that each class sig is a class of the domain with the same properties, and that each stored class of the domain is a
-  sig or in a list of the classes that the model leaves out, each with its reason;
+- that each class sig is a class of the domain with the same properties;
+- that each stored class of the domain is a sig, or is in the list of the classes that the model leaves out with its
+  reason;
 - that each enum of the domain has the one sigs of its abstract sig;
 - that the code accepts exactly the values that each predicate `valid<Sig><Field>` accepts, by sending each value to
   the service that stores the class;
-- that a bound has the value of the function of the model in every place of the code that states it, such as a constant,
-  an annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the database;
+- that a bound has the value of the function of the model in every place of the code that states it. Such a place is a
+  constant, an annotation of the API, a constraint of a domain class, the width of a column, or a constraint of the
+  database;
 - that each check of the model finds no counterexample and each run finds an instance.
 
 [`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of

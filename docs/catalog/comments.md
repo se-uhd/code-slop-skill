@@ -23,17 +23,17 @@ files instead.
 
 ### CM1: A comment outside a doc comment points to a decision, a document, or an external constraint
 
-A comment that is not a doc comment is a pointer: It names a decision record and the part of it that applies, a section
-of a document, or an external constraint with a link and a reason. Every other comment is deleted, and its content moves
-into a name, a type, a test, a check, or a decision record.
+A comment that is not a doc comment is a pointer. It names a decision record and the part of it that applies, a section
+of a document, or an external constraint with a link and a reason. The writer deletes every other comment and moves its
+content into a name, a type, a test, a check, or a decision record.
 
 Why: A comment that explains what the code does repeats the code and goes stale when the code changes, because no build
 fails on it. A rule in a comment does not stop the next change from breaking it, while a type, a test, or a check does.
 A pointer stays short, and a check can verify that its target exists.
 
 Fix: Delete a comment that restates the code. Turn a rule into a type, a test, or a check. Move a reason into a decision
-record and point to it with its number and the part that applies, or name the external constraint with a link and the
-reason that the code cannot change it.
+record, and point to the record with its number and the part that applies. Name an external constraint with a link and
+the reason why the code cannot change it.
 
 Exemption: A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile
 lists the directive prefixes of its language.
@@ -49,8 +49,8 @@ References:
 A pointer to a decision or an external constraint is at most three lines long. A longer explanation belongs in the
 record that the pointer names.
 
-Why: Three lines hold a link and a reason. More lines turn the pointer back into an explanation, which CM1 moves out of
-the code.
+Why: Three lines hold a link and a reason. More lines turn the pointer back into an explanation. The first rule of this
+catalog asks for an explanation in a decision record instead.
 
 Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
 
@@ -63,9 +63,9 @@ References:
 
 ### CM3: A doc comment is short
 
-A doc comment states the contract of a declaration in a few lines: at most six lines of description on a type and three
-on a member in the default limits, and one line for each tag. A repository sets its own limits from the distribution of
-its doc comments.
+A doc comment states the contract of a declaration in a few lines. In the default limits, a doc comment has at most six
+lines of description on a type, three on a member, and one line for each tag. The maintainers of a repository set its
+own limits from the distribution of its doc comments.
 
 Why: A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that
 belongs in a decision record. The limits of the consumer repositories came from the median and the 90th percentile of
@@ -151,8 +151,8 @@ References:
 
 ### CM8: A comment has no filler phrase and no inflated word
 
-A comment states its point without a lead-in such as "note that" or "it is worth noting", without praise such as
-"powerful" or "seamless", and with the plain word instead of an inflated one, such as `use` instead of `utilize`.
+A comment states its point without a lead-in such as "note that" or "it is worth noting" and without praise such as
+"powerful" or "seamless". It uses the plain word instead of an inflated one, such as `use` instead of `utilize`.
 
 Why: These phrases add words and no information, and they mark text that an agent wrote without review. The list follows
 the general layer of the writing rules of ai-slop.

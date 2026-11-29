@@ -12,14 +12,14 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 - Never run `gradle --stop`, and never end a process that you did not start. The agents on a machine share the daemons
   of `~/.gradle`, and `--stop` ends the builds of all of them. Give a long run, such as PIT, a daemon registry of its
   own with `-Dorg.gradle.daemon.registry.base=<directory>`, so that a `--stop` elsewhere cannot end it.
-- `gradle build` compiles with warnings as errors and runs ktlint, detekt with type resolution, the tests, the check of
-  the coverage minimums, CPD, `scanTests` (the test scanner over the tests of the repository), `checkMarkdown`,
-  `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run it before every
-  commit. `gradle ktlintFormat` applies the fixes of ktlint.
-- CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011), each night over every class
-  and for a change over the classes that it can affect (`scripts/pit-job.sh`), the check of the workflows,
-  `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh`
-  before a push when Docker is available.
+- `gradle build` compiles with warnings as errors. It runs ktlint, detekt with type resolution, the tests, the check of
+  the coverage minimums, and CPD. It also runs `scanTests` (the test scanner over the tests of the repository),
+  `checkMarkdown`, `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run
+  it before every commit. `gradle ktlintFormat` applies the fixes of ktlint.
+- CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011). PIT runs each night over
+  every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). Further jobs of CI
+  run the check of the workflows, `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana.
+  Run `scripts/run-qodana.sh` before a push when Docker is available.
 - `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
 - ADR 002, ADR 007, and ADR 011 give the reason for each threshold. Never lower a threshold to make a build pass; raise
   it with a new measurement.
@@ -48,9 +48,9 @@ The general rules stay apart from their implementations (ADR 004):
   such as `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
 - The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
 - Markdown lines have at most 120 characters, outside tables and code blocks.
-- KDoc only on public declarations, also in tests, with at most 6 lines on a type and 3 on another declaration and one
-  line per tag, which the detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` check. A line comment is an
-  `// ADR-NNN` pointer or `// External: <url> <reason>`.
+- KDoc only on public declarations, also in tests, with at most 6 lines on a type, 3 on another declaration, and one
+  line per tag. The detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` check these limits. A line comment
+  is an `// ADR-NNN` pointer or `// External: <url> <reason>`.
 - Every check, every detector, and the dispatcher have tests, and the hook tests use events of Claude Code, Codex, and
   pi as fixtures (`cli/src/test/resources/events/`). The tests pass the test scanner, and a test asserts what a message
   means, such as a rule ID and a line, not its wording.

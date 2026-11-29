@@ -108,7 +108,10 @@ class VocabularyDetector : WritingDetector {
         }
 }
 
-/** The sentences with more words than the maximum of a rule (rule W3). */
+/**
+ * The sentences with more words than the maximum of a rule (rule W3), or, for a rule with `min-words`, the sentences
+ * of `min-words` up to the maximum (rule W48). `[writing] max-sentence-words` sets the maximum of both.
+ */
 class SentenceLengthDetector : WritingDetector {
     override val name = "sentence-length"
 
@@ -118,9 +121,16 @@ class SentenceLengthDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val max = context.maxSentenceWords ?: rule.maxWords ?: return emptyList()
+        val min = rule.minWords
+        val (counts, limit) =
+            if (min == null) {
+                max + 1..Int.MAX_VALUE to "more than $max"
+            } else {
+                min..max to "from $min to $max"
+            }
         return passages.flatMap { passage ->
-            passage.sentences.filter { it.words.size > max }.map {
-                rule.finding(passage, it.line, "has a sentence of ${it.words.size} words, more than $max")
+            passage.sentences.filter { it.words.size in counts }.map {
+                rule.finding(passage, it.line, "has a sentence of ${it.words.size} words, $limit")
             }
         }
     }
