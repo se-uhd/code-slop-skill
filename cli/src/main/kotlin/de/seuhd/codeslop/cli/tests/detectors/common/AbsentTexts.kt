@@ -54,7 +54,8 @@ internal object AbsentTexts {
         val tokens = file.tokens
         val searches = file.calls.mapNotNull { call -> search(call)?.let { call.chain.start..call.chain.end to it } }
         val conditions = Conditions(tokens, searches.toMap())
-        return (file.calls.flatMap { expected(file, it, testify) } + failures(file))
+        val statements = AssertStatements.conditions(file).map { it to true }
+        return (file.calls.flatMap { expected(file, it, testify) } + statements + failures(file))
             .flatMap { (range, value) -> conditions.absent(range, value) }
             .map { tokens[it.first].start until tokens[it.last].end }
     }

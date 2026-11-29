@@ -27,6 +27,8 @@ internal object AssertedTexts {
     private val COMPARISONS = setOf("==", "!=", "===", "!==")
 
     private const val GO = "go"
+    private const val SHELL = "shell"
+    private const val ASSERT = "assert"
 
     const val I1 = "I1"
     const val I1_MIN_WORDS = 3
@@ -84,7 +86,7 @@ internal object AssertedTexts {
             file.calls.flatMap { call ->
                 values(file, call, testify?.let { TestifyAssertions.arguments(file, call, it) })
             }
-        return (values + compared).map {
+        return (values + compared + AssertStatements.conditions(file)).map {
             tokens[it.first].start until
                 tokens[it.last].end
         }
@@ -186,15 +188,28 @@ internal object AssertedTexts {
         val commands = ShellCommands(file)
         return commands.lines.indices
             .flatMap { commands.commands(it + 1) }
-            .filter(::check)
-            .map { it.offset until it.end }
+            .flatMap { command ->
+                when {
+                    command.name.startsWith(ASSERT) -> {
+                        AssertionSignatures.of(SHELL, command.name, testify = false).values(command.argumentSpans, null)
+                    }
+
+                    check(command) -> {
+                        listOf(command.offset until command.end)
+                    }
+
+                    else -> {
+                        emptyList()
+                    }
+                }
+            }
     }
 
     private fun check(command: ShellCommands.Command): Boolean {
         val name = command.name
         val grep = name == "grep" && "-v" !in command.arguments && command.words.firstOrNull() != "!"
         val test = name in setOf("[", "[[", "test") && !AbsentTexts.absent(command)
-        return test || name.startsWith("assert") || grep
+        return test || grep
     }
 }
 

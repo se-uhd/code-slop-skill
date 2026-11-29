@@ -6,11 +6,13 @@ import de.seuhd.codeslop.cli.lang.Call
  * The parameters of an assertion before its message, as its framework documents them: each a `value` that it compares,
  * or code that it runs, a type, or another argument, such as a tolerance. [block] gives the parameters of the Kotlin
  * form whose trailing lambda holds the condition that the assertion checks, with the message before the lambda. Without
- * it, a trailing lambda holds code that the assertion runs or its message, which it does not compare.
+ * it, a trailing lambda holds code that the assertion runs or its message, which it does not compare. With [every],
+ * each argument is a value, as in an assertion of bats-assert, which takes no message.
  */
 class AssertionSignature(
     parameters: String,
-    block: String? = null
+    block: String? = null,
+    private val every: Boolean = false
 ) {
     private val values = positions(parameters)
     private val block = block?.let(::positions)
@@ -20,10 +22,10 @@ class AssertionSignature(
         arguments: List<IntRange>,
         lambda: IntRange?
     ): List<IntRange> =
-        if (lambda != null && block != null) {
-            block.mapNotNull(arguments::getOrNull) + listOf(lambda)
-        } else {
-            values.mapNotNull(arguments::getOrNull)
+        when {
+            every -> arguments
+            lambda != null && block != null -> block.mapNotNull(arguments::getOrNull) + listOf(lambda)
+            else -> values.mapNotNull(arguments::getOrNull)
         }
 
     private fun positions(parameters: String): List<Int> =
@@ -185,13 +187,26 @@ internal object AssertionSignatures {
             "assertWarnsRegex" to "type value code"
         )
 
+    private val SHELL =
+        listOf(
+            "assert",
+            "assert_equal",
+            "assert_not_equal",
+            "assert_failure",
+            "assert_line",
+            "assert_output",
+            "assert_regex",
+            "assert_success"
+        ).associateWith { AssertionSignature("", every = true) }
+
     private val LANGUAGES =
         mapOf(
             "kotlin" to KOTLIN,
             "swift" to SWIFT,
             "typescript" to TYPESCRIPT,
             "python" to PYTHON,
-            "lua" to signatures("assert" to "value")
+            "lua" to signatures("assert" to "value"),
+            "shell" to SHELL
         )
 
     private val HELPER = AssertionSignature("value value", block = "value value")

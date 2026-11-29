@@ -15,7 +15,8 @@ class ShellCommands(
         /** The offset of the first word in the file. */
         val offset: Int,
         /** The offset after the last word in the file. */
-        val end: Int
+        val end: Int,
+        private val spans: List<IntRange> = emptyList()
     ) {
         private val command: List<String> get() = words.dropWhile { it == "!" || ASSIGNMENT.matches(it) }
 
@@ -25,6 +26,9 @@ class ShellCommands(
         val text: String get() = words.joinToString(" ")
 
         val arguments: List<String> get() = command.drop(1)
+
+        /** The offsets of the [arguments] in the file, from the first character of each to the one after its last. */
+        val argumentSpans: List<IntRange> get() = spans.drop(words.size - command.size + 1)
     }
 
     /** The text of each line without comments and the text of heredoc bodies. */
@@ -56,6 +60,7 @@ private class Splitter(
 ) {
     private val commands = mutableListOf<ShellCommands.Command>()
     private val words = mutableListOf<String>()
+    private val spans = mutableListOf<IntRange>()
     private val word = StringBuilder()
     private var wordStart = -1
     private var firstOffset = -1
@@ -123,14 +128,19 @@ private class Splitter(
             words += word.toString()
             if (firstOffset < 0) firstOffset = base + wordStart
             lastEnd = base + minOf(index, line.length)
+            spans += (base + wordStart) until lastEnd
         }
         word.clear()
     }
 
     private fun endCommand(operator: String?) {
         endWord()
-        if (words.isNotEmpty()) commands += ShellCommands.Command(words.toList(), operator, firstOffset, lastEnd)
+        if (words.isNotEmpty()) {
+            commands +=
+                ShellCommands.Command(words.toList(), operator, firstOffset, lastEnd, spans.toList())
+        }
         words.clear()
+        spans.clear()
         firstOffset = -1
     }
 

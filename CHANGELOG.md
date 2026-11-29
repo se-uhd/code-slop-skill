@@ -394,3 +394,7 @@ in the README. Every release is also a Git tag.
   a helper such as `assertThatStatusIs` and `MatcherAssert.assertThat` of Hamcrest give no finding.
 - I1 ends an operand of `==` at the end of its statement, at a line break outside brackets and at `and` of Python, so
   the literals of the statements before and after an `assert` of Python no longer count as compared text.
+- I1 reads the condition of an `assert` of Python as compared text, without the message after its comma, and a check
+  of absence such as `not in` under it. `assert` of Python is no call.
+- I1 compares the first two arguments of an assertion of the shell that no framework declares, as in the other
+  languages, so the message of a helper such as `assert_eq` gives no finding. bats-assert compares every argument.
