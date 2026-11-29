@@ -151,6 +151,10 @@ in the README. Every release is also a Git tag.
 - `vendor` writes a launcher of `[vendor] launcher` into the pi extension and the snippets of `vendor --check`, which
   compares the whole path, and puts the runner next to the launcher.
 - `vendor` notes each copy that Git ignores, and `vendor --check` fails on it, because a clone lacks the file.
+- `mutation --tool pit --targets` reads the class files of Maven in `target/classes` and `target/test-classes` as well,
+  and the reason for a full run names the directories that hold no class of a changed file.
+- The shell sampler swaps `-n` and `-z` after `[` as well as `[[`, and its operator `guard` mutates `|| cmd` for any
+  command but `true`, not only for a function `die`.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table

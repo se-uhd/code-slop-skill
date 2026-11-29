@@ -5,8 +5,8 @@ changed file. No mutation tool for shell exists, so the sampler measures what su
 
 | Operator | Change |
 | --- | --- |
-| `nz` | `[[ -n` and `[[ -z` swapped |
-| `guard` | `\|\| die` turned into `\|\| : die` |
+| `nz` | `-n` and `-z` swapped after `[` or `[[` |
+| `guard` | `\|\| cmd` turned into `\|\| : cmd`, for the first command after `\|\|` on the line other than `true` |
 | `ret` | `return 1` turned into `return 0` |
 | `eq` | `-eq` and `-ne` swapped |
 

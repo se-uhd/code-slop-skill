@@ -39,8 +39,9 @@ code-slop mutation --tool pit --targets --since <commit of the full run> --base 
     build/pit-reports/cli.xml
 ```
 
-The command reads the class files of `build/classes` of the project, so the classes of the change have to be compiled
-first. It prints the classes as a list for `-PpitTargets`:
+The command reads the class files of the project in `build/classes` of Gradle and in `target/classes` and
+`target/test-classes` of Maven, so the classes of the change have to be compiled first. It prints the classes as a list
+for `-PpitTargets`:
 
 - those of each main file that changed since the commit, with the classes that Kotlin generates there for an inlined
   lambda;

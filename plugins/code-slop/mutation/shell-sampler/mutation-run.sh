@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Mutates shell scripts one line at a time with four operators (nz: -n <-> -z, guard: "|| die" -> "|| : die", ret:
-# "return 1" -> "return 0", eq: -eq <-> -ne) and runs a test command on each mutant in a worktree.
+# Mutates shell scripts one line at a time with four operators and runs a test command on each mutant in a worktree:
+# nz swaps -n and -z after [ or [[, guard turns "|| cmd" into "|| : cmd" for a command other than true, ret turns
+# "return 1" into "return 0", and eq swaps -eq and -ne.
 # The tests must pass without a mutant, with exit code 0 and at least one test, and each failing test is recorded as
 # "<file>: <name>" where bats names its file. A mutant whose run reports no test, or fails without a failing test, is
 # invalid. Usage: mutation-run.sh REPOSITORY OUTPUT WORKERS TEST-COMMAND FILE...
@@ -47,8 +48,14 @@ fi
 : >"$out/candidates"
 for f in "$@"; do
     awk -v f="$f" '/^[[:space:]]*#/ {next}
-        /\[\[ -n / || /\[\[ -z / {print f "\t" NR "\tnz"}
-        / \|\| die / {print f "\t" NR "\tguard"}
+        /\[ -[nz] / {print f "\t" NR "\tnz"}
+        {
+            rest = $0
+            while (match(rest, / \|\| [A-Za-z_][A-Za-z0-9_]*/)) {
+                if (substr(rest, RSTART + 4, RLENGTH - 4) != "true") { print f "\t" NR "\tguard"; break }
+                rest = substr(rest, RSTART + RLENGTH)
+            }
+        }
         /return 1/ {print f "\t" NR "\tret"}
         / -eq | -ne / {print f "\t" NR "\teq"}' "$repo/$f" >>"$out/candidates"
 done
@@ -60,8 +67,8 @@ worker() {
         n=$((n + 1))
         ((n % workers == w)) || continue
         case $op in
-            nz) expr='if (/\[\[ -n /) { s/\[\[ -n /[[ -z / } else { s/\[\[ -z /[[ -n / }' ;;
-            guard) expr='s/ \|\| die / || : die /' ;;
+            nz) expr='if (/\[ -n /) { s/(?<=\[) -n / -z / } else { s/(?<=\[) -z / -n / }' ;;
+            guard) expr='s/ \|\| (?!true\b)(?=[A-Za-z_])/ || : /' ;;
             ret) expr='s/return 1/return 0/' ;;
             eq) expr='if (/ -eq /) { s/ -eq / -ne / } else { s/ -ne / -eq / }' ;;
         esac
