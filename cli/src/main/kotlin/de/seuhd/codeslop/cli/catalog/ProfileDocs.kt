@@ -41,6 +41,10 @@ class ProfileDocs(
                 appendLine()
                 appendLine(wrap(it))
             }
+            searches(profile.searches)?.let {
+                appendLine()
+                appendLine(wrap(it))
+            }
             profile.config.tables("rule").forEach { entry ->
                 appendLine()
                 appendLine("### ${entry.string("id")}")
@@ -70,10 +74,28 @@ class ProfileDocs(
         val parts =
             listOfNotNull(
                 counted.takeIf { it.isNotEmpty() }?.let { "counts ${it.joinToString(" and ")}" },
-                diff.buildFiles.takeIf { it.isNotEmpty() }?.let { "compares the thresholds in ${series(it, "and")}" }
+                diff.buildFiles.takeIf { it.isNotEmpty() }?.let { "compares the thresholds in ${series(it, "and")}" },
+                diff.thresholds.takeIf { it.isNotEmpty() }?.let { keys ->
+                    "takes the keys that match ${series(keys.map { it.pattern }, "or")} for thresholds as well"
+                }
             )
         return if (parts.isEmpty()) null else "In a change, A2 ${parts.joinToString(", and it ")}."
     }
+
+    private fun searches(searches: Profile.Searches): String? =
+        if (searches.calls.isEmpty()) {
+            null
+        } else {
+            "I1 reads a call whose name matches ${series(
+                searches.calls.map { it.pattern },
+                "or"
+            )} as a search for the " +
+                "text of its first argument, and ${series(
+                    searches.present.toList(),
+                    "or"
+                )} as a check that the search " +
+                "finds it."
+        }
 
     private fun matching(
         label: String,

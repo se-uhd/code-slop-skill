@@ -5,12 +5,17 @@ header = "import org.assertj.core.api.Assertions.assertThat"
 [[rule]]
 id = "N4"
 bad = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThat(cart.total())
 assertThatThrownBy { service.order(-1) }
 '''
 good = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThat(cart.total()).isEqualTo(300)
 assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+assertThatStatusIs(response, 200)
 '''
 
 [[rule]]
@@ -26,9 +31,13 @@ assertThat(cart.total()).isEqualTo(300)
 [[rule]]
 id = "N9"
 bad = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThatThrownBy { service.order(-1) }.isInstanceOf(RuntimeException::class.java)
 '''
 good = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
 '''
 

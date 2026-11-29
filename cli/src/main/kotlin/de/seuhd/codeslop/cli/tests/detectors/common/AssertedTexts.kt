@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.common
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -8,6 +9,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.backward
+import de.seuhd.codeslop.cli.lang.continues
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
@@ -26,6 +28,8 @@ internal object AssertedTexts {
     private val COMPARISONS = setOf("==", "!=", "===", "!==")
 
     private const val GO = "go"
+    private const val SHELL = "shell"
+    private const val ASSERT = "assert"
 
     const val I1 = "I1"
     const val I1_MIN_WORDS = 3
@@ -42,7 +46,9 @@ internal object AssertedTexts {
         spelled: Boolean
     ): List<Pair<Span, String>> {
         val productionMinWords = context.ruleConfig(I1).int("min-words") ?: I1_MIN_WORDS
-        val asserted = literals(file).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }
+        val searches = context.searches(file)
+        val asserted =
+            literals(file, searches).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }
         if (asserted.isEmpty()) return emptyList()
         val production = context.phraseIndex(file.language.id, productionMinWords)
         return asserted.mapNotNull { parts ->
@@ -54,11 +60,14 @@ internal object AssertedTexts {
         }
     }
 
-    private fun literals(file: SourceFile): List<List<Pair<Span, String>>> {
+    private fun literals(
+        file: SourceFile,
+        searches: Profile.Searches
+    ): List<List<Pair<Span, String>>> {
         val shell = file.language.syntax is Syntax.Shell
         val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
         val ranges = Ranges(if (shell) shell(file) else code(file, testify))
-        val absent = Ranges(AbsentTexts.of(file, testify))
+        val absent = Ranges(AbsentTexts.of(file, testify, searches))
         val templates = file.parts.map { it.template }.distinct()
         return file.strings
             .filter { span -> span.start in ranges && span.start !in absent }
@@ -73,16 +82,17 @@ internal object AssertedTexts {
         testify: TestifyAssertions.Objects?
     ): List<IntRange> {
         val tokens = file.tokens
+        val reserved = file.language.reserved
         val compared =
             tokens.indices
                 .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
-                .flatMap { listOf(left(tokens, it), right(tokens, it)) }
+                .flatMap { listOf(left(tokens, it, reserved), right(tokens, it, reserved)) }
                 .filter { !it.isEmpty() }
         val values =
             file.calls.flatMap { call ->
                 values(file, call, testify?.let { TestifyAssertions.arguments(file, call, it) })
             }
-        return (values + compared).map {
+        return (values + compared + AssertStatements.conditions(file)).map {
             tokens[it.first].start until
                 tokens[it.last].end
         }
@@ -90,26 +100,37 @@ internal object AssertedTexts {
 
     private fun left(
         tokens: Tokens,
-        operator: Int
+        operator: Int,
+        reserved: Set<String>
     ): IntRange {
-        val first = tokens.backward(operator - 1).takeWhile { !stops(tokens[it], OPENING) }.lastOrNull()
-        return (first?.let { tokens.group(it).first } ?: operator) until operator
+        var first = operator
+        for (index in tokens.backward(operator - 1)) {
+            if (stops(tokens[index], OPENING, reserved) || !tokens.continues(index, first)) break
+            first = tokens.group(index).first
+        }
+        return first until operator
     }
 
     private fun right(
         tokens: Tokens,
-        operator: Int
+        operator: Int,
+        reserved: Set<String>
     ): IntRange {
-        val last = tokens.forward(operator + 1).takeWhile { !stops(tokens[it], CLOSING) }.lastOrNull()
-        return (operator + 1)..(last?.let { tokens.group(it).last } ?: operator)
+        var last = operator
+        for (index in tokens.forward(operator + 1)) {
+            if (stops(tokens[index], CLOSING, reserved) || !tokens.continues(last, index)) break
+            last = tokens.group(index).last
+        }
+        return (operator + 1)..last
     }
 
     private fun stops(
         token: Token,
-        brackets: Set<String>
+        brackets: Set<String>,
+        reserved: Set<String>
     ): Boolean =
         token.text in STOPS || (token.kind == Token.Kind.SYMBOL && token.text in brackets) ||
-            token.isWord("if", "return", "case", "else")
+            token.isWord("if", "return", "case", "else") || token.isWord(*reserved.toTypedArray())
 
     private fun values(
         file: SourceFile,
@@ -173,15 +194,28 @@ internal object AssertedTexts {
         val commands = ShellCommands(file)
         return commands.lines.indices
             .flatMap { commands.commands(it + 1) }
-            .filter(::check)
-            .map { it.offset until it.end }
+            .flatMap { command ->
+                when {
+                    command.name.startsWith(ASSERT) -> {
+                        AssertionSignatures.of(SHELL, command.name, testify = false).values(command.argumentSpans, null)
+                    }
+
+                    check(command) -> {
+                        listOf(command.offset until command.end)
+                    }
+
+                    else -> {
+                        emptyList()
+                    }
+                }
+            }
     }
 
     private fun check(command: ShellCommands.Command): Boolean {
         val name = command.name
         val grep = name == "grep" && "-v" !in command.arguments && command.words.firstOrNull() != "!"
         val test = name in setOf("[", "[[", "test") && !AbsentTexts.absent(command)
-        return test || name.startsWith("assert") || grep
+        return test || grep
     }
 }
 

@@ -52,7 +52,7 @@ files instead.
 | N8 | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm |
 | N9 | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | N10 | An expected failure around several statements | judgment |  |
-| N11 | A weak assertion where the exact value is known | heuristic | kotlin/assertj, typescript/jest, typescript/vitest |
+| N11 | A weak assertion where the exact value is known | heuristic | kotlin/assertj, kotlin/spring-boot-test, typescript/jest, typescript/vitest |
 | F1 | A fixed wait | judgment |  |
 | F2 | The wall clock, the time zone, or the locale without control | heuristic | go/testing, kotlin/jvm, shell/bats, typescript/node |
 | F3 | Randomness without a seed | judgment |  |
@@ -91,10 +91,10 @@ Exemption: `code-slop: allow T1 <reason>`
 The test assigns a timeout, a wait, or another setting of the unit under test, so the test never runs the unit with the
 value that production uses.
 
-Why: Deleting the setting from the production code goes unnoticed. A review of mattermost-plugins found three tests that
-assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test, and the tests still
-passed after the setting was deleted from the production code. The third sets a package variable that exists only for
-the tests (I3). None of the three was a false positive.
+Why: Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that
+assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test. These tests still passed
+without the setting in the production code. The third sets a package variable that exists only for the tests (I3). None
+of the three was a false positive.
 
 Fix: Test the default of the production code, or inject a clock or a configuration through the public interface and
 assert the behavior that depends on it.
@@ -103,8 +103,8 @@ Exemption: `code-slop: allow T1b <reason>`
 
 - Not in `kotlin`: A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an
   argument, and the review judges it.
-- Not in `shell`: A script reads its settings from environment variables, which a test sets before it runs the script,
-  and the review judges it.
+- Not in `shell/bats`: A script reads its settings from environment variables, which a test sets before it runs the
+  script, and the review judges it.
 - Not in `swift/xctest`: A type receives its settings through its initializer, so a test that sets one passes it as an
   argument, and the review judges it.
 - Not in `typescript`: A module receives its settings as options, so a test that sets one passes it as an option, and
@@ -140,7 +140,7 @@ Exemption: `code-slop: allow T2b <reason>`
 
 - Not in `go`: A test of a package sees its constants without a qualifier, so a reference cannot be told from a local
   value, and the review judges it.
-- Not in `shell`: Shell has no constants of a production check that a test could reference.
+- Not in `shell/bats`: Shell has no constants of a production check that a test could reference.
 - Not in `swift/xctest`: Static constants are referenced like any other member, so a reference cannot be told from a
   local value, and the review judges it.
 - Not in `typescript`: Constants are imported under any name, so a reference cannot be told from a local value, and the
@@ -192,7 +192,7 @@ Fix: Turn the log line into a failure, or delete the test when it is a probe tha
 Exemption: `code-slop: allow T3c <reason>`
 
 - Not in `kotlin`: A test fails by an exception, so a test that only logs has no assertion, which T3 covers in a review.
-- Not in `shell`: A test that only echoes has no check, which T3 covers through an unread run.
+- Not in `shell/bats`: A test that only echoes has no check, which T3 covers through an unread run.
 - Not in `swift/xctest`: A test that only prints has no assertion, which T3 covers in a review.
 - Not in `typescript`: A test fails by an exception or a rejected promise, so a test that only logs has no assertion,
   which T3 covers in a review.
@@ -354,7 +354,7 @@ Exemption: `code-slop: allow N1 <reason>`
 - Not in `kotlin/spring-boot-test`: Spring runs its tests through the JUnit runner, whose profile checks the form of a
   test.
 - Not in `kotlin/testcontainers`: Testcontainers runs no tests, so the form of a test is a matter of the runner.
-- Not in `shell`: Bats runs every @test block.
+- Not in `shell/bats`: Bats runs every @test block.
 - Not in `swift/xctest`: XCTest runs every method whose name starts with test, whatever it returns.
 - Not in `typescript`: The runners run a test function whatever it returns.
 
@@ -370,7 +370,7 @@ Exemption: `code-slop: allow N2 <reason>`
 
 - Not in `kotlin`: The runners find a test by its annotation, and the build decides which source sets run, which a
   review checks.
-- Not in `shell`: Bats runs the files that the command names, which the scanner does not read.
+- Not in `shell/bats`: Bats runs the files that the command names, which the scanner does not read.
 - Not in `swift/xctest`: A method whose name does not start with test can be a helper, so only the review can identify a
   forgotten test.
 - Not in `typescript`: The configuration of the runner decides which files are tests, which the scanner does not read.
@@ -387,7 +387,7 @@ Exemption: `code-slop: allow N3 <reason>`
 
 - Not in `go`: The assertions of the testing package are synchronous.
 - Not in `kotlin`: The assertions of the profiles are synchronous, and coroutine tests run in runTest.
-- Not in `shell`: Shell has no asynchronous assertions.
+- Not in `shell/bats`: Shell has no asynchronous assertions.
 - Not in `swift/xctest`: The assertions of XCTest are synchronous, and an expectation fails when nobody waits for it.
 
 ### N4: An assertion without a check
@@ -405,7 +405,7 @@ Exemption: `code-slop: allow N4 <reason>`
 - Not in `kotlin/mockk`: A verification of MockK takes its calls as a lambda, so it has no builder that needs a final
   call.
 - Not in `kotlin/testcontainers`: Testcontainers has no assertions.
-- Not in `shell`: Bats has no assertion builders.
+- Not in `shell/bats`: Bats has no assertion builders.
 - Not in `swift/xctest`: XCTest has no assertion builders.
 - Not in `typescript/node-test`: An assertion of node:assert checks when it is called, so it has no builder that needs a
   final call.
@@ -470,7 +470,7 @@ Fix: Catch only the error that the code throws, or use the assertion for an expe
 Exemption: `code-slop: allow N8 <reason>`
 
 - Not in `go`: A failed test stops its goroutine through runtime.Goexit, which recover does not catch.
-- Not in `shell`: A check that || true swallows is a case of T11, which the review judges beyond the && form.
+- Not in `shell/bats`: A check that || true swallows is a case of T11, which the review judges beyond the && form.
 - Not in `swift/xctest`: A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow
   it.
 - Not in `typescript`: An empty catch around an assertion is rare, and the review judges it.
@@ -491,7 +491,7 @@ Exemption: `code-slop: allow N9 <reason>`
 - Not in `kotlin/spring-boot-test`: Spring Boot Test does not expect failures. The assertions of the runner and of
   AssertJ do.
 - Not in `kotlin/testcontainers`: Testcontainers does not expect failures.
-- Not in `shell`: A test checks the status of run, and the review judges a check that accepts any nonzero status.
+- Not in `shell/bats`: A test checks the status of run, and the review judges a check that accepts any nonzero status.
 - Not in `swift/xctest`: XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing
   one.
 
@@ -552,7 +552,7 @@ Fix: Compare the identity of the error.
 Exemption: `code-slop: allow I1c <reason>`
 
 - Not in `kotlin`: Exceptions are compared by their type, and N9 covers a type that is too broad.
-- Not in `shell`: Shell has no error values.
+- Not in `shell/bats`: Shell has no error values.
 - Not in `swift/xctest`: Errors are compared by their type or case, which the review judges.
 - Not in `typescript`: Errors are compared by their class, and N9 covers a matcher that accepts any error.
 
@@ -583,7 +583,7 @@ References:
 - Not in `kotlin/spring-boot-test`: The doubles of a Spring test are Mockito or MockK doubles, which their profiles
   check, and the expected count of a MockRestServiceServer is the exchange with a server, which the review judges.
 - Not in `kotlin/testcontainers`: Testcontainers runs real dependencies instead of doubles, so it counts no calls.
-- Not in `shell`: A stub that counts its calls is a function of the test, which the review judges.
+- Not in `shell/bats`: A stub that counts its calls is a function of the test, which the review judges.
 - Not in `swift/xctest`: XCTest has no doubles.
 - Not in `typescript/playwright`: Playwright Test has no doubles that count calls. A route handler that counts requests
   is code of the test, which the review judges.
@@ -605,7 +605,7 @@ References:
 
 - Not in `go`: A test in the same package reads unexported fields by design, so the review judges a field that only the
   production code should set.
-- Not in `shell`: A test sources the script and sees its functions by design, which the review judges.
+- Not in `shell/bats`: A test sources the script and sees its functions by design, which the review judges.
 - Not in `swift/xctest`: @testable import widens the access of a module by design, so the review judges what a test
   reads.
 - Not in `typescript`: Private members are private only for the compiler, so a test that reaches one does so through a
@@ -640,7 +640,7 @@ Exemption: `code-slop: allow I4b <reason>`
 - Not in `kotlin/mockk`: MockK does not capture the console.
 - Not in `kotlin/testcontainers`: A test reads the log of a container mostly to wait until the container is ready, which
   the review tells apart from a check of a log level.
-- Not in `shell`: A test reads the output of run by design, and the review judges whether the text is a contract.
+- Not in `shell/bats`: A test reads the output of run by design, and the review judges whether the text is a contract.
 - Not in `swift/xctest`: A test that reads the console output is rare, and the review judges it.
 - Not in `typescript`: A test that reads the console output replaces the console, which the review judges.
 
@@ -685,7 +685,7 @@ References:
   Manshreck.](https://abseil.io/resources/swe-book/html/ch12.html)
 
 - Not in `go`: Reading the source text of the package is rare in tests, and the review judges it.
-- Not in `shell`: A test that greps a script instead of running it is rare, and the review judges it.
+- Not in `shell/bats`: A test that greps a script instead of running it is rare, and the review judges it.
 - Not in `swift/xctest`: Reading the source text in a test is rare, and the review judges it.
 - Not in `typescript`: Reading the source text in a test is rare, and the review judges it.
 

@@ -24,6 +24,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5DisabledWithoutReason
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5RejectedTest
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5Retry
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TrivialAssertion
+de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5UnknownReturn
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmClock
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmConstraintConstant
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmFileWrite
@@ -37,6 +38,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoVerifyWithoutCall
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockkInteractions
 de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringAssertionWithoutCheck
 de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringOutputCapture
+de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringWeakStatus
 de.seuhd.codeslop.cli.tests.detectors.kotlin.TestcontainersDisabledWithoutDocker
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsCheckBeforeAnd
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsClock

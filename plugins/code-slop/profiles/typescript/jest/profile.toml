@@ -112,6 +112,12 @@ it('sends the mail', async () => {
 })
 '''
 
+# The queries of Testing Library search an element by its text, and the matcher of jest-dom passes when the query finds
+# the element. With `.not` before the matcher, I1 reads the check as one of absence.
+[searches]
+calls = ['(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)']
+present = ["toBeInTheDocument"]
+
 [diff]
 assertions = ['\bexpect\s*[(.]']
 skips = ['\b(?:it|test|describe)\.skip\s*\(', '\bx(?:it|test|describe)\s*\(']

@@ -49,7 +49,7 @@ class DecisionsTest {
     }
 
     @Test
-    fun `needs a reason to drop a prefix of T2b or to raise min-words above its default`() {
+    fun `needs a reason to raise min-words above its default, and none to add a prefix of T2b`() {
         val rules =
             mapOf(
                 "T2b" to mapOf("prefixes" to listOf("MAX_")),
@@ -61,9 +61,7 @@ class DecisionsTest {
 
         val decisions = Decisions(work, Config(mapOf("tests" to mapOf("rules" to rules))))
 
-        assertThat(decisions.violations).hasSize(2)
-        assertThat(decisions.violations[0]).contains("[tests.rules.I1]", "min-words of I1 to 4")
-        assertThat(decisions.violations[1]).contains("[tests.rules.T2b]", "prefixes MIN_ of T2b")
+        assertThat(decisions.violations).singleElement().asString().contains("[tests.rules.I1]", "min-words of I1 to 4")
         assertThat(decisions.notes).isEmpty()
     }
 

@@ -288,6 +288,8 @@ the skips that match `\bassumeThat\w*\s*\(`.
 Bad:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThat(cart.total())
 assertThatThrownBy { service.order(-1) }
 ```
@@ -295,8 +297,11 @@ assertThatThrownBy { service.order(-1) }
 Good:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThat(cart.total()).isEqualTo(300)
 assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+assertThatStatusIs(response, 200)
 ```
 
 ### T3
@@ -319,12 +324,16 @@ assertThat(cart.total()).isEqualTo(300)
 Bad:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThatThrownBy { service.order(-1) }.isInstanceOf(RuntimeException::class.java)
 ```
 
 Good:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
 ```
 
@@ -354,8 +363,13 @@ that match `@(?:Disabled|Enabled)\w*`, `@Ignore\b`, or `\bassume\w*\s*\(`.
 Bad:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThat
+
 @Test
 fun `adds the price`() = assertThat(cart.total()).isEqualTo(300)
+
+@Test
+fun `keeps the total`() = checkTotal(cart, 300)
 ```
 
 Good:
@@ -370,6 +384,9 @@ fun `adds the user's price`() {
 fun `runs a coroutine`() = runTest {
     assertThat(cart.total()).isEqualTo(300)
 }
+
+@Test
+fun `compares the total`() = assertEquals(300, cart.total())
 
 private fun total(): Int = 300
 ```
@@ -758,6 +775,22 @@ client.get().uri("/orders/7").exchange().expectStatus().isOk()
 client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total").isEqualTo(300)
 ```
 
+### N11
+
+Bad:
+
+```kotlin
+mockMvc.perform(get("/orders/7")).andExpect(status().is2xxSuccessful())
+client.get().uri("/orders/7").exchange().expectStatus().is2xxSuccessful()
+```
+
+Good:
+
+```kotlin
+mockMvc.perform(get("/orders/7")).andExpect(status().isOk())
+client.get().uri("/orders/7").exchange().expectStatus().isCreated()
+```
+
 ## kotlin/testcontainers: Testcontainers
 
 The profile applies to a test file that matches `org\.testcontainers\.`.
@@ -782,7 +815,7 @@ class RepositoryTest
 
 ## shell/bats: Bats
 
-The profile applies to every test file of shell.
+The profile applies to a test file that matches `(?m)^\s*@test\s`, `^#!.*\bbats\b`.
 
 In a change, A2 counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or `\b(?:assert|refute)(?:_\w+)?\b`
 and the skips that match `^[ \t]*skip\b`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
@@ -1020,6 +1053,15 @@ Good:
 ```swift
 wait(for: [loaded], timeout: 1)
 server.stop()
+try await withThrowingTaskGroup(of: Void.self) { group in
+    group.addTask { try await server.answer() }
+    group.addTask {
+        try await Task.sleep(nanoseconds: 5_000_000_000)
+        throw TimeoutError()
+    }
+    try await group.next()
+    group.cancelAll()
+}
 ```
 
 ### T3
@@ -1058,6 +1100,10 @@ The profile applies to a test file that matches `@jest/globals`, `\bjest\.`, and
 In a change, A2 counts the assertions that match `\bexpect\s*[(.]` and the skips that match
 `\b(?:it|test|describe)\.skip\s*\(` or `\bx(?:it|test|describe)\s*\(`, and it compares the thresholds in
 `jest.config.*`.
+
+I1 reads a call whose name matches
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the text of
+its first argument, and `toBeInTheDocument` as a check that the search finds it.
 
 ### N6
 
@@ -1220,7 +1266,8 @@ it('sends the mail', async () => {
 The profile applies to every test file of typescript.
 
 In a change, A2 counts the assertions that match `\bassert(?:\.\w+)*\s*\(`, and it compares the thresholds in
-`package.json`, `.nycrc*`, `stryker.config.*`, `codecov.yml`, and `codecov.yaml`.
+`package.json`, `.nycrc*`, `stryker.config.*`, `codecov.yml`, and `codecov.yaml`, and it takes the keys that match
+`(?:nyc\.)?(?:lines|branches|functions|statements)` for thresholds as well.
 
 ### I5
 
@@ -1554,6 +1601,10 @@ matches.
 In a change, A2 counts the assertions that match `\bexpect\w*\s*[(.]` or `\bassert\w*\s*[(.]` and the skips that match
 `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or `\b(?:ctx|context)\.skip\s*\(`, and it compares the
 thresholds in `vitest.config.*` and `vite.config.*`.
+
+I1 reads a call whose name matches
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the text of
+its first argument, and `toBeInTheDocument` as a check that the search finds it.
 
 ### N6
 

@@ -392,15 +392,16 @@ class GoSleep : Detector {
 }
 
 /**
- * T1b: the test sets a timing value of the code under test, but not a variable of its own. A timing value is an
- * unexported field whose name ends with timeout, wait, delay, or interval in any case.
+ * T1b: the test sets a timing value of the code under test, but not a variable of its own. A timing value is a field
+ * whose name ends with timeout, wait, delay, or interval in any case. The field is unexported, or it is an exported
+ * field of an unexported field of the unit, such as `Timeout` of the HTTP client of a service, whatever its name.
  */
 class GoTimingField :
     PatternDetector(
         "T1b",
         PROFILE,
-        """^[ \t]*(?:[\w.]*\.http\.Timeout|(?:\w+\.)*(?=[a-z])\w*?(?i:timeout|wait|delay|interval)""" +
-            """(?:Ms|MS|Millis|Sec|Secs|Seconds|Duration|Nanos|Ns)?)[ \t]*=[^=]""",
+        """^[ \t]*(?:\w+\.)*(?:\w+\.(?=[a-z])\w+\.(?=[A-Z])|(?=[a-z]))\w*?(?i:timeout|wait|delay|interval)""" +
+            """(?:Ms|MS|Millis|Sec|Secs|Seconds|Duration|Nanos|Ns)?[ \t]*=[^=]""",
         "The test sets a timing value of the code under test, so deleting it from the production code goes " +
             "unnoticed. Test the default, or inject a clock."
     ) {

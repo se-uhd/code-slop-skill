@@ -18,6 +18,12 @@ interface LanguageAdapter {
     /** The patterns of the paths of test files, relative to the root of a repository. */
     val testPatterns: List<Regex>
 
+    /**
+     * Whether the test scanner reads the test files of the language. The other checks use the [testPatterns] in either
+     * case, such as `check-messages`, which leaves out the messages of the tests.
+     */
+    val scanned: Boolean get() = true
+
     /** A path of a test file that [testPatterns] match, where the test of the profiles puts each example. */
     val exampleTestPath: String? get() = null
     val syntax: Syntax
@@ -29,10 +35,17 @@ interface LanguageAdapter {
     val interpreters: List<String> get() = emptyList()
 
     /**
-     * The globs of the generated files relative to the root of a repository, such as the files under `build` in the
-     * root, which the scanner skips. A directory of the same name deeper in the tree holds sources, such as a package.
+     * The globs of the generated files and of the code of other projects relative to the root of a repository. The
+     * scanner skips them, such as the files under `build` in the root or a vendored package. A directory of the same
+     * name deeper in the tree holds sources, such as a package.
      */
     val generated: List<String> get() = emptyList()
+
+    /**
+     * The reserved words of the language that start no call and end an operand, besides those of every language, such
+     * as `assert` and `and` of Python.
+     */
+    val reserved: Set<String> get() = emptySet()
 }
 
 /**
@@ -58,7 +71,11 @@ sealed interface Syntax {
          */
         val rawHashes: Boolean = false,
         /** The file extensions in which a `<` where an expression starts opens a JSX element, such as `tsx`. */
-        val jsx: Set<String> = emptySet()
+        val jsx: Set<String> = emptySet(),
+        /** Whether a string literal that is a statement of its own documents the code, as a docstring of Python. */
+        val docstrings: Boolean = false,
+        /** Whether a statement that ends with `:` opens a block of the lines that are indented deeper, as in Python. */
+        val indentedBlocks: Boolean = false
     ) : Syntax {
         /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
         fun blockDelimiters(raw: String): Pair<String, String>? {

@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.common
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -49,12 +50,15 @@ internal object AbsentTexts {
      */
     fun of(
         file: SourceFile,
-        testify: TestifyAssertions.Objects?
+        testify: TestifyAssertions.Objects?,
+        library: Profile.Searches = Profile.Searches.NONE
     ): List<IntRange> {
         val tokens = file.tokens
-        val searches = file.calls.mapNotNull { call -> search(call)?.let { call.chain.start..call.chain.end to it } }
+        val searches =
+            file.calls.mapNotNull { call -> search(call, library)?.let { call.chain.start..call.chain.end to it } }
         val conditions = Conditions(tokens, searches.toMap())
-        return (file.calls.flatMap { expected(file, it, testify) } + failures(file))
+        val statements = AssertStatements.conditions(file).map { it to true }
+        return (file.calls.flatMap { expected(file, it, testify, library) } + statements + failures(file))
             .flatMap { (range, value) -> conditions.absent(range, value) }
             .map { tokens[it.first].start until tokens[it.last].end }
     }
@@ -66,12 +70,16 @@ internal object AbsentTexts {
         return operators.size == 1 && negations % 2 == 1
     }
 
-    private fun search(call: Call): Pair<IntRange, Boolean>? {
+    private fun search(
+        call: Call,
+        library: Profile.Searches
+    ): Pair<IntRange, Boolean>? {
         val polarity = POLARITIES[call.rest.map { it.name }] ?: return null
         val needle =
             when {
                 call.name in CONTAINS -> call.arguments.getOrNull(1)
                 call.position > 0 && call.simpleName in METHODS -> call.arguments.firstOrNull()
+                library.searches(call.simpleName) -> call.arguments.firstOrNull()
                 else -> null
             }
         return needle?.let { it to polarity }
@@ -80,7 +88,8 @@ internal object AbsentTexts {
     private fun expected(
         file: SourceFile,
         call: Call,
-        testify: TestifyAssertions.Objects?
+        testify: TestifyAssertions.Objects?,
+        library: Profile.Searches
     ): List<Pair<IntRange, Boolean>> {
         val tokens = file.tokens
         val asserted = testify?.let { TestifyAssertions.arguments(file, call, it) }
@@ -89,7 +98,7 @@ internal object AbsentTexts {
         val name = call.simpleName
         val values =
             when {
-                AssertionSignatures.entry(call) -> call.arguments.take(1).map { it to matcher(tokens, call) }
+                AssertionSignatures.entry(call) -> call.arguments.take(1).map { it to matcher(tokens, call, library) }
                 asserted == null && !AssertionSignatures.assertion(call) -> emptyList()
                 name in TRUE -> conditions.map { it to true }
                 name in FALSE -> conditions.map { it to false }
@@ -101,7 +110,8 @@ internal object AbsentTexts {
 
     private fun matcher(
         tokens: Tokens,
-        entry: Call
+        entry: Call,
+        library: Profile.Searches
     ): Boolean? {
         val matcher = entry.rest.firstOrNull { it.name != "not" } ?: return null
         val negated = entry.rest.takeWhile { it.name == "not" }.size % 2 == 1
@@ -110,7 +120,8 @@ internal object AbsentTexts {
                 .arguments(matcher)
                 .singleOrNull()
                 ?.takeIf { matcher.name in EQUALITY_MATCHERS }
-        val value = MATCHERS[matcher.name] ?: argument?.let { boolean(tokens, it) }
+        val present = true.takeIf { matcher.name in library.present }
+        val value = MATCHERS[matcher.name] ?: present ?: argument?.let { boolean(tokens, it) }
         return value?.let { it != negated }
     }
 

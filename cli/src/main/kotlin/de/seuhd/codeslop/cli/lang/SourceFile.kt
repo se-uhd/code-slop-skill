@@ -36,6 +36,14 @@ class SourceFile(
     /** The loops, each with its header and body. */
     val loops: Loops by lazy { Loops(tokens) }
 
+    /**
+     * The string literals among [strings] that document the code, such as the docstrings of Python, in a language whose
+     * syntax has them: Each is a statement of its own.
+     */
+    val documentation: Set<Span> by lazy {
+        if ((language.syntax as? Syntax.CLike)?.docstrings == true) tokens.documentation(strings) else emptySet()
+    }
+
     private val lineStarts: IntArray =
         IntArray(lines.size).also { starts ->
             var offset = 0
@@ -44,6 +52,24 @@ class SourceFile(
                 offset += line.length + 1
             }
         }
+
+    /**
+     * The last line of the block that [head] opens by its indentation, as in Python: the lines after [last], the last
+     * line of the head, that are indented deeper than [head]. A blank line or a line of a comment does not end it.
+     */
+    fun indentedEnd(
+        head: Int,
+        last: Int
+    ): Int {
+        val indent = indentation(codeLines[head - 1])
+        return (last + 1..codeLines.size)
+            .asSequence()
+            .filter { codeLines[it - 1].isNotBlank() }
+            .takeWhile { indentation(codeLines[it - 1]) > indent }
+            .lastOrNull() ?: last
+    }
+
+    private fun indentation(line: String): Int = line.takeWhile { it == ' ' || it == '\t' }.length
 
     /** The line of [offset], counted from 1. */
     fun lineOf(offset: Int): Int {

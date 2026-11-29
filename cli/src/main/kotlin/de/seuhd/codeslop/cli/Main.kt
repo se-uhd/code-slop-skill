@@ -355,7 +355,8 @@ private object Commands {
                 Languages.all,
                 Implementations(root),
                 AvoidedWords.from(config),
-                instructions = CatalogInstructions(config, root)
+                instructions = CatalogInstructions(config, root),
+                repositories = config.strings("catalog.repositories").orEmpty()
             )
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)

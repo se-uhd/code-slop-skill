@@ -61,12 +61,65 @@ internal object Assertj {
     private val BDD = setOf("org.assertj.core.api.BDDAssertions.then", "BDDAssertions.then")
     private val KEEPS_SUBJECT =
         Regex("^(?:is|has|contains|does|starts|ends|matches|satisfies)[A-Z]\\w*|^(?:as|describedAs)$")
+    private const val PACKAGE = "org.assertj."
+    private val IMPORT = Regex("""(?m)^\s*import\s+org\.assertj\.""")
+    private val STAR_IMPORT = Regex("""(?m)^\s*import\s+org\.assertj\.[\w.]*\*""")
+    private val ENTRIES =
+        setOf(
+            "assertThat",
+            "assertThatCode",
+            "assertThatThrownBy",
+            "assertThatExceptionOfType",
+            "assertThatException",
+            "assertThatRuntimeException",
+            "assertThatNullPointerException",
+            "assertThatIllegalArgumentException",
+            "assertThatIllegalStateException",
+            "assertThatIOException",
+            "assertThatIndexOutOfBoundsException",
+            "assertThatReflectiveOperationException",
+            "assertThatNoException",
+            "assertThatObject",
+            "assertThatCollection",
+            "assertThatIterable",
+            "assertThatIterator",
+            "assertThatList",
+            "assertThatStream",
+            "assertThatPath",
+            "assertThatPredicate",
+            "assertThatComparable"
+        )
 
-    /** The entries of the assertions of AssertJ: `assertThat...(x)`, also of soft assertions, and BDD `then(x)`. */
-    fun entries(file: SourceFile): List<Call> =
-        file.calls.filter {
-            (it.name.substringAfterLast('.').startsWith("assertThat") || it.name in BDD) && it.link.called
+    /**
+     * The calls whose names the imports resolve to AssertJ, such as `assertThat(x)` and `then(x)`. A name that no
+     * import binds counts after a star import of AssertJ, and a member such as `softly.assertThat(x)` after any import
+     * of it. A helper of the tests and `assertThat(actual, matcher)` of Hamcrest are no entries.
+     */
+    fun entries(file: SourceFile): List<Call> {
+        val imported = IMPORT.containsMatchIn(file.code)
+        val star = STAR_IMPORT.containsMatchIn(file.code)
+        return file.calls.filter { it.link.called && entry(file, it, imported, star) }
+    }
+
+    private fun entry(
+        file: SourceFile,
+        call: Call,
+        imported: Boolean,
+        star: Boolean
+    ): Boolean {
+        val simple = call.simpleName
+        val root =
+            call.chain.links
+                .first()
+                .name
+        val named = simple in ENTRIES && call.arguments.size <= 1 && !file.imports.binds(root)
+        return when {
+            call.name in BDD -> true
+            call.name.startsWith(PACKAGE) -> call.name.substringAfterLast('.').startsWith("assertThat")
+            call.position == 0 -> named && star
+            else -> named && imported && call.position == 1
         }
+    }
 
     /** Whether the entry is `assertThat`, or `then` of the BDD style, which takes the value that the checks compare. */
     fun comparesValue(entry: Call): Boolean = entry.name.substringAfterLast('.') == "assertThat" || entry.name in BDD
@@ -240,7 +293,7 @@ class AssertjWeakAssertion :
     PatternDetector(
         "N11",
         PROFILE,
-        """\.(?:isNotNull|isNotEmpty|is[2345]xx\w*)\(\s*\)""",
+        """\.(?:isNotNull|isNotEmpty)\(\s*\)""",
         "A weak assertion. Assert the exact value if it is known.",
         Severity.CANDIDATE
     )

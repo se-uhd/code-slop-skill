@@ -27,7 +27,8 @@ class CatalogCheck(
     private val implementations: Implementations = Implementations(null),
     private val words: AvoidedWords = AvoidedWords(emptyMap()),
     private val writingDetectors: List<WritingDetector> = WritingDetectors.all,
-    private val instructions: CatalogInstructions? = null
+    private val instructions: CatalogInstructions? = null,
+    private val repositories: List<String> = emptyList()
 ) {
     private val catalog = Catalog.load(resources)
     private val profiles = Profile.load(resources)
@@ -44,8 +45,8 @@ class CatalogCheck(
             violations =
                 references() + detection() + checkedBy() + profileEntries() + texts.citations() +
                     Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
-                    texts.vocabulary(Vocabulary(names())) + texts.avoided(words) + writing() + documents(documents) +
-                    instructions?.violations().orEmpty()
+                    texts.vocabulary(Vocabulary(names() + repositories)) + texts.avoided(words) + writing() +
+                    documents(documents) + instructions?.violations().orEmpty()
         )
 
     private fun references(): List<Violation> =

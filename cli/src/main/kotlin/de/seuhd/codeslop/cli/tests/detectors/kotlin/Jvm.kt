@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.firstAfter
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.pair
@@ -329,10 +330,10 @@ class JvmFileWrite :
 
 /**
  * T2b: the test takes its boundary values from the constant that the production check uses. The detector finds a
- * reference to a `const val` of the production code, qualified by its class or object, as `Owner::NAME`, or imported
- * under any alias. It also finds one in the scope of `with(Owner)`, `Owner.run`, `Owner.apply`, and `it` of `Owner.let`
- * or `Owner.also`. An extension of `Owner` and a function with the context `Owner` count too, and a bare name in the
- * package of a top-level constant.
+ * reference to a `const val` of the production code whose name holds a word of a limit, such as `MAX` or `LIMIT`. The
+ * reference is qualified by its class or object, imported under any alias, or in the scope of `with(Owner)`,
+ * `Owner.run`, `Owner.apply`, or `it` of `Owner.let`. An extension of `Owner`, a function with the context `Owner`, and
+ * a bare name in the package of a top-level constant count too. `prefixes` adds the prefixes of other constants.
  */
 class JvmConstraintConstant : Detector {
     override val rule = "T2b"
@@ -342,7 +343,7 @@ class JvmConstraintConstant : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val prefixes = context.ruleConfig(rule).strings("prefixes") ?: listOf("MAX_", "MIN_")
+        val prefixes = context.ruleConfig(rule).strings("prefixes").orEmpty()
         val constants = Constants.of(context, prefixes)
         if (constants.isEmpty()) return emptyList()
         val tokens = file.tokens
@@ -545,8 +546,13 @@ internal object Constants {
     )
 
     private val DECLARATIONS = setOf("class", "object", "interface")
+    private val LIMITS = setOf("max", "min", "maximum", "minimum", "limit")
+    private val PARTS = Regex("_|(?<=[a-z0-9])(?=[A-Z])")
 
-    /** The constants of the production code whose names start with one of [prefixes], by name, once per scan. */
+    /**
+     * The constants of the production code whose names hold a word of a limit, such as `MAX_TITLE` or `TITLE_LIMIT`, or
+     * start with one of [prefixes], by name, once per scan. A constant whose value is a string is no limit.
+     */
     fun of(
         context: ScanContext,
         prefixes: List<String>
@@ -555,10 +561,13 @@ internal object Constants {
             context
                 .production("kotlin")
                 .flatMap { constants(it) }
-                .filter { constant -> prefixes.any { constant.name.startsWith(it) } }
+                .filter { constant -> limit(constant.name) || prefixes.any { constant.name.startsWith(it) } }
                 .distinct()
                 .groupBy { it.name }
         }
+
+    /** Whether a part of [name], split at `_` and at a capital after a small letter, is a word of a limit. */
+    fun limit(name: String): Boolean = name.split(PARTS).any { it.lowercase() in LIMITS }
 
     fun packageOf(file: SourceFile): String {
         val tokens = file.tokens
@@ -580,7 +589,9 @@ internal object Constants {
                 declaration(tokens, index)?.let { owners.addLast(it) }
             }
             val name = tokens.word(index + 2)
-            if (token.isWord("const") && tokens.isWord(index + 1, "val") && name != null) {
+            val value = tokens.firstAfter(index + 2) { tokens.isSymbol(it, "=") }?.let { tokens.getOrNull(it + 1) }
+            val constant = token.isWord("const") && tokens.isWord(index + 1, "val")
+            if (constant && name != null && value?.kind != Token.Kind.STRING) {
                 found += Constant(pkg, owners.lastOrNull { it.first != COMPANION }?.first, name)
             }
         }

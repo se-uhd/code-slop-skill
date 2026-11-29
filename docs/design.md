@@ -64,9 +64,10 @@ files that the class serves, but not for a detector of a heuristic rule.
   example gives a finding of the detector and the good example none;
 - no field of a general rule, and no field of a group besides its ID, names a language, a framework, or a tool. The
   names are the IDs and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of
-  the profiles, and a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between
-  its parts, and with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its
-  spelling;
+  the profiles, a list of tools without a profile, and the repositories of `[catalog] repositories` of the
+  configuration, which the references of a rule may name. A name matches in any case, with hyphens, dots, or spaces
+  between its parts, and with a plural or version suffix. A name that is also an English word, such as `Go`, matches
+  only in its spelling;
 - no line of a catalog or a profile uses a word of `[vocabulary.avoid]` of the repository (see Avoided words), except
   in `rules/writing.toml`, which lists the words that its rules detect;
 - every rule of `rules/writing.toml` names known kinds of text and a bad and a good example of each, and every rule
@@ -298,9 +299,20 @@ of its text, and skips the lines that an exemption comment covers.
 error as `path:line: [ID] message`. A detector runs on a test file when the file has the language of its profile and
 the profile applies to the file. The exit codes are those of the checks.
 
-The scanner skips the files that Git ignores and the generated files that a language adapter declares as globs
-relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**` for Swift, and
-`node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript. A directory named `build` or `vendor` deeper in the
+The scanner reads the test files of Kotlin, Go, TypeScript and JavaScript, Swift, the shell, and Python. Each test file
+gets the rules of every language, I1, I1b, and T6c, and the rules of the profiles that apply to it. Python has no
+profile yet, so its tests get only the rules of every language. These rules read the `assert` statement, the docstrings,
+and the indented blocks of Python. The profile of Bats applies to a file with `@test` or with a shebang of `bats`, so a
+test of shunit2, such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the
+tests of Lua, which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
+I1 cannot read its assertions, and T6c cannot find the `end` of a function of Lua. A scan of the tests of Lua would
+apply I1 to some of its assertions only. [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks
+without a profile.
+
+The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
+adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
+for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages
+of Python, such as `_vendor`, `site-packages`, `.venv`, and `.tox`. A directory named `build` or `vendor` deeper in the
 tree, such as a Go package, holds sources and is scanned. It also skips a test file that marks itself as generated, with
 the comment `Code generated ... DO NOT EDIT.` of Go before its code or with `@generated` in a comment of its first ten
 lines, since nobody can fix a finding there. Outside a Git working tree, or without Git, the scanner walks the files on
@@ -320,9 +332,12 @@ longer has. A test file that the scan cannot read, such as one over 2 MB, is a f
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next statement
-  and the block that the statement opens. The statement ends at the bracket that pairs with its first bracket, or at its
-  own line. Above a class or a `describe` block, the comment covers only the head, since the tests inside need
-  exemptions of their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
+  with the blocks that the statement opens, such as an `if` with its whole condition, its block, and an `else` after its
+  closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break outside brackets that no
+  operator continues, such as `||` at the end of the line. A `;` in the head of an `if`, `for`, `switch`, or `select` of
+  Go belongs to the head. In Python, a statement that ends with `:` also covers the lines that are indented deeper.
+  Above a class or a `describe` block, the comment covers only the head, since the tests inside need exemptions of
+  their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
   and an unknown ID and an exemption of a rule that the scan checks in the file but that covers no finding are errors of
   their own (`ALLOW`). `check-comments` keeps the exemption of a class for its body. The exemption comment starts the
   text of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with
@@ -357,19 +372,26 @@ gives one finding per line where the detectors of two profiles of a file find it
   assertion function, as testify, JUnit, kotlin.test, XCTest, `node:assert`, or unittest documents it, decides which of
   its arguments are values: not its message, such as that of `Truef`, the code that it runs, such as the block of
   `assertThrows`, or the request of `HTTPBodyContains`. A function that no framework declares, such as a helper of the
-  tests, compares its first two arguments and its trailing lambda. Each literal part of a
-  template is a string of its own, in the tests as in the production code. The name of a test, the message of an
+  tests, compares its first two arguments and its trailing lambda, also in the shell, where every argument of
+  bats-assert is a value. The condition of an `assert` statement of Python is a value up to the comma before its
+  message. An operand of `==` ends with its statement: at `;`, at a line break outside parentheses and brackets that no
+  operator continues, and at `&&`, `||`, and a reserved word of the language, such as `and` of Python. Each literal part
+  of a template is a string of its own, in the tests as in the production code. The name of a test, the message of an
   assertion, and a check that a text is absent do not count as compared text. The fixtures and helpers in a directory
-  such as `test`, `e2e`, or `testdata` do not count as production code.
+  such as `test`, `e2e`, or `testdata` do not count as production code, and neither do the tools in a directory whose
+  name starts with a dot, such as a fake server in `.cursor`, and the documentation of the production code: a comment,
+  which the lexer blanks, and a docstring of Python, a string literal that is a statement of its own.
   - A check is one of absence when it passes without its text. `AbsentTexts` reads the text of a search, such as
     `strings.Contains`, `includes`, `has`, or `in`, and the operands of `==` and `!=`, in a condition whose value an
     assertion or an `if` sets: `true` for `assertTrue` or `assert.ok`, `false` for `assertFalse`, `assert.False` of
-    testify, also of `assert.New(t)` or a suite, an equality with `false`, `isFalse()`, `toBeFalsy()`, or the body of
-    an `if` of Go that calls `t.Error`, `t.Errorf`, `t.Fatal`, or `t.Fatalf` of a `*testing.T` or `testing.TB`. `.not`
-    of `expect`, `!`, `not`, `.not()`, a comparison with `false`, and `!=` turn the value over, and `&&` and `||` keep
-    it for their operands. A test command of Bats with one comparison is a check of absence with `!=` or with `!`,
-    such as `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of
-    Kotlin, counts as compared text.
+    testify, also of `assert.New(t)` or a suite, an equality with `false`, `isFalse()`, `toBeFalsy()`, or the body of an
+    `if` of Go that calls `t.Error`, `t.Errorf`, `t.Fatal`, or `t.Fatalf` of a `*testing.T` or `testing.TB`. `.not` of
+    `expect`, `!`, `not`, `.not()`, a comparison with `false`, and `!=` turn the value over, and `&&` and `||` keep it
+    for their operands. `[searches]` of a profile adds the searches of a library and its matchers of presence, such as
+    `queryByText` of Testing Library and `toBeInTheDocument`, so `.not.toBeInTheDocument()` checks an absence. A test
+    command of Bats with one comparison is a check of absence with `!=` or with `!`, such as
+    `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of Kotlin,
+    counts as compared text.
   - A string inside a call within a compared value, such as `assert.equal(words("a b c"), 3)` or
     `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
     apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
@@ -380,16 +402,50 @@ gives one finding per line where the detectors of two profiles of a file find it
 
 The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
 `{ path = "<glob>", reason = "<reason>" }`, and `[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a
-detector, such as `min-words` of I1. Each key that removes findings needs a reason of at least two words: an entry of
-`[tests] exclude` its own `reason`, and a rule that `enabled = false` turns off, `exclude` narrows, `prefixes` of T2b
-narrows by a default prefix, or `min-words` raises above its default the `reason` of its table. A scan fails without
-it, a plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each decision
-about a rule, with its reason.
+detector, such as `min-words` of I1 or `prefixes` of T2b, which adds the prefixes of the constants of a limit in a
+repository to the words of a limit that T2b finds in any name, such as `MAX` and `LIMIT`. Each key that removes
+findings needs a reason of at least two words: an entry of `[tests] exclude` its own `reason`, and a rule that `enabled
+= false` turns off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table. A scan fails
+without it, a plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each
+decision about a rule, with its reason.
 `heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
 fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
 `"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
 that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than
 4.1, which ignores such a failed check.
+
+### Limits of the test scanner
+
+The profiles cover the frameworks of the repositories that tuned the scanner. The frameworks below have no profile in
+this release, so the scanner applies only the rules of every language and of the profiles that apply, such as the
+profile of the JVM or of Node.js. A later release adds their profiles.
+
+| Framework | What the scanner does with its tests now |
+| --- | --- |
+| pytest and unittest | I1, I1b, and T6c with `assert` of Python and the assertions of unittest. No rule finds `assert True`, `time.sleep`, `pytest.mark.skip`, `pytest.raises(Exception)`, or `match=`, and A2 counts no assertion of Python. Django `tests.py` and unittest `test*.py` without `_` are no test files. |
+| Kotest | The rules of the JVM, such as I5 for `Thread.sleep`. N6, N5, T3, N9, and I1 miss `shouldBe`, `xtest`, and `shouldThrow`, and A2 counts no assertion of Kotest. |
+| Hamcrest and Truth | The rules of the JVM. T3 and N4 miss `assertThat(1, equalTo(1))` and `assertThat(true).isTrue()` of Truth. |
+| JUnit 4 | The rules of JUnit 5 that read `org.junit.` and the JVM. N9 misses `@Test(expected = Exception::class)` and `ExpectedException`, and N2 misses `org.junit.Test` in a project with the Jupiter engine only. |
+| Mocha, Chai, Jasmine, and `require('assert')` | The rules of Node.js. N6, N5, T3, N9, and N8 miss `describe.only`, `this.retries`, `expect(1).to.equal(1)`, `fdescribe`, and `assert.equal(1, 1)` without a marker of `node:test`. |
+| Cypress | No test file, because Cypress names its tests `*.cy.ts`. |
+| The default names of `node:test` | `order-test.js`, `order_test.mjs`, `test-order.js`, and the files under `test/` are no test files. |
+| gotest.tools, is, quicktest, and gomock | The rules of the testing package. T3 misses their assertions and `cmp.Diff` of a value with itself, and I2 misses `.Times(3)` and `gomock.InOrder`. |
+| swift-testing | I1, I1b, and T6c. T3, N5, and I5 miss `#expect(true)`, `@Test(.disabled())`, and `Task.sleep` in a file without `import XCTest`. |
+| shunit2 and other shell tests | I1, I1b, and T6c, with the first two arguments of an assertion such as `assertEquals`, which may be its message in shunit2. |
+| busted of Lua | No test file, as [Test scanner](#test-scanner) says. |
+
+The profiles that exist miss these forms too:
+
+- I3 misses `Whitebox.setInternalState` of PowerMock, `ReflectionHelpers.setField` of Robolectric, and the private
+  calls of a spy of MockK. I6 misses the source sets of Kotlin Multiplatform, such as `src/commonMain`.
+- F6 misses the retries of the Gradle plugin `org.gradle.test-retry`, of Surefire, and of `test.retry` in a
+  configuration of Vitest, because the scanner reads no build file for F6.
+- N2 of Go does not report an example without `// Output:`, which `go test` compiles but does not run, because such
+  an example often only documents the API, as two examples of cobra do.
+- I2 misses the counts of Sinon, such as `sinon.assert.callCount`.
+- I1 counts a string in the arguments of a call inside the actual value, such as `count("a b c")`, as compared text.
+- I1 and I1b count two characters of Chinese or Japanese as one word, so a long name in these scripts, such as the
+  name of a font, counts as several words.
 
 ## Writing rules
 
@@ -503,7 +559,10 @@ definitions.
   findings that remain, and exits with 0 in both cases.
 - A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
   files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
-  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. An assertion or a skip
+  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. A2 reads a number of a
+  build file by the path of the keys and elements around it, in XML, in braces as in JSON, and by the indentation of
+  YAML, such as `coverageThreshold.global.lines`. `thresholds` of `[diff]` adds the paths of a tool, such as `lines` of
+  nyc. An assertion or a skip
   is a match of a pattern in `[diff]` of a profile that applies to the old or the new version of the file, and a build
   file is a file that `[diff]` of a profile names.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the

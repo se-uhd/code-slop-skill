@@ -10,8 +10,9 @@ private const val MESSAGE =
         "when the interaction is the requirement."
 
 /**
- * I2: call counts and call order with Mockito. A check that nothing happened, such as `never()`, `times(0)`, or
- * `verifyNoInteractions`, checks an outcome, and `times(1)` is the plain `verify`.
+ * I2: call counts and call order with Mockito, also the bounds `atLeast(n)` and `atMost(n)`. A check that nothing
+ * happened, such as `never()`, `times(0)`, or `verifyNoInteractions`, checks an outcome, and `times(1)` is the plain
+ * `verify`.
  */
 class MockitoInteractions : CallDetector("I2", "kotlin/mockito", MESSAGE) {
     override fun matches(
@@ -21,12 +22,15 @@ class MockitoInteractions : CallDetector("I2", "kotlin/mockito", MESSAGE) {
         call.position == 0 &&
             when (call.simpleName) {
                 "inOrder", "mockingDetails" -> true
-                "times" -> !plainCount(file.tokens, call.arguments.singleOrNull())
+                "times", "atLeast", "atMost" -> !plainCount(file.tokens, call.arguments.singleOrNull())
                 else -> false
             }
 }
 
-/** I2: call counts and call order with MockK. `exactly = 0`, `exactly = 1`, and `confirmVerified` are no finding. */
+/**
+ * I2: call counts and call order with MockK, by `exactly`, `atLeast`, or `atMost`. `exactly = 0`, `exactly = 1`, and
+ * `confirmVerified` are no finding.
+ */
 class MockkInteractions : CallDetector("I2", "kotlin/mockk", MESSAGE) {
     override fun matches(
         file: SourceFile,
@@ -34,7 +38,9 @@ class MockkInteractions : CallDetector("I2", "kotlin/mockk", MESSAGE) {
     ): Boolean {
         val tokens = file.tokens
         val exactly =
-            call.arguments.firstOrNull { tokens.isWord(it.first, "exactly") && tokens.isSymbol(it.first + 1, "=") }
+            call.arguments.firstOrNull {
+                tokens.isWord(it.first, "exactly", "atLeast", "atMost") && tokens.isSymbol(it.first + 1, "=")
+            }
         return call.position == 0 &&
             when (call.simpleName) {
                 "verifyOrder", "verifySequence" -> true

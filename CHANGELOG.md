@@ -490,3 +490,47 @@ in the README. Every release is also a Git tag.
 - `numbered: false` of an `adr` entry leaves out MD7 for records named by their date, such as `20260101-name.md`.
 - The hook runs `check-comments` after an edit also when `[writing] kinds` holds `comment` without
   `[comments] languages`, as `docs/design.md` states, so the writing rules of comments give feedback.
+- N1 takes the type of an expression body from its last call, also in the lambda of `with`, so `assertEquals` gives no
+  finding. The new candidate detector `Junit5UnknownReturn` reports a call of an unknown type, such as a helper.
+- N4, T3, and N9 of AssertJ take a call for an entry of AssertJ only when the imports resolve its name to AssertJ, so
+  a helper such as `assertThatStatusIs` and `MatcherAssert.assertThat` of Hamcrest give no finding.
+- I1 ends an operand of `==` at the end of its statement, at a line break outside brackets and at `and` of Python, so
+  the literals of the statements before and after an `assert` of Python no longer count as compared text.
+- I1 reads the condition of an `assert` of Python as compared text, without the message after its comma, and a check
+  of absence such as `not in` under it. `assert` of Python is no call.
+- I1 compares the first two arguments of an assertion of the shell that no framework declares, as in the other
+  languages, so the message of a helper such as `assert_eq` gives no finding. bats-assert compares every argument.
+- I1 leaves the docstrings of Python out of the texts of the production code, as it leaves out the comments of the
+  other languages. A language adapter declares them with `docstrings`.
+- The scanner skips the packages of Python that a project vendors or installs, such as `_vendor`, `site-packages`,
+  `.venv`, and `.tox`, so a full scan no longer fails on the tests of a vendored package.
+- An exemption comment covers the whole statement after it, such as an `if` of Go whose condition starts with a call
+  and goes on over several lines, and in Python the indented block of a statement that ends with `:`.
+- T6c finds the body of a Python function by its indented block, so a change of another function of the file no
+  longer changes its hash.
+- The scanner reads the tests of Python with the rules of every language, as the README now says, and leaves out the
+  tests of Lua, whose assertions of busted no detector reads. A language adapter declares it with `scanned`.
+- T1b finds an exported timing field of an unexported field of the unit, such as `c.httpClient.Timeout`, whatever that
+  field is called, instead of only `c.http.Timeout`.
+- `catalog --check` refuses in a general rule the names of the repositories of `[catalog] repositories`, and the
+  rationale of T1b names no repository.
+- The profile of Bats applies to a file with `@test` or a shebang of `bats`, so a test of shunit2 no longer gets the
+  rules and the advice of Bats, such as T11 on `[ -f a ] && [ -f b ]`.
+- N11 finds the status matchers of Spring, such as `is2xxSuccessful()`, in the profile of Spring with the new
+  detector `SpringWeakStatus`, also in a test without AssertJ, and the profile of AssertJ no longer knows them.
+- T2b finds a constant by a word of a limit at any place of its name, such as `NAME_LENGTH_MAX`, but not a string, and
+  `prefixes` adds the prefixes of a repository instead of replacing `MAX_` and `MIN_`.
+- I1 counts the words of every script, and two characters of a script without spaces, such as Japanese, as a word, so
+  a text in Cyrillic reaches `min-words`. N5 takes a reason of a disabled test in any script.
+- I5 of XCTest takes `Task.sleep` in a child task of a task group that takes the first result with `next()` and then
+  calls `cancelAll()` for the deadline of a wait, not for a fixed wait.
+- I1 reads `expect(screen.queryByText(x)).not.toBeInTheDocument()` of Testing Library as a check of absence. The
+  profiles of Jest and Vitest name the queries and the matcher in their new table `[searches]`.
+- A2 reads a threshold of a build file by the path of its keys, also in an element of XML such as `<minimum>`, a
+  nested key of JSON or JavaScript, and YAML, and `thresholds` of `[diff]` names the keys of nyc.
+- N5 finds `@Ignore` of kotlin.test, I2 the bounds `atLeast` and `atMost` of Mockito and MockK and a count of
+  `.mock.calls.length` of Jest or Vitest, and N9 of testify any error through `assert.New(t)` and a suite.
+- `docs/design.md` lists the frameworks without a profile, such as pytest, Kotest, Mocha, and swift-testing, what the
+  scanner does with their tests now, and the forms that the profiles miss.
+- I1 leaves the files in a directory whose name starts with a dot, such as a fake server in `.cursor`, out of the
+  production code, as it leaves out the fixtures in `test` or `e2e`.

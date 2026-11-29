@@ -24,9 +24,9 @@ class TestFiles(
     private val include = config.strings("tests.include").orEmpty().map(::Glob)
     private val exclude = exclusions(config).filter { it.reason != null }.map { Glob(it.path) }
 
-    /** The language of [path] if it is a test file that the scanner reads, or null. */
+    /** The language of [path] if it is a test file that the scanner reads, also by `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
-        val language = Languages.of(path, languages) ?: return null
+        val language = Languages.of(path, languages)?.takeIf { it.scanned } ?: return null
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
         return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(language, path) }
     }
@@ -35,12 +35,13 @@ class TestFiles(
 
     /**
      * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
-     * support of the tests. A fixture or a helper in a directory `test`, `e2e`, or `testdata` supports the tests.
+     * support of the tests. A fixture or a helper in a directory `test`, `e2e`, or `testdata` supports the tests. A
+     * directory whose name starts with a dot, such as `.github` or `.cursor`, holds tools and no production code.
      */
     fun isProduction(path: String): Boolean {
         val language = Languages.of(path, languages) ?: return false
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        val support = path.split('/').dropLast(1).any { it in SUPPORT }
+        val support = path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }
         return !test && !support && !isGenerated(language, path)
     }
 

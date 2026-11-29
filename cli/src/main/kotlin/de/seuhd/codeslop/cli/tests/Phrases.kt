@@ -2,8 +2,10 @@ package de.seuhd.codeslop.cli.tests
 
 /** Splits string literals into phrases of words, so that the rules can compare the texts of tests and production. */
 object Phrases {
+    private const val UNSPACED = """\p{IsHan}\p{IsHiragana}\p{IsKatakana}"""
     private val placeholder = Regex("""\$\{[^}]*}|\$\w+|%[-+ #0-9.]*[a-zA-Z]|\{\d*}|\\[nrt]|\n""")
-    private val word = Regex("""\S*[A-Za-z]\S*""")
+    private val word = Regex("""[$UNSPACED]+|[^\s$UNSPACED]*[\p{L}&&[^$UNSPACED]][^\s$UNSPACED]*""")
+    private val unspaced = Regex("""[$UNSPACED]+""")
 
     /** The parts of [literal] between its placeholders, normalized, such as the static parts of a format string. */
     fun fragments(literal: String): List<String> =
@@ -29,8 +31,12 @@ object Phrases {
         return found
     }
 
-    /** The number of the words of [text] that contain a letter, where a word is separated by whitespace. */
-    fun words(text: String): Int = word.findAll(text).count()
+    /**
+     * The number of the words of [text] that contain a letter of any script, where whitespace separates the words. In a
+     * script without spaces between words, such as Chinese or Japanese, every two characters of a run count as a word.
+     */
+    fun words(text: String): Int =
+        word.findAll(text).sumOf { match -> if (unspaced.matches(match.value)) (match.value.length + 1) / 2 else 1 }
 }
 
 /**

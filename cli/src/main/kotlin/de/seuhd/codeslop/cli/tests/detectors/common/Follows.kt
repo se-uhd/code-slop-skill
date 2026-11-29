@@ -2,10 +2,12 @@ package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.pair
+import de.seuhd.codeslop.cli.lang.statementEnd
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
@@ -14,7 +16,8 @@ import java.security.MessageDigest
 
 /**
  * T6c: a test-side copy of a production function names the function in a comment `code-slop: follows <path>#<name>
- * sha256:<hash>`. The detector fails when the function changed since someone reviewed the copy.
+ * sha256:<hash>`. The detector fails when the function changed since someone reviewed the copy. The body of a function
+ * ends at the brace that closes it, or with its indented block in a language such as Python.
  */
 class FollowedFunctionChanged : Detector {
     override val rule = "T6c"
@@ -122,9 +125,11 @@ object Follows {
         symbol: String
     ): String? {
         val tokens = source.tokens
+        val indented = (source.language.syntax as? Syntax.CLike)?.indentedBlocks == true
         return declaration(symbol).find(source.code)?.let { declaration ->
             val line = source.lineOf(declaration.range.first)
             val after = tokens.indexAt(declaration.range.last + 1)
+            if (indented) return@let after.takeIf { it < tokens.size }?.let { indentedBody(source, line, it) }
             val open = tokens.forward(after).firstOrNull { tokens.isSymbol(it, "{") || isExpressionBody(tokens, it) }
             val last =
                 when {
@@ -134,6 +139,18 @@ object Follows {
                 }
             last?.let { source.text.substring(source.startOf(line), tokens[it].end) }
         }
+    }
+
+    private fun indentedBody(
+        source: SourceFile,
+        line: Int,
+        after: Int
+    ): String? {
+        val tokens = source.tokens
+        val head = tokens.statementEnd(after)
+        val last = source.indentedEnd(line, tokens.line(head))
+        val end = source.startOf(last) + source.lines[last - 1].length
+        return source.text.substring(source.startOf(line), end).takeIf { tokens.isSymbol(head, ":") }
     }
 
     private fun isExpressionBody(

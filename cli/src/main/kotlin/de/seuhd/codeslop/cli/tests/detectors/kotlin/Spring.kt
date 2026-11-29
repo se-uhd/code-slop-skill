@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
+import de.seuhd.codeslop.cli.tests.Severity
 
 /** I4b: a test that reads the console text to decide on a log line, through any capture of Spring Boot. */
 class SpringOutputCapture : Detector {
@@ -45,6 +46,19 @@ class TestcontainersDisabledWithoutDocker :
         "kotlin/testcontainers",
         """disabledWithoutDocker\s*=\s*true""",
         "The tests skip themselves silently where Docker is missing, such as in CI. Let them fail instead."
+    )
+
+/**
+ * N11: a status matcher of Spring that accepts a whole class of statuses, such as `is2xxSuccessful()` of MockMvc or of
+ * WebTestClient, where the test knows the exact status.
+ */
+class SpringWeakStatus :
+    PatternDetector(
+        "N11",
+        "kotlin/spring-boot-test",
+        """\.is[2345]xx\w*\(\s*\)""",
+        "A weak assertion. Assert the exact status if it is known, such as isOk().",
+        Severity.CANDIDATE
     )
 
 /** N4: an assertion of WebTestClient that names what it checks and never calls the check, such as `expectStatus()`. */

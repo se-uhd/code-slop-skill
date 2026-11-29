@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.tests.CallDetector
@@ -77,7 +78,9 @@ class XctestSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a re
 
 /**
  * I5: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to fulfill an
- * expectation, which the test then waits for. A run loop that runs once before a date returns at its first event.
+ * expectation, which the test then waits for. A run loop that runs once before a date returns at its first event. A
+ * task group can take the first result with `next()` and then call `cancelAll()`. A sleep in a child task of it races
+ * the other children, so it is the deadline of a wait for an event.
  */
 class XctestSleep :
     CallDetector("I5", PROFILE, "A fixed sleep makes the test slow and flaky. Wait for an expectation instead.") {
@@ -92,7 +95,8 @@ class XctestSleep :
         val sleep =
             (call.position == 0 && name in setOf("sleep", "usleep")) || name in setOf("Thread.sleep", "Task.sleep")
         val fulfills = Delays.block(file, call)?.let { Delays.fulfillsOnly(file.tokens, it) } == true
-        return (sleep || runLoop || fulfills) && !file.loops.polling(file.tokens[call.link.index].start)
+        val waits = (sleep && !Delays.deadline(file, call)) || runLoop || fulfills
+        return waits && !file.loops.polling(file.tokens[call.link.index].start)
     }
 }
 
@@ -119,6 +123,26 @@ class XctestDelayedAction :
 }
 
 internal object Delays {
+    private val GROUPS = setOf("withTaskGroup", "withThrowingTaskGroup")
+    private val CHILDREN = setOf("addTask", "addTaskUnlessCancelled")
+
+    /**
+     * Whether [call] is in a child task of a task group that races at least one other child: The group takes the first
+     * result with `next()` and then cancels the other children with `cancelAll()`.
+     */
+    fun deadline(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val lambdas = file.calls.filter { it.link.lambda != null }.associateBy { it.link.lambda }
+        val around = { start: Int -> tokens.enclosings(start).mapNotNull { lambdas[it] } }
+        val child = around(call.chain.start).firstOrNull { it.simpleName in CHILDREN }
+        val group = child?.let { found -> around(found.chain.start).firstOrNull { it.simpleName in GROUPS } }
+        val calls = file.calls.filter { group != null && group in around(it.chain.start) }.map { it.simpleName }
+        return calls.count { it in CHILDREN } > 1 && "next" in calls && "cancelAll" in calls
+    }
+
     /** The body of the block of `asyncAfter(deadline:)` or `asyncAfter(wallDeadline:)` of a queue, or null. */
     fun block(
         file: SourceFile,

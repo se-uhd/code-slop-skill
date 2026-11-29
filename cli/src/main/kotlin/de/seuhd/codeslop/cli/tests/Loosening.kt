@@ -56,8 +56,8 @@ class Loosening(
     ): List<String> {
         val table = "[tests.rules.$id]"
         val excluded = before.strings(EXCLUDE).orEmpty().toSet()
-        val prefixes = after.strings(PREFIXES) ?: Decisions.PREFIXES
-        val dropped = (before.strings(PREFIXES) ?: Decisions.PREFIXES).filter { id == T2B && it !in prefixes }
+        val prefixes = after.strings(PREFIXES).orEmpty()
+        val dropped = before.strings(PREFIXES).orEmpty().filter { id == T2B && it !in prefixes }
         val default = Decisions.MIN_WORDS[id]
         val words = (before.int(MIN_WORDS) ?: default) to (after.int(MIN_WORDS) ?: default)
         val raised = default != null && words.let { (old, new) -> old != null && new != null && new > old }

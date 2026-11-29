@@ -6,7 +6,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Lua: `--` line comments, block comments and strings in long brackets of any level, such as `--[==[ ]==]`, and tests
- * in `*_spec.lua` or `*_test.lua` files.
+ * in `*_spec.lua` or `*_test.lua` files. The test scanner does not read the tests of Lua. No profile knows busted, the
+ * test framework of Lua, so I1 cannot read its assertions, and T6c cannot find the `end` of a function of Lua.
  */
 class LuaLanguage : LanguageAdapter {
     override val id = "lua"
@@ -14,6 +15,7 @@ class LuaLanguage : LanguageAdapter {
     override val extensions = setOf("lua")
     override val interpreters = listOf("lua", "luajit")
     override val testPatterns = listOf(Regex("_(spec|test)\\.lua$"))
+    override val scanned = false
     override val exampleTestPath = "example_spec.lua"
     override val syntax =
         Syntax.CLike(

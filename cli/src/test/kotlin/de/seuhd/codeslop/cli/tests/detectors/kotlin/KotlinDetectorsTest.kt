@@ -21,6 +21,12 @@ class KotlinDetectorsTest {
         config: Config = Config.EMPTY
     ) = Detection(root, config).lines(detector, path, text, production)
 
+    private val assertj =
+        "import org.assertj.core.api.Assertions.assertThat\n" +
+            "import org.assertj.core.api.Assertions.assertThatCode\n" +
+            "import org.assertj.core.api.Assertions.assertThatExceptionOfType\n" +
+            "import org.assertj.core.api.Assertions.assertThatThrownBy\n"
+
     private fun prefixes(vararg prefixes: String) =
         Config(mapOf("tests" to mapOf("rules" to mapOf("T2b" to mapOf("prefixes" to prefixes.toList())))))
 
@@ -38,7 +44,7 @@ class KotlinDetectorsTest {
             assertThat(total
             """.trimIndent()
 
-        assertThat(lines(AssertjAssertionWithoutCheck(), text)).containsExactly(1, 6)
+        assertThat(lines(AssertjAssertionWithoutCheck(), assertj + text).map { it - 4 }).containsExactly(1, 6)
     }
 
     @Test
@@ -58,7 +64,7 @@ class KotlinDetectorsTest {
             }
             """.trimIndent()
 
-        assertThat(lines(AssertjAssertionWithoutCheck(), text)).containsExactly(10)
+        assertThat(lines(AssertjAssertionWithoutCheck(), assertj + text).map { it - 4 }).containsExactly(10)
     }
 
     @Test
@@ -75,7 +81,7 @@ class KotlinDetectorsTest {
             assertThat(cart).isSameAs(store.cart())
             """.trimIndent()
 
-        assertThat(lines(AssertjTrivialAssertion(), text)).containsExactly(1, 2, 3, 4, 7)
+        assertThat(lines(AssertjTrivialAssertion(), assertj + text).map { it - 4 }).containsExactly(1, 2, 3, 4, 7)
     }
 
     @Test
@@ -89,7 +95,7 @@ class KotlinDetectorsTest {
             assertThatThrownBy { service.order(-1) }.hasMessage("x").isInstanceOf(InvalidQuantityException::class.java)
             """.trimIndent()
 
-        assertThat(lines(AssertjBroadException(), text)).containsExactly(1, 3)
+        assertThat(lines(AssertjBroadException(), assertj + text).map { it - 4 }).containsExactly(1, 3)
     }
 
     @Test
@@ -186,7 +192,7 @@ class KotlinDetectorsTest {
             fun broken(
             """.trimIndent()
 
-        assertThat(lines(Junit5RejectedTest(), text)).containsExactly(2, 7, 22)
+        assertThat(lines(Junit5RejectedTest(), assertj + text).map { it - 4 }).containsExactly(2, 7, 22)
     }
 
     @Test
@@ -210,7 +216,7 @@ class KotlinDetectorsTest {
             @Test @Tag("slow") fun waits() = assertThat(cart.await()).isTrue()
             """.trimIndent()
 
-        assertThat(lines(Junit5RejectedTest(), text)).containsExactly(3, 4)
+        assertThat(lines(Junit5RejectedTest(), assertj + text).map { it - 4 }).containsExactly(3, 4)
     }
 
     @Test
@@ -242,7 +248,7 @@ class KotlinDetectorsTest {
         val production =
             mapOf(
                 "src/main/kotlin/Limits.kt" to
-                    "package shop\n\nobject Bounds {\n    const val MAX_ITEMS = 5\n    const val LIMIT = 9\n}\n"
+                    "package shop\n\nobject Bounds {\n    const val MAX_ITEMS = 5\n    const val CAP = 9\n}\n"
             )
         val text =
             """
@@ -250,14 +256,14 @@ class KotlinDetectorsTest {
             import shop.Bounds
 
             val many = Bounds.MAX_ITEMS + 1
-            val other = Bounds.LIMIT
+            val other = Bounds.CAP
             val bare = MAX_ITEMS - 1
             val foreign = Other.MAX_ITEMS
             val unknown = MIN_PRICE
             """.trimIndent()
 
         assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(4, 6)
-        assertThat(lines(JvmConstraintConstant(), text, production, prefixes("LIMIT"))).containsExactly(5)
+        assertThat(lines(JvmConstraintConstant(), text, production, prefixes("CAP"))).containsExactly(4, 5, 6)
     }
 
     @Test
