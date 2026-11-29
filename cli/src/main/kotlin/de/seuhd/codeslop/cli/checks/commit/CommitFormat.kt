@@ -13,6 +13,9 @@ import kotlin.io.path.name
  * and the trailers as the last paragraph. With [body] [BodyStyle.BULLETS], the body holds only bullets, after an
  * optional summary.
  *
+ * @property maxSubject the characters of the subject, or null for no limit
+ * @property maxLine the characters of a line of the body, or null for no limit
+ * @property subjectPeriod whether the subject may end with a period
  * @property skipAuthors globs over the author email of a commit that a range leaves out, in which only `*` is special
  * @property checkMerges whether a message file is checked while Git records a merge
  * @property advice the line that follows the violations, or null for none
@@ -30,8 +33,9 @@ import kotlin.io.path.name
  */
 data class CommitFormat(
     val types: List<String> = DEFAULT_TYPES,
-    val maxSubject: Int = 72,
-    val maxLine: Int = 72,
+    val maxSubject: Int? = null,
+    val maxLine: Int? = null,
+    val subjectPeriod: Boolean = true,
     val maxBullets: Int = 5,
     val maxBulletLines: Int = 2,
     val maxSummaryWords: Int = 25,
@@ -111,8 +115,9 @@ data class CommitFormat(
             val body = config.string("body")?.let(::bodyStyle) ?: defaults.body
             return CommitFormat(
                 types = config.strings("types") ?: defaults.types,
-                maxSubject = config.int("max-subject", defaults.maxSubject),
-                maxLine = config.int("max-line", defaults.maxLine),
+                maxSubject = config.int("max-subject"),
+                maxLine = config.int("max-line"),
+                subjectPeriod = config.bool("subject-period") ?: defaults.subjectPeriod,
                 maxBullets = config.int("max-bullets", defaults.maxBullets),
                 maxBulletLines = config.int("max-bullet-lines", defaults.maxBulletLines),
                 maxSummaryWords = config.int("max-summary-words", defaults.maxSummaryWords),

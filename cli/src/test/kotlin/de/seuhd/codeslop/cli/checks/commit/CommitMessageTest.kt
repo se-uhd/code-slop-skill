@@ -186,8 +186,14 @@ class CommitMessageTest {
         assertThat(checker.check("feat: greet\n\nThe app greets the user.\n\nIt says hello.\n", false)).isEmpty()
         assertThat(checker.check("feat: greet\nThe app greets the user.\n", fromFile = false))
             .containsExactly("a blank line must separate the subject from the body")
-        assertThat(checker.check("feat: greet\n\n${"x".repeat(73)}\n", fromFile = false))
-            .containsExactly("line 3 has 73 characters, more than 72")
+        val long = "feat: ${"x".repeat(81)}.\n\n${"x".repeat(100)}\n"
+        assertThat(checker.check(long, fromFile = false)).isEmpty()
+        assertThat(CommitMessage(BULLETS.copy(body = CommitFormat.BodyStyle.FREE)).check(long, fromFile = false))
+            .containsExactly(
+                "the subject has 88 characters, more than 72",
+                "the subject ends with a period",
+                "line 3 has 100 characters, more than 72"
+            )
         assertThat(checker.check("Greet the user\n", fromFile = false)).containsExactly(form("Greet the user"))
     }
 
@@ -220,7 +226,14 @@ class CommitMessageTest {
 
     companion object {
         private val BULLETS =
-            CommitFormat(body = CommitFormat.BodyStyle.BULLETS, bodyRequired = true, scopePattern = "[a-z0-9-]+")
+            CommitFormat(
+                body = CommitFormat.BodyStyle.BULLETS,
+                bodyRequired = true,
+                scopePattern = "[a-z0-9-]+",
+                maxSubject = 72,
+                maxLine = 72,
+                subjectPeriod = false
+            )
         private const val VALID =
             "fix(data): name the SQL state of a refused value\n\n" +
                 "- PostgreSQL refuses NUL with SQL state 22021, a data\n  exception.\n" +

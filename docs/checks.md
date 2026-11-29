@@ -9,10 +9,10 @@ rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.
 
 `check-commit` checks a format only when `code-slop.toml` has a table `[commit]`, and the writing rules of commit
 messages only when `[writing] kinds` names `commit`. Without both, it says that it checks nothing, and the hook checks
-no commit. A table without keys checks the parts of Conventional Commits 1.0.0 and two limits of Git:
+no commit. A table without keys checks what Conventional Commits 1.0.0 requires:
 
-- the subject `type(scope): description`, with at most 72 characters and no period at the end;
-- a blank line between the subject and a body, which is optional and free text with lines of at most 72 characters;
+- the subject `type(scope): description`;
+- a blank line between the subject and a body, which is optional and free text;
 - the trailers as the last paragraph, such as `Co-Authored-By: ...`, `BREAKING CHANGE: ...`, or `Refs #12`.
 
 A message that Git writes for a revert, a fixup, a squash, or an amend passes, such as `Revert "feat: add the cache"`.
@@ -25,7 +25,8 @@ The keys below change each rule.
 | `scope-pattern` | `[^()\s]+` | the pattern of a scope, any noun without parentheses and blanks |
 | `scope-directories` | none | patterns such as `internal/*` or `*/plugin.json`: Each directory at `*` is a scope too |
 | `scope-required` | `false` | whether a subject needs a scope |
-| `max-subject`, `max-line` | 72, 72 | the characters of the subject and of a line of the body |
+| `max-subject`, `max-line` | none | the characters of the subject and of a line of the body, such as 72 |
+| `subject-period` | `true` | whether the subject may end with a period |
 | `body` | `free` | `bullets` allows only bullets and their continuation lines in the body, after an optional summary |
 | `body-required` | `false` | whether a body must follow the subject |
 | `max-bullets`, `max-bullet-lines` | 5, 2 | with `body = "bullets"`, the bullets of the body and the lines of a bullet |
@@ -42,14 +43,17 @@ The keys below change each rule.
 | `scissors` | `true` | whether a message file ends at the scissors line |
 | `trim-trailing-whitespace` | `true` | whether a line loses its trailing whitespace before the checks |
 
-The commit messages of code-slop itself have a required body of bullets and a scope of lowercase letters, digits, and
-hyphens:
+The commit messages of code-slop itself have a required body of bullets, a scope of lowercase letters, digits, and
+hyphens, lines of at most 72 characters, and a subject without a period at the end:
 
 ```toml
 [commit]
 body = "bullets"
 body-required = true
 scope-pattern = "[a-z0-9-]+"
+max-subject = 72
+max-line = 72
+subject-period = false
 ```
 
 A body of bullets may open with a summary, one sentence that ends with a period, and a blank line separates it from the

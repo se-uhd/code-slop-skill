@@ -76,7 +76,7 @@ class CommitCheckTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         val file = Files.writeString(dir.resolve("message"), "docs: fix a typo.\n\n- a\n")
         val toml =
-            "[commit]\nadvice = \"Write the message as ADR 13 describes, for example:\"\n" +
+            "${BULLETS}advice = \"Write the message as ADR 13 describes, for example:\"\n" +
                 "example = [\"docs: fix a typo\", \"\", \"- Correct the name.\"]\n"
 
         val result = check(repository, CheckTarget.MessageFile(file), toml)
@@ -205,6 +205,8 @@ class CommitCheckTest {
     }
 
     private companion object {
-        const val BULLETS = "[commit]\nbody = \"bullets\"\nbody-required = true\nscope-pattern = \"[a-z0-9-]+\"\n"
+        const val BULLETS =
+            "[commit]\nbody = \"bullets\"\nbody-required = true\nscope-pattern = \"[a-z0-9-]+\"\nmax-subject = 72\n" +
+                "max-line = 72\nsubject-period = false\n"
     }
 }

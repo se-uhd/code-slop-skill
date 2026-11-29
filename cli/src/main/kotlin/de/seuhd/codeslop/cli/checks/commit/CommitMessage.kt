@@ -42,9 +42,11 @@ class CommitMessage(
             }
         }
         val length = subject.characters()
-        val max = format.maxSubject
-        if (length > max) violations += "the subject has $length characters, more than $max"
-        if (subject.endsWith(".")) violations += "the subject ends with a period"
+        format.maxSubject?.takeIf { length > it }?.let {
+            violations +=
+                "the subject has $length characters, more than $it"
+        }
+        if (!format.subjectPeriod && subject.endsWith(".")) violations += "the subject ends with a period"
         return violations
     }
 
@@ -161,8 +163,7 @@ class CommitMessage(
         number: Int
     ): String? {
         val length = line.characters()
-        val max = format.maxLine
-        return if (length > max) "line $number has $length characters, more than $max" else null
+        return format.maxLine?.takeIf { length > it }?.let { "line $number has $length characters, more than $it" }
     }
 
     private fun endOfBody(lines: List<String>): Int {

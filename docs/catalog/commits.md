@@ -6,12 +6,12 @@ files instead.
 | ID | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
 | CO1 | The subject is type(scope): description | deterministic | `check-commit` |
-| CO2 | The subject has at most 72 characters | deterministic | `check-commit` |
+| CO2 | The subject has at most the characters that the repository allows | deterministic | `check-commit` |
 | CO3 | The subject does not end with a period | deterministic | `check-commit` |
 | CO4 | A blank line separates the subject from the body | deterministic | `check-commit` |
 | CO5 | A body of bullets holds only bullets and their continuation lines | deterministic | `check-commit` |
 | CO6 | A bullet has at most two lines | deterministic | `check-commit` |
-| CO7 | A line of the body has at most 72 characters | deterministic | `check-commit` |
+| CO7 | A line of the body has at most the characters that the repository allows | deterministic | `check-commit` |
 | CO8 | A body of bullets has one to five bullets | deterministic | `check-commit` |
 | CO9 | The trailers form the last paragraph | deterministic | `check-commit` |
 | CO10 | A summary before the bullets is one sentence of at most 25 words | deterministic | `check-commit` |
@@ -34,9 +34,9 @@ References:
 
 - Conventional Commits 1.0.0
 
-### CO2: The subject has at most 72 characters
+### CO2: The subject has at most the characters that the repository allows
 
-The subject has at most 72 characters, counted as code points.
+Where the repository sets a limit, such as 72 characters, the subject has at most that many code points.
 
 Why: 72 characters fit the one-line logs of the tools and leave room for the type and the scope.
 
@@ -50,7 +50,7 @@ References:
 
 ### CO3: The subject does not end with a period
 
-The subject is a title, not a sentence, and ends without a period.
+Where the repository asks for it, the subject is a title, not a sentence, and ends without a period.
 
 Why: A period spends a character of the subject and differs from the rest of the history.
 
@@ -94,9 +94,9 @@ Fix: Split the bullet, or move the argument into a decision record and name it.
 
 Exemption: A free body has no bullets.
 
-### CO7: A line of the body has at most 72 characters
+### CO7: A line of the body has at most the characters that the repository allows
 
-Each line of the body has at most 72 characters, counted as code points.
+Where the repository sets a limit, such as 72 characters, each line of the body has at most that many code points.
 
 Why: A log in a terminal of 80 columns indents the body by four spaces.
 

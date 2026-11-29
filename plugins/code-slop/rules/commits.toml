@@ -23,10 +23,10 @@ references = ["Conventional Commits 1.0.0"]
 
 [[rule]]
 id = "CO2"
-title = "The subject has at most 72 characters"
+title = "The subject has at most the characters that the repository allows"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "The subject has at most 72 characters, counted as code points."
+principle = "Where the repository sets a limit, such as 72 characters, the subject has at most that many code points."
 rationale = "72 characters fit the one-line logs of the tools and leave room for the type and the scope."
 fix = "Shorten the description, and move the detail into a bullet."
 exemption = "None."
@@ -37,7 +37,7 @@ id = "CO3"
 title = "The subject does not end with a period"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "The subject is a title, not a sentence, and ends without a period."
+principle = "Where the repository asks for it, the subject is a title, not a sentence, and ends without a period."
 rationale = "A period spends a character of the subject and differs from the rest of the history."
 fix = "Delete the period."
 exemption = "None."
@@ -84,10 +84,12 @@ references = []
 
 [[rule]]
 id = "CO7"
-title = "A line of the body has at most 72 characters"
+title = "A line of the body has at most the characters that the repository allows"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "Each line of the body has at most 72 characters, counted as code points."
+principle = """
+Where the repository sets a limit, such as 72 characters, each line of the body has at most that many code points.\
+"""
 rationale = "A log in a terminal of 80 columns indents the body by four spaces."
 fix = "Wrap the line, and in a body of bullets indent the continuation by two spaces."
 exemption = "The trailers are not counted."
@@ -126,8 +128,8 @@ detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
 A body of bullets may open with one sentence that summarizes the change. It ends with a period, has at most 25 words \
-on at most two lines, and a blank line and the bullets follow it. A repository can allow more sentences or no summary. A paragraph counts as the summary when its first line \
-starts with no space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the \
+on at most two lines, and a blank line and the bullets follow it. A repository can allow more sentences or no \
+summary. A paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the \
 sentence, and a code span or a quotation counts as one word.\
 """
 rationale = """

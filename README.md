@@ -90,14 +90,16 @@ The scanner reads every test file that Git lists, also a vendored copy of a pack
 ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in five repositories.
 
 The hooks and `check-commit` check the format of a commit message only in a repository that chooses one with a table
-`[commit]`. A table without keys checks Conventional Commits 1.0.0: a subject `type(scope): description` of at most 72
-characters, a blank line, and an optional body of free text. Keys require a body or a body of bullets, as
+`[commit]`. A table without keys checks what Conventional Commits 1.0.0 requires: a subject `type(scope): description`,
+a blank line, and an optional body of free text. Keys require a body or a body of bullets and set the limits, as
 [docs/checks.md](docs/checks.md#commit) lists:
 
 ```toml
 [commit]
 body = "bullets"
 body-required = true
+max-subject = 72
+max-line = 72
 ```
 
 ## Writing rules
