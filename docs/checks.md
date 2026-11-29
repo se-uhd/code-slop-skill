@@ -166,9 +166,10 @@ such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a c
 comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
-check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
-`candidate-reason` says why. `code-slop writing --as <kind> <file>...` reads files as texts of a kind, such as the
-description of a pull request as a post.
+check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, and a
+rule of words gives only candidates for the words of its `candidate-words`, which also have a literal or a technical
+sense, such as `quietly` for the volume of speech. `candidate-reason` says why. `code-slop writing --as <kind>
+<file>...` reads files as texts of a kind, such as the description of a pull request as a post.
 
 ## `[messages]`
 

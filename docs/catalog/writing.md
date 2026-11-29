@@ -131,7 +131,8 @@ the log has no session, and the sentence tells that reader nothing about the cod
 
 Fix: State what the code or the change does, with the code or the change as the subject.
 
-Exemption: A quotation in straight double quotes and a code span keep their words.
+Exemption: A quotation and a code span keep their words. A capital I without a verb after it, such as a Roman numeral in
+`Part I` or a type variable in `func(T, I) bool`, is no first person.
 
 References:
 
@@ -213,8 +214,9 @@ reader the topic without the detour of a question.
 Fix: Name the topic, as in `Design of the hook` instead of `How the hook works`.
 
 Exemption: A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that
-asks a direct question, and the title of a document, such as the question of a decision record, keep their question. A
-file of frequent questions goes into `[writing] exclude`.
+asks a direct question keeps its question: It ends with a question mark, or a verb such as do, is, or has follows the
+question word in any case, also with not, as in `Why doesn't the hook block` or `How Has This Been Tested`. The title of
+a document, such as the question of a decision record, keeps its question too.
 
 References:
 
@@ -242,7 +244,7 @@ References:
 ### W12: The text says where a thing is without saying that it lives there
 
 The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it `lives in`
-the place.
+the place, or that the place is where it `actually lives`.
 
 Why: Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced,
 which the reader needs to know. ai-slop names the plain verb in G.plain-words.
@@ -343,8 +345,8 @@ says the same. ai-slop restricts them in G.restricted-words, and this rule takes
 
 Fix: Write the plain verb that the message names.
 
-Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, so harness is not
-in the list.
+Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, and the
+utilization of a resource, such as the memory, is a measurement, so neither word is in the list.
 
 References:
 
@@ -403,7 +405,7 @@ References:
 ### W22: The text uses plain words instead of figurative jargon
 
 The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`,
-`under the hood`, or `escape hatch`.
+`under the hood`, or `heavy lifting`.
 
 Why: The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop
 asks for the plain word in G.plain-words and G.no-figurative-language.

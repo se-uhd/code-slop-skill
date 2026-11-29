@@ -142,10 +142,16 @@ The first person of an agent narrates its work in the session that wrote the tex
 the log has no session, and the sentence tells that reader nothing about the code.\
 """
 fix = "State what the code or the change does, with the code or the change as the subject."
-exemption = "A quotation in straight double quotes and a code span keep their words."
+exemption = """
+A quotation and a code span keep their words. A capital I without a verb after it, such as a Roman numeral in \
+`Part I` or a type variable in `func(T, I) bool`, is no first person.\
+"""
 references = ["tropes.fyi, Reasoning leak"]
 scope = "line"
-patterns = ['\bI\b(?![/-])', "(?i)\\b(?:I'll|I've|I'm|let me|as requested)\\b"]
+patterns = [
+  '\bI(?:\s+(?:also|just|now|then|first|only|still|really|actually|never|always|probably|already))?\s+(?:am|was|will|would|have|had|can|could|should|shall|may|might|must|do|did|don\x27t|didn\x27t|can\x27t|won\x27t|wasn\x27t|think|believe|guess|assume|suspect|hope|want|wanted|need|needed|prefer|chose|decided|added|changed|fixed|made|moved|removed|renamed|updated|tried|found|noticed|saw|see|know|knew|wrote|kept|left|used|ran|checked|tested|implemented|refactored|replaced|split|merged|took|went|got|feel|mean|agree|recommend|suggest|realized|started|built|created|deleted|dropped|missed|forgot|picked|verified|confirmed|read|looked|reviewed)\b',
+  "(?i)\\b(?:I'll|I've|I'm|I'd|let me|as requested)\\b",
+]
 examples = [
   { kind = "comment", bad = "I'll skip the empty lines here", good = "The empty lines carry no prose" },
   { kind = "commit", bad = "fix(lexer): skip the empty lines\n\n- As requested, skip the empty lines", good = "fix(lexer): skip the empty lines\n\n- Skip the empty lines, which carry no prose" },
@@ -197,6 +203,11 @@ that an error is dropped without a log line.\
 fix = "Delete the adverb, or state the fact that it hints at, such as that no log line is written."
 exemption = "A code span and a quotation keep their words."
 references = ["tropes.fyi, `Quietly` and other magic adverbs"]
+candidate-words = ["quietly"]
+candidate-reason = """
+`quietly` also states the volume of speech, as in a transcript, or of the output of a program, as with `--quiet`, so a \
+review judges each use.\
+"""
 words = { quietly = "the fact, such as without a log line", seamlessly = "nothing, or the fact", effortlessly = "nothing, or the fact", remarkably = "nothing, or the measurement", arguably = "nothing, or the argument" }
 examples = [
   { kind = "comment", bad = "Quietly drops the events of a closed session", good = "Drops the events of a closed session without a log line" },
@@ -250,6 +261,11 @@ measurement or the limit that the reader needs.\
 fix = "State what the code does, with a measurement or a limit where the praise hinted at one."
 exemption = "A code span, a quotation, and the name of a product keep their words."
 references = ["tropes.fyi, Promotional language"]
+candidate-words = ["seamless", "elegant", "cutting-edge"]
+candidate-reason = """
+`seamless` also states that a cut or a join has no visible seam, `elegant` is part of the term elegant variation, and \
+`cutting-edge` also names the development version of a project, so a review judges each use.\
+"""
 words = { "blazing fast" = "a measurement", "blazing-fast" = "a measurement", "lightning-fast" = "a measurement", "lightning fast" = "a measurement", seamless = "a description of what works together", elegant = "a description of the design", "game-changing" = "the change and its effect", "enterprise-grade" = "the property that it names", "production-ready" = "the checks that it passes", "best-in-class" = "a comparison with its source", "cutting-edge" = "the version or the method", "world-class" = "a comparison with its source" }
 examples = [
   { kind = "doc", bad = "A blazing fast scanner for test smells.", good = "A scanner for test smells that checks 1,000 test files in two seconds." },
@@ -276,12 +292,13 @@ the topic without the detour of a question.\
 fix = "Name the topic, as in `Design of the hook` instead of `How the hook works`."
 exemption = """
 A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that asks a \
-direct question, and the title of a document, such as the question of a decision record, keep their question. A \
-file of frequent questions goes into `[writing] exclude`.\
+direct question keeps its question: It ends with a question mark, or a verb such as do, is, or has follows the \
+question word in any case, also with not, as in `Why doesn't the hook block` or `How Has This Been Tested`. \
+The title of a document, such as the question of a decision record, keeps its question too.\
 """
 references = ["tropes.fyi, \"Where / What / Why\" headers"]
 scope = "heading"
-patterns = ['^(?:Where|What|Why|How)(?!\s+(?:to|do|does|did|is|are|was|were|can|could|should|would|will|shall|may|might|must|has|have|had)\b)(?:\s+[\w\x27-]+){2,}']
+patterns = ['^(?!.*\?$)(?:Where|What|Why|How)(?!\s+(?i:to|do|does|did|is|are|was|were|can|could|should|would|will|shall|may|might|must|has|have|had|about|not|don\x27t|doesn\x27t|didn\x27t|isn\x27t|aren\x27t|wasn\x27t|weren\x27t|can\x27t|couldn\x27t|shouldn\x27t|wouldn\x27t|won\x27t|hasn\x27t|haven\x27t|hadn\x27t)\b)(?:\s+[\w\x27-]+){2,}']
 examples = [
   { kind = "doc", bad = "## How the hook works", good = "## Design of the hook" },
 ]
@@ -329,7 +346,7 @@ kinds = ["comment", "doc", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
 The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it \
-`lives in` the place.\
+`lives in` the place, or that the place is where it `actually lives`.\
 """
 rationale = """
 Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced, \
@@ -338,7 +355,13 @@ which the reader needs to know. ai-slop names the plain verb in G.plain-words.\
 fix = "Write is in, is defined in, or is stored in, whichever is true."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.plain-words)", "tropes.fyi, \"Where it actually lives\""]
-words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined" }
+candidate-words = ["lives in", "live in"]
+candidate-reason = """
+People write `lives in` for the place of a file, as in `Test files live in spec/`, and `live in` also takes the \
+adjective, as in `leaves the backend live in offline mode`, so a review judges each use. `actually lives` is the form \
+of the trope.\
+"""
+words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined", "actually live" = "are defined" }
 examples = [
   { kind = "comment", bad = "The limit lives in the configuration", good = "The limit is defined in the configuration" },
   { kind = "doc", bad = "The catalog lives in rules/.", good = "The catalog is in rules/." },
@@ -455,6 +478,8 @@ rationale = "The phrase replaces a plain copula with a pompous one and adds no m
 fix = "Write is or are, or the verb that names what the thing does."
 exemption = "A code span and a quotation keep their words."
 references = ["tropes.fyi, The \"serves as\" dodge"]
+candidate-words = ["stands as"]
+candidate-reason = "`stands as` also means to run in an election, as in `stands as a candidate`, so a review judges each use."
 words = { "serves as" = "is", "stands as" = "is" }
 examples = [
   { kind = "comment", bad = "This class serves as the entry point of the command line", good = "The entry point of the command line" },
@@ -478,9 +503,12 @@ Generated text uses these verbs many times more often than people do, so they ma
 the same. ai-slop restricts them in G.restricted-words, and this rule takes the ones without a technical sense.\
 """
 fix = "Write the plain verb that the message names."
-exemption = "A code span and a quotation keep their words. A test harness is no use of an inflated verb, so harness is not in the list."
+exemption = """
+A code span and a quotation keep their words. A test harness is no use of an inflated verb, and the utilization of \
+a resource, such as the memory, is a measurement, so neither word is in the list.\
+"""
 references = ["ai-slop-skill, rules-general.md (G.restricted-words)", "tropes.fyi, \"Delve\" and friends"]
-words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", utilization = "use", leverages = "uses", leveraged = "used", leveraging = "using" }
+words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", leverages = "uses", leveraged = "used", leveraging = "using" }
 examples = [
   { kind = "comment", bad = "Utilizes the cache of the lexer", good = "Uses the cache of the lexer" },
   { kind = "commit", bad = "perf(scanner): reuse the lexer\n\n- Leverage the cache by leveraging the lexer", good = "perf(scanner): reuse the lexer\n\n- Reuse the lexer and its cache" },
@@ -574,7 +602,7 @@ kinds = ["comment", "commit", "doc", "message", "post", "brief", "report", "repl
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
-`under the hood`, or `escape hatch`.\
+`under the hood`, or `heavy lifting`.\
 """
 rationale = """
 The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop \
@@ -583,7 +611,7 @@ asks for the plain word in G.plain-words and G.no-figurative-language.\
 fix = "Write what the message of the check names, or state the fact that the figure stands for."
 exemption = "A code span and a quotation keep their words. A repository adds its own words in `[vocabulary.avoid]`."
 references = ["ai-slop-skill, rules-general.md (G.no-figurative-language)", "tropes.fyi, Forced figurative language"]
-words = { footgun = "the mistake that it allows", footguns = "the mistakes that they allow", "under the hood" = "inside, or the name of the part", "escape hatch" = "exemption", "escape hatches" = "exemptions", "load-bearing" = "important, or required", "heavy lifting" = "the work that it means", "first-class citizen" = "the support that it means", "first-class citizens" = "the support that it means", "battle-tested" = "the use or the tests that it means", "low-hanging fruit" = "the easiest change", "move the needle" = "the effect that it means", "double-edged sword" = "the benefit and the cost" }
+words = { footgun = "the mistake that it allows", footguns = "the mistakes that they allow", "under the hood" = "inside, or the name of the part", "load-bearing" = "important, or required", "heavy lifting" = "the work that it means", "first-class citizen" = "the support that it means", "first-class citizens" = "the support that it means", "battle-tested" = "the use or the tests that it means", "low-hanging fruit" = "the easiest change", "move the needle" = "the effect that it means", "double-edged sword" = "the benefit and the cost" }
 examples = [
   { kind = "comment", bad = "Under the hood, the parser reads the tokens twice", good = "The parser reads the tokens twice" },
   { kind = "commit", bad = "fix(config): refuse a link\n\n- Remove the footgun of a link out of the repository", good = "fix(config): refuse a link\n\n- Refuse a configuration that links out of the repository" },

@@ -237,8 +237,8 @@ class WritingEdgesTest {
     @Test
     fun `check-messages reads the files of the request, relative or absolute`() {
         val repository = GitRepository.init(dir.resolve("repo"))
-        repository.write("src/A.kt", "fun a() = println(\"Quietly started\")\n")
-        repository.write("src/B.kt", "fun b() = println(\"Quietly stopped\")\n")
+        repository.write("src/A.kt", "fun a() = println(\"Seamlessly started\")\n")
+        repository.write("src/B.kt", "fun b() = println(\"Seamlessly stopped\")\n")
         val config = Config(Toml.parse("[comments]\nlanguages = ['kotlin']\n[writing]\nkinds = ['message']\n"))
         val target = CheckTarget.Files(listOf(Path.of("src/A.kt"), repository.root.resolve("src/B.kt")))
 
@@ -331,7 +331,7 @@ class WritingEdgesTest {
 
     @Test
     fun `findings on one line follow the number of their rule, and a problem names the known kinds`() {
-        val comment = listOf(Passage(TextKind.COMMENT, "a.kt", 1, listOf("utilize quietly")))
+        val comment = listOf(Passage(TextKind.COMMENT, "a.kt", 1, listOf("utilize effortlessly")))
 
         assertThat(Writing(listOf(rules.getValue("W18"), rules.getValue("W7"))).findings(comment).map { it.rule })
             .containsExactly("W7", "W18")
@@ -425,8 +425,8 @@ class WritingEdgesTest {
     fun `a word that the repository also avoids gives way only to a check that fails on it in the same kind`(
         kind: TextKind
     ) {
-        val vocabulary = AvoidedWords(mapOf("quietly" to "the fact"))
-        val passages = listOf(Passage(kind, "a", 1, listOf("It quietly fails.")))
+        val vocabulary = AvoidedWords(mapOf("effortlessly" to "the fact"))
+        val passages = listOf(Passage(kind, "a", 1, listOf("It effortlessly fails.")))
         val writing = listOf(rules.getValue("W4"), rules.getValue("W7"))
 
         val alone = Writing(writing, WritingContext(vocabulary)).findings(passages).map { it.rule }
@@ -517,13 +517,13 @@ class WritingEdgesTest {
                 "a.kt",
                 3,
                 listOf(
-                    "Use the escape-hatch here.",
+                    "Do the heavy-lifting here.",
                     "It works under-the-hood.",
                     "This load bearing check.",
                     "It qui\u200Betly drops it."
                 )
             )
-        val vocabulary = WritingContext(AvoidedWords(mapOf("escape hatch" to "exemption")))
+        val vocabulary = WritingContext(AvoidedWords(mapOf("heavy lifting" to "the work")))
 
         assertThat(found("W17", wrapped) + found("W12", wrapped) + found("W19", wrapped) + found("W22", wrapped))
             .containsExactly(1, 2, 5, 6)

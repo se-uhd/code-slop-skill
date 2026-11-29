@@ -15,7 +15,8 @@ import de.seuhd.codeslop.cli.writing.WritingRule
  * exists, and every rule has a known detection class. Every deterministic rule is detected or declared not applicable
  * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
  * [words] that the repository avoids, and the generated documents are current. Every writing rule names known kinds of
- * text with a bad and a good example of each. `docs/design.md` describes the check.
+ * text with a bad and a good example of each, and candidate words that its words list. `docs/design.md` describes the
+ * check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -151,7 +152,11 @@ class CatalogCheck(
                                 it.good != null
                         }
                     }.map { Violation(path, null, "${rule.id}: has no bad and good example of the kind ${it.key}") }
-            listOfNotNull(detector) + kinds + examples
+            val candidates =
+                (rule.candidateWords - rule.words.keys).map {
+                    Violation(path, null, "${rule.id}: names the candidate word $it, which its words do not list")
+                }
+            listOfNotNull(detector) + kinds + examples + candidates
         } +
             writingDetectors
                 .filter { detector ->

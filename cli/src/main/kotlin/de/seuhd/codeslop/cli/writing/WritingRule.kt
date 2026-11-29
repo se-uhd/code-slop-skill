@@ -40,6 +40,9 @@ class WritingRule(
     /** The words of a rule of the detector `words`, each with the text to use instead. */
     val words: Map<String, String> =
         (config.value("words") as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }
+
+    /** The words of [words] that give only candidates, because they also have a literal or a technical sense. */
+    val candidateWords: Set<String> = config.strings("candidate-words").orEmpty().toSet()
     val patterns: List<Regex> = config.strings("patterns").orEmpty().map(::Regex)
     val scope: String = config.string("scope") ?: "line"
     val characters: Set<Int> =
@@ -69,18 +72,19 @@ class WritingRule(
         val good: String?
     )
 
-    /** A finding of this rule at [line] of [passage]. */
+    /** A finding of this rule at [line] of [passage], which is a [candidate] also outside a heuristic rule. */
     fun finding(
         passage: Passage,
         line: Int,
-        message: String
+        message: String,
+        candidate: Boolean = false
     ): WritingFinding =
         WritingFinding(
             id,
             passage.path,
             line,
             "$message ($id: $title)",
-            candidate = detection == Detection.HEURISTIC || passage.kind in candidateKinds
+            candidate = candidate || detection == Detection.HEURISTIC || passage.kind in candidateKinds
         )
 
     companion object {

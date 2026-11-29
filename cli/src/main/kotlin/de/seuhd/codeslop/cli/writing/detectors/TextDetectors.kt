@@ -60,7 +60,8 @@ private fun runs(passages: List<Passage>): List<Run> =
 /**
  * The words and phrases of a rule, as the avoided words of a repository match them, also across the lines of a
  * paragraph. A word that the repository avoids gives way to its entry only in the kinds of
- * [WritingContext.vocabularyKinds], where a check of that entry fails.
+ * [WritingContext.vocabularyKinds], where a check of that entry fails. A word of [WritingRule.candidateWords] gives a
+ * candidate, and a longer phrase of the rule that holds it gives a finding of its own.
  */
 class WordsDetector : WritingDetector {
     override val name = "words"
@@ -82,7 +83,12 @@ class WordsDetector : WritingDetector {
                     emptySet()
                 }
             words.findAt(run.text).filter { it.second.word.lowercase() !in ownWords }.map { (range, use) ->
-                rule.finding(run.passage, run.line(range.first), "uses \"${use.word}\". Use instead: ${use.instead}")
+                rule.finding(
+                    run.passage,
+                    run.line(range.first),
+                    "uses \"${use.word}\". Use instead: ${use.instead}",
+                    candidate = use.word in rule.candidateWords
+                )
             }
         }
     }

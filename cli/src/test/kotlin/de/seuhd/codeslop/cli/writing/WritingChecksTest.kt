@@ -64,8 +64,8 @@ class WritingChecksTest {
     @Test
     fun `the checks of comments, Markdown, and messages apply the rules of the kinds that a repository opts in to`() {
         val repository = GitRepository.init(dir.resolve("repo"))
-        repository.write("src/Main.kt", "// Utilizes the cache\nfun main() {\n    println(\"Quietly started\")\n}\n")
-        repository.write("src/MainTest.kt", "fun t() {\n    println(\"Quietly tested\")\n}\n")
+        repository.write("src/Main.kt", "// Utilizes the cache\nfun main() {\n    println(\"Seamlessly started\")\n}\n")
+        repository.write("src/MainTest.kt", "fun t() {\n    println(\"Seamlessly tested\")\n}\n")
         repository.write("README.md", "# Title\n\nThe tool leverages a cache.\n")
         repository.write("docs/limits.yml", "lineLength: 120\nfiles:\n  - glob: \"*.md\"\n    source: \"a test\"\n")
         val toml =
@@ -91,8 +91,8 @@ class WritingChecksTest {
     @Test
     fun `test data keeps its wording, and check-messages reads only the requested files`() {
         val repository = GitRepository.init(dir.resolve("repo"))
-        repository.write("src/Main.kt", "fun main() {\n    println(\"Quietly started\")\n}\n")
-        repository.write("src/Other.kt", "fun other() {\n    println(\"Quietly ended\")\n}\n")
+        repository.write("src/Main.kt", "fun main() {\n    println(\"Seamlessly started\")\n}\n")
+        repository.write("src/Other.kt", "fun other() {\n    println(\"Seamlessly ended\")\n}\n")
         val toml = "[comments]\nlanguages = ['kotlin']\n[writing]\nkinds = ['comment', 'message']\n"
         val checks = WritingChecks(config(toml), repository.root)
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(listOf(Path.of("src/Other.kt"))))
@@ -147,13 +147,14 @@ class WritingChecksTest {
         repository.write(
             "src/F.kt",
             "package a\n\n// code-slop: allow W7 the log level is named quietly in the API\n" +
-                "// The logger quietly drops events.\nclass F {\n" +
-                "    // The buffer quietly grows.\n    fun a() = 1\n\n" +
-                "    // Another comment that seamlessly says quietly.\n    fun b() = 2\n}\n\n" +
+                "// The logger effortlessly drops events.\nclass F {\n" +
+                "    // The buffer effortlessly grows.\n    fun a() = 1\n\n" +
+                "    // Another comment that seamlessly says effortlessly.\n    fun b() = 2\n}\n\n" +
                 "// The writer seamlessly flushes.\n// code-slop: allow W7 the word is the name of the mode\n" +
-                "fun c(\n    a: Int, // quietly\n) = 3 // It quietly returns.\n\n" +
-                "// code-slop: allow W7 the doc comment below names the mode of the API\n/** Flushes quietly. */\n" +
-                "fun d() {\n    // It quietly loops.\n}\n"
+                "fun c(\n    a: Int, // effortlessly\n) = 3 // It effortlessly returns.\n\n" +
+                "// code-slop: allow W7 the doc comment below names the mode of the API\n" +
+                "/** Flushes effortlessly. */\n" +
+                "fun d() {\n    // It effortlessly loops.\n}\n"
         )
         val toml = "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[writing]\nkinds = ['comment']\n"
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
@@ -165,12 +166,12 @@ class WritingChecksTest {
     @Test
     fun `check-comments leaves a word that the repository avoids to CM13 only when CM13 runs`() {
         val repository = GitRepository.init(dir.resolve("repo"))
-        repository.write("src/Q.kt", "// The logger quietly drops events.\nfun a() = 1\n")
+        repository.write("src/Q.kt", "// The logger effortlessly drops events.\nfun a() = 1\n")
 
         fun check(rules: String): List<String> {
             val toml =
-                "[comments]\nlanguages = ['kotlin']\nrules = ['$rules']\n[vocabulary.avoid]\nquietly = 'the fact'\n" +
-                    "[writing]\nkinds = ['comment']\n"
+                "[comments]\nlanguages = ['kotlin']\nrules = ['$rules']\n" +
+                    "[vocabulary.avoid]\neffortlessly = 'the fact'\n[writing]\nkinds = ['comment']\n"
             val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
             return CommentCheck().check(request).violations.map {
                 if ("(CM13)" in
@@ -249,7 +250,7 @@ class WritingChecksTest {
     @Test
     fun `the report reads every kind of text with the candidates, and leaves out excluded and generated files`() {
         val repository = GitRepository.init(dir.resolve("repo"))
-        repository.write("src/Main.kt", "// Utilizes the cache\nfun main() {\n    println(\"Quietly started\")\n}\n")
+        repository.write("src/Main.kt", "// Utilizes the cache\nfun main() {\n    println(\"Seamlessly started\")\n}\n")
         repository.write("build/Gen.kt", "// Utilizes the cache\n")
         repository.write("README.md", "# Title\n\nFast. Simple. Tested.\n")
         repository.write("copy/a.md", "Utilize.\n")
@@ -285,10 +286,10 @@ class WritingChecksTest {
         val repository = GitRepository.init(dir.resolve("ordered"))
         repository.write(
             "src/Main.kt",
-            "// Utilizes the cache\n// noinspection Utilizes the cache\nfun main() = println(\"Quietly started\")\n"
+            "// Utilizes the cache\n// noinspection Utilizes the cache\nfun main() = println(\"Seamlessly started\")\n"
         )
         repository.write("a/B.kt", "val b = 1\n// Utilizes the cache\n")
-        repository.write("src/test/kotlin/MainTest.kt", "fun t() = println(\"Quietly started\")\n")
+        repository.write("src/test/kotlin/MainTest.kt", "fun t() = println(\"Seamlessly started\")\n")
 
         val findings =
             WritingReport(repository.root, Config.EMPTY).findings(

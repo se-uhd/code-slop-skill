@@ -378,3 +378,10 @@ in the README. Every release is also a Git tag.
   jar in `cli/build/libs` cannot check a message with older rules.
 - The full runs of PIT in CI leave out the full mutation matrix, because the choice of the classes of a change needs
   only the first test that killed a mutant.
+- W5 finds the pronoun I only with a verb after it, so a Roman numeral or a type variable passes. W10 keeps a heading
+  that ends with a question mark, or whose question word an auxiliary verb follows in any case, also with not.
+- A rule of words gives only candidates for its `candidate-words`, which also have a literal or a technical sense:
+  `quietly` of W7, `seamless`, `elegant`, and `cutting-edge` of W9, `lives in` of W12, and `stands as` of W17.
+- W12 fails on `actually lives`, the form of the trope, and gives a candidate for `lives in`.
+- W18 leaves out the noun `utilization`, and W22 leaves out `escape hatch`, which this repository keeps in its
+  `[vocabulary.avoid]`.
