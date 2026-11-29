@@ -65,7 +65,7 @@ so this decision leaves it out.
 
 PIT counts a mutant whose test runs out of time as detected, and also one whose minion dies (`RUN_ERROR`). A test that a
 busy machine slows down during the mutants, but not during the run without mutants that measures its normal time, runs
-out of time although the mutant survives. The review of 56ae221 found this in two full runs of `detekt` and `models` on
+out of time although the mutant survives. The review of 4afda3c found this in two full runs of `detekt` and `models` on
 one machine: With 16 minions while other builds ran, 5 mutants of `models` that had survived in an earlier run timed
 out, and a surviving mutant of `detekt` ended in a `RUN_ERROR` after PIT lost its minion. `models` rose from 623 to 628
 detected mutants of 680. With 4 minions under the load of other builds, a load average of 27 on 16 cores, a full run of

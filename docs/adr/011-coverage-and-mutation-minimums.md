@@ -23,10 +23,10 @@ campus-coffee-consumption, which use code-slop, require more of their own code: 
 branches, a covered line in every function, and PIT at 90% mutation score and 90% test strength over every class. A
 tool that checks the tests of these repositories should meet their minimums.
 
-JaCoCo on 2026-11-29 over the code of cfd09a8: `cli` covers 99.6% of its lines and 90.3% of its branches, `detekt` 100%
+JaCoCo on 2026-11-29 over the code of c6c94bc: `cli` covers 99.6% of its lines and 90.3% of its branches, `detekt` 100%
 and 90.8%, `models` 99.3% and 91.8%, and every function but those that Kotlin generates has a covered line.
 
-PIT ran over every class on 2026-11-28 at cfd09a8, in the six jobs of `.github/workflows/pitest.yml` with
+PIT ran over every class on 2026-11-28 at c6c94bc, in the six jobs of `.github/workflows/pitest.yml` with
 `scripts/pit-job.sh full`, on one machine (16 cores, Apple M4 Max, JDK 25.0.5, Gradle 9.9.2). Two lanes of three jobs
 ran at the same time, each in a worktree of its own with 6 threads of PIT, while other builds ran. The load average
 was 5 at the start and 15 to 28 during the runs. The mutation score divides the detected mutants by all mutants, and

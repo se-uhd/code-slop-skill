@@ -8,7 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The changes of the review of the choice of PIT at 56ae221. Each test applies a patch of `mutation/pit/changes/` to
+ * The changes of the review of the choice of PIT at 4afda3c. Each test applies a patch of `mutation/pit/changes/` to
  * the files of that commit and gives the classes of the build after the patch and the mutants of the full run there.
  */
 class PitTargetsChangesTest {

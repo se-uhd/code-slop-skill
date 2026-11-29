@@ -308,7 +308,7 @@ The deterministic writing rules of the branch `writing-rules` (working tree on 2
 texts of the kinds that the hooks check, with the rules of each kind in
 [design.md](design.md#rules-of-each-kind-of-text):
 
-- the last non-merge commits, up to 200, of the five consumers on `main` and of code-slop on `integration` (35b3e19),
+- the last non-merge commits, up to 200, of the five consumers on `main` and of code-slop on `integration` (c55e1c1),
   without the commits of Dependabot, with `commit` in `[writing] kinds` and the configuration of each repository;
 - the descriptions and titles of the pull requests of the two consumers on GitHub (`gh pr list --state all`), without
   those of Dependabot and Qodana, as posts;
@@ -330,7 +330,7 @@ comment allows. A rule blocks a kind of text in a hook only without a false posi
 | commits of mattermost-plugins (dd58a65) | 200 | none |
 | commits of pi-mail (dafe4b7) | 150 | none |
 | commits of seuhd-infra (a03508d) | 106 | W7 1 |
-| commits of code-slop (35b3e19) | 200 | W4 22 |
+| commits of code-slop (c55e1c1) | 200 | W4 22 |
 | pull requests of coffee-kitty and campus | 45 | W1 24, W6 18, W10 7 |
 | briefs | 198 | W4 91, W1 10, W10 2, W12 1 |
 | replies | 595 | W4 75, W1 20, W10 6, W17 2, W11 2, W12 1 |
@@ -388,15 +388,15 @@ The recorded events of Codex 0.172 show that it denies a call on `"deny"`, runs 
 On 2026-11-27, the tests of the branches `kill-lang`, `kill-lang2`, `kill-ts`, `kill-kotlin`, `kill-go-core`, and
 `tokens-api` killed most surviving mutants of `lang` and of the detectors, and the reviews on these branches judged the
 rest equivalent or reachable only by contrived input. The list below keeps those that still survive or have no test in
-the measurement of ADR 011 at cfd09a8, with the lines of cfd09a8. For each mutant that a review names, the PIT report of
+the measurement of ADR 011 at c6c94bc, with the lines of c6c94bc. For each mutant that a review names, the PIT report of
 its branch gave the class, the method, the signature, the mutator, and the description, and the source of the named line
 at the commit of the review showed the code that the review describes. A lookup by these five fields found the mutant in
-the reports of cfd09a8, and the source of its line there holds the same code.
+the reports of c6c94bc, and the source of its line there holds the same code.
 
 Kotlin compiles the body of an inline function of the standard library, such as `any`, `all`, `count`, or
 `forEachIndexed`, into its caller, under line numbers after the end of the source file. The reviews read some mutants of
 such code and judged them equivalent, such as the shortcut for an empty `Collection` and the checks for an overflow of
-an index or a count, which no input of this code reaches. In the reports of cfd09a8, 322 of the 814 mutants that survive
+an index or a count, which no input of this code reaches. In the reports of c6c94bc, 322 of the 814 mutants that survive
 or have no test have a line after the end of their file, and 11 more are in the comparators of `sortedBy` and similar
 functions, which Kotlin compiles into classes of their own. The table leaves these mutants out, except the comparator of
 `Loops`, which a review named. The paths are relative to `cli/src/main/kotlin/de/seuhd/codeslop/cli/`.
@@ -432,7 +432,7 @@ functions, which Kotlin compiles into classes of their own. The table leaves the
 | `tests/detectors/kotlin/Kotlin.kt` | 127, 128 | `MATH` | `@Disabled` and `@Ignore` of JUnit take only `value`. |
 | `tests/detectors/typescript/Script.kt` | 213, 225 | `MATH` | The walk to the enclosing bracket ends at the same bracket from either start. |
 
-The list leaves out the entries of the reviews that the check could not confirm at cfd09a8:
+The list leaves out the entries of the reviews that the check could not confirm at c6c94bc:
 
 - the two mutants of `tests/detectors/go/GoTesting.kt:223` of `tokens-api`, whose line is gone;
 - `tests/detectors/common/AssertedTexts.kt:55` of `tokens-api`, because the test of a range moved into the class
