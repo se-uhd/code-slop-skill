@@ -27,6 +27,11 @@ object WritingSettings {
                 "[writing] exclude is no array of tables.".takeUnless {
                     table.value("exclude").let { it == null || it is List<*> }
                 },
+                "[writing] conventions is no array of rule IDs, as in conventions = [\"W11\"].".takeUnless {
+                    table.value("conventions").let { ids ->
+                        ids == null || (ids is List<*> && ids.all { it is String })
+                    }
+                },
                 maxWords(table.value(MAX_WORDS), max)
             ) + rules(table)
 
@@ -75,5 +80,5 @@ object WritingSettings {
     private const val MAX_WORDS = "max-sentence-words"
     private const val MIN_REASON_WORDS = 2
     private val SPACE = Regex("""\s+""")
-    private val KEYS = listOf("kinds", "exclude", MAX_WORDS, "rules")
+    private val KEYS = listOf("kinds", "exclude", MAX_WORDS, "conventions", "rules")
 }

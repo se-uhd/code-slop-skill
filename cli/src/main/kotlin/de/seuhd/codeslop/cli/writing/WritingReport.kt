@@ -2,9 +2,9 @@ package de.seuhd.codeslop.cli.writing
 
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
-import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
+import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownExemptions
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
@@ -13,6 +13,7 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
+import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Path
@@ -24,8 +25,8 @@ import kotlin.io.path.readText
  * text is the comments and the messages of every language, the Markdown files, the instructions ([Instructions]), and
  * the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
- * It reads the files that the checks read ([WritingChecks.reads]). As in the checks, an exemption comment with the ID
- * of a rule exempts its lines of a comment or a Markdown file.
+ * It reads the files that the checks read ([WritingChecks.reads]), without a source file that a generator marks. As in
+ * the checks, an exemption comment with the ID of a rule exempts its lines of a comment or a Markdown file.
  */
 class WritingReport(
     private val root: Path,
@@ -37,6 +38,7 @@ class WritingReport(
     /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
     val exclusions: List<WritingExclusion> = files.exclusions
     private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
+    private val directives by lazy { CommentPolicy.from(config.table("comments")).directivePatterns() }
     private val exemptionComment by lazy { ExemptionComment.from(config, catalog.rules.map { it.id }.toSet()) }
     private val writing by lazy { Writing(WritingRule.of(catalog), WritingContext.of(config, root)) }
 
@@ -140,7 +142,7 @@ class WritingReport(
                 listOf(Scope(instructions))
             }
 
-            language == null -> {
+            language == null || Scanner.generated(text) -> {
                 emptyList()
             }
 
@@ -161,13 +163,8 @@ class WritingReport(
         }
     }
 
-    private fun extractor(language: LanguageAdapter): CommentExtractor {
-        val syntax =
-            Profile.bundled.firstOrNull { it.id == "${language.id}/comments" }?.config?.let(
-                CommentSyntax::from
-            )
-        return CommentExtractor(syntax ?: CommentSyntax.NONE, exemptionComment)
-    }
+    private fun extractor(language: LanguageAdapter): CommentExtractor =
+        CommentExtractor(CommentSyntax.of(language.id, directives), exemptionComment)
 
     private fun commits(
         range: String,

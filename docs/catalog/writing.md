@@ -15,7 +15,7 @@ files instead.
 | W8 | The text does not appeal to what everyone knows | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | W9 | The text does not advertise | deterministic | `check-markdown`, `check-messages` |
 | W10 | A heading names its topic instead of asking a question | deterministic | `check-markdown` |
-| W11 | A heading is in sentence case | deterministic | `check-markdown` |
+| W11 | A heading is in sentence case | deterministic, convention | `check-markdown` |
 | W12 | The text says where a thing is without saying that it lives there | deterministic | `check-comments`, `check-markdown` |
 | W13 | The text uses no suspense transition | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | W14 | The text uses no ornate noun for a field or a whole | deterministic | `check-markdown` |
@@ -27,7 +27,7 @@ files instead.
 | W20 | The text does not walk the reader through the steps | deterministic | `check-comments`, `check-markdown` |
 | W21 | A comment or a commit message does not announce a summary | deterministic | `check-comments`, `check-commit` |
 | W22 | The text uses plain words instead of figurative jargon | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
-| W23 | The text uses none of the stock phrases of ai-slop | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
+| W23 | The text uses none of the stock phrases of ai-slop | deterministic, convention | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | W24 | A verb of a person has a person, a role, or a program as its subject | deterministic | `check-markdown` |
 | W30 | The text does not correct a claim that nobody made | heuristic |  |
 | W31 | The text does not break into short fragments | heuristic |  |
@@ -59,19 +59,20 @@ files instead.
 
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would go,
 `->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow character, no
-curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and return keys, is no
-arrow of prose.
+typographic quote or guillemet, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and
+return keys, is no arrow of prose.
 
-Why: Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one. These characters in source
-code, a commit message, or a Markdown file therefore come from a generator. A check finds every one, and a reader who
-sees them stops trusting the text.
+Why: The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them
+the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed hyphen
+into an em dash. Typographic characters come from a generator or from text that a person copies from a word processor. A
+check finds every one.
 
 Fix: Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a
 colon where it fits.
 
-Exemption: A code span, a code block, a quoted passage of a Markdown file, and a quotation in straight double quotes
-keep their characters. A file whose text keeps its typography, such as a copy of a third-party text, goes into
-`[writing] exclude`.
+Exemption: A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their
+characters. The typographic quotes around a quotation still count. A passage in another language than English keeps its
+typography. A file whose text keeps its typography, such as a copy of a third-party text, goes into `[writing] exclude`.
 
 References:
 
@@ -87,7 +88,9 @@ and renders differently in each terminal.
 
 Fix: Delete the emoji, and state the status or the kind of change in words.
 
-Exemption: A message of a user interface that shows a symbol on purpose is no message of this rule.
+Exemption: A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text,
+such as the ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is no emoji. An emoji
+after an article or after `of` names the symbol, as in `a ⚠️ entry`.
 
 References:
 
@@ -138,7 +141,8 @@ the log has no session, and the sentence tells that reader nothing about the cod
 
 Fix: State what the code or the change does, with the code or the change as the subject.
 
-Exemption: A quotation in straight double quotes and a code span keep their words.
+Exemption: A quotation and a code span keep their words. A capital I without a verb after it, such as a Roman numeral in
+`Part I` or a type variable in `func(T, I) bool`, is no first person.
 
 References:
 
@@ -220,8 +224,10 @@ reader the topic without the detour of a question.
 Fix: Name the topic, as in `Design of the hook` instead of `How the hook works`.
 
 Exemption: A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that
-asks a direct question, and the title of a document, such as the question of a decision record, keep their question. A
-file of frequent questions goes into `[writing] exclude`.
+asks a direct question keeps its question. A direct question ends with a question mark, or its question word has `not`
+or a verb such as `do`, `is`, or `has` after it. The verb can be negative and in any case, as in
+`Why doesn't the hook block` or `How Has This Been Tested`. The title of a document, such as the question of a decision
+record, keeps its question too.
 
 References:
 
@@ -237,6 +243,8 @@ like names.
 
 Fix: Write the heading in sentence case, and keep the capitals of the proper nouns.
 
+Convention: the sentence case of headings. A finding is a candidate until `[writing] conventions` names it.
+
 Exemption: In the Markdown files of the repository, a word with a capital in the middle of a sentence counts as a proper
 noun, such as the name of a product. A heading with a word in lowercase besides the short ones is in sentence case. A
 part of a heading in parentheses, such as `(American vs. British)`, names a qualifier and does not count. The title of a
@@ -249,7 +257,7 @@ References:
 ### W12: The text says where a thing is without saying that it lives there
 
 The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it `lives in`
-the place.
+the place, or that the place is where it `actually lives`.
 
 Why: Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced,
 which the reader needs to know. ai-slop names the plain verb in G.plain-words.
@@ -350,8 +358,9 @@ says the same. ai-slop restricts them in G.restricted-words, and this rule takes
 
 Fix: Write the plain verb that the message names.
 
-Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, so harness is not
-in the list.
+Exemption: A code span and a quotation keep their words. A test harness is no use of an inflated verb, so `harness` is
+not in the list. The noun `utilization` names a measurement of a resource, such as the memory, so it is not in the list
+either.
 
 References:
 
@@ -410,7 +419,7 @@ References:
 ### W22: The text uses plain words instead of figurative jargon
 
 The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`,
-`under the hood`, or `escape hatch`.
+`under the hood`, or `heavy lifting`.
 
 Why: The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop
 asks for the plain word in G.plain-words and G.no-figurative-language.
@@ -433,6 +442,9 @@ Why: The phrases read as filler or as a stilted register, and their plain forms 
 their replacements in G.phrases-to-avoid.
 
 Fix: Write the replacement that the message names.
+
+Convention: the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`. A
+finding is a candidate until `[writing] conventions` names it.
 
 Exemption: A code span and a quotation keep their words.
 

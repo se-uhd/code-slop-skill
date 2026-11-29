@@ -3,7 +3,11 @@
 title = "Comments in Kotlin"
 kind = "comments"
 doc-markers = ["/**"]
-directives = ['^//\s*(noinspection|language=|ktlint-disable|ktlint-enable)']
+# The directives of IntelliJ IDEA and ktlint, in a line or a block comment, and the regions of IntelliJ IDEA.
+directives = [
+  '^/[/*]\s*(?:noinspection|language=|ktlint-disable|ktlint-enable|@formatter:(?:off|on)|<editor-fold|</editor-fold)',
+  '^//(?:end)?region\b',
+]
 
 [[rule]]
 id = "CM1"

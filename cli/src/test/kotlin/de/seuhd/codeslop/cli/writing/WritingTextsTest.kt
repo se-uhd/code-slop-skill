@@ -52,9 +52,9 @@ class WritingTextsTest {
     @ValueSource(strings = ["post", "brief", "report", "reply"])
     fun `keeps the refusal of a rule when the repository also avoids its word, and adds the note`(key: String) {
         val kind = SessionText.entries.single { it.key == key }
-        val avoided = Config(Toml.parse("[vocabulary.avoid]\nquietly = \"the fact\"\n"))
+        val avoided = Config(Toml.parse("[vocabulary.avoid]\neffortlessly = \"the fact\"\n"))
 
-        val findings = rules.check(work, avoided, kind, listOf(Text("body", "The hook quietly fails.\n")))
+        val findings = rules.check(work, avoided, kind, listOf(Text("body", "The hook effortlessly fails.\n")))
 
         val blocking = findings.blocking.map(::rule)
         val notes = findings.notes.map(::rule)

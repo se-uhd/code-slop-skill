@@ -5,7 +5,8 @@ kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '^\s*(function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
-directives = ['^#\s?shellcheck ']
+# The directives of ShellCheck and of the tags of bats, and a modeline of Vim.
+directives = ['^#\s?shellcheck ', '^#\s?bats (?:test_tags|file_tags)=', '^#\s?vim?:']
 
 [[rule]]
 id = "CM1"

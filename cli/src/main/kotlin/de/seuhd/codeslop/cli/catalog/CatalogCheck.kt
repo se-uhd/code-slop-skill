@@ -16,8 +16,8 @@ import de.seuhd.codeslop.cli.writing.WritingRule
  * exists, and every rule has a known detection class. Every deterministic rule is detected or declared not applicable
  * in each profile, and no general rule names a language, a framework, or a tool. No catalog or profile uses one of the
  * [words] that the repository avoids, and the generated documents are current. Every writing rule names known kinds of
- * text with a bad and a good example of each, and the prose fields of the catalogs pass the writing rules of
- * [instructions]. `docs/design.md` describes the check.
+ * text with a bad and a good example of each, and candidate words that its words list. The prose fields of the
+ * catalogs pass the writing rules of [instructions]. `docs/design.md` describes the check.
  */
 class CatalogCheck(
     private val resources: Resources,
@@ -114,7 +114,7 @@ class CatalogCheck(
                 if (detector.profile == Detector.ANY) {
                     listOf(
                         Violation("profiles/", null, "has no bad and good example of ${detector.rule}").takeIf {
-                            profiles.none { complete(it, detector.rule) }
+                            profiles.asSequence().none { complete(it, detector.rule) }
                         }
                     )
                 } else {
@@ -130,7 +130,7 @@ class CatalogCheck(
         profile: Profile,
         rule: String
     ): Boolean =
-        profile.config.tables("rule").any {
+        profile.config.tables("rule").asSequence().any {
             it.string("id") == rule && it.string("bad") != null && it.string("good") != null
         }
 
@@ -153,12 +153,16 @@ class CatalogCheck(
             val examples =
                 rule.kinds
                     .filter { kind ->
-                        rule.examples.none {
+                        rule.examples.asSequence().none {
                             it.kind in WritingRule.exampleKinds(kind) && it.bad != null &&
                                 it.good != null
                         }
                     }.map { Violation(path, null, "${rule.id}: has no bad and good example of the kind ${it.key}") }
-            listOfNotNull(detector) + kinds + examples
+            val candidates =
+                (rule.candidateWords - rule.words.keys).map {
+                    Violation(path, null, "${rule.id}: names the candidate word $it, which its words do not list")
+                }
+            listOfNotNull(detector) + kinds + examples + candidates
         } +
             writingDetectors
                 .filter { rules.isNotEmpty() && it.name !in named }

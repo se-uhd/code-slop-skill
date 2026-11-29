@@ -440,3 +440,51 @@ in the README. Every release is also a Git tag.
   the fix of the rule recommends, and no longer reports it.
 - Each command prints its usage on stdout and exits with 0 on `--help`, which `scan-tests` refused as an unknown
   option, and `code-slop --help` prints the usage of all commands.
+- W5 finds the pronoun I only with a verb after it, so a Roman numeral or a type variable passes. W10 keeps a heading
+  that ends with a question mark, or whose question word an auxiliary verb follows in any case, also with not.
+- A rule of words gives only candidates for its `candidate-words`, which also have a literal or a technical sense:
+  `quietly` of W7, `seamless`, `elegant`, and `cutting-edge` of W9, `lives in` of W12, and `stands as` of W17.
+- W12 fails on `actually lives`, the form of the trope, and gives a candidate for `lives in`.
+- W18 leaves out the noun `utilization`, and W22 leaves out `escape hatch`, which this repository keeps in its
+  `[vocabulary.avoid]`.
+- A quotation in single or typographic quotes keeps its words in the writing rules, and W1 still finds the
+  typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no quotation.
+- The writing rules leave out a passage in another language than English, and W1 finds the German quotes and the
+  guillemets as well. The rationale of W1 names the typed characters as the convention of plain text.
+- A table whose first column holds only short labels, such as words or symbols, quotes the words of that column,
+  as a table of vocabulary to avoid does.
+- W2 finds an emoji by its Unicode properties, so a symbol of text such as U+2718 passes, and the rules of words keep
+  the words of a sentence with a keyword of BCP 14, such as SHOULD.
+- W11 and W23 state conventions of ai-slop, so they give candidates until `[writing] conventions` names them, as
+  `config/code-slop.toml` of this repository does.
+- The text of an HTML element of code, such as `<kbd>`, is code for the writing rules, a single quote opens a quotation
+  before an ellipsis, and a line in another language leaves the rules also inside an English passage.
+- `a classic` of W8 and the bare `delve` of W18 give candidates, an emoji after an article names the symbol for W2,
+  and `docs/measurements.md` measures the writing rules on third-party text and eight public repositories.
+- MD5 accepts SemVer and CalVer versions, such as `2026-11_rev1`, and `versionPattern` of a changelog sets another
+  pattern. The versions follow SemVer, their numbers, or the dates of their headings.
+- A changelog heading that MD5 cannot read gives one violation, and MD5 still reads the sections below it.
+- A limits file without `lineLength` allows 120 characters per line, as MD2 states.
+- MD6 reads the status, the date, the people, and the options only where the template has them, also from the front
+  matter of MADR or the `Date:` line of Michael Nygard, and the templates of both no longer stop the check.
+- An optional section of the template may be missing from a record, and `fileName` of an `adr` entry sets the
+  pattern of the name, by default a number of three or more digits, so MD7 also numbers `0001-name.md`.
+- The rule index names `code-slop check-markdown --fix` by default, and its default marker line names the command and
+  the folder, so a repository with `command = "gradle ruleIndex"` keeps the marker of Coffee Kitty and campus.
+- `includeUnscopedRules` counts the rule files of `[markdown.rule-index] folder`, and the advice of MD3 names no folder.
+- `code-slop glossary` reads the concept tables headed `Preferred term` or `Concept` and the accepted forms of an
+  older glossary of ai-slop, and it names each table that it does not read on stderr.
+- `[writing] kinds = ["comment"]` alone applies the writing rules to the comments of every language, and only
+  `[comments] languages` turns on the comment rules CM1 to CM3 and CM13.
+- A license notice is no comment for CM1 to CM3 and no prose for the writing rules, so the checks never tell an agent
+  to delete a copyright line, an SPDX line, or the text of a license.
+- The comment profiles name the directives of the common tools of each language, such as `# pylint:`, `// +build`,
+  and `biome-ignore`, and `[comments] directives` adds the patterns of a repository.
+- A file that a generator marks, such as with `// Code generated ... DO NOT EDIT.` of Go, stays out of `check-comments`.
+- A pointer of CM1 names a record as `ADR-1`, `ADR 1`, or `ADR-0001` and a document as any Markdown file of the
+  repository, and `check-comments` finds the folder of the records among `docs/adr`, `doc/adr`, and `docs/decisions`.
+- `[comments] external-prefix` sets the text before the link of a pointer to an external constraint.
+- CM3 applies only with `[comments] max-doc-lines` or `max-package-lines`, because no default limit fits the doc
+  comments of third-party code, and `rules` with CM3 and without a limit is a failure.
+- `code-slop writing` and `check-messages` leave out a source file that a generator marks, as `check-comments` does.
+- `numbered: false` of an `adr` entry leaves out MD7 for records named by their date, such as `20260101-name.md`.

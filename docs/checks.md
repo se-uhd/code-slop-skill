@@ -80,10 +80,11 @@ differences over 683 messages and 120 commits.
 | `preface-is-section` | `false` | whether the lines before the first heading count as a section, reported at line 1 |
 | `line-length-skips-single-words` | `false` | whether a long line without two words, such as a link, passes |
 
-The limits file has `lineLength` and a list `files` of entries with `path` or `glob`, `maxLines`, `maxSectionLines`,
-`includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file applies to it. An entry
-with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program reads as it is, and
-`maxLinesTogether` limits the lines of all files that the entry names, counted together, such as `{AGENTS,CLAUDE}.md`.
+The limits file has `lineLength`, 120 by default, and a list `files` of entries with `path` or `glob`, `maxLines`,
+`maxSectionLines`, `includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file
+applies to it. An entry with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program
+reads as it is, and `maxLinesTogether` limits the lines of all files that the entry names, counted together, such as
+`{AGENTS,CLAUDE}.md`.
 `changelog` is `true` with `maxBulletLines`, or a map with these keys:
 
 | Key | Default | Meaning |
@@ -97,17 +98,46 @@ with `lineLength: false` keeps its long lines, such as a prompt or a test input 
 | `maxBulletSentences` | none | the sentences of a bullet, as pi-mail counted them |
 | `sentencesAfter` | none | the release after which `maxBulletSentences` applies |
 | `sentencesInFirstLine` | `false` | whether `maxBulletSentences` counts the first line of a bullet only, as the textcheck of mattermost-plugins did |
+| `versionPattern` | SemVer and CalVer | the pattern of the version in a release heading, such as `\d+\.\d+\.\d+` for three numbers |
 
-`adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
-that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
+A release heading is `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows ` [YANKED]` after the date. The default
+pattern takes a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`,
+`2026-11`, and `2026-11_rev1`. Two SemVer versions follow the precedence of SemVer 2.0.0. Other versions follow their
+numbers from left to right, and a version that extends another one is newer, such as `2026-11_rev1` after `2026-11`.
+When the parts without digits differ, such as in two code names, the dates of the headings set the order. A heading
+that the check cannot read gives one violation, and the check still reads its sections.
+
+`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, `fileName`, the
+pattern of the name of a record, and `numbered`. By default, the name is a number of three or more digits and words in
+kebab case, such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap (MD7).
+`numbered: false` leaves out MD7 for records named by their date, such as `20260101-name.md` of log4brains. The check
+reads the structure of a record from its template:
+
+- the sections in their order. A heading that ends with `(optional)`, or that follows an HTML comment with the word
+  optional, as in MADR, may be missing.
+- the headings below `## Decision Metadata`, and the people below `### Involved`.
+- the status below `## Status` or `### Status`, or in the key `status` of the front matter, as in MADR. A status line
+  with values between `/` or `|` lists the statuses, and a placeholder such as `STATUS` allows any status. `Superseded`
+  takes a link to its successor, and the form `superseded by ADR-0123` of MADR also passes where the template shows
+  it.
+- the date below a heading `Date`, after `Date:` as in the template of Michael Nygard, or in the key `date` of the
+  front matter. A key of the front matter may be missing when a comment in the front matter of the template calls the
+  keys optional, as MADR does.
+- the options below `## Considered Options`.
+
+A part that the template does not have is not checked. The check lists the Markdown files that Git tracks or would
+track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
 `adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares the result with the
 output of that check. `PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and
 mattermost-plugins.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,
 `AGENTS.md`), `tables` (`AGENTS.md`), `table-style` (`compact`, `spaced` for `| --- |`, or `aligned`), `blank-lines`,
-`begin` and `end` (the marker lines around a list), and `command` (`gradle ruleIndex`), which the message of a stale
-list names. With `check-paths`, each path of a rule must match a file, except the paths of `absent-paths`.
+`begin` and `end` (the marker lines around a list), and `command` (`code-slop check-markdown --fix`), which the
+message of a stale list names. The default `begin` names the command and the folder, so `command = "gradle ruleIndex"`
+gives `<!-- Generated by gradle ruleIndex from the front matter of .claude/rules/*.md. -->`. An entry with
+`includeUnscopedRules` counts the rule files of `folder` without `paths`, also without the table. With `check-paths`,
+each path of a rule must match a file, except the paths of `absent-paths`.
 `check-markdown --fix` writes the lists before it checks, and the hook runs it after an edit of a Markdown file. With
 `in-limits = false`, only `check-markdown --only rule-index` reports a stale list, so that a build can run it as a
 separate task, and `stale-message` sets one message for all files, with `{targets}` for their names, such as the message
@@ -117,22 +147,49 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `languages` | none | the languages to check; without them, `check-comments` checks nothing and says so |
-| `exclude` | none | globs of files to leave out |
-| `adr-directory` | `doc/adr` | the folder of the decision records that a pointer names |
+| `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
+| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
+| `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
+| `external-prefix` | `External: ` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
-| `max-doc-lines`, `max-package-lines` | 5, and the value of `max-doc-lines` | the lines of a doc comment and of a package comment (CM3) |
+| `max-doc-lines` | none | the lines of a doc comment (CM3), which applies only with this key or the next one |
+| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (CM3) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
+| `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
 | `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
 
+A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names the record of `adr-directory` with that
+number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
+first of the folders in the table that exists. A pointer of the form `doc` names a Markdown file of the repository,
+with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#cache`. A pointer of the form
+`external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `External: `.
+
+CM3 has no default limit, because the doc comments of other repositories differ too much
+([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository sets the limits from the
+distribution of its own doc comments, and a table that names CM3 in `rules` without a limit is a failure of the check.
+
+The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
+comments. Each table turns on only its own rules. CM1 to CM3 require that a comment outside a doc comment points to a
+decision record, a document, or an external constraint, and that doc comments are short. A repository without this
+convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the writing rules, to the
+comments of every language that code-slop reads. The comment rules apply only to the languages of `languages`. Without
+both tables, `check-comments` checks nothing and says so. A license notice is no comment for the comment rules and no
+prose for the writing rules: the first comment of a file with a copyright line, and a comment with an SPDX line or the
+text of a common license, such as "Permission is hereby granted" of the MIT license.
+
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
-the markers of a doc comment and the keyword of a function, whose body `check-comments` finds by its brackets. A shebang
-is a directive only on the first line. Kotlin has the detekt rules of `code-slop-detekt` instead (ADR 006): A consumer
-loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its `detekt.yml`.
+the markers of a doc comment, the keyword of a function, whose body `check-comments` finds by its brackets, and the
+directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
+`// +build` of Go, and `biome-ignore` of TypeScript. A directive is no comment for the comment rules and no prose for
+the writing rules, also in `code-slop writing`. A shebang is a directive only on the first line. A file that a
+generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
+out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
+(ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its
+`detekt.yml`.
 
 ## `[vocabulary]`
 
@@ -172,18 +229,19 @@ W4 of `rules/writing.toml` applies the same words to commit messages, messages, 
 
 The writing rules of `plugins/code-slop/rules/writing.toml` apply to the kinds of text that `kinds` names. A
 deterministic rule fails the check of its kind of text, and a heuristic rule only gives candidates to
-`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment`,
-`check-markdown` those of `doc`, `check-commit` those of `commit`, and `check-messages` those of `message`.
-`check-markdown` also applies the rules of `instruction` to the instructions among the Markdown files: a `SKILL.md`,
-the files under the `references/` of a skill, `AGENTS.md`, `CLAUDE.md`, and the files of `.claude/rules/`,
-`.claude/agents/`, and `.claude/commands/`. In a checkout of code-slop, `catalog --check` applies them to the prose
-fields of the catalogs. Without the table, nothing of it fails.
+`code-slop writing --candidates` and the review skills. `check-comments` applies the rules of `comment` to the
+comments of every language, also without `[comments]`, `check-markdown` those of `doc`, `check-commit` those of
+`commit`, and `check-messages` those of `message`. `check-markdown` also applies the rules of `instruction` to the
+instructions among the Markdown files: a `SKILL.md`, the files under the `references/` of a skill, `AGENTS.md`,
+`CLAUDE.md`, and the files of `.claude/rules/`, `.claude/agents/`, and `.claude/commands/`. In a checkout of code-slop,
+`catalog --check` applies them to the prose fields of the catalogs. Without the table, nothing of it fails.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, `message`, and `instruction` |
 | `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
 | `max-sentence-words` | 35 | the words of a sentence of W3; above 35 as `{ words = <n>, reason = "<reason>" }` |
+| `conventions` | none | the rules of a convention that the repository follows, such as `W11`, which then fail |
 | `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
@@ -193,15 +251,31 @@ as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of 
 comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
 their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
-quotation in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert
-such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption
-comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
+quotation in straight, single, or typographic quotes are no prose of the writer, also when they span lines of a
+paragraph, but W1 still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no quotation, and
+an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a passage is in another
+language when most of its letters are of another script than Latin, or when it holds two or more words of another
+language and more of them than function words of English. Such a word is a function word of German, French, Spanish,
+Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as `ß` or `é`. A
+line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of an
+HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the ID of a writing rule
+exempts the lines that `[exemptions]` describes.
+
+W11, the sentence case of headings, and W23, the plain forms of the phrases of ai-slop, state conventions, not marks
+of generated text: People who write title case or `need not` follow another style guide. These rules give candidates
+until `conventions` names them, and then they fail as the other deterministic rules do.
+
+The rules cannot see a quotation or a mention without a mark. A transcript after a colon, or a style guide that lists
+the words that it restricts in running text, needs quotes, a code span, or `[writing] exclude`, as the copy of the rules
+of ai-slop in this repository does. A sentence of another language with fewer than two words of that language counts
+as English.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
-check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, whose
-`candidate-reason` says why. `code-slop writing --as <kind> <file>...` reads files as texts of a kind, such as the
-description of a pull request as a post. With `--as instruction`, it reads a catalog in `rules/<catalog>.toml` by its
-prose fields and any other file as Markdown.
+check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, and a
+rule of words gives only candidates for the words of its `candidate-words`, which also have a literal or a technical
+sense, such as `quietly` for the volume of speech. `candidate-reason` says why. `code-slop writing --as <kind>
+<file>...` reads files as texts of a kind, such as the description of a pull request as a post. With
+`--as instruction`, it reads a catalog in `rules/<catalog>.toml` by its prose fields and any other file as Markdown.
 
 To check one text before it goes out, such as a brief before an agent starts a subagent with it, write the text to a
 file and run `code-slop check-text --kind brief <file>`, or pass it on stdin. The command exits with 2 and lists the
@@ -235,7 +309,9 @@ Markdown files, the string literals with prose, and the identifiers of a reposit
 Without `--check`, it prints a table of the terms of the glossary and the compounds of the identifiers that the prose
 uses. With `--check`, it fails on an avoided word that is also a term and on a use of a word that a row avoids in every
 sense, and it prints the candidates of the review, as `GlossaryCheck` describes them. `[glossary] exclude` keeps
-records and data out.
+records and data out. The glossary reads the concept tables whose first header is `Term`, `Preferred term`, or
+`Concept`, a table with the column `Accepted form` as the variants of its terms, the value tables, and the table of
+vocabulary to avoid. Both commands name each other table of the glossary on stderr, with its line and its header.
 
 `code-slop tropes [--file <file>...]` prints the trope catalog of tropes.fyi, which it fetches and checks as
 `fetch_tropes.py` of ai-slop does, and it prints the size, the count of trope headings, and the start of the SHA-256 on

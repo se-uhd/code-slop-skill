@@ -10,12 +10,15 @@ import de.seuhd.codeslop.cli.lang.Tokens
 
 /** The passages of the kinds of text: comment groups, Markdown files, commit messages, and messages of a program. */
 object Sources {
-    /** One passage per comment group, without the lines of tool directives, exemption comments, and code. */
+    /**
+     * One passage per comment group, without the lines of tool directives, exemption comments, and code. A license
+     * notice is the text of its authors, so it gives no passage.
+     */
     fun comments(
         path: String,
         groups: List<CommentGroup>
     ): List<Passage> =
-        groups.mapNotNull { group ->
+        groups.filterNot { it.license }.mapNotNull { group ->
             val lines =
                 group.lines.mapIndexed { index, line ->
                     if (group.directives[index] || group.exemptions[index] || group.code[index]) "" else line
@@ -25,17 +28,18 @@ object Sources {
 
     /**
      * The blocks of a Markdown file outside its front matter, code blocks, and HTML comments. A block is a heading, a
-     * paragraph, a list item with its continuation lines, a table row, a quotation, or the text of a GitHub alert or of
-     * an HTML line. A table of vocabulary to avoid quotes the words of its first column.
+     * paragraph, a list item with its lines, a table row, a quotation, or the text of a GitHub alert or an HTML line.
+     * A table of [QuotedTables] quotes the words of its first column.
      */
     fun markdown(
         path: String,
         lines: List<String>
     ): List<Passage> {
-        val blocks = Blocks(TextKind.DOC, path)
+        val text = MarkdownLines(lines).text(indented = true)
+        val blocks = Blocks(TextKind.DOC, path, QuotedTables.headers(text))
         var last = -2
         var html: String? = null
-        for ((index, line) in MarkdownLines(lines).text(indented = true)) {
+        for ((index, line) in text) {
             if (index != last + 1) blocks.close()
             last = index
             val trimmed = line.trim()
@@ -193,7 +197,8 @@ object Sources {
 
     private class Blocks(
         private val kind: TextKind,
-        private val path: String
+        private val path: String,
+        private val quoting: Set<Int> = emptySet()
     ) {
         private val passages = mutableListOf<Passage>()
         private var open: Passage? = null
@@ -212,7 +217,7 @@ object Sources {
             text: String,
             separator: Boolean
         ) {
-            val quotes = vocabulary ?: AVOID_HEADER.containsMatchIn(text)
+            val quotes = vocabulary ?: (line in quoting)
             vocabulary = quotes
             val cells = if (quotes) FIRST_CELL.replace(text, "| ${Prose.PLACEHOLDER} |") else text
             if (separator) close() else single(line, cells, Passage.Role.TABLE)
@@ -273,18 +278,24 @@ object Sources {
     }
 
     private val WORD = Regex("""\p{L}{2,}""")
-    private val AVOID_HEADER =
+
+    /** The first header of a table of vocabulary to avoid. */
+    val AVOID_HEADER =
         Regex("""^\|\s*(?:Avoid|Do not use|Retired|Draft wording|Original wording)\b""", RegexOption.IGNORE_CASE)
     private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
     private val ITEM = Regex("""^\s*(?:[-*+]|\d+[.)])\s+""")
-    private val TABLE_SEPARATOR = Regex("""^\|?[\s:|-]+\|?$""")
+
+    /** The separator of the header of a table from its rows. */
+    val TABLE_SEPARATOR = Regex("""^\|?[\s:|-]+\|?$""")
     private val SKIPPED = Regex("""^(?:<!--|-->|\[[^]]+]:\s)""")
     private val TAG_LINE = Regex("""^<[a-zA-Z/]""")
     private val TAG = Regex("""<[^>]*>""")
     private val HTML_CODE = Regex("""<(code|kbd|samp|var)\b[^>]*>.*?</\1>""")
     private val PRE = Regex("""<pre\b""")
     private val ALERT = Regex("""\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)]""", RegexOption.IGNORE_CASE)
-    private val FIRST_CELL = Regex("""^\|[^|]*\|""")
+
+    /** The first cell of a row of a table. */
+    val FIRST_CELL = Regex("""^\|[^|]*\|""")
     private val TYPE = Regex("""^[a-z]+(?:\([^)]*\))?!?:\s*""")
     private val TRAILER =
         Regex(

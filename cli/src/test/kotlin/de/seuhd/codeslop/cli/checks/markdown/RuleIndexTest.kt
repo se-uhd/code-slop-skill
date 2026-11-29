@@ -2,13 +2,15 @@ package de.seuhd.codeslop.cli.checks.markdown
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
 class RuleIndexTest {
-    private val settings = RuleIndexSettings(".claude/rules/", listOf("CLAUDE.md"), emptyList(), false, false, "x")
+    private val settings =
+        RuleIndexSettings(".claude/rules/", listOf("CLAUDE.md"), emptyList(), false, false, RuleIndex.COMMAND)
     private val rule = listOf("---", "description: \"one two\"", "paths:", "  - \"src/**\"", "---")
 
     private fun render(
@@ -33,6 +35,25 @@ class RuleIndexTest {
         assertThatThrownBy { render(120, text) }
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("CLAUDE.md")
+    }
+
+    @Test
+    fun `a begin line that is also the end line cannot hold the list`() {
+        val same = settings.copy(begin = "<!-- rules -->", end = "<!-- rules -->")
+
+        assertThatThrownBy { RuleIndex(mapOf("a.md" to rule), same, 120).render("CLAUDE.md", "<!-- rules -->\n") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `a path of absent-paths may match no file, and any other path must match one`() {
+        val paths = listOf("---", "description: \"d\"", "paths:", "  - \"src/**\"", "  - \"gen/out.txt\"", "---")
+        val unmatched = { absent: List<String> ->
+            RuleIndex(mapOf("a.md" to paths), settings.copy(absentPaths = absent), 120).unmatched(listOf("src/a.kt"))
+        }
+
+        assertThat(unmatched(listOf("gen/out.txt"))).isEmpty()
+        assertThat(unmatched(emptyList()).map { it.first }).containsExactly(".claude/rules/a.md")
     }
 
     companion object {

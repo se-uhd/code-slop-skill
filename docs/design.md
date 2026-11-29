@@ -409,7 +409,9 @@ which only the review skills and the hooks of these texts read. They have three 
   `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
   such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
   `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
-  `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, with `candidate-reason`.
+  `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, and `candidate-words` the
+  words of a list that give only candidates, both with `candidate-reason`. `convention` marks a rule that states a
+  convention, which gives candidates until `[writing] conventions` names it.
   `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
   to judgment.
 - The kind `instruction` is the text that tells an agent or a person what to do (`Instructions`): a `SKILL.md` and the

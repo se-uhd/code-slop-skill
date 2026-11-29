@@ -51,6 +51,26 @@ data class Passage(
     /** The lines without code spans, links, URLs, and quotations, each replaced by one word, as [Prose.clean] does. */
     val prose: List<String> by lazy { Prose.clean(lines, values = kind == TextKind.MESSAGE) }
 
+    /** Whether the passage is in English, or too short to tell, as [English] reads it. */
+    val english: Boolean by lazy { English.reads(prose) != false }
+
+    /**
+     * The lines in another language than English, such as the original above its translation. A line too short to tell
+     * takes the language of the passage.
+     */
+    val otherLines: Set<Int> by lazy {
+        prose
+            .withIndex()
+            .filter {
+                (
+                    English.reads(
+                        listOf(it.value)
+                    ) ?: english
+                ) == false
+            }.map { line + it.index }
+            .toSet()
+    }
+
     /** The sentences of the passage with their lines. A `\\n` of a message breaks its line. */
     val sentences: List<Sentence> by lazy {
         if (role == Role.TABLE || role == Role.QUOTE) {
@@ -88,6 +108,7 @@ object Prose {
     const val PLACEHOLDER = "X"
 
     private val CODE = Regex("`+[^`]*`+")
+    private val HTML_CODE = Regex("""<(code|kbd|samp|var)\b[^>]*>.*?</\1>""")
     private val LINK = Regex("""\[([^]]*)]\([^)]*\)""")
     private val REFERENCE = Regex("""\{@\w+ [^}]*}|\[[\w.#]+]""")
     private val URL = Regex("""\bhttps?://\S+?(?=[.,;:!?)\]'"]*(?:\s|$))""")
@@ -95,9 +116,9 @@ object Prose {
     private val VALUE = Regex("""\$\{[^}]*}|\$\w+|%[-+ 0#]*\d*(?:\.\d+)?[a-zA-Z]|\{\d*}""")
 
     /**
-     * [line] with each code span, URL, quotation, and reference of a doc comment replaced by one word, and the text of
-     * a link without its target. A quotation keeps the mark that ends it, and a URL keeps none of the marks after it.
-     * With [values], a placeholder of a value in a message, such as `%s`, is one word too.
+     * [line] with each code span, HTML element of code such as `<kbd>`, URL, quotation, and reference of a doc comment
+     * replaced by one word, and the text of a link without its target. A quotation keeps the mark that ends it, and a
+     * URL keeps none of the marks after it. With [values], a placeholder of a value in a message is one word too.
      */
     fun clean(
         line: String,
@@ -106,6 +127,7 @@ object Prose {
         val text =
             line
                 .replace(INVISIBLE, "")
+                .replace(HTML_CODE, PLACEHOLDER)
                 .replace(CODE, PLACEHOLDER)
                 .replace(LINK, "$1")
                 .replace(URL, PLACEHOLDER)
@@ -124,39 +146,41 @@ object Prose {
         values: Boolean
     ): List<String> {
         val code =
-            carry(
-                lines,
-                Mark(::openCode) { it.indexOf('`') },
-                keep = false
-            ).map { it.replace(CODE, PLACEHOLDER) }
-        return carry(code, Mark(Quotations::unclosed, Quotations::close), keep = true).map { clean(it, values) }
+            carry(lines, Mark(::openCode, { text, _ -> text.indexOf('`') }, quotes = false)).map {
+                it.replace(CODE, PLACEHOLDER)
+            }
+        return carry(code, Mark(Quotations::unclosed, Quotations::close, quotes = true)).map { clean(it, values) }
     }
 
     private fun openCode(text: String): Int = if (text.count { it == '`' } % 2 == 1) text.lastIndexOf('`') else -1
 
     private class Mark(
         val open: (String) -> Int,
-        val close: (String) -> Int
-    )
+        val close: (String, Char) -> Int,
+        val quotes: Boolean
+    ) {
+        fun kept(quote: Char): String = if (quotes && Quotations.typographic(quote)) quote.toString() else ""
+    }
 
     private fun carry(
         lines: List<String>,
-        mark: Mark,
-        keep: Boolean
+        mark: Mark
     ): List<String> {
-        var open = false
+        var opener: Char? = null
         return lines.mapIndexed { index, line ->
             var text = line
-            if (open) {
-                val close = mark.close(text)
-                val end = if (keep && close >= 0) Quotations.end(text, close) else ""
-                text = if (close < 0) "" else end + text.substring(close + 1)
-                open = close < 0 && line.isNotBlank()
+            opener?.let { quote ->
+                val close = mark.close(text, quote)
+                val end = if (mark.quotes && close >= 0) Quotations.end(text, close) else ""
+                text = if (close < 0) "" else end + mark.kept(text[close]) + text.substring(close + 1)
+                opener = quote.takeIf { close < 0 && line.isNotBlank() }
             }
-            val start = if (open) -1 else mark.open(text)
-            if (start >= 0 && lines.drop(index + 1).takeWhile { it.isNotBlank() }.any { mark.close(it) >= 0 }) {
-                text = text.substring(0, start) + PLACEHOLDER
-                open = true
+            val start = if (opener == null) mark.open(text) else -1
+            val quote = text.getOrNull(start)
+            val paragraph = lines.drop(index + 1).takeWhile { it.isNotBlank() }
+            if (quote != null && paragraph.any { mark.close(it, quote) >= 0 }) {
+                text = text.substring(0, start) + mark.kept(quote) + PLACEHOLDER
+                opener = quote
             }
             text
         }
@@ -222,5 +246,8 @@ object Prose {
     private val ROW = Regex("""[^\s.!?:;](?: {2,}|\t)\S""")
     private const val NEWLINE = "\\n"
     private val BOUNDARY =
-        Regex("""(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)(?<=[.!?])["')\]]*\s+(?=\S)|(?<=\betc\.["')\]]{0,3})\s+(?=\p{Lu})""")
+        Regex(
+            """(?<!\b(?:e\.g|i\.e|etc|vs|cf)\.)(?<=[.!?])["'\u201d\u2019\u00bb)\]]*\s+(?=\S)|""" +
+                """(?<=\betc\.["'\u201d\u2019\u00bb)\]]{0,3})\s+(?=\p{Lu})"""
+        )
 }

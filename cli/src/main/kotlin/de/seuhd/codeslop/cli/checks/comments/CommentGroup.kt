@@ -10,6 +10,7 @@ package de.seuhd.codeslop.cli.checks.comments
  * @property exemptions whether each of [lines] holds only an exemption comment or a follows marker of code-slop
  * @property textLine the line of the first of [lines], after the opening line of a block comment without text
  * @property indents the whitespace before the text of each of [lines], after the marker or the star of a block comment
+ * @property license whether the group is a license notice, as [LicenseNotice] finds it
  */
 data class CommentGroup(
     val line: Int,
@@ -20,7 +21,8 @@ data class CommentGroup(
     val directives: List<Boolean>,
     val exemptions: List<Boolean> = lines.map { false },
     val textLine: Int = line,
-    val indents: List<String> = lines.map { " " }
+    val indents: List<String> = lines.map { " " },
+    val license: Boolean = false
 ) {
     /** Whether the first comment is a directive of a tool. */
     val directive: Boolean get() = directives.firstOrNull() == true

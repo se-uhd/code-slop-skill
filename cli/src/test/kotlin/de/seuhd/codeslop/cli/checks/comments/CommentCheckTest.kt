@@ -274,7 +274,8 @@ class CommentCheckTest {
     private companion object {
         const val PI_MAIL =
             "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
-                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\ndirective-exempts-group = true\n"
+                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\n" +
+                "directive-exempts-group = true\nmax-doc-lines = 5\n"
         const val MATTERMOST =
             "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\n" +
                 "count-blank-doc-lines = true\n"

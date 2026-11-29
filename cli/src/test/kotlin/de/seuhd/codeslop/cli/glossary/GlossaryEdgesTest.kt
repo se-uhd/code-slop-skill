@@ -143,6 +143,7 @@ class GlossaryEdgesTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("build/Gen.kt", "class ExemptionComment\n// an exemption comment\n// an exemption comment\n")
         repository.write("README.md", "An exemption comment.\n\nAn exemption comment.\n")
+        repository.write("src/Cache.kt", "class CacheEntry\n// a cache entry\n// a cache entry\n")
 
         val table =
             GlossaryCommand(
@@ -151,6 +152,7 @@ class GlossaryEdgesTest {
             ).run(check = false, glossaryPath = null, exclude = emptyList(), minUses = 2)
 
         assertThat(table.notes.drop(1)).allMatch { "exemption comment" !in it }
+        assertThat(table.notes.drop(1)).anyMatch { "cache entry" in it }
         val rules = LayerRules.parse("## Words\n\n- **Plain** (`G.plain`). Use plain words.\n  More text.")
         assertThat(rules.single().let { Triple(it.title, it.section, it.text) })
             .isEqualTo(Triple("Plain", "Words", listOf("Use plain words.", "  More text.")))

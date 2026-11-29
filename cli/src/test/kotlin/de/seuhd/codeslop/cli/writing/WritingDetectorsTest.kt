@@ -114,7 +114,7 @@ class WritingDetectorsTest {
         assertThat(
             Writing(
                 listOf(rules.getValue("W7"), rules.getValue("W18"))
-            ).findings(comment("utilize", "quietly")).map {
+            ).findings(comment("utilize", "effortlessly")).map {
                 it.rule
             }
         ).containsExactly("W18", "W7")

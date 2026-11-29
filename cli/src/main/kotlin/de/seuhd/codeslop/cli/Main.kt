@@ -439,6 +439,7 @@ private object Commands {
                 ?.filter { it.isNotEmpty() }
                 .orEmpty()
         val command = GlossaryCommand(root, terminal.config(options, root))
+        command.skipped(options.value("--glossary")).forEach { terminal.err.println("code-slop glossary: $it") }
         return terminal.report(command.run(options.flag("--check"), options.value("--glossary"), exclude, minUses))
     }
 

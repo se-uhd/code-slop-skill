@@ -302,6 +302,86 @@ The first run of that branch found false positives of three rules, which this br
 - W11 matched `Spelling (American vs. British)`. A part in parentheses no longer counts, and W11 gives candidates in
   the texts of a session, which have no Markdown files around them that show the proper nouns.
 
+### Third-party text and public repositories
+
+The review of the overfitting of 2026-11-29 ran the writing rules over text that the tuning above never read, and it
+found false positives of W5, W7, W9, W10, W12, W17, W18, and W22. The branch `fix-overfit-text` removed their causes,
+and `code-slop writing --candidates` then ran read-only with the jar of 6e0ec74f and with the jar of the branch, with
+the same configuration, over four groups of text:
+
+| Group | Text |
+| --- | --- |
+| third-party | the 97 Markdown files of `docs/` of Homebrew/brew f0d978b35c and the commits of `HEAD~100..HEAD`, the Markdown files of oh-my-zsh c014070 and its last 100 commits, and 13 Go modules, such as testify, logrus, go-cmp, and uuid |
+| holdout | the last 200 commits and the files of spring-petclinic-kotlin 9823b3a, okio f0e3f47, mattermost-plugin-github a4650a1, cobra adbc881, zod d40c329, swift-argument-parser d225b6f, rbenv 07e9b1e, and requests 3c7baaa |
+| unseen | the last 100 commits and the files of hallucite 21c76a6, code-quality-mentor 83035cb, ai-slop-skill 2f90fa8, pymarkdown-skill b1aef99, and lecture-cut ecfe9ee9, which the group wrote and the tuning never read |
+| consumers | the five consumers at coffee-kitty b8fb740, campus 7c3ddf9e, mattermost-plugins dd58a65, pi-mail aaed429, and seuhd-infra 406e72a |
+
+lecture-cut left out the tables of `checks/overlay-scan.md` and the reports `courses/**/report.md`, which its programs
+write, and mattermost-plugins and pi-mail left out the paths of the runs above. Claude Code judged every deterministic
+hit outside the consumers, except those of W1 and W3: For W1 it read every arrow and ellipsis and a random sample of 30
+of the quotes and dashes (seed 2026), and for W3 a random sample of 20 of the 91 hits of the holdout. The table holds
+the deterministic findings with the jar of 6e0ec74f and with the jar of the branch, and the candidates that the changes
+added:
+
+| Rule | Third-party | Holdout | Unseen | Consumers |
+| --- | --- | --- | --- | --- |
+| W1 | 172 -> 165 | 677 -> 673 | 158 -> 152 | 1 -> 1 |
+| W2 | 1 -> 0 | 37 -> 35 | 0 -> 0 | 0 -> 0 |
+| W3 | 42 -> 26 | 91 -> 89 | 177 -> 165 | 583 -> 583 |
+| W5 | 4 -> 0 | 35 -> 23 | 321 -> 4 | 0 -> 0 |
+| W6 | 0 -> 0 | 18 -> 18 | 0 -> 0 | 0 -> 0 |
+| W7 | 1 -> 1 | 12 -> 6 (+6 candidates) | 10 -> 5 (+5 candidates) | 1 -> 0 (+1 candidate) |
+| W8 | 0 -> 0 | 11 -> 0 (+11 candidates) | 0 -> 0 | 0 -> 0 |
+| W9 | 2 -> 1 (+1 candidate) | 3 -> 0 (+3 candidates) | 3 -> 0 (+2 candidates) | 2 -> 0 (+2 candidates) |
+| W10 | 17 -> 8 | 11 -> 11 | 21 -> 21 | 13 -> 12 |
+| W11 | 11 -> 0 (+11 candidates) | 43 -> 0 (+45 candidates) | 0 -> 0 | 8 -> 0 (+8 candidates) |
+| W12 | 7 -> 0 (+7 candidates) | 12 -> 0 (+12 candidates) | 6 -> 0 (+5 candidates) | 1 -> 0 (+1 candidate) |
+| W13 | 1 -> 1 | 0 -> 0 | 0 -> 0 | 0 -> 0 |
+| W14 | 1 -> 1 | 0 -> 0 | 2 -> 1 | 1 -> 0 |
+| W17 | 5 -> 3 (+2 candidates) | 1 -> 1 | 4 -> 1 (+3 candidates) | 3 -> 1 (+2 candidates) |
+| W18 | 7 -> 5 | 8 -> 4 (+2 candidates) | 5 -> 4 | 1 -> 0 |
+| W19 | 3 -> 3 | 2 -> 2 | 1 -> 1 | 1 -> 1 |
+| W20 | 1 -> 1 | 4 -> 4 | 0 -> 0 | 0 -> 0 |
+| W22 | 2 -> 1 | 18 -> 8 | 2 -> 1 | 2 -> 1 |
+| W23 | 0 -> 0 | 1 -> 0 (+1 candidate) | 3 -> 0 (+3 candidates) | 0 -> 0 |
+
+After the changes, Claude Code found no false positive among the deterministic findings, and these hits count as
+meant:
+
+- W3 drops in the Go modules from 42 to 26, because a license notice is no comment text now (the section on the comment
+  rules below), and the other hits are sentences of more than 35 words.
+- The typed characters of W1 are a convention of plain text, and the hits are typographic quotes, dashes, arrows, and
+  ellipses in prose, also in text that people wrote years ago, such as the apostrophes of Homebrew and okio.
+- W5 and W6 find the first person and the announcement of a change also in the commits of people, such as `I could
+  never reproduce this myself` of rbenv and `This patch adds` of cobra. Both rules state what a commit message says, so
+  these hits are meant.
+- Two hits name the words of a style guide without a mark: `notably,` (W19) in `rules-general.md:53` and `landscape`
+  (W14) in `rules-rationale.md:117` of ai-slop-skill. A style guide that lists the words that it restricts goes into
+  `[writing] exclude`, as the copy of ai-slop in this repository does.
+
+The changes that removed the false positives:
+
+- W5 needs a verb after the pronoun I, so `Part I`, `func(T, I) bool`, and the Unicode name `LATIN SMALL LETTER I` pass.
+- W10 keeps a heading that ends with a question mark, or whose question word an auxiliary verb follows in any case, also
+  with not, as in `How Has This Been Tested?` and `Why don't you rewrite Homebrew in Rust to make it faster?`.
+- A word of a list that also has a literal or a technical sense gives a candidate (`candidate-words`): `quietly` (W7)
+  for the volume of speech in lecture-cut, `seamless`, `elegant`, and `cutting-edge` (W9), `lives in` (W12), `stands
+  as` (W17) in `stands as a candidate`, `a classic` (W8) in the classic OAuth app of GitHub and the classic API of zod,
+  and the bare `delve` (W18) for the debugger Delve. W12 fails on `actually lives`, and W18 on `delve into`.
+- W18 leaves out the noun `utilization`, and W22 leaves out `escape hatch`, which this repository keeps in its
+  `[vocabulary.avoid]`.
+- A quotation in single or typographic quotes keeps its words, and W1 still finds the typographic quotes. A line or a
+  passage in another language than English keeps its words and its typography, such as the German transcripts of
+  lecture-cut.
+- The first column of a table of short labels names its words, such as the symbols of the prompt of oh-my-zsh and the
+  table of restricted words of ai-slop. The text of `<kbd>` is code, as in `<kbd>→</kbd>` of zsh-autosuggestions.
+- W2 finds an emoji by its Unicode properties, so the ballot X that `brew info` prints passes, and an emoji after an
+  article names the symbol, as in `a ⚠️ entry` of zod. The rules of words keep a sentence with a keyword of BCP 14, such
+  as `Implementations SHOULD utilize UUID version 7` of uuid.
+- W11, the sentence case of headings, and W23, the plain forms of the phrases of ai-slop, state conventions that people
+  who write title case or `need not` do not follow, such as the 43 headings of the holdout. They give candidates until
+  `[writing] conventions` names them, as `config/code-slop.toml` does.
+
 ## Writing rules in the hooks
 
 The deterministic writing rules of the branch `writing-rules` (working tree on 2026-11-27 at 22:30) ran read-only over
@@ -442,6 +522,75 @@ judged, such as W11 in the rules of campus, and in the briefs, W1, W10, and W22 
 The findings of code-slop are rewritten, and `gradle check` passes with `instruction` in `[writing] kinds`. The
 remaining W52 candidates of code-slop are rule IDs, such as `CM13`, which a later change of the IDs replaces. The
 rewrite split long sentences into sentences of 26 to 35 words, so W48 has more candidates than before.
+
+## Comment rules on third-party code
+
+The review of 2026-11-29 found that the comment rules fail the license notices and the directives of common tools in
+code that the consumers did not write, and that the limit of CM3 came from the doc comments of the consumers. On the
+same day, `check-comments` ran read-only before and after the fixes, with `[comments] languages` of all seven
+languages and `**/_vendor/**` left out, as `configs/comments-own.toml` of the review sets it. The vendored Python ran
+with `[comments] languages = ["python", "shell"]`. The corpora were:
+
+- 267 Go files of 13 modules of `~/go/pkg/mod`, such as testify, logrus, go-cmp, and go-plugin;
+- the 369 vendored Python files of pymarkdown-skill (`src/_vendor`), such as pymarkdown, wcwidth, and yaml;
+- 397 JavaScript files of 20 packages of npm, such as lru-cache, semver, and marked, only for the doc comments;
+- eight public repositories that no agent of the group wrote, each a clone of about 200 commits: spf13/cobra
+  (adbc881), square/okio (f0e3f47), apple/swift-argument-parser (d225b6f), colinhacks/zod (d40c329),
+  mattermost/mattermost-plugin-github (a4650a1), spring-petclinic/spring-petclinic-kotlin (9823b3a), rbenv/rbenv
+  (07e9b1e), and psf/requests (3c7baaa).
+
+| Corpus | CM1 | CM3 | On a license notice | On a directive |
+| --- | --- | --- | --- | --- |
+| 13 Go modules | 1,383 -> 1,170 | 217 -> 0 | 160 -> 0 | 39 -> 0 |
+| vendored Python | 7,114 -> 6,085 | 1 -> 0 | 6 -> 0 | 1,036 -> 13 |
+| swift-argument-parser | 928 -> 577 | 166 -> 0 | 174 -> 0 | 209 -> 30 |
+| zod | 4,869 -> 4,860 | 20 -> 0 | 0 | 10 -> 0 |
+| mattermost-plugin-github | 809 -> 640 | 12 -> 0 | 167 -> 0 | 2 -> 0 |
+| requests | 574 -> 572 | 0 | 1 -> 1 | 2 -> 0 |
+| rbenv | 46 -> 46 | 10 -> 0 | 0 | 0 |
+| cobra | 512 -> 473 | 11 -> 0 | 36 -> 0 | 4 -> 0 |
+| spring-petclinic-kotlin | 79 -> 55 | 10 -> 0 | 25 -> 0 | 1 -> 0 |
+| okio | 1,658 -> 1,318 | 144 -> 0 | 307 -> 0 | 37 -> 0 |
+
+CM2 had no finding before or after. A finding on a license notice is a finding whose comment holds a copyright line,
+an SPDX line, or the text of a license. A finding on a directive is a finding on the line of a directive of a tool
+that the profiles now name, such as `// swift-format-ignore`, `/* ktlint-disable */`, `// +build`, or `# pylint:`.
+The remaining 43 findings on a directive are groups in which a comment follows the directive, such as
+`// swift-format-ignore: NeverForceUnwrap` above `// Statically known valid raw value.`, and CM1 means that comment.
+The remaining finding on a license notice is `docs/conf.py:204` of requests, a comment about the copyright line of
+the documentation, which CM1 means. In the Go modules, the generated files, such as the assertion functions of
+testify, held 28 findings of CM1 and 49 of CM3, and they now stay out of the check.
+
+A sample of 22 of the remaining CM1 findings, two or three per repository, holds 20 comments that state a step, a
+reason, or a value, such as `// Pass an array to subcommands to set up a nested tree of subcommands.`, which the
+pointer convention of CM1 moves out of the code. The other two are in `gradlew` of spring-petclinic-kotlin, a copy of
+the Gradle wrapper, which `[comments] exclude` leaves out. These repositories do not follow the convention, so only
+`[comments] languages` turns on CM1 to CM3. With only `[writing] kinds = ["comment"]`, the eight repositories get no
+finding of CM1 to CM3.
+
+### Length of the doc comments
+
+`check-comments` with `max-doc-lines = 0` printed the length of every doc comment, counted without its blank lines.
+The docstrings of Python are strings, so requests has no doc comment.
+
+| Corpus | Doc comments | Median | 90th percentile | 99th percentile | More than five lines |
+| --- | --- | --- | --- | --- | --- |
+| 13 Go modules | 2,701 | 2 | 5 | 17 | 217 (8%) |
+| 20 npm packages | 768 | 2 | 5 | 14 | 76 (10%) |
+| swift-argument-parser | 630 | 2 | 10 | 34 | 164 (26%) |
+| zod | 477 | 1 | 3 | 12 | 20 (4%) |
+| mattermost-plugin-github | 298 | 1 | 3 | 9 | 12 (4%) |
+| rbenv | 34 | 3 | 8 | 14 | 10 (29%) |
+| cobra | 329 | 1 | 4 | 8 | 11 (3%) |
+| spring-petclinic-kotlin | 50 | 3 | 7 | 8 | 9 (18%) |
+| okio | 889 | 2 | 10 | 25 | 143 (16%) |
+
+The 90th percentile is between 3 and 10 lines, and 3 to 29 percent of the doc comments of a corpus have more than five
+lines. A sample of 19 doc comments with more than five lines, 9 of the Go modules and 10 of the npm packages, holds 17
+contracts with examples, lists, or notes, such as `NotSubsetf` of testify with four calls as examples. The other two
+are one comment of lru-cache that repeats its first sentence, in two of its builds. No default limit fits these
+corpora, so CM3 applies only with `max-doc-lines` or `max-package-lines`, which each repository sets from its own doc
+comments, as mattermost-plugins (4) and pi-mail (5) do.
 
 ## Equivalent mutants of PIT
 

@@ -21,25 +21,27 @@ checked-by = ["check-comments", "check-markdown", "check-commit", "check-message
 principle = """
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
 go, `->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow \
-character, no curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and \
-return keys, is no arrow of prose.\
+character, no typographic quote or guillemet, and no ellipsis character. A symbol of a key, such as the arrows of the \
+shift, tab, and return keys, is no arrow of prose.\
 """
 rationale = """
-Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one. These characters in source \
-code, a commit message, or a Markdown file therefore come from a generator. A check finds every one, and a reader who \
-sees them stops trusting the text.\
+The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them \
+the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed \
+hyphen into an em dash. Typographic characters come from a generator or from text that a person copies from a word \
+processor. A check finds every one.\
 """
 fix = """
 Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a colon \
 where it fits.\
 """
 exemption = """
-A code span, a code block, a quoted passage of a Markdown file, and a quotation in straight double quotes keep their \
-characters. A file whose text keeps its typography, such as a copy of a third-party text, goes into \
+A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their characters. \
+The typographic quotes around a quotation still count. A passage in another language than English keeps its \
+typography. A file whose text keeps its typography, such as a copy of a third-party text, goes into \
 `[writing] exclude`.\
 """
 references = ["ai-slop-skill, rules-general.md (G.em-dash-glyphs)", "tropes.fyi, Em-dash addiction and Unicode decoration"]
-characters = ["\u2014", "\u2018", "\u2019", "\u201c", "\u201d", "\u2026"]
+characters = ["\u2014", "\u2018", "\u2019", "\u201a", "\u201c", "\u201d", "\u201e", "\u00ab", "\u00bb", "\u2039", "\u203a", "\u2026"]
 ranges = ["2190-21A8", "21AA-21B4", "21B6-21E3", "21EB-21FF", "27F0-27FF", "2900-297F"]
 examples = [
   { kind = "comment", bad = "ADR-012 the cache \u2014 not the database \u2014 holds the prices", good = "ADR-012 the cache, not the database, holds the prices" },
@@ -62,9 +64,15 @@ An emoji in a subject line or a log line decorates the text, takes the place of 
 renders differently in each terminal.\
 """
 fix = "Delete the emoji, and state the status or the kind of change in words."
-exemption = "A message of a user interface that shows a symbol on purpose is no message of this rule."
+exemption = """
+A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text, such as \
+the ballot X `U+2718` or the check mark `U+2714` without the variation selector `U+FE0F`, is no emoji. An emoji after \
+an article or after `of` names the symbol, as in `a \u26a0\ufe0f entry`.\
+"""
 references = ["tropes.fyi, Unicode decoration"]
-ranges = ["1F000-1FAFF", "2600-26FF", "2700-27BF", "231A-231B", "2328", "23E9-23F3", "23F8-23FA", "2B05-2B07", "2B1B-2B1C", "2B50", "2B55"]
+# The properties Emoji_Presentation and Emoji of emoji-data.txt of Unicode 16.0, as Java 25 reads them.
+emoji = ["231A-231B", "23E9-23EC", "23F0", "23F3", "25FD-25FE", "2614-2615", "2648-2653", "267F", "2693", "26A1", "26AA-26AB", "26BD-26BE", "26C4-26C5", "26CE", "26D4", "26EA", "26F2-26F3", "26F5", "26FA", "26FD", "2705", "270A-270B", "2728", "274C", "274E", "2753-2755", "2757", "2795-2797", "27B0", "27BF", "2B1B-2B1C", "2B50", "2B55", "1F004", "1F0CF", "1F18E", "1F191-1F19A", "1F1E6-1F1FF", "1F201", "1F21A", "1F22F", "1F232-1F236", "1F238-1F23A", "1F250-1F251", "1F300-1F320", "1F32D-1F335", "1F337-1F37C", "1F37E-1F393", "1F3A0-1F3CA", "1F3CF-1F3D3", "1F3E0-1F3F0", "1F3F4", "1F3F8-1F43E", "1F440", "1F442-1F4FC", "1F4FF-1F53D", "1F54B-1F54E", "1F550-1F567", "1F57A", "1F595-1F596", "1F5A4", "1F5FB-1F64F", "1F680-1F6C5", "1F6CC", "1F6D0-1F6D2", "1F6D5-1F6D7", "1F6DC-1F6DF", "1F6EB-1F6EC", "1F6F4-1F6FC", "1F7E0-1F7EB", "1F7F0", "1F90C-1F93A", "1F93C-1F945", "1F947-1F9FF", "1FA70-1FA7C", "1FA80-1FA89", "1FA8F-1FAC6", "1FACE-1FADC", "1FADF-1FAE9", "1FAF0-1FAF8"]
+emoji-with-selector = ["0023", "002A", "0030-0039", "00A9", "00AE", "203C", "2049", "2122", "2139", "2194-2199", "21A9-21AA", "2328", "23CF", "23ED-23EF", "23F1-23F2", "23F8-23FA", "24C2", "25AA-25AB", "25B6", "25C0", "25FB-25FC", "2600-2604", "260E", "2611", "2618", "261D", "2620", "2622-2623", "2626", "262A", "262E-262F", "2638-263A", "2640", "2642", "265F-2660", "2663", "2665-2666", "2668", "267B", "267E", "2692", "2694-2697", "2699", "269B-269C", "26A0", "26A7", "26B0-26B1", "26C8", "26CF", "26D1", "26D3", "26E9", "26F0-26F1", "26F4", "26F7-26F9", "2702", "2708-2709", "270C-270D", "270F", "2712", "2714", "2716", "271D", "2721", "2733-2734", "2744", "2747", "2763-2764", "27A1", "2934-2935", "2B05-2B07", "3030", "303D", "3297", "3299", "1F170-1F171", "1F17E-1F17F", "1F202", "1F237", "1F321", "1F324-1F32C", "1F336", "1F37D", "1F396-1F397", "1F399-1F39B", "1F39E-1F39F", "1F3CB-1F3CE", "1F3D4-1F3DF", "1F3F3", "1F3F5", "1F3F7", "1F43F", "1F441", "1F4FD", "1F549-1F54A", "1F56F-1F570", "1F573-1F579", "1F587", "1F58A-1F58D", "1F590", "1F5A5", "1F5A8", "1F5B1-1F5B2", "1F5BC", "1F5C2-1F5C4", "1F5D1-1F5D3", "1F5DC-1F5DE", "1F5E1", "1F5E3", "1F5E8", "1F5EF", "1F5F3", "1F5FA", "1F6CB", "1F6CD-1F6CF", "1F6E0-1F6E5", "1F6E9", "1F6F0", "1F6F3"]
 examples = [
   { kind = "commit", bad = "feat(cli): add the glossary \u2728\n\n- Add the subcommand glossary", good = "feat(cli): add the glossary\n\n- Add the subcommand glossary" },
   { kind = "message", bad = "\U0001F680 Started the server", good = "Started the server" },
@@ -146,10 +154,16 @@ The first person of an agent narrates its work in the session that wrote the tex
 the log has no session, and the sentence tells that reader nothing about the code.\
 """
 fix = "State what the code or the change does, with the code or the change as the subject."
-exemption = "A quotation in straight double quotes and a code span keep their words."
+exemption = """
+A quotation and a code span keep their words. A capital I without a verb after it, such as a Roman numeral in \
+`Part I` or a type variable in `func(T, I) bool`, is no first person.\
+"""
 references = ["tropes.fyi, Reasoning leak"]
 scope = "line"
-patterns = ['\bI\b(?![/-])', "(?i)\\b(?:I'll|I've|I'm|let me|as requested)\\b"]
+patterns = [
+  '\bI(?:\s+(?:also|just|now|then|first|only|still|really|actually|never|always|probably|already))?\s+(?:am|was|will|would|have|had|can|could|should|shall|may|might|must|do|did|don\x27t|didn\x27t|can\x27t|won\x27t|wasn\x27t|think|believe|guess|assume|suspect|hope|want|wanted|need|needed|prefer|chose|decided|added|changed|fixed|made|moved|removed|renamed|updated|tried|found|noticed|saw|see|know|knew|wrote|kept|left|used|ran|checked|tested|implemented|refactored|replaced|split|merged|took|went|got|feel|mean|agree|recommend|suggest|realized|started|built|created|deleted|dropped|missed|forgot|picked|verified|confirmed|read|looked|reviewed)\b',
+  "(?i)\\b(?:I'll|I've|I'm|I'd|let me|as requested)\\b",
+]
 examples = [
   { kind = "comment", bad = "I'll skip the empty lines here", good = "The empty lines carry no prose" },
   { kind = "commit", bad = "fix(lexer): skip the empty lines\n\n- As requested, skip the empty lines", good = "fix(lexer): skip the empty lines\n\n- Skip the empty lines, which carry no prose" },
@@ -201,6 +215,11 @@ that an error is dropped without a log line.\
 fix = "Delete the adverb, or state the fact that it hints at, such as that no log line is written."
 exemption = "A code span and a quotation keep their words."
 references = ["tropes.fyi, `Quietly` and other magic adverbs"]
+candidate-words = ["quietly"]
+candidate-reason = """
+`quietly` also states the volume of speech, as in a transcript, or of the output of a program, as with `--quiet`, so a \
+review judges each use.\
+"""
 words = { quietly = "the fact, such as without a log line", seamlessly = "nothing, or the fact", effortlessly = "nothing, or the fact", remarkably = "nothing, or the measurement", arguably = "nothing, or the argument" }
 examples = [
   { kind = "comment", bad = "Quietly drops the events of a closed session", good = "Drops the events of a closed session without a log line" },
@@ -228,6 +247,11 @@ ai-slop lists the same phrases in G.phrases-to-avoid.\
 fix = "State the claim with its source or its measurement, or drop the appeal."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.phrases-to-avoid)", "tropes.fyi, Appeal to familiarity"]
+candidate-words = ["a classic"]
+candidate-reason = """
+`a classic` also names a kind, such as the classic OAuth app of a hosting service or the classic API of a library, so \
+a review judges each use.\
+"""
 words = { famously = "the claim and its source", notoriously = "the claim and its source", "as is well known" = "the claim and its source", "a classic" = "the name of the pattern", "as everyone knows" = "the claim and its source", "as we all know" = "the claim and its source" }
 examples = [
   { kind = "comment", bad = "A classic double-checked lock", good = "A double-checked lock, see ADR-004" },
@@ -254,6 +278,12 @@ measurement or the limit that the reader needs.\
 fix = "State what the code does, with a measurement or a limit where the praise hinted at one."
 exemption = "A code span, a quotation, and the name of a product keep their words."
 references = ["tropes.fyi, Promotional language"]
+candidate-words = ["seamless", "elegant", "cutting-edge"]
+candidate-reason = """
+`seamless` also states that a cut or a join has no visible seam, and `elegant` is part of the term \
+`elegant variation`. `cutting-edge` also names the development version of a project. Because of these senses, a \
+review judges each use.\
+"""
 words = { "blazing fast" = "a measurement", "blazing-fast" = "a measurement", "lightning-fast" = "a measurement", "lightning fast" = "a measurement", seamless = "a description of what works together", elegant = "a description of the design", "game-changing" = "the change and its effect", "enterprise-grade" = "the property that it names", "production-ready" = "the checks that it passes", "best-in-class" = "a comparison with its source", "cutting-edge" = "the version or the method", "world-class" = "a comparison with its source" }
 examples = [
   { kind = "doc", bad = "A blazing fast scanner for test smells.", good = "A scanner for test smells that checks 1,000 test files in two seconds." },
@@ -280,12 +310,14 @@ the topic without the detour of a question.\
 fix = "Name the topic, as in `Design of the hook` instead of `How the hook works`."
 exemption = """
 A heading that opens with How to and an instruction, such as `How to release`, names a task. A heading that asks a \
-direct question, and the title of a document, such as the question of a decision record, keep their question. A \
-file of frequent questions goes into `[writing] exclude`.\
+direct question keeps its question. A direct question ends with a question mark, or its question word has `not` or a \
+verb such as `do`, `is`, or `has` after it. The verb can be negative and in any case, as in \
+`Why doesn't the hook block` or `How Has This Been Tested`. The title of a document, such as the question of a \
+decision record, keeps its question too.\
 """
 references = ["tropes.fyi, \"Where / What / Why\" headers"]
 scope = "heading"
-patterns = ['^(?:Where|What|Why|How)(?!\s+(?:to|do|does|did|is|are|was|were|can|could|should|would|will|shall|may|might|must|has|have|had)\b)(?:\s+[\w\x27-]+){2,}']
+patterns = ['^(?!.*\?$)(?:Where|What|Why|How)(?!\s+(?i:to|do|does|did|is|are|was|were|can|could|should|would|will|shall|may|might|must|has|have|had|about|not|don\x27t|doesn\x27t|didn\x27t|isn\x27t|aren\x27t|wasn\x27t|weren\x27t|can\x27t|couldn\x27t|shouldn\x27t|wouldn\x27t|won\x27t|hasn\x27t|haven\x27t|hadn\x27t)\b)(?:\s+[\w\x27-]+){2,}']
 examples = [
   { kind = "doc", bad = "## How the hook works", good = "## Design of the hook" },
 ]
@@ -295,6 +327,7 @@ id = "W11"
 title = "A heading is in sentence case"
 trope = "Title case headings (consistent)"
 detection = "deterministic"
+convention = "the sentence case of headings"
 detector = "title-case"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 candidate-kinds = ["post", "brief", "report", "reply"]
@@ -333,7 +366,7 @@ kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
 The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it \
-`lives in` the place.\
+`lives in` the place, or that the place is where it `actually lives`.\
 """
 rationale = """
 Code does not live anywhere. The verb hides whether the thing is defined there, stored there, or only referenced, \
@@ -342,7 +375,13 @@ which the reader needs to know. ai-slop names the plain verb in G.plain-words.\
 fix = "Write is in, is defined in, or is stored in, whichever is true."
 exemption = "A code span and a quotation keep their words."
 references = ["ai-slop-skill, rules-general.md (G.plain-words)", "tropes.fyi, \"Where it actually lives\""]
-words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined" }
+candidate-words = ["lives in", "live in"]
+candidate-reason = """
+People write `lives in` for the place of a file, as in `Test files live in spec/`. `live in` also takes the \
+adjective, as in `leaves the backend live in offline mode`. A review judges each of these uses, and the check fails \
+on `actually lives`, the form of the trope.\
+"""
+words = { "lives in" = "is in, or is defined in", "live in" = "are in, or are defined in", "actually lives" = "is defined", "actually live" = "are defined" }
 examples = [
   { kind = "comment", bad = "The limit lives in the configuration", good = "The limit is defined in the configuration" },
   { kind = "doc", bad = "The catalog lives in rules/.", good = "The catalog is in rules/." },
@@ -459,6 +498,8 @@ rationale = "The phrase replaces a plain copula with a pompous one and adds no m
 fix = "Write is or are, or the verb that names what the thing does."
 exemption = "A code span and a quotation keep their words."
 references = ["tropes.fyi, The \"serves as\" dodge"]
+candidate-words = ["stands as"]
+candidate-reason = "`stands as` also means to run in an election, as in `stands as a candidate`, so a review judges each use."
 words = { "serves as" = "is", "stands as" = "is" }
 examples = [
   { kind = "comment", bad = "This class serves as the entry point of the command line", good = "The entry point of the command line" },
@@ -482,9 +523,18 @@ Generated text uses these verbs many times more often than people do, so they ma
 the same. ai-slop restricts them in G.restricted-words, and this rule takes the ones without a technical sense.\
 """
 fix = "Write the plain verb that the message names."
-exemption = "A code span and a quotation keep their words. A test harness is no use of an inflated verb, so harness is not in the list."
+exemption = """
+A code span and a quotation keep their words. A test harness is no use of an inflated verb, so `harness` is not in \
+the list. The noun `utilization` names a measurement of a resource, such as the memory, so it is not in the list \
+either.\
+"""
 references = ["ai-slop-skill, rules-general.md (G.restricted-words)", "tropes.fyi, \"Delve\" and friends"]
-words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", utilization = "use", leverages = "uses", leveraged = "used", leveraging = "using" }
+candidate-words = ["delve", "delves", "delved", "delving"]
+candidate-reason = """
+`Delve` is also the name of a debugger, so a review judges the bare verb. The check fails on `delve into` and its \
+forms.\
+"""
+words = { delve = "look into", delves = "looks into", delved = "looked into", delving = "looking into", "delve into" = "look into", "delves into" = "looks into", "delved into" = "looked into", "delving into" = "looking into", utilize = "use", utilizes = "uses", utilized = "used", utilizing = "using", leverages = "uses", leveraged = "used", leveraging = "using" }
 examples = [
   { kind = "comment", bad = "Utilizes the cache of the lexer", good = "Uses the cache of the lexer" },
   { kind = "commit", bad = "perf(scanner): reuse the lexer\n\n- Leverage the cache by leveraging the lexer", good = "perf(scanner): reuse the lexer\n\n- Reuse the lexer and its cache" },
@@ -578,7 +628,7 @@ kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", 
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
 The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
-`under the hood`, or `escape hatch`.\
+`under the hood`, or `heavy lifting`.\
 """
 rationale = """
 The figure sounds expert and leaves the reader to translate it, and two writers translate it differently. ai-slop \
@@ -587,7 +637,7 @@ asks for the plain word in G.plain-words and G.no-figurative-language.\
 fix = "Write what the message of the check names, or state the fact that the figure stands for."
 exemption = "A code span and a quotation keep their words. A repository adds its own words in `[vocabulary.avoid]`."
 references = ["ai-slop-skill, rules-general.md (G.no-figurative-language)", "tropes.fyi, Forced figurative language"]
-words = { footgun = "the mistake that it allows", footguns = "the mistakes that they allow", "under the hood" = "inside, or the name of the part", "escape hatch" = "exemption", "escape hatches" = "exemptions", "load-bearing" = "important, or required", "heavy lifting" = "the work that it means", "first-class citizen" = "the support that it means", "first-class citizens" = "the support that it means", "battle-tested" = "the use or the tests that it means", "low-hanging fruit" = "the easiest change", "move the needle" = "the effect that it means", "double-edged sword" = "the benefit and the cost" }
+words = { footgun = "the mistake that it allows", footguns = "the mistakes that they allow", "under the hood" = "inside, or the name of the part", "load-bearing" = "important, or required", "heavy lifting" = "the work that it means", "first-class citizen" = "the support that it means", "first-class citizens" = "the support that it means", "battle-tested" = "the use or the tests that it means", "low-hanging fruit" = "the easiest change", "move the needle" = "the effect that it means", "double-edged sword" = "the benefit and the cost" }
 examples = [
   { kind = "comment", bad = "Under the hood, the parser reads the tokens twice", good = "The parser reads the tokens twice" },
   { kind = "commit", bad = "fix(config): refuse a link\n\n- Remove the footgun of a link out of the repository", good = "fix(config): refuse a link\n\n- Refuse a configuration that links out of the repository" },
@@ -599,6 +649,7 @@ examples = [
 id = "W23"
 title = "The text uses none of the stock phrases of ai-slop"
 detection = "deterministic"
+convention = "the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]

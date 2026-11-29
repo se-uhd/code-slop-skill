@@ -69,6 +69,8 @@ quietly = "the fact, or nothing"
 # without a configuration.
 [writing]
 kinds = ["comment", "commit", "doc", "message", "instruction"]
+# The repository follows the conventions of ai-slop: the sentence case of headings and the plain forms of its phrases.
+conventions = ["W11", "W23"]
 exclude = [
     { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
 ]

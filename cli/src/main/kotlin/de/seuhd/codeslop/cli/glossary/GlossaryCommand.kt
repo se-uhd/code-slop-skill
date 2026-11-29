@@ -31,7 +31,7 @@ class GlossaryCommand(
         exclude: List<String>,
         minUses: Int
     ): CheckResult {
-        val path = glossaryPath ?: config.string("vocabulary.glossary") ?: DEFAULT
+        val path = path(glossaryPath)
         val file = RepositoryPaths.resolve(root, path, "the glossary")
         if (check && !file.isRegularFile()) {
             return CheckResult(
@@ -48,6 +48,15 @@ class GlossaryCommand(
             CheckResult(notes = listOf(HEADER) + glossaryCheck.terms().map { it.toString() })
         }
     }
+
+    /** The tables of the glossary that [Glossary] does not read, each with its line and header. */
+    fun skipped(glossaryPath: String?): List<String> {
+        val path = path(glossaryPath)
+        val file = RepositoryPaths.resolve(root, path, "the glossary")
+        return if (file.isRegularFile()) Glossary(path, file.readText()).skipped.map { it.toString() } else emptyList()
+    }
+
+    private fun path(glossaryPath: String?): String = glossaryPath ?: config.string("vocabulary.glossary") ?: DEFAULT
 
     private fun read(exclude: List<String>): Terms {
         val globs = exclude.map(::Glob)

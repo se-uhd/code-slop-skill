@@ -79,9 +79,10 @@ References:
 
 ### MD5: The changelog follows Keep a Changelog
 
-The changelog starts with its title and has a heading for each version, with the newest version first. A version has the
-sections Added, Changed, Deprecated, Removed, Fixed, and Security in this order, each once and with a bullet. A bullet
-has at most the lines that the entry of the changelog in the limits file names.
+The changelog starts with its title and has a heading for each version, with the newest version first. A version follows
+the pattern of its entry, by default SemVer or CalVer. A version has the sections Added, Changed, Deprecated, Removed,
+Fixed, and Security in this order, each once and with a bullet. A bullet has at most the lines that the entry of the
+changelog in the limits file names.
 
 Why: A fixed structure lets a reader and a release tool find a change.
 
@@ -96,8 +97,9 @@ References:
 ### MD6: A decision record has the structure of its template
 
 A decision record has a file name with its number and one title. It has the sections and the metadata headings of its
-template in their order. Its status is a status of the template, with links to the records that amend or supersede it.
-It names a date, the people involved, and two to five considered options, and each section stays within its limit.
+template in their order. Where the template has them, the record has a status, a date, and the people involved. The
+status is a status of the template, with links to the records that amend or supersede it. The record has the number of
+considered options that its entry allows, and each section stays within its limit.
 
 Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors.
 
@@ -111,13 +113,13 @@ References:
 
 ### MD7: The decision records are numbered without a gap
 
-The numbers of the decision records in a folder run from 001 to the highest without a gap or a duplicate.
+The numbers of the decision records in a folder run from 1 to the highest without a gap or a duplicate.
 
 Why: A pointer names a record by its number, so a duplicate makes the pointer ambiguous.
 
 Fix: Renumber the new record.
 
-Exemption: None.
+Exemption: The entry of a folder of records named by their date has `numbered: false`.
 
 References:
 

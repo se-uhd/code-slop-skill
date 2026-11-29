@@ -2,7 +2,8 @@
 title = "Comments in Lua"
 kind = "comments"
 doc-markers = ["---"]
-directives = ['^--\s?luacheck:']
+# The directives of luacheck, of the language server of Lua, and of StyLua.
+directives = ['^--\s?luacheck:', '^---?\s?@diagnostic\b', '^--\s?stylua:\s?ignore']
 
 [[rule]]
 id = "CM1"

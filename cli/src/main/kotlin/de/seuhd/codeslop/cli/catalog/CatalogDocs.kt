@@ -74,6 +74,10 @@ class CatalogDocs(
                 appendLine(wrap("Detection: ${detection(rule)}. $it"))
                 appendLine()
             }
+            rule.config.string("convention")?.let {
+                appendLine(wrap("Convention: $it. A finding is a candidate until `[writing] conventions` names it."))
+                appendLine()
+            }
             val exemption = rule.config.string("exemption") ?: "code-slop: allow ${rule.id} <reason>"
             val directive = exemption.startsWith("code-slop:")
             appendLine(if (directive) "Exemption: `$exemption`" else wrap("Exemption: $exemption"))
@@ -104,7 +108,8 @@ class CatalogDocs(
         }
 
     private fun detection(rule: CatalogRule): String =
-        (rule.detection?.name?.lowercase() ?: "unknown") + if (rule.baseline) ", baseline" else ""
+        (rule.detection?.name?.lowercase() ?: "unknown") + (if (rule.baseline) ", baseline" else "") +
+            if (rule.config.string("convention") != null) ", convention" else ""
 
     private fun detectorProfiles(rule: CatalogRule): String =
         (

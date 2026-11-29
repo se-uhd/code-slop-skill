@@ -13,13 +13,15 @@ import java.util.TimeZone
  *
  * @property name the path of the limits file, which the messages name
  * @property maxLinesAdvice the advice after the message of a file with too many lines
+ * @property rules the folder of the rule files, whose files without `paths` an entry with `includeUnscopedRules` counts
  */
 class MarkdownLimits(
     val lineLength: Int,
     private val entries: List<MarkdownEntry>,
     private val name: String,
     private val maxLinesAdvice: String,
-    private val compatibility: Compatibility = Compatibility()
+    private val compatibility: Compatibility = Compatibility(),
+    private val rules: String = RuleIndex.FOLDER
 ) {
     /** @param files the lines of each Markdown file by its path relative to the root of the repository */
     fun check(files: Map<String, List<String>>): List<Violation> {
@@ -32,7 +34,7 @@ class MarkdownLimits(
                 (if (entry.lineLength) checkLineLength(path, lines) else emptyList()) +
                     checkEntry(path, lines, entry, files) + checkAdr(path, lines, entry, files, adrs)
             }
-        } + checkTogether(files) + AdrStructure.checkNumbering(adrs)
+        } + checkTogether(files) + AdrStructure.checkNumbering(adrs.filter { entryFor(it)?.adr?.numbered != false })
     }
 
     private fun checkTogether(files: Map<String, List<String>>): List<Violation> =
@@ -93,7 +95,7 @@ class MarkdownLimits(
         val violations = mutableListOf<Violation>()
         val unscoped =
             if (entry.includeUnscopedRules) {
-                files.filterKeys { it.startsWith(RULES) && !MarkdownLines(files.getValue(it)).scoped() }
+                files.filterKeys { it.startsWith(rules) && !MarkdownLines(files.getValue(it)).scoped() }
             } else {
                 emptyMap()
             }
@@ -119,13 +121,13 @@ class MarkdownLimits(
     }
 
     companion object {
-        /** The folder of the rule files, whose files without `paths` load with an entry of `includeUnscopedRules`. */
-        const val RULES = ".claude/rules/"
-
         private val TWO_WORDS = Regex("""\S\s+\S""")
 
+        /** The line length of MD2 when the limits file sets none. */
+        const val DEFAULT_LINE_LENGTH = 120
+
         const val DEFAULT_MAX_LINES_ADVICE =
-            "Move text verbatim to a file that a path-scoped rule or a document in doc/ holds, and never shorten " +
+            "Move text verbatim into a path-scoped rule or into a document that the file links, and never shorten " +
                 "text to meet the limit."
 
         /**
@@ -139,9 +141,10 @@ class MarkdownLimits(
             text: String,
             name: String,
             maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE,
-            compatibility: Compatibility = Compatibility()
+            compatibility: Compatibility = Compatibility(),
+            rules: String = RuleIndex.FOLDER
         ): MarkdownLimits {
-            val root = requireNotNull(load(text, name) as? Map<*, *>) { "$name has neither lineLength nor files." }
+            val root = requireNotNull(load(text, name) as? Map<*, *>) { "$name has no files." }
             val files = requireNotNull(root.typed<List<*>>("files", name)) { "$name has no files." }
             val entries =
                 files.mapIndexed { index, value ->
@@ -169,8 +172,8 @@ class MarkdownLimits(
                         lineLength = entry["lineLength"] != false
                     )
                 }
-            val lineLength = requireNotNull(root.typed<Int>("lineLength", name)) { "$name has no lineLength." }
-            return MarkdownLimits(lineLength, entries, name, maxLinesAdvice, compatibility)
+            val lineLength = root.typed<Int>("lineLength", name) ?: DEFAULT_LINE_LENGTH
+            return MarkdownLimits(lineLength, entries, name, maxLinesAdvice, compatibility, rules)
         }
 
         private fun load(
@@ -215,12 +218,35 @@ class MarkdownLimits(
                         versionText = value["versionText"] == true,
                         maxBulletSentences = value.typed("maxBulletSentences", "$where, changelog"),
                         sentencesAfter = text(value["sentencesAfter"]),
-                        sentencesInFirstLine = value["sentencesInFirstLine"] == true
+                        sentencesInFirstLine = value["sentencesInFirstLine"] == true,
+                        versionPattern =
+                            pattern(
+                                value.typed("versionPattern", "$where, changelog"),
+                                "versionPattern",
+                                "$where, changelog"
+                            )
+                                ?: ChangelogSettings.VERSION_PATTERN
                     )
                 }
 
                 else -> {
                     null
+                }
+            }
+
+        private fun pattern(
+            value: String?,
+            key: String,
+            where: String
+        ): String? =
+            value?.also {
+                try {
+                    Regex(it)
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalArgumentException(
+                        "$where: $key is no valid pattern: ${e.message?.lineSequence()?.first()}",
+                        e
+                    )
                 }
             }
 
@@ -237,10 +263,11 @@ class MarkdownLimits(
         ): AdrSettings =
             AdrSettings(
                 template = value.typed("template", where) ?: throw IllegalArgumentException("$where has no template."),
-                minOptions =
-                    value.typed("minOptions", where) ?: throw IllegalArgumentException("$where has no minOptions."),
+                minOptions = value.typed("minOptions", where) ?: 0,
                 maxOptions = value.typed("maxOptions", where),
-                maxSectionLines = sections(value.typed("maxSectionLines", where), "$where, maxSectionLines")
+                maxSectionLines = sections(value.typed("maxSectionLines", where), "$where, maxSectionLines"),
+                fileName = pattern(value.typed("fileName", where), "fileName", where) ?: AdrSettings.FILE_NAME,
+                numbered = value.typed("numbered", where) ?: true
             )
 
         private fun sections(

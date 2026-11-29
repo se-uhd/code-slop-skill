@@ -1,43 +1,76 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
+import java.util.regex.PatternSyntaxException
 
 /**
  * The settings of the comment rules from the table `[comments]` of `code-slop.toml`.
  *
  * @property languages the languages to check, which a repository names, or null when it names none
  * @property rules the rules that the check applies, all of [RULES] by default
+ * @property adrDirectory the folder of the decision records, or null to take the first of [ADR_DIRECTORIES] that exists
  * @property pointers the kinds of pointer that CM1 accepts: `adr`, `adr-draft`, `doc`, and `external`
+ * @property externalPrefix the text that opens the pointer to an external constraint, before its link
  * @property onePointerLine whether a pointer other than an external one has one line instead of up to [maxPointerLines]
+ * @property maxDocLines the lines of a doc comment, or null for no limit, as CM3 has no default
+ * @property maxPackageLines the lines of a package comment, [maxDocLines] unless the table sets them
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
+ * @property directives the patterns of directives that a repository adds to those of each comment profile
  */
 data class CommentPolicy(
     val languages: List<String>?,
     val exclude: List<String>,
-    val adrDirectory: String,
+    val adrDirectory: String?,
     val pointers: Set<String>,
     val onePointerLine: Boolean,
     val maxPointerLines: Int,
-    val maxDocLines: Int,
-    val maxPackageLines: Int,
+    val maxDocLines: Int?,
+    val maxPackageLines: Int?,
     val directiveExemptsGroup: Boolean,
     val countBlankDocLines: Boolean,
     val draftFlag: Boolean = false,
-    val rules: Set<String> = RULES
+    val rules: Set<String> = RULES,
+    private val directives: List<String> = emptyList(),
+    val externalPrefix: String = EXTERNAL_PREFIX
 ) {
     /** The policy of a run with `--drafts` when [drafts] is set, which accepts drafts when [draftFlag] allows it. */
     fun withDrafts(drafts: Boolean): CommentPolicy =
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
 
+    /**
+     * The problems of the table: a rule that `check-comments` does not know, CM3 in [rules] without a limit, or a
+     * directive that is no pattern. [named] tells whether the table names its rules.
+     */
+    fun problems(named: Boolean = false): List<String> =
+        listOfNotNull(
+            "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() },
+            "[comments] rules names CM3, which needs max-doc-lines or max-package-lines.".takeIf {
+                named && "CM3" in rules && maxDocLines == null && maxPackageLines == null
+            }
+        ) + directives.mapNotNull(::invalid)
+
+    /** The patterns of [directives]. Throws [ConfigException] for a pattern that is no regular expression. */
+    fun directivePatterns(): List<Regex> =
+        directives.map { pattern -> invalid(pattern)?.let { throw ConfigException(it) } ?: Regex(pattern) }
+
+    private fun invalid(pattern: String): String? =
+        try {
+            Regex(pattern)
+            null
+        } catch (e: PatternSyntaxException) {
+            "[comments] directives holds \"$pattern\", which is no regular expression: ${e.description}."
+        }
+
     companion object {
         fun from(config: Config): CommentPolicy {
-            val maxDocLines = config.int("max-doc-lines") ?: DEFAULT_DOC_LINES
+            val maxDocLines = config.int("max-doc-lines")
             return CommentPolicy(
                 languages = config.strings("languages"),
                 exclude = config.strings("exclude").orEmpty(),
-                adrDirectory = (config.string("adr-directory") ?: "doc/adr").trimEnd('/'),
+                adrDirectory = config.string("adr-directory")?.trimEnd('/'),
                 pointers = (config.strings("pointers") ?: listOf("adr", "external")).toSet(),
                 onePointerLine = config.string("pointer-lines") == "one",
                 maxPointerLines = config.int("max-pointer-lines") ?: DEFAULT_POINTER_LINES,
@@ -46,14 +79,20 @@ data class CommentPolicy(
                 directiveExemptsGroup = config.bool("directive-exempts-group") ?: false,
                 countBlankDocLines = config.bool("count-blank-doc-lines") ?: false,
                 draftFlag = config.bool("draft-flag") ?: false,
-                rules = config.strings("rules")?.toSet() ?: RULES
+                rules = config.strings("rules")?.toSet() ?: RULES,
+                directives = config.strings("directives").orEmpty(),
+                externalPrefix = config.string("external-prefix") ?: EXTERNAL_PREFIX
             )
         }
 
         /** The rules of `check-comments`. */
         val RULES = setOf("CM1", "CM2", "CM3", "CM13")
 
-        private const val DEFAULT_DOC_LINES = 5
+        /** The folders of decision records of the common layouts, in the order in which the check looks for them. */
+        val ADR_DIRECTORIES = listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions")
+
+        private const val EXTERNAL_PREFIX = "External: "
+
         private const val DEFAULT_POINTER_LINES = 3
     }
 }

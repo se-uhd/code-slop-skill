@@ -27,7 +27,10 @@ and the reason why the code cannot change it.\
 """
 exemption = """
 A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists \
-the directive prefixes of its language.\
+the directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice is \
+not a comment for CM1 to CM3 either. A license notice is the first comment of a file with a copyright line, or a \
+comment with an `SPDX-License-Identifier` line or the text of a license. Its authors wrote it, and the license \
+requires that it stays.\
 """
 references = [
   "coffee-kitty, doc/adr/013-limits-for-text.md and doc/adr/023-static-analysis-in-the-build.md",
@@ -49,7 +52,7 @@ Three lines hold a link and a reason. More lines turn the pointer back into an e
 catalog asks for an explanation in a decision record instead.\
 """
 fix = "Move the explanation into the decision record or the document, and keep the pointer and its reason."
-exemption = "None."
+exemption = "A license notice, as CM1 describes it."
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]
@@ -58,20 +61,24 @@ title = "A doc comment is short"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:KDocLength"]
 principle = """
-A doc comment states the contract of a declaration in a few lines. In the default limits, a doc comment has at most \
-six lines of description on a type, three on a member, and one line for each tag. The maintainers of a repository \
-set its own limits from the distribution of its doc comments.\
+A doc comment states the contract of a declaration in a few lines, and in one line for each tag. The limits are in \
+the configuration of a repository and come from the distribution of its doc comments. Without limits, the rule checks \
+no length.\
 """
 rationale = """
 A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that \
-belongs in a decision record. The limits of the consumer repositories came from the median and the 90th percentile \
-of their doc comments.\
+belongs in a decision record. The limits of two consumer repositories, 4 and 5 lines, are the 90th percentile of \
+their doc comments. In third-party repositories, that percentile is between 3 and 10 lines. The longer doc comments \
+mostly hold examples, lists, or notes of the contract, so the maintainers of each repository measure its limits.\
 """
 fix = """
 Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that \
 wraps, or shorten its text.\
 """
-exemption = "A repository raises the limit for a kind of declaration in its configuration, with the measurement."
+exemption = """
+A repository raises the limit for a kind of declaration in its configuration, with the measurement. A license notice \
+that documents a package, as CM1 describes it, has no limit.\
+"""
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]

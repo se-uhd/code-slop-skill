@@ -121,7 +121,9 @@ kinds = ["comment", "commit", "doc", "message", "instruction"]
 ```
 
 Then the checks of these kinds fail on the deterministic writing rules, as [docs/checks.md](docs/checks.md) describes.
-[docs/catalog/writing.md](docs/catalog/writing.md) lists the rules.
+[docs/catalog/writing.md](docs/catalog/writing.md) lists the rules. The comment rules CM1 to CM3 are a separate
+convention: Every comment outside a doc comment points to a decision record, a document, or an external constraint.
+Only `[comments] languages` turns them on, so `kinds = ["comment"]` alone applies only the writing rules to comments.
 
 ## Connect a JVM application to its models
 

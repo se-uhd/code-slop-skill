@@ -43,6 +43,7 @@ data class MarkdownEntry(
  * @property maxBulletSentences the most sentences of a bullet, or null for no limit
  * @property sentencesAfter the release after which [maxBulletSentences] applies, or null for every version
  * @property sentencesInFirstLine whether [maxBulletSentences] counts the first line of a bullet only, as textcheck did
+ * @property versionPattern the pattern of the version of a release heading, SemVer and CalVer by default
  */
 data class ChangelogSettings(
     val maxBulletLines: Int,
@@ -55,11 +56,15 @@ data class ChangelogSettings(
     val versionText: Boolean = false,
     val maxBulletSentences: Int? = null,
     val sentencesAfter: String? = null,
-    val sentencesInFirstLine: Boolean = false
+    val sentencesInFirstLine: Boolean = false,
+    val versionPattern: String = VERSION_PATTERN
 ) {
     companion object {
         /** The sections of Keep a Changelog 1.1.0 in their order. */
         val KEEP_A_CHANGELOG = listOf("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+
+        /** A number, parts after `.`, `-`, or `_`, and build metadata, as in `1.0.0-rc.1` and `2026-11_rev1`. */
+        const val VERSION_PATTERN = """\d+(?:[._-][0-9A-Za-z]+)*(?:\+[0-9A-Za-z.-]+)?"""
     }
 }
 
@@ -67,14 +72,23 @@ data class ChangelogSettings(
  * @property template the path of the template, relative to the root of the repository
  * @property maxOptions the most considered options, or null for no limit
  * @property maxSectionLines the most lines with text in a section, by the name of its heading, such as `Context`
+ * @property fileName the pattern of the name of a record, a number of three or more digits and kebab case by default
  */
 data class AdrSettings(
     val template: String,
-    val minOptions: Int,
-    val maxOptions: Int?,
-    val maxSectionLines: Map<String, Int>,
+    val minOptions: Int = 0,
+    val maxOptions: Int? = null,
+    val maxSectionLines: Map<String, Int> = emptyMap(),
     /** The markers of a bullet of Involved and Considered Options. */
     val bullets: List<String> = listOf("- ", "* "),
     /** The message of an invalid status, or null for the default. */
-    val statusMessage: String? = null
-)
+    val statusMessage: String? = null,
+    val fileName: String = FILE_NAME,
+    /** Whether the numbers of the records of a folder run from 1 without a gap (MD7). */
+    val numbered: Boolean = true
+) {
+    companion object {
+        /** A number of three or more digits and words in kebab case, as in `001-name.md` and `0001-name.md`. */
+        const val FILE_NAME = """\d{3,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md"""
+    }
+}
