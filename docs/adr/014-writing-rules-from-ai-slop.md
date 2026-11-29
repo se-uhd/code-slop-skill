@@ -8,7 +8,7 @@ Accepted
 
 ### Date
 
-2026-11-27
+2026-11-29
 
 ### Involved
 
@@ -46,6 +46,9 @@ The third option.
   nothing new fails, which keeps Coffee Kitty as it is (K1).
 * The word lists use the avoided words of `check-markdown` and `check-comments`, and the rows of the glossary that
   avoid a word in every sense join them.
+* A word of a list that also has a literal or a technical sense gives candidates (`candidate-words`), such as
+  `quietly` for the volume of speech. W11 and W23 state conventions of ai-slop, so they give candidates until
+  `[writing] conventions` of a repository names them.
 * `code-slop tropes` fetches the trope catalog with the checks of ai-slop's `fetch_tropes.py`, and the review skills
   stop when it fails, unless `--tropes=<path>` names a local copy. The build never reads the catalog.
 
@@ -53,6 +56,8 @@ The third option.
 
 * An update of ai-slop is a change of the version and the commit, a run of `syncWritingRules`, and a review of the diff
   of the copy. The build needs the files of the pinned commit once, as it needs the other dependencies.
-* A deterministic rule fails only where a measurement on the five consumers found no false positive
-  (`docs/measurements.md`). A rule that could not get there is heuristic, and the review skills judge its candidates.
+* A deterministic rule fails only where the measurements of `docs/measurements.md` found no false positive: on the
+  five consumers, on the third-party text of Homebrew, oh-my-zsh, and 13 Go modules, and on eight public repositories
+  that the tuning never read. A rule or a word that could not get there gives candidates, and the review skills judge
+  them. A change of a rule repeats the measurement on all of this text.
 * The copy, the tropes, and the rules of code-slop all name their source, so a reader can follow a rule back.

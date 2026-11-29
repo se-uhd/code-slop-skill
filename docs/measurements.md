@@ -302,6 +302,86 @@ The first run of that branch found false positives of three rules, which this br
 - W11 matched `Spelling (American vs. British)`. A part in parentheses no longer counts, and W11 gives candidates in
   the texts of a session, which have no Markdown files around them that show the proper nouns.
 
+### Third-party text and public repositories
+
+The review of the overfitting of 2026-11-29 ran the writing rules over text that the tuning above never read, and it
+found false positives of W5, W7, W9, W10, W12, W17, W18, and W22. The branch `fix-overfit-text` removed their causes,
+and `code-slop writing --candidates` then ran read-only with the jar of 6e0ec74f and with the jar of the branch, with
+the same configuration, over four groups of text:
+
+| Group | Text |
+| --- | --- |
+| third-party | the 97 Markdown files of `docs/` of Homebrew/brew f0d978b35c and the commits of `HEAD~100..HEAD`, the Markdown files of oh-my-zsh c014070 and its last 100 commits, and 13 Go modules, such as testify, logrus, go-cmp, and uuid |
+| holdout | the last 200 commits and the files of spring-petclinic-kotlin 9823b3a, okio f0e3f47, mattermost-plugin-github a4650a1, cobra adbc881, zod d40c329, swift-argument-parser d225b6f, rbenv 07e9b1e, and requests 3c7baaa |
+| unseen | the last 100 commits and the files of hallucite 21c76a6, code-quality-mentor 83035cb, ai-slop-skill 2f90fa8, pymarkdown-skill b1aef99, and lecture-cut ecfe9ee9, which the group wrote and the tuning never read |
+| consumers | the five consumers at coffee-kitty b8fb740, campus 7c3ddf9e, mattermost-plugins dd58a65, pi-mail aaed429, and seuhd-infra 406e72a |
+
+lecture-cut left out the tables of `checks/overlay-scan.md` and the reports `courses/**/report.md`, which its programs
+write, and mattermost-plugins and pi-mail left out the paths of the runs above. Claude Code judged every deterministic
+hit outside the consumers, except those of W1 and W3: For W1 it read every arrow and ellipsis and a random sample of 30
+of the quotes and dashes (seed 2026), and for W3 a random sample of 20 of the 91 hits of the holdout. The table holds
+the deterministic findings with the jar of 6e0ec74f and with the jar of the branch, and the candidates that the changes
+added:
+
+| Rule | Third-party | Holdout | Unseen | Consumers |
+| --- | --- | --- | --- | --- |
+| W1 | 172 -> 165 | 677 -> 673 | 158 -> 152 | 1 -> 1 |
+| W2 | 1 -> 0 | 37 -> 35 | 0 -> 0 | 0 -> 0 |
+| W3 | 42 -> 26 | 91 -> 89 | 177 -> 165 | 583 -> 583 |
+| W5 | 4 -> 0 | 35 -> 23 | 321 -> 4 | 0 -> 0 |
+| W6 | 0 -> 0 | 18 -> 18 | 0 -> 0 | 0 -> 0 |
+| W7 | 1 -> 1 | 12 -> 6 (+6 candidates) | 10 -> 5 (+5 candidates) | 1 -> 0 (+1 candidate) |
+| W8 | 0 -> 0 | 11 -> 0 (+11 candidates) | 0 -> 0 | 0 -> 0 |
+| W9 | 2 -> 1 (+1 candidate) | 3 -> 0 (+3 candidates) | 3 -> 0 (+2 candidates) | 2 -> 0 (+2 candidates) |
+| W10 | 17 -> 8 | 11 -> 11 | 21 -> 21 | 13 -> 12 |
+| W11 | 11 -> 0 (+11 candidates) | 43 -> 0 (+45 candidates) | 0 -> 0 | 8 -> 0 (+8 candidates) |
+| W12 | 7 -> 0 (+7 candidates) | 12 -> 0 (+12 candidates) | 6 -> 0 (+5 candidates) | 1 -> 0 (+1 candidate) |
+| W13 | 1 -> 1 | 0 -> 0 | 0 -> 0 | 0 -> 0 |
+| W14 | 1 -> 1 | 0 -> 0 | 2 -> 1 | 1 -> 0 |
+| W17 | 5 -> 3 (+2 candidates) | 1 -> 1 | 4 -> 1 (+3 candidates) | 3 -> 1 (+2 candidates) |
+| W18 | 7 -> 5 | 8 -> 4 (+2 candidates) | 5 -> 4 | 1 -> 0 |
+| W19 | 3 -> 3 | 2 -> 2 | 1 -> 1 | 1 -> 1 |
+| W20 | 1 -> 1 | 4 -> 4 | 0 -> 0 | 0 -> 0 |
+| W22 | 2 -> 1 | 18 -> 8 | 2 -> 1 | 2 -> 1 |
+| W23 | 0 -> 0 | 1 -> 0 (+1 candidate) | 3 -> 0 (+3 candidates) | 0 -> 0 |
+
+After the changes, Claude Code found no false positive among the deterministic findings, and these hits count as
+meant:
+
+- W3 drops in the Go modules from 42 to 26, because a license notice is no comment text now (the section on the comment
+  rules below), and the other hits are sentences of more than 35 words.
+- The typed characters of W1 are a convention of plain text, and the hits are typographic quotes, dashes, arrows, and
+  ellipses in prose, also in text that people wrote years ago, such as the apostrophes of Homebrew and okio.
+- W5 and W6 find the first person and the announcement of a change also in the commits of people, such as `I could
+  never reproduce this myself` of rbenv and `This patch adds` of cobra. Both rules state what a commit message says, so
+  these hits are meant.
+- Two hits name the words of a style guide without a mark: `notably,` (W19) in `rules-general.md:53` and `landscape`
+  (W14) in `rules-rationale.md:117` of ai-slop-skill. A style guide that lists the words that it restricts goes into
+  `[writing] exclude`, as the copy of ai-slop in this repository does.
+
+The changes that removed the false positives:
+
+- W5 needs a verb after the pronoun I, so `Part I`, `func(T, I) bool`, and the Unicode name `LATIN SMALL LETTER I` pass.
+- W10 keeps a heading that ends with a question mark, or whose question word an auxiliary verb follows in any case, also
+  with not, as in `How Has This Been Tested?` and `Why don't you rewrite Homebrew in Rust to make it faster?`.
+- A word of a list that also has a literal or a technical sense gives a candidate (`candidate-words`): `quietly` (W7)
+  for the volume of speech in lecture-cut, `seamless`, `elegant`, and `cutting-edge` (W9), `lives in` (W12), `stands
+  as` (W17) in `stands as a candidate`, `a classic` (W8) in the classic OAuth app of GitHub and the classic API of zod,
+  and the bare `delve` (W18) for the debugger Delve. W12 fails on `actually lives`, and W18 on `delve into`.
+- W18 leaves out the noun `utilization`, and W22 leaves out `escape hatch`, which this repository keeps in its
+  `[vocabulary.avoid]`.
+- A quotation in single or typographic quotes keeps its words, and W1 still finds the typographic quotes. A line or a
+  passage in another language than English keeps its words and its typography, such as the German transcripts of
+  lecture-cut.
+- The first column of a table of short labels names its words, such as the symbols of the prompt of oh-my-zsh and the
+  table of restricted words of ai-slop. The text of `<kbd>` is code, as in `<kbd>→</kbd>` of zsh-autosuggestions.
+- W2 finds an emoji by its Unicode properties, so the ballot X that `brew info` prints passes, and an emoji after an
+  article names the symbol, as in `a ⚠️ entry` of zod. The rules of words keep a sentence with a keyword of BCP 14, such
+  as `Implementations SHOULD utilize UUID version 7` of uuid.
+- W11, the sentence case of headings, and W23, the plain forms of the phrases of ai-slop, state conventions that people
+  who write title case or `need not` do not follow, such as the 43 headings of the holdout. They give candidates until
+  `[writing] conventions` names them, as `config/code-slop.toml` does.
+
 ## Writing rules in the hooks
 
 The deterministic writing rules of the branch `writing-rules` (working tree on 2026-11-27 at 22:30) ran read-only over

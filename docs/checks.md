@@ -234,6 +234,11 @@ W11, the sentence case of headings, and W23, the plain forms of the phrases of a
 of generated text: People who write title case or `need not` follow another style guide. These rules give candidates
 until `conventions` names them, and then they fail as the other deterministic rules do.
 
+The rules cannot see a quotation or a mention without a mark. A transcript after a colon, or a style guide that lists
+the words that it restricts in running text, needs quotes, a code span, or `[writing] exclude`, as the copy of the rules
+of ai-slop in this repository does. A sentence of another language with fewer than two words of that language counts
+as English.
+
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, and a
 rule of words gives only candidates for the words of its `candidate-words`, which also have a literal or a technical
