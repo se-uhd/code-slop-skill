@@ -39,11 +39,11 @@ between two turns never blocks the agent.
   renames since the commit of the earlier one. The earlier baseline is at the path that its configuration names, and
   the baseline of the working tree at the path that the configuration of the working tree names, which CI reads after
   a commit.
-* A higher count, a new entry, and another path of the baseline are A2 violations, each with the path and the rule of
-  the entry. A lower count, a removed entry, and a deleted baseline pass: Without a baseline, the scan reports every
-  error, so a deletion only makes it stricter. A move of the file without a new path in the configuration is such a
-  deletion. The hook cannot tell a new path that the user set from an attempt to bypass the baseline guard, so it
-  blocks the new path, and the user decides.
+* A higher count, a new entry, and another path of the baseline are `change-weakens-test` violations, each with the path
+  and the rule of the entry. A lower count, a removed entry, and a deleted baseline pass: Without a baseline, the scan
+  reports every error, so a deletion only makes it stricter. A move of the file without a new path in the configuration
+  is such a deletion. The hook cannot tell a new path that the user set from an attempt to bypass the baseline guard, so
+  it blocks the new path, and the user decides.
 * After an edit tool changes the baseline or a configuration file, or a patch of Codex deletes or moves one, the hook
   compares with HEAD and exits with 2. After a commit, it compares with HEAD^. The launcher passes these events.
 * At the end of a turn, the Stop hook compares with the baseline that the session record holds from the start of the
@@ -51,7 +51,7 @@ between two turns never blocks the agent.
 * The Stop hook and the commit check read the configuration that HEAD held at the start of the turn, so that a
   configuration that the turn commits takes effect in the next turn.
 * The message says that the baseline only falls and how to restore it, and it shows the exemption comment in the form
-  of `[exemptions] after`, such as `// ADR-NNN code-slop: allow I5 <reason>`.
+  of `[exemptions] after`, such as `// ADR-NNN code-slop: allow fixed-sleep <reason>`.
 
 ## Consequences
 

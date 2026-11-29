@@ -19,7 +19,7 @@ The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of
 first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop vendor` wrote) and `<skill-dir>/../../`
 (the plugin) that contains `rules/comments.toml`.
 
-- `rules/comments.toml` holds the general rules CM1 to CM13, each with its principle, rationale, detection class, fix,
+- `rules/comments.toml` holds the general rules of comments, each with its principle, rationale, detection class, fix,
   and exemption.
 - `profiles/<language>/comments/profile.toml` holds the conventions of a language: the markers of a doc comment and
   the directives of its tools. It also holds a bad and a good example per rule, the rules that do not apply, and the
@@ -75,18 +75,19 @@ catalog, whose files step 2 checks by reading them.
    native tool, run that tool as the repository runs it, such as `gradle detekt` for Kotlin with the rule set
    `code-slop-comments`, and read its report. Every reported violation is a finding unless you show that the check is
    wrong. Report such a violation as a false positive with the reason.
-   The exemption comment `code-slop: allow <ID> <reason>` exempts only the rules that it names and no comment rule.
+   The exemption comment `code-slop: allow <key> <reason>` exempts only the rules that it names and no comment rule.
    Check that its reason holds.
 
 4. **Judgment.** Read each remaining comment with the code around it, and apply the rules with the detection class
    `judgment` and the rules that no tool of the repository checks:
-   - CM11: The comment restates the next statement, lists the steps of a function, or labels the phases of a test with
-     nothing more. Propose the rename or the extraction that makes the comment unnecessary.
-   - CM1 in a repository without pointers: The comment explains a decision. Propose the decision record and the
-     pointer, and quote the text that moves.
-   - CM3: The doc comment repeats the name or the signature, or narrates the implementation. Quote the sentence to
-     delete.
-   - CM8 to CM10 and CM12, also where no tool checks them: filler phrases, inflated words, typographic characters,
+   - `no-narrating-comment`: The comment restates the next statement, lists the steps of a function, or labels the
+     phases of a test with nothing more. Propose the rename or the extraction that makes the comment unnecessary.
+   - `comment-is-a-pointer` in a repository without pointers: The comment explains a decision. Propose the decision
+     record and the pointer, and quote the text that moves.
+   - `short-doc-comment`: The doc comment repeats the name or the signature, or narrates the implementation. Quote the
+     sentence to delete.
+   - `no-filler-in-comments`, `typed-characters-in-comments`, `no-unfinished-work-marker`, and
+     `name-target-not-position`, also where no tool checks them: filler phrases, inflated words, typographic characters,
      markers of unfinished work, and positions such as "see above".
    - A doc comment that contradicts the code that it documents. This is the most important finding of a review: Read the
      code and name the case in which the comment is wrong.

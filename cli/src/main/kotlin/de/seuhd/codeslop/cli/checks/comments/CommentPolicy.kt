@@ -10,10 +10,10 @@ import java.util.regex.PatternSyntaxException
  * @property languages the languages to check, which a repository names, or null when it names none
  * @property rules the rules that the check applies, all of [RULES] by default
  * @property adrDirectory the folder of the decision records, or null to take the first of [ADR_DIRECTORIES] that exists
- * @property pointers the kinds of pointer that CM1 accepts: `adr`, `adr-draft`, `doc`, and `external`
+ * @property pointers the kinds of pointer that `comment-is-a-pointer` takes: `adr`, `adr-draft`, `doc`, and `external`
  * @property externalPrefix the text that opens the pointer to an external constraint, before its link
  * @property onePointerLine whether a pointer other than an external one has one line instead of up to [maxPointerLines]
- * @property maxDocLines the lines of a doc comment, or null for no limit, as CM3 has no default
+ * @property maxDocLines the lines of a doc comment, or null for no limit, as `short-doc-comment` has no default
  * @property maxPackageLines the lines of a package comment, [maxDocLines] unless the table sets them
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
@@ -41,14 +41,14 @@ data class CommentPolicy(
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
 
     /**
-     * The problems of the table: a rule that `check-comments` does not know, CM3 in [rules] without a limit, or a
-     * directive that is no pattern. [named] tells whether the table names its rules.
+     * The problems of the table: a rule that `check-comments` does not know, `short-doc-comment` in [rules] without a
+     * limit, or a directive that is no pattern. [named] tells whether the table names its rules.
      */
     fun problems(named: Boolean = false): List<String> =
         listOfNotNull(
             "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() },
-            "[comments] rules names CM3, which needs max-doc-lines or max-package-lines.".takeIf {
-                named && "CM3" in rules && maxDocLines == null && maxPackageLines == null
+            "[comments] rules names short-doc-comment, which needs max-doc-lines or max-package-lines.".takeIf {
+                named && "short-doc-comment" in rules && maxDocLines == null && maxPackageLines == null
             }
         ) + directives.mapNotNull(::invalid)
 
@@ -86,7 +86,7 @@ data class CommentPolicy(
         }
 
         /** The rules of `check-comments`. */
-        val RULES = setOf("CM1", "CM2", "CM3", "CM13")
+        val RULES = setOf("comment-is-a-pointer", "short-pointer", "short-doc-comment", "no-avoided-words-in-comments")
 
         /** The folders of decision records of the common layouts, in the order in which the check looks for them. */
         val ADR_DIRECTORIES = listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions")

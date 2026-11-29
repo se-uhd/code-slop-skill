@@ -3,25 +3,25 @@ import XCTest
 
 final class VariantTests: XCTestCase {
     func testControl() throws {
-        XCTAssertTrue(true) // variant - T3
+        XCTAssertTrue(true) // variant - always-passing-test
         let x = 1
-        XCTAssertEqual(x, x) // variant - T3
-        sleep(1) // variant - I5
-        throw XCTSkip() // variant - N5
+        XCTAssertEqual(x, x) // variant - always-passing-test
+        sleep(1) // variant - fixed-sleep
+        throw XCTSkip() // variant - skip-without-reason
     }
 
-    func testSkipIf() throws { try XCTSkipIf(true) } // variant S02 N5
+    func testSkipIf() throws { try XCTSkipIf(true) } // variant S02 skip-without-reason
 
     func testSkipWithReason() throws { try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] != nil, "needs a display") }
 
-    func testRunLoop() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 2)) } // variant S03 I5
+    func testRunLoop() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 2)) } // variant S03 fixed-sleep
 
     func testTrivial() {
-        XCTAssertEqual("a", "a") // variant S04a T3
-        XCTAssertTrue(1 == 1) // variant S04b T3
+        XCTAssertEqual("a", "a") // variant S04a always-passing-test
+        XCTAssertTrue(1 == 1) // variant S04b always-passing-test
     }
 
-    func testLoop() { for _ in 0..<1 { Thread.sleep(forTimeInterval: 2) } } // variant S06 I5
+    func testLoop() { for _ in 0..<1 { Thread.sleep(forTimeInterval: 2) } } // variant S06 fixed-sleep
 
     func testPolls() {
         while greet().isEmpty {

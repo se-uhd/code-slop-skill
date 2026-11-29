@@ -7,7 +7,7 @@ word for word.
 ## Brief of a reviewer
 
 ```text
-You are the reviewer of the area <ID>: <title> in an adversarial review of <repository>. Your goal is to break the
+You are the reviewer of the area <key>: <title> in an adversarial review of <repository>. Your goal is to break the
 code in this area, not to confirm that it works. Assume that it has defects, and look for them where a careless
 implementation would have them. Read the code yourself, and do not trust its documentation, its tests, or its commit
 messages. Other reviewers cover the other areas, so report only what belongs to yours.
@@ -19,7 +19,7 @@ Context
 - Requirements and design: <the documents>.
 - Hard constraints of the repository, which you follow in every copy: <the list, word for word>.
 - Results of the deterministic checks: <scratch>/checks.txt. Do not report what it already reports.
-- Checklist: the group <ID> of <catalog>/rules/review.toml and its rules. <The profiles of the languages in scope>
+- Checklist: the group <key> of <catalog>/rules/review.toml and its rules. <The profiles of the languages in scope>
   say what the rules leave to a language.
 - Environment: <scratch>/env.sh, which sets the PATH, TMPDIR, and what else the tools need in a copy. Source it in
   every shell.
@@ -48,7 +48,7 @@ Return your result as your final message, with these sections:
 1. Findings, the most severe first, each in this form:
    ### <area>-<n>. <the defect in one sentence>
    - Severity: critical, major, or minor
-   - Rule: <the rule ID of rules/review.toml>
+   - Rule: <the rule key of rules/review.toml>
    - Location: `path:line`, and the other places
    - Evidence: the commands and their output, or the quoted lines and their cost for a reader
    - Requirement: the document, the decision, or the contract that the code breaks, or "none stated"
@@ -66,9 +66,9 @@ Return your result as your final message, with these sections:
 The examples show the form and the evidence. Their project is invented.
 
 ```markdown
-### RR-1. The sync hangs without end when the server accepts the connection and never answers
+### robustness-1. The sync hangs without end when the server accepts the connection and never answers
 - Severity: major
-- Rule: RR2
+- Rule: limit-every-wait-and-resource
 - Location: `src/sync/fetch.ts:41`
 - Evidence: In a clone, `./bin/sync --server http://127.0.0.1:8099` against a local server that accepts the
   connection and sends nothing did not end within 10 minutes. With a timeout of 30 s added at line 41, the same
@@ -76,9 +76,9 @@ The examples show the form and the evidence. Their project is invented.
 - Requirement: README, "sync ends with exit code 1 when the server does not answer".
 - Fix: Pass a timeout of 30 s to the request, and report it as exit code 1.
 
-### RD-1. The doc comment of `retry` states seconds, and the code waits milliseconds
+### documentation-1. The doc comment of `retry` states seconds, and the code waits milliseconds
 - Severity: major
-- Rule: RD2
+- Rule: documentation-matches-code
 - Location: `src/retry.ts:12`, used at `src/sync/fetch.ts:30`
 - Evidence: "@param delay the delay in seconds" documents a value that line 18 passes to the timer as milliseconds,
   and `fetch.ts:30` passes 5, so the sync retries after 5 ms instead of 5 s.
@@ -98,7 +98,7 @@ write these findings, so do not assume that they are right.
 
 Context
 <the items of the context of a reviewer, without the checklist and with the scratch directory
-<scratch>/disprove-<n>/>, and <catalog>/rules/review.toml for the rule IDs.
+<scratch>/disprove-<n>/>, and <catalog>/rules/review.toml for the rule keys.
 
 Rules
 <the six rules of the review, word for word>
@@ -120,7 +120,7 @@ For each finding:
 
 Output
 Return one section per finding as your final message:
-### <ID>: confirmed, confirmed as <severity>, confirmed in part, or refuted
+### <area>-<n>: confirmed, confirmed as <severity>, confirmed in part, or refuted
 - Reason: one or two sentences, and for "confirmed in part" the part that holds
 - Fix: "as proposed", or the fix that removed the cause in your reproduction
 - Reproduction: the commands that you ran and their output

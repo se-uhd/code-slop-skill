@@ -57,9 +57,9 @@ subject-period = false
 ```
 
 A body of bullets may open with a summary, one sentence that ends with a period, and a blank line separates it from the
-bullets, which the body still needs (CO10). A first paragraph counts as the summary when its first line starts with no
-space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code
-span or a quotation counts as one word, as in the writing rules.
+bullets, which the body still needs (`short-summary-sentence`). A first paragraph counts as the summary when its first
+line starts with no space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the
+sentence, and a code span or a quotation counts as one word, as in the writing rules.
 
 A message file loses its comment lines, the diff below the scissors line, and its trailing whitespace before the check,
 as Git does. A range keeps every line of a stored message. The keys `comment-lines`, `scissors`, and
@@ -70,7 +70,7 @@ differences over 683 messages and 120 commits.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, only MD9 and the writing rules apply |
+| `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, only `no-avoided-words-in-markdown` and the writing rules apply |
 | `max-lines-advice` | move text verbatim | the advice after the message of a file with too many lines |
 | `files` | `git` | `tree` reads every Markdown file of the working tree, also an ignored one, outside `tree-exclude` |
 | `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |
@@ -107,11 +107,12 @@ follow their numbers from left to right, and a version that extends another one 
 `2026-11`. When the parts without digits differ, such as in two code names, the dates of the headings set the order. A
 heading that the check cannot read gives one violation, and the check still reads its sections.
 
-`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, `fileName`, the
-pattern of the name of a record, and `numbered`. By default, the name is a number of three or more digits and words in
-kebab case, such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap (MD7).
-`numbered: false` leaves out MD7 for records named by their date, such as `20260101-name.md` of log4brains. The check
-reads the structure of a record from its template:
+`adr` has `template`, `minOptions` (0 by default), `maxOptions`, `maxSectionLines` by section, `fileName`, the pattern
+of the name of a record, and `numbered`. By default, the name is a number of three or more digits and words in kebab
+case, such as `001-name.md` or `0001-name.md`, and the numbers of a folder run from 1 without a gap
+(`decision-records-numbered-without-gaps`). `numbered: false` leaves out `decision-records-numbered-without-gaps` for
+records named by their date, such as `20260101-name.md` of log4brains. The check reads the structure of a record from
+its template:
 
 - the sections in their order. A heading that ends with `(optional)`, or that follows an HTML comment with the word
   optional, as in MADR, may be missing.
@@ -150,17 +151,17 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
 | `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
-| `pointers` | `adr`, `external` | the forms of CM1: `adr`, `adr-draft`, `doc`, `external` |
+| `pointers` | `adr`, `external` | the forms of `comment-is-a-pointer`: `adr`, `adr-draft`, `doc`, `external` |
 | `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
-| `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
-| `max-doc-lines` | none | the lines of a doc comment (CM3), which applies only with this key or the next one |
-| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (CM3) |
+| `max-pointer-lines` | 3 | the lines of a pointer (`short-pointer`) |
+| `max-doc-lines` | none | the lines of a doc comment (`short-doc-comment`), which applies only with this key or the next one |
+| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (`short-doc-comment`) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
 | `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
-| `rules` | `CM1`, `CM2`, `CM3`, `CM13` | the rules to apply, such as only `CM13` where detekt or a review checks the others |
+| `rules` | `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, `no-avoided-words-in-comments` | the rules to apply, such as only `no-avoided-words-in-comments` where detekt or a review checks the others |
 
 A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names the record of `adr-directory` with that
 number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
@@ -168,18 +169,20 @@ first of the folders in the table that exists. A pointer of the form `doc` names
 with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#cache`. A pointer of the form
 `external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `"External: "`.
 
-CM3 has no default limit, because the doc comments of other repositories differ too much
+`short-doc-comment` has no default limit, because the doc comments of other repositories differ too much
 ([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository sets the limits from the
-distribution of its own doc comments, and a table that names CM3 in `rules` without a limit is a failure of the check.
+distribution of its own doc comments, and a table that names `short-doc-comment` in `rules` without a limit is a failure
+of the check.
 
-The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
-comments. Each table turns on only its own rules. CM1 to CM3 require that a comment outside a doc comment points to a
-decision record, a document, or an external constraint, and that doc comments are short. A repository without this
-convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the writing rules, to the
-comments of every language that code-slop reads. The comment rules apply only to the languages of `languages`. Without
-both tables, `check-comments` checks nothing and says so. A license notice is no comment for the comment rules and no
-prose for the writing rules: the first comment of a file with a copyright line, and a comment with an SPDX line or the
-text of a common license, such as "Permission is hereby granted" of the MIT license.
+The table turns on the comment rules `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, and
+`no-avoided-words-in-comments`, and `[writing] kinds` turns on the writing rules of comments. Each table turns on only
+its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` require that a comment outside a doc
+comment points to a decision record, a document, or an external constraint, and that doc comments are short. A
+repository without this convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the
+writing rules, to the comments of every language that code-slop reads. The comment rules apply only to the languages of
+`languages`. Without both tables, `check-comments` checks nothing and says so. A license notice is no comment for the
+comment rules and no prose for the writing rules: the first comment of a file with a copyright line, and a comment with
+an SPDX line or the text of a common license, such as "Permission is hereby granted" of the MIT license.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment, the keyword of a function, whose body `check-comments` finds by its brackets, and the
@@ -194,12 +197,13 @@ out of `check-comments`, as it stays out of the test scanner. Kotlin has the det
 ## `[vocabulary]`
 
 `[vocabulary.avoid]` maps each word or phrase that the prose of a repository avoids to the text to use instead, such as
-`"escape hatch" = "exemption"` (rules MD9 and CM13). `check-markdown` refuses such a word in a line of a Markdown file
-outside the front matter and the code blocks, `check-comments` in a comment outside a directive, and `catalog --check`
-in a catalog or a profile of this repository. A word or a phrase matches as a whole word in any case, so a plural needs
-an entry of its own, and the words of a phrase match across any space or hyphen on one line, in the writing rules also
-across the lines of a paragraph. Code spans, code blocks, link targets, and URLs are not prose, so a quoted name stays
-in a code span. The message names the text to use instead.
+`"escape hatch" = "exemption"` (rules `no-avoided-words-in-markdown` and `no-avoided-words-in-comments`).
+`check-markdown` refuses such a word in a line of a Markdown file outside the front matter and the code blocks,
+`check-comments` in a comment outside a directive, and `catalog --check` in a catalog or a profile of this repository. A
+word or a phrase matches as a whole word in any case, so a plural needs an entry of its own, and the words of a phrase
+match across any space or hyphen on one line, in the writing rules also across the lines of a paragraph. Code spans,
+code blocks, link targets, and URLs are not prose, so a quoted name stays in a code span. The message names the text to
+use instead.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -212,18 +216,20 @@ and reason, and it has no value for a word that is avoided in every sense. code-
 that ai-slop uses for such vocabulary: `scan_glossary.py` of ai-slop reads a table headed Retired as vocabulary to
 avoid, and its review skills call these words retired vocabulary.
 
-Only an exemption comment exempts a use, in the form of `[exemptions]`: `code-slop: allow CM13 <reason>` in a comment,
-and `<!-- code-slop: allow MD9 <reason> -->` in a Markdown file. In Markdown, the comment covers its own line, or, on a
-line of its own, the lines up to the next blank line, and `allow-file` covers the file. `check-markdown` reports an
-exemption comment that exempts nothing, such as one without a reason.
+Only an exemption comment exempts a use, in the form of `[exemptions]`:
+`code-slop: allow no-avoided-words-in-comments <reason>` in a comment, and
+`<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` in a Markdown file. In Markdown, the comment covers
+its own line, or, on a line of its own, the lines up to the next blank line, and `allow-file` covers the file.
+`check-markdown` reports an exemption comment that exempts nothing, such as one without a reason.
 
 A row of the glossary joins the avoided words only when its scope matches `glossary-scope` and names no spelling of
 capitals, because a row of another scope avoids a word in one sense, which only a review judges. A word that is also a
-term of the glossary never joins. The glossary defines the words of its table of vocabulary to avoid, so MD9 leaves
-these words to it in its own text, such as a note that names an old term. A word of `[vocabulary.avoid]` that the table
-does not list still needs the exemption comment `<!-- code-slop: allow MD9 <reason> -->` on the line above the table.
-W4 of `rules/writing.toml` applies the same words to commit messages, messages, and the texts of a session when
-`[writing] kinds` names these kinds.
+term of the glossary never joins. The glossary defines the words of its table of vocabulary to avoid, so
+`no-avoided-words-in-markdown` leaves these words to it in its own text, such as a note that names an old term. A word
+of `[vocabulary.avoid]` that the table does not list still needs the exemption comment
+`<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` on the line above the table.
+`no-avoided-words-in-messages` of `rules/writing.toml` applies the same words to commit messages, messages, and the
+texts of a session when `[writing] kinds` names these kinds.
 
 ## `[writing]`
 
@@ -240,9 +246,9 @@ instructions among the Markdown files: a `SKILL.md`, the files under the `refere
 | --- | --- | --- |
 | `kinds` | none | the kinds of text to check: `comment`, `doc`, `commit`, `message`, and `instruction` |
 | `exclude` | none | vendored or generated files that keep their wording, as `{ path = "<glob>", reason = "<reason>" }` |
-| `max-sentence-words` | 35 | the words of a sentence of W3; above 35 as `{ words = <n>, reason = "<reason>" }` |
-| `conventions` | none | the rules of a convention that the repository follows, such as `W11`, which then fail |
-| `rules.<ID>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
+| `max-sentence-words` | 35 | the words of a sentence of `sentence-within-word-limit`; above 35 as `{ words = <n>, reason = "<reason>" }` |
+| `conventions` | none | the rules of a convention that the repository follows, such as `sentence-case-headings`, which then fail |
+| `rules.<key>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
@@ -252,18 +258,19 @@ comment stays the only exemption. The copies that `vendor` manages, test data in
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
 their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
 quotation in straight, single, or typographic quotes are no prose of the writer, also when they span lines of a
-paragraph, but W1 still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no quotation, and
-an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a passage is in another
-language when most of its letters are of another script than Latin, or when it holds two or more words of another
-language and more of them than function words of English. Such a word is a function word of German, French, Spanish,
-Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as `ß` or `é`. A
-line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of an
-HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the ID of a writing rule
-exempts the lines that `[exemptions]` describes.
+paragraph, but `no-typographic-characters` still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`,
+opens no quotation, and an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a
+passage is in another language when most of its letters are of another script than Latin, or when it holds two or more
+words of another language and more of them than function words of English. Such a word is a function word of German,
+French, Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as
+`ß` or `é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the
+text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a
+writing rule exempts the lines that `[exemptions]` describes.
 
-W11, the sentence case of headings, and W23, the plain forms of the phrases of ai-slop, state conventions, not marks
-of generated text: People who write title case or `need not` follow another style guide. These rules give candidates
-until `conventions` names them, and then they fail as the other deterministic rules do.
+`sentence-case-headings`, the sentence case of headings, and `no-stock-phrases`, the plain forms of the phrases of
+ai-slop, state conventions, not marks of generated text: People who write title case or `need not` follow another style
+guide. These rules give candidates until `conventions` names them, and then they fail as the other deterministic rules
+do.
 
 The rules cannot see a quotation or a mention without a mark. A transcript after a colon, or a style guide that lists
 the words that it restricts in running text, needs quotes, a code span, or `[writing] exclude`, as the copy of the rules
@@ -279,9 +286,9 @@ sense, such as `quietly` for the volume of speech. `candidate-reason` says why. 
 
 To check one text before it goes out, such as a brief before an agent starts a subagent with it, write the text to a
 file and run `code-slop check-text --kind brief <file>`, or pass it on stdin. The command exits with 2 and lists the
-findings of the rules that refuse a brief, and it prints the other findings as notes. `code-slop writing --as brief
---candidates <file>` also prints the candidates of the heuristic rules, such as W52 for an abbreviation without a
-definition.
+findings of the rules that refuse a brief, and it prints the other findings as notes.
+`code-slop writing --as brief --candidates <file>` also prints the candidates of the heuristic rules, such as
+`define-abbreviations` for an abbreviation without a definition.
 
 ## `[messages]`
 
@@ -321,21 +328,21 @@ exits with 1 when the download fails, a file cannot be read, or the text holds n
 
 ## `[exemptions]`
 
-The exemption comment `code-slop: allow <ID>[,<ID>...] <reason>` exempts the lines that `docs/design.md` describes from
-the rules that the comment names, and `allow-file` exempts the whole file. In `check-comments`, it covers its own line
-after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right below
-it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers its own
-line, or the next statement and the block that the statement opens. It needs known rule IDs and a reason of at
-least two words, and it starts the text of its comment line. The catalog gives the comment rules CM1 to CM3 exemptions
-of their own, so an exemption comment exempts none of them. In `check-comments`, a line that holds only a valid
-exemption comment or a `code-slop: follows` marker does not count as comment text, and the rest of its comment still
-counts.
+The exemption comment `code-slop: allow <key>[,<key>...] <reason>` exempts the lines that `docs/design.md` describes
+from the rules that the comment names, and `allow-file` exempts the whole file. In `check-comments`, it covers its own
+line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
+below it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers
+its own line, or the next statement and the block that the statement opens. It needs known rule keys and a reason of at
+least two words, and it starts the text of its comment line. The catalog gives the comment rules `comment-is-a-pointer`,
+`short-pointer`, and `short-doc-comment` exemptions of their own, so an exemption comment exempts none of them. In
+`check-comments`, a line that holds only a valid exemption comment or a `code-slop: follows` marker does not count as
+comment text, and the rest of its comment still counts.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `after` | none | patterns that come right before `code-slop:`, such as `'ADR-\d{3} '` |
 
 A repository with comment rules that allow only some forms of comment sets `after`, so that the exemption comment stands
-inside such a comment, as in `// ADR-024 code-slop: allow N5 <reason>`. A bare exemption comment is then invalid, and
-the comment rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception for exemption
-comments, because the comment forms of Kotlin already accept one inside a pointer.
+inside such a comment, as in `// ADR-024 code-slop: allow skip-without-reason <reason>`. A bare exemption comment is
+then invalid, and the comment rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception
+for exemption comments, because the comment forms of Kotlin already accept one inside a pointer.

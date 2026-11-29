@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** A2 in diff mode: a change that removes assertions, adds a skip, lowers a threshold, or raises the baseline. */
+/**
+ * `change-weakens-test` in diff mode: a change that removes assertions, adds a skip, lowers a threshold, or raises the
+ * baseline.
+ */
 class WeakeningTest {
     @TempDir
     lateinit var work: Path
@@ -58,7 +61,7 @@ class WeakeningTest {
         val violations = Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf(bats, spec))
 
         assertThat(violations.map { it.path to it.message.substringBefore(' ') })
-            .containsExactly(bats to "[A2]", spec to "[A2]")
+            .containsExactly(bats to "[change-weakens-test]", spec to "[change-weakens-test]")
     }
 
     @Test
@@ -110,25 +113,25 @@ class WeakeningTest {
     @Test
     fun `the Stop hook blocks a raised baseline, also when the shell edited it`() {
         repository.write(test, checked)
-        repository.write("code-slop-baseline.tsv", "# baseline\nI5\t$test\t1\n")
+        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t1\n")
         repository.commit()
-        repository.write("code-slop-baseline.tsv", "# baseline\nI5\t$test\t2\nT3\t$test\t1\n")
+        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t2\nalways-passing-test\t$test\t1\n")
 
         val output = Dispatcher(repository.root).handle(Events.parse("claude", "stop", repository.root))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(output.stdout)
             .contains("\"block\"")
-            .contains("[A2]")
-            .contains("I5")
-            .contains("T3")
+            .contains("[change-weakens-test]")
+            .contains("fixed-sleep")
+            .contains("always-passing-test")
     }
 
     @Test
     fun `an edit of the baseline that raises a count fails right away`() {
-        repository.write("code-slop-baseline.tsv", "# baseline\nI5\t$test\t1\n")
+        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t1\n")
         repository.commit()
-        repository.write("code-slop-baseline.tsv", "# baseline\nI5\t$test\t3\n")
+        repository.write("code-slop-baseline.tsv", "# baseline\nfixed-sleep\t$test\t3\n")
 
         val output =
             Dispatcher(
@@ -136,6 +139,6 @@ class WeakeningTest {
             ).handle(Events.edit("claude", repository.root, "code-slop-baseline.tsv"))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("[A2]")
+        assertThat(output.stderr).contains("[change-weakens-test]")
     }
 }

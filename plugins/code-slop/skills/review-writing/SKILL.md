@@ -20,7 +20,7 @@ The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of
 first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop vendor` wrote) and `<skill-dir>/../../`
 (the plugin) that contains `rules/writing.toml`. Resolve the files below relative to it:
 
-- `rules/writing.toml` holds the writing rules of code-slop, W1 to W52. Each rule names its kinds of text, its
+- `rules/writing.toml` holds the writing rules of code-slop. Each rule names its kinds of text, its
   detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind.
 - `rules/ai-slop/ste.md` holds the rules of ai-slop for comments, messages, and commit messages, and
   `rules/ai-slop/general.md` the rules for Markdown documents and pull requests. Both are copies of ai-slop-skill at a
@@ -81,13 +81,13 @@ of `rules/writing.toml` as the guide.
    for current models, and step 5 weights the trope findings by it.
 
 4. **Deterministic rules and candidates.** Run `java -jar "$JAR" writing --candidates` with the kinds and paths of the
-   scope, and with `--range <range>` for the commits. Each line is `path:line: <detail> (<ID>: <title>)`, or `commit
+   scope, and with `--range <range>` for the commits. Each line is `path:line: <detail> (<key>: <title>)`, or `commit
    <sha>:<line>: ...`, and a line that ends with `[candidate]` comes from a heuristic rule. A finding of a deterministic
    rule is a finding unless you show that the rule is wrong for the passage, which you report as a false positive with
    the reason. Judge each candidate in its passage, and report only the confirmed ones. With `--diff`, keep the
    findings on the lines of the diff. Run the checks that the
    repository runs, such as `check-comments`, `check-markdown`, `check-messages`, and `check-commit --range`, and
-   name their findings with their rule IDs.
+   name their findings with their rule keys.
 
 5. **Judgment.** Read the text of each kind in scope with its context. Read a comment with the code around it, a message
    with the call that prints it, a commit message with its diff, and a document section by section. Read an instruction
@@ -98,7 +98,8 @@ of `rules/writing.toml` as the guide.
    only matches that cause a demonstrated problem in this passage. Apply the same contextual judgment to `consistent`
    and `fading` matches. A status, a word match, or a metric is not proof of poor writing or LLM authorship. A rule
    outranks the catalog wherever they disagree (`G.catalog-precedence`). For each confirmed finding, record:
-   - the rule name with its ID, as in `Semicolons (G.semicolons)` or `The text uses no magic adverb (W7)`, or the
+   - the rule name with its ID or key, as in `Semicolons (G.semicolons)` or
+     `The text uses no magic adverb (no-magic-adverbs)`, or the
      trope name with its catalog status, as in `Negative parallelism (tropes.fyi, consistent)`;
    - the location, as `path:line`, or `commit <sha>` with the line of the message;
    - a short verbatim quote, with enough context to make it unique in the file;

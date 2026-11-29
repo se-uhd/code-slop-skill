@@ -65,30 +65,42 @@ class CatalogCheckEdgesTest {
 
     @Test
     fun `a detector of a known profile and a judgment rule without a detector pass beside the defects`() {
-        write("rules/tests.toml", rule("N1") + rule("J1", "judgment") + rule("J2", "judgment") + rule("N1"))
-        write("profiles/kotlin/junit5/profile.toml", entry("N1") + entry("J2"))
-        write("profiles/kotlin/kotest/profile.toml", "markers = ['io.kotest']\n" + entry("N1"))
+        write(
+            "rules/tests.toml",
+            rule("runner-skips-test-form") + rule("J1", "judgment") + rule("J2", "judgment") +
+                rule("runner-skips-test-form")
+        )
+        write("profiles/kotlin/junit5/profile.toml", entry("runner-skips-test-form") + entry("J2"))
+        write("profiles/kotlin/kotest/profile.toml", "markers = ['io.kotest']\n" + entry("runner-skips-test-form"))
         val detectors =
-            listOf(Fake("N1", "kotlin/junit5"), Fake("J2", "kotlin/junit5"), Fake("N1", "kotlin/kotest"))
+            listOf(
+                Fake("runner-skips-test-form", "kotlin/junit5"),
+                Fake("J2", "kotlin/junit5"),
+                Fake("runner-skips-test-form", "kotlin/kotest")
+            )
 
-        val violations = violations(detectors + Fake("N9", "kotlin/gone"))
+        val violations = violations(detectors + Fake("broad-expected-failure", "kotlin/gone"))
 
-        assertThat(violations.filter { "N1" in it || "J1" in it }).singleElement().asString().contains("N1")
+        assertThat(
+            violations.filter {
+                "runner-skips-test-form" in it || "J1" in it
+            }
+        ).singleElement().asString().contains("runner-skips-test-form")
         assertThat(violations).anyMatch { "J2" in it }.anyMatch { "kotlin/gone" in it }
         assertThat(violations.filter { "kotlin/junit5" in it || "kotlin/kotest" in it }).isEmpty()
     }
 
     @Test
     fun `a detector of every profile passes with the example of the only profile`() {
-        write("rules/tests.toml", rule("N1"))
-        write("profiles/kotlin/junit5/profile.toml", entry("N1"))
+        write("rules/tests.toml", rule("runner-skips-test-form"))
+        write("profiles/kotlin/junit5/profile.toml", entry("runner-skips-test-form"))
 
-        assertThat(violations(listOf(Fake("N1", Detector.ANY)))).isEmpty()
+        assertThat(violations(listOf(Fake("runner-skips-test-form", Detector.ANY)))).isEmpty()
     }
 
     @Test
     fun `a profile of a language without an adapter and a stale document are reported`() {
-        write("rules/tests.toml", rule("N1", "judgment"))
+        write("rules/tests.toml", rule("runner-skips-test-form", "judgment"))
         write("profiles/cobol/unit/profile.toml", "")
         write("profiles/kotlin/junit5/profile.toml", "")
 
@@ -101,7 +113,7 @@ class CatalogCheckEdgesTest {
 
     @Test
     fun `a mutation tool without its guide, a guide without its tool, and the name of a native tool are reported`() {
-        write("rules/tests.toml", rule("N1", "judgment") + "principle = \"Run spotbugs.\"\n")
+        write("rules/tests.toml", rule("runner-skips-test-form", "judgment") + "principle = \"Run spotbugs.\"\n")
         write("profiles/kotlin/junit5/profile.toml", "[[native]]\ntool = \"spotbugs\"\n")
         write("mutation/pit/README.md", "# PIT\n")
         write("mutation/stryker/README.md", "# Stryker\n")
@@ -111,6 +123,9 @@ class CatalogCheckEdgesTest {
         assertThat(violations).anyMatch { it.startsWith("mutation/mull/README.md: ") }
         assertThat(violations).anyMatch { it.startsWith("mutation/stryker/: ") }
         assertThat(violations).noneMatch { it.startsWith("mutation/pit") }
-        assertThat(violations).anyMatch { it.startsWith("rules/tests.toml: N1: ") && "spotbugs" in it }
+        assertThat(violations).anyMatch {
+            it.startsWith("rules/tests.toml: runner-skips-test-form: ") &&
+                "spotbugs" in it
+        }
     }
 }

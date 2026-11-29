@@ -6,13 +6,13 @@ doc-markers = ["/**", "///"]
 directives = ['^/[/*]\s?(?:swiftlint:|swiftformat:|swift-format-ignore\b|periphery:ignore\b|sourcery:|MARK:)']
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "// Wait for the window.\nwait()"
 good = "// External: https://example.org/issue The window opens late.\nwait()"
 
 [[rule]]
-id = "CM10"
+id = "no-unfinished-work-marker"
 tool = "SwiftLint: todo"
 bad = "// TODO: remove the wait"
 good = "wait()"

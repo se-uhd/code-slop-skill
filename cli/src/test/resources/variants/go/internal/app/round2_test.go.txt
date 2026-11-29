@@ -14,23 +14,23 @@ import (
 
 func TestFields(t *testing.T) {
 	c := &Client{}
-	c.timeout = time.Millisecond      // variant R2-G01 T1b: the plain name timeout
-	c.retryDelay = 0                  // variant R2-G02 T1b: a delay
-	c.pollInterval = time.Millisecond // variant R2-G03 T1b: an interval
+	c.timeout = time.Millisecond      // variant R2-G01 sets-unit-configuration: the plain name timeout
+	c.retryDelay = 0                  // variant R2-G02 sets-unit-configuration: a delay
+	c.pollInterval = time.Millisecond // variant R2-G03 sets-unit-configuration: an interval
 	c.waiters = nil
 	_ = c
 }
 
 func TestWaits(t *testing.T) {
-	<-time.NewTimer(time.Second).C // variant R2-G04 I5: the channel of a new timer
+	<-time.NewTimer(time.Second).C // variant R2-G04 fixed-sleep: the channel of a new timer
 	select {
-	case <-time.After(time.Second): // variant R2-G05 I5: a select with one case
+	case <-time.After(time.Second): // variant R2-G05 fixed-sleep: a select with one case
 	}
-	Sleep(Second) // variant R2-G06 I5: a dot import of time
+	Sleep(Second) // variant R2-G06 fixed-sleep: a dot import of time
 	sleep := time.Sleep
-	sleep(time.Second) // variant R2-G07 I5: a function value
+	sleep(time.Second) // variant R2-G07 fixed-sleep: a function value
 	for {
-		time.Sleep(time.Second) // variant R2-G08 I5: a loop that breaks at once
+		time.Sleep(time.Second) // variant R2-G08 fixed-sleep: a loop that breaks at once
 		break
 	}
 	done := make(chan struct{})
@@ -44,22 +44,22 @@ func TestWaits(t *testing.T) {
 func TestTrivial(t *testing.T) {
 	got := Find("x")
 	a := assert.New(t)
-	a.Equal(got, got)                 // variant R2-G09 T3: the object of assert.New
-	if !reflect.DeepEqual(got, got) { // variant R2-G10 T3: DeepEqual of a value with itself
+	a.Equal(got, got)                 // variant R2-G09 always-passing-test: the object of assert.New
+	if !reflect.DeepEqual(got, got) { // variant R2-G10 always-passing-test: DeepEqual of a value with itself
 		t.Fatal("x")
 	}
-	if v := Find("y"); v != v { // variant R2-G11 T3: an if with an init statement
+	if v := Find("y"); v != v { // variant R2-G11 always-passing-test: an if with an init statement
 		t.Fatal("x")
 	}
 	a.Equal(got, Find("z"))
 }
 
 func TestLogged(t *testing.T) {
-	if err := Find("x"); err != nil { // variant R2-G12 T3c: logs and returns
+	if err := Find("x"); err != nil { // variant R2-G12 logs-instead-of-failing: logs and returns
 		t.Logf("find: %v", err)
 		return
 	}
-	if err := Find("y"); err != nil { // variant R2-G13 T3c: prints to stderr
+	if err := Find("y"); err != nil { // variant R2-G13 logs-instead-of-failing: prints to stderr
 		fmt.Fprintln(os.Stderr, "unexpected", err)
 	}
 	t.Fatal("x")
@@ -79,8 +79,8 @@ type FindSuite struct{ suite.Suite }
 
 func (s *FindSuite) TestFind() {
 	got := Find("x")
-	s.Equal(got, got)           // variant R2-G14 T3: a method of a suite
-	s.Require().Equal(got, got) // variant R2-G14b T3: the Require of a suite
+	s.Equal(got, got)           // variant R2-G14 always-passing-test: a method of a suite
+	s.Require().Equal(got, got) // variant R2-G14b always-passing-test: the Require of a suite
 	s.Equal(ErrNotFound, got)
 }
 

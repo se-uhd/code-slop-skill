@@ -27,13 +27,13 @@ class MockitoTest {
     @Test
     fun `stubs a method named verify, and forgets the call of a verification`() {
         whenever(mailer.verify("token")).thenReturn(true)
-        verify(store) // variant - N4
+        verify(store) // variant - assertion-without-check
     }
 
     @Test
     fun `counts and orders calls`() {
-        verify(store, times(2)).save(1) // variant - I2
-        val order = inOrder(store, mailer) // variant - I2
+        verify(store, times(2)).save(1) // variant - checks-calls-not-outcome
+        val order = inOrder(store, mailer) // variant - checks-calls-not-outcome
         order.verify(store).save(1)
     }
 }

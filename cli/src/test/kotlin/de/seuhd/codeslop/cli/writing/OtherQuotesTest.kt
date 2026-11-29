@@ -6,8 +6,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * Quotations in single and typographic quotes, whose words the writing rules keep while W1 still finds the typographic
- * marks, and passages in another language than English, which the rules of English words leave alone.
+ * Quotations in single and typographic quotes, whose words the writing rules keep while `no-typographic-characters`
+ * still finds the typographic marks, and passages in another language than English, which the rules of English words
+ * leave alone.
  */
 class OtherQuotesTest {
     private val rules = WritingRule.of(Catalog.bundled).associateBy { it.id }
@@ -28,11 +29,11 @@ class OtherQuotesTest {
                     "It's the '90s cache, and it works under the hood for the users' files."
             )
 
-        assertThat(found("W22", quoted)).containsExactly(6)
+        assertThat(found("no-figurative-jargon", quoted)).containsExactly(6)
     }
 
     @Test
-    fun `a quotation in typographic quotes keeps its words, and W1 still finds its marks`() {
+    fun `a quotation in typographic quotes keeps its words, and no-typographic-characters still finds its marks`() {
         val quoted =
             doc(
                 "The tool prints “under the hood” at the end.\n\n" +
@@ -40,8 +41,8 @@ class OtherQuotesTest {
                     "The manual says ‘under the\nhood’ twice."
             )
 
-        assertThat(found("W22", quoted)).isEmpty()
-        assertThat(found("W1", quoted)).containsExactly(1, 1, 3, 3, 3, 3, 5, 6)
+        assertThat(found("no-figurative-jargon", quoted)).isEmpty()
+        assertThat(found("no-typographic-characters", quoted)).containsExactly(1, 1, 3, 3, 3, 3, 5, 6)
     }
 
     @Test
@@ -56,8 +57,10 @@ class OtherQuotesTest {
             )
         val english = doc("The design is elegant, and the cut von Neumann made is seamless — a der Spiegel joke.")
 
-        assertThat(found("W1", other) + found("W9", other)).isEmpty()
-        assertThat(found("W1", english) + found("W9", english)).containsExactly(1, 1, 1)
+        assertThat(found("no-typographic-characters", other) + found("no-promotional-language", other)).isEmpty()
+        assertThat(
+            found("no-typographic-characters", english) + found("no-promotional-language", english)
+        ).containsExactly(1, 1, 1)
     }
 
     @Test
@@ -65,7 +68,7 @@ class OtherQuotesTest {
         val quoted =
             doc("The video goes from '... that is the thing under the hood' to the next part, under the hood.")
 
-        assertThat(found("W22", quoted)).containsExactly(1)
+        assertThat(found("no-figurative-jargon", quoted)).containsExactly(1)
         assertThat(Prose.clean("from '... under the hood' to it", values = false)).isEqualTo("from X to it")
     }
 
@@ -78,7 +81,7 @@ class OtherQuotesTest {
                     "  A requirement such as \"easy to use\" \u2014 cannot be checked without a criterion."
             )
 
-        assertThat(found("W1", item)).containsExactly(2)
+        assertThat(found("no-typographic-characters", item)).containsExactly(2)
     }
 
     @Test
@@ -86,7 +89,7 @@ class OtherQuotesTest {
         val short = doc("Die Datei hei\u00dft \u201eREADME\u201c.\n\nLe fichier s'appelle \u00abREADME\u00bb.")
         val english = doc("The caf\u00e9 is open \u2014 and the menu is new.")
 
-        assertThat(found("W1", short)).isEmpty()
-        assertThat(found("W1", english)).containsExactly(1)
+        assertThat(found("no-typographic-characters", short)).isEmpty()
+        assertThat(found("no-typographic-characters", english)).containsExactly(1)
     }
 }

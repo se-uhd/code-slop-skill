@@ -7,11 +7,11 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * The abbreviations of capital letters that a text uses without a definition (rule W52), once each at its first line.
- * The text is all passages of one file or one text. It defines an abbreviation in parentheses after its words, as in
- * `Simplified Technical English (STE)`, or before words whose initials spell it. A name of the glossary and a common
- * abbreviation of the rule need no definition. A word in capitals that the text also writes in lowercase, that has more
- * than five letters, or that the rule lists as a convention, is no abbreviation.
+ * The abbreviations of capital letters that a text uses without a definition (rule `define-abbreviations`), once each
+ * at its first line. The text is all passages of one file or one text. It defines an abbreviation in parentheses after
+ * its words, as in `Simplified Technical English (STE)`, or before words whose initials spell it. A name of the
+ * glossary and a common abbreviation of the rule need no definition. A word in capitals that the text also writes in
+ * lowercase, that has more than five letters, or that the rule lists as a convention, is no abbreviation.
  */
 class AbbreviationsDetector : WritingDetector {
     override val name = "abbreviations"

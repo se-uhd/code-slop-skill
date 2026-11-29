@@ -8,7 +8,7 @@ doc-lead = '^\s*on\s+[A-Za-z_]'
 directives = []
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "-- Activate Mail.\ntell application \"Mail\" to activate"
 good = "-- ADR-006 Mail must be in front for the paste\ntell application \"Mail\" to activate"

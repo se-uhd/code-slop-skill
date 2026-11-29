@@ -101,7 +101,10 @@ class ScanContext(
         return marked || profile.everyFile || profile.id in declaredProfiles
     }
 
-    /** The searches of a text of the profiles that apply to [file], which I1 reads for its checks of absence. */
+    /**
+     * The searches of a text of the profiles that apply to [file], which `repeats-production-text` reads for its checks
+     * of absence.
+     */
     fun searches(file: SourceFile): Profile.Searches =
         profiles
             .filter { it.kind == Profile.TESTS && it.language == file.language.id && applies(it.id, file) }

@@ -13,7 +13,9 @@ class TextGuardTest {
 
     private val session by lazy { Session(dir, "s-1") }
     private val blocking =
-        TextFindings(blocking = listOf(Violation("gh pr create --body", 1, "uses a typed dash (W1)")))
+        TextFindings(
+            blocking = listOf(Violation("gh pr create --body", 1, "uses a typed dash (no-typographic-characters)"))
+        )
     private val texts = listOf(Text("gh pr create --body", "A body — with a dash."))
 
     private fun guard(maxRefusals: Int = 3) = TextGuard(session, maxRefusals, "E1")
@@ -25,7 +27,7 @@ class TextGuardTest {
 
         assertThat(first).isInstanceOf(TextGuard.Decision.Deny::class.java)
         assertThat((first as TextGuard.Decision.Deny).reason)
-            .contains("gh pr create --body:1: uses a typed dash (W1)", "<!-- E1 -->")
+            .contains("gh pr create --body:1: uses a typed dash (no-typographic-characters)", "<!-- E1 -->")
         assertThat(again).isInstanceOf(TextGuard.Decision.Ask::class.java)
     }
 
@@ -35,7 +37,7 @@ class TextGuardTest {
 
         val again = guard().decide(SessionText.POST, texts, blocking, client = "codex", toolUseId = "b")
 
-        assertThat((again as TextGuard.Decision.Allow).note).contains("(W1)")
+        assertThat((again as TextGuard.Decision.Allow).note).contains("(no-typographic-characters)")
     }
 
     @Test
@@ -45,8 +47,8 @@ class TextGuardTest {
         val first = guard().decide(SessionText.BRIEF, brief, blocking, client = "claude", toolUseId = "a")
         val again = guard().decide(SessionText.BRIEF, brief, blocking, client = "claude", toolUseId = "b")
 
-        assertThat((first as TextGuard.Decision.Deny).reason).contains("(W1)", "<!-- E1 -->")
-        assertThat((again as TextGuard.Decision.Allow).note).contains("(W1)")
+        assertThat((first as TextGuard.Decision.Deny).reason).contains("(no-typographic-characters)", "<!-- E1 -->")
+        assertThat((again as TextGuard.Decision.Allow).note).contains("(no-typographic-characters)")
     }
 
     @Test
@@ -80,7 +82,7 @@ class TextGuardTest {
             }
 
         assertThat(decisions.take(2)).allMatch { it is TextGuard.Decision.Ask }
-        assertThat((decisions.last() as TextGuard.Decision.Allow).user).contains("(W1)")
+        assertThat((decisions.last() as TextGuard.Decision.Allow).user).contains("(no-typographic-characters)")
     }
 
     @Test
@@ -95,7 +97,7 @@ class TextGuardTest {
     fun `lets a text without blocking findings through, with the other findings and failures as a note`() {
         val notes =
             TextFindings(
-                notes = listOf(Violation("reply", 2, "uses gate (W22)")),
+                notes = listOf(Violation("reply", 2, "uses gate (no-figurative-jargon)")),
                 failures = listOf("the rules failed")
             )
 
@@ -103,7 +105,9 @@ class TextGuardTest {
         val noted = guard().decide(SessionText.POST, texts, notes, client = "claude", toolUseId = null)
 
         assertThat(clean).isEqualTo(TextGuard.Decision.Allow(null))
-        assertThat((noted as TextGuard.Decision.Allow).note).contains("reply:2: uses gate (W22)", "the rules failed")
+        assertThat(
+            (noted as TextGuard.Decision.Allow).note
+        ).contains("reply:2: uses gate (no-figurative-jargon)", "the rules failed")
     }
 
     @Test
@@ -137,7 +141,9 @@ class TextGuardTest {
 
         val again = guard().decide(SessionText.REPORT, texts, blocking, client = "claude", toolUseId = "b")
 
-        assertThat((again as TextGuard.Decision.Allow).user).startsWith("code-slop:").contains("(W1)")
+        assertThat(
+            (again as TextGuard.Decision.Allow).user
+        ).startsWith("code-slop:").contains("(no-typographic-characters)")
         assertThat(HookOutput.beforeTool(again).stdout).contains("\"systemMessage\"")
     }
 

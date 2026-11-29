@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** A2 reads a threshold of a build file by the path of its keys, in XML, JSON, JavaScript, and YAML. */
+/**
+ * `change-weakens-test` reads a threshold of a build file by the path of its keys, in XML, JSON, JavaScript, and YAML.
+ */
 class ThresholdFormatsTest {
     @TempDir
     lateinit var work: Path
@@ -45,11 +47,12 @@ class ThresholdFormatsTest {
         val messages = violations.map { it.message }
 
         assertThat(messages).containsExactlyInAnyOrder(
-            "[A2] The change lowers rules.rule.limit.minimum from 0.9 to 0.8.",
-            "[A2] The change lowers module.exports.coverageThreshold.global.branches from 80.0 to 70.0.",
-            "[A2] The change lowers coverage.status.project.default.target from 80.0 to 70.0.",
-            "[A2] The change lowers lines from 90.0 to 85.0.",
-            "[A2] The change lowers thresholds.break from 50.0 to 40.0."
+            "[change-weakens-test] The change lowers rules.rule.limit.minimum from 0.9 to 0.8.",
+            "[change-weakens-test] The change lowers module.exports.coverageThreshold.global.branches from 80.0 to " +
+                "70.0.",
+            "[change-weakens-test] The change lowers coverage.status.project.default.target from 80.0 to 70.0.",
+            "[change-weakens-test] The change lowers lines from 90.0 to 85.0.",
+            "[change-weakens-test] The change lowers thresholds.break from 50.0 to 40.0."
         )
     }
 }

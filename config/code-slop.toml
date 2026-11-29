@@ -1,10 +1,10 @@
 # The configuration of code-slop for its own repository (docs/checks.md). The other checks keep their defaults.
 
-# check-comments applies only CM13 to the comments of these languages, because detekt checks the comment rules of the
-# Kotlin code (ADR 006) and the scripts keep the header comments that describe them.
+# check-comments applies only `no-avoided-words-in-comments` to the comments of these languages, because detekt checks
+# the comment rules of the Kotlin code (ADR 006) and the scripts keep the header comments that describe them.
 [comments]
 languages = ["kotlin", "shell", "python", "typescript"]
-rules = ["CM13"]
+rules = ["no-avoided-words-in-comments"]
 
 # The format of the commit messages of AGENTS.md: a required body of 1 to 5 bullets after an optional summary of one
 # sentence, a scope of lowercase letters, digits, and hyphens, lines of at most 72 characters, and a subject without a
@@ -21,7 +21,7 @@ subject-period = false
 # them to the Markdown files, check-comments to the comments of the languages above, and catalog --check to the
 # catalogs and the profiles. A word matches as a whole word, so each plural has an entry of its own.
 [vocabulary.avoid]
-"escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <ID> <reason>`"
+"escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <key> <reason>`"
 hatch = "exemption"
 hatches = "exemptions"
 gate = "the name of the check and its threshold, such as the coverage check with a minimum of 90% of the lines"
@@ -70,7 +70,7 @@ quietly = "the fact, or nothing"
 [writing]
 kinds = ["comment", "commit", "doc", "message", "instruction"]
 # The repository follows the conventions of ai-slop: the sentence case of headings and the plain forms of its phrases.
-conventions = ["W11", "W23"]
+conventions = ["sentence-case-headings", "no-stock-phrases"]
 exclude = [
     { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
 ]

@@ -11,11 +11,11 @@ metadata:
 
 A statechart shows one flow of an app as states and steps, labeled in the words of the person who judges the behavior:
 the stakeholder of a requirement, a student, or a reviewer. TLC checks the rules of the flow in every state of a TLA+
-model, and the chart marks the states in which a rule breaks. The rules M1 to M10 of
+model, and the chart marks the states in which a rule breaks. The rules of
 [`rules/models.toml`](https://github.com/se-uhd/code-slop-skill/blob/main/plugins/code-slop/rules/models.toml) of
-code-slop state the principles, and a copy that `code-slop vendor` wrote has them in
-`<skill-dir>/../../code-slop/catalog/rules/models.toml`.
-This skill applies them with TLA+, TLC, and PlantUML.
+code-slop, except `structure-model-matches-classes` and `value-rules-match-model`, state the principles, and a copy that
+`code-slop vendor` wrote has them in `<skill-dir>/../../code-slop/catalog/rules/models.toml`. This skill applies them
+with TLA+, TLC, and PlantUML.
 
 ## Settings and files
 
@@ -49,8 +49,9 @@ Run the commands that the file `readme` names. A JVM build with the library `cod
 
 The mode `write` checks each model and writes the chart of each model with a view. The mode `check` fails when a rule
 breaks, or when a view has a sentence for a rule that the configuration does not check. It also fails when a chart
-differs from its model, or when a chart has no model with a view (M2, M4). Commit the `.puml` and the `.svg` together
-with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so the build needs no Graphviz.
+differs from its model, or when a chart has no model with a view (`rules-as-invariants`, `diagrams-derived-from-model`).
+Commit the `.puml` and the `.svg` together with the model. PlantUML lays out the chart with Smetana, its port of
+Graphviz dot, so the build needs no Graphviz.
 
 Without the library, run TLC by hand, which writes the state graph:
 
@@ -59,29 +60,30 @@ java -cp tla2tools.jar tlc2.TLC -config <Model>.cfg -dump dot,actionlabels <repo
 ```
 
 Then write the PlantUML chart from the state graph in the words of the view, and render it with PlantUML. Tell the
-user that no check compares the chart with the model (M4).
+user that no check compares the chart with the model (`diagrams-derived-from-model`).
 
 ## Write the model
 
-- One model covers one flow (M1). The comment at the top of the module names the requirements and the classes that it
-  follows.
+- One model covers one flow (`model-order-dependent-flows`). The comment at the top of the module names the requirements
+  and the classes that it follows.
 - For a model of existing code, give each check of the code a named operator and name the function in a comment, such as
-  `CanCancel` for the function `cancel` of an order service (M3).
-- Each rule that the stakeholder accepts is an INVARIANT in the `.cfg`. A rule about information that the model does
-  not hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold (M2).
+  `CanCancel` for the function `cancel` of an order service (`small-model-named-steps`).
+- Each rule that the stakeholder accepts is an INVARIANT in the `.cfg`. A rule about information that the model does not
+  hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold
+  (`rules-as-invariants`).
 - `Next` is a disjunction of named actions, such as `Place \/ Pay \/ Cancel`, because the view labels each step by
-  its action and the replay test maps each action to a function (M3).
+  its action and the replay test maps each action to a function (`small-model-named-steps`).
 - Small constants, such as `MaxItems = 2`, and an order of events instead of a clock keep the number of states small.
   For example, a model of a time window can store the age of each payment as "recent" or "old" and close the windows
-  in the order of the payments (M3).
+  in the order of the payments (`small-model-named-steps`).
 - The command reports a state without a next step as the broken rule `NoDeadlock`. When such a state is a correct end,
   add an action that only this state enables and that changes no variable. The command does not support a CONSTRAINT,
   with which TLC leaves out the steps from the states at the bound, or a PROPERTY.
 
 ## Write the view
 
-The view gives the chart the words of its reader (M5). On the JVM, it implements `ChartView` of the library
-`code-slop-models`.
+The view gives the chart the words of its reader (`statechart-in-reader-words`). On the JVM, it implements `ChartView`
+of the library `code-slop-models`.
 
 - `state()` maps a model state to its label, after the labels of its parent states, such as
   `listOf("The order is paid", "A customer can cancel the order")`. A label states the property that defines the
@@ -116,7 +118,8 @@ The view gives the chart the words of its reader (M5). On the JVM, it implements
 
 ## Link the model to the code
 
-A model of existing code gets a replay test (M7), which the file `readme` names for each model:
+A model of existing code gets a replay test (`replay-model-steps-on-code`), which the file `readme` names for each
+model:
 
 - The test runs TLC with a larger bound than the chart, in a configuration of its own, such as `<Model>Replay.cfg`. For
   each step, it builds the state before the step in the code in several ways. Examples are other orders of the earlier
@@ -125,18 +128,19 @@ A model of existing code gets a replay test (M7), which the file `readme` names 
 - Random walks start at the initial state and let the code build its own state. In a flow with a clock, they move the
   clock between the steps.
 - A mapping names the function of each action and the functions that change nothing. Two tests fail when an action of
-  the model or a function of the port has no counterpart (M8).
+  the model or a function of the port has no counterpart (`map-actions-to-functions`).
 - An input class of the model becomes a concrete value at its limit, such as a note of the largest length for the class
-  "longest" and one character more for the class "too long" (M9).
-- A bound of the model that stands for a limit of the code is replayed at that limit. A bound for the largest count
-  that the code stores means that the test builds each state a second time with each count raised to that limit (M9).
+  "longest" and one character more for the class "too long" (`replay-model-bounds-at-limits`).
+- A bound of the model that stands for a limit of the code is replayed at that limit. A bound for the largest count that
+  the code stores means that the test builds each state a second time with each count raised to that limit
+  (`replay-model-bounds-at-limits`).
 
 A model of concurrent requests has no chart. It extends the model of one request and computes the result of each
 request with its operators, which the replay test of the model of one request checks against the code. Its rule
 `Serializable` requires that the requests end in a state that some order of the same requests reaches one after
 another. When the code uses transactions, locks, or versions, its test checks the model with and without each of these
 mechanisms. The test also checks each assumption of the model in the code, such as the transaction of each function and
-the function that reads a row with a lock (M10).
+the function that reads a row with a lock (`test-model-assumptions`).
 
 [`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of
 code-slop shows how a JVM app connects its functions to the actions and how the tests find them.
@@ -144,5 +148,5 @@ code-slop shows how a JVM app connects its functions to the actions and how the 
 ## Hand off
 
 Give the stakeholder the SVG, and for each broken rule its sentence and its shortest path from the report. Name what the
-model leaves out (M6). When the replay test fails, compare the step with the requirement before you change the model or
-the code.
+model leaves out (`report-model-to-stakeholder`). When the replay test fails, compare the step with the requirement
+before you change the model or the code.

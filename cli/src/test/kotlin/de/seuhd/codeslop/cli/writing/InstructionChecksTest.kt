@@ -51,9 +51,9 @@ class InstructionChecksTest {
         val docs = CheckRequest(repository.root, config(toml.replace("instruction", "doc")), request.target)
 
         assertThat(rules(MarkdownCheck().check(request).violations)).containsExactlyInAnyOrder(
-            ".claude/rules/tests.md:1 W24",
-            "AGENTS.md:3 W24",
-            "plugins/a/skills/review/SKILL.md:3 W3"
+            ".claude/rules/tests.md:1 no-personification",
+            "AGENTS.md:3 no-personification",
+            "plugins/a/skills/review/SKILL.md:3 sentence-within-word-limit"
         )
         assertThat(rules(MarkdownCheck().check(docs).violations)).isEmpty()
     }
@@ -63,7 +63,7 @@ class InstructionChecksTest {
         val repository = repository()
         repository.write(
             "AGENTS.md",
-            "# Agents\n\n<!-- code-slop: allow W24 the line quotes a wrong sentence -->\n" +
+            "# Agents\n\n<!-- code-slop: allow no-personification the line quotes a wrong sentence -->\n" +
                 "Report a constraint that the repository can fix.\n"
         )
         val toml =
@@ -71,7 +71,9 @@ class InstructionChecksTest {
                 "exclude = [{ path = 'plugins/**', reason = 'a copy of the skills' }]\n"
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
 
-        assertThat(rules(MarkdownCheck().check(request).violations)).containsExactly(".claude/rules/tests.md:1 W24")
+        assertThat(
+            rules(MarkdownCheck().check(request).violations)
+        ).containsExactly(".claude/rules/tests.md:1 no-personification")
     }
 
     @Test
@@ -95,7 +97,7 @@ class InstructionChecksTest {
                 instructions = CatalogInstructions(config, repository.root)
             ).check(emptyMap()).violations.filter { it.line != null }
 
-        assertThat(rules(check(on))).containsExactly("plugins/code-slop/rules/review.toml:6 W24")
+        assertThat(rules(check(on))).containsExactly("plugins/code-slop/rules/review.toml:6 no-personification")
         assertThat(check(Config.EMPTY)).isEmpty()
         val excluded = "exclude = [{ path = '**/review.toml', reason = 'a copy' }]\n"
         assertThat(check(config("[writing]\nkinds = ['instruction']\n$excluded"))).isEmpty()
@@ -109,7 +111,8 @@ class InstructionChecksTest {
         val repository = repository()
         repository.write(
             "rules/tests.toml",
-            "[[rule]]\nid = \"T1\"\nfix = \"Keep the option that the record chose.\"\nexamples = []\n"
+            "[[rule]]\nid = \"asserts-only-own-setup\"\nfix = \"Keep the option that the record chose.\"\n" +
+                "examples = []\n"
         )
         val out = ByteArrayOutputStream()
         val err = PrintStream(ByteArrayOutputStream())
@@ -117,15 +120,21 @@ class InstructionChecksTest {
 
         assertThat(Cli(terminal).run(listOf("writing", "--kinds", "instruction"))).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(lines(out)).containsExactlyInAnyOrder(
-            ".claude/rules/tests.md:1 W24",
-            "AGENTS.md:3 W24",
-            "plugins/a/skills/review/SKILL.md:3 W3",
-            "rules/tests.toml:3 W24"
+            ".claude/rules/tests.md:1 no-personification",
+            "AGENTS.md:3 no-personification",
+            "plugins/a/skills/review/SKILL.md:3 sentence-within-word-limit",
+            "rules/tests.toml:3 no-personification"
         )
         out.reset()
         assertThat(Cli(terminal).run(listOf("writing", "--as", "instruction", "rules/tests.toml", "README.md")))
             .isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(lines(out)).containsExactly("rules/tests.toml:3 W24", "README.md:3 W3", "README.md:3 W24")
+        assertThat(
+            lines(out)
+        ).containsExactly(
+            "rules/tests.toml:3 no-personification",
+            "README.md:3 sentence-within-word-limit",
+            "README.md:3 no-personification"
+        )
         out.reset()
         assertThat(Cli(terminal).run(listOf("writing", "--kinds", "doc", "AGENTS.md"))).isEqualTo(0)
         assertThat(lines(out)).isEmpty()
@@ -141,7 +150,9 @@ class InstructionChecksTest {
                 listOf(Text("brief", "Keep the option that the record chose.\n\nName the RW area.\n\n$LONG\n"))
             )
 
-        assertThat(rules(findings.blocking)).containsExactly("brief:1 W24", "brief:5 W3")
+        assertThat(
+            rules(findings.blocking)
+        ).containsExactly("brief:1 no-personification", "brief:5 sentence-within-word-limit")
         assertThat(findings.notes).isEmpty()
         val post = listOf(Text("post", "Keep the option that the record chose.\n"))
         val posted = WritingTexts().check(dir, Config.EMPTY, SessionText.POST, post)
@@ -154,7 +165,7 @@ class InstructionChecksTest {
         }
 
     private companion object {
-        val RULE = Regex("""\((W\d+):""")
+        val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+):""")
         val LONG = (1..4).joinToString("\n") { (1..10).joinToString(" ") { "word" } } + "."
     }
 }

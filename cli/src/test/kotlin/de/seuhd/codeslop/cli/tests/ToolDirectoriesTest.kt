@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** I1 compares the tests with the production code, not with the tools in a directory whose name starts with a dot. */
+/**
+ * `repeats-production-text` compares the tests with the production code, not with the tools in a directory whose name
+ * starts with a dot.
+ */
 class ToolDirectoriesTest {
     @TempDir
     lateinit var root: Path
@@ -29,7 +32,9 @@ class ToolDirectoriesTest {
             })
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("I1", "src/labels.test.ts", text, production)).containsExactly(5)
+        assertThat(
+            RepositoryScan(root).errors("repeats-production-text", "src/labels.test.ts", text, production)
+        ).containsExactly(5)
         assertThat(TestFiles(Config.EMPTY).isProduction(".github/scripts/release.ts"))
             .isFalse()
     }

@@ -5,43 +5,44 @@
 # detection: "deterministic" (the scanner decides), "heuristic" (the scanner reports candidates for a review, or counts
 # them against the baseline when baseline is true), or "judgment" (only a review finds the cases). detection-reason says
 # why a rule has a weaker class than the first draft of the catalog gave it.
-# Every rule accepts the exemption comment "code-slop: allow <ID> <reason>", and the field exemption names a stricter
+# Every rule accepts the exemption comment "code-slop: allow <key> <reason>", and the field exemption names a stricter
 # form.
 
 [[group]]
-id = "T"
+id = "tests-that-cannot-fail"
 title = "Tests that cannot fail"
 
 [[group]]
-id = "N"
+id = "never-run-or-pass-vacuously"
 title = "Tests that never run or pass vacuously"
 
 [[group]]
-id = "I"
+id = "coupled-to-implementation-details"
 title = "Tests coupled to implementation details"
 
 [[group]]
-id = "F"
+id = "flaky-tests"
 title = "Flaky tests"
 
 [[group]]
-id = "D"
+id = "test-design"
 title = "Design of tests"
 
 [[group]]
-id = "A"
+id = "changes-that-weaken-tests"
 title = "Changes that weaken tests"
 
 [[group]]
-id = "G"
-title = "Gaps"
+id = "missing-tests"
+title = "Missing tests"
 
 [[group]]
-id = "P"
+id = "patterns-behind-custom-annotations"
 title = "Patterns behind custom annotations"
 
 [[rule]]
-id = "T1"
+id = "asserts-only-own-setup"
+group = "tests-that-cannot-fail"
 title = "The assertion checks only what the test set up"
 detection = "judgment"
 principle = '''An assertion checks a value that the test itself stubbed or constructed, and the code under test is not on the path from that value to the assertion.'''
@@ -50,16 +51,18 @@ fix = '''Trace the asserted value back to its source. Assert a value that only t
 references = []
 
 [[rule]]
-id = "T1b"
+id = "sets-unit-configuration"
+group = "tests-that-cannot-fail"
 title = "The test sets a configuration value of the unit under test"
 detection = "deterministic"
 principle = '''The test assigns a timeout, a wait, or another setting of the unit under test, so the test never runs the unit with the value that production uses.'''
-rationale = '''Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test. These tests still passed without the setting in the production code. The third sets a package variable that exists only for the tests (I3). None of the three was a false positive.'''
+rationale = '''Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test. These tests still passed without the setting in the production code. The third sets a package variable that exists only for the tests (`reaches-into-internals`). None of the three was a false positive.'''
 fix = '''Test the default of the production code, or inject a clock or a configuration through the public interface and assert the behavior that depends on it.'''
 references = []
 
 [[rule]]
-id = "T2"
+id = "expected-from-code-under-test"
+group = "tests-that-cannot-fail"
 title = "The expected value comes from the code under test"
 detection = "judgment"
 principle = '''The test computes its expected value with the code under test, or with a copy of its logic.'''
@@ -68,7 +71,8 @@ fix = '''Write the expected value as a literal that a person derived from the re
 references = ["swe-google-unit-testing"]
 
 [[rule]]
-id = "T2b"
+id = "boundary-from-production-constant"
+group = "tests-that-cannot-fail"
 title = "The test takes a boundary value from the constant of the production check"
 detection = "deterministic"
 principle = '''The test builds its boundary values from the same constant that the production check uses, such as the maximum length plus one.'''
@@ -77,7 +81,8 @@ fix = '''Write the boundary as a literal in the test. Accept the reference only 
 references = []
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
+group = "tests-that-cannot-fail"
 title = "The test cannot fail"
 detection = "deterministic"
 principle = '''The test has no assertion, or only an assertion that the types already guarantee. Another such test asserts a literal or a value against itself, or it asserts in a loop over a collection that can be empty.'''
@@ -86,7 +91,8 @@ fix = '''Assert the result of the code under test against an independent value. 
 references = ["testsmells"]
 
 [[rule]]
-id = "T3b"
+id = "ignores-input-request-status"
+group = "tests-that-cannot-fail"
 title = "The test ignores the status of the request that loads its input"
 detection = "judgment"
 principle = '''A test loads its input with a request and does not check its status. An error yields an empty document, and every assertion over it holds.'''
@@ -95,7 +101,8 @@ fix = '''Assert the status of every request whose response the test reads, in th
 references = []
 
 [[rule]]
-id = "T3c"
+id = "logs-instead-of-failing"
+group = "tests-that-cannot-fail"
 title = "The test logs instead of failing"
 detection = "deterministic"
 principle = '''A test, or a branch of a test, only writes a log line where it should fail.'''
@@ -104,7 +111,8 @@ fix = '''Turn the log line into a failure, or delete the test when it is a probe
 references = []
 
 [[rule]]
-id = "T3d"
+id = "assertion-guarded-by-result"
+group = "tests-that-cannot-fail"
 title = "An assertion guarded by a condition on the result"
 detection = "heuristic"
 detection-reason = '''Whether the condition reads a value of the code under test depends on the flow of the data, so a scanner can only report candidates. No detector reports them yet.'''
@@ -114,7 +122,8 @@ fix = '''Assert the condition itself first, then assert the value.'''
 references = []
 
 [[rule]]
-id = "T4"
+id = "change-detector"
+group = "tests-that-cannot-fail"
 title = "A change detector"
 detection = "judgment"
 principle = '''The test asserts that a constant equals the same literal, without any behavior that uses the constant.'''
@@ -123,7 +132,8 @@ fix = '''Test the behavior that depends on the constant, or delete the test.'''
 references = []
 
 [[rule]]
-id = "T5"
+id = "verifies-own-interaction"
+group = "tests-that-cannot-fail"
 title = "The test verifies an interaction that the test itself performed"
 detection = "judgment"
 principle = '''The test checks that a double was called, where the test made the call or only the double was called.'''
@@ -132,7 +142,8 @@ fix = '''Verify an interaction that only the code under test performs, or assert
 references = ["fowler-mocks"]
 
 [[rule]]
-id = "T6"
+id = "mocks-behavior-under-test"
+group = "tests-that-cannot-fail"
 title = "The test replaces the behavior that it claims to test"
 detection = "judgment"
 principle = '''The test mocks or spies on the unit under test and stubs the behavior that its name claims to test.'''
@@ -141,7 +152,8 @@ fix = '''Test the real unit, and replace only its collaborators.'''
 references = []
 
 [[rule]]
-id = "T6b"
+id = "harness-copies-production-sequence"
+group = "tests-that-cannot-fail"
 title = "The harness drives a copy of the production sequence"
 detection = "judgment"
 principle = '''The harness copies a loop or a sequence of the production code and drives the copy.'''
@@ -150,7 +162,8 @@ fix = '''Drive the production code through its public interface. Mutation testin
 references = []
 
 [[rule]]
-id = "T6c"
+id = "tests-copied-production-function"
+group = "tests-that-cannot-fail"
 title = "The tests exercise a copy of a production function"
 detection = "deterministic"
 principle = '''The tests run a copy of a production function written in the language of the tests, because the production function is hard to run in a test.'''
@@ -159,7 +172,8 @@ fix = '''Name the production function in a comment "code-slop: follows <path>#<f
 references = []
 
 [[rule]]
-id = "T7"
+id = "rewrites-own-expected-output"
+group = "tests-that-cannot-fail"
 title = "The test rewrites its own expected output"
 detection = "heuristic"
 principle = '''The test writes its golden file or snapshot when the output differs, instead of failing.'''
@@ -168,7 +182,8 @@ fix = '''Write the expected output only through an explicit command that a perso
 references = []
 
 [[rule]]
-id = "T8"
+id = "race-bypasses-guard"
+group = "tests-that-cannot-fail"
 title = "A race keeps the guard under test from running"
 detection = "judgment"
 principle = '''The test changes the state before the code reaches the guard that the test claims to check.'''
@@ -177,7 +192,8 @@ fix = '''Wait for an observable event, such as the first request, before the tes
 references = []
 
 [[rule]]
-id = "T9"
+id = "double-discards-needed-data"
+group = "tests-that-cannot-fail"
 title = "A test double discards the data that a rule needs"
 detection = "heuristic"
 principle = '''A double drops the arguments that a rule is about, such as the fields of a log call.'''
@@ -186,7 +202,8 @@ fix = '''Use a double that records every argument, and assert on the recorded da
 references = []
 
 [[rule]]
-id = "T10"
+id = "fixture-misses-failing-case"
+group = "tests-that-cannot-fail"
 title = "A fixture cannot produce the failing case"
 detection = "judgment"
 principle = '''A fixture or a scripted client cannot produce the case that the check guards against, such as a client that never sends a request twice.'''
@@ -195,7 +212,8 @@ fix = '''Extend the fixture so that it produces the failing case, and assert tha
 references = []
 
 [[rule]]
-id = "T11"
+id = "ignored-check-status"
+group = "tests-that-cannot-fail"
 title = "A check whose status the runner ignores"
 detection = "deterministic"
 principle = '''A check is part of a command list whose status the runner ignores. Examples are a check before a logical and, and a check that fails the test only as the last command, because the shell ignores its status elsewhere.'''
@@ -204,7 +222,8 @@ fix = '''Put the check on a line of its own, in a form whose failure ends the te
 references = []
 
 [[rule]]
-id = "T12"
+id = "caught-assertion-in-double"
+group = "tests-that-cannot-fail"
 title = "An assertion inside a double whose error the production code catches"
 detection = "heuristic"
 principle = '''A double asserts its arguments, and the production code catches the failure of the assertion.'''
@@ -213,7 +232,8 @@ fix = '''Record the arguments in the double and assert them after the call, in t
 references = []
 
 [[rule]]
-id = "G1"
+id = "derivation-without-golden-test"
+group = "missing-tests"
 title = "A derivation that stored data depends on has no golden test"
 detection = "judgment"
 principle = '''A derivation that persisted data depends on, such as a stable identifier or a hash, has no test with a fixed expected value.'''
@@ -222,18 +242,20 @@ fix = '''Add a test that pins the derived value for a fixed input.'''
 references = []
 
 [[rule]]
-id = "I1"
+id = "repeats-production-text"
+group = "coupled-to-implementation-details"
 title = "The test spells out a text that the production code spells out as well"
 detection = "heuristic"
 baseline = true
 principle = '''An assertion compares a text of several words that the production code also spells out, such as an error message.'''
 rationale = '''A change of the wording fails the test, because the test holds a second copy of the text, and a contract text has no single source. Reviews counted 94 such assertions in one repository and 201 test lines in another.'''
 fix = '''Assert what the text means, such as an error code. A contract text that a document defines keeps an independent spelling on purpose, and the exemption comment names the document.'''
-exemption = '''code-slop: allow I1 <the document that defines the text>'''
+exemption = '''code-slop: allow repeats-production-text <the document that defines the text>'''
 references = []
 
 [[rule]]
-id = "I1b"
+id = "compares-incidental-prose"
+group = "coupled-to-implementation-details"
 title = "The test compares incidental prose"
 detection = "heuristic"
 principle = '''An assertion compares a sentence that no document defines.'''
@@ -242,7 +264,8 @@ fix = '''Assert the part that the behavior defines, such as a value or an identi
 references = []
 
 [[rule]]
-id = "I1c"
+id = "compares-error-by-text"
+group = "coupled-to-implementation-details"
 title = "The test compares an error by its text instead of its identity"
 detection = "deterministic"
 principle = '''The test compares a sentinel error by its message while callers compare its identity.'''
@@ -251,7 +274,8 @@ fix = '''Compare the identity of the error.'''
 references = []
 
 [[rule]]
-id = "I2"
+id = "checks-calls-not-outcome"
+group = "coupled-to-implementation-details"
 title = "The test checks calls, call counts, or call order where the outcome is observable"
 detection = "heuristic"
 baseline = true
@@ -261,7 +285,8 @@ fix = '''Assert the outcome. Keep the verification where the interaction is the 
 references = ["fowler-mocks", "swe-google-test-doubles"]
 
 [[rule]]
-id = "I3"
+id = "reaches-into-internals"
+group = "coupled-to-implementation-details"
 title = "The test reaches into internals"
 detection = "deterministic"
 principle = '''The test reads or writes internals through reflection, widened visibility, or hooks that exist only for tests.'''
@@ -270,7 +295,8 @@ fix = '''Test through the public interface.'''
 references = ["swe-google-unit-testing"]
 
 [[rule]]
-id = "I4"
+id = "checks-structure-without-contract"
+group = "coupled-to-implementation-details"
 title = "The test checks the structure of an output that is not a contract"
 detection = "judgment"
 principle = '''The test checks the order of fields, the text of a query, the format of a log line, style classes, or the number of queries, where no contract defines them.'''
@@ -279,7 +305,8 @@ fix = '''Parse the output and assert its content, and select elements by their r
 references = []
 
 [[rule]]
-id = "I4b"
+id = "searches-console-for-log-level"
+group = "coupled-to-implementation-details"
 title = "The test decides on a log level by searching the console text"
 detection = "deterministic"
 principle = '''The test reads the console output and searches it for a level or a message.'''
@@ -288,7 +315,8 @@ fix = '''Capture the log events in memory and assert their level and fields.'''
 references = []
 
 [[rule]]
-id = "I4c"
+id = "checks-generated-artifact-identifier"
+group = "coupled-to-implementation-details"
 title = "The test checks an internal identifier of a generated artifact"
 detection = "judgment"
 principle = '''An assertion names an identifier of a generated artifact that never shows in the rendered output.'''
@@ -297,7 +325,8 @@ fix = '''Assert what the rendered output shows.'''
 references = []
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
+group = "coupled-to-implementation-details"
 title = "The test waits a fixed time"
 detection = "deterministic"
 principle = '''The test sleeps for a fixed time instead of waiting for an event or controlling the clock.'''
@@ -306,7 +335,8 @@ fix = '''Wait for the event with a deadline, or inject a clock that the test adv
 references = ["testsmells"]
 
 [[rule]]
-id = "I6"
+id = "searches-source-text"
+group = "coupled-to-implementation-details"
 title = "The test searches the source text where it could test the behavior"
 detection = "deterministic"
 principle = '''The test reads the production source text and searches it for a string.'''
@@ -315,7 +345,8 @@ fix = '''Test the behavior, or turn the search into a declared rule check with i
 references = ["swe-google-unit-testing"]
 
 [[rule]]
-id = "I7"
+id = "sensitive-equality"
+group = "coupled-to-implementation-details"
 title = "Sensitive equality"
 detection = "judgment"
 detection-reason = '''A string form is the contract where a test checks a rendering, so whether a comparison of string forms is sensitive needs a review.'''
@@ -325,7 +356,8 @@ fix = '''Compare the values.'''
 references = ["testsmells"]
 
 [[rule]]
-id = "I8"
+id = "asserts-log-without-requirement"
+group = "coupled-to-implementation-details"
 title = "An assertion on log output that is not a requirement"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -335,7 +367,8 @@ fix = '''Assert the behavior, and leave the log to a review.'''
 references = []
 
 [[rule]]
-id = "I9"
+id = "unread-large-snapshot"
+group = "coupled-to-implementation-details"
 title = "A large snapshot that nobody reads"
 detection = "heuristic"
 detection-reason = '''A limit of the size finds a large snapshot, but whether anybody reads it needs a review, so the detectors report candidates.'''
@@ -345,7 +378,8 @@ fix = '''Assert the parts that the behavior defines.'''
 references = []
 
 [[rule]]
-id = "I10"
+id = "double-instead-of-real-value"
+group = "coupled-to-implementation-details"
 title = "A double where a real value or a fake fits"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -355,7 +389,8 @@ fix = '''Use the real value, a fake that the project maintains, or the real depe
 references = ["swe-google-test-doubles"]
 
 [[rule]]
-id = "I11"
+id = "production-code-only-for-tests"
+group = "coupled-to-implementation-details"
 title = "Production code that exists only for tests"
 detection = "judgment"
 detection-reason = '''The cases are in the production code, which the scanner of the tests does not read.'''
@@ -365,7 +400,8 @@ fix = '''Inject the dependency through the public interface instead.'''
 references = []
 
 [[rule]]
-id = "I12"
+id = "double-reads-arguments-by-position"
+group = "coupled-to-implementation-details"
 title = "A double that reads arguments by position"
 detection = "heuristic"
 principle = '''A fake reads the arguments of a command by their position.'''
@@ -374,7 +410,8 @@ fix = '''Parse the arguments by name in a shared fake.'''
 references = []
 
 [[rule]]
-id = "I13"
+id = "proof-by-absent-log-line"
+group = "coupled-to-implementation-details"
 title = "Nothing changed, proven only by the absence of a log line"
 detection = "heuristic"
 principle = '''The test proves that nothing changed by the absence of a word in the log.'''
@@ -383,7 +420,8 @@ fix = '''Assert the state.'''
 references = []
 
 [[rule]]
-id = "N1"
+id = "runner-skips-test-form"
+group = "never-run-or-pass-vacuously"
 title = "The runner skips a test because of its form"
 detection = "deterministic"
 principle = '''The runner does not run a test whose form it rejects, such as a test function that returns a value, and it does not fail the build.'''
@@ -392,7 +430,8 @@ fix = '''Give the test the form that the runner requires.'''
 references = []
 
 [[rule]]
-id = "N2"
+id = "undiscovered-test"
+group = "never-run-or-pass-vacuously"
 title = "The runner does not discover the test"
 detection = "deterministic"
 principle = '''The name, the signature, or the location of the test does not match the pattern of the runner.'''
@@ -401,7 +440,8 @@ fix = '''Rename or move the test so that the runner finds it.'''
 references = []
 
 [[rule]]
-id = "N3"
+id = "assertion-not-awaited"
+group = "never-run-or-pass-vacuously"
 title = "An asynchronous assertion that nobody awaits"
 detection = "deterministic"
 principle = '''An asynchronous assertion returns a promise or a future that the test neither awaits nor returns.'''
@@ -410,7 +450,8 @@ fix = '''Await the assertion.'''
 references = []
 
 [[rule]]
-id = "N4"
+id = "assertion-without-check"
+group = "never-run-or-pass-vacuously"
 title = "An assertion without a check"
 detection = "deterministic"
 principle = '''The test builds an assertion and never calls the check that ends it.'''
@@ -419,7 +460,8 @@ fix = '''Add the check, such as an equality.'''
 references = []
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
+group = "never-run-or-pass-vacuously"
 title = "A test that skips itself without a reason"
 detection = "deterministic"
 principle = '''The test is disabled or skips itself without a reason, or under a condition that always holds in the pipeline, such as a missing container runtime.'''
@@ -428,7 +470,8 @@ fix = '''Fix the test or delete it. A justified skip names its reason and an iss
 references = ["testsmells"]
 
 [[rule]]
-id = "N6"
+id = "focused-test"
+group = "never-run-or-pass-vacuously"
 title = "A focused test that turns off the others"
 detection = "deterministic"
 principle = '''A test is marked to run alone.'''
@@ -437,7 +480,8 @@ fix = '''Remove the mark before the commit, and make the pipeline fail on a mark
 references = []
 
 [[rule]]
-id = "N7"
+id = "callback-assertion-never-runs"
+group = "never-run-or-pass-vacuously"
 title = "An assertion in a callback that never runs"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -447,7 +491,8 @@ fix = '''Record the value in the callback and assert it after the call, or asser
 references = []
 
 [[rule]]
-id = "N8"
+id = "swallowed-failure"
+group = "never-run-or-pass-vacuously"
 title = "A swallowed failure"
 detection = "deterministic"
 principle = '''The test catches every error around the code under test, which also catches the failure of an assertion.'''
@@ -456,7 +501,8 @@ fix = '''Catch only the error that the code throws, or use the assertion for an 
 references = []
 
 [[rule]]
-id = "N9"
+id = "broad-expected-failure"
+group = "never-run-or-pass-vacuously"
 title = "An expected failure that is too broad"
 detection = "deterministic"
 principle = '''The test expects any error, or the most general error type.'''
@@ -465,7 +511,8 @@ fix = '''Expect the exact error type, and assert its message or code where it is
 references = []
 
 [[rule]]
-id = "N10"
+id = "expected-failure-around-several-statements"
+group = "never-run-or-pass-vacuously"
 title = "An expected failure around several statements"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -475,7 +522,8 @@ fix = '''Move the setup out of the block, so that only the statement under test 
 references = []
 
 [[rule]]
-id = "N11"
+id = "weak-assertion-of-known-value"
+group = "never-run-or-pass-vacuously"
 title = "A weak assertion where the exact value is known"
 detection = "heuristic"
 principle = '''The test asserts only that a value is present, not empty, or in a range, where it knows the exact value.'''
@@ -484,16 +532,20 @@ fix = '''Assert the exact value.'''
 references = []
 
 [[rule]]
-id = "F1"
+id = "fixed-wait-to-settle"
+group = "flaky-tests"
 title = "A fixed wait"
 detection = "judgment"
-principle = '''The test waits a fixed time for an absence or for a state to settle, which rule I5 does not decide.'''
+principle = """
+The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` does not decide.\
+"""
 rationale = '''A slower machine fails the test, and a faster one wastes the time.'''
 fix = '''Wait for an observable event, or prove the absence with a later event.'''
 references = ["testsmells"]
 
 [[rule]]
-id = "F2"
+id = "uncontrolled-clock-or-locale"
+group = "flaky-tests"
 title = "The wall clock, the time zone, or the locale without control"
 detection = "heuristic"
 principle = '''An assertion depends on the current time, the time zone, or the locale of the machine.'''
@@ -502,7 +554,8 @@ fix = '''Inject a fixed clock, time zone, and locale.'''
 references = []
 
 [[rule]]
-id = "F3"
+id = "randomness-without-seed"
+group = "flaky-tests"
 title = "Randomness without a seed"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -512,7 +565,8 @@ fix = '''Fix the seed, and print it on a failure.'''
 references = []
 
 [[rule]]
-id = "F4"
+id = "order-dependent-tests"
+group = "flaky-tests"
 title = "Order dependence between tests"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -522,7 +576,8 @@ fix = '''Give each test its own state, and reset shared resources before each te
 references = []
 
 [[rule]]
-id = "F5"
+id = "external-resource"
+group = "flaky-tests"
 title = "An external resource"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -532,7 +587,8 @@ fix = '''Bring the resource into the repository or a container that the test sta
 references = ["testsmells"]
 
 [[rule]]
-id = "F6"
+id = "retry-hides-flaky-test"
+group = "flaky-tests"
 title = "A retry that hides a flaky test"
 detection = "deterministic"
 principle = '''The runner retries a failed test, and the run passes when a retry passes.'''
@@ -541,7 +597,8 @@ fix = '''Remove the retry, or fail the run on a test that passed only on a retry
 references = []
 
 [[rule]]
-id = "F7"
+id = "parallel-tests-share-state"
+group = "flaky-tests"
 title = "Parallel tests that share state"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -551,16 +608,20 @@ fix = '''Give each test its own state, or run the tests that share it one after 
 references = []
 
 [[rule]]
-id = "D1"
+id = "logic-computes-expected-value"
+group = "test-design"
 title = "Logic in a test that computes the expected value"
 detection = "judgment"
 principle = '''The test uses conditions or loops to compute its expected value.'''
-rationale = '''The logic of the test can have the same bug as the code. This rule is related to T2.'''
+rationale = """
+The logic of the test can have the same bug as the code. This rule is related to `expected-from-code-under-test`.\
+"""
 fix = '''Write straight-line tests with literal expected values.'''
 references = ["swe-google-unit-testing", "testsmells"]
 
 [[rule]]
-id = "D2"
+id = "eager-test"
+group = "test-design"
 title = "An eager test"
 detection = "judgment"
 principle = '''One test checks many behaviors, or has many assertions without a message.'''
@@ -569,7 +630,8 @@ fix = '''Split the test into one test per behavior.'''
 references = ["testsmells"]
 
 [[rule]]
-id = "D3"
+id = "name-does-not-match-assertion"
+group = "test-design"
 title = "A name that does not match the assertion"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -579,7 +641,8 @@ fix = '''Rename the test, or assert what the name says.'''
 references = []
 
 [[rule]]
-id = "D4"
+id = "duplicated-tests"
+group = "test-design"
 title = "Duplicated tests"
 detection = "judgment"
 detection-reason = '''Equal bodies are spread over the files of a suite, and the scanner checks one file at a time. A detector of copied code in the build finds them across files.'''
@@ -589,7 +652,8 @@ fix = '''Merge the tests into one parameterized test.'''
 references = []
 
 [[rule]]
-id = "D5"
+id = "tests-language-or-framework"
+group = "test-design"
 title = "A test of the language or the framework"
 detection = "judgment"
 principle = '''The test checks behavior that the language or the framework guarantees, such as the equality of a record type or the values of an enumeration.'''
@@ -598,7 +662,8 @@ fix = '''Delete the test, or test the behavior of the project that uses the feat
 references = []
 
 [[rule]]
-id = "D6"
+id = "runs-code-without-checking"
+group = "test-design"
 title = "A test that executes code without checking its result"
 detection = "judgment"
 principle = '''The test runs code to raise the coverage and checks nothing about its result.'''
@@ -607,7 +672,8 @@ fix = '''Assert the result, or delete the test.'''
 references = []
 
 [[rule]]
-id = "A1"
+id = "expected-value-follows-code"
+group = "changes-that-weaken-tests"
 title = "An expected value that changes together with the code that it checks"
 detection = "judgment"
 detection-reason = '''No detector reports candidates of this rule yet, so only a review finds its cases.'''
@@ -617,7 +683,8 @@ fix = '''Name the requirement that defines the new value, or restore the old one
 references = []
 
 [[rule]]
-id = "A2"
+id = "change-weakens-test"
+group = "changes-that-weaken-tests"
 title = "A change that weakens a test"
 detection = "deterministic"
 checked-by = ["diff"]
@@ -627,7 +694,8 @@ fix = '''Restore the check, or justify the change in the review.'''
 references = []
 
 [[rule]]
-id = "A3"
+id = "comments-narrate-test-steps"
+group = "changes-that-weaken-tests"
 title = "Comments that narrate the steps of a test"
 detection = "judgment"
 principle = '''Comments repeat what the next line of a test does. The comment catalog defines the rule.'''
@@ -636,7 +704,8 @@ fix = '''Delete the comments, and name the steps by helper functions where the t
 references = []
 
 [[rule]]
-id = "P1"
+id = "endpoint-without-access-rule"
+group = "patterns-behind-custom-annotations"
 title = "An endpoint without its access rule"
 detection = "judgment"
 principle = '''An endpoint requires a user unless an annotation marks it as open, and an architecture test checks that an open endpoint does not read the current user.'''
@@ -645,7 +714,8 @@ fix = '''Add the annotation and the architecture test.'''
 references = []
 
 [[rule]]
-id = "P2"
+id = "untested-documented-status"
+group = "patterns-behind-custom-annotations"
 title = "Documented statuses that no test exercises"
 detection = "judgment"
 principle = '''The statuses that the API definition documents for an endpoint differ from the statuses that the tests exercise.'''

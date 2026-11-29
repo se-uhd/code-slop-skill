@@ -28,7 +28,7 @@ class VendorTest {
         write("hooks/pi-extension.ts", "export default function () {}\n")
         write("skills/review-tests/SKILL.md", "# review\n")
         write("skills/review-tests-diff/SKILL.md", "# diff\n")
-        write("rules/tests.toml", "[[rule]]\nid = \"T1\"\n")
+        write("rules/tests.toml", "[[rule]]\nid = \"asserts-only-own-setup\"\n")
         write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit\"\n")
         write("profiles/go/testing/profile.toml", "title = \"testing\"\n")
         write("mutation/pit/README.md", "# PIT\n")

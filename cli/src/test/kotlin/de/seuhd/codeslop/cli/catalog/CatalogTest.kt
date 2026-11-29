@@ -37,16 +37,16 @@ class CatalogTest {
     }
 
     @Test
-    fun `reads the rules of each catalog file and finds a rule by its ID`() {
+    fun `reads the rules of each catalog file and finds a rule by its key`() {
         write(
             "rules/tests.toml",
-            "[[rule]]\nid = \"T1\"\ntitle = \"One\"\nbaseline = true\n[[rule]]\ntitle = \"No ID\"\n"
+            "[[rule]]\nid = \"asserts-only-own-setup\"\ntitle = \"One\"\nbaseline = true\n[[rule]]\ntitle = \"No ID\"\n"
         )
         write("rules/commits.toml", "[[rule]]\nid = \"C1\"\ndetection = \"deterministic\"\n")
         write("rules/README.md", "[[rule]]\nid = \"R1\"\n")
 
         val catalog = Catalog.load(Resources(plugin))
-        val tests = catalog["T1"]
+        val tests = catalog["asserts-only-own-setup"]
         val commits = catalog["C1"]
 
         assertThat(listOf(tests?.catalog, tests?.baseline, tests?.detection))
@@ -59,7 +59,7 @@ class CatalogTest {
 
     @Test
     fun `reads the bundled catalogs and profiles of the plugin`() {
-        assertThat(Catalog.bundled["T3"]?.catalog).isEqualTo("tests")
+        assertThat(Catalog.bundled["always-passing-test"]?.catalog).isEqualTo("tests")
         assertThat(Profile.bundled.map { it.id }).contains("kotlin/junit5")
     }
 
@@ -68,7 +68,8 @@ class CatalogTest {
         write(
             "profiles/kotlin/junit5/profile.toml",
             "markers = [\"org\\\\.junit\"]\n[[build]]\nfile = \"build.gradle.kts\"\ncontains = \"junit\"\n" +
-                "[[rule]]\nid = \"T3\"\n[[not-applicable]]\nid = \"N2\"\nreason = \"r\"\n"
+                "[[rule]]\nid = \"always-passing-test\"\n[[not-applicable]]\nid = \"undiscovered-test\"\n" +
+                "reason = \"r\"\n"
         )
         write("profiles/kotlin/comments/profile.toml", "kind = \"comments\"\n")
         write("profiles/kotlin/README.md", "kind = \"comments\"\n")
@@ -85,8 +86,8 @@ class CatalogTest {
         assertThat(build.file).isEqualTo("build.gradle.kts")
         assertThat(build.contains.containsMatchIn("testImplementation(junit)")).isTrue()
         assertThat(build.contains.containsMatchIn("testImplementation(kotest)")).isFalse()
-        assertThat(junit.entries).containsExactly("T3")
-        assertThat(junit.notApplicable).containsExactly("N2")
+        assertThat(junit.entries).containsExactly("always-passing-test")
+        assertThat(junit.notApplicable).containsExactly("undiscovered-test")
         assertThat(profiles.getValue("kotlin/comments").kind).isEqualTo("comments")
     }
 

@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** I5 takes a sleep in a child task that races the others of a task group for a deadline, not for a fixed wait. */
+/**
+ * `fixed-sleep` takes a sleep in a child task that races the others of a task group for a deadline, not for a fixed
+ * wait.
+ */
 class TaskGroupDeadlineTest {
     @TempDir
     lateinit var root: Path
@@ -41,7 +44,7 @@ class TaskGroupDeadlineTest {
             }
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("I5", "Tests/ClientTests.swift", text)).containsExactly(18, 22)
+        assertThat(RepositoryScan(root).errors("fixed-sleep", "Tests/ClientTests.swift", text)).containsExactly(18, 22)
     }
 
     @Test
@@ -76,6 +79,8 @@ class TaskGroupDeadlineTest {
             }
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("I5", "Tests/ClientTests.swift", text)).containsExactly(7, 15, 22)
+        assertThat(
+            RepositoryScan(root).errors("fixed-sleep", "Tests/ClientTests.swift", text)
+        ).containsExactly(7, 15, 22)
     }
 }

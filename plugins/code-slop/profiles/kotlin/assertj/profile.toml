@@ -3,7 +3,7 @@ markers = ['org\.assertj\.']
 header = "import org.assertj.core.api.Assertions.assertThat"
 
 [[rule]]
-id = "N4"
+id = "assertion-without-check"
 bad = '''
 import org.assertj.core.api.Assertions.assertThatThrownBy
 
@@ -19,7 +19,7 @@ assertThatStatusIs(response, 200)
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 assertThat(true).isTrue()
 assertThat(total).isEqualTo(total)
@@ -29,7 +29,7 @@ assertThat(cart.total()).isEqualTo(300)
 '''
 
 [[rule]]
-id = "N9"
+id = "broad-expected-failure"
 bad = '''
 import org.assertj.core.api.Assertions.assertThatThrownBy
 
@@ -42,7 +42,7 @@ assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::
 '''
 
 [[rule]]
-id = "N11"
+id = "weak-assertion-of-known-value"
 bad = '''
 assertThat(order.id).isNotNull()
 '''
@@ -51,23 +51,23 @@ assertThat(order.id).isEqualTo(OrderId(7))
 '''
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "AssertJ has no test doubles, so it counts no calls."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "AssertJ does not capture the console."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "AssertJ runs no tests, so the form of a test is a matter of the runner."
 
 [[not-applicable]]
-id = "N5"
+id = "skip-without-reason"
 reason = "An assumption of AssertJ skips a test under a condition, and only a review can tell whether the condition always holds in the pipeline."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "AssertJ runs no tests, so it retries none."
 
 [diff]

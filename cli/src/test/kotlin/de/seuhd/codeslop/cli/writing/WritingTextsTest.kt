@@ -45,7 +45,10 @@ class WritingTextsTest {
         val findings = check(SessionText.POST, Text("body", "The gate passes $DASH every line is covered.\n"))
 
         assertThat(findings.blocking.map { it.toString() }).singleElement().asString().startsWith("body:1: uses U+2014")
-        assertThat(findings.notes.map { it.message }).anyMatch { "\"gate\"" in it && "(W4:" in it }
+        assertThat(findings.notes.map { it.message }).anyMatch {
+            "\"gate\"" in it &&
+                "(no-avoided-words-in-messages:" in it
+        }
     }
 
     @ParameterizedTest
@@ -60,15 +63,15 @@ class WritingTextsTest {
         val notes = findings.notes.map(::rule)
         if (kind == SessionText.REPLY) {
             assertThat(blocking).isEmpty()
-            assertThat(notes).contains("W7", "W4")
+            assertThat(notes).contains("no-magic-adverbs", "no-avoided-words-in-messages")
         } else {
-            assertThat(blocking).containsExactly("W7")
-            assertThat(notes).containsExactly("W4")
+            assertThat(blocking).containsExactly("no-magic-adverbs")
+            assertThat(notes).containsExactly("no-avoided-words-in-messages")
         }
     }
 
     @Test
-    fun `blocks by the rule ID of a finding, whatever the form of the ID`() {
+    fun `blocks by the rule key of a finding, whatever the form of the key`() {
         val plugin = work.resolve("plugin")
         Files.createDirectories(plugin.resolve("rules"))
         Files.createDirectories(plugin.resolve("hooks"))
@@ -92,7 +95,7 @@ class WritingTextsTest {
     fun `applies the rules of pull requests to a post only`() {
         val text = Text("body", "This PR adds the parser.\n")
 
-        assertThat(check(SessionText.POST, text).notes.map { it.message }).anyMatch { "(W6:" in it }
+        assertThat(check(SessionText.POST, text).notes.map { it.message }).anyMatch { "(no-self-announcement:" in it }
         assertThat(check(SessionText.REPLY, text).notes + check(SessionText.REPLY, text).blocking).isEmpty()
     }
 
@@ -105,8 +108,12 @@ class WritingTextsTest {
 
     @Test
     fun `exempts a block with an exemption comment and every text of the call with allow-file`() {
-        val body = "<!-- code-slop: allow W1 the table quotes the output of the tool -->\nA $DASH B\n\nC $DASH D\n"
-        val file = "<!-- code-slop: allow-file W1 the release notes quote the old changelog -->\n\nC $DASH D\n"
+        val body =
+            "<!-- code-slop: allow no-typographic-characters the table quotes the output of the tool -->\n" +
+                "A $DASH B\n\nC $DASH D\n"
+        val file =
+            "<!-- code-slop: allow-file no-typographic-characters the release notes quote the old changelog " +
+                "-->\n\nC $DASH D\n"
 
         val block = check(SessionText.POST, Text("body", body))
         val all = check(SessionText.POST, Text("title", "A $DASH B", markdown = false), Text("body", file))
@@ -117,7 +124,9 @@ class WritingTextsTest {
 
     @Test
     fun `exempts nothing with an allow-file comment that a code block or a code span of the post shows`() {
-        val comment = "<!-- code-slop: allow-file W1 the release notes quote the old changelog -->"
+        val comment =
+            "<!-- code-slop: allow-file no-typographic-characters the release notes quote the old " +
+                "changelog -->"
         val fenced = "```\n$comment\n```\n\nC $DASH D\n"
         val span = "Write `$comment` to exempt a post.\n\nC $DASH D\n"
 
@@ -128,7 +137,9 @@ class WritingTextsTest {
 
     @Test
     fun `exempts a brief and a report with an exemption comment`() {
-        val text = "<!-- code-slop: allow W1 the brief quotes the label of the chart -->\nThe label reads A $DASH B.\n"
+        val text =
+            "<!-- code-slop: allow no-typographic-characters the brief quotes the label of the chart -->\n" +
+                "The label reads A $DASH B.\n"
 
         assertThat(check(SessionText.BRIEF, Text("brief", text)).blocking).isEmpty()
         assertThat(check(SessionText.REPORT, Text("report", text)).blocking).isEmpty()
@@ -137,7 +148,8 @@ class WritingTextsTest {
 
     @Test
     fun `refuses an exemption comment without a reason`() {
-        val findings = check(SessionText.POST, Text("body", "<!-- code-slop: allow W1 -->\nA $DASH B\n"))
+        val findings =
+            check(SessionText.POST, Text("body", "<!-- code-slop: allow no-typographic-characters -->\nA $DASH B\n"))
 
         assertThat(findings.blocking).hasSize(1)
     }
@@ -148,7 +160,9 @@ class WritingTextsTest {
         val repository = Repository(work.resolve("repo-$client"))
         repository.write("code-slop.toml", "[hook]\nposts = true\n")
         repository.commit()
-        val body = "<!-- code-slop: allow W1 the body quotes the title of the advisory -->\nTomcat $DASH bypass\n"
+        val body =
+            "<!-- code-slop: allow no-typographic-characters the body quotes the title of the advisory -->\n" +
+                "Tomcat $DASH bypass\n"
         val command = "gh pr create --title T --body-file - <<'EOF'\n${body}EOF"
         val dispatcher = Dispatcher(repository.root, texts = rules)
 
@@ -178,6 +192,6 @@ class WritingTextsTest {
 
     private companion object {
         const val DASH = "—"
-        val RULE = Regex("""\((W\d+):""")
+        val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+):""")
     }
 }

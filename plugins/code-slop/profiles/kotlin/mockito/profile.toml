@@ -5,10 +5,10 @@ header = "import org.mockito.kotlin.verify"
 [[native]]
 tool = "detekt"
 rules = ["ForbiddenImport of org.mockito.kotlin.inOrder, org.mockito.kotlin.times, org.mockito.kotlin.verifyNoMoreInteractions, and org.mockito.kotlin.verifyNoInteractions"]
-covers = ["I2"]
+covers = ["checks-calls-not-outcome"]
 
 [[rule]]
-id = "I2"
+id = "checks-calls-not-outcome"
 bad = '''
 verify(repository, times(2)).save(any())
 inOrder(lock, repository)
@@ -21,7 +21,7 @@ verifyNoInteractions(mailer)
 '''
 
 [[rule]]
-id = "N4"
+id = "assertion-without-check"
 bad = '''
 verify(repository)
 '''
@@ -30,27 +30,27 @@ verify(repository).save(order)
 '''
 
 [[not-applicable]]
-id = "T3"
+id = "always-passing-test"
 reason = "Mockito verifies calls rather than values, so it has no assertion of a literal or of a value against itself."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "Mockito does not capture the console."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "Mockito runs no tests, so the form of a test is a matter of the runner."
 
 [[not-applicable]]
-id = "N5"
+id = "skip-without-reason"
 reason = "Mockito cannot skip a test."
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "Mockito does not expect failures. The assertions of the runner and of AssertJ do."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "Mockito runs no tests, so it retries none."
 
 [diff]

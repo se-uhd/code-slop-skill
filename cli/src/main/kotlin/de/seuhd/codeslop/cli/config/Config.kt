@@ -72,7 +72,8 @@ class Config(
 
         /**
          * The first of [committedFiles] at [revision], HEAD by default, or [EMPTY]. The hook reads it, so that an
-         * uncommitted change of the configuration cannot turn off a check, and the A2 check compares with each file.
+         * uncommitted change of the configuration cannot turn off a check, and the `change-weakens-test` check compares
+         * with each file.
          */
         fun committed(
             root: Path,

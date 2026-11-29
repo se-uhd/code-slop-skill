@@ -30,7 +30,7 @@ class TestScanCheckTest {
 
         assertThat(check(CheckTarget.Files(listOf(Path.of(first)))).places()).containsExactly(first to 2)
         assertThat(check(CheckTarget.Files(emptyList())).places()).containsExactly(first to 2, second to 2)
-        assertThat(check(CheckTarget.Files(emptyList())).violations.first().message).startsWith("[I5]")
+        assertThat(check(CheckTarget.Files(emptyList())).violations.first().message).startsWith("[fixed-sleep]")
     }
 
     @Test
@@ -60,7 +60,7 @@ class TestScanCheckTest {
     @Test
     fun `reports a stale baseline entry for the baseline file`() {
         repository.write(first, "fun a() {\n}\n")
-        repository.write(Baseline.DEFAULT_PATH, "I5\t$first\t1\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$first\t1\n")
 
         assertThat(check(CheckTarget.Files(emptyList())).places()).containsExactly(Baseline.DEFAULT_PATH to null)
     }

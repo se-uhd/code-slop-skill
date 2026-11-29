@@ -75,7 +75,10 @@ class VitestTrivialExpect : TrivialExpect(VITEST)
 
 class VitestWeakExpect : WeakExpect(VITEST)
 
-/** F6: the option `retry` of a test, a suite, or the configuration runs a failed test again, also only in CI. */
+/**
+ * `retry-hides-flaky-test`: the option `retry` of a test, a suite, or the configuration runs a failed test again, also
+ * only in CI.
+ */
 class VitestRetry : RetryOption(VITEST, "retry")
 
 class JestFocusedTest : FocusedTest(JEST)
@@ -97,7 +100,12 @@ class JestTrivialExpect : TrivialExpect(JEST)
 class JestWeakExpect : WeakExpect(JEST)
 
 class JestRetry :
-    PatternDetector("F6", JEST, """\bjest\.retryTimes\s*\(""", "A retry hides a flaky test. Fix the cause.")
+    PatternDetector(
+        "retry-hides-flaky-test",
+        JEST,
+        """\bjest\.retryTimes\s*\(""",
+        "A retry hides a flaky test. Fix the cause."
+    )
 
 class PlaywrightFocusedTest : FocusedTest(PLAYWRIGHT)
 
@@ -111,18 +119,22 @@ class PlaywrightTrivialExpect : TrivialExpect(PLAYWRIGHT)
 
 class PlaywrightThrowWithoutType : ThrowWithoutType(PLAYWRIGHT)
 
-/** F6: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the Playwright template. */
+/**
+ * `retry-hides-flaky-test`: `retries` above 0, also only in CI, such as `retries: process.env.CI ? 2 : 0` of the
+ * Playwright template.
+ */
 class PlaywrightRetry : RetryOption(PLAYWRIGHT, "retries")
 
 /**
- * F6: the option [key] with a count above 0 in its value, also in only one branch, such as `process.env.CI ? 2 : 0`. A
- * name in the value counts with the number of its `const` in the file, such as `RETRIES` of `const RETRIES = 2`.
+ * `retry-hides-flaky-test`: the option [key] with a count above 0 in its value, also in only one branch, such as
+ * `process.env.CI ? 2 : 0`. A name in the value counts with the number of its `const` in the file, such as `RETRIES` of
+ * `const RETRIES = 2`.
  */
 abstract class RetryOption(
     final override val profile: String,
     private val key: String
 ) : Detector {
-    override val rule = "F6"
+    override val rule = "retry-hides-flaky-test"
 
     override fun detect(
         file: SourceFile,
@@ -149,10 +161,10 @@ abstract class RetryOption(
     }
 }
 
-/** I5: `waitForTimeout`, which waits a fixed time where a web-first assertion waits for the page. */
+/** `fixed-sleep`: `waitForTimeout`, which waits a fixed time where a web-first assertion waits for the page. */
 class PlaywrightSleep :
     CallDetector(
-        "I5",
+        "fixed-sleep",
         PLAYWRIGHT,
         "A fixed wait makes the test slow and flaky. Wait for the element or the response."
     ) {
@@ -162,18 +174,24 @@ class PlaywrightSleep :
     ): Boolean = call.simpleName == "waitForTimeout" && !file.loops.polling(file.tokens[call.link.index].start)
 }
 
-/** N6 and N5 of node:test, which marks a focused or skipped test with an option or a method. */
+/**
+ * `focused-test` and `skip-without-reason` of node:test, which marks a focused or skipped test with an option or a
+ * method.
+ */
 class NodeTestFocusedTest :
     PatternDetector(
-        "N6",
+        "focused-test",
         NODE_TEST,
         """\b(?:test|it|describe|suite)\.only\s*\(|\bonly\s*:\s*true""",
         "A focused test turns off the other tests under --test-only. Remove it."
     )
 
-/** N5: a test that is skipped or a todo by a method or an option, or that calls `t.skip()` without a reason. */
+/**
+ * `skip-without-reason`: a test that is skipped or a todo by a method or an option, or that calls `t.skip()` without a
+ * reason.
+ */
 class NodeTestSkippedTest : Detector {
-    override val rule = "N5"
+    override val rule = "skip-without-reason"
     override val profile = NODE_TEST
 
     private val pattern = Regex("""\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(|\bskip\s*:\s*true""")
@@ -216,10 +234,13 @@ internal object NodeAssert {
     }
 }
 
-/** N9: `assert.throws` or `assert.rejects` without a matcher, with a message in its place, or with `Error`. */
+/**
+ * `broad-expected-failure`: `assert.throws` or `assert.rejects` without a matcher, with a message in its place, or with
+ * `Error`.
+ */
 class NodeTestAnyError :
     CallDetector(
-        "N9",
+        "broad-expected-failure",
         NODE_TEST,
         "The assertion passes for any error, because it has no matcher, only a message, or the class Error. Pass " +
             "the error class, a regular expression, or a validation function."
@@ -244,7 +265,7 @@ class NodeTestAnyError :
 
 class NodeTestTrivialAssertion :
     CallDetector(
-        "T3",
+        "always-passing-test",
         NODE_TEST,
         "The assertion cannot fail. Compare the result of the code under test with an independent value."
     ) {
@@ -267,13 +288,14 @@ class NodeTestTrivialAssertion :
 }
 
 /**
- * I5: a timer that waits, such as the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises` or a call of
- * `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts when its callback only resolves the wait of the test,
- * such as the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under test.
- * A timer in an element of the array of `Promise.race` next to another element is a deadline of a wait for an event.
+ * `fixed-sleep`: a timer that waits, such as the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises` or a
+ * call of `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts when its callback only resolves the wait of the
+ * test, such as the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under
+ * test. A timer in an element of the array of `Promise.race` next to another element is a deadline of a wait for an
+ * event.
  */
 class NodeSleep : Detector {
-    override val rule = "I5"
+    override val rule = "fixed-sleep"
     override val profile = NODE
 
     override fun detect(
@@ -292,11 +314,11 @@ class NodeSleep : Detector {
 }
 
 /**
- * I5, a candidate: a `setTimeout(callback, ms)` whose callback acts on the code under test, such as a change that the
- * code waits for. The test then depends on the real clock, and a review judges whether a fake timer fits.
+ * `fixed-sleep`, a candidate: a `setTimeout(callback, ms)` whose callback acts on the code under test, such as a change
+ * that the code waits for. The test then depends on the real clock, and a review judges whether a fake timer fits.
  */
 class NodeTimer : Detector {
-    override val rule = "I5"
+    override val rule = "fixed-sleep"
     override val profile = NODE
     override val severity = Severity.CANDIDATE
 
@@ -429,20 +451,23 @@ internal object Timers {
     }
 }
 
-/** I2: the call count of a mock function of node:test. */
+/** `checks-calls-not-outcome`: the call count of a mock function of node:test. */
 class NodeTestCallCounts :
     PatternDetector(
-        "I2",
+        "checks-calls-not-outcome",
         NODE_TEST,
         """\.mock\.callCount\s*\(\s*\)|\.mock\.calls\.length\b""",
         "Call counts break on a refactoring that keeps the behavior. Assert the outcome.",
         Severity.CANDIDATE
     )
 
-/** N3: `assert.rejects` or `assert.doesNotReject` returns a promise, which fails the test only when it is awaited. */
+/**
+ * `assertion-not-awaited`: `assert.rejects` or `assert.doesNotReject` returns a promise, which fails the test only when
+ * it is awaited.
+ */
 class NodeTestAsyncWithoutAwait :
     CallDetector(
-        "N3",
+        "assertion-not-awaited",
         NODE_TEST,
         "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
     ) {
@@ -456,7 +481,7 @@ class NodeTestAsyncWithoutAwait :
 
 class NodeClock :
     PatternDetector(
-        "F2",
+        "uncontrolled-clock-or-locale",
         NODE,
         """\bDate\.now\(\)|\bnew Date\(\s*\)""",
         "The test reads the clock.",
@@ -465,7 +490,7 @@ class NodeClock :
 
 class NodePositionalArguments :
     PatternDetector(
-        "I12",
+        "double-reads-arguments-by-position",
         NODE,
         """\bargs\[\d+\]""",
         "A fake reads arguments by position, so reordering the flags fails the test.",
@@ -474,7 +499,7 @@ class NodePositionalArguments :
 
 class NodeFileWrite :
     PatternDetector(
-        "T7",
+        "rewrites-own-expected-output",
         NODE,
         """\bwrite(?:FileSync|File)\s*\([^\n]*(?i:golden|snapshot|expected|fixture)""",
         "The test writes a file. Check that it never rewrites its own golden file.",

@@ -8,6 +8,6 @@ test("both banners", async ({ page, browserName }) => {
   ]);
   await expect(page.getByText("c"))
     .toBeVisible();
-  test.skip(); // variant - N5
+  test.skip(); // variant - skip-without-reason
 });
-test.skip("declared", async () => {}); // variant - N5
+test.skip("declared", async () => {}); // variant - skip-without-reason

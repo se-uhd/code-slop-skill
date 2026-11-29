@@ -27,7 +27,7 @@ class MissedFormsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N5", "src/test/kotlin/LaterTest.kt", text)).containsExactly(5)
+        assertThat(scan.errors("skip-without-reason", "src/test/kotlin/LaterTest.kt", text)).containsExactly(5)
     }
 
     @Test
@@ -52,8 +52,10 @@ class MissedFormsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("I2", "src/test/kotlin/MockitoTest.kt", mockito)).containsExactly(4, 5)
-        assertThat(scan.errors("I2", "src/test/kotlin/MockkTest.kt", mockk)).containsExactly(4)
+        assertThat(
+            scan.errors("checks-calls-not-outcome", "src/test/kotlin/MockitoTest.kt", mockito)
+        ).containsExactly(4, 5)
+        assertThat(scan.errors("checks-calls-not-outcome", "src/test/kotlin/MockkTest.kt", mockk)).containsExactly(4)
     }
 
     @Test
@@ -84,7 +86,7 @@ class MissedFormsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.candidates("N9", "shop_test.go", text)).containsExactly(13, 14, 19, 20)
+        assertThat(scan.candidates("broad-expected-failure", "shop_test.go", text)).containsExactly(13, 14, 19, 20)
     }
 
     @Test
@@ -100,6 +102,6 @@ class MissedFormsTest {
             })
             """.trimIndent()
 
-        assertThat(scan.errors("I2", "src/order.test.ts", text)).containsExactly(4)
+        assertThat(scan.errors("checks-calls-not-outcome", "src/order.test.ts", text)).containsExactly(4)
     }
 }

@@ -36,17 +36,17 @@ quote = "failOnFlakyTests: Whether to exit with an error if any tests are marked
 [[native]]
 tool = "eslint-plugin-playwright"
 rules = ["missing-playwright-await", "no-focused-test", "no-skipped-test with disallowFixme: true"]
-covers = ["N3", "N6", "N5"]
+covers = ["assertion-not-awaited", "focused-test", "skip-without-reason"]
 references = ["eslint-playwright-await", "eslint-playwright-focused", "eslint-playwright-skipped"]
 
 [[native]]
 tool = "playwright.config"
 rules = ["forbidOnly: !!process.env.CI"]
-covers = ["N6"]
+covers = ["focused-test"]
 references = ["playwright-forbid-only"]
 
 [[rule]]
-id = "N3"
+id = "assertion-not-awaited"
 references = ["eslint-playwright-await"]
 bad = '''
 test('shows the order', async ({ page }) => {
@@ -60,7 +60,7 @@ test('shows the order', async ({ page }) => {
 '''
 
 [[rule]]
-id = "N6"
+id = "focused-test"
 references = ["eslint-playwright-focused"]
 bad = '''
 test.only('shows the order', async ({ page }) => {})
@@ -70,7 +70,7 @@ test('shows the order', async ({ page }) => {})
 '''
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 references = ["eslint-playwright-skipped"]
 bad = '''
 test.skip('shows the order', async ({ page }) => {})
@@ -81,7 +81,7 @@ test('shows the order', async ({ page }) => {})
 '''
 
 [[rule]]
-id = "N4"
+id = "assertion-without-check"
 bad = '''
 expect(page.getByRole('heading'))
 '''
@@ -90,7 +90,7 @@ await expect(page.getByRole('heading')).toBeVisible()
 '''
 
 [[rule]]
-id = "F6"
+id = "retry-hides-flaky-test"
 references = ["playwright-testconfig"]
 bad = '''
 test.describe.configure({ retries: 2 })
@@ -100,7 +100,7 @@ test.describe.configure({ mode: 'serial' })
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 test('shows the order', async ({ page }) => {
   expect(true).toBe(true)
@@ -113,7 +113,7 @@ test('shows the order', async ({ page }) => {
 '''
 
 [[rule]]
-id = "N9"
+id = "broad-expected-failure"
 bad = '''
 expect(() => parseOrder('')).toThrow()
 '''
@@ -122,7 +122,7 @@ expect(() => parseOrder('')).toThrow(OrderError)
 '''
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
 bad = '''
 test('saves the order', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
@@ -137,7 +137,7 @@ test('saves the order', async ({ page }) => {
 '''
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is code of the test, which the review judges."
 
 [diff]

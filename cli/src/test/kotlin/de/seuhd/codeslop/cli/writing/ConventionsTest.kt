@@ -26,17 +26,21 @@ class ConventionsTest {
     @Test
     fun `a convention gives candidates by default and fails in a repository that follows it`() {
         val plain = WritingChecks(config("[writing]\nkinds = ['doc']\n"), null)
-        val following = WritingChecks(config("[writing]\nkinds = ['doc']\nconventions = ['W11', 'W23']\n"), null)
+        val following =
+            WritingChecks(
+                config("[writing]\nkinds = ['doc']\nconventions = ['sentence-case-headings', 'no-stock-phrases']\n"),
+                null
+            )
         val catalog = WritingRule.of(Catalog.bundled).filter { it.convention != null }
 
         assertThat(plain.violations(text)).isEmpty()
         assertThat(following.violations(text).map { it.line }).containsExactly(1, 3)
-        assertThat(catalog.map { it.id }).containsExactly("W11", "W23")
+        assertThat(catalog.map { it.id }).containsExactly("sentence-case-headings", "no-stock-phrases")
         assertThat(
             Writing(WritingRule.of(Catalog.bundled)).findings(text, Detection.entries.toSet()).map {
                 it.rule to it.candidate
             }
-        ).containsExactly("W11" to true, "W23" to true)
+        ).containsExactly("sentence-case-headings" to true, "no-stock-phrases" to true)
     }
 
     @Test
@@ -49,17 +53,22 @@ class ConventionsTest {
                 .findings(setOf(TextKind.DOC), emptyList(), null, null, candidates = true)
                 .map { it.rule to it.candidate }
 
-        assertThat(report("")).containsExactly("W11" to true)
-        assertThat(report("[writing]\nconventions = ['W11']\n")).containsExactly("W11" to false)
+        assertThat(report("")).containsExactly("sentence-case-headings" to true)
+        assertThat(
+            report("[writing]\nconventions = ['sentence-case-headings']\n")
+        ).containsExactly("sentence-case-headings" to false)
     }
 
     @Test
     fun `a convention that names no convention rule, an unknown rule, or no list is a problem`() {
         fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), null).problems
 
-        assertThat(problems("conventions = ['W1']\n")).singleElement().matches { "W1" in it }
+        assertThat(problems("conventions = ['no-typographic-characters']\n")).singleElement().matches {
+            "no-typographic-characters" in
+                it
+        }
         assertThat(problems("conventions = ['W99']\n")).singleElement().matches { "W99" in it }
-        assertThat(problems("conventions = 'W11'\n")).hasSize(1)
-        assertThat(problems("conventions = ['W11', 'W23']\n")).isEmpty()
+        assertThat(problems("conventions = 'sentence-case-headings'\n")).hasSize(1)
+        assertThat(problems("conventions = ['sentence-case-headings', 'no-stock-phrases']\n")).isEmpty()
     }
 }

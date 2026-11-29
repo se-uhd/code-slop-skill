@@ -48,7 +48,14 @@ class CommentScopeTest {
 
         val violations = check(files, WRITING)
 
-        assertThat(violations).containsExactly("bin/run:2 W1", "p/p.go:4 W1", "src/A.kt:1 W1", "src/a.ts:1 W1")
+        assertThat(
+            violations
+        ).containsExactly(
+            "bin/run:2 no-typographic-characters",
+            "p/p.go:4 no-typographic-characters",
+            "src/A.kt:1 no-typographic-characters",
+            "src/a.ts:1 no-typographic-characters"
+        )
     }
 
     @Test
@@ -61,11 +68,11 @@ class CommentScopeTest {
 
         val violations = check(files, "[comments]\nlanguages = [\"go\"]\n$WRITING")
 
-        assertThat(violations).containsExactly("p/p.go:4 CM1", "src/a.ts:1 W1")
+        assertThat(violations).containsExactly("p/p.go:4 comment-is-a-pointer", "src/a.ts:1 no-typographic-characters")
     }
 
     @Test
-    fun `a writing rule keeps a word that the repository avoids where CM13 does not run on the file`() {
+    fun `a writing rule keeps an avoided word where no-avoided-words-in-comments does not run on the file`() {
         val files =
             mapOf(
                 "src/a.ts" to "// Under the hood, the cache.\nconst a = 1;\n",
@@ -74,10 +81,11 @@ class CommentScopeTest {
         val avoid = "[vocabulary.avoid]\n\"under the hood\" = \"inside\"\n"
 
         val alone = check(files, WRITING + avoid)
-        val go = check(files, "[comments]\nlanguages = [\"go\"]\nrules = [\"CM13\"]\n$WRITING$avoid")
+        val go =
+            check(files, "[comments]\nlanguages = [\"go\"]\nrules = [\"no-avoided-words-in-comments\"]\n$WRITING$avoid")
 
-        assertThat(alone).containsExactly("p/p.go:3 W22", "src/a.ts:1 W22")
-        assertThat(go).containsExactly("p/p.go:3 CM13", "src/a.ts:1 W22")
+        assertThat(alone).containsExactly("p/p.go:3 no-figurative-jargon", "src/a.ts:1 no-figurative-jargon")
+        assertThat(go).containsExactly("p/p.go:3 no-avoided-words-in-comments", "src/a.ts:1 no-figurative-jargon")
     }
 
     @Test
@@ -90,7 +98,7 @@ class CommentScopeTest {
 
         val violations = check(files, "[comments]\nexclude = [\"vendor/**\"]\n$WRITING")
 
-        assertThat(violations).containsExactly("src/a.ts:1 W1")
+        assertThat(violations).containsExactly("src/a.ts:1 no-typographic-characters")
     }
 
     @Test
@@ -102,7 +110,7 @@ class CommentScopeTest {
     }
 
     private companion object {
-        val RULE = Regex("""\((W\d+|CM\d+)[:)]""")
+        val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+)[:)]""")
         const val WRITING = "[writing]\nkinds = [\"comment\"]\n"
         const val DOC_ONLY = "[writing]\nkinds = [\"doc\"]\n"
     }

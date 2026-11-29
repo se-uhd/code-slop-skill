@@ -9,7 +9,10 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** T6c hashes the body of a Python function by its indented block, so another function of the file changes nothing. */
+/**
+ * `tests-copied-production-function` hashes the body of a Python function by its indented block, so another function of
+ * the file changes nothing.
+ */
 class IndentedBodyTest {
     @TempDir
     lateinit var root: Path

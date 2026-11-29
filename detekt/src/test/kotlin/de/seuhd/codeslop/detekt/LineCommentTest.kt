@@ -54,7 +54,7 @@ class LineCommentTest {
     @Test
     fun `LineComment reports an exemption comment outside a pointer, and a group that ends with one`() {
         val code =
-            "// code-slop: allow I1 the message is the contract\nval a = 1\n\n" +
+            "// code-slop: allow repeats-production-text the message is the contract\nval a = 1\n\n" +
                 "// This comment narrates the code.\n// code-slop: allow\nval b = 2\n\n" +
                 "/* A block comment. code-slop: follows */\nval c = 3"
 
@@ -63,7 +63,9 @@ class LineCommentTest {
 
     @Test
     fun `LineComment accepts an exemption comment inside a pointer to an ADR`() {
-        val code = "// ADR-010 code-slop: allow T2b the constant is the requirement\nval b = 2"
+        val code =
+            "// ADR-010 code-slop: allow boundary-from-production-constant the constant is the requirement\n" +
+                "val b = 2"
 
         assertEquals(emptyList<String>(), findings(code))
     }

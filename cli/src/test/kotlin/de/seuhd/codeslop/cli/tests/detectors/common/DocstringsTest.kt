@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** I1 compares the tests of Python with the strings of the production code, but not with its docstrings. */
+/**
+ * `repeats-production-text` compares the tests of Python with the strings of the production code, but not with its
+ * docstrings.
+ */
 class DocstringsTest {
     @TempDir
     lateinit var root: Path
@@ -46,7 +49,13 @@ class DocstringsTest {
                 assert hours == "the store opens at nine in the morning"
             """.trimIndent()
 
-        assertThat(scan.errors("I1", "tests/test_totals.py", text, mapOf("shop/totals.py" to production)))
-            .containsExactly(5, 6)
+        assertThat(
+            scan.errors(
+                "repeats-production-text",
+                "tests/test_totals.py",
+                text,
+                mapOf("shop/totals.py" to production)
+            )
+        ).containsExactly(5, 6)
     }
 }

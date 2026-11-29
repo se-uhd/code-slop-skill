@@ -11,11 +11,11 @@ metadata:
 
 An Alloy model of the domain holds a sig for each stored class, a field for each property, and the rules for the values
 of each property. The Alloy Analyzer checks its assertions, a conformance test checks the model against the classes and
-against every place in the code that states a limit, and a class diagram shows the model. The rules M2, M4, M11, and M12
+against every place in the code that states a limit, and a class diagram shows the model. The rules
+`rules-as-invariants`, `diagrams-derived-from-model`, `structure-model-matches-classes`, and `value-rules-match-model`
 of [`rules/models.toml`](https://github.com/se-uhd/code-slop-skill/blob/main/plugins/code-slop/rules/models.toml) of
 code-slop state the principles, and a copy that `code-slop vendor` wrote has them in
-`<skill-dir>/../../code-slop/catalog/rules/models.toml`.
-This skill applies them with Alloy and PlantUML.
+`<skill-dir>/../../code-slop/catalog/rules/models.toml`. This skill applies them with Alloy and PlantUML.
 
 ## Settings and files
 
@@ -42,18 +42,19 @@ the tests of the repository.
 
 The mode `write` writes the class diagram of each Alloy model. The mode `check` fails when the Alloy Analyzer finds a
 counterexample to an assertion, when a diagram differs from its model, or when a diagram has no model. Both modes fail
-for a class sig without an instance in the scope of the command. Commit the diagram together with the model (M4).
+for a class sig without an instance in the scope of the command. Commit the diagram together with the model
+(`diagrams-derived-from-model`).
 
 Without the library, check each assertion in the Alloy Analyzer, write the PlantUML class diagram from the model by
-hand, and tell the user that no check compares the diagram with the model (M4).
+hand, and tell the user that no check compares the diagram with the model (`diagrams-derived-from-model`).
 
 ## Write the model
 
 - The block comment `/* ... */` at the top of the model starts with its subject, such as "The domain model of the
   app.", which becomes the title of the class diagram. A line comment gives no title.
 - Each stored class is a sig, and each of its properties a field, except the metadata of storage, such as `id`,
-  `createdAt`, and `updatedAt` (M11). `one` stands for a required property, `lone` for an optional one, `set` or `some`
-  for a collection, and `seq` for a list in its order.
+  `createdAt`, and `updatedAt` (`structure-model-matches-classes`). `one` stands for a required property, `lone` for an
+  optional one, `set` or `some` for a collection, and `seq` for a list in its order.
 - An enum of a property is an abstract sig with a one sig for each constant, such as
   `abstract sig Status {}` and `one sig OPEN, PAID, CANCELED extends Status {}`.
 - A field of a value sig, such as `Text`, `Number`, or `Bool`, stands for the values of a property at the limits of its
@@ -62,10 +63,10 @@ hand, and tell the user that no check compares the diagram with the model (M4).
   `TextWithNul` for a text column of PostgreSQL. Do not use the built-in sig `String` for a property: The Alloy Analyzer
   has no string atom without a literal, so the class has no instance, and the class diagram fails.
 - The predicate `valid<Sig><Field>` states which of these values the code accepts for a property, and a function
-  without parameters, such as `fun customerNameMaxLength: Int { 100 }`, states a bound (M12).
+  without parameters, such as `fun customerNameMaxLength: Int { 100 }`, states a bound (`value-rules-match-model`).
 - A fact states what the code keeps true, such as one open order per customer. An assertion with a `check` command
   states a rule that follows from the facts, such as that no text property accepts a value that the store refuses. A
-  broken assertion is a finding (M2).
+  broken assertion is a finding (`rules-as-invariants`).
 
 ## Read the class diagram
 
@@ -90,12 +91,12 @@ When a property of a stored class is added or changed, change the model in the s
    `valid<Sig><Field>`. When the model has assertions over all text properties, such as one about the values that the
    store refuses, add the predicate of a text property to each of them.
 2. Add the concrete values of the property to the tables of the conformance test, which fails until the model and the
-   class match (M11, M12).
-3. Run the command that writes the class diagram, and commit the diagram with the model (M4).
+   class match (`structure-model-matches-classes`, `value-rules-match-model`).
+3. Run the command that writes the class diagram, and commit the diagram with the model (`diagrams-derived-from-model`).
 
 ## Link the model to the code
 
-The conformance test checks (M11, M12):
+The conformance test checks (`structure-model-matches-classes`, `value-rules-match-model`):
 
 - that each class sig is a class of the domain with the same properties;
 - that each stored class of the domain is a sig, or is in the list of the classes that the model leaves out with its

@@ -8,10 +8,11 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * The characters and the ranges of code points of a rule, outside code spans and quotations (rules W1 and W2). An
- * emoji counts as Unicode defines it: a character of [WritingRule.emoji], which shows as an emoji by default, or one of
- * [WritingRule.emojiWithSelector] before the variation selector U+FE0F. An emoji after an article or after of names
- * the symbol, as in `a ⚠️ entry`, and decorates nothing.
+ * The characters and the ranges of code points of a rule, outside code spans and quotations (rules
+ * `no-typographic-characters` and `no-emoji-in-messages`). An emoji counts as Unicode defines it: a character of
+ * [WritingRule.emoji], which shows as an emoji by default, or one of [WritingRule.emojiWithSelector] before the
+ * variation selector U+FE0F. An emoji after an article or after of names the symbol, as in `a ⚠️ entry`, and decorates
+ * nothing.
  */
 class CharactersDetector : WritingDetector {
     override val name = "characters"
@@ -135,7 +136,10 @@ private fun specification(
 private val SENTENCE_END = Regex("""[.!?](?=\s|$)""")
 private val BCP14 = Regex("""\b(?:MUST|SHALL|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL)\b""")
 
-/** The words that the repository and its glossary avoid, also across the lines of a paragraph (rule W4). */
+/**
+ * The words that the repository and its glossary avoid, also across the lines of a paragraph (rule
+ * `no-avoided-words-in-messages`).
+ */
 class VocabularyDetector : WritingDetector {
     override val name = "vocabulary"
 
@@ -156,8 +160,9 @@ class VocabularyDetector : WritingDetector {
 }
 
 /**
- * The sentences with more words than the maximum of a rule (rule W3), or, for a rule with `min-words`, the sentences
- * of `min-words` up to the maximum (rule W48). `[writing] max-sentence-words` sets the maximum of both.
+ * The sentences with more words than the maximum of a rule (rule `sentence-within-word-limit`), or, for a rule with
+ * `min-words`, the sentences of `min-words` up to the maximum (rule `one-point-per-long-sentence`).
+ * `[writing] max-sentence-words` sets the maximum of both.
  */
 class SentenceLengthDetector : WritingDetector {
     override val name = "sentence-length"

@@ -2,9 +2,9 @@
 
 @test "control" {
   run bin/tool.sh
-  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant - T11
-  sleep 2 # variant - I5
-  skip # variant - N5
-  run bin/tool.sh # variant - T3
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant - ignored-check-status
+  sleep 2 # variant - fixed-sleep
+  skip # variant - skip-without-reason
+  run bin/tool.sh # variant - always-passing-test
   echo done
 }

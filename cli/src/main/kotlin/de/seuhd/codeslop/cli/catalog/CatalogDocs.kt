@@ -23,7 +23,6 @@ class CatalogDocs(
         } + ("docs/catalog/profiles.md" to ProfileDocs(profiles).render())
 
     private fun render(name: String): String {
-        val source = Config(Toml.parse(resources.list("rules")["$name.toml"].orEmpty()))
         val rules = catalog.rules.filter { it.catalog == name }
         return buildString {
             appendLine("# The catalog of $name")
@@ -35,22 +34,22 @@ class CatalogDocs(
                 )
             )
             appendLine()
-            appendLine("| ID | Rule | Detection | Detectors |")
+            appendLine("| Key | Rule | Detection | Detectors |")
             appendLine("| --- | --- | --- | --- |")
             rules.forEach { appendLine("| ${it.id} | ${it.title} | ${detection(it)} | ${detectorProfiles(it)} |") }
-            val groups = source.tables("group")
+            val groups = catalog.groups.filter { it.catalog == name }
             for (group in groups) {
-                val members = rules.filter { it.id.startsWith(group.string("id").orEmpty()) }
+                val members = rules.filter { it.group == group.id }
                 if (members.isEmpty()) continue
                 appendLine()
-                appendLine("## ${group.string("id")}: ${group.string("title")}")
-                group.string("evidence")?.let {
+                appendLine("## ${group.id}: ${group.title}")
+                group.config.string("evidence")?.let {
                     appendLine()
                     appendLine(wrap("Evidence of a finding: $it"))
                 }
                 members.forEach { append(rule(it)) }
             }
-            val ungrouped = rules.filter { rule -> groups.none { rule.id.startsWith(it.string("id").orEmpty()) } }
+            val ungrouped = rules.filter { rule -> groups.none { it.id == rule.group } }
             if (ungrouped.isNotEmpty()) {
                 appendLine()
                 appendLine(if (groups.isEmpty()) "## Rules" else "## Other rules")

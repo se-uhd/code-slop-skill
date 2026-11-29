@@ -71,43 +71,54 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `a detector of a known profile among others passes, and one of an unknown profile fails`() {
-        write("rules/tests.toml", rule("N1"))
+        write("rules/tests.toml", rule("runner-skips-test-form"))
         write("profiles/kotlin/jvm/profile.toml", "")
         write("profiles/kotlin/junit5/profile.toml", "")
         val name = Fake::class.java.name
 
-        assertThat(violations(listOf(Fake("N1", "kotlin/junit5"))).filter { it.path == name }).isEmpty()
-        assertThat(violations(listOf(Fake("N1", "kotlin/other"))).filter { it.path == name }.map { it.message })
-            .singleElement()
+        assertThat(
+            violations(listOf(Fake("runner-skips-test-form", "kotlin/junit5"))).filter { it.path == name }
+        ).isEmpty()
+        assertThat(
+            violations(listOf(Fake("runner-skips-test-form", "kotlin/other")))
+                .filter {
+                    it.path == name
+                }.map { it.message }
+        ).singleElement()
             .matches { "kotlin/other" in it }
     }
 
     @Test
     fun `a rule that a catalog defines twice fails once, and the rules defined once pass`() {
-        write("rules/tests.toml", rule("N1") + rule("N2") + rule("N1"))
+        write(
+            "rules/tests.toml",
+            rule("runner-skips-test-form") + rule("undiscovered-test") + rule("runner-skips-test-form")
+        )
 
-        assertThat(violations().map { it.path to Regex("""N\d""").findAll(it.message).map { id -> id.value }.toList() })
-            .containsExactly("rules/" to listOf("N1"))
+        val keys = Regex("""[a-z]+(?:-[a-z]+)+""")
+        assertThat(violations().map { it.path to keys.findAll(it.message).map { key -> key.value }.toList() })
+            .containsExactly("rules/" to listOf("runner-skips-test-form"))
     }
 
     @Test
     fun `a judgment rule with the detector of another rule passes`() {
-        write("rules/tests.toml", rule("J1") + rule("N1", extra = "checked-by = [\"profiles\"]\n"))
-        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"N1\"\nbad = 'a'\ngood = 'b'\n")
+        write("rules/tests.toml", rule("J1") + rule("runner-skips-test-form", extra = "checked-by = [\"profiles\"]\n"))
+        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\ngood = 'b'\n")
 
         fun judged(detector: Fake) = violations(listOf(detector)).filter { it.message.startsWith("J1:") }
 
-        assertThat(judged(Fake("N1", "kotlin/jvm"))).isEmpty()
+        assertThat(judged(Fake("runner-skips-test-form", "kotlin/jvm"))).isEmpty()
         assertThat(judged(Fake("J1", "kotlin/jvm")).map { it.path }).containsExactly("rules/tests.toml")
     }
 
     @Test
     fun `a profile fails for each unknown rule of its entries, its exceptions, and its native tools`() {
-        write("rules/tests.toml", rule("N1"))
+        write("rules/tests.toml", rule("runner-skips-test-form"))
         write(
             "profiles/kotlin/jvm/profile.toml",
-            "[[rule]]\nid = \"X1\"\n[[rule]]\nid = \"N1\"\n[[not-applicable]]\nid = \"X2\"\nreason = \"r\"\n" +
-                "[[native]]\ntool = \"t\"\ncovers = [\"X3\", \"N1\"]\n"
+            "[[rule]]\nid = \"X1\"\n[[rule]]\nid = \"runner-skips-test-form\"\n[[not-applicable]]\nid = \"X2\"\n" +
+                "reason = \"r\"\n" +
+                "[[native]]\ntool = \"t\"\ncovers = [\"X3\", \"runner-skips-test-form\"]\n"
         )
 
         assertThat(
@@ -119,19 +130,19 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `an example needs a bad and a good text, and a detector of every profile needs one complete profile`() {
-        write("rules/tests.toml", rule("N1", "deterministic", "checked-by = [\"profiles\"]\n"))
-        val complete = "[[rule]]\nid = \"N1\"\nbad = 'a'\ngood = 'b'\n"
+        write("rules/tests.toml", rule("runner-skips-test-form", "deterministic", "checked-by = [\"profiles\"]\n"))
+        val complete = "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\ngood = 'b'\n"
         write("profiles/kotlin/jvm/profile.toml", complete)
         write("profiles/kotlin/junit5/profile.toml", complete)
-        val all = violations(listOf(Fake("N1", Detector.ANY)))
-        val one = violations(listOf(Fake("N1", "kotlin/jvm")))
-        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"N1\"\nbad = 'a'\n")
+        val all = violations(listOf(Fake("runner-skips-test-form", Detector.ANY)))
+        val one = violations(listOf(Fake("runner-skips-test-form", "kotlin/jvm")))
+        write("profiles/kotlin/jvm/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\nbad = 'a'\n")
 
-        assertThat((violations(listOf(Fake("N1", "kotlin/jvm"))) - one.toSet()).map { it.path })
+        assertThat((violations(listOf(Fake("runner-skips-test-form", "kotlin/jvm"))) - one.toSet()).map { it.path })
             .containsExactly("profiles/kotlin/jvm/profile.toml")
-        assertThat(violations(listOf(Fake("N1", Detector.ANY))) - all.toSet()).isEmpty()
-        write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"N1\"\ngood = 'b'\n")
-        assertThat((violations(listOf(Fake("N1", Detector.ANY))) - all.toSet()).map { it.path })
+        assertThat(violations(listOf(Fake("runner-skips-test-form", Detector.ANY))) - all.toSet()).isEmpty()
+        write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"runner-skips-test-form\"\ngood = 'b'\n")
+        assertThat((violations(listOf(Fake("runner-skips-test-form", Detector.ANY))) - all.toSet()).map { it.path })
             .containsExactly("profiles/")
     }
 
@@ -146,7 +157,10 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `a general rule fails on the name of a framework or of a native tool of a profile`() {
-        write("rules/tests.toml", rule("N1", extra = "principle = \"Run Fancytool before Junit5.\"\n"))
+        write(
+            "rules/tests.toml",
+            rule("runner-skips-test-form", extra = "principle = \"Run Fancytool before Junit5.\"\n")
+        )
         write("profiles/kotlin/junit5/profile.toml", "[[native]]\ntool = \"Fancytool\"\n")
 
         assertThat(violations().map { it.path to it.message.substringAfterLast(' ') })
@@ -155,7 +169,7 @@ class CatalogCheckLayersTest {
 
     @Test
     fun `a current document passes, a changed one fails, and a document that no catalog renders fails`() {
-        write("rules/models.toml", rule("M1"))
+        write("rules/models.toml", rule("model-order-dependent-flows"))
         val current = documents()
 
         assertThat(violations(documents = current)).isEmpty()
@@ -170,7 +184,7 @@ class CatalogCheckLayersTest {
         write(
             "rules/writing.toml",
             rule(
-                "W1",
+                "no-typographic-characters",
                 "heuristic",
                 "detector = \"words\"\nkinds = [\"doc\", \"commit\"]\nwords = { a = \"b\" }\n" +
                     "examples = [{ kind = \"doc\", bad = \"a\", good = \"b\" }, { kind = \"commit\", bad = \"a\" }]\n"

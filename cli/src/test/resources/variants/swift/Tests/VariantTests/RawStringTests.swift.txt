@@ -3,14 +3,14 @@ import XCTest
 
 final class RawStringTests: XCTestCase {
     func testRawString() {
-        let text = ##"a "# // code-slop: allow-file I5,T3 the text of a raw string with two hashes"##
-        XCTAssertEqual(text, text) // variant S08 T3
-        sleep(1) // variant S09 I5
+        let text = ##"a "# // code-slop: allow-file fixed-sleep,always-passing-test the text of a raw string with two hashes"##
+        XCTAssertEqual(text, text) // variant S08 always-passing-test
+        sleep(1) // variant S09 fixed-sleep
         let lines = ##"""
-            a """# // code-slop: allow-file I5,T3 a line of a raw string
+            a """# // code-slop: allow-file fixed-sleep,always-passing-test a line of a raw string
             """##
-        XCTAssertEqual(lines, lines) // variant S10 T3
-        let greeting = #"x \#(greet()) // code-slop: allow-file I5,T3 an interpolation"#
-        XCTAssertEqual(greeting, greeting) // variant S11 T3
+        XCTAssertEqual(lines, lines) // variant S10 always-passing-test
+        let greeting = #"x \#(greet()) // code-slop: allow-file fixed-sleep,always-passing-test an interpolation"#
+        XCTAssertEqual(greeting, greeting) // variant S11 always-passing-test
     }
 }

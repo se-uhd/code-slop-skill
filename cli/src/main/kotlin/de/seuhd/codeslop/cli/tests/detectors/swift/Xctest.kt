@@ -56,8 +56,12 @@ internal object Conditions {
         }
 }
 
-/** N5: `XCTSkip()` without a reason, and `XCTSkipIf` or `XCTSkipUnless` with a condition that always skips. */
-class XctestSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a reason. Pass the reason.") {
+/**
+ * `skip-without-reason`: `XCTSkip()` without a reason, and `XCTSkipIf` or `XCTSkipUnless` with a condition that always
+ * skips.
+ */
+class XctestSkipWithoutReason :
+    CallDetector("skip-without-reason", PROFILE, "A skip without a reason. Pass the reason.") {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -77,13 +81,17 @@ class XctestSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a re
 }
 
 /**
- * I5: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to fulfill an
- * expectation, which the test then waits for. A run loop that runs once before a date returns at its first event. A
- * task group can take the first result with `next()` and then call `cancelAll()`. A sleep in a child task of it races
- * the other children, so it is the deadline of a wait for an event.
+ * `fixed-sleep`: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to
+ * fulfill an expectation, which the test then waits for. A run loop that runs once before a date returns at its first
+ * event. A task group can take the first result with `next()` and then call `cancelAll()`. A sleep in a child task of
+ * it races the other children, so it is the deadline of a wait for an event.
  */
 class XctestSleep :
-    CallDetector("I5", PROFILE, "A fixed sleep makes the test slow and flaky. Wait for an expectation instead.") {
+    CallDetector(
+        "fixed-sleep",
+        PROFILE,
+        "A fixed sleep makes the test slow and flaky. Wait for an expectation instead."
+    ) {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -101,12 +109,12 @@ class XctestSleep :
 }
 
 /**
- * I5 as a candidate: a block that a queue runs after a delay and that acts on the code under test, such as a call that
- * frees a resource that the code waits for. The delay decides whether the code sees the event in time.
+ * `fixed-sleep` as a candidate: a block that a queue runs after a delay and that acts on the code under test, such as a
+ * call that frees a resource that the code waits for. The delay decides whether the code sees the event in time.
  */
 class XctestDelayedAction :
     CallDetector(
-        "I5",
+        "fixed-sleep",
         PROFILE,
         "A block runs after a fixed delay, so the outcome depends on the time. Trigger the event when the code waits."
     ) {
@@ -177,12 +185,12 @@ internal object Delays {
 }
 
 /**
- * T3: an assertion that cannot fail: a constant condition, a value compared with itself or two literals, also in a
- * comparison that holds for equal values, and `nil` checked for nil.
+ * `always-passing-test`: an assertion that cannot fail: a constant condition, a value compared with itself or two
+ * literals, also in a comparison that holds for equal values, and `nil` checked for nil.
  */
 class XctestTrivialAssertion :
     CallDetector(
-        "T3",
+        "always-passing-test",
         PROFILE,
         "The assertion cannot fail. Compare the result of the code under test with an independent value."
     ) {

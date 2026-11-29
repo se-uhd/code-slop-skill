@@ -185,7 +185,8 @@ class WritingRulesSync(
         const val DEFAULT_TARGET = "plugins/code-slop/rules/ai-slop"
         private const val SHORT_SHA = 12
         private const val FIX = "Run gradle syncWritingRules."
-        private const val EXEMPTION = "<!-- code-slop: allow-file MD9 the rules quote the words that they replace -->"
+        private const val EXEMPTION =
+            "<!-- code-slop: allow-file no-avoided-words-in-markdown the rules quote the words that they replace -->"
         private val ITEM = Regex("""^(?:[-*+]|\d+[.)]) """)
         private val VERSION = Regex("""\d{4}-\d{2}(?:_rev\d+)?""")
 

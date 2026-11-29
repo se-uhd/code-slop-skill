@@ -40,15 +40,17 @@ class ProfileDocsTest {
     fun `shows the examples of each entry in a code block of the language`() {
         write(
             "profiles/kotlin/junit5/profile.toml",
-            "title = \"JUnit 5\"\n[[rule]]\nid = \"T3\"\nbad = \"\"\"\n  assertTrue(true)\n\"\"\"\n" +
-                "good = \"check()\"\n[[rule]]\nid = \"N1\"\ntool = \"lint-tool\"\n"
+            "title = \"JUnit 5\"\n[[rule]]\nid = \"always-passing-test\"\nbad = \"\"\"\n  assertTrue(true)\n\"\"\"\n" +
+                "good = \"check()\"\n[[rule]]\nid = \"runner-skips-test-form\"\ntool = \"lint-tool\"\n"
         )
 
         val document = render()
 
-        assertThat(document).contains("## kotlin/junit5: JUnit 5", "### T3", "```kotlin\nassertTrue(true)\n```")
+        assertThat(
+            document
+        ).contains("## kotlin/junit5: JUnit 5", "### always-passing-test", "```kotlin\nassertTrue(true)\n```")
         assertThat(document).contains("```kotlin\ncheck()\n```", "`lint-tool`")
-        assertThat(section(document, "### N1")).doesNotContain("```")
+        assertThat(section(document, "### runner-skips-test-form")).doesNotContain("```")
     }
 
     @Test
@@ -76,28 +78,36 @@ class ProfileDocsTest {
     fun `lists the rules that a native tool covers`() {
         write(
             "profiles/kotlin/junit5/profile.toml",
-            "[[native]]\ntool = \"lint-tool\"\ncovers = [\"T3\", \"N1\"]\nrules = [\"EmptyBlock\", \"Unused\"]\n"
+            "[[native]]\ntool = \"lint-tool\"\ncovers = [\"always-passing-test\", \"runner-skips-test-form\"]\n" +
+                "rules = [\"EmptyBlock\", \"Unused\"]\n"
         )
 
         val document = render()
 
-        assertThat(document).contains("`lint-tool`", "T3, N1", "- EmptyBlock\n", "- Unused\n")
+        assertThat(
+            document
+        ).contains("`lint-tool`", "always-passing-test, runner-skips-test-form", "- EmptyBlock\n", "- Unused\n")
     }
 
     @Test
     fun `puts the profiles of the other catalogs one level deeper after the profiles of the tests`() {
         write(
             "profiles/kotlin/comments/profile.toml",
-            "kind = \"comments\"\ntitle = \"KDoc\"\n[[rule]]\nid = \"CM1\"\n"
+            "kind = \"comments\"\ntitle = \"KDoc\"\n[[rule]]\nid = \"comment-is-a-pointer\"\n"
         )
-        write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit 5\"\n[[rule]]\nid = \"T3\"\n")
+        write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit 5\"\n[[rule]]\nid = \"always-passing-test\"\n")
 
         val document = render()
         val tests = document.indexOf("\n## kotlin/junit5: JUnit 5\n")
         val comments = document.indexOf("\n### kotlin/comments: KDoc\n")
 
         assertThat(tests).isNotNegative().isLessThan(comments)
-        assertThat(document).contains("\n#### CM1\n", "\n### T3\n").doesNotContain("\n## kotlin/comments")
+        assertThat(
+            document
+        ).contains(
+            "\n#### comment-is-a-pointer\n",
+            "\n### always-passing-test\n"
+        ).doesNotContain("\n## kotlin/comments")
         assertThat(applies(document, "### kotlin/comments")).contains("comments")
     }
 

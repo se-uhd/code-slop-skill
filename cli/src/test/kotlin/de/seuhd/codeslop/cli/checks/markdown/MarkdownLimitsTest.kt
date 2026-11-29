@@ -7,7 +7,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
-// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// runs compare
 class MarkdownLimitsTest {
     private fun limits(yaml: String): MarkdownLimits = MarkdownLimits.parse(yaml.trimIndent(), "limits.yml")
 
@@ -121,7 +122,7 @@ class MarkdownLimitsTest {
     }
 
     @Test
-    fun `a limits file without lineLength allows 120 characters, as MD2 says`() {
+    fun `a limits file without lineLength allows 120 characters, as short-prose-lines says`() {
         val files = mapOf("a.md" to listOf("x".repeat(120), "y".repeat(121)))
 
         assertThat(limits("files:\n  - glob: \"*.md\"\n    source: \"test\"\n").check(files).map { it.line })

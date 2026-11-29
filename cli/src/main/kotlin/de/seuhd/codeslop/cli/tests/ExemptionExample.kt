@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * The example of an exemption comment that a scan with errors shows, in the comment form of the repository: after the
- * text that `[exemptions] after` requires, such as `// ADR-NNN code-slop: allow I2 <reason>`.
+ * text that `[exemptions] after` requires, such as `// ADR-NNN code-slop: allow checks-calls-not-outcome <reason>`.
  */
 class ExemptionExample(
     config: Config
@@ -16,25 +16,29 @@ class ExemptionExample(
 
     /**
      * The lines for the files of [errors], per comment marker. One shows an exemption comment for the rule of the
-     * first error that is no [Scanner.ALLOW], and one shows the form of an exemption comment after an `ALLOW` error.
+     * first error that is no [Scanner.EXEMPTION_COMMENT], and one shows the form of an exemption comment after such an
+     * error.
      */
     fun lines(errors: List<ScanFinding>): List<String> =
         errors.groupBy { marker(it.path) }.flatMap { (marker, findings) ->
-            val rule = findings.firstOrNull { it.rule != Scanner.ALLOW }?.rule
+            val rule = findings.firstOrNull { it.rule != Scanner.EXEMPTION_COMMENT }?.rule
             listOfNotNull(
                 rule?.let {
                     "Where a case is justified, write `$marker ${directive(it)}` on its line or on the line above."
                 },
                 (
-                    "Correct each exemption comment of an ALLOW error to the form `$marker ${directive()}`, with the " +
-                        "ID of a rule of the catalog in place of <ID> and a reason of at least two words, or delete " +
-                        "it when it covers no finding."
-                ).takeIf { findings.any { it.rule == Scanner.ALLOW } }
+                    "Correct each exemption comment of an exemption-comment error to the form " +
+                        "`$marker ${directive()}`, with the key of a rule of the catalog in place of <key> and a " +
+                        "reason of at least two words, or delete it when it covers no finding."
+                ).takeIf { findings.any { it.rule == Scanner.EXEMPTION_COMMENT } }
             )
         }
 
-    /** The exemption comment for [rule] without the comment marker, such as `ADR-NNN code-slop: allow I5 <reason>`. */
-    fun directive(rule: String = "<ID>"): String = exemptionComment.directive(rule)
+    /**
+     * The exemption comment for [rule] without its comment marker, such as
+     * `ADR-NNN code-slop: allow fixed-sleep <reason>`.
+     */
+    fun directive(rule: String = "<key>"): String = exemptionComment.directive(rule)
 
     private fun marker(path: String): String =
         (Languages.of(path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"

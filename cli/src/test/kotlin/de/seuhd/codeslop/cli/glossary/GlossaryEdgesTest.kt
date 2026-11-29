@@ -165,7 +165,7 @@ class GlossaryEdgesTest {
                 "GLOSSARY.md",
                 "# G\n\n## A\n\n| Term | Definition | Code | Source |\n|---|---|---|---|\n" +
                     "| cache | a store that holds the parsed files | | |\n" +
-                    "| check | rule, e.g. CM13, that the build runs on each file | | |\n" +
+                    "| check | rule, e.g. no-avoided-words-in-comments, that the build runs on each file | | |\n" +
                     "| tag | label of a release tag that names one version | | |\n" +
                     "| release tag | tag of Git that marks a release. Note: The builds read it. | | |\n"
             )
@@ -178,7 +178,7 @@ class GlossaryEdgesTest {
     }
 
     @Test
-    fun `the glossary check skips quotations and exempted lines, and MD9 leaves the glossary its own words`() {
+    fun `the glossary check skips quotations and exempted lines, and the avoided words leave the glossary its words`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(
             "GLOSSARY.md",
@@ -191,13 +191,14 @@ class GlossaryEdgesTest {
         repository.write(
             "docs/notes.md",
             "# Notes\n\nThe user wrote \"the gate is closed\".\n\n> The gate of the old tool failed.\n\n" +
-                "<!-- code-slop: allow MD9 the table quotes the words of the old tool -->\n" +
+                "<!-- code-slop: allow no-avoided-words-in-markdown the table quotes the words of the old tool -->\n" +
                 "| Old | New |\n| --- | --- |\n" +
                 "| gate | check |\n\nThe gate fails.\n"
         )
         repository.write(
             "src/A.kt",
-            "// code-slop: allow CM13 the comment names the old tool\n// The gate of the tool.\nfun a() = 1\n"
+            "// code-slop: allow no-avoided-words-in-comments the comment names the old tool\n" +
+                "// The gate of the tool.\nfun a() = 1\n"
         )
         val config =
             Config(Toml.parse("[vocabulary]\nglossary = \"GLOSSARY.md\"\n[comments]\nlanguages = [\"kotlin\"]\n"))

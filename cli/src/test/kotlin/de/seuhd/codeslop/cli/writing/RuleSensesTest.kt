@@ -36,7 +36,7 @@ class RuleSensesTest {
         lines.mapIndexed { index, line -> Passage(TextKind.COMMENT, "a.go", index + 1, listOf(line)) }
 
     @Test
-    fun `W5 needs a verb after the pronoun I, so a numeral, a type variable, and a set are no first person`() {
+    fun `no-first-person-voice needs a verb after the pronoun I, so a numeral, a type variable, and a set pass`() {
         val others =
             comment(
                 "The session on Software Architecture I",
@@ -47,12 +47,17 @@ class RuleSensesTest {
             )
         val writer = comment("I have allowed it anyway", "I also fixed the parser", "Here I was wrong", "So I'm done")
 
-        assertThat(found("W5", others)).isEmpty()
-        assertThat(found("W5", writer)).containsExactly(1 to false, 2 to false, 3 to false, 4 to false)
+        assertThat(found("no-first-person-voice", others)).isEmpty()
+        assertThat(found("no-first-person-voice", writer)).containsExactly(
+            1 to false,
+            2 to false,
+            3 to false,
+            4 to false
+        )
     }
 
     @Test
-    fun `W10 keeps a heading that ends with a question mark or that asks with an auxiliary in any case`() {
+    fun `no-question-headings keeps a heading that ends with a question mark or asks with an auxiliary in any case`() {
         val questions =
             doc(
                 "## Why don't you rewrite Homebrew in Rust to make it faster?\n\n## Why sponsor Homebrew?\n\n" +
@@ -62,8 +67,8 @@ class RuleSensesTest {
             )
         val clauses = doc("## How Homebrew is different\n\n## How It Works\n\n## How the cache works (and why?)")
 
-        assertThat(found("W10", questions)).isEmpty()
-        assertThat(found("W10", clauses)).containsExactly(1 to false, 3 to false, 5 to false)
+        assertThat(found("no-question-headings", questions)).isEmpty()
+        assertThat(found("no-question-headings", clauses)).containsExactly(1 to false, 3 to false, 5 to false)
     }
 
     @Test
@@ -81,14 +86,30 @@ class RuleSensesTest {
                     "This is where the complexity actually lives.\n\nThe history serves as an index."
             )
 
-        assertThat(listOf("W7", "W9", "W12", "W17").flatMap { found(it, literal) })
-            .containsExactly(1 to true, 3 to true, 5 to true, 7 to true, 9 to true, 11 to true, 13 to true)
-        assertThat(listOf("W7", "W9", "W12", "W17").flatMap { found(it, meant) })
-            .containsExactly(1 to false, 3 to false, 5 to false, 7 to false)
+        assertThat(
+            listOf(
+                "no-magic-adverbs",
+                "no-promotional-language",
+                "plain-location-wording",
+                "plain-copula"
+            ).flatMap {
+                found(it, literal)
+            }
+        ).containsExactly(1 to true, 3 to true, 5 to true, 7 to true, 9 to true, 11 to true, 13 to true)
+        assertThat(
+            listOf(
+                "no-magic-adverbs",
+                "no-promotional-language",
+                "plain-location-wording",
+                "plain-copula"
+            ).flatMap {
+                found(it, meant)
+            }
+        ).containsExactly(1 to false, 3 to false, 5 to false, 7 to false)
     }
 
     @Test
-    fun `W18 leaves the noun utilization to its technical sense, and W22 leaves escape hatch to the repository`() {
+    fun `no-inflated-verbs keeps the noun utilization, and no-figurative-jargon leaves escape hatch to repositories`() {
         val text =
             comment(
                 "the idle memory utilization of a stream",
@@ -96,7 +117,10 @@ class RuleSensesTest {
                 "It utilizes the cache under the hood"
             )
 
-        assertThat(found("W18", text) + found("W22", text)).containsExactly(3 to false, 3 to false)
+        assertThat(found("no-inflated-verbs", text) + found("no-figurative-jargon", text)).containsExactly(
+            3 to false,
+            3 to false
+        )
     }
 
     @Test
@@ -105,7 +129,8 @@ class RuleSensesTest {
         Files.createDirectories(plugin.resolve("rules"))
         Files.writeString(
             plugin.resolve("rules/writing.toml"),
-            "[[rule]]\nid = \"W9\"\ntitle = \"A rule\"\ndetection = \"deterministic\"\ndetector = \"words\"\n" +
+            "[[rule]]\nid = \"no-promotional-language\"\ntitle = \"A rule\"\ndetection = \"deterministic\"\n" +
+                "detector = \"words\"\n" +
                 "checked-by = [\"check-markdown\"]\nkinds = [\"doc\"]\nwords = { sleek = \"a fact\" }\n" +
                 "candidate-words = [\"sleek\", \"shiny\"]\n" +
                 "examples = [{ kind = \"doc\", bad = \"A sleek tool.\", good = \"A tool.\" }]\n"
@@ -114,7 +139,7 @@ class RuleSensesTest {
         val violations =
             CatalogCheck(Resources(plugin), emptyList(), emptyList(), Languages.all).check(emptyMap()).violations
 
-        assertThat(violations.map { it.message }.filter { it.startsWith("W9:") })
+        assertThat(violations.map { it.message }.filter { it.startsWith("no-promotional-language:") })
             .singleElement()
             .matches { "shiny" in it && "sleek" !in it }
     }
@@ -128,7 +153,11 @@ class RuleSensesTest {
             )
         val meant = doc("The app follows a classic layered design.\n\nThe guide delves into the layers.")
 
-        assertThat(found("W8", names) + found("W18", names)).containsExactly(1 to true, 3 to true, 5 to true)
-        assertThat(found("W8", meant) + found("W18", meant)).containsExactly(1 to true, 3 to false)
+        assertThat(
+            found("no-appeal-to-familiarity", names) + found("no-inflated-verbs", names)
+        ).containsExactly(1 to true, 3 to true, 5 to true)
+        assertThat(
+            found("no-appeal-to-familiarity", meant) + found("no-inflated-verbs", meant)
+        ).containsExactly(1 to true, 3 to false)
     }
 }

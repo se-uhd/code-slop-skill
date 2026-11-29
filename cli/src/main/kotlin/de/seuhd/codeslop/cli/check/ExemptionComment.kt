@@ -5,11 +5,11 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * The exemption comments of a repository: `code-slop: allow <ID>[,<ID>...] <reason>` exempts its line from the rules
- * with these IDs, and `code-slop: allow-file <ID> <reason>` the whole file (ADR 005). An exemption comment needs known
- * rule IDs and a reason of at least two words. It starts the text of the line, or, in a repository that sets
- * `[exemptions] after`, follows one of these patterns, so that the comment keeps a form that the comment rules allow,
- * such as `// ADR-024 code-slop: allow N5 <reason>`. The marker `code-slop: follows` of rule T6c takes the same place.
+ * The exemption comments of a repository: `code-slop: allow <key>[,<key>...] <reason>` exempts its line from the rules
+ * with these keys, and `code-slop: allow-file <key> <reason>` the whole file (ADR 005). An exemption comment needs
+ * known rule keys and a reason of at least two words. It starts the text of the line, or, after `[exemptions] after`,
+ * follows one of these patterns, so that the comment keeps a form that the comment rules allow, such as
+ * `// ADR-024 code-slop: allow skip-without-reason <reason>`. The marker `code-slop: follows` takes the same place.
  */
 class ExemptionComment(
     private val after: List<Regex>,
@@ -84,9 +84,9 @@ class ExemptionComment(
 
     /**
      * The exemption comment for [rule] without the comment marker, in the form of `[exemptions] after`, such as
-     * `ADR-NNN code-slop: allow I5 <reason>`.
+     * `ADR-NNN code-slop: allow fixed-sleep <reason>`.
      */
-    fun directive(rule: String = "<ID>"): String = "${example}code-slop: allow $rule <reason>"
+    fun directive(rule: String = "<key>"): String = "${example}code-slop: allow $rule <reason>"
 
     private fun placed(prefix: String): Boolean =
         if (after.isEmpty()) prefix.isBlank() else after.any { it.matchEntire(prefix) != null }
@@ -103,9 +103,9 @@ class ExemptionComment(
         file: Boolean,
         rest: String
     ): Directive {
-        val ids = IDS.find(rest)
+        val names = NAMES.find(rest)
         val rules =
-            ids
+            names
                 ?.value
                 ?.split(',')
                 ?.map { it.trim() }
@@ -113,14 +113,14 @@ class ExemptionComment(
                 .orEmpty()
         val reason =
             rest
-                .substring(ids?.range?.last?.plus(1) ?: 0)
+                .substring(names?.range?.last?.plus(1) ?: 0)
                 .trim()
                 .removeSuffix("*/")
                 .removeSuffix("*)")
                 .trim()
         val unknown = rules - knownRules
         return when {
-            rules.isEmpty() -> Invalid(prefix, "The exemption comment names no rule: code-slop: allow <ID> <reason>.")
+            rules.isEmpty() -> Invalid(prefix, "The exemption comment names no rule: code-slop: allow <key> <reason>.")
             unknown.isNotEmpty() -> Invalid(prefix, "The exemption comment names an unknown rule: $unknown.")
             WORD.findAll(reason).count() < MIN_REASON_WORDS -> Invalid(prefix, NO_REASON)
             else -> Allow(prefix, file, rules, reason)
@@ -131,9 +131,13 @@ class ExemptionComment(
         private const val MARK = "code-slop:"
         private const val SHELL_COMMENT = "#"
         private const val MIN_REASON_WORDS = 2
-        private const val NO_REASON = "The exemption comment needs a reason: code-slop: allow <ID> <reason>."
+        private const val NO_REASON = "The exemption comment needs a reason: code-slop: allow <key> <reason>."
         private val DIRECTIVE = Regex("""code-slop:\s*(allow-file|allow|follows)\b\s*(.*)""")
-        private val IDS = Regex("""^[A-Za-z]+\d+[a-z]?(?:\s*,\s*[A-Za-z]+\d+[a-z]?)*""")
+
+        // ADR-005 a name is a key, or a word of letters and digits such as I5, which no rule has. The reason starts
+        // after the last name, because a word after a name without a comma is no name.
+        private const val NAME = """(?:[a-z]+(?:-[a-z]+)+|[A-Za-z]+\d+[a-z]?)"""
+        private val NAMES = Regex("""^$NAME(?:\s*,\s*$NAME)*""")
         private val FOLLOWS = Regex("""^\S+#\S""")
         private val WORD = Regex("[A-Za-z]{2,}")
 
@@ -161,7 +165,7 @@ class ExemptionComment(
         private fun literal(text: String): String =
             text.toCharArray().joinToString("") { if (it.isLetterOrDigit()) "$it" else "\\$it" }
 
-        /** The exemption comments of the repository with [config] and the known rule IDs [knownRules]. */
+        /** The exemption comments of the repository with [config] and the known rule keys [knownRules]. */
         fun from(
             config: Config,
             knownRules: Set<String>

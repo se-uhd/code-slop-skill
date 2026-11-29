@@ -34,12 +34,14 @@ class MentionsTest {
                     "| A | the tool utilizes it |"
             )
 
-        assertThat(found("W18", labels) + found("W1", labels)).isEmpty()
-        assertThat(found("W1", sentences) + found("W18", sentences)).containsExactly(3, 4)
+        assertThat(found("no-inflated-verbs", labels) + found("no-typographic-characters", labels)).isEmpty()
+        assertThat(
+            found("no-typographic-characters", sentences) + found("no-inflated-verbs", sentences)
+        ).containsExactly(3, 4)
     }
 
     @Test
-    fun `W2 finds an emoji by its Unicode properties, and a symbol of text such as a ballot X passes`() {
+    fun `no-emoji-in-messages finds an emoji by its Unicode properties, and a text symbol such as a ballot X passes`() {
         val commit =
             Sources.commit(
                 "c",
@@ -47,7 +49,7 @@ class MentionsTest {
                     "- A ✔ marks a pass\n- Add the label ✨\n- ✔️ tests pass"
             )
 
-        assertThat(found("W2", commit)).containsExactly(5, 6)
+        assertThat(found("no-emoji-in-messages", commit)).containsExactly(5, 6)
     }
 
     @Test
@@ -66,7 +68,7 @@ class MentionsTest {
                 )
             )
 
-        assertThat(found("W18", comments)).containsExactly(2, 2, 3)
+        assertThat(found("no-inflated-verbs", comments)).containsExactly(2, 2, 3)
     }
 
     @Test
@@ -79,7 +81,7 @@ class MentionsTest {
             )
         val keys = doc("Press <kbd>\u2192</kbd> or <kbd>End</kbd> to accept, and <code>a \u2014 b</code> stays.")
 
-        assertThat(found("W2", commit)).containsExactly(4)
-        assertThat(found("W1", keys)).isEmpty()
+        assertThat(found("no-emoji-in-messages", commit)).containsExactly(4)
+        assertThat(found("no-typographic-characters", keys)).isEmpty()
     }
 }

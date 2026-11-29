@@ -17,7 +17,8 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
-// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// runs compare
 class MarkdownCheckTest {
     @TempDir
     private lateinit var dir: Path
@@ -93,11 +94,16 @@ class MarkdownCheckTest {
         repository.write(
             "a.md",
             "# A gate\n\n| the drift |\n```\na gate\n```\nthe `gate` task\n\n" +
-                "<!-- code-slop: allow MD9 the paragraph quotes a record -->\na gate\nand a drift\n\n" +
-                "the gate <!-- code-slop: allow MD9 the line quotes a tool -->\n<!-- code-slop: allow MD9 -->\n" +
-                "`<!-- code-slop: allow MD9 -->` is the form\n"
+                "<!-- code-slop: allow no-avoided-words-in-markdown the paragraph quotes a record -->\na gate\n" +
+                "and a drift\n\n" +
+                "the gate <!-- code-slop: allow no-avoided-words-in-markdown the line quotes a tool -->\n" +
+                "<!-- code-slop: allow no-avoided-words-in-markdown -->\n" +
+                "`<!-- code-slop: allow no-avoided-words-in-markdown -->` is the form\n"
         )
-        repository.write("old.md", "<!-- code-slop: allow-file MD9 a record of its date -->\na gate\n")
+        repository.write(
+            "old.md",
+            "<!-- code-slop: allow-file no-avoided-words-in-markdown a record of its date -->\na gate\n"
+        )
         val toml = "[markdown]\n\n[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
 
         val result = check(repository, toml)
@@ -119,7 +125,9 @@ class MarkdownCheckTest {
                     source: "test"
                 """
             )
-        val copy = "<!-- code-slop: allow-file MD9 the rules quote the words that they replace -->\n\na gate\n"
+        val copy =
+            "<!-- code-slop: allow-file no-avoided-words-in-markdown the rules quote the words that they " +
+                "replace -->\n\na gate\n"
         repository.write(".claude/code-slop/catalog/rules/ai-slop/general.md", copy)
         repository.write("a.md", copy)
         val toml = "[markdown]\n\n[exemptions]\nafter = ['ADR-\\d{3} ']\n\n[vocabulary.avoid]\ngate = \"check\"\n"
@@ -132,7 +140,7 @@ class MarkdownCheckTest {
     @Test
     fun `without avoided words, an exemption comment of a Markdown file is not checked`() {
         val repository = repository("lineLength: 120\nfiles:\n  - path: a.md\n    source: \"test\"\n")
-        repository.write("a.md", "<!-- code-slop: allow MD9 -->\na line\n")
+        repository.write("a.md", "<!-- code-slop: allow no-avoided-words-in-markdown -->\na line\n")
 
         assertThat(check(repository).violations).isEmpty()
     }

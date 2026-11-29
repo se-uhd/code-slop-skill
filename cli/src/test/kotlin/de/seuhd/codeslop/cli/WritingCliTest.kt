@@ -45,7 +45,11 @@ class WritingCliTest {
         val lines = out.toString().lines().filter { it.isNotBlank() }
         assertThat(
             lines
-        ).anyMatch { it.startsWith("src/Main.kt:1:") && "(W18:" in it }.anyMatch { it.startsWith("commit ") }
+        ).anyMatch {
+            it.startsWith(
+                "src/Main.kt:1:"
+            ) && "(no-inflated-verbs:" in it
+        }.anyMatch { it.startsWith("commit ") }
         assertThat(lines).noneMatch { it.endsWith("[candidate]") }.noneMatch { it.startsWith("copy/") }
         assertThat(err.toString()).contains("copy/**", "a copy of the notes")
         out.reset()
@@ -59,7 +63,7 @@ class WritingCliTest {
         ).isEqualTo(CheckResult.EXIT_FAILURE)
         out.reset()
         assertThat(run("writing", "--as", "post", "--candidates", "README.md", dir = repository.root)).isEqualTo(0)
-        assertThat(out.toString()).contains("(W31:")
+        assertThat(out.toString()).contains("(no-punchy-fragments:")
         assertThat(run("writing", "--max-count", "many", dir = repository.root)).isEqualTo(CheckResult.EXIT_FAILURE)
     }
 

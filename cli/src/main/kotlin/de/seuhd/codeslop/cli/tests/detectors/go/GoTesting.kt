@@ -168,9 +168,9 @@ internal object GoTime {
         }
 }
 
-/** N2: go test does not run a function whose name or signature does not match. */
+/** `undiscovered-test`: go test does not run a function whose name or signature does not match. */
 class GoTestSignature : Detector {
-    override val rule = "N2"
+    override val rule = "undiscovered-test"
     override val profile = PROFILE
 
     override fun detect(
@@ -210,8 +210,8 @@ class GoTestSignature : Detector {
     }
 }
 
-/** N5: a skip without a reason. */
-class GoSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a reason. Pass the reason.") {
+/** `skip-without-reason`: a skip without a reason. */
+class GoSkipWithoutReason : CallDetector("skip-without-reason", PROFILE, "A skip without a reason. Pass the reason.") {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -227,11 +227,11 @@ class GoSkipWithoutReason : CallDetector("N5", PROFILE, "A skip without a reason
 }
 
 /**
- * T3c: an `if` whose branches only log, and a test that logs and never fails. A probe that plain `go test` does not
- * build, such as one under `//go:build e2e`, is exempt.
+ * `logs-instead-of-failing`: an `if` whose branches only log, and a test that logs and never fails. A probe that plain
+ * `go test` does not build, such as one under `//go:build e2e`, is exempt.
  */
 class GoLogInsteadOfFailure : Detector {
-    override val rule = "T3c"
+    override val rule = "logs-instead-of-failing"
     override val profile = PROFILE
 
     override fun detect(
@@ -328,12 +328,12 @@ class GoLogInsteadOfFailure : Detector {
 }
 
 /**
- * I5: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`, also as a
- * function value or after a dot import. It is also a bare receive from `time.After`, `time.Tick`, or the channel of a
- * new timer, alone or as the one case of a `select`.
+ * `fixed-sleep`: a fixed sleep outside a polling loop, in a file that plain `go test` builds. A sleep is `time.Sleep`,
+ * also as a function value or after a dot import. It is also a bare receive from `time.After`, `time.Tick`, or the
+ * channel of a new timer, alone or as the one case of a `select`.
  */
 class GoSleep : Detector {
-    override val rule = "I5"
+    override val rule = "fixed-sleep"
     override val profile = PROFILE
 
     override fun detect(
@@ -392,13 +392,14 @@ class GoSleep : Detector {
 }
 
 /**
- * T1b: the test sets a timing value of the code under test, but not a variable of its own. A timing value is a field
- * whose name ends with timeout, wait, delay, or interval in any case. The field is unexported, or it is an exported
- * field of an unexported field of the unit, such as `Timeout` of the HTTP client of a service, whatever its name.
+ * `sets-unit-configuration`: the test sets a timing value of the code under test, but not a variable of its own. A
+ * timing value is a field whose name ends with timeout, wait, delay, or interval in any case. The field is unexported,
+ * or it is an exported field of an unexported field of the unit, such as `Timeout` of the HTTP client of a service,
+ * whatever its name.
  */
 class GoTimingField :
     PatternDetector(
-        "T1b",
+        "sets-unit-configuration",
         PROFILE,
         """^[ \t]*(?:\w+\.)*(?:\w+\.(?=[a-z])\w+\.(?=[A-Z])|(?=[a-z]))\w*?(?i:timeout|wait|delay|interval)""" +
             """(?:Ms|MS|Millis|Sec|Secs|Seconds|Duration|Nanos|Ns)?[ \t]*=[^=]""",
@@ -466,10 +467,10 @@ class GoTimingField :
     }
 }
 
-/** I1c: a sentinel error compared by its text. */
+/** `compares-error-by-text`: a sentinel error compared by its text. */
 class GoSentinelText :
     PatternDetector(
-        "I1c",
+        "compares-error-by-text",
         PROFILE,
         """strings\.(?:Contains|HasPrefix|HasSuffix)\(\s*\w+\.Error\(\)\s*,\s*[\w.]+\.Error\(\)\s*\)|""" +
             """\.Error\(\)\s*[!=]=\s*[\w.]+\.Error\(\)""",
@@ -477,11 +478,12 @@ class GoSentinelText :
     )
 
 /**
- * T3: an `if` whose condition never holds, because it compares a value with itself: `x != x`, also after an init
- * statement, or the negation of `reflect.DeepEqual(x, x)` and of the other functions that compare two values.
+ * `always-passing-test`: an `if` whose condition never holds, because it compares a value with itself: `x != x`, also
+ * after an init statement, or the negation of `reflect.DeepEqual(x, x)` and of the other functions that compare two
+ * values.
  */
 class GoTrivialComparison : Detector {
-    override val rule = "T3"
+    override val rule = "always-passing-test"
     override val profile = PROFILE
 
     override fun detect(
@@ -523,14 +525,20 @@ class GoTrivialComparison : Detector {
     }
 }
 
-/** F2: the wall clock. */
+/** `uncontrolled-clock-or-locale`: the wall clock. */
 class GoClock :
-    PatternDetector("F2", PROFILE, """\btime\.Now\(\)""", "The test reads the wall clock.", Severity.CANDIDATE)
+    PatternDetector(
+        "uncontrolled-clock-or-locale",
+        PROFILE,
+        """\btime\.Now\(\)""",
+        "The test reads the wall clock.",
+        Severity.CANDIDATE
+    )
 
-/** T9: a fake logger that drops the fields of a log call. */
+/** `double-discards-needed-data`: a fake logger that drops the fields of a log call. */
 class GoLossyFakeLogger :
     PatternDetector(
-        "T9",
+        "double-discards-needed-data",
         PROFILE,
         """func\s*\([^)]*\)\s*(?:Log|Debug|Info|Warn|Error)\w*\(\s*\w+\s+string\s*,\s*_\s+\.\.\.""",
         "The fake drops the fields of a log call, so a rule about the fields cannot be tested.",

@@ -15,18 +15,21 @@ import de.seuhd.codeslop.cli.writing.detectors.TitleCaseDetector
 import java.nio.file.Path
 
 /**
- * The wording of the Markdown files of `check-markdown`. MD9 refuses the words of `AvoidedWords.forRepository` outside
- * the front matter and the code blocks. The writing rules of `[writing] kinds` apply too, each outside the lines of
- * `<!-- code-slop: allow <ID> <reason> -->`: those of `doc` to every file, and those of `instruction` to the files of
- * [Instructions] besides. The glossary of `[vocabulary] glossary` defines the words of its table of
- * vocabulary to avoid, so MD9 leaves them to it in its own text. Neither MD9 nor the writing rules apply to the copies
- * that `vendor` manages, which code-slop checks in its own repository.
+ * The wording of the Markdown files of `check-markdown`. [AVOIDED_WORDS] refuses the words of
+ * `AvoidedWords.forRepository` outside the front matter and the code blocks. The writing rules of `[writing] kinds`
+ * apply too, each outside the lines of `<!-- code-slop: allow <key> <reason> -->`: those of `doc` to every file, and
+ * those of `instruction` to the files of [Instructions] besides. The glossary of `[vocabulary] glossary` defines the
+ * words of its table of vocabulary to avoid, so [AVOIDED_WORDS] leaves them to it in its own text. Neither rule applies
+ * to the copies that `vendor` manages, which code-slop checks in its own repository.
  */
 class MarkdownWording(
     private val config: Config,
     private val root: Path
 ) {
-    /** The violations of MD9 and of the writing rules in [files], the lines of each Markdown file by its path. */
+    /**
+     * The violations of `no-avoided-words-in-markdown` and of the writing rules in [files], the lines of each Markdown
+     * file by its path.
+     */
     fun violations(files: Map<String, List<String>>): List<Violation> {
         val layout = Layout(config.table("vendor"), Resources.bundled(), "")
         val checked = files.filterKeys { !layout.manages(it) }
@@ -57,7 +60,9 @@ class MarkdownWording(
     ): List<Violation> =
         exemptions.toSortedMap().flatMap { (path, exemption) ->
             val text =
-                MarkdownLines(files.getValue(path)).text(indented = true).filterNot { exemption.covers(MD9, it.first) }
+                MarkdownLines(
+                    files.getValue(path)
+                ).text(indented = true).filterNot { exemption.covers(AVOIDED_WORDS, it.first) }
             val own = glossary?.takeIf { it.first == path }?.second.orEmpty()
             exemption.invalid.map { (index, message) -> Violation(path, index + 1, message) } +
                 text.flatMap { (index, line) ->
@@ -92,6 +97,6 @@ class MarkdownWording(
     }
 
     private companion object {
-        const val MD9 = "MD9"
+        const val AVOIDED_WORDS = "no-avoided-words-in-markdown"
     }
 }

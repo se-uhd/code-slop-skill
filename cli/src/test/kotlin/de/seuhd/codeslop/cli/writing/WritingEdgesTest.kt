@@ -60,13 +60,32 @@ class WritingEdgesTest {
         val passage = Passage(TextKind.MESSAGE, "a.kt", 10, listOf("first line", "uses a footgun", "quietly"))
         val context = WritingContext(AvoidedWords(mapOf("footgun" to "the mistake")))
 
-        assertThat(found("W4", listOf(passage), context)).containsExactly(11)
-        assertThat(found("W7", listOf(passage))).containsExactly(12)
-        assertThat(found("W1", listOf(passage.copy(lines = listOf("a", "b \u2014 c"))))).containsExactly(11)
-        assertThat(found("W3", listOf(passage.copy(lines = listOf("a.", (1..35).joinToString(" ") { "w" }))))).isEmpty()
+        assertThat(found("no-avoided-words-in-messages", listOf(passage), context)).containsExactly(11)
+        assertThat(found("no-magic-adverbs", listOf(passage))).containsExactly(12)
+        assertThat(
+            found("no-typographic-characters", listOf(passage.copy(lines = listOf("a", "b \u2014 c"))))
+        ).containsExactly(11)
         assertThat(
             found(
-                "W3",
+                "sentence-within-word-limit",
+                listOf(
+                    passage.copy(
+                        lines =
+                            listOf(
+                                "a.",
+                                (1..35).joinToString(
+                                    " "
+                                ) {
+                                    "w"
+                                }
+                            )
+                    )
+                )
+            )
+        ).isEmpty()
+        assertThat(
+            found(
+                "sentence-within-word-limit",
                 listOf(
                     passage.copy(
                         lines =
@@ -151,15 +170,23 @@ class WritingEdgesTest {
     }
 
     @Test
-    fun `a list ends at other text, the proper nouns of the context count, and findings sort by rule number`() {
+    fun `a list ends at other text, the proper nouns of the context count, and findings sort by the catalog`() {
         val sentence = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("We utilize the cache for all of them.")))
-        val both = Writing(listOf(rules.getValue("W18"), rules.getValue("W3")), WritingContext(maxSentenceWords = 3))
+        val both =
+            Writing(
+                listOf(rules.getValue("no-inflated-verbs"), rules.getValue("sentence-within-word-limit")),
+                WritingContext(maxSentenceWords = 3)
+            )
 
-        assertThat(found("W41", doc("**a** text\n\n- **b**: x\n- c"))).isEmpty()
-        assertThat(found("W41", doc("- **a**: x\n- **b**: y\n- **c**: z\n\nText."))).containsExactly(1)
+        assertThat(found("no-bold-item-openings", doc("**a** text\n\n- **b**: x\n- c"))).isEmpty()
+        assertThat(
+            found("no-bold-item-openings", doc("- **a**: x\n- **b**: y\n- **c**: z\n\nText."))
+        ).containsExactly(1)
         val gradle = WritingContext(properNouns = setOf("Gradle"))
-        assertThat(found("W11", doc("## Using Gradle Locally"), gradle)).isEmpty()
-        assertThat(both.findings(sentence).map { it.rule }).containsExactly("W3", "W18")
+        assertThat(found("sentence-case-headings", doc("## Using Gradle Locally"), gradle)).isEmpty()
+        assertThat(
+            both.findings(sentence).map { it.rule }
+        ).containsExactly("sentence-within-word-limit", "no-inflated-verbs")
     }
 
     @Test
@@ -207,19 +234,19 @@ class WritingEdgesTest {
     @Test
     fun `a part in parentheses before a heading is no first word, and a range of characters holds its ends`() {
         val heading = Passage(TextKind.DOC, "a.md", 3, listOf("(Draft) Running Tests Locally"), Passage.Role.HEADING)
-        val w11 = Writing(listOf(rules.getValue("W11")), WritingContext())
+        val w11 = Writing(listOf(rules.getValue("sentence-case-headings")), WritingContext())
         val title = w11.findings(listOf(heading), Detection.entries.toSet())
 
         assertThat(title.single().message).contains("Tests, Locally").doesNotContain("Running")
         val arrows = Passage(TextKind.COMMENT, "a.kt", 1, listOf("\u2190 a \u21a8", "\u218f \u21a9"))
-        assertThat(found("W1", listOf(arrows))).containsExactly(1, 1)
+        assertThat(found("no-typographic-characters", listOf(arrows))).containsExactly(1, 1)
     }
 
     @Test
     fun `a list of exactly half bold items and a sentence of exactly the maximum pass`() {
-        assertThat(found("W41", doc("- **a**: x\n- **b**: y\n- c\n- d"))).isEmpty()
-        assertThat(found("W31", doc("One two three four. Five. Six."))).isEmpty()
-        assertThat(found("W31", doc("One two three. Five. Six."))).containsExactly(1)
+        assertThat(found("no-bold-item-openings", doc("- **a**: x\n- **b**: y\n- c\n- d"))).isEmpty()
+        assertThat(found("no-punchy-fragments", doc("One two three four. Five. Six."))).isEmpty()
+        assertThat(found("no-punchy-fragments", doc("One two three. Five. Six."))).containsExactly(1)
     }
 
     @Test
@@ -253,7 +280,8 @@ class WritingEdgesTest {
         Files.createDirectories(plugin.resolve("rules"))
         Files.writeString(
             plugin.resolve("rules/writing.toml"),
-            "[[rule]]\nid = \"W1\"\ntitle = \"A rule\"\ndetection = \"heuristic\"\ndetector = \"none\"\n" +
+            "[[rule]]\nid = \"no-typographic-characters\"\ntitle = \"A rule\"\ndetection = \"heuristic\"\n" +
+                "detector = \"none\"\n" +
                 "kinds = [\"comment\", \"prose\"]\n" +
                 "examples = [{ kind = \"doc\", bad = \"a\", good = \"b\" }]\n"
         )
@@ -267,9 +295,9 @@ class WritingEdgesTest {
             ).check(emptyMap()).violations
 
         assertThat(violations.map { it.message })
-            .anyMatch { it.startsWith("W1:") && "none" in it }
-            .anyMatch { it.startsWith("W1:") && "prose" in it }
-            .anyMatch { it.startsWith("W1:") && "comment" in it }
+            .anyMatch { it.startsWith("no-typographic-characters:") && "none" in it }
+            .anyMatch { it.startsWith("no-typographic-characters:") && "prose" in it }
+            .anyMatch { it.startsWith("no-typographic-characters:") && "comment" in it }
         assertThat(violations.map { it.path }).anyMatch { it.endsWith("WordsDetector") }
         assertThat(
             WritingRule.of(Catalog.load(Resources(plugin))).single().let {
@@ -324,20 +352,27 @@ class WritingEdgesTest {
 
     @Test
     fun `each scope of the patterns reads its own part of a passage`() {
-        assertThat(found("W37", doc("Not a framework.\nNot a library.\nJust a jar."))).containsExactly(1)
-        assertThat(found("W16", doc("A start\nImagine more."))).isEmpty()
-        assertThat(found("W16", doc("Imagine more.\nA start"))).containsExactly(1)
+        assertThat(
+            found("no-narrowing-denials", doc("Not a framework.\nNot a library.\nJust a jar."))
+        ).containsExactly(1)
+        assertThat(found("no-imagine-openings", doc("A start\nImagine more."))).isEmpty()
+        assertThat(found("no-imagine-openings", doc("Imagine more.\nA start"))).containsExactly(1)
     }
 
     @Test
-    fun `findings on one line follow the number of their rule, and a problem names the known kinds`() {
+    fun `findings on one line follow the order of the catalog, and a problem names the known kinds`() {
         val comment = listOf(Passage(TextKind.COMMENT, "a.kt", 1, listOf("utilize effortlessly")))
 
-        assertThat(Writing(listOf(rules.getValue("W18"), rules.getValue("W7"))).findings(comment).map { it.rule })
-            .containsExactly("W7", "W18")
+        assertThat(
+            Writing(
+                listOf(rules.getValue("no-inflated-verbs"), rules.getValue("no-magic-adverbs"))
+            ).findings(comment).map {
+                it.rule
+            }
+        ).containsExactly("no-magic-adverbs", "no-inflated-verbs")
         assertThat(WritingChecks(Config(Toml.parse("[writing]\nkinds = ['x']\n")), null).problems.single())
             .contains(TextKind.COMMENT.key, TextKind.MESSAGE.key)
-        assertThat(rules.getValue("W1").title).startsWith("The text")
+        assertThat(rules.getValue("no-typographic-characters").title).startsWith("The text")
     }
 
     @Test
@@ -351,10 +386,10 @@ class WritingEdgesTest {
         val findings =
             WritingReport(
                 repository.root,
-                Config(Toml.parse("[writing]\nconventions = ['W11']\n"))
+                Config(Toml.parse("[writing]\nconventions = ['sentence-case-headings']\n"))
             ).findings(TextKind.entries.toSet(), emptyList(), "HEAD", null, candidates = false)
 
-        assertThat(findings.map { it.rule }).contains("W11", "W6")
+        assertThat(findings.map { it.rule }).contains("sentence-case-headings", "no-self-announcement")
     }
 
     @Test
@@ -365,12 +400,26 @@ class WritingEdgesTest {
                 "p.md",
                 "A footgun.\n\n| Avoid | Use instead |\n|---|---|\n| footgun | the mistake |".lines()
             )
-        val writing = Writing(listOf(rules.getValue("W4"), rules.getValue("W22")), context)
+        val writing =
+            Writing(
+                listOf(rules.getValue("no-avoided-words-in-messages"), rules.getValue("no-figurative-jargon")),
+                context
+            )
 
         val all = writing.findings(post.map { it.copy(kind = TextKind.POST) }, Detection.entries.toSet())
 
-        assertThat(all.map { it.rule to it.candidate }).containsExactly("W4" to true, "W22" to false)
-        assertThat(writing.findings(post.map { it.copy(kind = TextKind.POST) }).map { it.rule }).containsExactly("W22")
+        assertThat(all.map { it.rule to it.candidate }).containsExactly(
+            "no-avoided-words-in-messages" to true,
+            "no-figurative-jargon" to false
+        )
+        assertThat(
+            writing
+                .findings(
+                    post.map {
+                        it.copy(kind = TextKind.POST)
+                    }
+                ).map { it.rule }
+        ).containsExactly("no-figurative-jargon")
         assertThat(post.map { it.role }).containsExactly(Passage.Role.TEXT, Passage.Role.TABLE, Passage.Role.TABLE)
         assertThat(post.last().lines).containsExactly("| X | the mistake |")
         assertThat(WritingRule.exampleKinds(TextKind.REPLY)).containsExactlyInAnyOrder("reply", "post", "doc")
@@ -385,7 +434,7 @@ class WritingEdgesTest {
                 "This PR replaces #162.\n\nThis PR is its own test.\n\nThis PR adds a cache.".lines()
             )
 
-        assertThat(found("W6", posts.map { it.copy(kind = TextKind.POST) })).containsExactly(5)
+        assertThat(found("no-self-announcement", posts.map { it.copy(kind = TextKind.POST) })).containsExactly(5)
     }
 
     @Test
@@ -397,28 +446,31 @@ class WritingEdgesTest {
 
         assertThat(
             report.texts(TextKind.POST, listOf("post.md"), candidates = false).map { it.rule }
-        ).containsExactly("W6")
+        ).containsExactly("no-self-announcement")
         assertThat(report.texts(TextKind.COMMIT, listOf("msg.txt"), candidates = true).map { it.rule to it.line })
-            .containsExactly("W6" to 3)
+            .containsExactly("no-self-announcement" to 3)
     }
 
     @Test
-    fun `need only is a candidate of W47, because the main verb need takes an object, and need not fails W23`() {
+    fun `need only is a candidate of no-modal-need, as need takes an object, and need not fails no-stock-phrases`() {
         val passages =
             listOf(
                 Passage(TextKind.COMMENT, "a.kt", 1, listOf("The events need only the Kotlin module")),
                 Passage(TextKind.COMMENT, "a.kt", 2, listOf("The caller need not close it"))
             )
         val writing =
-            Writing(listOf(rules.getValue("W23"), rules.getValue("W47")), WritingContext(conventions = setOf("W23")))
+            Writing(
+                listOf(rules.getValue("no-stock-phrases"), rules.getValue("no-modal-need")),
+                WritingContext(conventions = setOf("no-stock-phrases"))
+            )
 
-        assertThat(writing.findings(passages).map { it.rule to it.line }).containsExactly("W23" to 2)
+        assertThat(writing.findings(passages).map { it.rule to it.line }).containsExactly("no-stock-phrases" to 2)
         assertThat(
             writing.findings(passages, Detection.entries.toSet()).filter { it.candidate }.map {
                 it.rule to
                     it.line
             }
-        ).containsExactly("W47" to 1)
+        ).containsExactly("no-modal-need" to 1)
     }
 
     @ParameterizedTest
@@ -428,7 +480,7 @@ class WritingEdgesTest {
     ) {
         val vocabulary = AvoidedWords(mapOf("effortlessly" to "the fact"))
         val passages = listOf(Passage(kind, "a", 1, listOf("It effortlessly fails.")))
-        val writing = listOf(rules.getValue("W4"), rules.getValue("W7"))
+        val writing = listOf(rules.getValue("no-avoided-words-in-messages"), rules.getValue("no-magic-adverbs"))
 
         val alone = Writing(writing, WritingContext(vocabulary)).findings(passages).map { it.rule }
         val beside =
@@ -439,17 +491,17 @@ class WritingEdgesTest {
 
         when (kind) {
             TextKind.COMMENT, TextKind.DOC -> {
-                assertThat(alone).containsExactly("W7")
+                assertThat(alone).containsExactly("no-magic-adverbs")
                 assertThat(beside).isEmpty()
             }
 
             TextKind.COMMIT, TextKind.MESSAGE -> {
-                assertThat(alone).containsExactly("W4")
-                assertThat(beside).containsExactly("W4")
+                assertThat(alone).containsExactly("no-avoided-words-in-messages")
+                assertThat(beside).containsExactly("no-avoided-words-in-messages")
             }
 
             else -> {
-                assertThat(alone).containsExactly("W7")
+                assertThat(alone).containsExactly("no-magic-adverbs")
             }
         }
     }
@@ -465,7 +517,7 @@ class WritingEdgesTest {
                     "<p>Run <code>a $dash b</code> now.</p>"
             )
 
-        assertThat(found("W1", passages)).containsExactly(1, 3, 6, 12)
+        assertThat(found("no-typographic-characters", passages)).containsExactly(1, 3, 6, 12)
     }
 
     @Test
@@ -477,18 +529,21 @@ class WritingEdgesTest {
                 "The tool $dash works.",
                 "",
                 "```markdown",
-                "<!-- code-slop: allow-file W1 the rules quote it -->",
+                "<!-- code-slop: allow-file no-typographic-characters the rules quote it -->",
                 "```"
             )
 
-        assertThat(found("W1", passages)).containsExactly(8)
+        assertThat(found("no-typographic-characters", passages)).containsExactly(8)
         assertThat(
-            MarkdownExemptions(lines, ExemptionComment.from(Config.EMPTY, setOf("W1"))).covers("W1", 0)
+            MarkdownExemptions(
+                lines,
+                ExemptionComment.from(Config.EMPTY, setOf("no-typographic-characters"))
+            ).covers("no-typographic-characters", 0)
         ).isFalse()
     }
 
     @Test
-    fun `W1 finds the long and hooked arrows, W2 the hourglass and the star, and the symbol of a key passes`() {
+    fun `the long and hooked arrows, the hourglass, and the star are findings, and the symbol of a key passes`() {
         val message =
             Passage(
                 TextKind.MESSAGE,
@@ -501,8 +556,8 @@ class WritingEdgesTest {
                 )
             )
 
-        assertThat(found("W1", listOf(message))).containsExactly(1, 1, 1, 1)
-        assertThat(found("W2", listOf(message))).containsExactly(2, 2)
+        assertThat(found("no-typographic-characters", listOf(message))).containsExactly(1, 1, 1, 1)
+        assertThat(found("no-emoji-in-messages", listOf(message))).containsExactly(2, 2)
     }
 
     @Test
@@ -526,10 +581,17 @@ class WritingEdgesTest {
             )
         val vocabulary = WritingContext(AvoidedWords(mapOf("heavy lifting" to "the work")))
 
-        assertThat(found("W17", wrapped) + found("W12", wrapped) + found("W19", wrapped) + found("W22", wrapped))
-            .containsExactly(1, 2, 5, 6)
-        assertThat(found("W22", listOf(comment)) + found("W7", listOf(comment))).containsExactly(3, 4, 5, 6)
-        assertThat(found("W4", listOf(comment.copy(kind = TextKind.MESSAGE)), vocabulary)).containsExactly(3)
+        assertThat(
+            found("plain-copula", wrapped) + found("plain-location-wording", wrapped) +
+                found("no-worth-noting-phrases", wrapped) +
+                found("no-figurative-jargon", wrapped)
+        ).containsExactly(1, 2, 5, 6)
+        assertThat(
+            found("no-figurative-jargon", listOf(comment)) + found("no-magic-adverbs", listOf(comment))
+        ).containsExactly(3, 4, 5, 6)
+        assertThat(
+            found("no-avoided-words-in-messages", listOf(comment.copy(kind = TextKind.MESSAGE)), vocabulary)
+        ).containsExactly(3)
         assertThat(AvoidedWords(mapOf("quietly" to "the fact")).find("It qui\u200Betly drops")).hasSize(1)
     }
 }

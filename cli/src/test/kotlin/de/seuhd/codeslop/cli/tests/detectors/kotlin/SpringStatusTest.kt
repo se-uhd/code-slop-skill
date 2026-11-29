@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** N11 finds the status matchers of Spring in the profile of Spring, also in a test that does not import AssertJ. */
+/**
+ * `weak-assertion-of-known-value` finds the status matchers of Spring in the profile of Spring, also in a test that
+ * does not import AssertJ.
+ */
 class SpringStatusTest {
     @TempDir
     lateinit var root: Path
@@ -27,6 +30,8 @@ class SpringStatusTest {
             }
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).candidates("N11", "src/test/kotlin/StatusTest.kt", text)).containsExactly(6, 8)
+        assertThat(
+            RepositoryScan(root).candidates("weak-assertion-of-known-value", "src/test/kotlin/StatusTest.kt", text)
+        ).containsExactly(6, 8)
     }
 }

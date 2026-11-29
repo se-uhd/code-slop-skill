@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The forms of a pointer of CM1 in the layouts of other repositories. */
+/** The forms of a pointer of `comment-is-a-pointer` in the layouts of other repositories. */
 class PointerFormsTest {
     @TempDir
     private lateinit var dir: Path

@@ -2,25 +2,25 @@ import * as vt from "vitest";
 import { expect, test } from "vitest";
 import { total } from "../src/app";
 
-vt.it.only("namespace import", () => { vt.expect(total(1, 2)).toBe(3); }); // variant V01 N6
-test["only"]("bracket access", () => { expect(total(1, 2)).toBe(3); }); // variant V02 N6
-test("context skip", (ctx) => { ctx.skip(); expect(total(1, 2)).toBe(3); }); // variant V03 N5
+vt.it.only("namespace import", () => { vt.expect(total(1, 2)).toBe(3); }); // variant V01 focused-test
+test["only"]("bracket access", () => { expect(total(1, 2)).toBe(3); }); // variant V02 focused-test
+test("context skip", (ctx) => { ctx.skip(); expect(total(1, 2)).toBe(3); }); // variant V03 skip-without-reason
 test("context skip with a note", (ctx) => { ctx.skip("Waits for issue 42"); expect(total(1, 2)).toBe(3); });
 test("t", async () => {
   const x = total(1, 2);
-  vt.expect(x).toBe(x); // variant V04 T3
-  expect(1 + 1).toBe(2); // variant V05 T3
-  expect(x).toMatchObject(x); // variant V06 T3
-  expect((x + 1) * 2).toBe((x + 1) * 2); // variant V07 T3
-  [Promise.resolve(x)].map((p) => expect(p).resolves.toBe(3)); // variant V08 N3
+  vt.expect(x).toBe(x); // variant V04 always-passing-test
+  expect(1 + 1).toBe(2); // variant V05 always-passing-test
+  expect(x).toMatchObject(x); // variant V06 always-passing-test
+  expect((x + 1) * 2).toBe((x + 1) * 2); // variant V07 always-passing-test
+  [Promise.resolve(x)].map((p) => expect(p).resolves.toBe(3)); // variant V08 assertion-not-awaited
   await Promise.all([Promise.resolve(x)].map((p) => expect(p).resolves.toBe(3)));
-  await expect(Promise.reject(new Error("x"))).rejects.toBeInstanceOf(Error); // variant V09 N9
-  expect(() => total(1, 2)).toThrow(/.*/); // variant V10 N9
+  await expect(Promise.reject(new Error("x"))).rejects.toBeInstanceOf(Error); // variant V09 broad-expected-failure
+  expect(() => total(1, 2)).toThrow(/.*/); // variant V10 broad-expected-failure
   expect(() => total(1, 2)).toThrow(/too large/);
-  vt.expect(x); // variant V11 N4
-  expect // variant V12 T3
+  vt.expect(x); // variant V11 assertion-without-check
+  expect // variant V12 always-passing-test
     (x).toBe(x);
-  const s = `${expect(x).toBe(x)}`; // variant V13 T3
-  const u = `a ${`b ${expect(x).toBe(x)}`}`; // variant V13b T3: a template in a template
+  const s = `${expect(x).toBe(x)}`; // variant V13 always-passing-test
+  const u = `a ${`b ${expect(x).toBe(x)}`}`; // variant V13b always-passing-test: a template in a template
   const v = `\${expect(x).toBe(x)}`;
 });

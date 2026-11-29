@@ -26,7 +26,7 @@ import kotlin.io.path.readText
  * the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
  * It reads the files that the checks read ([WritingChecks.reads]), without a source file that a generator marks. As in
- * the checks, an exemption comment with the ID of a rule exempts its lines of a comment or a Markdown file.
+ * the checks, an exemption comment with the key of a rule exempts its lines of a comment or a Markdown file.
  */
 class WritingReport(
     private val root: Path,
@@ -73,7 +73,7 @@ class WritingReport(
                         scope.exempt(it.rule, it.line)
                     }
                 }.distinct()
-                .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
+                .sortedWith(writing.order)
         val ofCommits =
             if (range == null || TextKind.COMMIT !in kinds) {
                 emptyList()

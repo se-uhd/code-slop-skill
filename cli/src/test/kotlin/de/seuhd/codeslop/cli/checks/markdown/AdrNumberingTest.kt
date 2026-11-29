@@ -3,7 +3,10 @@ package de.seuhd.codeslop.cli.checks.markdown
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** MD7 for a folder of records named by their date, which `numbered: false` leaves to their names. */
+/**
+ * `decision-records-numbered-without-gaps` for a folder of records named by their date, which `numbered: false` leaves
+ * to their names.
+ */
 class AdrNumberingTest {
     private fun violations(numbered: String): List<String> {
         val limits =
@@ -23,7 +26,7 @@ class AdrNumberingTest {
     }
 
     @Test
-    fun `records named by date fail MD7 by default and pass with numbered false`() {
+    fun `records named by date fail decision-records-numbered-without-gaps by default and pass with numbered false`() {
         assertThat(violations("")).singleElement().matches { "without a gap" in it }
         assertThat(violations("      numbered: false\n")).isEmpty()
         assertThat(violations("      numbered: true\n")).singleElement().matches { "without a gap" in it }

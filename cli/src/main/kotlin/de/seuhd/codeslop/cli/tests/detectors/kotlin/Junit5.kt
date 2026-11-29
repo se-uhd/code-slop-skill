@@ -23,11 +23,11 @@ private const val PROFILE = "kotlin/junit5"
 private val JUNIT = arrayOf("org.junit.", "kotlin.test.")
 
 /**
- * N1: JUnit runs no test function that returns a value, such as an expression body that ends with an AssertJ chain, no
- * private test function, and no test of an inner class without `@Nested`.
+ * `runner-skips-test-form`: JUnit runs no test function that returns a value, such as an expression body that ends with
+ * an AssertJ chain, no private test function, and no test of an inner class without `@Nested`.
  */
 class Junit5RejectedTest : Detector {
-    override val rule = "N1"
+    override val rule = "runner-skips-test-form"
     override val profile = PROFILE
 
     override fun detect(
@@ -90,11 +90,11 @@ class Junit5RejectedTest : Detector {
 }
 
 /**
- * N1 as a candidate: a test function whose expression body ends with a call of an unknown type, such as a helper of the
- * tests. JUnit runs the test only when the call returns Unit.
+ * `runner-skips-test-form` as a candidate: a test function whose expression body ends with a call of an unknown type,
+ * such as a helper of the tests. JUnit runs the test only when the call returns Unit.
  */
 class Junit5UnknownReturn : Detector {
-    override val rule = "N1"
+    override val rule = "runner-skips-test-form"
     override val profile = PROFILE
     override val severity = Severity.CANDIDATE
 
@@ -267,11 +267,12 @@ internal object TestReturns {
 }
 
 /**
- * N5: a disabled test without a reason of at least two words, as an exemption comment needs. A test that skips itself
- * without such a reason counts too, such as `assumeTrue(false)`, `Assumptions.abort()`, or a `TestAbortedException`.
+ * `skip-without-reason`: a disabled test without a reason of at least two words, as an exemption comment needs. A test
+ * that skips itself without such a reason counts too, such as `assumeTrue(false)`, `Assumptions.abort()`, or a
+ * `TestAbortedException`.
  */
 class Junit5DisabledWithoutReason : Detector {
-    override val rule = "N5"
+    override val rule = "skip-without-reason"
     override val profile = PROFILE
 
     override fun detect(
@@ -328,9 +329,9 @@ class Junit5DisabledWithoutReason : Detector {
     }
 }
 
-/** N8: a catch that also swallows the AssertionError of a failed assertion. */
+/** `swallowed-failure`: a catch that also swallows the AssertionError of a failed assertion. */
 class Junit5CatchesAssertionError : Detector {
-    override val rule = "N8"
+    override val rule = "swallowed-failure"
     override val profile = PROFILE
 
     override fun detect(
@@ -359,12 +360,12 @@ class Junit5CatchesAssertionError : Detector {
 }
 
 /**
- * N9: an expected exception so broad that the test passes for the wrong failure, also `runCatching { }.isFailure` in
- * `assertTrue`, which holds for any throwable.
+ * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure, also
+ * `runCatching { }.isFailure` in `assertTrue`, which holds for any throwable.
  */
 class Junit5BroadException :
     CallDetector(
-        "N9",
+        "broad-expected-failure",
         PROFILE,
         "The expected exception is so broad that the test passes for the wrong failure. Expect the exact type."
     ) {
@@ -388,9 +389,9 @@ class Junit5BroadException :
     }
 }
 
-/** F6: a retry that hides a flaky test. */
+/** `retry-hides-flaky-test`: a retry that hides a flaky test. */
 class Junit5Retry : Detector {
-    override val rule = "F6"
+    override val rule = "retry-hides-flaky-test"
     override val profile = PROFILE
 
     override fun detect(
@@ -403,10 +404,10 @@ class Junit5Retry : Detector {
             .map { Finding(file.tokens.line(it.at), "A retry hides a flaky test. Fix the cause of the flakiness.") }
 }
 
-/** T3: an assertion that cannot fail. */
+/** `always-passing-test`: an assertion that cannot fail. */
 class Junit5TrivialAssertion :
     CallDetector(
-        "T3",
+        "always-passing-test",
         PROFILE,
         "The assertion cannot fail. Compare the result of the code under test with an independent value."
     ) {

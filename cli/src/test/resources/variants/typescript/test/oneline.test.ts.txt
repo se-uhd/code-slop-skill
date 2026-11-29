@@ -1,1 +1,1 @@
-import { test } from "node:test"; test.only("first line", () => {}); // variant N10 N6
+import { test } from "node:test"; test.only("first line", () => {}); // variant expected-failure-around-several-statements focused-test

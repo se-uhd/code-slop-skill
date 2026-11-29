@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** T1b finds an exported timing field of an unexported field of the unit, whatever the unexported field is called. */
+/**
+ * `sets-unit-configuration` finds an exported timing field of an unexported field of the unit, whatever the unexported
+ * field is called.
+ */
 class TimingThroughFieldTest {
     @TempDir
     lateinit var root: Path
@@ -29,6 +32,8 @@ class TimingThroughFieldTest {
             }
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("T1b", "client_test.go", text)).containsExactly(5, 6, 7)
+        assertThat(
+            RepositoryScan(root).errors("sets-unit-configuration", "client_test.go", text)
+        ).containsExactly(5, 6, 7)
     }
 }

@@ -2,7 +2,7 @@ title = "The Node.js runtime"
 names = ["Node.js", "Node"]
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
 bad = '''
 await new Promise((resolve) => setTimeout(resolve, 500))
 for (let i = 0; i < 3; i++) {
@@ -21,7 +21,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve))
 '''
 
 [[rule]]
-id = "F2"
+id = "uncontrolled-clock-or-locale"
 bad = '''
 const order = { createdAt: Date.now() }
 '''
@@ -30,7 +30,7 @@ const order = { createdAt: Date.parse('2026-11-27T10:00:00Z') }
 '''
 
 [[rule]]
-id = "I12"
+id = "double-reads-arguments-by-position"
 bad = '''
 const output = args[3]
 '''
@@ -39,7 +39,7 @@ const output = parseArgs(args).output
 '''
 
 [[rule]]
-id = "T7"
+id = "rewrites-own-expected-output"
 bad = '''
 writeFileSync(golden, render(order))
 '''
@@ -49,7 +49,7 @@ writeFileSync(join(tmp, 'order.txt'), render(order))
 '''
 
 [[rule]]
-id = "I1"
+id = "repeats-production-text"
 bad = '''
 assert.equal(error.message, 'An order needs at least one item')
 '''
@@ -62,47 +62,47 @@ throw new OrderError('EMPTY_ORDER', 'An order needs at least one item')
 '''
 
 [[not-applicable]]
-id = "T1b"
+id = "sets-unit-configuration"
 reason = "A module receives its settings as options, so a test that sets one passes it as an option, and the review judges it."
 
 [[not-applicable]]
-id = "T2b"
+id = "boundary-from-production-constant"
 reason = "Constants are imported under any name, so a reference cannot be told from a local value, and the review judges it."
 
 [[not-applicable]]
-id = "T3c"
-reason = "A test fails by an exception or a rejected promise, so a test that only logs has no assertion, which T3 covers in a review."
+id = "logs-instead-of-failing"
+reason = "A test fails by an exception or a rejected promise, so a test that only logs has no assertion, which `always-passing-test` covers in a review."
 
 [[not-applicable]]
-id = "T11"
+id = "ignored-check-status"
 reason = "JavaScript has no command lists whose status the runner ignores."
 
 [[not-applicable]]
-id = "I1c"
-reason = "Errors are compared by their class, and N9 covers a matcher that accepts any error."
+id = "compares-error-by-text"
+reason = "Errors are compared by their class, and `broad-expected-failure` covers a matcher that accepts any error."
 
 [[not-applicable]]
-id = "I3"
+id = "reaches-into-internals"
 reason = "Private members are private only for the compiler, so a test that reaches one does so through a cast, which the review judges."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "A test that reads the console output replaces the console, which the review judges."
 
 [[not-applicable]]
-id = "I6"
+id = "searches-source-text"
 reason = "Reading the source text in a test is rare, and the review judges it."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "The runners run a test function whatever it returns."
 
 [[not-applicable]]
-id = "N2"
+id = "undiscovered-test"
 reason = "The configuration of the runner decides which files are tests, which the scanner does not read."
 
 [[not-applicable]]
-id = "N8"
+id = "swallowed-failure"
 reason = "An empty catch around an assertion is rare, and the review judges it."
 
 [diff]

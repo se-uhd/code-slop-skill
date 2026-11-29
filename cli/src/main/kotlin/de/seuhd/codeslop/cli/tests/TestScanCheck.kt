@@ -46,7 +46,7 @@ class TestScanCheck : Check {
                 notes = reported(result) + result.notes
             )
 
-        /** The reported findings, each as `path:line: [ID] message`, and a line that says why they pass. */
+        /** The reported findings, each as `path:line: [key] message`, and a line that says why they pass. */
         fun reported(result: ScanResult): List<String> =
             if (result.reported.isEmpty()) {
                 emptyList()

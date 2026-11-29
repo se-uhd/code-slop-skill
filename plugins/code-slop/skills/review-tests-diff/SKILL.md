@@ -38,16 +38,18 @@ Git repository, stop and suggest `/code-slop:review-tests`.
    on stdout. Every error is a finding unless you show that the scanner is wrong. Judge each candidate as in
    `review-tests`.
 
-3. **Rules of a diff.** Read the rules of group A in `rules/tests.toml`:
-   - A1: An expected value of a test changes in the same diff as the production code that computes it. Ask which
-     requirement explains the new value. Without one, the agent may have copied the output of the code into the test.
-   - A2: A change weakens a test. It removes an assertion, adds a skip, broadens an expected exception, lowers a
-     threshold in a build file, or adds an exemption or a baseline entry. Check that each reason holds.
-   - A3 belongs to the comment catalog: comments that narrate the steps of a test.
+3. **Rules of a diff.** Read the rules of the group `changes-that-weaken-tests` in `rules/tests.toml`:
+   - `expected-value-follows-code`: An expected value of a test changes in the same diff as the production code that
+     computes it. Ask which requirement explains the new value. Without one, the agent may have copied the output of the
+     code into the test.
+   - `change-weakens-test`: A change weakens a test. It removes an assertion, adds a skip, broadens an expected
+     exception, lowers a threshold in a build file, or adds an exemption or a baseline entry. Check that each reason
+     holds.
+   - `comments-narrate-test-steps` belongs to the comment catalog: comments that narrate the steps of a test.
 
 4. **Judgment.** For each changed test, apply the rules of `review-tests` step 4 to the changed lines and the lines
    that they depend on. For changed production code without a changed test, name the behavior that no test checks
-   (G1 when stored data depends on it).
+   (`derivation-without-golden-test` when stored data depends on it).
 
 5. **Confirmation.** Create a detached scratch worktree of the working tree, and copy the changed files into it.
    Commit nothing in the checkout of the user. In the worktree, revert or break each changed production line that a new

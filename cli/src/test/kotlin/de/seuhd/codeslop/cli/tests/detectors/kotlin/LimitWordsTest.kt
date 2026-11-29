@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** T2b finds a constant of a limit by a word of a limit anywhere in its name, not only by the prefix MAX_ or MIN_. */
+/**
+ * `boundary-from-production-constant` finds a constant of a limit by a word of a limit anywhere in its name, not only
+ * by the prefix MAX_ or MIN_.
+ */
 class LimitWordsTest {
     @TempDir
     lateinit var root: Path
@@ -35,7 +38,7 @@ class LimitWordsTest {
 
         val lines =
             RepositoryScan(root).errors(
-                "T2b",
+                "boundary-from-production-constant",
                 "src/test/kotlin/LimitsTest.kt",
                 text,
                 mapOf("src/main/kotlin/Limits.kt" to production)
@@ -49,11 +52,18 @@ class LimitWordsTest {
         val production = "package shop\n\nobject Limits {\n    const val CAP_ITEMS = 5\n    const val ITEMS = 9\n}\n"
         val text = "import shop.Limits\n\nval a = Limits.CAP_ITEMS + 1\nval b = Limits.ITEMS + 1\n"
         val config =
-            Config(mapOf("tests" to mapOf("rules" to mapOf("T2b" to mapOf("prefixes" to listOf("CAP_"))))))
+            Config(
+                mapOf(
+                    "tests" to
+                        mapOf(
+                            "rules" to mapOf("boundary-from-production-constant" to mapOf("prefixes" to listOf("CAP_")))
+                        )
+                )
+            )
 
         val lines =
             RepositoryScan(root, config).errors(
-                "T2b",
+                "boundary-from-production-constant",
                 "src/test/kotlin/LimitsTest.kt",
                 text,
                 mapOf("src/main/kotlin/Limits.kt" to production)

@@ -10,7 +10,8 @@ package de.seuhd.codeslop.cli.writing
 object Quotations {
     /**
      * [text] with each quotation replaced by [placeholder], which keeps a `.`, `!`, or `?` that ends the quotation. A
-     * quotation in typographic quotes keeps its quotes around the placeholder, so that W1 still finds them.
+     * quotation in typographic quotes keeps its quotes around the placeholder, so that `no-typographic-characters`
+     * still finds them.
      */
     fun replace(
         text: String,
@@ -38,7 +39,10 @@ object Quotations {
         opener: Char
     ): Int = KINDS.firstOrNull { it.open == opener }?.let { scan(text, it).close } ?: -1
 
-    /** Whether [quote] is a typographic quote, which the replacement of a quotation keeps for W1. */
+    /**
+     * Whether [quote] is a typographic quote, which the replacement of a quotation keeps for
+     * `no-typographic-characters`.
+     */
     fun typographic(quote: Char): Boolean = quote != '"' && quote != '\''
 
     /** The mark that ends the quotation whose closing quote is at [close], as in `"the file is empty."`. */

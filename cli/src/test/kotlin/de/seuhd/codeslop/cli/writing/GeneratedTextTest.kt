@@ -29,7 +29,10 @@ class GeneratedTextTest {
                 .findings(setOf(TextKind.COMMENT, TextKind.MESSAGE), emptyList(), null, null, candidates = false)
         val messages = MessageCheck().check(CheckRequest(repository.root, config, CheckTarget.Files(emptyList())))
 
-        assertThat(report.map { it.path to it.rule }).containsExactly("a.go" to "W7", "a.go" to "W7")
+        assertThat(report.map { it.path to it.rule }).containsExactly(
+            "a.go" to "no-magic-adverbs",
+            "a.go" to "no-magic-adverbs"
+        )
         assertThat(messages.violations.map { it.path }).containsExactly("a.go")
     }
 }

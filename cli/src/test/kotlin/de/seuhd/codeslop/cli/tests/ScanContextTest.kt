@@ -121,10 +121,13 @@ class ScanContextTest {
 
     @Test
     fun `reads the configuration of a rule`() {
-        val config = Config(mapOf("tests" to mapOf("rules" to mapOf("I1" to mapOf("min-words" to 4L)))))
+        val config =
+            Config(
+                mapOf("tests" to mapOf("rules" to mapOf("repeats-production-text" to mapOf("min-words" to 4L))))
+            )
         val context = ScanContext(work, config, TestFiles(config), emptyList(), emptyList())
 
-        assertThat(context.ruleConfig("I1").int("min-words")).isEqualTo(4)
-        assertThat(context.ruleConfig("I5").int("min-words")).isNull()
+        assertThat(context.ruleConfig("repeats-production-text").int("min-words")).isEqualTo(4)
+        assertThat(context.ruleConfig("fixed-sleep").int("min-words")).isNull()
     }
 }

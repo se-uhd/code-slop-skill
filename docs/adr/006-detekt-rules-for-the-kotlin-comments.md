@@ -46,7 +46,8 @@ profile. `check-comments` covers the languages without a linter such as detekt.
   (`ConfigurationProperties` by default) and `classSuffixes`. coffee-kitty and campus-coffee-consumption set
   `packages: [ports]` and `classSuffixes: [Properties]` for their layout.
 * `plugins/code-slop/profiles/kotlin/comments/detekt.yml` activates the rule set and holds the patterns of
-  `ForbiddenComment` for the rules CM8, CM9, CM10, and CM12, which a repository merges into its configuration.
+  `ForbiddenComment` for the rules `no-filler-in-comments`, `typed-characters-in-comments`, `no-unfinished-work-marker`,
+  and `name-target-not-position`, which a repository merges into its configuration.
 
 ## Consequences
 

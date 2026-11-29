@@ -284,7 +284,7 @@ class CliTest {
         val code = run("hook", "--root", "repo", input = event)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(err.toString()).contains("$sleepyTest:6: [I5]")
+        assertThat(err.toString()).contains("$sleepyTest:6: [fixed-sleep]")
         assertThat(out.toString()).isEmpty()
     }
 
@@ -305,7 +305,7 @@ class CliTest {
         repository.write("a_test.go", "package a\n\nfunc Testa(t *testing.T) {\n}\n")
 
         assertThat(run("scan-tests", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(err.toString()).contains("a_test.go:3: [N2]")
+        assertThat(err.toString()).contains("a_test.go:3: [undiscovered-test]")
     }
 
     @Test
@@ -315,14 +315,17 @@ class CliTest {
         val sub = Files.createDirectories(work.resolve("sub"))
 
         assertThat(run("scan-tests", dir = sub)).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(err.toString()).contains("a_test.go:3: [N2]")
+        assertThat(err.toString()).contains("a_test.go:3: [undiscovered-test]")
     }
 
     @Test
     fun `reads the configuration that the option names`() {
         val repository = Repository(work)
         repository.write("a_test.go", "package a\n\nfunc Testa(t *testing.T) {\n}\n")
-        repository.write("config/slop.toml", "[tests.rules.N2]\nenabled = false\nreason = \"an old test\"\n")
+        repository.write(
+            "config/slop.toml",
+            "[tests.rules.undiscovered-test]\nenabled = false\nreason = \"an old test\"\n"
+        )
 
         val code = run("scan-tests", "--root", repository.root.toString(), "--config", "config/slop.toml")
 
@@ -390,14 +393,14 @@ class CliTest {
         Files.createDirectories(work.resolve("plugins/code-slop/rules"))
         Files.writeString(
             work.resolve("plugins/code-slop/rules/tests.toml"),
-            "[[rule]]\nid = \"T1\"\ntitle = \"One\"\n"
+            "[[rule]]\nid = \"asserts-only-own-setup\"\ntitle = \"One\"\n"
         )
 
         val write = run("catalog", "--write-docs", "--root", work.toString())
         val check = run("catalog", "--check", "--root", work.toString())
 
         assertThat(write).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(work.resolve("docs/catalog/tests.md")).content().contains("T1")
+        assertThat(work.resolve("docs/catalog/tests.md")).content().contains("asserts-only-own-setup")
         assertThat(work.resolve("docs/catalog/profiles.md")).isRegularFile()
         assertThat(check).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).doesNotContain("docs/catalog/")

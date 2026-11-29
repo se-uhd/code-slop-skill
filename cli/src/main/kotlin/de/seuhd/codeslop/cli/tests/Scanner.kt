@@ -145,7 +145,16 @@ class Scanner(
 
     private fun scanFile(file: SourceFile): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment, classBodies = false)
-        val invalid = allowances.invalid.map { ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message) }
+        val invalid =
+            allowances.invalid.map {
+                ScanFinding(
+                    file.path,
+                    it.line,
+                    EXEMPTION_COMMENT,
+                    Severity.ERROR,
+                    it.message
+                )
+            }
         val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
         val active =
             detectors
@@ -164,7 +173,7 @@ class Scanner(
                 }.filter { !allowances.covers(it.rule, it.line) }
         val unused =
             allowances.unused(active.map { it.rule }.toSet()).map {
-                ScanFinding(file.path, it.line, ALLOW, Severity.ERROR, it.message)
+                ScanFinding(file.path, it.line, EXEMPTION_COMMENT, Severity.ERROR, it.message)
             }
         return (invalid + unused + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
@@ -179,8 +188,8 @@ class Scanner(
     }
 
     companion object {
-        /** The rule ID of a finding about an exemption comment itself. */
-        const val ALLOW = "ALLOW"
+        /** The rule key of a finding about an exemption comment itself. */
+        const val EXEMPTION_COMMENT = "exemption-comment"
 
         /**
          * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,
@@ -199,8 +208,8 @@ class Scanner(
         private val GENERATED = Regex("""(?<![\w@])@generated\b""")
 
         /**
-         * The values of `[tests] heuristics`. The errors of a heuristic rule, such as I1, count with `baseline` and
-         * are only reported with `report`.
+         * The values of `[tests] heuristics`. The errors of a heuristic rule, such as `repeats-production-text`, count
+         * with `baseline` and are only reported with `report`.
          */
         const val BASELINE = "baseline"
         const val REPORT = "report"

@@ -10,8 +10,9 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
 
 /**
  * Reports a KDoc on a private declaration, such as a class, an object, a function, or a property, because only a
- * contract has KDoc (rule CM4). With `internal: true`, it reports a KDoc on an internal declaration too. detekt's
- * `DocumentationOverPrivateFunction` and `DocumentationOverPrivateProperty` leave out the private classes and objects.
+ * contract has KDoc (rule `no-private-doc-comment`). With `internal: true`, it reports a KDoc on an internal
+ * declaration too. detekt's `DocumentationOverPrivateFunction` and `DocumentationOverPrivateProperty` leave out the
+ * private classes and objects.
  */
 class PrivateKDoc(
     config: Config

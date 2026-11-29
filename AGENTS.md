@@ -53,7 +53,7 @@ The general rules stay apart from their implementations (ADR 004):
   is an `// ADR-NNN` pointer or `// External: <url> <reason>`.
 - Every check, every detector, and the dispatcher have tests, and the hook tests use events of Claude Code, Codex, and
   pi as fixtures (`cli/src/test/resources/events/`). The tests pass the test scanner, and a test asserts what a message
-  means, such as a rule ID and a line, not its wording.
+  means, such as a rule key and a line, not its wording.
 - The changelog lists every change under `[Unreleased]` until a release.
 
 ## Releases

@@ -38,7 +38,7 @@ class DispatcherTest {
         val output = dispatcher.handle(Events.edit(client, repository.root, sleepyTest))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("$sleepyTest:6: [I5]")
+        assertThat(output.stderr).contains("$sleepyTest:6: [fixed-sleep]")
     }
 
     @ParameterizedTest
@@ -63,7 +63,7 @@ class DispatcherTest {
             )
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("[I5]")
+        assertThat(output.stderr).contains("[fixed-sleep]")
     }
 
     @ParameterizedTest
@@ -78,7 +78,7 @@ class DispatcherTest {
             dispatcher.handle(Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit"))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("$path:6: [I5]")
+        assertThat(output.stderr).contains("$path:6: [fixed-sleep]")
     }
 
     @ParameterizedTest
@@ -115,7 +115,7 @@ class DispatcherTest {
                 Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit")
             )
 
-        assertThat(first.stderr).contains("$sleepyTest:6: [I5]")
+        assertThat(first.stderr).contains("$sleepyTest:6: [fixed-sleep]")
         assertThat(again).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
     }
 
@@ -132,7 +132,7 @@ class DispatcherTest {
                     command = "git commit"
                 ).copy(tool = "powershell")
 
-        assertThat(dispatcher.handle(event).stderr).contains("$sleepyTest:6: [I5]")
+        assertThat(dispatcher.handle(event).stderr).contains("$sleepyTest:6: [fixed-sleep]")
     }
 
     @ParameterizedTest
@@ -380,7 +380,7 @@ class DispatcherTest {
         val named = dispatcher.handle(Events.edit("claude", repository.root, script))
 
         assertThat(unnamed).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
-        assertThat(named.stderr).contains("$script:3:").contains("(CM1)")
+        assertThat(named.stderr).contains("$script:3:").contains("(comment-is-a-pointer)")
     }
 
     @Test
@@ -392,7 +392,9 @@ class DispatcherTest {
 
         val output = dispatcher.handle(Events.edit("claude", repository.root, script))
 
-        assertThat(output.stderr).contains("$script:3:").contains("(W18").doesNotContain("(CM1)")
+        assertThat(
+            output.stderr
+        ).contains("$script:3:").contains("(no-inflated-verbs").doesNotContain("(comment-is-a-pointer)")
     }
 
     @Test
@@ -478,7 +480,7 @@ class DispatcherTest {
 
         val output = dispatcher.handle(Events.parse("claude", "stop", repository.root))
 
-        assertThat(output.stdout).contains("$sleepyTest:6: [I5]").doesNotContain("generated/")
+        assertThat(output.stdout).contains("$sleepyTest:6: [fixed-sleep]").doesNotContain("generated/")
     }
 
     @Test

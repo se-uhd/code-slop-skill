@@ -13,7 +13,7 @@ One table per category (T, N, I, F, D, and for a diff A), with these columns:
 
 | Location | Rule | Quote | Why it is a problem | Fix | Confirmed |
 | --- | --- | --- | --- | --- | --- |
-| `path:line`, or all locations of a pattern with the count | the ID | a short quote of the test | the change that goes unnoticed, or the refactoring that breaks the test | the suggested fix | how you ran it, or "no" |
+| `path:line`, or all locations of a pattern with the count | the key | a short quote of the test | the change that goes unnoticed, or the refactoring that breaks the test | the suggested fix | how you ran it, or "no" |
 
 ## 3. Accepted cases
 

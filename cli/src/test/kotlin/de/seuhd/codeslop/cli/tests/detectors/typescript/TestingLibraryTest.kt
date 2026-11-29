@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** I1 reads a query of Testing Library under `.not.toBeInTheDocument()` as a check of absence, as the profiles say. */
+/**
+ * `repeats-production-text` reads a query of Testing Library under `.not.toBeInTheDocument()` as a check of absence, as
+ * the profiles say.
+ */
 class TestingLibraryTest {
     @TempDir
     lateinit var root: Path
@@ -32,7 +35,9 @@ class TestingLibraryTest {
             })
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("I1", "src/greet.test.ts", text, production)).containsExactly(7, 8)
+        assertThat(
+            RepositoryScan(root).errors("repeats-production-text", "src/greet.test.ts", text, production)
+        ).containsExactly(7, 8)
     }
 
     @Test
@@ -48,6 +53,8 @@ class TestingLibraryTest {
             })
             """.trimIndent()
 
-        assertThat(RepositoryScan(root).errors("I1", "src/greet.test.ts", text, production)).containsExactly(5, 6)
+        assertThat(
+            RepositoryScan(root).errors("repeats-production-text", "src/greet.test.ts", text, production)
+        ).containsExactly(5, 6)
     }
 }

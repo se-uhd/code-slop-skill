@@ -10,9 +10,10 @@ import kotlin.io.path.readText
 
 /**
  * The words that a repository avoids in its prose, from the table `[vocabulary.avoid]` of `code-slop.toml`, each with
- * the text to use instead (rules MD9 and CM13). A word or a phrase matches as a whole word in any case, the words of
- * a phrase match across any space or hyphen, and a character of zero width hides no word. Code spans, link targets,
- * and URLs are not prose. Only an exemption comment exempts a line, and `docs/design.md` describes the mechanism.
+ * the text to use instead (rules `no-avoided-words-in-markdown` and `no-avoided-words-in-comments`). A word or a phrase
+ * matches as a whole word in any case, the words of a phrase match across any space or hyphen, and a character of zero
+ * width hides no word. Code spans, link targets, and URLs are not prose. Only an exemption comment exempts a line, and
+ * `docs/design.md` describes the mechanism.
  */
 class AvoidedWords(
     avoid: Map<String, String>

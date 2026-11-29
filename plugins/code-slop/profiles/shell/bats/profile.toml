@@ -27,7 +27,7 @@ url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
 quote = "If a test with the tag bats:focus is encountered in a test suite, all other tests will be filtered out and only those tagged with this tag will be executed."
 
 [[rule]]
-id = "T11"
+id = "ignored-check-status"
 references = ["bats-gotchas", "bats-writing-tests"]
 bad = '''
 @test "deploy refuses an unsigned tag" {
@@ -47,7 +47,7 @@ good = '''
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 @test "backup writes a dump" {
     run backup
@@ -67,7 +67,7 @@ good = '''
 '''
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 bad = '''
 @test "backup writes a dump" {
     skip
@@ -80,7 +80,7 @@ good = '''
 '''
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
 bad = '''
 @test "the service starts" {
     start_service
@@ -106,7 +106,7 @@ good = '''
 '''
 
 [[rule]]
-id = "F2"
+id = "uncontrolled-clock-or-locale"
 bad = '''
 @test "the cutoff holds" {
     now=$(date +%s)
@@ -119,7 +119,7 @@ good = '''
 '''
 
 [[rule]]
-id = "I12"
+id = "double-reads-arguments-by-position"
 bad = '''
 curl() {
     out=${@: -2:1}
@@ -132,7 +132,7 @@ curl() {
 '''
 
 [[rule]]
-id = "F6"
+id = "retry-hides-flaky-test"
 references = ["bats-writing-tests-retries"]
 bad = '''
 BATS_TEST_RETRIES=2
@@ -150,7 +150,7 @@ good = '''
 '''
 
 [[rule]]
-id = "N6"
+id = "focused-test"
 references = ["bats-writing-tests-focus"]
 bad = '''
 # bats test_tags=bats:focus
@@ -168,7 +168,7 @@ good = '''
 '''
 
 [[rule]]
-id = "I1"
+id = "repeats-production-text"
 bad = '''
 @test "order refuses an empty order" {
     run order
@@ -187,59 +187,61 @@ die 3 "an order needs at least one item"
 '''
 
 [[not-applicable]]
-id = "T1b"
+id = "sets-unit-configuration"
 reason = "A script reads its settings from environment variables, which a test sets before it runs the script, and the review judges it."
 
 [[not-applicable]]
-id = "T2b"
+id = "boundary-from-production-constant"
 reason = "Shell has no constants of a production check that a test could reference."
 
 [[not-applicable]]
-id = "T3c"
-reason = "A test that only echoes has no check, which T3 covers through an unread run."
+id = "logs-instead-of-failing"
+reason = "A test that only echoes has no check, which `always-passing-test` covers through an unread run."
 
 [[not-applicable]]
-id = "I1c"
+id = "compares-error-by-text"
 reason = "Shell has no error values."
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "A stub that counts its calls is a function of the test, which the review judges."
 
 [[not-applicable]]
-id = "I3"
+id = "reaches-into-internals"
 reason = "A test sources the script and sees its functions by design, which the review judges."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "A test reads the output of run by design, and the review judges whether the text is a contract."
 
 [[not-applicable]]
-id = "I6"
+id = "searches-source-text"
 reason = "A test that greps a script instead of running it is rare, and the review judges it."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "Bats runs every @test block."
 
 [[not-applicable]]
-id = "N2"
+id = "undiscovered-test"
 reason = "Bats runs the files that the command names, which the scanner does not read."
 
 [[not-applicable]]
-id = "N3"
+id = "assertion-not-awaited"
 reason = "Shell has no asynchronous assertions."
 
 [[not-applicable]]
-id = "N4"
+id = "assertion-without-check"
 reason = "Bats has no assertion builders."
 
 [[not-applicable]]
-id = "N8"
-reason = "A check that || true swallows is a case of T11, which the review judges beyond the && form."
+id = "swallowed-failure"
+reason = """
+A check that || true swallows is a case of `ignored-check-status`, which the review judges beyond the && form.\
+"""
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "A test checks the status of run, and the review judges a check that accepts any nonzero status."
 
 [diff]

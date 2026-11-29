@@ -26,9 +26,12 @@ internal object Testify {
     ): Boolean = tokens.render(range).endsWith(" . Error ( )")
 }
 
-/** N9: any error passes, also through `assert.New(t)`, a suite, or the `Require()` of a suite. */
+/** `broad-expected-failure`: any error passes, also through `assert.New(t)`, a suite, or the `Require()` of a suite. */
 class TestifyAnyError :
-    TestifyAssertionDetector("N9", "The test passes for any error. Check it with errors.Is or errors.As.") {
+    TestifyAssertionDetector(
+        "broad-expected-failure",
+        "The test passes for any error. Check it with errors.Is or errors.As."
+    ) {
     override val severity = Severity.CANDIDATE
 
     override fun matches(
@@ -69,9 +72,15 @@ abstract class TestifyAssertionDetector(
     ): Boolean
 }
 
-/** I1c: a sentinel error compared by its text, in `EqualError`, `ErrorContains`, `Equal`, or `Contains`. */
+/**
+ * `compares-error-by-text`: a sentinel error compared by its text, in `EqualError`, `ErrorContains`, `Equal`, or
+ * `Contains`.
+ */
 class TestifySentinelText :
-    TestifyAssertionDetector("I1c", "The test compares a sentinel error by its text. Use require.ErrorIs.") {
+    TestifyAssertionDetector(
+        "compares-error-by-text",
+        "The test compares a sentinel error by its text. Use require.ErrorIs."
+    ) {
     override fun matches(
         file: SourceFile,
         call: Call,
@@ -87,11 +96,15 @@ class TestifySentinelText :
 }
 
 /**
- * I2: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. A count of 0 checks that
- * nothing happened, and 1 is the plain `Once`, so neither is a finding.
+ * `checks-calls-not-outcome`: call counts of a testify mock, with `AssertNumberOfCalls` or `.On(...).Times(n)`. A count
+ * of 0 checks that nothing happened, and 1 is the plain `Once`, so neither is a finding.
  */
 class TestifyCallCounts :
-    CallDetector("I2", PROFILE, "Call counts break on a refactoring that keeps the behavior. Assert the outcome.") {
+    CallDetector(
+        "checks-calls-not-outcome",
+        PROFILE,
+        "Call counts break on a refactoring that keeps the behavior. Assert the outcome."
+    ) {
     override fun matches(
         file: SourceFile,
         call: Call
@@ -115,12 +128,12 @@ class TestifyCallCounts :
 }
 
 /**
- * T3: a testify assertion that cannot fail: a value compared with itself, two literals, a constant condition, or a
- * literal checked for nil.
+ * `always-passing-test`: a testify assertion that cannot fail: a value compared with itself, two literals, a constant
+ * condition, or a literal checked for nil.
  */
 class TestifyTrivialAssertion :
     TestifyAssertionDetector(
-        "T3",
+        "always-passing-test",
         "The assertion cannot fail. Compare the result of the code under test with an independent value."
     ) {
     override fun matches(

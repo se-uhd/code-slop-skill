@@ -30,7 +30,7 @@ class CatalogRepositoriesTest {
         Files.createDirectories(work.resolve("plugins/code-slop/rules"))
         Files.writeString(
             work.resolve("plugins/code-slop/rules/tests.toml"),
-            "[[rule]]\nid = \"T1\"\ntitle = \"One\"\ndetection = \"judgment\"\n" +
+            "[[rule]]\nid = \"asserts-only-own-setup\"\ntitle = \"One\"\ndetection = \"judgment\"\n" +
                 "rationale = \"A review of the Shop App found two tests.\"\n" +
                 "references = [\"shop-app, docs/review.md\"]\n"
         )
@@ -41,6 +41,6 @@ class CatalogRepositoriesTest {
 
         assertThat(check).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString().lines().filter { "shop-app" in it })
-            .containsExactly("rules/tests.toml: T1: the rationale names shop-app")
+            .containsExactly("rules/tests.toml: asserts-only-own-setup: the rationale names shop-app")
     }
 }

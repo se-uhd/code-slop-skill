@@ -6,10 +6,10 @@ header = "import org.springframework.boot.test.system.OutputCaptureExtension"
 [[native]]
 tool = "detekt"
 rules = ["ForbiddenImport of org.springframework.boot.test.system.OutputCaptureExtension and CapturedOutput"]
-covers = ["I4b"]
+covers = ["searches-console-for-log-level"]
 
 [[rule]]
-id = "I4b"
+id = "searches-console-for-log-level"
 bad = '''
 @ExtendWith(OutputCaptureExtension::class)
 class HandlerTest {
@@ -31,7 +31,7 @@ class HandlerTest {
 '''
 
 [[rule]]
-id = "N4"
+id = "assertion-without-check"
 bad = '''
 client.get().uri("/orders/7").exchange().expectStatus()
 client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total")
@@ -42,7 +42,7 @@ client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total").isEqua
 '''
 
 [[rule]]
-id = "N11"
+id = "weak-assertion-of-known-value"
 bad = '''
 mockMvc.perform(get("/orders/7")).andExpect(status().is2xxSuccessful())
 client.get().uri("/orders/7").exchange().expectStatus().is2xxSuccessful()
@@ -53,27 +53,27 @@ client.get().uri("/orders/7").exchange().expectStatus().isCreated()
 '''
 
 [[not-applicable]]
-id = "T3"
+id = "always-passing-test"
 reason = "A request of MockMvc without an expectation checks nothing, but the test can assert the returned result later, which only a review can follow."
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "The doubles of a Spring test are Mockito or MockK doubles, which their profiles check, and the expected count of a MockRestServiceServer is the exchange with a server, which the review judges."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "Spring runs its tests through the JUnit runner, whose profile checks the form of a test."
 
 [[not-applicable]]
-id = "N5"
+id = "skip-without-reason"
 reason = "A condition of Spring, such as @DisabledIf, skips a test under an expression that only a review can relate to the pipeline."
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "Spring Boot Test does not expect failures. The assertions of the runner and of AssertJ do."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "Spring Boot Test retries no tests."
 
 [diff]

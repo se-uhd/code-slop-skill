@@ -3,9 +3,10 @@ package de.seuhd.codeslop.cli.checks.markdown
 import de.seuhd.codeslop.cli.check.ExemptionComment
 
 /**
- * The exemption comments of a Markdown file, each in an HTML comment such as `<!-- code-slop: allow MD9 <reason> -->`
- * (ADR 005), outside a code span, a code block, and the front matter. A comment covers its own line, or, on a line of
- * its own, the lines up to the next blank line, and `allow-file` covers the whole file.
+ * The exemption comments of a Markdown file, each in an HTML comment such as
+ * `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` (ADR 005), outside a code span, a code block, and
+ * the front matter. A comment covers its own line, or, on a line of its own, the lines up to the next blank line, and
+ * `allow-file` covers the whole file.
  */
 class MarkdownExemptions(
     private val lines: List<String>,

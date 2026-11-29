@@ -22,7 +22,16 @@ class KotlinCommentConfigTest {
         val profile = Profile.bundled.single { it.id == "kotlin/comments" }
         val entries = profile.config.tables("rule").filter { it.string("tool").orEmpty().contains("ForbiddenComment") }
 
-        assertThat(entries.map { it.string("id") }).containsExactly("CM8", "CM9", "CM10", "CM12")
+        assertThat(
+            entries.map {
+                it.string("id")
+            }
+        ).containsExactly(
+            "no-filler-in-comments",
+            "typed-characters-in-comments",
+            "no-unfinished-work-marker",
+            "name-target-not-position"
+        )
         entries.forEach { entry ->
             val bad = entry.string("bad").orEmpty().removePrefix("// ")
             val good = entry.string("good").orEmpty().removePrefix("// ")

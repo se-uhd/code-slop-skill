@@ -3,24 +3,24 @@ package demo
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
-// code-slop: allow N5,I5 one exemption above the class // variant R1m2 ALLOW
+// code-slop: allow skip-without-reason,fixed-sleep one exemption above the class // variant R1m2 exemption-comment
 class ScopeTest {
-    @Disabled // variant R1m2a N5
+    @Disabled // variant R1m2a skip-without-reason
     @Test
     fun first() {}
 
     @Test
     fun second() {
-        Thread.sleep(100) // variant R1m2b I5
+        Thread.sleep(100) // variant R1m2b fixed-sleep
     }
 }
 
 class StaleTest {
-    // code-slop: allow N5 an old reason that no longer applies // variant R1m2c ALLOW
+    // code-slop: allow skip-without-reason an old reason that no longer applies // variant R1m2c exemption-comment
     @Test
     fun one() {}
 
-    // code-slop: allow N5 the test waits for issue 42 of the cart
+    // code-slop: allow skip-without-reason the test waits for issue 42 of the cart
     @Disabled
     @Test
     fun two() {}

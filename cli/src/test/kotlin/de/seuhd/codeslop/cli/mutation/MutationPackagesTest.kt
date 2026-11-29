@@ -9,7 +9,8 @@ import kotlin.io.path.invariantSeparatorsPathString
 /** The command line runs the mutation adapters through their interface, and no adapter imports the command line. */
 class MutationPackagesTest {
     private val sources =
-        // code-slop: allow I6 the layers of ADR 004 limit the imports between the command line and the adapters
+        // code-slop: allow searches-source-text the layers of ADR 004 limit the imports between the command line and
+        // the adapters
         Path.of(System.getProperty("user.dir"), "src/main/kotlin/de/seuhd/codeslop/cli")
 
     private fun imports(

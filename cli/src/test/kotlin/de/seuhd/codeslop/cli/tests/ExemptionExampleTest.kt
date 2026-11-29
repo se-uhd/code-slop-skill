@@ -13,16 +13,19 @@ class ExemptionExampleTest {
     ) = ScanFinding(path, 1, rule, Severity.ERROR, "")
 
     @Test
-    fun `takes the example from the first error that is no ALLOW error`() {
-        val lines = plain.lines(listOf(error("a.kt", "ALLOW"), error("a.kt", "N5")))
+    fun `takes the example from the first error that is no exemption-comment error`() {
+        val lines = plain.lines(listOf(error("a.kt", "exemption-comment"), error("a.kt", "skip-without-reason")))
 
-        assertThat(lines).anyMatch { "// ${plain.directive("N5")}" in it }.noneMatch { plain.directive("ALLOW") in it }
+        assertThat(lines).anyMatch { "// ${plain.directive("skip-without-reason")}" in it }.noneMatch {
+            plain.directive("exemption-comment") in
+                it
+        }
         assertThat(lines).anyMatch { "// ${plain.directive()}" in it }
     }
 
     @Test
-    fun `shows only the form of an exemption comment when every error is an ALLOW error`() {
-        val lines = plain.lines(listOf(error("a.kt", "ALLOW"), error("b.kt", "ALLOW")))
+    fun `shows only the form of an exemption comment when every error is an exemption-comment error`() {
+        val lines = plain.lines(listOf(error("a.kt", "exemption-comment"), error("b.kt", "exemption-comment")))
 
         assertThat(lines).singleElement().asString().contains("// ${plain.directive()}")
     }
@@ -31,22 +34,22 @@ class ExemptionExampleTest {
     fun `shows the form of the exemption comment that the repository requires, per comment marker`() {
         val adr = ExemptionExample(Config(mapOf("exemptions" to mapOf("after" to listOf("ADR-\\d{3} ")))))
 
-        val lines = adr.lines(listOf(error("a.kt", "ALLOW"), error("t.bats", "I5")))
+        val lines = adr.lines(listOf(error("a.kt", "exemption-comment"), error("t.bats", "fixed-sleep")))
 
-        assertThat(adr.directive()).startsWith("ADR-NNN ").contains("<ID>")
+        assertThat(adr.directive()).startsWith("ADR-NNN ").contains("<key>")
         assertThat(lines).hasSize(2)
         assertThat(lines[0]).contains("// ${adr.directive()}")
-        assertThat(lines[1]).contains("# ${adr.directive("I5")}")
+        assertThat(lines[1]).contains("# ${adr.directive("fixed-sleep")}")
     }
 
     @Test
     fun `shows no form of an exemption comment after errors of other rules`() {
-        val lines = plain.lines(listOf(error("a.kt", "I5")))
+        val lines = plain.lines(listOf(error("a.kt", "fixed-sleep")))
 
         assertThat(lines)
             .singleElement()
             .asString()
-            .contains("// ${plain.directive("I5")}")
-            .doesNotContain("<ID>")
+            .contains("// ${plain.directive("fixed-sleep")}")
+            .doesNotContain("<key>")
     }
 }

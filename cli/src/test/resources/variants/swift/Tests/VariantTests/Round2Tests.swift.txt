@@ -3,29 +3,29 @@ import XCTest
 
 final class Round2Tests: XCTestCase {
     func testWaits() {
-        RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 1)) // variant R2-S01 miss I5: runs the loop once and returns at its first event
+        RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 1)) // variant R2-S01 miss fixed-sleep: runs the loop once and returns at its first event
         let done = expectation(description: "later")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill() } // variant R2-S02 I5: a delay fulfills the expectation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { done.fulfill() } // variant R2-S02 fixed-sleep: a delay fulfills the expectation
         wait(for: [done], timeout: 2)
         let freed = expectation(description: "freed")
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { greetLater(freed) }
         wait(for: [freed], timeout: 2)
-        print("waited \(sleep(1))") // variant R2-S10 I5: an interpolation
-        print(#"waited \#(sleep(1))"#) // variant R2-S11 I5: an interpolation of a raw string
+        print("waited \(sleep(1))") // variant R2-S10 fixed-sleep: an interpolation
+        print(#"waited \#(sleep(1))"#) // variant R2-S11 fixed-sleep: an interpolation of a raw string
         print("waited \\(sleep(1))")
         print(#"waited \(sleep(1))"#)
     }
 
     func testTrivial() throws {
         let x = greet()
-        XCTAssertNil(nil) // variant R2-S03 T3: a literal nil
-        XCTAssertGreaterThanOrEqual(x, x) // variant R2-S04 T3: a value with itself
-        XCTAssertEqual((x + "a") + "b", (x + "a") + "b") // variant R2-S05 T3: grouping parentheses
+        XCTAssertNil(nil) // variant R2-S03 always-passing-test: a literal nil
+        XCTAssertGreaterThanOrEqual(x, x) // variant R2-S04 always-passing-test: a value with itself
+        XCTAssertEqual((x + "a") + "b", (x + "a") + "b") // variant R2-S05 always-passing-test: grouping parentheses
         XCTAssertNotNil(x)
-        XCTAssertNotNil("\(x)") // variant R2-S12 T3: a template is never nil
+        XCTAssertNotNil("\(x)") // variant R2-S12 always-passing-test: a template is never nil
         XCTAssertEqual("\(x)", "\(x)a")
         XCTAssertGreaterThan(x, "")
-        try XCTSkipIf(1 == 1) // variant R2-S07 N5: a constant condition
+        try XCTSkipIf(1 == 1) // variant R2-S07 skip-without-reason: a constant condition
         try XCTSkipIf(1 == 2)
         try XCTSkipUnless(x == x)
     }

@@ -4,7 +4,7 @@ names = ["node:test", "node:assert"]
 header = "import test from 'node:test'"
 
 [[rule]]
-id = "N6"
+id = "focused-test"
 bad = '''
 test('adds the prices', { only: true }, () => {})
 '''
@@ -13,7 +13,7 @@ test('adds the prices', () => {})
 '''
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 bad = '''
 test.skip('adds the prices', () => {})
 '''
@@ -22,7 +22,7 @@ test('adds the prices', () => {})
 '''
 
 [[rule]]
-id = "N9"
+id = "broad-expected-failure"
 bad = '''
 assert.throws(() => order(-1))
 await assert.rejects(load(-1), 'loading fails')
@@ -33,7 +33,7 @@ await assert.rejects(load(-1), /not found/)
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 assert.ok(true)
 assert.equal(total, total)
@@ -43,7 +43,7 @@ assert.equal(total([1, 2]), 3)
 '''
 
 [[rule]]
-id = "I2"
+id = "checks-calls-not-outcome"
 bad = '''
 assert.strictEqual(save.mock.callCount(), 2)
 '''
@@ -52,7 +52,7 @@ assert.deepStrictEqual(store.orders(), [order])
 '''
 
 [[rule]]
-id = "N3"
+id = "assertion-not-awaited"
 bad = '''
 test('rejects an empty order', () => {
   assert.rejects(service.order([]), OrderError)
@@ -65,11 +65,11 @@ test('rejects an empty order', async () => {
 '''
 
 [[not-applicable]]
-id = "N4"
+id = "assertion-without-check"
 reason = "An assertion of node:assert checks when it is called, so it has no builder that needs a final call."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "The runner reruns failed tests only with the option --test-rerun-failures of the command line, which the scanner does not read."
 
 [diff]

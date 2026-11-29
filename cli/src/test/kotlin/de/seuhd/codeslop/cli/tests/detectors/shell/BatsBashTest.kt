@@ -10,7 +10,10 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.nio.file.Path
 
-/** T11 flags a `[[ ]]` in the middle of a Bats test only for the Bash before 4.1 that `[tests.bats] bash` names. */
+/**
+ * `ignored-check-status` flags a `[[ ]]` in the middle of a Bats test only for the Bash before 4.1 that
+ * `[tests.bats] bash` names.
+ */
 class BatsBashTest {
     @TempDir
     lateinit var work: Path
@@ -32,7 +35,7 @@ class BatsBashTest {
 
         val result = Scanner(repository.root, Config(Toml.parse(toml))).scan(listOf(path))
 
-        assertThat(result.errors.filter { it.rule == "T11" }.map { it.line })
+        assertThat(result.errors.filter { it.rule == "ignored-check-status" }.map { it.line })
             .isEqualTo(listOfNotNull(line.toIntOrNull()))
     }
 }

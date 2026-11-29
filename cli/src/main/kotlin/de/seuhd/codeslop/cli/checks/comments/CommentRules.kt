@@ -10,10 +10,10 @@ import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * The detectors of the comment rules CM1 to CM3 for every language without a native tool. A doc comment is short,
- * and any other comment is a short pointer to a decision record, a document, or an external constraint. A pointer
- * names a record by the value of its number, so `ADR-1` names `0001-cache.md`. A rule that `[comments] rules` leaves
- * out is not checked.
+ * The detectors of the comment rules `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` for every
+ * language without a native tool. A doc comment is short, and any other comment is a short pointer to a decision
+ * record, a document, or an external constraint. A pointer names a record by the value of its number, so `ADR-1` names
+ * `0001-cache.md`. A rule that `[comments] rules` leaves out is not checked.
  */
 class CommentRules(
     private val root: Path,
@@ -31,7 +31,7 @@ class CommentRules(
         val lines = group.text
         return when {
             (group.directive && policy.directiveExemptsGroup) || lines.isEmpty() -> null
-            group.isDoc -> if ("CM3" in policy.rules) doc(group, lines) else null
+            group.isDoc -> if ("short-doc-comment" in policy.rules) doc(group, lines) else null
             else -> pointer(lines)
         }
     }
@@ -44,7 +44,7 @@ class CommentRules(
         val max = if (group.kind == CommentGroup.Kind.PACKAGE_DOC) policy.maxPackageLines else policy.maxDocLines
         return if (max != null && count > max) {
             "the doc comment has $count lines, more than $max. Delete what the code or the name already says, and " +
-                "move a decision into a decision record (CM3)."
+                "move a decision into a decision record (short-doc-comment)."
         } else {
             null
         }
@@ -53,16 +53,16 @@ class CommentRules(
     private fun pointer(lines: List<String>): String? {
         val first = lines.firstOrNull().orEmpty()
         val external = "external" in policy.pointers && this.external.containsMatchIn(first)
-        val broken = if (external || "CM1" !in policy.rules) null else target(first)
+        val broken = if (external || "comment-is-a-pointer" !in policy.rules) null else target(first)
         val max = if (policy.onePointerLine && !external) 1 else policy.maxPointerLines
         return when {
             broken != null -> {
-                "$broken (CM1)."
+                "$broken (comment-is-a-pointer)."
             }
 
-            lines.size > max && "CM2" in policy.rules -> {
+            lines.size > max && "short-pointer" in policy.rules -> {
                 "the comment has ${lines.size} lines, more than $max. Move the explanation into the record " +
-                    "that it points to (CM2)."
+                    "that it points to (short-pointer)."
             }
 
             else -> {

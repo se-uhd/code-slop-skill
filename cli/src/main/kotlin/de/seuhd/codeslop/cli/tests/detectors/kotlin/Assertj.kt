@@ -161,11 +161,12 @@ internal object Assertj {
 }
 
 /**
- * N4: an assertion builder without a terminal call checks nothing, also when a function of Kotlin such as `also`
- * passes it on without a check. An assertion in an argument or in a variable that the test uses again is no finding.
+ * `assertion-without-check`: an assertion builder without a terminal call checks nothing, also when a function of
+ * Kotlin such as `also` passes it on without a check. An assertion in an argument or in a variable that the test uses
+ * again is no finding.
  */
 class AssertjAssertionWithoutCheck : Detector {
-    override val rule = "N4"
+    override val rule = "assertion-without-check"
     override val profile = PROFILE
 
     override fun detect(
@@ -193,11 +194,11 @@ class AssertjAssertionWithoutCheck : Detector {
 }
 
 /**
- * T3: an assertion that compares a value with itself in any comparison of its chain that still checks that value, or
- * that checks a constant, such as `assertThat(1 + 1).isEqualTo(2)`.
+ * `always-passing-test`: an assertion that compares a value with itself in any comparison of its chain that still
+ * checks that value, or that checks a constant, such as `assertThat(1 + 1).isEqualTo(2)`.
  */
 class AssertjTrivialAssertion : Detector {
-    override val rule = "T3"
+    override val rule = "always-passing-test"
     override val profile = PROFILE
 
     override fun detect(
@@ -237,12 +238,12 @@ class AssertjTrivialAssertion : Detector {
 }
 
 /**
- * N9: an expected exception so broad that the test passes for the wrong failure: a broad type in `isInstanceOf`,
- * `isInstanceOfAny`, or `assertThatExceptionOfType`, `assertThatException()`, and a throwable of `catchThrowable`
- * that the test only checks for null.
+ * `broad-expected-failure`: an expected exception so broad that the test passes for the wrong failure: a broad type in
+ * `isInstanceOf`, `isInstanceOfAny`, or `assertThatExceptionOfType`, `assertThatException()`, and a throwable of
+ * `catchThrowable` that the test only checks for null.
  */
 class AssertjBroadException : Detector {
-    override val rule = "N9"
+    override val rule = "broad-expected-failure"
     override val profile = PROFILE
 
     override fun detect(
@@ -288,10 +289,10 @@ class AssertjBroadException : Detector {
     }
 }
 
-/** N11: a weak assertion where the exact value is known. */
+/** `weak-assertion-of-known-value`: a weak assertion where the exact value is known. */
 class AssertjWeakAssertion :
     PatternDetector(
-        "N11",
+        "weak-assertion-of-known-value",
         PROFILE,
         """\.(?:isNotNull|isNotEmpty)\(\s*\)""",
         "A weak assertion. Assert the exact value if it is known.",

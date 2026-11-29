@@ -24,7 +24,7 @@ import kotlin.io.path.readText
  * `[writing] kinds` names `message`. A message is a string literal in a call that the comment profile of its language
  * names in `[messages] calls`, or that `[messages] calls` of `code-slop.toml` adds, such as the constructor of a
  * violation. The languages are those of `[messages] languages`, or of `[comments] languages`, and test files and the
- * files that a generator marks have no messages. An exemption comment with the ID of a rule covers its line, or the
+ * files that a generator marks have no messages. An exemption comment with the key of a rule covers its line, or the
  * next statement and its block.
  */
 class MessageCheck : Check {

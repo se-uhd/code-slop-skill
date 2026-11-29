@@ -17,7 +17,8 @@ class DecisionsTest {
         Files.createDirectories(root.resolve("config"))
         Files.writeString(
             root.resolve("config/code-slop.toml"),
-            "[tests.rules.I5]\nenabled = false\nreason = \"real timers\"\n\n[tests.rules.N5]\nenabled = false\n"
+            "[tests.rules.fixed-sleep]\nenabled = false\nreason = \"real timers\"\n\n" +
+                "[tests.rules.skip-without-reason]\nenabled = false\n"
         )
 
         val decisions = Decisions(root, Config.load(root))
@@ -26,12 +27,12 @@ class DecisionsTest {
             .singleElement()
             .asString()
             .startsWith("config/code-slop.toml")
-            .contains("I5")
+            .contains("fixed-sleep")
         assertThat(decisions.violations)
             .singleElement()
             .asString()
             .startsWith("config/code-slop.toml")
-            .contains("N5")
+            .contains("skip-without-reason")
     }
 
     @Test
@@ -49,19 +50,24 @@ class DecisionsTest {
     }
 
     @Test
-    fun `needs a reason to raise min-words above its default, and none to add a prefix of T2b`() {
+    fun `needs a reason to raise min-words above its default, and none to add a prefix of a boundary constant`() {
         val rules =
             mapOf(
-                "T2b" to mapOf("prefixes" to listOf("MAX_")),
-                "I1" to mapOf("min-words" to 4L),
-                "I1b" to mapOf("min-words" to 5L),
-                "N5" to mapOf("min-words" to 9L, "prefixes" to listOf("X_")),
-                "I2" to mapOf("prefixes" to listOf("MAX_", "MIN_", "LIMIT_"))
+                "boundary-from-production-constant" to mapOf("prefixes" to listOf("MAX_")),
+                "repeats-production-text" to mapOf("min-words" to 4L),
+                "compares-incidental-prose" to mapOf("min-words" to 5L),
+                "skip-without-reason" to mapOf("min-words" to 9L, "prefixes" to listOf("X_")),
+                "checks-calls-not-outcome" to mapOf("prefixes" to listOf("MAX_", "MIN_", "LIMIT_"))
             )
 
         val decisions = Decisions(work, Config(mapOf("tests" to mapOf("rules" to rules))))
 
-        assertThat(decisions.violations).singleElement().asString().contains("[tests.rules.I1]", "min-words of I1 to 4")
+        assertThat(
+            decisions.violations
+        ).singleElement().asString().contains(
+            "[tests.rules.repeats-production-text]",
+            "min-words of repeats-production-text to 4"
+        )
         assertThat(decisions.notes).isEmpty()
     }
 
@@ -69,12 +75,21 @@ class DecisionsTest {
     fun `names every decision of a rule with its one reason`() {
         val rule = mapOf("enabled" to false, "exclude" to listOf("a/**"), "reason" to "the models read by reflection")
 
-        val decisions = Decisions(work, Config(mapOf("tests" to mapOf("rules" to mapOf("I3" to rule)))))
+        val decisions =
+            Decisions(
+                work,
+                Config(
+                    mapOf("tests" to mapOf("rules" to mapOf("reaches-into-internals" to rule)))
+                )
+            )
 
         assertThat(decisions.notes)
             .singleElement()
             .asString()
-            .contains("turns off I3 and excludes a/** from I3", "the models read by reflection")
+            .contains(
+                "turns off reaches-into-internals and excludes a/** from reaches-into-internals",
+                "the models read by reflection"
+            )
         assertThat(decisions.violations).isEmpty()
     }
 

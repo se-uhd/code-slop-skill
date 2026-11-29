@@ -12,7 +12,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** CM3 applies the limits that a repository sets, because no default fits the doc comments of every repository. */
+/**
+ * `short-doc-comment` applies the limits that a repository sets, because no default fits the doc comments of every
+ * repository.
+ */
 class DocCommentLimitTest {
     @TempDir
     private lateinit var dir: Path
@@ -42,12 +45,12 @@ class DocCommentLimitTest {
     }
 
     @Test
-    fun `a table that names CM3 among its rules without a limit is a failure, and with a limit it is not`() {
-        val named = result(LANGUAGES + "rules = [\"CM3\"]\n")
-        val limited = result(LANGUAGES + "rules = [\"CM3\"]\nmax-package-lines = 2\n")
+    fun `a table that names short-doc-comment without a limit is a failure, and with a limit it is not`() {
+        val named = result(LANGUAGES + "rules = [\"short-doc-comment\"]\n")
+        val limited = result(LANGUAGES + "rules = [\"short-doc-comment\"]\nmax-package-lines = 2\n")
 
         assertThat(named.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(named.failures.single()).contains("CM3", "max-doc-lines")
+        assertThat(named.failures.single()).contains("short-doc-comment", "max-doc-lines")
         assertThat(limited.violations.map { "${it.path}:${it.line}" }).containsExactly("p/p.go:1")
     }
 

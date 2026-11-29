@@ -84,7 +84,10 @@ data class AdrSettings(
     /** The message of an invalid status, or null for the default. */
     val statusMessage: String? = null,
     val fileName: String = FILE_NAME,
-    /** Whether the numbers of the records of a folder run from 1 without a gap (MD7). */
+    /**
+     * Whether the numbers of the records of a folder run from 1 without a gap
+     * (`decision-records-numbered-without-gaps`).
+     */
     val numbered: Boolean = true
 ) {
     companion object {

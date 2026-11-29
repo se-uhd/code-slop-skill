@@ -5,7 +5,7 @@
 # file.
 
 [[rule]]
-id = "CO1"
+id = "conventional-commit-subject"
 title = "The subject is type(scope): description"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -22,7 +22,7 @@ writes for a revert, a fixup, a squash, or an amend starts with the subject of a
 references = ["Conventional Commits 1.0.0"]
 
 [[rule]]
-id = "CO2"
+id = "short-commit-subject"
 title = "The subject has at most the characters that the repository allows"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -33,7 +33,7 @@ exemption = "None."
 references = ["git-commit(1), section DISCUSSION: a short first line that summarizes the change"]
 
 [[rule]]
-id = "CO3"
+id = "no-period-after-subject"
 title = "The subject does not end with a period"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -44,13 +44,13 @@ exemption = "None."
 references = []
 
 [[rule]]
-id = "CO4"
+id = "blank-line-after-subject"
 title = "A blank line separates the subject from the body"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
 The second line is blank. A repository can require a body, and a body of bullets has at least one bullet after an \
-optional summary (CO10).\
+optional summary (`short-summary-sentence`).\
 """
 rationale = "Git and its tools take the first line as the subject. The body states why the change was made."
 fix = "Add a blank line after the subject, and the body that the repository requires."
@@ -58,13 +58,14 @@ exemption = "A message of the subject alone passes unless the repository require
 references = ["git-commit(1), section DISCUSSION: a blank line after the first line"]
 
 [[rule]]
-id = "CO5"
+id = "body-holds-only-bullets"
 title = "A body of bullets holds only bullets and their continuation lines"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-In a repository that chooses a body of bullets, each line of the body after the summary (CO10) starts a bullet with \
-`"- "` or continues the bullet above it with two spaces. A blank line separates only the summary and the trailers.\
+In a repository that chooses a body of bullets, each line of the body after the summary (`short-summary-sentence`) \
+starts a bullet with `"- "` or continues the bullet above it with two spaces. A blank line separates only the summary \
+and the trailers.\
 """
 rationale = "Bullets keep each reason short and separate, and a check can count them."
 fix = "Turn a paragraph into bullets, and indent a wrapped line by two spaces."
@@ -72,7 +73,7 @@ exemption = "A free body, the default of Conventional Commits, holds any text."
 references = []
 
 [[rule]]
-id = "CO6"
+id = "short-commit-bullet"
 title = "A bullet has at most two lines"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -83,7 +84,7 @@ exemption = "A free body has no bullets."
 references = []
 
 [[rule]]
-id = "CO7"
+id = "short-commit-body-lines"
 title = "A line of the body has at most the characters that the repository allows"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -96,7 +97,7 @@ exemption = "The trailers are not counted."
 references = []
 
 [[rule]]
-id = "CO8"
+id = "limited-number-of-bullets"
 title = "A body of bullets has one to five bullets"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -107,7 +108,7 @@ exemption = "A free body has no bullets."
 references = []
 
 [[rule]]
-id = "CO9"
+id = "trailers-come-last"
 title = "The trailers form the last paragraph"
 detection = "deterministic"
 checked-by = ["check-commit"]
@@ -122,7 +123,7 @@ exemption = "None."
 references = ["git-interpret-trailers(1)", "Conventional Commits 1.0.0, the footers of a message"]
 
 [[rule]]
-id = "CO10"
+id = "short-summary-sentence"
 title = "A summary before the bullets is one sentence of at most 25 words"
 detection = "deterministic"
 checked-by = ["check-commit"]

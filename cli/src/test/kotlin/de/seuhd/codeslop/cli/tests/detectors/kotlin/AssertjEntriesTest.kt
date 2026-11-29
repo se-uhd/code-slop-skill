@@ -35,7 +35,7 @@ class AssertjEntriesTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N4", path, text)).containsExactly(12)
+        assertThat(scan.errors("assertion-without-check", path, text)).containsExactly(12)
     }
 
     @Test
@@ -57,11 +57,11 @@ class AssertjEntriesTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N4", path, text)).containsExactly(7, 9, 11)
+        assertThat(scan.errors("assertion-without-check", path, text)).containsExactly(7, 9, 11)
     }
 
     @Test
-    fun `reads the chain of an entry of AssertJ under an alias as a value in N1`() {
+    fun `reads the chain of an entry of AssertJ under an alias as a value in runner-skips-test-form`() {
         val text =
             """
             import org.assertj.core.api.Assertions.assertThat as expectThat
@@ -76,7 +76,7 @@ class AssertjEntriesTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N1", path, text)).containsExactly(6)
-        assertThat(scan.candidates("N1", path, text)).containsExactly(9)
+        assertThat(scan.errors("runner-skips-test-form", path, text)).containsExactly(6)
+        assertThat(scan.candidates("runner-skips-test-form", path, text)).containsExactly(9)
     }
 }

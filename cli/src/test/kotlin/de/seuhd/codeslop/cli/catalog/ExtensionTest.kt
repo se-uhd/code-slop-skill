@@ -17,8 +17,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A language, a profile, a detector, and a mutation adapter that exist only in this test pass the catalog check and
- * the test of the examples. A2 counts the syntax of the profile in a change. Adding them changes no other code.
+ * A language, a profile, a detector, and a mutation adapter that exist only in this test pass the catalog check and the
+ * test of the examples. `change-weakens-test` counts the syntax of the profile in a change. Adding them changes no
+ * other code.
  */
 class ExtensionTest {
     @TempDir
@@ -35,7 +36,12 @@ class ExtensionTest {
     }
 
     private class CargoIgnoreWithoutReason :
-        PatternDetector("N5", "rust/cargo", """#\[ignore\]""", "A skip without a reason. Pass the reason.")
+        PatternDetector(
+            "skip-without-reason",
+            "rust/cargo",
+            """#\[ignore\]""",
+            "A skip without a reason. Pass the reason."
+        )
 
     private class CargoMutants : MutationAdapter {
         override val tool = "cargo-mutants"
@@ -54,10 +60,13 @@ class ExtensionTest {
 
     @Test
     fun `accepts a new language, profile, detector, and mutation adapter`() {
-        write("rules/tests.toml", "[[rule]]\nid = \"N5\"\ntitle = \"A skip\"\ndetection = \"deterministic\"\n")
+        write(
+            "rules/tests.toml",
+            "[[rule]]\nid = \"skip-without-reason\"\ntitle = \"A skip\"\ndetection = \"deterministic\"\n"
+        )
         write(
             "profiles/rust/cargo/profile.toml",
-            "[[rule]]\nid = \"N5\"\nbad = '''\n#[ignore]\nfn total() {}\n'''\n" +
+            "[[rule]]\nid = \"skip-without-reason\"\nbad = '''\n#[ignore]\nfn total() {}\n'''\n" +
                 "good = '''\n#[ignore = \"needs the price service\"]\nfn total() {}\n'''\n"
         )
         write("mutation/cargo-mutants/README.md", "# cargo-mutants\n")
@@ -81,7 +90,7 @@ class ExtensionTest {
     fun `counts the skips of a new framework in a change by the diff of its profile`() {
         write(
             "rules/tests.toml",
-            "[[rule]]\nid = \"A2\"\ntitle = \"A weakened test\"\ndetection = \"deterministic\"\n" +
+            "[[rule]]\nid = \"change-weakens-test\"\ntitle = \"A weakened test\"\ndetection = \"deterministic\"\n" +
                 "checked-by = [\"diff\"]\n"
         )
         write("profiles/rust/cargo/profile.toml", "[diff]\nskips = ['#\\[ignore\\b']\n")
@@ -100,6 +109,6 @@ class ExtensionTest {
 
         assertThat(violations).isEmpty()
         assertThat(weakened.map { it.path to it.message.substringBefore(' ') })
-            .containsExactly("tests/order.rs" to "[A2]")
+            .containsExactly("tests/order.rs" to "[change-weakens-test]")
     }
 }

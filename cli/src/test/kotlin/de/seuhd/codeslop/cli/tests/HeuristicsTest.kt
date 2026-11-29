@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** `[tests] heuristics`: whether the errors of a heuristic rule, such as I1 and I2, count or are only reported. */
+/**
+ * `[tests] heuristics`: whether the errors of a heuristic rule, such as `repeats-production-text` and
+ * `checks-calls-not-outcome`, count or are only reported.
+ */
 class HeuristicsTest {
     @TempDir
     lateinit var work: Path
@@ -40,18 +43,18 @@ class HeuristicsTest {
     fun `by default a heuristic rule counts against the baseline like a deterministic one`() {
         val result = scan(null)
 
-        assertThat(result.errors.map { it.rule }).containsExactly("I2", "I5")
+        assertThat(result.errors.map { it.rule }).containsExactly("checks-calls-not-outcome", "fixed-sleep")
         assertThat(result.reported).isEmpty()
     }
 
     @Test
     fun `report leaves the heuristic findings out of the errors and the baseline`() {
-        val baseline = Baseline(mapOf(Baseline.Key("I2", path) to 3))
+        val baseline = Baseline(mapOf(Baseline.Key("checks-calls-not-outcome", path) to 3))
 
         val result = scan("report", baseline)
 
-        assertThat(result.errors.map { it.rule }).containsExactly("I5")
-        assertThat(result.reported.map { it.rule to it.line }).containsExactly("I2" to 5)
+        assertThat(result.errors.map { it.rule }).containsExactly("fixed-sleep")
+        assertThat(result.reported.map { it.rule to it.line }).containsExactly("checks-calls-not-outcome" to 5)
         assertThat(result.baselineViolations).isEmpty()
     }
 
@@ -64,7 +67,7 @@ class HeuristicsTest {
         val result = TestScanCheck().check(request)
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(result.notes.first()).startsWith("$path:5: [I2] ")
+        assertThat(result.notes.first()).startsWith("$path:5: [checks-calls-not-outcome] ")
     }
 
     @Test
@@ -78,7 +81,9 @@ class HeuristicsTest {
         val deterministic = stop("second")
 
         assertThat(heuristic.stdout).doesNotContain("\"block\"")
-        assertThat(deterministic.stdout).contains("\"block\"").contains("[I5]").doesNotContain("[I2]")
+        assertThat(
+            deterministic.stdout
+        ).contains("\"block\"").contains("[fixed-sleep]").doesNotContain("[checks-calls-not-outcome]")
     }
 
     // ADR-010 the Stop hook scans only the test files that the edit tools of the session changed
