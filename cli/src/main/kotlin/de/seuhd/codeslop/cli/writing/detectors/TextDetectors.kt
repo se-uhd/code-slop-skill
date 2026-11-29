@@ -7,7 +7,11 @@ import de.seuhd.codeslop.cli.writing.WritingDetector
 import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
-/** The characters and the ranges of code points of a rule, outside code spans and quotations (rules W1 and W2). */
+/**
+ * The characters and the ranges of code points of a rule, outside code spans and quotations (rules W1 and W2). With
+ * [WritingRule.emoji], an emoji counts as Unicode defines it: a character that shows as an emoji by default, or that
+ * the variation selector U+FE0F turns into one.
+ */
 class CharactersDetector : WritingDetector {
     override val name = "characters"
 
@@ -17,16 +21,26 @@ class CharactersDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> =
         proseLines(passages).flatMap { (passage, number, line) ->
-            line
-                .codePoints()
-                .toArray()
-                .filter { code -> code in rule.characters || rule.ranges.any { code in it } }
-                .distinct()
+            val codes = line.codePoints().toArray()
+            codes
+                .filterIndexed { index, code ->
+                    code in rule.characters || rule.ranges.any { code in it } ||
+                        (rule.emoji && emoji(code, codes.getOrNull(index + 1)))
+                }.distinct()
                 .map { code ->
                     val name = Character.getName(code) ?: "U+%04X".format(code)
                     rule.finding(passage, number, "uses U+%04X %s".format(code, name))
                 }
         }
+
+    private fun emoji(
+        code: Int,
+        next: Int?
+    ): Boolean = Character.isEmojiPresentation(code) || (Character.isEmoji(code) && next == EMOJI_SELECTOR)
+
+    private companion object {
+        const val EMOJI_SELECTOR = 0xFE0F
+    }
 }
 
 private fun proseLines(passages: List<Passage>): List<Triple<Passage, Int, String>> =
@@ -61,7 +75,8 @@ private fun runs(passages: List<Passage>): List<Run> =
  * The words and phrases of a rule, as the avoided words of a repository match them, also across the lines of a
  * paragraph. A word that the repository avoids gives way to its entry only in the kinds of
  * [WritingContext.vocabularyKinds], where a check of that entry fails. A word of [WritingRule.candidateWords] gives a
- * candidate, and a longer phrase of the rule that holds it gives a finding of its own.
+ * candidate, and a longer phrase of the rule that holds it gives a finding of its own. A sentence with a keyword of
+ * BCP 14 in capitals, such as SHOULD, states a requirement in the words of a specification and keeps its words.
  */
 class WordsDetector : WritingDetector {
     override val name = "words"
@@ -82,17 +97,39 @@ class WordsDetector : WritingDetector {
                 } else {
                     emptySet()
                 }
-            words.findAt(run.text).filter { it.second.word.lowercase() !in ownWords }.map { (range, use) ->
-                rule.finding(
-                    run.passage,
-                    run.line(range.first),
-                    "uses \"${use.word}\". Use instead: ${use.instead}",
-                    candidate = use.word in rule.candidateWords
-                )
-            }
+            words
+                .findAt(run.text)
+                .filter { (range, use) ->
+                    use.word.lowercase() !in ownWords && !specification(run.text, range)
+                }.map { (range, use) ->
+                    rule.finding(
+                        run.passage,
+                        run.line(range.first),
+                        "uses \"${use.word}\". Use instead: ${use.instead}",
+                        candidate = use.word in rule.candidateWords
+                    )
+                }
         }
     }
 }
+
+private fun specification(
+    text: String,
+    range: IntRange
+): Boolean {
+    val start =
+        SENTENCE_END
+            .findAll(text.substring(0, range.first))
+            .lastOrNull()
+            ?.range
+            ?.last
+            ?.plus(1) ?: 0
+    val end = SENTENCE_END.find(text, range.last)?.range?.first ?: text.length
+    return BCP14.containsMatchIn(text.substring(start, end))
+}
+
+private val SENTENCE_END = Regex("""[.!?](?=\s|$)""")
+private val BCP14 = Regex("""\b(?:MUST|SHALL|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL)\b""")
 
 /** The words that the repository and its glossary avoid, also across the lines of a paragraph (rule W4). */
 class VocabularyDetector : WritingDetector {

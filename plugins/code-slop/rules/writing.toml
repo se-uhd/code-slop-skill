@@ -62,9 +62,12 @@ An emoji in a subject line or a log line decorates the text, takes the place of 
 renders differently in each terminal.\
 """
 fix = "Delete the emoji, and state the status or the kind of change in words."
-exemption = "A message of a user interface that shows a symbol on purpose is no message of this rule."
+exemption = """
+A message of a user interface that shows a symbol on purpose is no message of this rule. A symbol of text, such as \
+the ballot X U+2718 or the check mark U+2714 without the variation selector U+FE0F, is no emoji.\
+"""
 references = ["tropes.fyi, Unicode decoration"]
-ranges = ["1F000-1FAFF", "2600-26FF", "2700-27BF", "231A-231B", "2328", "23E9-23F3", "23F8-23FA", "2B05-2B07", "2B1B-2B1C", "2B50", "2B55"]
+emoji = true
 examples = [
   { kind = "commit", bad = "feat(cli): add the glossary \u2728\n\n- Add the subcommand glossary", good = "feat(cli): add the glossary\n\n- Add the subcommand glossary" },
   { kind = "message", bad = "\U0001F680 Started the server", good = "Started the server" },

@@ -36,10 +36,23 @@ class MarkdownSourcesTest {
     @Test
     fun `a table of avoided words quotes its first column until a line of text ends it`() {
         val tables =
-            blocks("| Avoid | Use |", "|---|---|", "| a | b |", "text", "| Term | Def |", "|---|---|", "| x | y |")
+            blocks(
+                "| Avoid | Use |",
+                "|---|---|",
+                "| the first of the words | b |",
+                "text",
+                "| Note | Def |",
+                "|---|---|",
+                "| The tool reads the file. | y |"
+            )
 
-        assertThat(tables.map { it.third.single() })
-            .containsExactly("| X | Use |", "| X | b |", "text", "| Term | Def |", "| x | y |")
+        assertThat(tables.map { it.third.single() }).containsExactly(
+            "| X | Use |",
+            "| X | b |",
+            "text",
+            "| Note | Def |",
+            "| The tool reads the file. | y |"
+        )
     }
 
     @Test

@@ -389,3 +389,7 @@ in the README. Every release is also a Git tag.
   typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no quotation.
 - The writing rules leave out a passage in another language than English, and W1 finds the German quotes and the
   guillemets as well. The rationale of W1 names the typed characters as the convention of plain text.
+- A table whose first column holds only short labels, such as words or symbols, quotes the words of that column,
+  as a table of vocabulary to avoid does.
+- W2 finds an emoji by its Unicode properties, so a symbol of text such as U+2718 passes, and the rules of words keep
+  the words of a sentence with a keyword of BCP 14, such as SHOULD.

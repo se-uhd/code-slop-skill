@@ -56,6 +56,9 @@ class WritingRule(
             val (from, to) = (range.split('-') + range).take(2).map { it.toInt(HEX) }
             from..to
         }
+
+    /** Whether a rule of the detector `characters` finds every emoji, as the Unicode properties of a character tell. */
+    val emoji: Boolean = config.bool("emoji") ?: false
     val maxWords: Int? = config.int("max-words")
     val minRun: Int = config.int("min-run") ?: 2
 
