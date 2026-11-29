@@ -420,10 +420,6 @@ private class FormatFields(
         val codeStart = lexer.pos
         code(close)
         codes += Span(codeStart, lexer.pos)
-        if (at('=')) lexer.pos++
-        while (lexer.pos < text.length && text[lexer.pos].isWhitespace()) lexer.pos++
-        if (at('!')) lexer.pos = minOf(lexer.pos + 2, text.length)
-        if (at(':')) lexer.pos++
         while (!ends(form, close)) {
             if (text.startsWith(open, lexer.pos)) replacement(form, interpolation, codes) else lexer.pos++
         }
@@ -452,16 +448,12 @@ private class FormatFields(
     private fun debug(close: String): Boolean {
         var next = lexer.pos + 1
         while (next < text.length && text[next].isWhitespace()) next++
-        val operator = text.getOrNull(lexer.pos - 1)?.let { it in OPERATOR_BEFORE_EQUALS } == true
-        return !operator && (text.startsWith(close, next) || text.getOrNull(next) in FIELD_PARTS)
+        return text.startsWith(close, next) || text.getOrNull(next) in FIELD_PARTS
     }
-
-    private fun at(c: Char): Boolean = text.getOrNull(lexer.pos) == c
 
     private companion object {
         const val OPENING = "([{"
         const val CLOSING = ")]}"
-        const val OPERATOR_BEFORE_EQUALS = "=!<>"
         private val FIELD_PARTS = setOf('!', ':')
         private val NAMED_ESCAPE = Regex("""\\N\{[\w -]+}""")
     }
@@ -714,7 +706,6 @@ private class Heredocs(
     private val text = lexer.text
     private val pending = ArrayDeque<Heredoc>()
     val bodies = mutableListOf<Span>()
-    val waiting: Boolean get() = pending.isNotEmpty()
 
     fun open(match: MatchResult) {
         val delimiter = match.groups["delimiter"]?.value.orEmpty()
@@ -775,7 +766,7 @@ private class ShellLexer(
     private fun token(stop: Char?): Int {
         val c = text[pos]
         when {
-            c == '\n' && heredocs.waiting -> heredocs.read()
+            c == '\n' -> heredocs.read()
             c == '#' && commentStarts(text, pos) -> lineComment()
             c == '$' || c == '\'' || c == '"' -> quote(c)
             c == '\\' -> pos += 2
