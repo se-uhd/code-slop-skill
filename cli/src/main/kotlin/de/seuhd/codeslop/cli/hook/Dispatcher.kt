@@ -195,7 +195,7 @@ class Dispatcher(
         } else {
             listOf(
                 "The Git hooks of this repository are off in this clone, so git does not check a message before the " +
-                    "commit. Run mise install, which enables them with git config core.hooksPath $expected."
+                    "commit. Enable them with git config core.hooksPath $expected."
             )
         }
     }

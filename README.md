@@ -86,6 +86,17 @@ A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tes
 existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in
 five repositories.
 
+The hooks and `check-commit` check the format of a commit message only in a repository that chooses one with a table
+`[commit]`. A table without keys checks Conventional Commits 1.0.0: a subject `type(scope): description` of at most 72
+characters, a blank line, and an optional body of free text. Keys require a body or a body of bullets, as
+[docs/checks.md](docs/checks.md#commit) lists:
+
+```toml
+[commit]
+body = "bullets"
+body-required = true
+```
+
 ## Writing rules
 
 `plugins/code-slop/rules/writing.toml` holds the rules of code-slop for the prose of a repository: comments, the

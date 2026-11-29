@@ -2,6 +2,10 @@
 # the commit messages of scripts/check-commit-message.sh, the Markdown checks of build-logic, and the comment forms
 # of the detekt rule LineComment. CoffeeKittyParityTest compares it with the old checks on the same input.
 [commit]
+# The format of the old script: a required body of bullets and a scope of lowercase letters, digits, and hyphens.
+body = "bullets"
+body-required = true
+scope-pattern = "[a-z0-9-]+"
 skip-authors = ["*dependabot*"]
 advice = "Write the message as doc/adr/013-limits-for-text.md describes, for example:"
 example = [

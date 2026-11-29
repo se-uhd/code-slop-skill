@@ -14,6 +14,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 // code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+
+/** The check of commit messages, with the format of a required body of bullets unless a test names another. */
 class CommitCheckTest {
     @TempDir
     private lateinit var dir: Path
@@ -23,7 +25,7 @@ class CommitCheckTest {
     private fun check(
         repository: GitRepository,
         target: CheckTarget,
-        toml: String = ""
+        toml: String = BULLETS
     ): CheckResult = check.check(CheckRequest(repository.root, Config(Toml.parse(toml)), target))
 
     @Test
@@ -54,7 +56,7 @@ class CommitCheckTest {
         repository.commit("1+app[bot]@users.noreply.github.com", "Update the metadata")
         repository.commit("49699333+dependabot[bot]@users.noreply.github.com", "Bump a library")
 
-        val result = check(repository, CheckTarget.Commits("HEAD"), "[commit]\nskip-authors = [\"*dependabot*\"]\n")
+        val result = check(repository, CheckTarget.Commits("HEAD"), "${BULLETS}skip-authors = [\"*dependabot*\"]\n")
 
         assertThat(result.violations.map { it.path }).hasSize(2).allMatch { it.startsWith("commit ") }
     }
@@ -95,7 +97,7 @@ class CommitCheckTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         val message = "docs: fix a typo\n\nThe README named\nthe wrong task.\n\n- a\n"
         val file = Files.writeString(dir.resolve("message"), message)
-        val toml = "[commit]\nmax-summary-words = 4\nmax-summary-lines = 1\n"
+        val toml = "${BULLETS}max-summary-words = 4\nmax-summary-lines = 1\n"
 
         val defaults = check(repository, CheckTarget.MessageFile(file))
         val configured = check(repository, CheckTarget.MessageFile(file), toml)
@@ -115,7 +117,7 @@ class CommitCheckTest {
         val file = Files.writeString(dir.resolve("message"), "Merge branch 'side'\n")
 
         val merge = check(repository, CheckTarget.MessageFile(file))
-        val checked = check(repository, CheckTarget.MessageFile(file), "[commit]\ncheck-merges = true\n")
+        val checked = check(repository, CheckTarget.MessageFile(file), "${BULLETS}check-merges = true\n")
 
         assertThat(merge.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(checked.violations).hasSize(2)
@@ -161,5 +163,48 @@ class CommitCheckTest {
         assertThat(missing.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(missing.failures.single()).startsWith("Cannot read the message file ")
         assertThat(range.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+    }
+
+    @Test
+    fun `checks no format without a table commit, and names that it checks nothing without the writing rules`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("test@example.org", "Add a greeting\n\nThe app greets the user.")
+        val file = Files.writeString(dir.resolve("message"), "Add a greeting\n")
+
+        val range = check(repository, CheckTarget.Commits("HEAD"), "")
+        val message = check(repository, CheckTarget.MessageFile(file), "")
+        val writing = check(repository, CheckTarget.Commits("HEAD"), "[writing]\nkinds = [\"commit\"]\n")
+
+        assertThat(listOf(range, message, writing).map { it.exitCode }).containsOnly(CheckResult.EXIT_CLEAN)
+        assertThat(range.notes.single()).contains("[commit]")
+        assertThat(writing.notes).isEmpty()
+    }
+
+    @Test
+    fun `an empty table commit checks the subject of Conventional Commits and lets the body be free text`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("test@example.org", "feat: add a greeting\n\nThe app greets the user.\n\nIt says hello.")
+        val good = check(repository, CheckTarget.Commits("HEAD"), "[commit]\n")
+        val sha = repository.commit("test@example.org", "Add a greeting")
+
+        val bad = check(repository, CheckTarget.Commits("HEAD^!"), "[commit]\n")
+
+        assertThat(good.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(bad.violations.map { it.path }).containsExactly("commit ${sha.take(7)}")
+    }
+
+    @Test
+    fun `a body style that is neither free nor bullets is a failure`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.commit("test@example.org", "docs: fix a typo\n\n- a")
+
+        val result = check(repository, CheckTarget.Commits("HEAD"), "[commit]\nbody = \"bullet\"\n")
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures.single()).contains("bullet")
+    }
+
+    private companion object {
+        const val BULLETS = "[commit]\nbody = \"bullets\"\nbody-required = true\nscope-pattern = \"[a-z0-9-]+\"\n"
     }
 }

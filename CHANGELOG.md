@@ -139,6 +139,13 @@ in the README. Every release is also a Git tag.
   the jars of detekt and of the models run in a repository that pins Java 17 or 21 (ADR 001).
 - ADR 008 and `models/README.md` name the Kotlin standard library among the dependencies that a repository declares
   for `code-slop-models`.
+- `check-commit` and the hook check a commit format only in a repository with a table `[commit]`, which defaults to
+  Conventional Commits 1.0.0 with an optional free body.
+- `[commit]` takes `body`, `body-required`, `summary`, `max-summary-sentences`, and `scope-pattern`, which choose a
+  body of bullets and its rules, as `config/code-slop.toml` of this repository does.
+- A message that Git writes for a revert, a fixup, a squash, or an amend passes the commit check, a footer
+  `BREAKING CHANGE: ...` or `Refs #12` is a trailer, and a message names the scope when only the scope is wrong.
+- The note on Git hooks that are off names `git config core.hooksPath` instead of `mise install`.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table

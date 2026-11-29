@@ -7,30 +7,55 @@ rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.
 
 ## `[commit]`
 
+`check-commit` checks a format only when `code-slop.toml` has a table `[commit]`, and the writing rules of commit
+messages only when `[writing] kinds` names `commit`. Without both, it says that it checks nothing, and the hook checks
+no commit. A table without keys checks the parts of Conventional Commits 1.0.0 and two limits of Git:
+
+- the subject `type(scope): description`, with at most 72 characters and no period at the end;
+- a blank line between the subject and a body, which is optional and free text with lines of at most 72 characters;
+- the trailers as the last paragraph, such as `Co-Authored-By: ...`, `BREAKING CHANGE: ...`, or `Refs #12`.
+
+A message that Git writes for a revert, a fixup, a squash, or an amend passes, such as `Revert "feat: add the cache"`.
+The keys below change each rule.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `types` | `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, `revert` | the allowed types |
-| `scopes` | any `[a-z0-9-]+` | the allowed scopes |
+| `scopes` | none | the allowed scopes, in place of `scope-pattern` |
+| `scope-pattern` | `[^()\s]+` | the pattern of a scope, any noun without parentheses and blanks |
 | `scope-directories` | none | patterns such as `internal/*` or `*/plugin.json`: Each directory at `*` is a scope too |
 | `scope-required` | `false` | whether a subject needs a scope |
 | `max-subject`, `max-line` | 72, 72 | the characters of the subject and of a line of the body |
-| `max-bullets`, `max-bullet-lines` | 5, 2 | the bullets of the body and the lines of a bullet |
-| `max-summary-words`, `max-summary-lines` | 25, 2 | the words and the lines of the summary before the bullets |
+| `body` | `free` | `bullets` allows only bullets and their continuation lines in the body, after an optional summary |
+| `body-required` | `false` | whether a body must follow the subject |
+| `max-bullets`, `max-bullet-lines` | 5, 2 | with `body = "bullets"`, the bullets of the body and the lines of a bullet |
+| `summary` | `true` | with `body = "bullets"`, whether the body may open with a summary |
+| `max-summary-sentences`, `max-summary-words`, `max-summary-lines` | 1, 25, 2 | the sentences, the words, and the lines of the summary |
 | `count` | code points | `utf16` counts UTF-16 code units |
 | `skip-authors` | `*[bot]@users.noreply.github.com` | globs over the author email of the commits that a range leaves out |
 | `check-merges` | `false` | whether a message file is checked while Git records a merge |
 | `collapse-blank-lines` | `false` | whether leading blank lines are dropped and each run of blank lines counts as one |
-| `trailer-pattern` | `^[A-Za-z][A-Za-z0-9-]*: .+` | the pattern of a trailer line |
+| `trailer-pattern` | a token and `: ` or ` #`, with `BREAKING CHANGE` as a token | the pattern of a trailer line |
 | `trailers-after-subject` | `false` | whether the paragraph right after the subject can be the trailers |
 | `advice`, `example` | none | the lines after the violations, such as the record that describes the format |
 | `comment-lines` | `message-file` | `always` drops `#` lines from a stored message as well |
 | `scissors` | `true` | whether a message file ends at the scissors line |
 | `trim-trailing-whitespace` | `true` | whether a line loses its trailing whitespace before the checks |
 
-The body may open with a summary, one sentence that ends with a period, and a blank line separates it from the bullets,
-which the body still needs (CO10). A first paragraph counts as the summary when its first line starts with no space,
-`-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code span
-or a quotation counts as one word, as in the writing rules.
+The commit messages of code-slop itself have a required body of bullets and a scope of lowercase letters, digits, and
+hyphens:
+
+```toml
+[commit]
+body = "bullets"
+body-required = true
+scope-pattern = "[a-z0-9-]+"
+```
+
+A body of bullets may open with a summary, one sentence that ends with a period, and a blank line separates it from the
+bullets, which the body still needs (CO10). A first paragraph counts as the summary when its first line starts with no
+space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code
+span or a quotation counts as one word, as in the writing rules.
 
 A message file loses its comment lines, the diff below the scissors line, and its trailing whitespace before the check,
 as Git does. A range keeps every line of a stored message. The keys `comment-lines`, `scissors`, and

@@ -6,6 +6,13 @@
 languages = ["kotlin", "shell", "python", "typescript"]
 rules = ["CM13"]
 
+# The format of the commit messages of AGENTS.md: a required body of 1 to 5 bullets after an optional summary of one
+# sentence, and a scope of lowercase letters, digits, and hyphens.
+[commit]
+body = "bullets"
+body-required = true
+scope-pattern = "[a-z0-9-]+"
+
 # The words that the prose of the repository avoids, with the text to use instead (GLOSSARY.md). check-markdown applies
 # them to the Markdown files, check-comments to the comments of the languages above, and catalog --check to the
 # catalogs and the profiles. A word matches as a whole word, so each plural has an entry of its own.

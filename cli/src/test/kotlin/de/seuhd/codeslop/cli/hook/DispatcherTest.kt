@@ -135,6 +135,26 @@ class DispatcherTest {
         assertThat(dispatcher.handle(event).stderr).contains("$sleepyTest:6: [I5]")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the message of a new commit only in a repository that chooses a format`(client: String) {
+        val results =
+            listOf(null, "[commit]\nbody = \"bullets\"\n").mapIndexed { index, config ->
+                val repository = Repository(work.resolve("repo-$index"))
+                repository.write("README.md", "x\n")
+                config?.let { repository.write("code-slop.toml", it) }
+                repository.commit("test: add the files\n\n- Add them")
+                repository.write("a.txt", "a\n")
+                repository.commit("Add a greeting\n\nThe app greets the user.")
+                val event = Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit -m x")
+                Dispatcher(repository.root).handle(event)
+            }
+
+        assertThat(results.first()).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(results.last().exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(results.last().stderr).contains("type(scope): description")
+    }
+
     @Test
     fun `answers a failed shell command with the name of its event`() {
         repository.write(".githooks/commit-msg", "#!/bin/sh\n")
@@ -151,7 +171,9 @@ class DispatcherTest {
         val specific = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
 
         assertThat(specific["hookEventName"]).isEqualTo("PostToolUseFailure")
-        assertThat(specific["additionalContext"].toString()).contains("core.hooksPath")
+        assertThat(specific["additionalContext"].toString())
+            .contains("git config core.hooksPath .githooks")
+            .doesNotContain("mise")
     }
 
     @Test

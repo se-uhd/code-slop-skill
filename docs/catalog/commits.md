@@ -8,11 +8,11 @@ files instead.
 | CO1 | The subject is type(scope): description | deterministic | `check-commit` |
 | CO2 | The subject has at most 72 characters | deterministic | `check-commit` |
 | CO3 | The subject does not end with a period | deterministic | `check-commit` |
-| CO4 | A blank line and a body of bullets follow the subject | deterministic | `check-commit` |
-| CO5 | The body holds only bullets and their continuation lines | deterministic | `check-commit` |
+| CO4 | A blank line separates the subject from the body | deterministic | `check-commit` |
+| CO5 | A body of bullets holds only bullets and their continuation lines | deterministic | `check-commit` |
 | CO6 | A bullet has at most two lines | deterministic | `check-commit` |
 | CO7 | A line of the body has at most 72 characters | deterministic | `check-commit` |
-| CO8 | The body has one to five bullets | deterministic | `check-commit` |
+| CO8 | A body of bullets has one to five bullets | deterministic | `check-commit` |
 | CO9 | The trailers form the last paragraph | deterministic | `check-commit` |
 | CO10 | A summary before the bullets is one sentence of at most 25 words | deterministic | `check-commit` |
 
@@ -27,11 +27,12 @@ Why: The type sorts the history and the changelog, and a release tool reads the 
 
 Fix: Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore.
 
-Exemption: A range leaves out merges and the commits of bots. A message file is not checked during a merge.
+Exemption: A range leaves out merges and the commits of bots. A message file is not checked during a merge. A message
+that Git writes for a revert, a fixup, a squash, or an amend starts with the subject of another commit and passes.
 
 References:
 
-- Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-for-text.md applies it
+- Conventional Commits 1.0.0
 
 ### CO2: The subject has at most 72 characters
 
@@ -45,7 +46,7 @@ Exemption: None.
 
 References:
 
-- coffee-kitty, doc/adr/013-limits-for-text.md: 72 covers 78 of the 82 subjects of 2026-11-26
+- git-commit(1), section DISCUSSION: a short first line that summarizes the change
 
 ### CO3: The subject does not end with a period
 
@@ -57,52 +58,41 @@ Fix: Delete the period.
 
 Exemption: None.
 
-References:
+### CO4: A blank line separates the subject from the body
 
-- Conventional Commits 1.0.0, as coffee-kitty doc/adr/013-limits-for-text.md applies it
+The second line is blank. A repository can require a body, and a body of bullets has at least one bullet after an
+optional summary (CO10).
 
-### CO4: A blank line and a body of bullets follow the subject
+Why: Git and its tools take the first line as the subject. The body states why the change was made.
 
-The second line is blank, and a body of at least one bullet follows it, after an optional summary (CO10).
+Fix: Add a blank line after the subject, and the body that the repository requires.
 
-Why: The body states why the change was made, which the diff does not show.
-
-Fix: Add a blank line and a bullet with the reason.
-
-Exemption: None.
+Exemption: A message of the subject alone passes unless the repository requires a body.
 
 References:
 
-- coffee-kitty, doc/adr/013-limits-for-text.md
+- git-commit(1), section DISCUSSION: a blank line after the first line
 
-### CO5: The body holds only bullets and their continuation lines
+### CO5: A body of bullets holds only bullets and their continuation lines
 
-Each line of the body after the summary (CO10) starts a bullet with `- ` or continues the bullet above it with two
-spaces. A blank line separates only the summary and the trailers.
+In a repository that chooses a body of bullets, each line of the body after the summary (CO10) starts a bullet with `- `
+or continues the bullet above it with two spaces. A blank line separates only the summary and the trailers.
 
 Why: Bullets keep each reason short and separate, and a check can count them.
 
 Fix: Turn a paragraph into bullets, and indent a wrapped line by two spaces.
 
-Exemption: None.
-
-References:
-
-- coffee-kitty, doc/adr/013-limits-for-text.md
+Exemption: A free body, the default of Conventional Commits, holds any text.
 
 ### CO6: A bullet has at most two lines
 
-A bullet has at most two lines. A longer argument goes into a decision record.
+In a body of bullets, a bullet has at most two lines. A longer argument goes into a decision record.
 
 Why: A bullet of three lines states more than one point or explains what a record should hold.
 
 Fix: Split the bullet, or move the argument into a decision record and name it.
 
-Exemption: None.
-
-References:
-
-- coffee-kitty, doc/adr/013-limits-for-text.md
+Exemption: A free body has no bullets.
 
 ### CO7: A line of the body has at most 72 characters
 
@@ -110,32 +100,25 @@ Each line of the body has at most 72 characters, counted as code points.
 
 Why: A log in a terminal of 80 columns indents the body by four spaces.
 
-Fix: Wrap the line, and indent the continuation by two spaces.
+Fix: Wrap the line, and in a body of bullets indent the continuation by two spaces.
 
 Exemption: The trailers are not counted.
 
-References:
+### CO8: A body of bullets has one to five bullets
 
-- coffee-kitty, doc/adr/013-limits-for-text.md
-
-### CO8: The body has one to five bullets
-
-The body has at least one bullet and at most five.
+A body of bullets has at least one bullet and at most five.
 
 Why: A change that needs more than five reasons is several changes.
 
 Fix: Split the commit, or merge bullets that state the same reason.
 
-Exemption: None.
-
-References:
-
-- coffee-kitty, doc/adr/013-limits-for-text.md
+Exemption: A free body has no bullets.
 
 ### CO9: The trailers form the last paragraph
 
 Trailers such as `Co-Authored-By:` form the last paragraph, after a blank line, and every line of that paragraph is a
-trailer.
+trailer. A trailer is a token, a colon, and a space, or a token, a space, and `#`, such as `Refs #12`, and
+`BREAKING CHANGE` is a token.
 
 Why: Tools read the trailers from the last paragraph only.
 
@@ -145,14 +128,15 @@ Exemption: None.
 
 References:
 
-- coffee-kitty, scripts/check-commit-message.sh
+- git-interpret-trailers(1)
+- Conventional Commits 1.0.0, the footers of a message
 
 ### CO10: A summary before the bullets is one sentence of at most 25 words
 
-The body may open with one sentence that summarizes the change. It ends with a period, has at most 25 words on at most
-two lines, and a blank line and the bullets follow it. A paragraph counts as the summary when its first line starts with
-no space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a
-code span or a quotation counts as one word.
+A body of bullets may open with one sentence that summarizes the change. It ends with a period, has at most 25 words on
+at most two lines, and a blank line and the bullets follow it. A repository can allow more sentences or no summary. A
+paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An abbreviation such as
+`e.g.` and a version such as 1.6.0 do not end the sentence, and a code span or a quotation counts as one word.
 
 Why: A change of several parts can need one sentence on its purpose that no single bullet states. The limits keep that
 sentence a summary, and the reasons stay in the bullets.
