@@ -139,6 +139,49 @@ class ChangelogVersionsTest {
         assertThat(counted.map { it.line }).containsExactly(7)
     }
 
+    @Test
+    fun `the cap of a release with a code name follows the date of the configured release`() {
+        val long = { heading: String -> listOf(heading, "", "### Added", "", "- a", "  b", "  c", "") }
+        val lines =
+            listOf("# Changelog", "") + long(release("Falcon", "2026-03-01")) + long(release("Eagle", "2026-02-01")) +
+                long(release("Dove", "2026-01-01"))
+        val yaml =
+            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
+                "      maxBulletLines: 2\n      lastReleaseBeforeCap: \"Eagle\"\n      versionPattern: '[A-Z][a-z]+'\n"
+
+        val found = MarkdownLimits.parse(yaml, "limits.yml").check(mapOf("CHANGELOG.md" to lines))
+
+        assertThat(found.map { it.line }).containsExactly(7)
+    }
+
+    @Test
+    fun `a heading that the check cannot read caps no bullet below it`() {
+        val lines = listOf("# Changelog", "", "## 2.0.0", "", "### Added", "", "- a", "  b", "  c")
+        val yaml =
+            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
+                "      maxBulletLines: 2\n      lastReleaseBeforeCap: \"1.0.0\"\n"
+
+        assertThat(MarkdownLimits.parse(yaml, "limits.yml").check(mapOf("CHANGELOG.md" to lines)).map { it.line })
+            .containsExactly(3)
+    }
+
+    @Test
+    fun `the record date frees the order of the sections of old releases, but not of Unreleased`() {
+        val unordered = { heading: String ->
+            listOf(heading, "", "### Fixed", "", "- a", "", "### Added", "", "- b", "")
+        }
+        val yaml =
+            "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
+                "      recordDate: 2026-01-31\n"
+        val check = { lines: List<String> ->
+            MarkdownLimits.parse(yaml, "limits.yml").check(mapOf("CHANGELOG.md" to lines)).map { it.line }
+        }
+
+        assertThat(check(listOf("# Changelog", "") + unordered(release("1.0.0", "2026-01-31")))).isEmpty()
+        assertThat(check(listOf("# Changelog", "") + unordered(release("1.1.0", "2026-02-01")))).containsExactly(9)
+        assertThat(check(listOf("# Changelog", "") + unordered("## [Unreleased]"))).containsExactly(9)
+    }
+
     companion object {
         @JvmStatic
         fun ordered(): List<Arguments> =
