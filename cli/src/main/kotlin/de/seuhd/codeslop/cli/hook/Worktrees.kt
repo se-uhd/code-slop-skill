@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.Checks
+import de.seuhd.codeslop.cli.checks.CommitCheck
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.BaselineGuard
@@ -110,7 +111,12 @@ internal fun textChecks(
 }
 
 internal fun Config.hookEnabled(key: String): Boolean =
-    bool("hook.$key") != false && (key != "comments" || strings("comments.languages") != null)
+    bool("hook.$key") != false &&
+        when (key) {
+            "comments" -> strings("comments.languages") != null
+            "commit" -> CommitCheck.configured(this)
+            else -> true
+        }
 
 internal fun weakened(
     root: Path,

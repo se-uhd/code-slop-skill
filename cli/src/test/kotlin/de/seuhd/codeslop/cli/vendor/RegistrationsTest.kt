@@ -35,6 +35,18 @@ class RegistrationsTest {
     ) = Registrations(root, plugin, launcher, agents, Config(Toml.parse(config))).violations()
 
     @Test
+    fun `a configured launcher needs registrations of its own path, and the snippet names it`() {
+        write(".claude/settings.json", plugin.read("hooks/claude-settings.json"))
+        val tools = "tools/hooks/code-slop-hook.sh"
+
+        val violations = Registrations(root, plugin, tools, listOf("claude")).violations()
+
+        assertThat(violations).isNotEmpty().allSatisfy {
+            assertThat(it.message).contains("/$tools").doesNotContain(launcher)
+        }
+    }
+
+    @Test
     fun `the registrations of the templates pass`() {
         write(".claude/settings.json", plugin.read("hooks/claude-settings.json"))
         write(".codex/hooks.json", plugin.read("hooks/codex-hooks.json"))

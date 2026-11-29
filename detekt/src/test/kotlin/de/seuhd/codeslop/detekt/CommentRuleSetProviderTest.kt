@@ -10,25 +10,20 @@ class CommentRuleSetProviderTest {
     private val providers = ServiceLoader.load(RuleSetProvider::class.java).toList()
 
     @Test
-    fun `registers the rule set under its own name and under the name of the course repositories`() {
-        assertThat(providers.map { it.ruleSetId.value }).containsExactlyInAnyOrder(
-            "code-slop-comments",
-            "campus-coffee-comments"
-        )
+    fun `registers the rule set under its own name only`() {
+        assertThat(providers.map { it.ruleSetId.value }).containsExactly("code-slop-comments")
     }
 
     @Test
-    fun `gives both names the same rules`() {
+    fun `gives the rule set its rules in the order of their configuration`() {
         val rules =
-            providers.map { provider ->
-                provider
-                    .instance()
-                    .rules.values
-                    .map { it(Config.empty).ruleName.value }
-            }
+            providers
+                .single()
+                .instance()
+                .rules.values
+                .map { it(Config.empty).ruleName.value }
 
-        assertThat(rules.distinct()).hasSize(1)
-        assertThat(rules.first()).containsExactly(
+        assertThat(rules).containsExactly(
             "UndocumentedContract",
             "UndocumentedFunctionParameter",
             "KDocLength",

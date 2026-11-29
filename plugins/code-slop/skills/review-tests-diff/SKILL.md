@@ -54,7 +54,9 @@ Git repository, stop and suggest `/code-slop:review-tests`.
    test claims to check, run the new test, and record whether it fails. A test that still passes is a T finding.
 
 6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section and
-   the A findings in a table of their own. Git and the Markdown checks ignore `build/`. Do not commit the report.
+   the A findings in a table of their own. Before you write, run `git check-ignore -q` on the path. If Git does not
+   ignore it, as in a repository that tracks a folder `build/`, tell the user that the report is an untracked file, or
+   write it to a path that the user names. Do not commit the report.
 
 7. **Stop.** Do not change the tests. Give the user the path of the report, the counts, and the most important
    findings.

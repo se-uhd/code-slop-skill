@@ -111,6 +111,22 @@ class StatechartsTest {
     }
 
     @Test
+    fun `check names the command of the option write-command, and without an option no build tool`(
+        @TempDir dir: Path
+    ) {
+        models(dir)
+        run(dir, "write")
+        val chart = dir.resolve("charts/Counter.puml")
+        chart.writeText(chart.readText().replace("Counter", "Old counter"))
+
+        val command = run(dir, "check", "--write-command=mvn -q exec:java@charts").first()
+        val plain = run(dir, "check").first()
+
+        assertThat(command).startsWith("$chart ").contains("`mvn -q exec:java@charts`")
+        assertThat(plain).startsWith("$chart ").contains("write").doesNotContain("gradle", ":models:")
+    }
+
+    @Test
     fun `check reports a sentence of the view for a rule that the configuration does not check`(
         @TempDir dir: Path
     ) {

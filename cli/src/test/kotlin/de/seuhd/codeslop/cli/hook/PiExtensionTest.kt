@@ -268,6 +268,25 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `shows the user each run of the launcher that could not check, in every event`() {
+        val note = "code-slop: no Java 17 or later was found, so the check did not run."
+        val fail = mapOf("FAKE_FAIL" to note)
+        val steps =
+            listOf(
+                """{"on":"input","event":{"text":"Fix it","source":"interactive"}}""",
+                toolCall(),
+                toolResult(),
+                """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+            )
+
+        val results = run(*steps.toTypedArray(), environment = fail).results
+
+        assertThat(results.map { it["notes"] as List<*> }).allSatisfy { notes ->
+            assertThat(notes).isNotEmpty().allSatisfy { assertThat(it.toString()).isEqualTo("warning: $note") }
+        }
+    }
+
+    @Test
     fun `is the extension that this repository loads`() {
         assertThat(repository.resolve(".pi/extensions/code-slop.ts")).hasSameTextualContentAs(extension)
     }

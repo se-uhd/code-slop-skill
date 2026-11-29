@@ -1,6 +1,6 @@
 ---
 name: statechart
-description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use for /statechart, to review a requirement as states and steps, or to show a bug as a path through states."
+description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use for /statechart, to review a requirement as states and steps, or to show a bug as a path through states. The commands that write and check a chart need the JVM library code-slop-models in any JVM build, and without it, the skill runs TLC by hand."
 license: MIT
 metadata:
   version: "2026-11"
@@ -20,50 +20,60 @@ This skill applies them with TLA+, TLC, and PlantUML.
 ## Settings and files
 
 The table `[models]` of `code-slop.toml` (or `.code-slop.toml`, `config/code-slop.toml`, or
-`.claude/code-slop/code-slop.toml`) can change each path. Without the file or a key, the default applies.
+`.claude/code-slop/code-slop.toml`) names each path. Without a key, use the files that the repository already has. For
+a new model, propose the default to the user, and record the path in `[models]` when the user changes it.
 
 | Key | Default | Content |
 | --- | --- | --- |
-| `readme` | `models/README.md` | the models of the repository, the commands that check them, and what they leave out |
-| `tla` | `models/src/main/tla` | `<Model>.tla`, the TLA+ module, and `<Model>.cfg`, its constants and INVARIANTS |
-| `views` | the directory of the existing views | `<Model>View`, the words of the chart |
-| `statecharts` | `doc/statecharts` | `<Model>.puml` and `<Model>.svg`, the chart |
-| `reports` | `models/build/statecharts` | `<Model>/report.txt`, the report, next to the output of each run of TLC |
+| `readme` | the existing README of the models, else `models/README.md` | the models, the commands that check them, and what they leave out |
+| `tla` | the folder of the existing `.tla` files, else `models/tla` | `<Model>.tla`, the TLA+ module, and `<Model>.cfg`, its constants and INVARIANTS |
+| `views` | the folder of the existing views | `<Model>View`, the words of the chart |
+| `statecharts` | the folder of the existing charts, else `docs/statecharts` | `<Model>.puml` and `<Model>.svg`, the chart |
+| `reports` | a folder that Git ignores, such as the build output of the repository | `<Model>/report.txt`, the report, next to the output of each run of TLC |
 
 Read the file `readme` first. It names each model with the requirements that it covers, the commands of the
 repository, the replay tests, and what the models leave out. The repository lists the view of each model that has a
-chart in one place, such as `VIEWS` in `Statechart.kt` on the JVM.
+chart in one place, such as a map `VIEWS` in the `main` function of the models on the JVM.
 
 ## Run
 
+Run the commands that the file `readme` names. A JVM build with the library `code-slop-models` has the command
+`statechart <write|check> <tla> <statecharts> <reports>`, which the `main` function of the views of the repository runs
+([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop):
+
+- A Gradle build runs it as a task, such as `gradle statecharts` and `gradle checkStatecharts`.
+- Another build runs it with `java -cp`, with the jars of the library, PlantUML, the Kotlin standard library, and the
+  classes of the views on the classpath.
+- The environment variable `TLA2TOOLS` names the jar of TLC. Without it, the library takes the jar that mise pins as
+  `http:tla2tools`.
+
+The mode `write` checks each model and writes the chart of each model with a view. The mode `check` fails when a rule
+breaks, or when a view has a sentence for a rule that the configuration does not check. It also fails when a chart
+differs from its model, or when a chart has no model with a view (M2, M4). Commit the `.puml` and the `.svg` together
+with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so the build needs no Graphviz.
+
+Without the library, run TLC by hand, which writes the state graph:
+
 ```shell
-mise install                            # once: installs tla2tools.jar, which mise.toml pins with its checksum
-gradle -Pmodels :models:statecharts     # checks each model and writes the chart of each model with a view
-gradle -Pmodels :models:checkStatecharts  # also part of `gradle -Pmodels check`
+java -cp tla2tools.jar tlc2.TLC -config <Model>.cfg -dump dot,actionlabels <reports>/<Model>.dot <Model>.tla
 ```
 
-These are the commands of the JVM library
-([`models/README.md`](https://github.com/se-uhd/code-slop-skill/blob/main/models/README.md) of code-slop).
-`-Pmodels` includes the subproject in a repository with optional models, such as Coffee Kitty, and Gradle ignores it
-in a repository that always includes the subproject. The file `readme` names the commands of the repository.
-`checkStatecharts` fails when a rule breaks, or when a view has a sentence for a rule that the configuration does not
-check. It also fails when a chart differs from its model, or when a chart has no model with a view (M2, M4). Commit the
-`.puml` and the `.svg` together with the model. PlantUML lays out the chart with Smetana, its port of Graphviz dot, so
-the build needs no Graphviz.
+Then write the PlantUML chart from the state graph in the words of the view, and render it with PlantUML. Tell the
+user that no check compares the chart with the model (M4).
 
 ## Write the model
 
 - One model covers one flow (M1). The comment at the top of the module names the requirements and the classes that it
   follows.
 - For a model of existing code, give each check of the code a named operator and name the function in a comment, such as
-  `CanUndo` for the function `undo` of a consumption service (M3).
+  `CanCancel` for the function `cancel` of an order service (M3).
 - Each rule that the stakeholder accepts is an INVARIANT in the `.cfg`. A rule about information that the model does
   not hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold (M2).
-- `Next` is a disjunction of named actions, such as `AddCoffee \/ Undo`, because the view labels each step by its
-  action and the replay test maps each action to a function (M3).
-- Small constants, such as `MaxCount = 2`, and an order of events instead of a clock keep the number of states small.
-  For example, a model can store each coffee time as "recent" or "old" and end the grace periods in the order of the
-  coffees (M3).
+- `Next` is a disjunction of named actions, such as `Place \/ Pay \/ Cancel`, because the view labels each step by
+  its action and the replay test maps each action to a function (M3).
+- Small constants, such as `MaxItems = 2`, and an order of events instead of a clock keep the number of states small.
+  For example, a model of a time window can store the age of each payment as "recent" or "old" and close the windows
+  in the order of the payments (M3).
 - The command reports a state without a next step as the broken rule `NoDeadlock`. When such a state is a correct end,
   add an action that only this state enables and that changes no variable. The command does not support a CONSTRAINT,
   with which TLC leaves out the steps from the states at the bound, or a PROPERTY.
@@ -74,19 +84,19 @@ The view gives the chart the words of its reader (M5). On the JVM, it implements
 `code-slop-models`.
 
 - `state()` maps a model state to its label, after the labels of its parent states, such as
-  `listOf("The coffee count is above 0", "A user can undo a coffee")`. A label states the property that defines the
+  `listOf("The order is paid", "A customer can cancel the order")`. A label states the property that defines the
   state, with the terms of `GLOSSARY.md`, not the names of variables. Model states with the same label become one chart
   state.
-- `title` names the flow and its requirements in the words of the stakeholder, such as "Coffee count of a user (FR-3,
-  FR-8, FR-13)". The caption names the TLA+ model as the source of the chart, so that a reader knows that TLC derived
+- `title` names the flow and its requirements in the words of the stakeholder, such as "Order of a customer (FR-2,
+  FR-5)". The caption names the TLA+ model as the source of the chart, so that a reader knows that TLC derived
   every state and step and that a test checks the model against the code.
 - `step()` maps a step to the label of its arrow, or returns null to hide the step. A label names the actor in the third
-  person, such as "a user adds a coffee" or "an admin corrects the coffee count of a user". The reader of the chart is a
-  stakeholder or a reviewer, not a user in the model, so a label never says "you". A label says "a user", not "the
-  user", because no label refers to a user that the reader already knows.
+  person, such as "a customer cancels an order" or "a clerk refunds an order". The reader of the chart is a
+  stakeholder or a reviewer, not an actor in the model, so a label never says "you". A label says "a customer", not
+  "the customer", because no label refers to a customer that the reader already knows.
 - `rules` maps each INVARIANT to the sentence that the stakeholder accepted.
-- `panels` splits the chart into panels side by side, such as one for the steps of a user and one for the steps of an
-  admin. Each panel draws every state and the arrows of the actions that it lists. The command fails unless exactly one
+- `panels` splits the chart into panels side by side, such as one for the steps of a customer and one for the steps of a
+  clerk. Each panel draws every state and the arrows of the actions that it lists. The command fails unless exactly one
   panel lists the action of an arrow. Use panels when the steps of one actor lead between almost all states and hide the
   flow of another actor.
 - A chart with more than about 20 arrows is hard to review. Merge states that behave the same for the stakeholder, and
@@ -109,9 +119,11 @@ The view gives the chart the words of its reader (M5). On the JVM, it implements
 A model of existing code gets a replay test (M7), which the file `readme` names for each model:
 
 - The test runs TLC with a larger bound than the chart, in a configuration of its own, such as `<Model>Replay.cfg`. For
-  each step, it builds the state before the step in the code in several ways, including the last instant of a grace
-  period. Then it calls the function of the action and compares the result with the state after the step.
-- Random walks start at the initial state, let the code build its own state, and move the clock between the steps.
+  each step, it builds the state before the step in the code in several ways. Examples are other orders of the earlier
+  steps and, in a flow with a time window, its last instant. Then it calls the function of the action and compares the
+  result with the state after the step.
+- Random walks start at the initial state and let the code build its own state. In a flow with a clock, they move the
+  clock between the steps.
 - A mapping names the function of each action and the functions that change nothing. Two tests fail when an action of
   the model or a function of the port has no counterpart (M8).
 - An input class of the model becomes a concrete value at its limit, such as a note of the largest length for the class
@@ -122,8 +134,9 @@ A model of existing code gets a replay test (M7), which the file `readme` names 
 A model of concurrent requests has no chart. It extends the model of one request and computes the result of each
 request with its operators, which the replay test of the model of one request checks against the code. Its rule
 `Serializable` requires that the requests end in a state that some order of the same requests reaches one after
-another. Its test checks the model with and without each lock. It also checks each assumption of the model in the code,
-such as the transaction of each function and the function that reads a row with a lock (M10).
+another. When the code uses transactions, locks, or versions, its test checks the model with and without each of these
+mechanisms. The test also checks each assumption of the model in the code, such as the transaction of each function and
+the function that reads a row with a lock (M10).
 
 [`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of
 code-slop shows how a JVM app connects its functions to the actions and how the tests find them.

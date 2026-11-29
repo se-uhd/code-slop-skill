@@ -168,7 +168,7 @@ class PitTargets(
         val classes = main.ofSource(source).map { it.name }
         return when {
             change.status == DELETED -> null
-            classes.isEmpty() -> Effect.Full("no class of the build comes from ${change.path}")
+            classes.isEmpty() -> Effect.Full("no class of $BUILD comes from ${change.path}")
             else -> Effect.Mutated(classes)
         }
     }
@@ -215,20 +215,26 @@ class PitTargets(
         private const val ADDED = 'A'
         private const val DELETED = 'D'
         private val MAIN_ROOTS = listOf("src/main/kotlin", "src/main/java")
+        private val MAIN_CLASSES = listOf("build/classes/kotlin/main", "build/classes/java/main", "target/classes")
+        private val TEST_CLASSES = listOf("build/classes/kotlin/test", "build/classes/java/test", "target/test-classes")
+        private val BUILD = "the build in ${MAIN_CLASSES.joinToString()}"
         private val TEST_ROOTS = listOf("src/test/kotlin", "src/test/java")
         private val CLASS_SEGMENT = Regex("""\[class:([^\]]+)]""")
 
-        /** The selection for the subproject [project] of the repository [root], from the class files of its build. */
+        /**
+         * The selection for the subproject [project] of the repository [root], from the class files of its build: the
+         * directories of Gradle below `build/classes` and of Maven below `target`.
+         */
         fun forProject(
             root: Path,
             project: String,
             ignored: List<String> = emptyList()
         ): PitTargets {
-            val build = root.resolve(project).resolve("build/classes")
+            val dir = root.resolve(project)
             return PitTargets(
                 project,
-                ClassIndex.read(listOf(build.resolve("kotlin/main"), build.resolve("java/main"))),
-                ClassIndex.read(listOf(build.resolve("kotlin/test"), build.resolve("java/test"))),
+                ClassIndex.read(MAIN_CLASSES.map(dir::resolve)),
+                ClassIndex.read(TEST_CLASSES.map(dir::resolve)),
                 ignored.map(::Glob)
             )
         }

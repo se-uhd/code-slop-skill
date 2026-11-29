@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.kdoc.psi.api.KDoc
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+import java.math.BigInteger
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.isDirectory
@@ -17,7 +18,8 @@ import kotlin.io.path.name
 
 /**
  * Reports each comment that is not a KDoc, unless it is a pointer `// ADR-NNN <text>` to a decision, with the number of
- * an ADR of the folder `adrDirectory`. `// External: <link> <reason>` of at most three lines passes too, for a
+ * an ADR of the folder `adrDirectory`. The number has any count of digits, so `ADR-7` and `ADR-0007` both name
+ * `0007-name.md`. `// External: <link> <reason>` of at most three lines passes too, for a
  * constraint of a library or platform that the code cannot change. Comments on consecutive lines count as one comment
  * (rules CM1 and CM2). An exemption comment of the test scanner is written inside such a pointer, as in
  * `// ADR-024 code-slop: allow N5 <reason>`, so this rule needs no exception for it.
@@ -45,9 +47,22 @@ class LineComment(
             val numbers = pointedAdrs(group)
             val message =
                 when {
-                    numbers != null -> numbers.firstOrNull { it !in adrs }?.let { unknown(it, adrDirectory) }
-                    external(group) -> null
-                    else -> FORMAT
+                    numbers != null -> {
+                        numbers.firstOrNull { it.toBigInteger() !in adrs }?.let {
+                            unknown(
+                                it,
+                                adrDirectory
+                            )
+                        }
+                    }
+
+                    external(group) -> {
+                        null
+                    }
+
+                    else -> {
+                        FORMAT
+                    }
                 }
             message?.let { report(Finding(Entity.from(group.first()), it)) }
         }
@@ -77,27 +92,29 @@ class LineComment(
         return if (wellFormed) ADR.findAll(pointer).map { it.groupValues[1] }.toList() else null
     }
 
-    private fun adrNumbers(source: Path): Set<String> {
+    private fun adrNumbers(source: Path): Set<BigInteger> {
         val directory =
             generateSequence(source.toAbsolutePath().parent) { it.parent }
                 .map { it.resolve(adrDirectory) }
                 .firstOrNull { it.isDirectory() } ?: return emptySet()
         return Files.list(directory).use { paths ->
             paths
-                .map { it.name }
-                .filter { ADR_FILE.matches(it) }
-                .map { it.take(ADR_DIGITS) }
                 .toList()
-                .toSet()
+                .mapNotNull {
+                    ADR_FILE
+                        .matchEntire(it.name)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toBigInteger()
+                }.toSet()
         }
     }
 
     private companion object {
         const val MAX_EXTERNAL_LINES = 3
-        const val ADR_DIGITS = 3
-        private val ADR = Regex("""ADR-(\d{3})\b""")
-        private val POINTER = Regex("""ADR-\d{3} (.+)""")
-        private val ADR_FILE = Regex("""\d{3}-.+\.md""")
+        private val ADR = Regex("""ADR-(\d+)\b""")
+        private val POINTER = Regex("""ADR-\d+ (.+)""")
+        private val ADR_FILE = Regex("""(\d+)-.+\.md""")
         private val EXTERNAL = Regex("""External: https?://\S+ \S.*""")
         const val FORMAT =
             "Delete the comment. Encode a rule as a type, a test, or a check. Record a decision in an ADR, and point " +

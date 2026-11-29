@@ -32,7 +32,7 @@ class LineCommentTest {
             "// ADR-010\nval a = 1\n\n// ADR-010, ADR-017\nval b = 2\n\n// ADR-011 a text\nval c = 3\n\n" +
                 "// ADR-010 a text, ADR-999 another\nval d = 4\n\n// ADR-0101 four digits\nval e = 5"
 
-        assertEquals(listOf(FORMAT, FORMAT, UNKNOWN, UNKNOWN, FORMAT), findings(code).map { it.take(PREFIX) })
+        assertEquals(listOf(FORMAT, FORMAT, UNKNOWN, UNKNOWN, UNKNOWN), findings(code).map { it.take(PREFIX) })
     }
 
     @Test
@@ -103,6 +103,18 @@ class LineCommentTest {
         val code = "// ADR-011 the diagram\nval a = 1\n\n// ADR-012 the record\nval b = 2"
 
         assertEquals(listOf(UNKNOWN, UNKNOWN), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment accepts the four digits of adr-tools and MADR and compares the numbers of the ADRs`() {
+        val decisions = repository.resolve("doc/adr").createDirectories()
+        decisions.resolve("0001-record-architecture-decisions.md").createFile()
+
+        val code =
+            "// ADR-0001 the record\nval a = 1\n\n// ADR-001 the same record\nval b = 2\n\n" +
+                "// ADR-0002 the next\nval c = 3"
+
+        assertEquals(listOf(UNKNOWN), findings(code).map { it.take(PREFIX) })
     }
 
     @Test

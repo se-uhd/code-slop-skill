@@ -30,6 +30,12 @@ class Scanner(
     files: List<String>? = null
 ) {
     private val testFiles = TestFiles(config, languages)
+    private val noTests =
+        languages.map { it.names.first() }.let { names ->
+            "The scan found no test file, so it checked no test. It reads the tests of " +
+                names.dropLast(1).joinToString() + ", and " + names.last() + ". `[tests] include` adds a file of " +
+                "these languages."
+        }
     private val exemptionComment = ExemptionComment.from(config, catalog.rules.map { it.id }.toSet())
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
@@ -101,6 +107,7 @@ class Scanner(
             failures,
             reported.sortedWith(order),
             ExemptionExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
+                listOfNotNull(noTests.takeIf { full && listed.isEmpty() }) +
                 links.map { "$it is a symbolic link, which the scan skips." } +
                 decisions.notes.takeIf { full }.orEmpty(),
             decisions.violations

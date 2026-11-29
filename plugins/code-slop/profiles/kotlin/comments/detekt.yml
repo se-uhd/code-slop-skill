@@ -1,0 +1,47 @@
+# The detekt configuration of the Kotlin comment profile (profile.toml next to this file). A repository merges it into
+# its own detekt.yml and loads code-slop-detekt with detektPlugins. The patterns of ForbiddenComment check the rules
+# CM8, CM9, CM10, and CM12 of rules/comments.toml, and the rule set code-slop-comments checks CM1 to CM7.
+code-slop-comments:
+  active: true
+  UndocumentedContract:
+    active: true
+  UndocumentedFunctionParameter:
+    active: true
+  KDocLength:
+    active: true
+  LineComment:
+    active: true
+  PrivateKDoc:
+    active: true
+  OpenApiTextLength:
+    active: true
+style:
+  ForbiddenComment:
+    active: true
+    comments:
+      # CM10: no marker of unfinished work.
+      - value: 'TODO:|FIXME:|STOPSHIP:'
+        reason: 'Do the work in this change, or open an issue.'
+      - value: '(?i)\b(workaround|for\s+now|temporar(y|ily)|hack\w*|quick\s+fix)\b'
+        reason: 'Fix the root cause, or encode the constraint as a type, a test, or a check.'
+      # CM9: the typed forms of dashes, arrows, quotes, and ellipses.
+      - value: '[—←-⇿‘’“”…]'
+        reason: 'Type the ASCII form: a hyphen or a colon for a dash, -> for an arrow, straight quotes, three periods.'
+      - value: '\w -- \w'
+        reason: 'An ASCII dash is still a dash. Use a period, a comma, or a colon.'
+      # CM8: no filler phrase and no inflated word.
+      - value: '(?i)\b(utiliz|leverag|facilitat|foster|streamlin|encompass|delv|navigat)\w*|\b(meticulous|intricate|multifaceted|nuanced|transformative|landscape)\b'
+        reason: 'Use the plain word, such as use, enable, include, or complex.'
+      - value: '(?i)\b(quietly|remarkably|arguably|crucially|notably|importantly|interestingly|it''?s\s+worth\s+(noting|mentioning)|it\s+is\s+(worth|important\s+to)\s+(note|noting|mention)|keep\s+in\s+mind|bear\s+in\s+mind|as\s+can\s+be\s+seen|here''?s\s+(the|what|why|how)|let''?s\s+(break|unpack|explore|dive|walk)|in\s+summary|in\s+conclusion|to\s+sum\s+up)\b'
+        reason: 'Delete the lead-in and state the point.'
+      - value: '(^|[.!?]\s)Note\s+that\b'
+        reason: 'Delete "Note that" and state the point.'
+      - value: '(?i)\b(in\s+order\s+to|due\s+to\s+the\s+fact\s+that|has\s+the\s+ability\s+to|the\s+majority\s+of|end\s+result|at\s+this\s+point\s+in\s+time)\b'
+        reason: 'Write to, because, can, most, result, or now.'
+      - value: '(?i)\b(serves|stands)\s+as\b'
+        reason: 'Write is or are.'
+      - value: '(?i)\b(seamless\w*|effortless\w*|powerful|cutting-edge|state-of-the-art|best-in-class|world-class)\b'
+        reason: 'State what the code does instead of praising it.'
+      # CM12: a name instead of a position.
+      - value: '(?i)\b(as\s+(mentioned|noted|described|discussed|explained)\s+(above|below|earlier)|see\s+(above|below)|more\s+on\s+this)\b'
+        reason: 'Name the symbol or the file. A position goes stale when the code moves.'

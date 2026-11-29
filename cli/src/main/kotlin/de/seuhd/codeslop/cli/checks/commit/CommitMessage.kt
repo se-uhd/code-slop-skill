@@ -3,9 +3,9 @@ package de.seuhd.codeslop.cli.checks.commit
 import de.seuhd.codeslop.cli.writing.Prose
 
 /**
- * Checks one commit message against a [CommitFormat]. The rules and their messages are those of
- * `scripts/check-commit-message.sh` in coffee-kitty and campus-coffee-consumption, which this class replaces. A body
- * may open with a summary of one sentence, a paragraph that a blank line separates from the bullets.
+ * Checks one commit message against a [CommitFormat]. A body of bullets may open with a summary, a paragraph that a
+ * blank line separates from the bullets. A message that Git writes for a revert, a fixup, a squash, or an amend passes,
+ * such as `Revert "feat: add the cache"`, because it keeps the subject of the commit that it changes.
  */
 class CommitMessage(
     private val format: CommitFormat
@@ -20,42 +20,81 @@ class CommitMessage(
         fromFile: Boolean
     ): List<String> {
         val lines = lines(text, fromFile)
-        return if (lines.isEmpty()) listOf("the message is empty") else subject(lines[0]) + structure(lines)
+        return when {
+            lines.isEmpty() -> listOf("the message is empty")
+            GENERATED.any { lines[0].startsWith(it) } -> emptyList()
+            else -> subject(lines[0]) + structure(lines)
+        }
     }
 
     private fun subject(subject: String): List<String> {
         val violations = mutableListOf<String>()
-        if (!format.subject.containsMatchIn(subject)) {
-            violations += "the subject '$subject' must have the form 'type(scope): description' with a type of " +
-                format.typeList + format.scopeList?.let { " and a scope of $it" }.orEmpty()
+        when {
+            format.subject.containsMatchIn(subject) -> {}
+
+            format.scopes == null && format.subjectWithAnyScope.containsMatchIn(subject) -> {
+                violations += "the scope of the subject '$subject' does not match the pattern ${format.scopePattern}"
+            }
+
+            else -> {
+                violations += "the subject '$subject' must have the form 'type(scope): description' with a type of " +
+                    format.typeList + format.scopes?.let { " and a scope of ${format.scopeList}" }.orEmpty()
+            }
         }
         val length = subject.characters()
-        val max = format.maxSubject
-        if (length > max) violations += "the subject has $length characters, more than $max"
-        if (subject.endsWith(".")) violations += "the subject ends with a period"
+        format.maxSubject?.takeIf { length > it }?.let {
+            violations +=
+                "the subject has $length characters, more than $it"
+        }
+        if (!format.subjectPeriod && subject.endsWith(".")) violations += "the subject ends with a period"
         return violations
     }
 
     private fun structure(lines: List<String>): List<String> {
         val end = endOfBody(lines)
+        val bullets = format.body == CommitFormat.BodyStyle.BULLETS
         return when {
-            lines.size < MIN_LINES || lines[1].isNotEmpty() -> {
-                listOf(NO_BODY)
+            lines.size > 1 && lines[1].isNotEmpty() -> {
+                listOf(if (bullets && format.bodyRequired) NO_BODY else NO_BLANK_AFTER_SUBJECT)
+            }
+
+            lines.size < MIN_LINES -> {
+                listOfNotNull(missingBody(NO_BODY, NO_FREE_BODY))
             }
 
             format.trailersAfterSubject && end <= BODY_START -> {
-                listOf(NO_BULLET_BEFORE_TRAILERS)
+                listOfNotNull(missingBody(NO_BULLET_BEFORE_TRAILERS, NO_FREE_BODY_BEFORE_TRAILERS))
+            }
+
+            bullets -> {
+                bulletBody(lines.subList(BODY_START, end))
             }
 
             else -> {
-                body(lines.subList(BODY_START, end))
+                lines.subList(BODY_START, end).mapIndexedNotNull {
+                    index,
+                    line
+                    ->
+                    tooLong(line, index + BODY_START + 1)
+                }
             }
         }
     }
 
-    private fun body(body: List<String>): List<String> {
+    private fun missingBody(
+        bullets: String,
+        free: String
+    ): String? =
+        when {
+            !format.bodyRequired -> null
+            format.body == CommitFormat.BodyStyle.BULLETS -> bullets
+            else -> free
+        }
+
+    private fun bulletBody(body: List<String>): List<String> {
+        val opensSummary = body.firstOrNull()?.firstOrNull()?.let { !it.isWhitespace() && it !in MARKERS } == true
         val summary =
-            if (body.firstOrNull()?.let(::opensSummary) == true) {
+            if (format.summary && opensSummary) {
                 body.takeWhile { it.isNotEmpty() && !BULLET.containsMatchIn(it) }
             } else {
                 emptyList()
@@ -68,16 +107,16 @@ class CommitMessage(
         return summary(summary) + gap + bullets(if (blank) rest.drop(1) else rest, start, NO_BULLET_AFTER_SUMMARY)
     }
 
-    private fun opensSummary(line: String): Boolean =
-        line.isNotEmpty() && !line[0].isWhitespace() && line[0] !in MARKERS
-
     private fun summary(lines: List<String>): List<String> {
         val violations =
             lines.mapIndexedNotNull { index, line -> tooLong(line, index + BODY_START + 1) }.toMutableList()
         val max = format.maxSummaryLines
         if (lines.size > max) violations += "the summary has ${lines.size} lines, more than $max"
         val sentences = Prose.sentences(listOf(Prose.clean(lines, values = false).joinToString(" ")), BODY_START + 1)
-        if (sentences.size > 1) violations += "the summary has ${sentences.size} sentences, more than 1"
+        val maxSentences = format.maxSummarySentences
+        if (sentences.size > maxSentences) {
+            violations += "the summary has ${sentences.size} sentences, more than $maxSentences"
+        }
         val words = sentences.sumOf { it.words.size }
         val maxWords = format.maxSummaryWords
         if (words > maxWords) violations += "the summary has $words words, more than $maxWords"
@@ -124,8 +163,7 @@ class CommitMessage(
         number: Int
     ): String? {
         val length = line.characters()
-        val max = format.maxLine
-        return if (length > max) "line $number has $length characters, more than $max" else null
+        return format.maxLine?.takeIf { length > it }?.let { "line $number has $length characters, more than $it" }
     }
 
     private fun endOfBody(lines: List<String>): Int {
@@ -162,6 +200,9 @@ class CommitMessage(
         const val BODY_START = 2
         const val MIN_LINES = 3
         const val NO_BODY = "a blank line and at least one bullet must follow the subject"
+        const val NO_FREE_BODY = "a blank line and a body must follow the subject"
+        const val NO_FREE_BODY_BEFORE_TRAILERS = "a body must follow the subject, before the trailers"
+        const val NO_BLANK_AFTER_SUBJECT = "a blank line must separate the subject from the body"
         const val NO_BULLET_BEFORE_TRAILERS = "a bullet must follow the subject, before the trailers"
         const val NO_BULLET = "the body has no bullet"
         const val NO_BULLET_AFTER_SUMMARY = "a blank line and at least one bullet must follow the summary"
@@ -170,6 +211,10 @@ class CommitMessage(
         private val BULLET = Regex("^- [^ ]")
         private val CONTINUATION = Regex("^ {2}[^ ]")
         private val SCISSORS = Regex("^# -+ >8 -+$")
+
+        // External: https://git-scm.com/docs/git-commit the subjects that git revert and git commit --fixup or --squash
+        // write, which start with the subject of another commit
+        private val GENERATED = listOf("Revert \"", "fixup! ", "squash! ", "amend! ")
 
         private val SPACE = charArrayOf(' ', '\t', '\n', '\u000B', '\u000C', '\r')
     }

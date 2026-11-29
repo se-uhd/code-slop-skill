@@ -236,6 +236,7 @@ class CliTest {
     @Test
     fun `checks a message file and prints the violations on stderr`() {
         val repository = Repository(work)
+        repository.write("code-slop.toml", "[commit]\n")
         Files.writeString(work.resolve("message"), "Add a feature\n")
 
         val code = run("check-commit", "--root", repository.root.toString(), "--message-file", "message")
@@ -249,6 +250,7 @@ class CliTest {
     fun `checks the commits of a range`() {
         val repository = Repository(work)
         repository.write("README.md", "x\n")
+        repository.write("code-slop.toml", "[commit]\n")
         repository.commit("Add a feature")
 
         assertThat(run("check-commit", "--range", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
@@ -258,6 +260,7 @@ class CliTest {
     @Test
     fun `prints a check that cannot run on stderr with exit code 1`() {
         val repository = Repository(work)
+        repository.write("code-slop.toml", "[commit]\n")
 
         val code = run("check-commit", "--root", repository.root.toString(), "--message-file", "missing")
 

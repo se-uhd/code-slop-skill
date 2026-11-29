@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.tests.TestFiles
+import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.nio.file.Path
 
@@ -12,8 +13,9 @@ import java.nio.file.Path
  * Copies the skills, one shared copy of the catalogs that they read, the hook launcher, and the pi extension of the
  * plugin into a repository that does not install the plugin. A manifest records the SHA-256 of each copy.
  * [check] fails when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop
- * writes. It also fails when the jar that runs is not the one that `mise.toml` pins ([JarPin]). [write] and [check]
- * read and write only the paths below the root that [Layout] manages, and never through a symbolic link.
+ * writes. It also fails when the jar that runs is not the one that `mise.toml` pins ([JarPin]), and when Git ignores a
+ * copy, which a clone then lacks. [write] and [check] read and write only the paths below the root that [Layout]
+ * manages, and never through a symbolic link.
  */
 class Vendor(
     root: Path,
@@ -57,10 +59,14 @@ class Vendor(
         val clear = { path: String -> links.none { path == it.path || path.startsWith("${it.path}/") } }
         val added = added(manifest, clear).associateWith { if (copies.isFile(it)) copies.hash(it) else null }
         val findings = Findings(layout, copies, manifest, version)
+        val ignored =
+            ignored(expected.keys + layout.manifest).map { (rule, paths) ->
+                Violation(paths.first(), null, "is ignored by Git through $rule${more(paths)}. $IGNORED")
+            }
         val violations =
             manifest.problems + links + findings.version() + findings.copies(added, clear) +
                 findings.outdated(expected) + added.keys.map { Violation(it, null, ADDED) } +
-                findings.languages(contents) + jarPin.violations(version)
+                findings.languages(contents) + jarPin.violations(version) + ignored
         val registrations =
             layout.launcher
                 ?.let {
@@ -85,12 +91,31 @@ class Vendor(
         written.forEach { (path, text) -> copies.write(path, text) }
         val hashes = files.mapValues { Copies.sha256(it.value) }
         copies.write(layout.manifest, Manifest.render(version, contents.languages(), hashes))
+        val ignored =
+            ignored(files.keys + layout.manifest).map { (rule, paths) ->
+                "Git ignores ${paths.first()} through $rule${more(paths)}. $IGNORED"
+            }
         return CheckResult(
             notes =
                 deleted.map { "Deleted $it." } + written.keys.map { "Wrote $it." } +
-                    "Wrote ${layout.manifest} with the hashes of the ${files.size} files of code-slop $version."
+                    "Wrote ${layout.manifest} with the hashes of the ${files.size} files of code-slop $version." +
+                    ignored
         )
     }
+
+    private fun ignored(paths: Collection<String>): Map<String, List<String>> =
+        Git
+            .ignoreRules(root, paths)
+            .entries
+            .groupBy({ it.value }, { it.key })
+            .mapValues { it.value.sorted() }
+
+    private fun more(paths: List<String>): String =
+        when (val others = paths.size - 1) {
+            0 -> ""
+            1 -> ", as is 1 more file of code-slop vendor"
+            else -> ", as are $others more files of code-slop vendor"
+        }
 
     private fun refusals(
         manifest: Manifest,
@@ -127,14 +152,17 @@ class Vendor(
 
     companion object {
         /**
-         * The directory of the shared copy of the catalogs, the manifest, and the configuration of a repository. A
-         * vendored skill reads the catalogs from `<skill-dir>/../../code-slop/catalog/`.
+         * The directory of the shared copy of the catalogs, the manifest, and the configuration of a repository. Each
+         * copy of a skill names the path of the catalog relative to its directory ([Layout.skillText]).
          */
         const val DATA_DIR = ".claude/code-slop"
         internal const val RUN = "Run code-slop vendor."
         internal const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
         private const val FOREIGN =
             "exists, and code-slop vendor did not write it. Move it away, or replace it with code-slop vendor --force."
+        private const val IGNORED =
+            "A commit leaves such a file out, so vendor --check fails in a clone. Change the rule, or add the files " +
+                "with git add --force."
         private const val ADDED =
             "was added to a directory that code-slop vendor writes, and the skills read it. Remove it, or add it to " +
                 "code-slop."

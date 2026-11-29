@@ -17,7 +17,8 @@ internal class Registrations(
 ) {
     fun violations(): List<Violation> =
         FILES.filterKeys { it in agents }.values.flatMap { (path, template) ->
-            val parsed = runCatching { Json.parse(plugin.read("hooks/$template")) }.getOrNull() as? Map<*, *>
+            val text = plugin.read("hooks/$template").replace(Layout.DEFAULT_LAUNCHER, launcher)
+            val parsed = runCatching { Json.parse(text) }.getOrNull() as? Map<*, *>
             val ours = ours(path)
             compare(path, parsed, ours) + postTools(path, parsed, ours)
         }
@@ -33,8 +34,7 @@ internal class Registrations(
             } else {
                 null
             }
-        val launcherName = launcher.substringAfterLast('/')
-        return entries(actual).filter { (_, entry) -> commands(entry).any { launcherName in it } }
+        return entries(actual).filter { (_, entry) -> commands(entry).any { launcher in it } }
     }
 
     private fun compare(

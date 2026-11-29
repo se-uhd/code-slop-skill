@@ -354,4 +354,31 @@ class PitTargetsTest {
 
         assertThat(decision).isEqualTo(PitTargets.Decision.Classes(listOf(ClassIndex::class.java.name)))
     }
+
+    @Test
+    fun `reads the classes of a Maven project from target classes, and names the class directories without a class`() {
+        val classes = Files.createDirectories(work.resolve("lib/target/classes/a"))
+        Files.copy(
+            Path.of(ClassIndex::class.java.getResource("ClassIndex.class")!!.toURI()),
+            classes.resolve("Index.class")
+        )
+        val selection = PitTargets.forProject(work, "lib")
+
+        val found =
+            selection.decide(
+                usual,
+                listOf(Change('M', "lib/src/main/kotlin/de/seuhd/codeslop/cli/mutation/pit/ClassIndex.kt")),
+                unmutated = emptySet()
+            )
+        val unmutated = setOf(ClassIndex::class.java.name)
+        val missing =
+            selection.decide(
+                usual,
+                listOf(Change('M', "lib/src/main/java/a/Gone.java")),
+                unmutated = unmutated
+            )
+
+        assertThat(found).isEqualTo(PitTargets.Decision.Classes(listOf(ClassIndex::class.java.name)))
+        assertThat((missing as PitTargets.Decision.All).reason).contains("build/classes", "target/classes", "Gone.java")
+    }
 }

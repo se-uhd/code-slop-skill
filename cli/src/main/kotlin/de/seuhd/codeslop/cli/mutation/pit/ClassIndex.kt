@@ -1,12 +1,6 @@
 package de.seuhd.codeslop.cli.mutation.pit
 
 import de.seuhd.codeslop.cli.mutation.Mutant
-import java.lang.classfile.AccessFlags
-import java.lang.classfile.Attributes
-import java.lang.classfile.ClassFile
-import java.lang.classfile.ClassModel
-import java.lang.classfile.constantpool.ClassEntry
-import java.lang.reflect.AccessFlag
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -89,60 +83,42 @@ class ClassIndex(
 
         /** The class of the class file [bytes], or null for `module-info` and `package-info`. */
         fun read(bytes: ByteArray): CompiledClass? {
-            val model = ClassFile.of().parse(bytes)
-            val internalName = model.thisClass().asInternalName()
+            val model = ClassFileModel.parse(bytes)
+            val internalName = model.name
             if (internalName.substringAfterLast('/').endsWith("-info")) return null
             val directory = internalName.substringBeforeLast('/', "")
-            val source =
-                model.findAttribute(Attributes.sourceFile()).map { attribute ->
-                    listOf(directory, attribute.sourceFile().stringValue()).filter { it.isNotEmpty() }.joinToString("/")
-                }
-            val name = internalName.replace('/', '.')
-            val supertypes = model.superclass().map { listOf(it) }.orElse(emptyList()) + model.interfaces()
-            val references =
-                model
-                    .constantPool()
-                    .filterIsInstance<ClassEntry>()
-                    .mapNotNull(::referenced)
-                    .toSet()
+            val source = model.sourceFile?.let { listOf(directory, it).filter(String::isNotEmpty).joinToString("/") }
+            val name = binaryName(internalName)
+            val supertypes = listOfNotNull(model.superclass) + model.interfaces
             return CompiledClass(
                 name,
-                source.orElse(null),
-                test(model),
+                source,
+                model.methods.any { method -> method.annotations.any { it.startsWith(JUNIT) } },
                 shared(model),
                 supertypes.map(::binaryName),
-                references - name
+                model.classEntries.mapNotNull(::referenced).toSet() - name
             )
         }
 
-        private fun binaryName(entry: ClassEntry): String = entry.asInternalName().replace('/', '.')
+        private fun binaryName(internalName: String): String = internalName.replace('/', '.')
 
-        private fun referenced(entry: ClassEntry): String? {
-            val name = entry.asInternalName().trimStart('[')
+        private fun referenced(internalName: String): String? {
+            val name = internalName.trimStart('[')
             return when {
-                name == entry.asInternalName() -> binaryName(entry)
-                name.startsWith('L') && name.endsWith(';') -> name.substring(1, name.length - 1).replace('/', '.')
+                name == internalName -> binaryName(internalName)
+                name.startsWith('L') && name.endsWith(';') -> binaryName(name.substring(1, name.length - 1))
                 else -> null
             }
         }
 
-        private fun test(model: ClassModel): Boolean =
-            model.methods().any { method ->
-                method
-                    .findAttribute(Attributes.runtimeVisibleAnnotations())
-                    .map { attribute ->
-                        attribute.annotations().any { it.className().stringValue().startsWith(JUNIT) }
-                    }.orElse(false)
-            }
-
-        private fun shared(model: ClassModel): Boolean =
-            model.flags().has(AccessFlag.PUBLIC) &&
+        private fun shared(model: ClassFileModel): Boolean =
+            model.access and ClassFileModel.PUBLIC != 0 &&
                 (
-                    model.methods().any { visible(it.flags()) && it.methodName().stringValue() != "<clinit>" } ||
-                        model.fields().any { visible(it.flags()) }
+                    model.methods.any { visible(it) && it.name != "<clinit>" } ||
+                        model.fields.any(::visible)
                 )
 
-        private fun visible(flags: AccessFlags): Boolean =
-            !flags.has(AccessFlag.PRIVATE) && !flags.has(AccessFlag.SYNTHETIC)
+        private fun visible(member: ClassFileModel.Member): Boolean =
+            member.access and (ClassFileModel.PRIVATE or ClassFileModel.SYNTHETIC) == 0
     }
 }

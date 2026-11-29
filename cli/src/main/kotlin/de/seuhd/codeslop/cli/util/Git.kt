@@ -8,6 +8,8 @@ import java.util.concurrent.TimeUnit
 /** Runs Git in a directory. Every method returns null when Git fails, such as outside a repository. */
 object Git {
     private val TIMEOUT: Duration = Duration.ofSeconds(60)
+    private const val IGNORE_FIELDS = 4
+    private const val PATH = 3
 
     /**
      * Runs `git -C dir args` and returns its standard output without the final newline, or null when it fails or runs
@@ -70,6 +72,23 @@ object Git {
             ?.filter { it.isNotEmpty() }
             ?.toSet()
             .orEmpty()
+    }
+
+    /**
+     * The rule that ignores each path among [relative] that Git ignores, as `<file>:<line>: <pattern>`, such as
+     * `.gitignore:2: .claude/`. A tracked file is never ignored.
+     */
+    fun ignoreRules(
+        root: Path,
+        relative: Collection<String>
+    ): Map<String, String> {
+        if (relative.isEmpty()) return emptyMap()
+        val input = relative.joinToString("\u0000", postfix = "\u0000")
+        val fields = run(root, listOf("check-ignore", "--stdin", "-z", "-v"), TIMEOUT, input)?.split('\u0000').orEmpty()
+        return fields
+            .chunked(IGNORE_FIELDS)
+            .filter { it.size == IGNORE_FIELDS && !it[2].startsWith("!") }
+            .associate { fields -> fields[PATH] to "${fields[0]}:${fields[1]}: ${fields[2]}" }
     }
 
     /**

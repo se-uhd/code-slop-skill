@@ -13,7 +13,7 @@ import kotlin.io.path.readText
 
 /**
  * Each skill finds its catalog, its jar, and the files of other skills in the plugin and in a consumer. The consumer
- * has the copy that `vendor` writes, as Coffee Kitty has it.
+ * has the copy that `vendor` writes, in the skills directory of each client or in a directory of its own.
  */
 class SkillPathsTest {
     @TempDir
@@ -34,7 +34,8 @@ class SkillPathsTest {
         val repository = Repository(work.resolve("consumer"))
         repository.write("src/test/kotlin/ATest.kt", "class ATest\n")
         repository.commit()
-        val config = Config(mapOf("vendor" to mapOf("skills" to skills, "languages" to listOf("kotlin"))))
+        val vendor = mapOf("skills" to skills, "languages" to listOf("kotlin"), "skills-dir" to DIRS)
+        val config = Config(mapOf("vendor" to vendor))
         assertThat(Vendor(repository.root, config, Resources(plugin), "1").write().exitCode)
             .isEqualTo(CheckResult.EXIT_CLEAN)
         return repository.root
@@ -57,10 +58,12 @@ class SkillPathsTest {
 
         val expected = listOf("review-tests", "review-comments", "review-writing", "glossary", "adversarial-review")
         assertThat(readers).containsAll(expected)
-        readers.forEach { skill ->
-            assertThat(catalog(root.resolve(".claude/skills/$skill")))
-                .describedAs("the catalog of %s in a consumer", skill)
+        DIRS.flatMap { dir -> readers.map { dir to it } }.forEach { (dir, skill) ->
+            assertThat(catalog(root.resolve("$dir/$skill")))
+                .describedAs("the catalog of %s in %s of a consumer", skill, dir)
                 .isEqualTo(root.resolve(".claude/code-slop/catalog"))
+        }
+        readers.forEach { skill ->
             assertThat(catalog(plugin.resolve("skills/$skill")))
                 .describedAs("the catalog of %s in the plugin", skill)
                 .isEqualTo(plugin)
@@ -71,8 +74,8 @@ class SkillPathsTest {
     fun `every other path below the directory of a skill exists in the copy of a consumer`() {
         val root = consumer()
 
-        skills.forEach { skill ->
-            val dir = root.resolve(".claude/skills/$skill")
+        DIRS.flatMap { dir -> skills.map { "$dir/$it" } }.forEach { skill ->
+            val dir = root.resolve(skill)
             val outsideLookup = LOOKUP.replace(text(dir), "")
             SPAN.findAll(outsideLookup).map { it.groupValues[1] }.forEach { path ->
                 assertThat(dir.resolve(path).normalize()).describedAs("%s in %s", path, skill).exists()
@@ -93,6 +96,7 @@ class SkillPathsTest {
     }
 
     private companion object {
+        val DIRS = listOf(".claude/skills", ".agents/skills", "tools/agent/skills")
         val LOOKUP = Regex("""catalog is in the first of (.*?) that contains `(rules/[^`]+)`""")
         val SPAN = Regex("""`<skill-dir>/([^`]*)`""")
     }

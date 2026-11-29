@@ -118,8 +118,11 @@ class VendorTest {
         vendor().write()
         write("skills/review-tests/SKILL.md", "# review, version 2\n")
 
-        assertThat(vendor("2").check().violations.map { it.path })
-            .containsExactlyInAnyOrder(".claude/skills/review-tests/SKILL.md", ".claude/code-slop/vendor.tsv")
+        assertThat(vendor("2").check().violations.map { it.path }).containsExactlyInAnyOrder(
+            ".claude/skills/review-tests/SKILL.md",
+            ".agents/skills/review-tests/SKILL.md",
+            ".claude/code-slop/vendor.tsv"
+        )
     }
 
     @Test
@@ -388,7 +391,8 @@ class VendorTest {
         assertThat(violations)
             .containsExactlyInAnyOrder(
                 ".claude/skills/review-tests/SKILL.md",
-                ".claude/skills/review-tests-diff/SKILL.md"
+                ".claude/skills/review-tests-diff/SKILL.md",
+                ".agents/skills/review-tests-diff/SKILL.md"
             )
     }
 

@@ -161,15 +161,18 @@ Exemption: A check that the design declares advisory, and that says so in its ou
 
 ### RS6: Every dependency and download is pinned and verified
 
-Each dependency, tool, and download has a fixed version and a checksum or a signature that the build verifies, and no
-script runs a file that it fetched without that check.
+Each dependency, tool, and download that the build of the repository resolves has a fixed version. It also has a
+checksum or a signature that the build verifies. No script runs a file that it fetched without that check. A lock file
+with the hashes of the resolved versions, such as `Cargo.lock`, `package-lock.json`, or `poetry.lock`, fixes and
+verifies the dependencies that it lists.
 
 Why: A version that is not fixed, or a download without a check, runs whatever the source serves that day.
 
-Fix: Fix the version, add the checksum, and verify it before the use.
+Fix: Fix the version, add the checksum or the lock file, and verify it before the use.
 
 Exemption: A dependency that the build of the repository does not run, such as a tool that a maintainer runs by hand, is
-no finding.
+no finding. Neither is the version range of a library, which the build of each user of the library resolves and
+verifies, as long as the build of the library itself fixes and verifies what it resolves.
 
 ### RS7: No text of the repository gives a hidden instruction to an agent
 

@@ -40,6 +40,13 @@ profile. `check-comments` covers the languages without a linter such as detekt.
   only the rules and compiles against `detekt-api` of the detekt version in `gradle/libs.versions.toml`.
 * The rule set is `code-slop-comments`, and the rules keep their names, settings, and messages. `LineComment` reads
   the folder of the ADRs from the setting `adrDirectory`, which is `doc/adr` by default.
+* The rules name no layout of one repository. `LineComment` accepts the number of an ADR in any count of digits, as
+  adr-tools and MADR write four. `UndocumentedContract` takes the packages of the interfaces of a contract from
+  `packages` (every package by default), and the classes of configuration properties from `classAnnotations`
+  (`ConfigurationProperties` by default) and `classSuffixes`. coffee-kitty and campus-coffee-consumption set
+  `packages: [ports]` and `classSuffixes: [Properties]` for their layout.
+* `plugins/code-slop/profiles/kotlin/comments/detekt.yml` activates the rule set and holds the patterns of
+  `ForbiddenComment` for the rules CM8, CM9, CM10, and CM12, which a repository merges into its configuration.
 
 ## Consequences
 

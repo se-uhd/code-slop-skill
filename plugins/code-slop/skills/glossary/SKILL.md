@@ -110,8 +110,10 @@ files of the repository.
    When a word shows up in the avoided sense in more than about 20 places, report a few as findings and put the count
    and the files under author judgment.
 
-6. **Report.** Write `build/code-slop/glossary-report.md` below the root, which Git and the Markdown checks of a build
-   ignore. The report has these sections:
+6. **Report.** Write `build/code-slop/glossary-report.md` below the root. Before you write it, run `git check-ignore -q`
+   on the path. If Git does not ignore the path, tell the user that the report is an untracked file, or write the
+   report to a path that the user names. This happens, for example, in a repository that tracks a folder `build/`. The
+   report has these sections:
    - the scope: the repository, the commit, the glossary, the excluded records and data, and the version of code-slop;
    - the findings, grouped by file, each with the rule ID, the location, a verbatim quote, the suggested revision, and
      the reason;

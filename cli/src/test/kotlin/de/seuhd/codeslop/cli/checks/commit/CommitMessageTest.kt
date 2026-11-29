@@ -8,9 +8,12 @@ import org.junit.jupiter.params.provider.MethodSource
 
 // code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
 
-/** The cases of `scripts/test-check-commit-message.sh` of coffee-kitty and campus-coffee-consumption. */
+/**
+ * The cases of `scripts/test-check-commit-message.sh` of coffee-kitty and campus-coffee-consumption, with the format of
+ * a required body of bullets and lowercase scopes that their `[commit]` tables choose.
+ */
 class CommitMessageTest {
-    private val checker = CommitMessage(CommitFormat())
+    private val checker = CommitMessage(BULLETS)
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("validMessages")
@@ -35,7 +38,7 @@ class CommitMessageTest {
     fun `the old rules of coffee-kitty drop hash lines everywhere and keep trailing whitespace and the scissors`() {
         val old =
             CommitMessage(
-                CommitFormat(
+                BULLETS.copy(
                     cleanup = Cleanup(commentLinesAlways = true, scissors = false, trimTrailingWhitespace = false)
                 )
             )
@@ -50,7 +53,7 @@ class CommitMessageTest {
     @Test
     fun `without the scissors rule, the diff below the scissors line belongs to the message`() {
         val message = "docs: fix a typo\n\n- a\n$SCISSORS\ndiff --git a/x b/x\n"
-        val old = CommitMessage(CommitFormat(cleanup = Cleanup(scissors = false)))
+        val old = CommitMessage(BULLETS.copy(cleanup = Cleanup(scissors = false)))
 
         assertThat(checker.check(message, fromFile = true)).isEmpty()
         assertThat(old.check(message, fromFile = true)).containsExactly(neither(4, "diff --git a/x b/x"))
@@ -69,7 +72,7 @@ class CommitMessageTest {
 
     @Test
     fun `a configured format changes the types, the limits, and the message`() {
-        val format = CommitFormat(types = listOf("feat", "fix"), maxSubject = 20, maxBullets = 1)
+        val format = BULLETS.copy(types = listOf("feat", "fix"), maxSubject = 20, maxBullets = 1)
 
         val violations = CommitMessage(format).check("docs: a subject of 27 chars\n\n- a\n- b\n", fromFile = true)
 
@@ -84,7 +87,7 @@ class CommitMessageTest {
     @Test
     fun `the options of pi-mail require a listed scope, collapse blank lines, and take a body of trailers`() {
         val format =
-            CommitFormat(
+            BULLETS.copy(
                 scopes = listOf("ext", "repo"),
                 scopeRequired = true,
                 collapseBlankLines = true,
@@ -108,7 +111,7 @@ class CommitMessageTest {
 
     @Test
     fun `with trailers after the subject, two blank lines before the trailers still leave no bullet`() {
-        val checker = CommitMessage(CommitFormat(trailersAfterSubject = true))
+        val checker = CommitMessage(BULLETS.copy(trailersAfterSubject = true))
 
         assertThat(checker.check("docs: fix\n\n\nCo-Authored-By: A\n", fromFile = false))
             .containsExactly("a bullet must follow the subject, before the trailers")
@@ -129,13 +132,13 @@ class CommitMessageTest {
     fun `collapsing blank lines drops the leading ones, which otherwise leave an empty subject`() {
         val message = "\n\nfix(ext): keep it\n\n\n- a\n"
 
-        assertThat(CommitMessage(CommitFormat(collapseBlankLines = true)).check(message, fromFile = false)).isEmpty()
+        assertThat(CommitMessage(BULLETS.copy(collapseBlankLines = true)).check(message, fromFile = false)).isEmpty()
         assertThat(checker.check(message, fromFile = false)).contains(form(""))
     }
 
     @Test
     fun `a scope outside the listed scopes breaks the form`() {
-        val checker = CommitMessage(CommitFormat(scopes = listOf("ext", "repo")))
+        val checker = CommitMessage(BULLETS.copy(scopes = listOf("ext", "repo")))
 
         assertThat(checker.check("fix(repo): keep it\n\n- a\n", fromFile = true)).isEmpty()
         assertThat(checker.check("fix(other): keep it\n\n- a\n", fromFile = true)).containsExactly(
@@ -149,11 +152,88 @@ class CommitMessageTest {
         val message = "docs: ${"😀".repeat(34)}\n\n- a\n"
 
         assertThat(checker.check(message, fromFile = true)).isEmpty()
-        assertThat(CommitMessage(CommitFormat(utf16 = true)).check(message, fromFile = true))
+        assertThat(CommitMessage(BULLETS.copy(utf16 = true)).check(message, fromFile = true))
             .containsExactly("the subject has 74 characters, more than 72")
     }
 
+    @Test
+    fun `a message that Git writes for a revert, a fixup, a squash, or an amend passes`() {
+        val messages =
+            listOf(
+                "Revert \"feat: add the cache\"\n\nThis reverts commit ${"a".repeat(40)}.\n",
+                "fixup! feat: add the cache\n",
+                "squash! feat: add the cache\n\nMerge the cache into the store.\n",
+                "amend! feat: add the cache\n\nfeat: add the cache of the prices\n"
+            )
+
+        assertThat(messages.map { checker.check(it, fromFile = false) }).allSatisfy { assertThat(it).isEmpty() }
+    }
+
+    @Test
+    fun `the footers of Conventional Commits, BREAKING CHANGE and a token with a hash, are trailers`() {
+        val message =
+            "feat(api)!: require an acting user\n\n- Every endpoint needs one.\n\n" +
+                "BREAKING CHANGE: a client sends the user.\nRefs #12\n"
+
+        assertThat(checker.check(message, fromFile = false)).isEmpty()
+    }
+
+    @Test
+    fun `the defaults of a table without keys are those of Conventional Commits, with a free and optional body`() {
+        val checker = CommitMessage(CommitFormat())
+
+        assertThat(checker.check("fix(API): name the state\n", fromFile = false)).isEmpty()
+        assertThat(checker.check("feat: greet\n\nThe app greets the user.\n\nIt says hello.\n", false)).isEmpty()
+        assertThat(checker.check("feat: greet\nThe app greets the user.\n", fromFile = false))
+            .containsExactly("a blank line must separate the subject from the body")
+        val long = "feat: ${"x".repeat(81)}.\n\n${"x".repeat(100)}\n"
+        assertThat(checker.check(long, fromFile = false)).isEmpty()
+        assertThat(CommitMessage(BULLETS.copy(body = CommitFormat.BodyStyle.FREE)).check(long, fromFile = false))
+            .containsExactly(
+                "the subject has 88 characters, more than 72",
+                "the subject ends with a period",
+                "line 3 has 100 characters, more than 72"
+            )
+        assertThat(checker.check("Greet the user\n", fromFile = false)).containsExactly(form("Greet the user"))
+    }
+
+    @Test
+    fun `the configuration chooses a required body, a body of bullets, and the summary, each on its own`() {
+        val required = CommitMessage(CommitFormat(bodyRequired = true))
+        val optionalBullets = CommitMessage(BULLETS.copy(bodyRequired = false))
+        val noSummary = CommitMessage(BULLETS.copy(summary = false))
+        val twoSentences = CommitMessage(BULLETS.copy(maxSummarySentences = 2))
+        val summary = "docs: fix a typo\n\nThe README named the wrong task. It is fixed.\n\n- a\n"
+
+        assertThat(required.check("feat: greet\n", false))
+            .containsExactly("a blank line and a body must follow the subject")
+        assertThat(required.check("feat: greet\n\nThe app greets.\n", false)).isEmpty()
+        assertThat(optionalBullets.check("feat: greet\n", false)).isEmpty()
+        assertThat(optionalBullets.check("feat: greet\n\nThe app greets.\n", false))
+            .containsExactly("a blank line and at least one bullet must follow the summary")
+        assertThat(noSummary.check(summary, false)).containsExactly(neither(3, summary.lines()[2]), neither(4, ""))
+        assertThat(twoSentences.check(summary, false)).isEmpty()
+    }
+
+    @Test
+    fun `with trailers after the subject, a body of trailers needs no body unless the configuration requires one`() {
+        val message = "fix(ext): keep it\n\nCo-Authored-By: A\n"
+
+        assertThat(CommitMessage(CommitFormat(trailersAfterSubject = true)).check(message, false)).isEmpty()
+        assertThat(CommitMessage(CommitFormat(trailersAfterSubject = true, bodyRequired = true)).check(message, false))
+            .containsExactly("a body must follow the subject, before the trailers")
+    }
+
     companion object {
+        private val BULLETS =
+            CommitFormat(
+                body = CommitFormat.BodyStyle.BULLETS,
+                bodyRequired = true,
+                scopePattern = "[a-z0-9-]+",
+                maxSubject = 72,
+                maxLine = 72,
+                subjectPeriod = false
+            )
         private const val VALID =
             "fix(data): name the SQL state of a refused value\n\n" +
                 "- PostgreSQL refuses NUL with SQL state 22021, a data\n  exception.\n" +
@@ -212,7 +292,11 @@ class CommitMessageTest {
             listOf(
                 Arguments.of("no type", "Name the state\n\n- a\n", listOf(form("Name the state"))),
                 Arguments.of("unknown type", "feature: add a chart\n\n- a\n", listOf(form("feature: add a chart"))),
-                Arguments.of("upper-case scope", "fix(API): name it\n\n- a\n", listOf(form("fix(API): name it"))),
+                Arguments.of(
+                    "upper-case scope",
+                    "fix(API): name it\n\n- a\n",
+                    listOf("the scope of the subject 'fix(API): name it' does not match the pattern [a-z0-9-]+")
+                ),
                 Arguments.of(
                     "subject of 73 characters",
                     "docs: ${X66}x\n\n- a\n",

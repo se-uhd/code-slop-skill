@@ -9,7 +9,7 @@ one command line runs the checks of commit messages, Markdown files, and comment
 - The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as T3 "The test cannot fail", and
   profiles that show each rule in a framework with a bad and a good example.
   [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
-- `code-slop-cli`, a self-contained jar that needs only a JDK:
+- `code-slop-cli`, a self-contained jar that needs only a JDK of Java 17 or later:
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and shell against the catalog;
   - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
     agent edited have findings, at most three times after a prompt. A repository can switch on the checks of the texts
@@ -54,7 +54,9 @@ pi install git:github.com/se-uhd/code-slop-skill@<tag>
 
 ## Use it in a repository
 
-A repository pins one version of the jar in `mise.toml`, with its checksum, as it pins other tools:
+A repository pins one version of the jar in `mise.toml`, with its checksum, as it pins other tools. The jar needs Java
+17 or later, and the launchers of the hooks take the Java that `mise.toml` pins when it is new enough. Without mise,
+`CODE_SLOP_JAR` names the jar ([docs/consumers.md](docs/consumers.md)):
 
 ```toml
 "http:code-slop-cli" = { version = "2026-11", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
@@ -62,10 +64,12 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 
 Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills `review-tests` and
 `review-tests-diff`, or those of `[vendor] skills`, the launcher `.claude/hooks/code-slop-hook.sh`, and the pi extension
-into the repository, with one shared copy of the catalogs and the manifest of hashes in `.claude/code-slop/`.
-`vendor --check` in CI fails when a vendored file was edited, deleted, renamed, or added, or comes from another version,
-as [docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM only for an event that a check needs.
-Register it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
+into the repository, with one shared copy of the catalogs and the manifest of hashes in `.claude/code-slop/`. Claude
+Code reads the copy of the skills in `.claude/skills/`, and Codex 0.172 and pi 1.6.1 read the copy in `.agents/skills/`
+once the project is trusted. Each copy names the path of the shared catalog relative to itself. `vendor --check` in CI
+fails when a vendored file was edited, deleted, renamed, or added, or comes from another version, as
+[docs/consumers.md](docs/consumers.md) shows. The launcher starts the JVM only for an event that a check needs. Register
+it in `.claude/settings.json` and `.codex/hooks.json` as `plugins/code-slop/hooks/claude-settings.json` and
 `codex-hooks.json` show. A Gradle build resolves the same jar from the release, as [docs/design.md](docs/design.md)
 describes.
 
@@ -80,9 +84,23 @@ exclude = ["models/**"]
 reason = "the models read the constants by design"
 ```
 
-A justified case takes a comment `code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the
-existing errors once, so that only new ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in
-five repositories.
+The scanner reads every test file that Git lists, also a vendored copy of a package of another project, such as in
+`_vendor/`, so an entry of `[tests] exclude` leaves such a folder out with its reason. A justified case takes a comment
+`code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the existing errors once, so that only new
+ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in five repositories.
+
+The hooks and `check-commit` check the format of a commit message only in a repository that chooses one with a table
+`[commit]`. A table without keys checks what Conventional Commits 1.0.0 requires: a subject `type(scope): description`,
+a blank line, and an optional body of free text. Keys require a body or a body of bullets and set the limits, as
+[docs/checks.md](docs/checks.md#commit) lists:
+
+```toml
+[commit]
+body = "bullets"
+body-required = true
+max-subject = 72
+max-line = 72
+```
 
 ## Writing rules
 

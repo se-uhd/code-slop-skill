@@ -5,10 +5,17 @@
 # with the code of the command: 2 with the violations for the agent, 1 when a check failed, and 0 otherwise. With
 # --session, it runs the parts of a session instead, which are the briefs and reports of subagents and the replies, and
 # only where the configuration of the turn switches one on. It skips the events that no check needs without starting the
-# JVM. The runner code-slop.sh next to it finds Java and the jar that mise.toml pins, also without mise on the PATH, and
-# exits 0 with a note when they are missing or stale. docs/design.md of code-slop describes the events.
+# JVM. The runner code-slop.sh next to it finds Java and the jar that the mise configuration pins, also without mise on
+# the PATH. When they are missing or stale, it exits 1 with a note, which the client shows. docs/design.md of code-slop
+# describes the events.
 event=$(cat)
 runner=$(dirname "$0")/code-slop.sh
+
+# Names the runner that the launcher needs and exits 1, as the runner does when the check cannot run.
+missing() {
+    printf 'code-slop: %s\n' "the runner $runner is missing, so the checks did not run. Run code-slop vendor." >&2
+    exit 1
+}
 configs='code-slop.toml .code-slop.toml config/code-slop.toml .claude/code-slop/code-slop.toml'
 
 # The record of the session of the event in the common Git directory $1, which the CLI writes at each prompt of the
@@ -60,7 +67,7 @@ if [ "${1:-}" = --session ]; then
     else
         committed "$root" "$session" || exit 0
     fi
-    [ -f "$runner" ] || exit 0
+    [ -f "$runner" ] || missing
     printf '%s' "$event" | CODE_SLOP_ROOT=$root sh "$runner" hook --root "$root" --session
     exit
 fi
@@ -111,8 +118,5 @@ fi
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null) || exit 0
 
-if [ ! -f "$runner" ]; then
-    printf 'code-slop: %s\n' "the runner $runner is missing, so the checks did not run. Run code-slop vendor." >&2
-    exit 0
-fi
+[ -f "$runner" ] || missing
 printf '%s' "$event" | sh "$runner" hook --root "$root"

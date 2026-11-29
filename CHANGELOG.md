@@ -141,6 +141,52 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- The three jars have the class files and the JDK API of Java 17, while the build runs on Java 25, so the hooks and
+  the jars of detekt and of the models run in a repository that pins Java 17 or 21 (ADR 001).
+- ADR 008 and `models/README.md` name the Kotlin standard library among the dependencies that a repository declares
+  for `code-slop-models`.
+- `check-commit` and the hook check a commit format only in a repository with a table `[commit]`, which checks what
+  Conventional Commits 1.0.0 requires, with an optional free body and no limit of length.
+- `[commit]` takes `body`, `body-required`, `summary`, `max-summary-sentences`, `scope-pattern`, and `subject-period`,
+  and `max-subject` and `max-line` have no default, as `config/code-slop.toml` of this repository sets them.
+- A message that Git writes for a revert, a fixup, a squash, or an amend passes the commit check, a footer
+  `BREAKING CHANGE: ...` or `Refs #12` is a trailer, and a message names the scope when only the scope is wrong.
+- The note on Git hooks that are off names `git config core.hooksPath` instead of `mise install`.
+- `vendor` copies the skills to `.claude/skills/` for Claude Code and to `.agents/skills/` for Codex and pi, and each
+  copy names the shared catalog by its path relative to the skill. `[vendor] skills-dir` takes a list.
+- `vendor` writes a launcher of `[vendor] launcher` into the pi extension and the snippets of `vendor --check`, which
+  compares the whole path, and puts the runner next to the launcher.
+- `vendor` notes each copy that Git ignores, and `vendor --check` fails on it, because a clone lacks the file.
+- `mutation --tool pit --targets` reads the class files of Maven in `target/classes` and `target/test-classes` as well,
+  and the reason for a full run names the directories that hold no class of a changed file.
+- The shell sampler swaps `-n` and `-z` after `[` as well as `[[`, and its operator `guard` mutates `|| cmd` for any
+  command but `true`, not only for a function `die`.
+- The jar `code-slop-detekt` registers only the rule set `code-slop-comments`, without the alias
+  `campus-coffee-comments` of the two course repositories, which rename it in their `detekt.yml`.
+- `LineComment` accepts the number of an ADR in any count of digits and compares the numbers, so `ADR-0001` of
+  adr-tools and MADR passes.
+- `UndocumentedContract` reports each public interface and each class with `@ConfigurationProperties` by default, and
+  `packages`, `classSuffixes`, and `classAnnotations` choose others, such as the package `ports`.
+- `profiles/kotlin/comments/detekt.yml` holds the patterns of `ForbiddenComment` for CM8, CM9, CM10, and CM12, which
+  the profile names instead of the configuration of a consumer.
+- The commands of `code-slop-models` take `--write-command=<command>` for the message about a diagram that differs,
+  and without an option, the message names the mode `write` instead of the Gradle task of one repository.
+- `class-diagram` fails for a class sig without an instance, such as with a field of the built-in `String`, instead
+  of a diagram whose multiplicities at the source ends are wrong.
+- M7, M8, M10, M11, and M12 need judgment, because a test of the repository checks them, and M1, M5, and M7 give
+  examples of no one repository.
+- A full scan that finds no test file says so and names the languages that the scanner reads, so a repository with
+  tests in another language, such as Java, no longer passes without a word.
+- The skills `statechart` and `domain-model` run the commands of the repository in any JVM build, with `java -cp` and
+  `TLA2TOOLS` as well as Gradle, run TLC or the Alloy Analyzer by hand without the library, and use general examples.
+- The review skills check with `git check-ignore` that Git ignores the path of the report, and tell the user when not.
+- The adversarial review finds the manifest of `[vendor] manifest`, and starts subagents in pi with pi-subagents.
+- RS6 accepts a lock file with hashes, and exempts the version range of a library that the builds of its users
+  resolve.
+- The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
+  commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
+- The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table
+  `[tools."http:code-slop-cli"]`, and `vendor --check` fails on a configuration that is no TOML.
 - `mutation --tool pit --targets` follows a test class that moved to another file and the subclasses of a changed
   test class (ADR 011).
 - `--targets` chooses the classes that Kotlin generates for an inlined lambda, and a class with a mutant without a test

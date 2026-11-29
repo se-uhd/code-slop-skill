@@ -22,10 +22,11 @@ class MutationRunTest {
         extraTap: String,
         indent: String = "    ",
         mutant: String = "    printf 'not ok 1 works\\n# (in test file tests/a.bats, line 2)\\n'\n",
-        command: String = "run-tests.sh"
+        command: String = "run-tests.sh",
+        source: String = "check() {\n${indent}if [[ -n \$1 ]]; then echo set; fi\n}\n"
     ): Pair<Int, String> {
         val repository = Repository(work.resolve("repository"))
-        repository.write("lib/a.sh", "check() {\n${indent}if [[ -n \$1 ]]; then echo set; fi\n}\n")
+        repository.write("lib/a.sh", source)
         repository.commit()
         val tests = work.resolve("run-tests.sh")
         Files.writeString(
@@ -92,7 +93,26 @@ class MutationRunTest {
         assertThat(work.resolve("out/results.tsv")).doesNotExist()
     }
 
+    @Test
+    fun `mutates the POSIX test and the guard of any command but true`() {
+        val source =
+            "check() {\n    [ -n \"\$1\" ] || exit 1\n    run || fail \"the run failed\"\n    cleanup || true\n}\n"
+
+        val (exit, _) = run("", source = source)
+
+        val rows = Files.readAllLines(work.resolve("out/results.tsv")).map { it.split('\t') }
+        assertThat(exit).isZero()
+        assertThat(rows.map { Triple(it[LINE], it[OPERATOR], it[MUTATED]) }).containsExactly(
+            Triple("2", "guard", "[ -n \"\$1\" ] || : exit 1"),
+            Triple("2", "nz", "[ -z \"\$1\" ] || exit 1"),
+            Triple("3", "guard", "run || : fail \"the run failed\"")
+        )
+    }
+
     private companion object {
+        const val LINE = 1
+        const val OPERATOR = 2
+        const val MUTATED = 4
         const val TIMEOUT = 120L
         const val RESULT_FIELDS = 6
         const val STATUS = 3

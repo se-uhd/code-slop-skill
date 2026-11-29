@@ -1,7 +1,8 @@
 # code-slop-models
 
 The library `code-slop-models` runs TLC and the Alloy Analyzer and draws statecharts and class diagrams with PlantUML,
-so that a Gradle build on the JVM follows the rules of `plugins/code-slop/rules/models.toml`. A repository that uses it
+so that a build on the JVM follows the rules of `plugins/code-slop/rules/models.toml`. A Gradle build runs its
+commands as tasks, and any other build runs them with `java -cp` (below). A repository that uses it
 keeps its models, the views of its charts, a `main` function that passes the views to the library, and the tests that
 check the models against its code. `docs/models/jvm.md` shows how such a test finds the code that belongs to each part
 of a model, and ADR 008 records how a repository gets the library.
@@ -42,13 +43,18 @@ run in a build that IntelliJ starts.
 ## Commands and options
 
 ```text
-statechart <write|check> <model directory> <chart directory> <work directory> [--write-task=<task>]
-class-diagram <write|check> <model directory> <diagram directory> [--write-task=<task>]
+statechart <write|check> <model directory> <chart directory> <work directory> [--write-command=<command>]
+class-diagram <write|check> <model directory> <diagram directory> [--write-command=<command>]
     [--model-name-in=title|caption] [--value-sigs=<sig>,<sig>]
 ```
 
-- `--write-task` names the Gradle task in the message about a diagram that differs. The defaults are
-  `:models:statecharts` and `:models:classDiagrams`.
+- `--write-command` names the command that writes the diagrams, which the message about a diagram that differs
+  quotes, such as `mvn -q exec:java@diagrams`. `--write-task=<task>` names a Gradle task instead, as in
+  `--write-task=:models:statecharts`. Without either option, the message names the mode `write` of the same command.
+- `class-diagram` fails for a class sig without an instance in the scope of the derivation runs, and writes no
+  diagram, because the multiplicities at the source ends would be wrong. A field of the built-in sig `String` gives
+  such a class, because the Alloy Analyzer has no string atom without a literal, so a text property takes a value sig.
+- The title of a class diagram comes from the first block comment `/* ... */` of the model.
 - `--model-name-in=caption`, the default, names the file of the Alloy model in the caption of the class diagram, and
   `title` puts it after the title, as in Coffee Kitty.
 - `--value-sigs` names the sigs that stand for values rather than classes. The default is `Text,Number,Bool,Instant`.
@@ -114,6 +120,24 @@ trusts every other artifact and checks only this one:
 </configuration>
 ```
 
+The jar contains no dependency, and the Ivy repository gives Gradle no list of them (ADR 008). The repository declares
+PlantUML, the Alloy Analyzer, and the Kotlin standard library itself. A Kotlin build has the standard library already,
+and a Java build declares `org.jetbrains.kotlin:kotlin-stdlib` with at least the version of `kotlin` in
+`gradle/libs.versions.toml` of the release. The jar runs on Java 17 or later.
+
+## Without Gradle
+
+The classpath holds the jars of the library, of the Alloy Analyzer and PlantUML, and of the Kotlin standard library,
+and for a statechart also the classes of the views of the repository. `TLA2TOOLS` names the jar of TLC, so the run
+needs no mise:
+
+```sh
+java -Djava.awt.headless=true -cp "$CLASSPATH" de.seuhd.codeslop.models.alloy.ClassDiagramKt \
+    check src/main/alloy docs/class-diagrams --write-command="<the command with write>"
+TLA2TOOLS=/path/to/tla2tools.jar java -cp "$CLASSPATH:target/classes" <the main class of the views> \
+    check src/main/tla docs/statecharts target/statecharts --write-command="<the command with write>"
+```
+
 In `models/build.gradle.kts`, the statechart task runs the `main` function of the repository, and the class diagram task
 runs the one of the library:
 
@@ -122,6 +146,7 @@ dependencies {
     implementation(codeSlop.models)
     implementation(libs.plantuml.mit)
     implementation(libs.alloy)
+    // in a Java build: implementation(libs.kotlin.stdlib)
 }
 
 fun JavaExec.runClassDiagram(mode: String) {

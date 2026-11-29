@@ -24,9 +24,24 @@ class Arguments(
         default: String
     ): String = options[name] ?: default
 
+    /**
+     * The advice after a message about a diagram that differs: the command of `--write-command`, the Gradle task of
+     * `--write-task`, or, without either option, the mode `write` of the same command.
+     */
+    fun writeAdvice(): String =
+        options[WRITE_COMMAND]?.let { "Run `$it` and commit it." }
+            ?: options[WRITE_TASK]?.let { "Run `gradle $it` and commit it." }
+            ?: "Run the same command with the mode write instead of check, and commit it."
+
     companion object {
         /** The modes of each command: `write` writes the diagrams, and `check` fails when one differs. */
         val MODES = setOf("write", "check")
+
+        /** The option that names the command which writes the diagrams, such as `mvn -q exec:java@diagrams`. */
+        const val WRITE_COMMAND = "write-command"
+
+        /** The option that names the Gradle task which writes the diagrams, such as `:models:statecharts`. */
+        const val WRITE_TASK = "write-task"
 
         /**
          * Parses [args] and fails with [usage] when the mode is unknown, when the number of positional arguments is
