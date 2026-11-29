@@ -347,10 +347,12 @@ gives one finding per line where the detectors of two profiles of a file find it
   assertion function, as testify, JUnit, kotlin.test, XCTest, `node:assert`, or unittest documents it, decides which of
   its arguments are values: not its message, such as that of `Truef`, the code that it runs, such as the block of
   `assertThrows`, or the request of `HTTPBodyContains`. A function that no framework declares, such as a helper of the
-  tests, compares its first two arguments and its trailing lambda. Each literal part of a
-  template is a string of its own, in the tests as in the production code. The name of a test, the message of an
-  assertion, and a check that a text is absent do not count as compared text. The fixtures and helpers in a directory
-  such as `test`, `e2e`, or `testdata` do not count as production code.
+  tests, compares its first two arguments and its trailing lambda. An operand of `==` ends with its statement: at `;`,
+  at a line break outside parentheses and brackets that no operator continues, and at `&&`, `||`, and a reserved word
+  of the language, such as `and` of Python. Each literal part of a template is a string of its own, in the tests as in
+  the production code. The name of a test, the message of an assertion, and a check that a text is absent do not count
+  as compared text. The fixtures and helpers in a directory such as `test`, `e2e`, or `testdata` do not count as
+  production code.
   - A check is one of absence when it passes without its text. `AbsentTexts` reads the text of a search, such as
     `strings.Contains`, `includes`, `has`, or `in`, and the operands of `==` and `!=`, in a condition whose value an
     assertion or an `if` sets: `true` for `assertTrue` or `assert.ok`, `false` for `assertFalse`, `assert.False` of

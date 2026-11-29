@@ -15,6 +15,26 @@ class PythonLanguage : LanguageAdapter {
     override val interpreters = listOf("python")
     override val testPatterns = listOf(Regex("(^|/)test_[^/]*\\.py$"), Regex("_test\\.py$"))
     override val exampleTestPath = "test_example.py"
+    override val reserved =
+        setOf(
+            "and",
+            "or",
+            "not",
+            "assert",
+            "elif",
+            "del",
+            "raise",
+            "with",
+            "except",
+            "lambda",
+            "pass",
+            "global",
+            "nonlocal",
+            "from",
+            "finally",
+            "break",
+            "continue"
+        )
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("#"),

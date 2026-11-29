@@ -8,6 +8,7 @@ import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.backward
+import de.seuhd.codeslop.cli.lang.continues
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
@@ -73,10 +74,11 @@ internal object AssertedTexts {
         testify: TestifyAssertions.Objects?
     ): List<IntRange> {
         val tokens = file.tokens
+        val reserved = file.language.reserved
         val compared =
             tokens.indices
                 .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
-                .flatMap { listOf(left(tokens, it), right(tokens, it)) }
+                .flatMap { listOf(left(tokens, it, reserved), right(tokens, it, reserved)) }
                 .filter { !it.isEmpty() }
         val values =
             file.calls.flatMap { call ->
@@ -90,26 +92,37 @@ internal object AssertedTexts {
 
     private fun left(
         tokens: Tokens,
-        operator: Int
+        operator: Int,
+        reserved: Set<String>
     ): IntRange {
-        val first = tokens.backward(operator - 1).takeWhile { !stops(tokens[it], OPENING) }.lastOrNull()
-        return (first?.let { tokens.group(it).first } ?: operator) until operator
+        var first = operator
+        for (index in tokens.backward(operator - 1)) {
+            if (stops(tokens[index], OPENING, reserved) || !tokens.continues(index, first)) break
+            first = tokens.group(index).first
+        }
+        return first until operator
     }
 
     private fun right(
         tokens: Tokens,
-        operator: Int
+        operator: Int,
+        reserved: Set<String>
     ): IntRange {
-        val last = tokens.forward(operator + 1).takeWhile { !stops(tokens[it], CLOSING) }.lastOrNull()
-        return (operator + 1)..(last?.let { tokens.group(it).last } ?: operator)
+        var last = operator
+        for (index in tokens.forward(operator + 1)) {
+            if (stops(tokens[index], CLOSING, reserved) || !tokens.continues(last, index)) break
+            last = tokens.group(index).last
+        }
+        return (operator + 1)..last
     }
 
     private fun stops(
         token: Token,
-        brackets: Set<String>
+        brackets: Set<String>,
+        reserved: Set<String>
     ): Boolean =
         token.text in STOPS || (token.kind == Token.Kind.SYMBOL && token.text in brackets) ||
-            token.isWord("if", "return", "case", "else")
+            token.isWord("if", "return", "case", "else") || (token.kind == Token.Kind.WORD && token.text in reserved)
 
     private fun values(
         file: SourceFile,

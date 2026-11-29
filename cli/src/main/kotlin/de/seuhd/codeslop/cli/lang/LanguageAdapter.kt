@@ -33,6 +33,12 @@ interface LanguageAdapter {
      * root, which the scanner skips. A directory of the same name deeper in the tree holds sources, such as a package.
      */
     val generated: List<String> get() = emptyList()
+
+    /**
+     * The reserved words of the language that start no call and end an operand, besides those of every language, such
+     * as `assert` and `and` of Python.
+     */
+    val reserved: Set<String> get() = emptySet()
 }
 
 /**

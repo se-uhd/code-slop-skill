@@ -392,3 +392,5 @@ in the README. Every release is also a Git tag.
   finding. The new candidate detector `Junit5UnknownReturn` reports a call of an unknown type, such as a helper.
 - N4, T3, and N9 of AssertJ take a call for an entry of AssertJ only when the imports resolve its name to AssertJ, so
   a helper such as `assertThatStatusIs` and `MatcherAssert.assertThat` of Hamcrest give no finding.
+- I1 ends an operand of `==` at the end of its statement, at a line break outside brackets and at `and` of Python, so
+  the literals of the statements before and after an `assert` of Python no longer count as compared text.
