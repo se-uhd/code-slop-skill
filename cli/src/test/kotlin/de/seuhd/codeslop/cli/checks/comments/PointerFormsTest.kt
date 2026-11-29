@@ -111,7 +111,24 @@ class PointerFormsTest {
         assertThat(default.map { it.line }).containsExactly(1)
     }
 
+    @Test
+    fun `a comment that is no pointer names the forms of the pointers that the repository allows`() {
+        fun forms(pointers: String): Pair<List<String>, Boolean> {
+            val toml = "[comments]\nlanguages = [\"python\"]\npointers = [$pointers]"
+            val message = violations(mapOf("a.py" to code("The cache holds the prices.")), toml).single().message
+            return QUOTED.findAll(message).map { it.groupValues[1] }.toList() to (" or '" in message)
+        }
+
+        assertThat(forms("\"adr\"")).matches { (found, joined) -> found.single().startsWith("ADR-") && !joined }
+        assertThat(forms("\"doc\"")).matches { (found, joined) -> ".md#" in found.single() && !joined }
+        assertThat(forms("\"external\""))
+            .matches { (found, joined) -> found.single().startsWith("External: ") && !joined }
+        assertThat(forms("\"adr\", \"doc\"")).matches { (found, joined) -> found.size == 2 && joined }
+        assertThat(forms("\"adr\", \"doc\", \"external\"")).matches { (found, joined) -> found.size == 3 && joined }
+    }
+
     private companion object {
+        val QUOTED = Regex("'([^']*)'")
         const val PYTHON = "[comments]\nlanguages = [\"python\"]\npointers = [\"adr\", \"doc\", \"external\"]"
     }
 }

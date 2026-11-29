@@ -46,7 +46,7 @@ class AdrStructure(
             violations += "the name of an ADR matches '${settings.fileName}'."
         }
         val title = prose.firstOrNull { it.isNotBlank() }?.startsWith("# ") == true
-        if (!title || prose.count { it.startsWith("# ") } != 1) {
+        if (!title || prose.filter { it.startsWith("# ") }.size != 1) {
             violations += "an ADR starts with its title as the only heading '# '."
         }
         if (!template.ordered(prose.filter { it.startsWith("## ") })) {
@@ -82,14 +82,14 @@ class AdrStructure(
 
     private fun sizeViolations(prose: List<String>): List<String> {
         val violations = mutableListOf<String>()
-        val count = body(prose, OPTIONS).count(::isBullet)
+        val count = body(prose, OPTIONS).filter(::isBullet).size
         val max = settings.maxOptions
         if (template.options && outside(count, max)) {
             val range = if (max == null) "at least ${settings.minOptions}" else "${settings.minOptions} to $max"
             violations += "the ADR considers $count options, not $range ($source)."
         }
         settings.maxSectionLines.forEach { (name, limit) ->
-            val size = body(prose, "## $name").count { it.isNotBlank() }
+            val size = body(prose, "## $name").filter { it.isNotBlank() }.size
             if (size > limit) violations += "the section $name has $size lines, more than $limit ($source)."
         }
         return violations
@@ -135,7 +135,7 @@ class AdrStructure(
                 val found = paths.mapNotNull { NUMBER.find(it)?.groupValues?.get(1) }
                 val numbers = found.map { it.toInt() }
                 val last = numbers.maxOrNull() ?: 0
-                val width = found.maxOfOrNull { it.length } ?: 0
+                val width = found.map(String::length).maxOrNull() ?: 0
                 if (numbers.sorted() == (1..last).toList()) {
                     null
                 } else {
@@ -286,7 +286,7 @@ private class FrontMatter(
         lines
             .takeIf { it.firstOrNull() == "---" }
             ?.drop(1)
-            ?.let { rest -> rest.indexOf("---").takeIf { it >= 0 }?.let { rest.take(it) } }
+            ?.let { rest -> rest.take(rest.indexOf("---").coerceAtLeast(0)) }
             .orEmpty()
     val values: Map<String, String> =
         block.mapNotNull { KEY_LINE.matchEntire(it) }.associate {
@@ -296,7 +296,7 @@ private class FrontMatter(
                     .removeSurrounding("\"")
                     .removeSurrounding("'")
         }
-    val optional: Boolean = block.any { it.trimStart().startsWith("#") && "optional" in it.lowercase() }
+    val optional: Boolean = OPTIONAL_COMMENT.containsMatchIn(block.joinToString("\n"))
 }
 
 private const val METADATA = "## Decision Metadata"
@@ -310,6 +310,7 @@ private const val LINK_FORM = """\[ADR-\d+]\(\d+-[a-z0-9-]+\.md\)"""
 private val LINK = Regex("""\[[^]]*]\(([^)\s]+\.md)\)""")
 private val BARE = Regex("""\bADR-(\d+)\b""")
 private val KEY_LINE = Regex("""^([A-Za-z][\w-]*):\s*(.*)$""")
+private val OPTIONAL_COMMENT = Regex("""^\s*#.*optional""", setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
 
 private fun read(
     place: Place,

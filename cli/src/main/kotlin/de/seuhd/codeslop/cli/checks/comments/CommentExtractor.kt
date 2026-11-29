@@ -38,10 +38,8 @@ class CommentExtractor(
                 )
             }
         val groups = merge(single).map { lead(it, file, bodies) }
-        val first = groups.indexOfFirst { group -> group.text.any { it.isNotBlank() } }
-        return groups.mapIndexed { index, group ->
-            group.copy(license = LicenseNotice.holds(group.text, index == first))
-        }
+        val first = groups.firstOrNull { it.text.joinToString("").isNotBlank() }
+        return groups.map { it.copy(license = LicenseNotice.holds(it.text, it === first)) }
     }
 
     private fun exempt(line: String): Boolean =

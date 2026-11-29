@@ -79,6 +79,15 @@ class LicenseNoticeTest {
     }
 
     @Test
+    fun `a copyright line after a shebang and an encoding line is the license notice of the file`() {
+        val code =
+            "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\n# Copyright 2020 A. Person\n\n# A comment.\nx = 1\n"
+
+        assertThat(check(mapOf("bin/run.py" to code), "[comments]\nlanguages = [\"python\"]\n"))
+            .containsExactly("bin/run.py:6 CM1")
+    }
+
+    @Test
     fun `a block comment with a license notice is no pointer of CM1 and CM2`() {
         val code =
             "/*\n * Copyright (c) 2013-2016 Dave Collins\n *\n * Permission to use, copy, modify, and distribute " +

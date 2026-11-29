@@ -194,6 +194,36 @@ class AdrTemplatesTest {
     }
 
     @Test
+    fun `a bare ID in a status counts only where the template shows one`() {
+        val template = { line: String -> "# Title\n\n## Status\n\n$line\n" }
+        val record = mapOf("adr/001-a.md" to "# A\n\n## Status\n\nReplaced by ADR-9\n")
+
+        assertThat(check(template("..."), record)).isEmpty()
+        assertThat(check(template("Accepted/Superseded by ADR-001"), record)).hasSize(1)
+    }
+
+    @Test
+    fun `the message of a wrong status names a successor and a bare ID only where the template has them`() {
+        val template = { line: String -> "# Title\n\n## Status\n\n$line\n" }
+        val record = mapOf("adr/001-a.md" to "# A\n\n## Status\n\nApproved\n")
+        val forms = { line: String -> check(template(line), record).single().split("ADR-NNN").size - 1 }
+
+        assertThat(forms("Accepted/Rejected")).isEqualTo(1)
+        assertThat(forms("Proposed/Accepted/Superseded")).isEqualTo(2)
+        assertThat(forms("Proposed/Accepted/Superseded by ADR-001")).isEqualTo(3)
+        assertThat(check(template("Accepted/Rejected"), record).single()).doesNotContain("null")
+    }
+
+    @Test
+    fun `an optional marker of the template holds over a blank line`() {
+        val template = "# Title\n\n## Context\n\n<!-- optional -->\n\n## Extra\n\n## Required\n"
+        val record = { sections: String -> mapOf("adr/001-a.md" to "# A\n\n$sections") }
+
+        assertThat(check(template, record("## Context\n\n## Required\n"))).isEmpty()
+        assertThat(check(template, record("## Context\n\n## Extra\n\n## Required\n"))).isEmpty()
+    }
+
+    @Test
     fun `a placeholder in the front matter allows any status but an empty one, in single or double quotes`() {
         val template = "---\nstatus: STATUS\n---\n\n# Title\n\n## Context\n"
         val record = { status: String -> "---\n$status\n---\n\n# A\n\n## Context\n\nText." }
