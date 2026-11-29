@@ -144,6 +144,8 @@ class WritingEdgesTest {
 
         assertThat(messages("cat <<EOF\nVersion \$(echo \"\$v\") is the one we need\nEOF\n")).isEmpty()
         assertThat(messages("x=\"\$(echo a) is the rest of the line\"\n")).isEmpty()
+        assertThat(messages("(echo \"Read the docs now\") > \"the output file\"\n"))
+            .containsExactly("Read the docs now")
         assertThat(messages("echo \"Version \$(cat VERSION) is the one we need\"\n"))
             .containsExactly("Version \$(cat VERSION) is the one we need")
     }

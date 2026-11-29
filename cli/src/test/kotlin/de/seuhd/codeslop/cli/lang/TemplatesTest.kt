@@ -114,9 +114,11 @@ class TemplatesTest {
     }
 
     @Test
-    fun `an f-string that the text ends in keeps the code of its field`() {
+    fun `an f-string that the text or the line ends in keeps the code of its field`() {
         assertThat(rendered(file("python", "f\"{x"))).isEqualTo("f \"\" x")
         assertThat(rendered(file("python", "f'{x:>{w"))).isEqualTo("f \"\" x \"\" w")
+        assertThat(rendered(file("python", "f\"{x= "))).isEqualTo("f \"\" x =")
+        assertThat(rendered(file("python", "f'{x:>\nprint(y)"))).isEqualTo("f \"\" x \"\" print ( y )")
         assertThat(rendered(file("python", "f'a {b}\nc'"))).isEqualTo("f \"a \" b \"\" c \"\"")
     }
 
@@ -304,6 +306,12 @@ class TemplatesTest {
                     "f\"{d[\"key\"]} {f\"{n}\"} { {'k': 1}['k'] }\"",
                     "f \"\" d [ \"key\" ] \" \" f \"\" n \"\" \" \" { \"k\" : 1 } [ \"k\" ] \"\"",
                     listOf("", "key", " ", "", "", " ", "k", "k", "")
+                ),
+                Arguments.of(
+                    "python",
+                    "f\"{a[b[0]:2]:>{w}}\"",
+                    "f \"\" a [ b [ 0 ] : 2 ] \"\" w \"\"",
+                    listOf("", "", "")
                 ),
                 Arguments.of(
                     "python",
