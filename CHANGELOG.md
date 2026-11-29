@@ -376,3 +376,5 @@ in the README. Every release is also a Git tag.
   jar in `cli/build/libs` cannot check a message with older rules.
 - The full runs of PIT in CI leave out the full mutation matrix, because the choice of the classes of a change needs
   only the first test that killed a mutant.
+- No Markdown file of the plugin has a code span with a space next to its backticks, which MD038 of markdownlint
+  refuses in the build of a consumer, and `ShippedMarkdownTest` fails on such a span.

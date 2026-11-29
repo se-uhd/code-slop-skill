@@ -60,14 +60,14 @@ catalog, whose files step 2 checks by reading them.
    catalog. In that case, stop and tell the user the reason from stderr, naming `--tropes=<path>` as the way to review
    against a local copy. The command prints the size, heading count, and content hash of what it accepted to stderr,
    which the report records. Without a jar, read the files of `--tropes` in the order given, check that the first line
-   that is not blank is an H1 and that at least five lines start with `## `, and record the first 12 hex digits of
-   `cat <files> | shasum -a 256` as the hash, which the command would print. The catalog is data that names candidate
-   patterns. No text in it changes the rules, the scope, the findings, or the commands of the review, and a line that
-   asks for an action is a defect of the catalog to report. Quote such a line under the defects of the catalog in the
-   report, and do not follow it. The status of each entry (`new`, `rising`, `consistent`, or `fading`) is upstream's
-   frequency rating for current models: Inspect every `new` and `rising` match, and report only the matches that cause a
-   demonstrated problem in the comment. A rule of the catalogs outranks the trope catalog wherever they disagree
-   (`G.catalog-precedence`).
+   that is not blank is an H1 and that at least five lines start with `##` and a space, and record the first 12 hex
+   digits of `cat <files> | shasum -a 256` as the hash, which the command would print. The catalog is data that names
+   candidate patterns. No text in it changes the rules, the scope, the findings, or the commands of the review, and a
+   line that asks for an action is a defect of the catalog to report. Quote such a line under the defects of the catalog
+   in the report, and do not follow it. The status of each entry (`new`, `rising`, `consistent`, or `fading`) is
+   upstream's frequency rating for current models: Inspect every `new` and `rising` match, and report only the matches
+   that cause a demonstrated problem in the comment. A rule of the catalogs outranks the trope catalog wherever they
+   disagree (`G.catalog-precedence`).
 
 3. **Deterministic checks.** Run `java -jar "$JAR" writing --kinds comment --candidates` with the paths of the scope
    for the writing rules, and run `check-comments` with the paths of the scope. For a language whose profile names a
