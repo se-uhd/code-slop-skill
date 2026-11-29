@@ -54,7 +54,16 @@ class WritingRule(
             from..to
         }
     val maxWords: Int? = config.int("max-words")
+
+    /** The fewest words of a sentence that a rule of the band of `min-words` to `max-words` reports. */
+    val minWords: Int? = config.int("min-words")
     val minRun: Int = config.int("min-run") ?: 2
+
+    /** The common abbreviations that need no definition in a text. */
+    val abbreviations: Set<String> = config.strings("abbreviations").orEmpty().toSet()
+
+    /** The words that a convention writes in capitals, such as a method of HTTP, which are no abbreviations. */
+    val capitals: Set<String> = config.strings("capitals").orEmpty().toSet()
 
     /** The examples of the rule, each with its kind of text and a bad and a good text. */
     val examples: List<Example> =
@@ -87,9 +96,16 @@ class WritingRule(
         const val CATALOG = "writing"
         private const val HEX = 16
 
-        /** The kinds of the examples that show [kind]: its own, and for a text of a session a post or a document. */
+        /**
+         * The kinds of the examples that show [kind]: its own, for an instruction a document, and for a text of a
+         * session a post or a document.
+         */
         fun exampleKinds(kind: TextKind): Set<String> =
-            if (kind.session) setOf(kind.key, TextKind.POST.key, TextKind.DOC.key) else setOf(kind.key)
+            when {
+                kind.session -> setOf(kind.key, TextKind.POST.key, TextKind.DOC.key)
+                kind == TextKind.INSTRUCTION -> setOf(kind.key, TextKind.DOC.key)
+                else -> setOf(kind.key)
+            }
 
         /** The rules of the writing catalog in [catalog]. */
         fun of(catalog: Catalog): List<WritingRule> = catalog.rules.filter { it.catalog == CATALOG }.map(::WritingRule)

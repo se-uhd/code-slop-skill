@@ -51,12 +51,24 @@ refuse them (`docs/checks.md`).
 
 | Term | Definition | Code | Source |
 |---|---|---|---|
-| kind of text | class of the prose of a repository that one check reads and one subset of the writing rules covers: a comment, a commit message, a Markdown document, a message, or a text of a session: a post, such as the description of a pull request, a brief, a report, or a reply | `TextKind`, `[writing] kinds` | `docs/checks.md`, `[writing]` |
+| kind of text | class of the prose of a repository that one check reads and one subset of the writing rules covers: a comment, a commit message, a Markdown document, a message, an instruction, or a text of a session: a post, such as the description of a pull request, a brief, a report, or a reply | `TextKind`, `[writing] kinds` | `docs/checks.md`, `[writing]` |
+| instruction | text that tells an agent or a person what to do: a skill, the files of its references, `AGENTS.md`, `CLAUDE.md`, a file of `.claude/rules/`, `.claude/agents/`, or `.claude/commands/`, or a prose field of a rule of a catalog | `TextKind.INSTRUCTION`, `Instructions` | `docs/design.md`, Writing rules |
 | message | string literal of the code outside the tests that a program prints, logs, or throws, as a call of the comment profile of its language or of `[messages] calls` shows | `Sources.messages`, `check-messages` | `docs/checks.md`, `[messages]` |
 | writing rule | general rule of `rules/writing.toml` for the prose of one or more kinds of text. Note: The rules of `rules/ai-slop/` are rules of ai-slop that the review skills apply, not writing rules of code-slop. | `WritingRule` | `docs/adr/014-writing-rules-from-ai-slop.md` |
 | writing detector | implementation of one kind of detection for the writing rules that name it, such as a list of words or a set of characters | `WritingDetector`, `detector` in `rules/writing.toml` | `docs/design.md`, Writing rules |
 | passage | piece of prose of one kind of text that a writing detector reads, such as a comment group, a block of a Markdown file, or a bullet of a commit message | `Passage`, `Sources` | `docs/design.md`, Writing rules |
 | trope catalog | list of the AI writing tropes of tropes.fyi with a status each, which the review skills fetch live and never copy | `Tropes`, `TropesText`, `TropesCommand`, `code-slop tropes`, `rules/tropes-in-code.md` | `docs/adr/014-writing-rules-from-ai-slop.md` |
+
+## Tools and records
+
+| Term | Definition | Code | Source |
+|---|---|---|---|
+| decision record (ADR) | record of one decision of a repository with its context, the considered options, and the consequences, after the template of Michael Nygard | `docs/adr/` | `docs/adr/template.md` |
+| PIT | mutation testing tool for the JVM that the build runs with the minimums of `gradle.properties` | `pitest`, `-PpitThreads` | `docs/mutation-testing.md` |
+| CPD | copy-paste detector of PMD that fails the build on a duplicate of at least `cpdTokens` tokens in the production code | `cpd` | `docs/adr/007-measured-thresholds.md` |
+| TLA+ | language for models of the behavior of a system as states and steps | `cli/src/test/tla/` | `docs/adr/003-stop-hook-without-a-loop.md` |
+| TLC | model checker of TLA+ that explores every state of a model and reports each broken rule with a path to it | `checkModels`, `scripts/check-models.sh` | `docs/adr/003-stop-hook-without-a-loop.md` |
+| Simplified Technical English (STE) | controlled language of ASD-STE100 for technical text, whose rules on sentences, voice, words, and articles ai-slop takes for its STE layer | `rules/ai-slop/ste.md` | ai-slop-skill, `rules-ste.md` |
 
 ## Git
 

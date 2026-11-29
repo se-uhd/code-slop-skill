@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.vendor.Layout
+import de.seuhd.codeslop.cli.writing.Instructions
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
@@ -16,7 +17,8 @@ import java.nio.file.Path
 /**
  * The wording of the Markdown files of `check-markdown`. MD9 refuses the words of `AvoidedWords.forRepository` outside
  * the front matter and the code blocks. The writing rules of `[writing] kinds` apply too, each outside the lines of
- * `<!-- code-slop: allow <ID> <reason> -->`. The glossary of `[vocabulary] glossary` defines the words of its table of
+ * `<!-- code-slop: allow <ID> <reason> -->`: those of `doc` to every file, and those of `instruction` to the files of
+ * [Instructions] besides. The glossary of `[vocabulary] glossary` defines the words of its table of
  * vocabulary to avoid, so MD9 leaves them to it in its own text. Neither MD9 nor the writing rules apply to the copies
  * that `vendor` manages, which code-slop checks in its own repository.
  */
@@ -29,8 +31,12 @@ class MarkdownWording(
         val layout = Layout(config.table("vendor"), Resources.bundled(), "")
         val checked = files.filterKeys { !layout.manages(it) }
         val words = AvoidedWords.forRepository(config, root)
-        val writing = WritingChecks(config, root, vocabularyKinds = setOf(TextKind.DOC))
-        if (words.isEmpty && TextKind.DOC !in writing.kinds) return emptyList()
+        val writing = WritingChecks(config, root, vocabularyKinds = setOf(TextKind.DOC, TextKind.INSTRUCTION))
+        if (words.isEmpty && TextKind.DOC !in writing.kinds &&
+            TextKind.INSTRUCTION !in writing.kinds
+        ) {
+            return emptyList()
+        }
         val exemptionComment =
             ExemptionComment.from(
                 config,
@@ -70,10 +76,15 @@ class MarkdownWording(
         exemptions: Map<String, MarkdownExemptions>,
         writing: WritingChecks
     ): List<Violation> {
-        if (TextKind.DOC !in writing.kinds) return emptyList()
         val documents = files.toSortedMap().mapValues { (path, lines) -> Sources.markdown(path, lines) }
         val properNouns = TitleCaseDetector.properNouns(documents.values.flatten())
-        return documents.filterKeys { writing.applies(TextKind.DOC, it) }.flatMap { (path, passages) ->
+        return documents.flatMap { (path, blocks) ->
+            val passages =
+                blocks.takeIf { writing.applies(TextKind.DOC, path) }.orEmpty() +
+                    blocks
+                        .takeIf { Instructions.covers(path) && writing.applies(TextKind.INSTRUCTION, path) }
+                        .orEmpty()
+                        .map { it.copy(kind = TextKind.INSTRUCTION) }
             writing.violations(passages, properNouns = properNouns) { rule, line ->
                 exemptions.getValue(path).covers(rule, line - 1)
             }

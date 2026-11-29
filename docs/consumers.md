@@ -118,8 +118,9 @@ configuration that HEAD held at the last prompt of the user, so a switch takes e
 
 ```toml
 [writing]
-# Feedback after an edit, and the writing rules of commit messages in check-commit (the commit-msg hook and CI).
-kinds = ["comment", "commit", "doc", "message"]
+# Feedback after an edit, and the writing rules of commit messages in check-commit (the commit-msg hook and CI). The
+# kind instruction adds the rules of the skills, AGENTS.md, CLAUDE.md, and the rules of .claude/ to check-markdown.
+kinds = ["comment", "commit", "doc", "message", "instruction"]
 
 [hook]
 # The Stop hook blocks the end of a turn while a file that the turn edited has findings of check-markdown or

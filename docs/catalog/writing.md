@@ -7,7 +7,7 @@ files instead.
 | --- | --- | --- | --- |
 | W1 | The text uses the typed characters for dashes, arrows, and quotes | deterministic | `check-comments`, `check-markdown`, `check-commit`, `check-messages` |
 | W2 | A commit message or a message of a program has no emoji | deterministic | `check-commit`, `check-messages` |
-| W3 | A sentence of a comment or a message has at most 35 words | deterministic | `check-comments`, `check-messages` |
+| W3 | A sentence of a comment, a message, an instruction, or a brief has at most 35 words | deterministic | `check-comments`, `check-messages`, `check-markdown` |
 | W4 | A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids | deterministic | `check-commit`, `check-messages` |
 | W5 | A comment or a commit message does not speak as the writer | deterministic | `check-comments`, `check-commit` |
 | W6 | A commit message or a post does not announce itself | deterministic | `check-commit` |
@@ -28,6 +28,7 @@ files instead.
 | W21 | A comment or a commit message does not announce a summary | deterministic | `check-comments`, `check-commit` |
 | W22 | The text uses plain words instead of figurative jargon | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | W23 | The text uses none of the stock phrases of ai-slop | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
+| W24 | A verb of a person has a person, a role, or a program as its subject | deterministic | `check-markdown` |
 | W30 | The text does not correct a claim that nobody made | heuristic |  |
 | W31 | The text does not break into short fragments | heuristic |  |
 | W32 | A comment does not narrate the code as we | heuristic |  |
@@ -46,6 +47,11 @@ files instead.
 | W45 | The text does not set a hyphen as a dash | heuristic |  |
 | W46 | A doc comment does not announce its declaration | heuristic |  |
 | W47 | The text uses `only has to` instead of the modal `need only` | heuristic |  |
+| W48 | A sentence of 26 to 35 words in an instruction or a brief has one point | heuristic |  |
+| W49 | The text uses the verb of an action instead of a light verb and a noun | heuristic |  |
+| W50 | The text names the actor instead of a passive verb | heuristic |  |
+| W51 | A sentence before a list states its claim instead of announcing the list | heuristic |  |
+| W52 | An abbreviation has a definition | heuristic |  |
 
 ## Rules
 
@@ -87,13 +93,14 @@ References:
 
 - tropes.fyi, Unicode decoration
 
-### W3: A sentence of a comment or a message has at most 35 words
+### W3: A sentence of a comment, a message, an instruction, or a brief has at most 35 words
 
-A sentence of a comment or of a message has at most 35 words, with a code span, a quotation, and a placeholder of a
-value counted as one word each. A sentence of 26 to 35 words stays when it has one point.
+A sentence of a comment, a message, an instruction, or a brief has at most 35 words. A code span, a quotation, and a
+placeholder of a value count as one word each. A sentence of 26 to 35 words stays when it has one point.
 
-Why: A reader meets a comment or a message in passing, in the editor or the log, and a sentence that holds several
-clauses before its point makes the reader read it twice. The limit is that of STE, which ai-slop adapts.
+Why: A reader meets a comment or a message in passing, in the editor or the log. An agent or a person follows an
+instruction or a brief step by step. In both cases, a sentence with several clauses before its point makes the reader
+read it twice. The limit is that of Simplified Technical English (STE), which ai-slop adapts.
 
 Fix: Split the sentence at a clause boundary, or move a qualification into a sentence of its own.
 
@@ -433,6 +440,27 @@ References:
 
 - ai-slop-skill, rules-general.md (G.phrases-to-avoid)
 
+### W24: A verb of a person has a person, a role, or a program as its subject
+
+The subject of a verb that needs a person is a person, a role, or a program that does the act. A repository, a document,
+a record, a file, a folder, a catalog, a configuration, or a rule does not `fix`, `change`, `choose`, `decide`, `want`,
+`know`, `think`, `try`, `prefer`, `remember`, `forget`, or `promise`. A program may run, return, fail, refuse, check, or
+report. A document may state, list, name, describe, or show.
+
+Why: A record or a repository cannot act, so the sentence hides the person or the program that acts. An agent that
+follows the instruction then guesses who fixes or who decides. ai-slop asks for the plain mechanism instead of
+personification in G.no-figurative-language.
+
+Fix: Name the person, the role, or the program that acts, as in `a constraint that the maintainer can fix`. For a
+document, use a verb of a document, as in `the option that the decision record names`.
+
+Exemption: A code span and a quotation keep their words.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.no-figurative-language)
+- ai-slop-skill, rules-ste.md (T.active-voice)
+
 ### W30: The text does not correct a claim that nobody made
 
 The text states what a thing is. It does not first deny a claim that nobody made, as in
@@ -708,3 +736,95 @@ Exemption: The main verb `need` with an object stays, and a code span and a quot
 References:
 
 - ai-slop-skill, rules-general.md (G.phrases-to-avoid)
+
+### W48: A sentence of 26 to 35 words in an instruction or a brief has one point
+
+A sentence of an instruction or a brief has at most 25 words. A sentence of 26 to 35 words stays when it has one point
+and the reader does not hold several clauses before the point. W3 refuses a sentence of more than 35 words.
+
+Why: STE aims at 25 words and keeps a sentence of up to 35 words with one point. The detector counts the words, and only
+a reader can tell whether a sentence has one point, so a review judges each candidate.
+
+Fix: Split the sentence at a clause boundary, or keep it when it has one point.
+
+Exemption: A list item and a row of a table are sentences of their own.
+
+References:
+
+- ai-slop-skill, rules-ste.md (T.short-sentences)
+
+### W49: The text uses the verb of an action instead of a light verb and a noun
+
+The text uses the verb of an action, such as decide or analyze. It does not use a light verb with the noun of the
+action, as in `make a decision`, `perform an analysis`, `carry out a check`, `give an explanation`, or
+`provide an overview`.
+
+Why: The noun adds words, and it often hides the actor of the action. STE asks for the verb in T.verbs-not-nouns. A noun
+can also name a thing, such as a check of the command line, so a review judges each candidate.
+
+Fix: Write the verb, as in `decide` instead of `make a decision`.
+
+Exemption: A noun that names a thing, such as a decision record, and an established term, such as code review, stay.
+
+References:
+
+- ai-slop-skill, rules-ste.md (T.verbs-not-nouns)
+
+### W50: The text names the actor instead of a passive verb
+
+A sentence names the actor as its subject, as in `The script writes the report`. It does not use a passive verb without
+the actor, as in `The report is written`. The passive stays when the actor is unknown.
+
+Why: A passive verb without its actor hides who acts, and an instruction then does not say who does the step. STE allows
+the passive only for an unknown actor. The detector cannot tell whether the actor is unknown, so a review judges each
+candidate.
+
+Fix: Make the actor the subject, or write the step as a command, as in `Run the tests`.
+
+Exemption: A passive with its actor after by, and a passive for an unknown actor, stay.
+
+References:
+
+- ai-slop-skill, rules-ste.md (T.active-voice)
+
+### W51: A sentence before a list states its claim instead of announcing the list
+
+A sentence before a list or a block states its claim about a subject that it names. It does not open with a pronoun that
+points ahead to the list, as in `These hide an effect and leave the cause in place:`, which leaves the claim to the
+lines after it.
+
+Why: The reader meets the claim before its subject and has to hold it until the list names the subject. ai-slop asks for
+an opening with the substance in G.no-formulaic-openings.
+
+Fix: Name the subject in the sentence, as in
+`A retry and a catch-all handler hide an effect and leave the cause in place.`, or introduce the list with its category.
+
+Exemption: A pronoun that points back to a subject of the sentence before stays.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.no-formulaic-openings)
+- tropes.fyi, Preamble
+
+### W52: An abbreviation has a definition
+
+An abbreviation of capital letters, with or without digits, has a definition. The text defines it with its words, as in
+`Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository has a
+row for it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.
+
+Why: A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then
+guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot
+tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so a review judges each
+candidate.
+
+Fix: Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the
+abbreviation in parentheses at its first use, or add a row for it to the glossary.
+
+Exemption: A code span and a code block keep their words. A word that is no abbreviation stays. Such a word also appears
+in lowercase in the text, such as `NEVER`, or it has more than five letters, such as `INVARIANT`. A word of the list
+`capitals` is in capitals by a convention, such as a method of HTTP or a key word of RFC 2119, and it stays too. An
+identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.define-once)

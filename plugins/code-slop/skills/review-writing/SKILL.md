@@ -1,6 +1,6 @@
 ---
 name: review-writing
-description: Review the prose of a repository, or of a change, against the writing rules of code-slop and the AI trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, descriptions of pull requests, and Markdown documents such as the README and decision records. Use when the user asks to review, audit, or clean up the writing, the wording, or the AI slop of a repository, a branch, a commit message, or a pull request, or runs `/code-slop:review-writing`. Runs the deterministic writing rules and the candidates of the heuristic ones with `code-slop writing`, fetches the trope catalog live, judges the rest against the rules of ai-slop that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
+description: Review the prose of a repository, or of a change, against the writing rules of code-slop and the AI trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, descriptions of pull requests, Markdown documents such as the README and decision records, and instructions such as skills, `AGENTS.md`, and the rules of the catalogs. Use when the user asks to review, audit, or clean up the writing, the wording, or the AI slop of a repository, a branch, a commit message, or a pull request, or runs `/code-slop:review-writing`. Runs the deterministic writing rules and the candidates of the heuristic ones with `code-slop writing`, fetches the trope catalog live, judges the rest against the rules of ai-slop that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
 license: MIT
 metadata:
   version: "2026-11"
@@ -10,9 +10,9 @@ metadata:
 # Review of the writing of a repository
 
 This skill reviews the prose of a code repository by the kind of text: comments, messages of the program, commit
-messages, descriptions of pull requests, and Markdown documents. It reports each problem with a revision that keeps
-the content of the text, and it keeps every passage that already works. The review is read-only and writes only the
-report.
+messages, descriptions of pull requests, Markdown documents, and instructions. It reports each problem with a revision
+that keeps the content of the text, and it keeps every passage that already works. The review is read-only and writes
+only the report.
 
 ## Client and paths
 
@@ -20,7 +20,7 @@ The skill works in Claude Code, Codex, and pi. `<skill-dir>` is the directory of
 first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop vendor` wrote) and `<skill-dir>/../../`
 (the plugin) that contains `rules/writing.toml`. Resolve the files below relative to it:
 
-- `rules/writing.toml` holds the writing rules of code-slop, W1 to W47. Each rule names its kinds of text, its
+- `rules/writing.toml` holds the writing rules of code-slop, W1 to W52. Each rule names its kinds of text, its
   detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind.
 - `rules/ai-slop/ste.md` holds the rules of ai-slop for comments, messages, and commit messages, and
   `rules/ai-slop/general.md` the rules for Markdown documents and pull requests. Both are copies of ai-slop-skill at a
@@ -43,7 +43,7 @@ of `rules/writing.toml` as the guide.
   `git -c core.quotePath=false ls-files --others --exclude-standard`, and the commits of `<base>..HEAD`.
 - `--commits=<range>`: the commit messages of a revision range, such as `origin/main..HEAD`.
 - `--pr=<file>`: the description of a pull request, saved as a file, which `writing --as post <file>` checks.
-- `--kinds=<kinds>`: only these kinds of text, from `comment`, `message`, `commit`, `post`, and `doc`.
+- `--kinds=<kinds>`: only these kinds of text, from `comment`, `message`, `commit`, `post`, `doc`, and `instruction`.
 - Paths: only these files or folders.
 - `--tropes=<path>` (repeatable) replaces the download of the trope catalog with one or more files of the user. Paths
   can be absolute or relative to the working directory. Step 3 passes them to `tropes --file` in the order given, which
@@ -58,8 +58,10 @@ of `rules/writing.toml` as the guide.
    `.claude/rules/`. A repository decides its own vocabulary and its exclusions, and the review applies them.
 
 2. **Rules.** Read `rules/writing.toml`. For comments, messages, and commit messages, read `rules/ai-slop/ste.md`, and
-   for documents and pull requests, `rules/ai-slop/general.md`. Each rule of these files is a diagnostic, as
-   `G.context-first` says. Read the comment profiles of the languages in scope for the syntax of comments and messages.
+   for documents and pull requests, `rules/ai-slop/general.md`. For instructions, read both files, because an
+   instruction is a Markdown document or a rule of a catalog that follows the layer of Simplified Technical English
+   (STE). Each rule of these files is a diagnostic, as `G.context-first` says. Read the comment profiles of the
+   languages in scope for the syntax of comments and messages.
 
 3. **Load the AI trope catalog.** Run `java -jar "$JAR" tropes` and read its stdout. If `--tropes=<path>` was passed
    (one or more times), add `--file <path>` for each path, in the order given, and the command reads these files instead

@@ -55,12 +55,34 @@ class WritingExamplesTest {
             kind: String,
             text: String
         ): List<Passage> =
-            when (TextKind.of(kind)) {
-                TextKind.COMMIT -> Sources.commit("commit 1234567", text)
-                TextKind.DOC -> Sources.markdown("doc.md", text.lines())
-                TextKind.POST -> Sources.markdown("post.md", text.lines()).map { it.copy(kind = TextKind.POST) }
-                TextKind.MESSAGE -> listOf(Passage(TextKind.MESSAGE, "Main.kt", 1, text.lines()))
-                else -> listOf(Passage(TextKind.COMMENT, "Main.kt", 1, text.lines()))
+            when (val textKind = TextKind.of(kind)) {
+                TextKind.COMMIT -> {
+                    Sources.commit("commit 1234567", text)
+                }
+
+                TextKind.DOC -> {
+                    Sources.markdown("doc.md", text.lines())
+                }
+
+                TextKind.INSTRUCTION -> {
+                    Instructions.passages("SKILL.md", text)
+                }
+
+                TextKind.POST, TextKind.BRIEF -> {
+                    Sources
+                        .markdown(
+                            "$kind.md",
+                            text.lines()
+                        ).map { it.copy(kind = textKind) }
+                }
+
+                TextKind.MESSAGE -> {
+                    listOf(Passage(TextKind.MESSAGE, "Main.kt", 1, text.lines()))
+                }
+
+                else -> {
+                    listOf(Passage(TextKind.COMMENT, "Main.kt", 1, text.lines()))
+                }
             }
     }
 }

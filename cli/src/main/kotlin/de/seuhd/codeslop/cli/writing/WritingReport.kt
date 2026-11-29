@@ -3,7 +3,6 @@ package de.seuhd.codeslop.cli.writing
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
 import de.seuhd.codeslop.cli.catalog.Profile
-import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
@@ -22,7 +21,8 @@ import kotlin.io.path.readText
 
 /**
  * The findings of every writing rule in the text of a repository, for the review skills and for a measurement. The
- * text is the comments and the messages of every language, the Markdown files, and the commit messages of a range.
+ * text is the comments and the messages of every language, the Markdown files, the instructions ([Instructions]), and
+ * the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
  * It reads the files that the checks read ([WritingChecks.reads]). As in the checks, an exemption comment with the ID
  * of a rule exempts its lines of a comment or a Markdown file.
@@ -32,19 +32,13 @@ class WritingReport(
     private val config: Config,
     private val catalog: Catalog = Catalog.bundled
 ) {
-    private val table = config.table("writing")
     private val files = WritingChecks(config, root, catalog)
 
     /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
     val exclusions: List<WritingExclusion> = files.exclusions
     private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
     private val exemptionComment by lazy { ExemptionComment.from(config, catalog.rules.map { it.id }.toSet()) }
-    private val writing by lazy {
-        Writing(
-            WritingRule.of(catalog),
-            WritingContext(AvoidedWords.forRepository(config, root), WritingSettings.maxSentenceWords(table))
-        )
-    }
+    private val writing by lazy { Writing(WritingRule.of(catalog), WritingContext.of(config, root)) }
 
     /**
      * The findings in [kinds] of text, in the files of [paths] or of the whole repository, and in the commits of
@@ -76,7 +70,8 @@ class WritingReport(
                     writing.findings(scope.passages, detections, properNouns).filterNot {
                         scope.exempt(it.rule, it.line)
                     }
-                }.sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
+                }.distinct()
+                .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
         val ofCommits =
             if (range == null || TextKind.COMMIT !in kinds) {
                 emptyList()
@@ -90,8 +85,8 @@ class WritingReport(
 
     /**
      * The findings in the files of [paths], read as texts of [kind], such as the description of a pull request as a
-     * post. The report reads a file as a commit message for the kind `commit` and as Markdown for any other kind. With
-     * [candidates], the heuristic rules count too.
+     * post. The report reads a file as a commit message for the kind `commit`, as [Instructions.passages] reads it for
+     * the kind `instruction`, and as Markdown for any other kind. With [candidates], the heuristic rules count too.
      */
     fun texts(
         kind: TextKind,
@@ -102,10 +97,10 @@ class WritingReport(
         return paths.flatMap { path ->
             val text = root.resolve(path).readText()
             val passages =
-                if (kind == TextKind.COMMIT) {
-                    Sources.commit(path, text)
-                } else {
-                    Sources.markdown(path, MarkdownLines.split(text)).map { it.copy(kind = kind) }
+                when (kind) {
+                    TextKind.COMMIT -> Sources.commit(path, text)
+                    TextKind.INSTRUCTION -> Instructions.passages(path, text)
+                    else -> Sources.markdown(path, MarkdownLines.split(text)).map { it.copy(kind = kind) }
                 }
             writing.findings(passages, detections)
         }
@@ -128,15 +123,21 @@ class WritingReport(
         kinds: Set<TextKind>
     ): List<Scope> {
         val language = Languages.of(path)
+        val instructions =
+            if (TextKind.INSTRUCTION in kinds && Instructions.covers(path)) Instructions.passages(path, text) else null
         return when {
             path.lowercase().endsWith(".md") -> {
-                if (TextKind.DOC in kinds) {
-                    val lines = MarkdownLines.split(text)
-                    val exemptions = MarkdownExemptions(lines, exemptionComment)
-                    listOf(Scope(Sources.markdown(path, lines)) { rule, line -> exemptions.covers(rule, line - 1) })
-                } else {
-                    emptyList()
-                }
+                val lines = MarkdownLines.split(text)
+                val exemptions = MarkdownExemptions(lines, exemptionComment)
+                val exempt = { rule: String, line: Int -> exemptions.covers(rule, line - 1) }
+                listOfNotNull(
+                    Scope(Sources.markdown(path, lines), exempt).takeIf { TextKind.DOC in kinds },
+                    instructions?.let { Scope(it, exempt) }
+                )
+            }
+
+            instructions != null -> {
+                listOf(Scope(instructions))
             }
 
             language == null -> {

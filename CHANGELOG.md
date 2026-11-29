@@ -7,8 +7,14 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
-- The writing rules W1 to W47 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
+- The writing rules W1 to W52 of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
   of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
+- The kind `instruction` covers the skills, `AGENTS.md`, `CLAUDE.md`, the rules of `.claude/`, and the prose fields of
+  the catalogs. `check-markdown` and `catalog --check` apply its rules when `[writing] kinds` names it.
+- W3 limits the sentences of instructions and briefs to 35 words, and W24 refuses a repository, a record, or a rule as
+  the subject of a verb of a person. Both refuse a brief in the hooks.
+- The heuristic rules W48 to W52 report long sentences, light verbs, passives without an actor, sentences that announce
+  a list, and abbreviations without a definition in instructions and briefs.
 - `check-messages` checks the messages of the code, and the checks of comments, Markdown files, and commit messages
   apply the writing rules of their kind.
 - `gradle syncWritingRules` copies the selected rules of ai-slop-skill at a pinned version into `rules/ai-slop/`, and

@@ -6,11 +6,15 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.glossary.Glossary
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.util.Glob
+import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.vendor.Layout
 import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.readText
 
 /**
  * What the detectors know of the repository: the words that it and its glossary avoid, and a maximum length of a
@@ -22,8 +26,39 @@ data class WritingContext(
     /** The words that the Markdown files of the repository write with a capital in the middle of a sentence. */
     val properNouns: Set<String> = emptySet(),
     /** The kinds of text whose avoided words a check outside the writing rules fails, such as CM13 for comments. */
-    val vocabularyKinds: Set<TextKind> = emptySet()
-)
+    val vocabularyKinds: Set<TextKind> = emptySet(),
+    /** The terms and variants of the glossary of the repository, which define the abbreviations among them. */
+    val glossary: Set<String> = emptySet()
+) {
+    companion object {
+        private const val GLOSSARY = "GLOSSARY.md"
+
+        /**
+         * The context of the repository at [root] with [config]: its avoided words, the maximum of `[writing]`, and the
+         * names of the glossary of `[vocabulary] glossary`, or of `GLOSSARY.md` without that key.
+         */
+        fun of(
+            config: Config,
+            root: Path?,
+            vocabularyKinds: Set<TextKind> = emptySet()
+        ): WritingContext {
+            val path = config.string("vocabulary.glossary") ?: GLOSSARY
+            val file = root?.let { RepositoryPaths.resolve(it, path, "[vocabulary] glossary") }
+            val glossary =
+                file
+                    ?.takeIf { it.isRegularFile() }
+                    ?.let { Glossary(path, it.readText()) }
+                    ?.concepts
+                    .orEmpty()
+            return WritingContext(
+                AvoidedWords.forRepository(config, root),
+                WritingSettings.maxSentenceWords(config.table("writing")),
+                vocabularyKinds = vocabularyKinds,
+                glossary = glossary.flatMap { it.names }.toSet()
+            )
+        }
+    }
+}
 
 /** The rules of the writing catalog, applied by their detectors to the passages of one file or one commit. */
 class Writing(
@@ -126,15 +161,7 @@ class WritingChecks(
                 rules.firstOrNull { it.detector == SENTENCE_LENGTH }?.maxWords ?: Int.MAX_VALUE
             )
 
-    private val writing =
-        Writing(
-            rules.filter { it.id !in disabled },
-            WritingContext(
-                AvoidedWords.forRepository(config, root),
-                WritingSettings.maxSentenceWords(table),
-                vocabularyKinds = vocabularyKinds
-            )
-        )
+    private val writing = Writing(rules.filter { it.id !in disabled }, WritingContext.of(config, root, vocabularyKinds))
 
     /** Whether the check of [kind] applies the writing rules to the file at [path]. */
     fun applies(
