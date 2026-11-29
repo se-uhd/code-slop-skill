@@ -434,6 +434,8 @@ The profiles that exist miss these forms too:
   an example often only documents the API, as two examples of cobra do.
 - I2 misses the counts of Sinon, such as `sinon.assert.callCount`.
 - I1 counts a string in the arguments of a call inside the actual value, such as `count("a b c")`, as compared text.
+- I1 and I1b count two characters of Chinese or Japanese as one word, so a long name in these scripts, such as the
+  name of a font, counts as several words.
 
 ## Writing rules
 
