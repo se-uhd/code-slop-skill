@@ -1,4 +1,6 @@
 title = "Bats"
+markers = ['(?m)^\s*@test\s', '^#!.*\bbats\b']
+header = "#!/usr/bin/env bats"
 
 [[reference]]
 id = "bats-gotchas"

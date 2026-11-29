@@ -412,3 +412,5 @@ in the README. Every release is also a Git tag.
   field is called, instead of only `c.http.Timeout`.
 - `catalog --check` refuses in a general rule the names of the repositories of `[catalog] repositories`, and the
   rationale of T1b names no repository.
+- The profile of Bats applies to a file with `@test` or a shebang of `bats`, so a test of shunit2 no longer gets the
+  rules and the advice of Bats, such as T11 on `[ -f a ] && [ -f b ]`.

@@ -799,7 +799,7 @@ class RepositoryTest
 
 ## shell/bats: Bats
 
-The profile applies to every test file of shell.
+The profile applies to a test file that matches `(?m)^\s*@test\s`, `^#!.*\bbats\b`.
 
 In a change, A2 counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or `\b(?:assert|refute)(?:_\w+)?\b`
 and the skips that match `^[ \t]*skip\b`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.

@@ -291,10 +291,12 @@ the profile applies to the file. The exit codes are those of the checks.
 
 The scanner reads the test files of Kotlin, Go, TypeScript and JavaScript, Swift, the shell, and Python. Each test file
 gets the rules of every language, I1, I1b, and T6c, and the rules of the profiles that apply to it. Python has no
-profile yet, so its tests get only the rules of every language. These rules read the `assert` statement, the
-docstrings, and the indented blocks of Python. The scanner does not read the tests of Lua, which a language adapter
-declares with `scanned`. No profile knows busted, the test framework of Lua, so I1 cannot read its assertions, and T6c
-cannot find the `end` of a function of Lua. A scan of the tests of Lua would apply I1 to some of its assertions only.
+profile yet, so its tests get only the rules of every language. These rules read the `assert` statement, the docstrings,
+and the indented blocks of Python. The profile of Bats applies to a file with `@test` or with a shebang of `bats`, so a
+test of shunit2, such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the
+tests of Lua, which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
+I1 cannot read its assertions, and T6c cannot find the `end` of a function of Lua. A scan of the tests of Lua would
+apply I1 to some of its assertions only.
 
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
