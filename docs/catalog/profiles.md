@@ -1053,6 +1053,15 @@ Good:
 ```swift
 wait(for: [loaded], timeout: 1)
 server.stop()
+try await withThrowingTaskGroup(of: Void.self) { group in
+    group.addTask { try await server.answer() }
+    group.addTask {
+        try await Task.sleep(nanoseconds: 5_000_000_000)
+        throw TimeoutError()
+    }
+    try await group.next()
+    group.cancelAll()
+}
 ```
 
 ### T3
