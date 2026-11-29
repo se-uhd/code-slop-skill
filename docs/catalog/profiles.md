@@ -1238,6 +1238,7 @@ Good:
 
 ```typescript
 await events.once(server, 'listening')
+await Promise.race([events.once(child, 'exit'), new Promise((resolve) => setTimeout(resolve, 15000))])
 for (let tries = 0; !ready() && tries < 100; tries++) {
   await new Promise((resolve) => setTimeout(resolve, 10))
 }

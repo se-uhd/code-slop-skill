@@ -270,6 +270,7 @@ class NodeTestTrivialAssertion :
  * I5: a timer that waits, such as the `setTimeout(ms)` and `scheduler.wait(ms)` of `timers/promises` or a call of
  * `promisify(setTimeout)`. A `setTimeout(callback, ms)` counts when its callback only resolves the wait of the test,
  * such as the `resolve` of a promise or `done`. [NodeTimer] reports a timer whose callback acts on the code under test.
+ * A timer in an element of the array of `Promise.race` next to another element is a deadline of a wait for an event.
  */
 class NodeSleep : Detector {
     override val rule = "I5"
@@ -320,10 +321,27 @@ internal object Timers {
     private val PROMISIFY = setOf("util.promisify", "util.default.promisify")
     private val GLOBALS = setOf("globalThis", "global", "window")
     private const val PROMISE_TYPE_TOKENS = 8
+    private const val RACE = "Promise.race"
 
     fun of(file: SourceFile): List<Pair<Call, Boolean>> {
         val promisified = promisified(file)
-        return file.calls.mapNotNull { call -> fixed(file, call, promisified)?.let { call to it } }
+        val raced = raced(file)
+        return file.calls
+            .filter { call -> call.link.index !in raced }
+            .mapNotNull { call -> fixed(file, call, promisified)?.let { call to it } }
+    }
+
+    private fun raced(file: SourceFile): Set<Int> {
+        val tokens = file.tokens
+        return file.calls
+            .filter { it.name == RACE }
+            .mapNotNull { it.arguments.singleOrNull() }
+            .filter { tokens.isSymbol(it.first, "[") && tokens.partner(it.first) == it.last }
+            .map { tokens.arguments(it.first) }
+            .filter { it.size > 1 }
+            .flatten()
+            .flatten()
+            .toSet()
     }
 
     private fun promisified(file: SourceFile): Set<String> {

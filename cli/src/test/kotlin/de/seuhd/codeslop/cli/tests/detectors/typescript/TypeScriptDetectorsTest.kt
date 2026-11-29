@@ -263,10 +263,31 @@ class TypeScriptDetectorsTest {
             await sleep(100)
             await scheduler.wait(100)
             await sleep(0)
+            await new Promise((resolve) => clock.setTimeout(resolve, 100))
+            await new Promise((resolve) => setTimeout(() => { resolve(); done = true }, 100))
             """.trimIndent()
         val imports = "import { promisify } from \"node:util\"\nimport { scheduler } from \"node:timers/promises\"\n"
 
         assertThat(lines(NodeSleep(), imports + text).map { it - 2 }).containsExactly(1, 2, 3, 9, 10)
-        assertThat(lines(NodeTimer(), imports + text).map { it - 2 }).containsExactly(4, 5, 6, 7)
+        assertThat(lines(NodeTimer(), imports + text).map { it - 2 }).containsExactly(4, 5, 6, 7, 13)
+    }
+
+    @Test
+    fun `takes a timer next to another promise of Promise race as a deadline, and a timer alone as a wait`() {
+        val text =
+            """
+            await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 15000))])
+            await Promise.race([exited, sleep(3000).then(() => false)])
+            await Promise.race([exited, new Promise((_, reject) => setTimeout(() => reject(new Error("late")), 5000))])
+            await Promise.race([new Promise((resolve) => setTimeout(resolve, 100))])
+            await Promise.all([exited, new Promise((resolve) => setTimeout(resolve, 100))])
+            await Promise.race(timers.map(() => sleep(100)))
+            await Promise.race([exited, sleep(100)].slice(1))
+            await sleep(100)
+            """.trimIndent()
+        val imports = "import { setTimeout as sleep } from \"node:timers/promises\"\n"
+
+        assertThat(lines(NodeSleep(), imports + text).map { it - 1 }).containsExactly(4, 5, 6, 7, 8)
+        assertThat(lines(NodeTimer(), imports + text)).isEmpty()
     }
 }

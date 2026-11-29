@@ -18,7 +18,6 @@ internal object AssertedTexts {
     private val MESSAGES = setOf("as", "describedAs", "withFailMessage", "overridingErrorMessage")
     private val ABSENT =
         Regex("""^(?:not|doesNot|isNot|hasNo|Not|No|assertNot|assertFalse|XCTAssertNot|XCTAssertFalse|refute)\w*$""")
-    private val CONTAINS = setOf("strings.Contains", "strings.HasPrefix", "strings.HasSuffix", "bytes.Contains")
     private val EXPECTATIONS = setOf("andExpect", "andExpectAll")
     private val EQUALITY = setOf("slices.Equal", "reflect.DeepEqual", "cmp.Equal", "cmp.Diff", "maps.Equal")
     private val STOPS = setOf("&&", "||", "{", ";", ",", "=", ":=", "?", ":")
@@ -56,19 +55,24 @@ internal object AssertedTexts {
     }
 
     private fun literals(file: SourceFile): List<List<Pair<Span, String>>> {
-        val ranges = Ranges(if (file.language.syntax is Syntax.Shell) shell(file) else code(file))
+        val shell = file.language.syntax is Syntax.Shell
+        val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
+        val ranges = Ranges(if (shell) shell(file) else code(file, testify))
+        val absent = Ranges(AbsentTexts.of(file, testify))
         val templates = file.parts.map { it.template }.distinct()
         return file.strings
-            .filter { span -> span.start in ranges }
+            .filter { span -> span.start in ranges && span.start !in absent }
             .groupBy { span ->
                 templates.filter { span.start >= it.start && span.end <= it.end }.minByOrNull { it.start }
             }.flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
             .map { spans -> spans.map { it to Phrases.normalize(file.text.substring(it.range)) } }
     }
 
-    private fun code(file: SourceFile): List<IntRange> {
+    private fun code(
+        file: SourceFile,
+        testify: TestifyAssertions.Objects?
+    ): List<IntRange> {
         val tokens = file.tokens
-        val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
         val compared =
             tokens.indices
                 .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
@@ -113,16 +117,12 @@ internal object AssertedTexts {
         asserted: List<IntRange>?
     ): List<IntRange> {
         val name = call.name.substringAfterLast('.')
-        val root =
-            call.chain.links
-                .first()
-                .name
         return when {
-            name.startsWith("assertThat") || (call.position == 0 && name == "expect") -> {
+            AssertionSignatures.entry(call) -> {
                 chained(call)
             }
 
-            call.name in CONTAINS -> {
+            call.name in AbsentTexts.CONTAINS -> {
                 call.arguments.drop(1).take(1)
             }
 
@@ -134,8 +134,7 @@ internal object AssertedTexts {
                 emptyList()
             }
 
-            asserted != null || name.startsWith("assert") || name.startsWith("XCTAssert") ||
-                (call.position == 1 && root in setOf("assert", "require")) -> {
+            asserted != null || AssertionSignatures.assertion(call) -> {
                 function(file, call, asserted)
             }
 
@@ -181,7 +180,8 @@ internal object AssertedTexts {
     private fun check(command: ShellCommands.Command): Boolean {
         val name = command.name
         val grep = name == "grep" && "-v" !in command.arguments && command.words.firstOrNull() != "!"
-        return name in setOf("[", "[[", "test") || name.startsWith("assert") || grep
+        val test = name in setOf("[", "[[", "test") && !AbsentTexts.absent(command)
+        return test || name.startsWith("assert") || grep
     }
 }
 

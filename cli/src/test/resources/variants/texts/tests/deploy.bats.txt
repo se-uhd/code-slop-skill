@@ -5,3 +5,8 @@
   echo "Your order is on its way"
   [ "$output" = "Your order is on its way" ] # variant M7c I1
 }
+
+@test "reports no order without one" {
+  run bin/deploy.sh --empty
+  [[ $output != *"Your order is on its way"* ]]
+}

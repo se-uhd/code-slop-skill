@@ -72,14 +72,14 @@ fi
 # merge_request. or pushOption of git push, the API of GitHub or GitLab) or the verb of a post after any name, such as
 # $GH pr comment. Another tool counts where the turn switches [[hook.post-tools]] on. The command is read without
 # the quotes and backslashes of the shell and with a space for each tab and newline, so that "gh", g\h, and gh\<newline>
-# count as gh. grep reads the fields of the event in linear time, and skips the content of a file in tool_response,
-# because JSON escapes the quotes in it. LauncherTest checks the list of extensions against the language adapters, and
-# PostFormsTest the forms of the posts.
+# count as gh. The name of a shell tool matches in any case, as the CLI reads it in lowercase. grep reads the fields of
+# the event in linear time, and skips the content of a file in tool_response, because JSON escapes the quotes in it.
+# LauncherTest checks the list of extensions against the language adapters, and PostFormsTest the forms of the posts.
 extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript'
 files='(\.('"$extensions"')|code-slop\.toml)'
 command='"command" *: *"([^"\\]|\\.)*'
 if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
-    if printf '%s' "$event" | grep -E -q '"tool_name" *: *"([Bb]ash|[Pp]ower[Ss]hell)"'; then
+    if printf '%s' "$event" | grep -E -i -q '"tool_name" *: *"(bash|powershell)"'; then
         plain=$(printf '%s' "$event" | sed -E -e 's/\\[\\"]//g' -e 's/\\[nrt]/ /g' -e "s/[\$]'//g" -e "s/'//g")
         start='"command" *: *"([^"]*[^"A-Za-z0-9_.-])?'
         printf '%s' "$plain" | grep -E -q \

@@ -378,3 +378,13 @@ in the README. Every release is also a Git tag.
   jar in `cli/build/libs` cannot check a message with older rules.
 - The full runs of PIT in CI leave out the full mutation matrix, because the choice of the classes of a change needs
   only the first test that killed a mutant.
+- No Markdown file of the plugin has a code span with a space next to its backticks, which MD038 of markdownlint
+  refuses in the build of a consumer, and `ShippedMarkdownTest` fails on such a span.
+- The launcher matches the names of the shell tools in any case, without a bracket expression inside a word, which
+  codespell read as a misspelling in the copy that `vendor` writes.
+- I1 leaves out the text of a check that passes without it, such as `strings.Contains` in an `if` of Go that fails
+  the test, `assert.False` of testify, `assert.ok(!s.includes(x))`, `isFalse()`, and `[[ $output != *x* ]]` of Bats.
+- I5 takes a timer in the array of `Promise.race` next to another promise as the deadline of a wait for an event, as
+  the fix of the rule recommends, and no longer reports it.
+- Each command prints its usage on stdout and exits with 0 on `--help`, which `scan-tests` refused as an unknown
+  option, and `code-slop --help` prints the usage of all commands.

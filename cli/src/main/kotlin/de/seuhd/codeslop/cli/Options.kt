@@ -17,6 +17,12 @@ class Options(
     fun flag(name: String): Boolean = name in flags
 
     companion object {
+        /** The flag after which a command prints its usage instead of running. */
+        const val HELP = "--help"
+
+        /** Whether [args] ask for the usage with [HELP] before a `--`, whatever the command reads. */
+        fun help(args: List<String>): Boolean = HELP in args.takeWhile { it != "--" }
+
         /** Parses [args], where the options in [valued] take a value and the flags are [known], or any when empty. */
         fun parse(
             args: List<String>,

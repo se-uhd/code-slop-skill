@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.tests.detectors.common
 
+import de.seuhd.codeslop.cli.lang.Call
+
 /**
  * The parameters of an assertion before its message, as its framework documents them: each a `value` that it compares,
  * or code that it runs, a type, or another argument, such as a tolerance. [block] gives the parameters of the Kotlin
@@ -195,6 +197,23 @@ internal object AssertionSignatures {
     private val HELPER = AssertionSignature("value value", block = "value value")
 
     private const val FORMAT = "f"
+
+    /** Whether [call] starts a chain of checks, such as `assertThat(x)` or `expect(x)`. */
+    fun entry(call: Call): Boolean {
+        val name = call.name.substringAfterLast('.')
+        return name.startsWith("assertThat") || (call.position == 0 && name == "expect")
+    }
+
+    /** Whether [call] is an assertion function, such as `assertEquals`, `XCTAssertTrue`, or `assert.ok`. */
+    fun assertion(call: Call): Boolean {
+        val name = call.name.substringAfterLast('.')
+        val root =
+            call.chain.links
+                .first()
+                .name
+        return name.startsWith("assert") || name.startsWith("XCTAssert") ||
+            (call.position == 1 && root in setOf("assert", "require"))
+    }
 
     /**
      * The signature of the assertion [name] of testify, or of a framework of [language] when [testify] is false. A name
