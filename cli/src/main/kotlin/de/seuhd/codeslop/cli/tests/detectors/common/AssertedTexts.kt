@@ -130,7 +130,7 @@ internal object AssertedTexts {
         reserved: Set<String>
     ): Boolean =
         token.text in STOPS || (token.kind == Token.Kind.SYMBOL && token.text in brackets) ||
-            token.isWord("if", "return", "case", "else") || (token.kind == Token.Kind.WORD && token.text in reserved)
+            token.isWord("if", "return", "case", "else") || token.isWord(*reserved.toTypedArray())
 
     private fun values(
         file: SourceFile,

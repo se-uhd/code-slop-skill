@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.neverNull
 import de.seuhd.codeslop.cli.tests.CallDetector
@@ -134,21 +135,13 @@ internal object Delays {
         call: Call
     ): Boolean {
         val tokens = file.tokens
-        val start = call.chain.start
-        val child = file.calls.firstOrNull { it.simpleName in CHILDREN && start in lambda(tokens, it) }
-        val group =
-            child?.let { found ->
-                file.calls.firstOrNull { it.simpleName in GROUPS && found.chain.start in lambda(tokens, it) }
-            }
-        val body = group?.let { lambda(tokens, it) } ?: IntRange.EMPTY
-        val calls = file.calls.filter { it.chain.start in body }.map { it.simpleName }
+        val lambdas = file.calls.filter { it.link.lambda != null }.associateBy { it.link.lambda }
+        val around = { start: Int -> tokens.enclosings(start).mapNotNull { lambdas[it] } }
+        val child = around(call.chain.start).firstOrNull { it.simpleName in CHILDREN }
+        val group = child?.let { found -> around(found.chain.start).firstOrNull { it.simpleName in GROUPS } }
+        val calls = file.calls.filter { group != null && group in around(it.chain.start) }.map { it.simpleName }
         return calls.count { it in CHILDREN } > 1 && "next" in calls && "cancelAll" in calls
     }
-
-    private fun lambda(
-        tokens: Tokens,
-        call: Call
-    ): IntRange = call.link.lambda?.let { tokens.inside(it) } ?: IntRange.EMPTY
 
     /** The body of the block of `asyncAfter(deadline:)` or `asyncAfter(wallDeadline:)` of a queue, or null. */
     fun block(

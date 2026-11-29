@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.tests.detectors.common
 
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.lang.forward
+import de.seuhd.codeslop.cli.lang.enclosing
 import de.seuhd.codeslop.cli.lang.statementEnd
 
 internal object AssertStatements {
@@ -13,12 +13,13 @@ internal object AssertStatements {
      */
     fun conditions(file: SourceFile): List<IntRange> {
         val tokens = file.tokens
-        if (KEYWORD !in file.language.reserved) return emptyList()
+        val statements = KEYWORD in file.language.reserved
         return tokens.indices
-            .filter { tokens.isWord(it, KEYWORD) && it < tokens.size - 1 }
+            .filter { statements && tokens.isWord(it, KEYWORD) }
             .map { keyword ->
                 val end = tokens.statementEnd(keyword)
-                val comma = tokens.forward(keyword + 1).takeWhile { it <= end }.firstOrNull { tokens.isSymbol(it, ",") }
+                val outer = tokens.enclosing(keyword)
+                val comma = (keyword..end).firstOrNull { tokens.isSymbol(it, ",") && tokens.enclosing(it) == outer }
                 (keyword + 1) until (comma ?: (end + 1))
             }.filter { !it.isEmpty() }
     }
