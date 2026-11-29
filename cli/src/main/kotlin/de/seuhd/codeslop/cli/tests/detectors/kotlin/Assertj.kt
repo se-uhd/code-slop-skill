@@ -293,7 +293,7 @@ class AssertjWeakAssertion :
     PatternDetector(
         "N11",
         PROFILE,
-        """\.(?:isNotNull|isNotEmpty|is[2345]xx\w*)\(\s*\)""",
+        """\.(?:isNotNull|isNotEmpty)\(\s*\)""",
         "A weak assertion. Assert the exact value if it is known.",
         Severity.CANDIDATE
     )

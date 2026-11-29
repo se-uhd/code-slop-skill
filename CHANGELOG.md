@@ -414,3 +414,5 @@ in the README. Every release is also a Git tag.
   rationale of T1b names no repository.
 - The profile of Bats applies to a file with `@test` or a shebang of `bats`, so a test of shunit2 no longer gets the
   rules and the advice of Bats, such as T11 on `[ -f a ] && [ -f b ]`.
+- N11 finds the status matchers of Spring, such as `is2xxSuccessful()`, in the profile of Spring with the new
+  detector `SpringWeakStatus`, also in a test without AssertJ, and the profile of AssertJ no longer knows them.

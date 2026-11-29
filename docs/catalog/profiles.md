@@ -775,6 +775,22 @@ client.get().uri("/orders/7").exchange().expectStatus().isOk()
 client.get().uri("/orders/7").exchange().expectBody().jsonPath("$.total").isEqualTo(300)
 ```
 
+### N11
+
+Bad:
+
+```kotlin
+mockMvc.perform(get("/orders/7")).andExpect(status().is2xxSuccessful())
+client.get().uri("/orders/7").exchange().expectStatus().is2xxSuccessful()
+```
+
+Good:
+
+```kotlin
+mockMvc.perform(get("/orders/7")).andExpect(status().isOk())
+client.get().uri("/orders/7").exchange().expectStatus().isCreated()
+```
+
 ## kotlin/testcontainers: Testcontainers
 
 The profile applies to a test file that matches `org\.testcontainers\.`.

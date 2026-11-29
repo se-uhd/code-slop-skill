@@ -38,6 +38,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoVerifyWithoutCall
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockkInteractions
 de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringAssertionWithoutCheck
 de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringOutputCapture
+de.seuhd.codeslop.cli.tests.detectors.kotlin.SpringWeakStatus
 de.seuhd.codeslop.cli.tests.detectors.kotlin.TestcontainersDisabledWithoutDocker
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsCheckBeforeAnd
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsClock

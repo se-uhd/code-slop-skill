@@ -52,7 +52,7 @@ files instead.
 | N8 | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm |
 | N9 | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | N10 | An expected failure around several statements | judgment |  |
-| N11 | A weak assertion where the exact value is known | heuristic | kotlin/assertj, typescript/jest, typescript/vitest |
+| N11 | A weak assertion where the exact value is known | heuristic | kotlin/assertj, kotlin/spring-boot-test, typescript/jest, typescript/vitest |
 | F1 | A fixed wait | judgment |  |
 | F2 | The wall clock, the time zone, or the locale without control | heuristic | go/testing, kotlin/jvm, shell/bats, typescript/node |
 | F3 | Randomness without a seed | judgment |  |
