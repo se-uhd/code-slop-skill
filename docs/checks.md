@@ -161,9 +161,12 @@ as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of 
 comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
 their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
-quotation in straight double quotes are no prose of the writer, also when they span lines of a paragraph. A GitHub alert
-such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption
-comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
+quotation in straight, single, or typographic quotes are no prose of the writer, also when they span lines of a
+paragraph, but W1 still finds the typographic quotes. An apostrophe, as in `it's`, opens no quotation. The rules read
+only English: A passage is in another language when most of its letters are of another script than Latin, or when it
+holds two or more function words of German, French, Spanish, Italian, Portuguese, or Dutch and more of them than of
+English. A GitHub alert such as `> [!NOTE]` and the text of an HTML line are prose of the writer. In a comment or a
+Markdown file, an exemption comment with the ID of a writing rule exempts the lines that `[exemptions]` describes.
 
 The catalog also names the texts of a session, `post`, `brief`, `report`, and `reply`, which the hooks of the texts
 check outside the files of a repository. A rule gives only candidates in the kinds of its `candidate-kinds`, and a

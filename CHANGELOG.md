@@ -385,3 +385,7 @@ in the README. Every release is also a Git tag.
 - W12 fails on `actually lives`, the form of the trope, and gives a candidate for `lives in`.
 - W18 leaves out the noun `utilization`, and W22 leaves out `escape hatch`, which this repository keeps in its
   `[vocabulary.avoid]`.
+- A quotation in single or typographic quotes keeps its words in the writing rules, and W1 still finds the
+  typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no quotation.
+- The writing rules leave out a passage in another language than English, and W1 finds the German quotes and the
+  guillemets as well. The rationale of W1 names the typed characters as the convention of plain text.

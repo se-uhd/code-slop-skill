@@ -53,19 +53,20 @@ files instead.
 
 Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would go,
 `->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow character, no
-curly quote, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and return keys, is no
-arrow of prose.
+typographic quote or guillemet, and no ellipsis character. A symbol of a key, such as the arrows of the shift, tab, and
+return keys, is no arrow of prose.
 
-Why: Editors do not turn a typed hyphen into an em dash or a typed quote into a curly one, so these characters in source
-code, a commit message, or a Markdown file come from a generator. A check finds every one, and a reader who sees them
-stops trusting the text.
+Why: The typed characters are the convention of plain text in a repository. A search, a diff, and a terminal show them
+the same everywhere, and a reader can type them to find the text. An editor of source code does not turn a typed hyphen
+into an em dash, but a generator writes such characters, and text that a person pastes from a word processor brings them
+as well. A check finds every one.
 
 Fix: Replace the character with its typed form. For a dash, restructure the sentence, or use a period, a comma, or a
 colon where it fits.
 
-Exemption: A code span, a code block, a quoted passage of a Markdown file, and a quotation in straight double quotes
-keep their characters. A file whose text keeps its typography, such as a copy of a third-party text, goes into
-`[writing] exclude`.
+Exemption: A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their
+characters, but the typographic quotes of a quotation count. A passage in another language than English keeps its
+typography. A file whose text keeps its typography, such as a copy of a third-party text, goes into `[writing] exclude`.
 
 References:
 

@@ -32,12 +32,11 @@ class Writing(
     private val detectors: List<WritingDetector> = WritingDetectors.all
 ) {
     /**
-     * The findings in [passages] of the rules of a class of [detections] whose kinds include a passage. A finding in a
-     * candidate kind of its rule counts only with [Detection.HEURISTIC]. A rule of words leaves a word that the
-     * repository avoids to the check of the avoided words only in a kind where that check fails, as W4 does in commits.
+     * The findings in the English passages of [all] of the rules of [detections] for their kinds. A candidate counts
+     * only with [Detection.HEURISTIC], and a word that the repository avoids gives way where its own check fails.
      */
     fun findings(
-        passages: List<Passage>,
+        all: List<Passage>,
         detections: Set<Detection> = setOf(Detection.DETERMINISTIC),
         properNouns: Set<String> = emptySet()
     ): List<WritingFinding> {
@@ -48,6 +47,7 @@ class Writing(
                     .flatMap { it.kinds - it.candidateKinds }
         val context =
             context.copy(properNouns = properNouns.ifEmpty { context.properNouns }, vocabularyKinds = vocabularyKinds)
+        val passages = all.filter { it.english }
         val kinds = passages.map { it.kind }.toSet()
         return rules
             .filter { it.detection in detections && it.kinds.any(kinds::contains) }

@@ -41,8 +41,8 @@ class CommentCodeTest {
         assertThat(Prose.clean(listOf("\"a b", "c\" d"), values = false)).containsExactly("X", " d")
         assertThat(Quotations.unclosed("a \"b")).isEqualTo(2)
         assertThat(Quotations.unclosed("a \"b\" c")).isEqualTo(-1)
-        assertThat(Quotations.close("b.\" Then")).isEqualTo(2)
-        assertThat(Quotations.close("no quote")).isEqualTo(-1)
+        assertThat(Quotations.close("b.\" Then", '"')).isEqualTo(2)
+        assertThat(Quotations.close("no quote", '"')).isEqualTo(-1)
         assertThat(Quotations.end("b.\"", 2)).isEqualTo(".")
         assertThat(Quotations.end("b\"", 1)).isEmpty()
     }
