@@ -65,13 +65,13 @@ References:
 
 ### CM3: A doc comment is short
 
-A doc comment states the contract of a declaration in a few lines: at most six lines of description on a type and three
-on a member in the default limits, and one line for each tag. A repository sets its own limits from the distribution of
-its doc comments.
+A doc comment states the contract of a declaration in a few lines, within the limits that a repository sets from the
+distribution of its doc comments, and in one line for each tag. Without these limits, the rule checks no length.
 
 Why: A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that
-belongs in a decision record. The limits of the consumer repositories came from the median and the 90th percentile of
-their doc comments.
+belongs in a decision record. Two consumer repositories took their limits of 4 and 5 lines from the 90th percentile of
+their doc comments. In third-party repositories, that percentile is between 3 and 10 lines, and the longer doc comments
+mostly hold examples, lists, or notes of the contract, so each repository measures its own limits.
 
 Fix: Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that
 wraps, or shorten its text.

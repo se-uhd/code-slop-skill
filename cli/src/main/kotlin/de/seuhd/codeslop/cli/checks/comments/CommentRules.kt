@@ -42,7 +42,7 @@ class CommentRules(
     ): String? {
         val count = if (policy.countBlankDocLines) lines.size else lines.count { it.isNotBlank() }
         val max = if (group.kind == CommentGroup.Kind.PACKAGE_DOC) policy.maxPackageLines else policy.maxDocLines
-        return if (count > max) {
+        return if (max != null && count > max) {
             "the doc comment has $count lines, more than $max. Delete what the code or the name already says, and " +
                 "move a decision into a decision record (CM3)."
         } else {

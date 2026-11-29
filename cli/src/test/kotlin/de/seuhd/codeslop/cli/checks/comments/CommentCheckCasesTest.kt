@@ -247,8 +247,8 @@ class CommentCheckCasesTest {
             /**/
             """.trimIndent()
 
-        val skipped = check(mapOf("src/f.ts" to code), TYPESCRIPT)
-        val counted = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}count-blank-doc-lines = true\n")
+        val skipped = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}max-doc-lines = 5\n")
+        val counted = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}max-doc-lines = 5\ncount-blank-doc-lines = true\n")
 
         assertThat(skipped).isEmpty()
         assertThat(counted).containsExactly("src/f.ts:1 CM3")
@@ -290,7 +290,8 @@ class CommentCheckCasesTest {
         const val TYPESCRIPT = "[comments]\nlanguages = [\"typescript\"]\n"
         const val PI_MAIL =
             "[comments]\nlanguages = [\"typescript\"]\nadr-directory = \"docs/adr\"\n" +
-                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\ndirective-exempts-group = true\n"
+                "pointers = [\"adr\", \"doc\", \"external\"]\npointer-lines = \"one\"\n" +
+                "directive-exempts-group = true\nmax-doc-lines = 5\n"
         const val MATTERMOST =
             "[comments]\nlanguages = [\"go\"]\nmax-doc-lines = 4\nmax-package-lines = 17\n" +
                 "count-blank-doc-lines = true\n"

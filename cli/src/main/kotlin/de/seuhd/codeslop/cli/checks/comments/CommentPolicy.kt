@@ -13,6 +13,8 @@ import java.util.regex.PatternSyntaxException
  * @property pointers the kinds of pointer that CM1 accepts: `adr`, `adr-draft`, `doc`, and `external`
  * @property externalPrefix the text that opens the pointer to an external constraint, before its link
  * @property onePointerLine whether a pointer other than an external one has one line instead of up to [maxPointerLines]
+ * @property maxDocLines the lines of a doc comment, or null for no limit, as CM3 has no default
+ * @property maxPackageLines the lines of a package comment, [maxDocLines] unless the table sets them
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
@@ -25,8 +27,8 @@ data class CommentPolicy(
     val pointers: Set<String>,
     val onePointerLine: Boolean,
     val maxPointerLines: Int,
-    val maxDocLines: Int,
-    val maxPackageLines: Int,
+    val maxDocLines: Int?,
+    val maxPackageLines: Int?,
     val directiveExemptsGroup: Boolean,
     val countBlankDocLines: Boolean,
     val draftFlag: Boolean = false,
@@ -38,10 +40,16 @@ data class CommentPolicy(
     fun withDrafts(drafts: Boolean): CommentPolicy =
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
 
-    /** The problems of the table: a rule that `check-comments` does not know, or a directive that is no pattern. */
-    fun problems(): List<String> =
+    /**
+     * The problems of the table: a rule that `check-comments` does not know, CM3 in [rules] without a limit, or a
+     * directive that is no pattern. [named] tells whether the table names its rules.
+     */
+    fun problems(named: Boolean = false): List<String> =
         listOfNotNull(
-            "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() }
+            "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() },
+            "[comments] rules names CM3, which needs max-doc-lines or max-package-lines.".takeIf {
+                named && "CM3" in rules && maxDocLines == null && maxPackageLines == null
+            }
         ) + directives.mapNotNull(::invalid)
 
     /** The patterns of [directives]. Throws [ConfigException] for a pattern that is no regular expression. */
@@ -58,7 +66,7 @@ data class CommentPolicy(
 
     companion object {
         fun from(config: Config): CommentPolicy {
-            val maxDocLines = config.int("max-doc-lines") ?: DEFAULT_DOC_LINES
+            val maxDocLines = config.int("max-doc-lines")
             return CommentPolicy(
                 languages = config.strings("languages"),
                 exclude = config.strings("exclude").orEmpty(),
@@ -85,7 +93,6 @@ data class CommentPolicy(
 
         private const val EXTERNAL_PREFIX = "External: "
 
-        private const val DEFAULT_DOC_LINES = 5
         private const val DEFAULT_POINTER_LINES = 3
     }
 }

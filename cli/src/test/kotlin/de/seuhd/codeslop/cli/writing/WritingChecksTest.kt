@@ -183,7 +183,7 @@ class WritingChecksTest {
             }
         }
 
-        assertThat(check("CM3")).contains("src/Q.kt:1 W7").doesNotContain("CM13")
+        assertThat(check("CM2")).contains("src/Q.kt:1 W7").doesNotContain("CM13")
         assertThat(check("CM13")).containsExactly("CM13")
     }
 

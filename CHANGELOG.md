@@ -388,3 +388,5 @@ in the README. Every release is also a Git tag.
 - A pointer of CM1 names a record as `ADR-1`, `ADR 1`, or `ADR-0001` and a document as any Markdown file of the
   repository, and `check-comments` finds the folder of the records among `docs/adr`, `doc/adr`, and `docs/decisions`.
 - `[comments] external-prefix` sets the text before the link of a pointer to an external constraint.
+- CM3 applies only with `[comments] max-doc-lines` or `max-package-lines`, because no default limit fits the doc
+  comments of third-party code, and `rules` with CM3 and without a limit is a failure.

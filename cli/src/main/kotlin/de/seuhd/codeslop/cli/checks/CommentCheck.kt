@@ -40,11 +40,13 @@ class CommentCheck : Check {
     override val name = "check-comments"
 
     override fun check(request: CheckRequest): CheckResult {
-        val policy = CommentPolicy.from(request.config.table("comments")).withDrafts(request.drafts)
+        val table = request.config.table("comments")
+        val policy = CommentPolicy.from(table).withDrafts(request.drafts)
+        val problems = policy.problems(named = table.strings("rules") != null)
         val writing = WritingChecks(request.config, request.root)
         return when {
             writing.problems.isNotEmpty() -> CheckResult(failures = writing.problems)
-            policy.problems().isNotEmpty() -> CheckResult(failures = policy.problems())
+            problems.isNotEmpty() -> CheckResult(failures = problems)
             policy.languages == null && TextKind.COMMENT !in writing.kinds -> CheckResult(notes = listOf(NOTHING))
             else -> check(request, policy)
         }

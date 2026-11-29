@@ -95,7 +95,8 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `external-prefix` | `External: ` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
 | `max-pointer-lines` | 3 | the lines of a pointer (CM2) |
-| `max-doc-lines`, `max-package-lines` | 5, and the value of `max-doc-lines` | the lines of a doc comment and of a package comment (CM3) |
+| `max-doc-lines` | none | the lines of a doc comment (CM3), which applies only with this key or the next one |
+| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (CM3) |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
@@ -107,6 +108,10 @@ number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Withou
 first of the folders in the table that exists. A pointer of the form `doc` names a Markdown file of the repository,
 with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#cache`. A pointer of the form
 `external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `External: `.
+
+CM3 has no default limit, because the doc comments of other repositories differ too much
+([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository sets the limits from the
+distribution of its own doc comments, and a table that names CM3 in `rules` without a limit is a failure of the check.
 
 The table turns on the comment rules CM1, CM2, CM3, and CM13, and `[writing] kinds` turns on the writing rules of
 comments. Each table turns on only its own rules. CM1 to CM3 require that a comment outside a doc comment points to a
