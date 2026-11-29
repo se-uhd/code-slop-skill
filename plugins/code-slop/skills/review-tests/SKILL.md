@@ -71,8 +71,9 @@ apply the deterministic rules by reading the code, with the examples of the prof
    judgment.
 
 7. **Report.** Write `build/code-slop/review-tests.md` below the root of the repository with the template of
-   `references/report-template.md`. Git and the Markdown checks of a build ignore `build/`, so the report stays out of
-   both. Do not commit the report.
+   `references/report-template.md`. Before you write, run `git check-ignore -q` on the path. If Git does not ignore it,
+   as in a repository that tracks a folder `build/`, tell the user that the report is an untracked file, or write it to
+   a path that the user names. Do not commit the report.
 
 8. **Stop.** Do not fix the tests. Give the user the path of the report, the counts per category, the five most
    important findings, and the two most promising checks.

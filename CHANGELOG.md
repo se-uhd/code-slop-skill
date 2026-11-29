@@ -171,6 +171,12 @@ in the README. Every release is also a Git tag.
   examples of no one repository.
 - A full scan that finds no test file says so and names the languages that the scanner reads, so a repository with
   tests in another language, such as Java, no longer passes without a word.
+- The skills `statechart` and `domain-model` run the commands of the repository in any JVM build, with `java -cp` and
+  `TLA2TOOLS` as well as Gradle, run TLC or the Alloy Analyzer by hand without the library, and use general examples.
+- The review skills check with `git check-ignore` that Git ignores the path of the report, and tell the user when not.
+- The adversarial review finds the manifest of `[vendor] manifest`, and starts subagents in pi with pi-subagents.
+- RS6 accepts a lock file with hashes, and exempts the version range of a library that the builds of its users
+  resolve.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table

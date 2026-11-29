@@ -106,8 +106,9 @@ of `rules/writing.toml` as the guide.
    itself. A finding on a message changes what the program prints, so its reason names the tests and documents that
    quote the message. A rename of an identifier is a refactoring, which goes under author judgment.
 
-6. **Report.** Write `build/code-slop/review-writing.md` below the root. Git and the Markdown checks of a build ignore
-   `build/`, so the report stays out of both. Do not commit it. The report has these sections:
+6. **Report.** Write `build/code-slop/review-writing.md` below the root. Before you write, run `git check-ignore -q` on
+   the path. If Git does not ignore it, as in a repository that tracks a folder `build/`, tell the user that the report
+   is an untracked file, or write it to a path that the user names. Do not commit it. The report has these sections:
    - Scope: the repository, the commit, the kinds of text, the policy of the repository, the version of code-slop, the
      line that describes the catalog with its hash, and the files of `--tropes`.
    - Findings, grouped by kind of text and then by file, each with the fields of step 5.

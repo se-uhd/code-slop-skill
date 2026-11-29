@@ -105,11 +105,13 @@ files of the repository.
    When a word shows up in the avoided sense in more than about 20 places, report a few as findings and put the count
    and the files under author judgment.
 
-6. **Report.** Write `build/code-slop/glossary-report.md` below the root, which Git and the Markdown checks of a build
-   ignore. It has the scope (the repository, the commit, the glossary, the excluded records and data, and the version
-   of code-slop), the findings grouped by file with the rule ID, the location, a verbatim quote, the suggested
-   revision, and the reason, the defects of the glossary, and the items requiring author judgment, with each proposed
-   definition written in full. State when no confirmed issue was found.
+6. **Report.** Write `build/code-slop/glossary-report.md` below the root. Before you write, run `git check-ignore -q` on
+   the path. If Git does not ignore it, as in a repository that tracks a folder `build/`, tell the user that the report
+   is an untracked file, or write it to a path that the user names. The report has the scope (the repository, the
+   commit, the glossary, the excluded records and data, and the version of code-slop), the findings grouped by file with
+   the rule ID, the location, a verbatim quote, the suggested revision, and the reason, the defects of the glossary, and
+   the items requiring author judgment, with each proposed definition written in full. State when no confirmed issue was
+   found.
 
 7. **Answer.** Tell the user the paths of the glossary and the report, the main decisions on terms, and the open
    questions. Stop without committing or changing other files.

@@ -94,8 +94,9 @@ catalog, whose files step 2 checks by reading them.
    Apply each rule as a diagnostic, not as a word match. Keep a comment that states what the code cannot, and say so
    under accepted cases.
 
-5. **Report.** Write `build/code-slop/review-comments.md` below the root. Git and the Markdown checks of a build ignore
-   `build/`, so the report stays out of both. Do not commit it. The report has these sections:
+5. **Report.** Write `build/code-slop/review-comments.md` below the root. Before you write, run `git check-ignore -q` on
+   the path. If Git does not ignore it, as in a repository that tracks a folder `build/`, tell the user that the report
+   is an untracked file, or write it to a path that the user names. Do not commit it. The report has these sections:
    - Scope: the repository, the commit, the languages, the policy of the repository, the version of code-slop, the line
      that describes the trope catalog with its hash, and the files of `--tropes`.
    - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A

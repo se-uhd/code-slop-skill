@@ -111,7 +111,8 @@ A subagent knows only its brief, so every brief repeats these rules.
    checks print nothing when the configuration of the repository does not switch them on, so record from the
    configuration which checks it switches on.
    - `scan-tests --candidates`, `check-markdown` (never with `--fix`), `check-comments`, and `check-messages`;
-   - `vendor --check` when `.claude/code-slop/vendor.tsv` exists, and `catalog --check` in a checkout of code-slop.
+   - `vendor --check` when the manifest of `code-slop vendor` exists, which is `.claude/code-slop/vendor.tsv` or the
+     path of `[vendor] manifest` in `code-slop.toml`, and `catalog --check` in a checkout of code-slop.
 
    The report lists these results, so no reviewer reports them again. Exit code 1 means that a check could not run.
 
@@ -120,8 +121,9 @@ A subagent knows only its brief, so every brief repeats these rules.
    a reviewer ends. In Claude Code, start each with the Agent tool, and in Codex with spawn_agent. Give a reviewer its
    brief and the examples and nothing else, and never the findings of another reviewer, which would steer its search
    to the same places. Each one returns its findings as its final message, because Claude Code does not let a
-   subagent write a file of findings, and the session saves them as `<scratch>/findings-<area>.txt`. In pi, follow
-   "Without subagents" below.
+   subagent write a file of findings, and the session saves them as `<scratch>/findings-<area>.txt`. In pi with the
+   extension pi-subagents, start each with its tool `Agent`. In pi without subagent tools, follow "Without subagents"
+   below.
 
 5. **Merge.** Merge the findings as the reviewers return them. Findings with the same cause at the same place become
    one, with the rule of the first area and the names of the others. A cause with effects at different places gives
@@ -146,7 +148,8 @@ A subagent knows only its brief, so every brief repeats these rules.
 
 ## Without subagents
 
-pi has no subagents, so the session takes the role of each reviewer in turn, and these steps keep the areas apart:
+Without a tool that starts a subagent, as in pi without the extension pi-subagents, the session takes the role of each
+reviewer in turn, and these steps keep the areas apart:
 
 - Review the areas one after another, in the order of `rules/review.toml`. Before each area, read its brief as your
   only instructions, and start again from the code, not from the notes of an earlier area.
