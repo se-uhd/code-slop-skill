@@ -288,9 +288,10 @@ of its text, and skips the lines that an exemption comment covers.
 error as `path:line: [ID] message`. A detector runs on a test file when the file has the language of its profile and
 the profile applies to the file. The exit codes are those of the checks.
 
-The scanner skips the files that Git ignores and the generated files that a language adapter declares as globs
-relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**` for Swift, and
-`node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript. A directory named `build` or `vendor` deeper in the
+The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
+adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
+for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages
+of Python, such as `_vendor`, `site-packages`, `.venv`, and `.tox`. A directory named `build` or `vendor` deeper in the
 tree, such as a Go package, holds sources and is scanned. It also skips a test file that marks itself as generated, with
 the comment `Code generated ... DO NOT EDIT.` of Go before its code or with `@generated` in a comment of its first ten
 lines, since nobody can fix a finding there. Outside a Git working tree, or without Git, the scanner walks the files on

@@ -29,8 +29,9 @@ interface LanguageAdapter {
     val interpreters: List<String> get() = emptyList()
 
     /**
-     * The globs of the generated files relative to the root of a repository, such as the files under `build` in the
-     * root, which the scanner skips. A directory of the same name deeper in the tree holds sources, such as a package.
+     * The globs of the generated files and of the code of other projects relative to the root of a repository. The
+     * scanner skips them, such as the files under `build` in the root or a vendored package. A directory of the same
+     * name deeper in the tree holds sources, such as a package.
      */
     val generated: List<String> get() = emptyList()
 

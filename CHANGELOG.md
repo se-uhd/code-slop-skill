@@ -400,3 +400,5 @@ in the README. Every release is also a Git tag.
   languages, so the message of a helper such as `assert_eq` gives no finding. bats-assert compares every argument.
 - I1 leaves the docstrings of Python out of the texts of the production code, as it leaves out the comments of the
   other languages. A language adapter declares them with `docstrings`.
+- The scanner skips the packages of Python that a project vendors or installs, such as `_vendor`, `site-packages`,
+  `.venv`, and `.tox`, so a full scan no longer fails on the tests of a vendored package.

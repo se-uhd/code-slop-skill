@@ -6,7 +6,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Python: `#` comments, triple-quoted strings, and tests in `test_*.py` or `*_test.py` files. The replacement fields
- * of an f-string or a t-string are code, and a string literal that is a statement of its own is a docstring.
+ * of an f-string or a t-string are code, and a string literal that is a statement of its own is a docstring. The
+ * scanner skips the packages that a project vendors or installs, such as `_vendor` and `site-packages`.
  */
 class PythonLanguage : LanguageAdapter {
     override val id = "python"
@@ -15,6 +16,16 @@ class PythonLanguage : LanguageAdapter {
     override val interpreters = listOf("python")
     override val testPatterns = listOf(Regex("(^|/)test_[^/]*\\.py$"), Regex("_test\\.py$"))
     override val exampleTestPath = "test_example.py"
+    override val generated =
+        listOf(
+            "**/_vendor/**",
+            "**/site-packages/**",
+            "**/.venv/**",
+            "venv/**",
+            ".tox/**",
+            ".nox/**",
+            "__pypackages__/**"
+        )
     override val reserved =
         setOf(
             "and",
