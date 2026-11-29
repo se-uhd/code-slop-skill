@@ -53,6 +53,24 @@ class SourceFile(
             }
         }
 
+    /**
+     * The last line of the block that [head] opens by its indentation, as in Python: the lines after [last], the last
+     * line of the head, that are indented deeper than [head]. A blank line or a line of a comment does not end it.
+     */
+    fun indentedEnd(
+        head: Int,
+        last: Int
+    ): Int {
+        val indent = indentation(codeLines[head - 1])
+        return (last + 1..codeLines.size)
+            .asSequence()
+            .filter { codeLines[it - 1].isNotBlank() }
+            .takeWhile { indentation(codeLines[it - 1]) > indent }
+            .lastOrNull() ?: last
+    }
+
+    private fun indentation(line: String): Int = line.takeWhile { it == ' ' || it == '\t' }.length
+
     /** The line of [offset], counted from 1. */
     fun lineOf(offset: Int): Int {
         val index = lineStarts.binarySearch(offset)

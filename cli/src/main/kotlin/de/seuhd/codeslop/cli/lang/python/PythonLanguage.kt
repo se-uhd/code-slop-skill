@@ -6,8 +6,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Python: `#` comments, triple-quoted strings, and tests in `test_*.py` or `*_test.py` files. The replacement fields
- * of an f-string or a t-string are code, and a string literal that is a statement of its own is a docstring. The
- * scanner skips the packages that a project vendors or installs, such as `_vendor` and `site-packages`.
+ * of an f-string or a t-string are code, a string literal that is a statement of its own is a docstring, and a block
+ * is indented. The scanner skips the packages that a project vendors or installs, such as `_vendor`.
  */
 class PythonLanguage : LanguageAdapter {
     override val id = "python"
@@ -52,7 +52,8 @@ class PythonLanguage : LanguageAdapter {
             blockComment = null,
             nestedBlockComments = false,
             strings = QUOTES.flatMap { forms(it) },
-            docstrings = true
+            docstrings = true,
+            indentedBlocks = true
         )
 
     private fun forms(quote: String): List<StringForm> {

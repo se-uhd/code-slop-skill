@@ -402,3 +402,5 @@ in the README. Every release is also a Git tag.
   other languages. A language adapter declares them with `docstrings`.
 - The scanner skips the packages of Python that a project vendors or installs, such as `_vendor`, `site-packages`,
   `.venv`, and `.tox`, so a full scan no longer fails on the tests of a vendored package.
+- An exemption comment covers the whole statement after it, such as an `if` of Go whose condition starts with a call
+  and goes on over several lines, and in Python the indented block of a statement that ends with `:`.

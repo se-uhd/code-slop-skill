@@ -311,9 +311,12 @@ longer has. A test file that the scan cannot read, such as one over 2 MB, is a f
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
 - A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next statement
-  and the block that the statement opens. The statement ends at the bracket that pairs with its first bracket, or at its
-  own line. Above a class or a `describe` block, the comment covers only the head, since the tests inside need
-  exemptions of their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
+  with the blocks that the statement opens, such as an `if` with its whole condition, its block, and an `else` after its
+  closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break outside brackets that no
+  operator continues, such as `||` at the end of the line. A `;` in the head of an `if`, `for`, `switch`, or `select` of
+  Go belongs to the head. In Python, a statement that ends with `:` also covers the lines that are indented deeper.
+  Above a class or a `describe` block, the comment covers only the head, since the tests inside need exemptions of
+  their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
   and an unknown ID and an exemption of a rule that the scan checks in the file but that covers no finding are errors of
   their own (`ALLOW`). `check-comments` keeps the exemption of a class for its body. The exemption comment starts the
   text of its comment line, or follows a pattern of `[exemptions] after`, such as `ADR-NNN `, in a repository with

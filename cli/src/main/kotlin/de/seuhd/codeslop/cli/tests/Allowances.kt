@@ -2,15 +2,19 @@ package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Syntax
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.continues
+import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.word
 
 /**
- * The exemptions of a test file, as [ExemptionComment] parses them for every check. A comment `code-slop: allow
- * <ID>[,<ID>...] <reason>` covers its own line, or the next statement and the block that the statement opens, and
- * `code-slop: allow-file <ID> <reason>` covers the file. A statement ends at the bracket that pairs with its first
- * bracket. Without [classBodies], a comment above a class or a `describe` block covers only its head.
+ * The exemptions of a test file, as [ExemptionComment] parses them. A comment `code-slop: allow <ID> <reason>` covers
+ * its own line, or the next statement with its blocks, and `code-slop: allow-file <ID> <reason>` covers the file. A
+ * statement ends at `;`, at a bracket without a partner, or at a line break that no operator continues. A `;` in the
+ * head of an `if` of Go belongs to it, and a statement that ends with `:` in Python covers its indented block.
+ * Without [classBodies], a comment above a class or a `describe` block covers only its head.
  */
 class Allowances(
     private val file: SourceFile,
@@ -81,31 +85,26 @@ class Allowances(
         val tokens = file.tokens
         val first = tokens.indexAt(file.startOf(next))
         if (first >= tokens.size || tokens.line(first) != next) return next
-        val head = !classBodies && head(tokens, first)
-        val open =
-            (first until tokens.size)
-                .takeWhile { tokens.line(it) == next }
-                .firstOrNull { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in OPENING }
-        val close = open?.let { tokens.partner(it) }?.takeIf { it > open }
-        return when {
-            head -> headEnd(tokens, first)
-            close == null -> next
-            tokens.isSymbol(open, "{") -> tokens.line(close)
-            else -> block(tokens, close)
-        }
+        return if (!classBodies && head(tokens, first)) headEnd(tokens, first) else end(tokens, first)
     }
 
-    private fun block(
+    private fun end(
         tokens: Tokens,
-        close: Int
+        first: Int
     ): Int {
-        val line = tokens.line(close)
-        val brace =
-            (close + 1 until tokens.size)
-                .takeWhile { tokens.line(it) == line }
-                .firstOrNull { tokens.isSymbol(it, "{") }
-        val end = brace?.let { tokens.partner(it) }?.takeIf { it > brace }
-        return if (end == null) line else tokens.line(end)
+        val header = tokens.word(first) in HEADERS
+        var block = false
+        var step = first
+        var end = first
+        while (!tokens.unpaired(step)) {
+            block = block || tokens.isSymbol(step, "{")
+            end = tokens.group(step).last
+            val semicolon = tokens.isSymbol(end + 1, ";") && header && !block
+            step = if (semicolon) end + 2 else end + 1
+            if (step >= tokens.size || (!semicolon && tokens.ends(end, step))) break
+        }
+        val indented = (file.language.syntax as? Syntax.CLike)?.indentedBlocks == true && tokens.isSymbol(end, ":")
+        return if (indented) file.indentedEnd(tokens.line(first), tokens.line(end)) else tokens.line(end)
     }
 
     private fun head(
@@ -163,7 +162,7 @@ class Allowances(
     private companion object {
         private val CONTINUED = setOf(":", ",", "(", "<", "where", "by", "=")
         private val CONTINUING = setOf(":", ",", "{", "where", ")", ">", ".")
-        private val OPENING = setOf("(", "[", "{")
+        private val HEADERS = setOf("if", "for", "switch", "select")
         private val DECLARATIONS = setOf("class", "object", "interface", "struct", "enum", "extension", "protocol")
         private val BLOCKS = setOf("describe", "context", "suite", "fdescribe", "xdescribe")
         private val MODIFIERS =
@@ -189,3 +188,13 @@ class Allowances(
             )
     }
 }
+
+private fun Tokens.ends(
+    end: Int,
+    next: Int
+): Boolean = isSymbol(next, ";") || !continues(end, next)
+
+private val OPENING = setOf("(", "[", "{")
+
+private fun Tokens.unpaired(index: Int): Boolean =
+    this[index].kind == Token.Kind.SYMBOL && this[index].text in OPENING && partner(index) < 0
