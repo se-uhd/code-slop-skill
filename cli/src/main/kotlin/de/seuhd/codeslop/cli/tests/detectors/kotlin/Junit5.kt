@@ -288,7 +288,7 @@ class Junit5DisabledWithoutReason : Detector {
         val disabled =
             Kotlin
                 .annotations(file)
-                .filter { it.of(setOf("Disabled", "Ignore"), "org.junit.") }
+                .filter { it.of(setOf("Disabled", "Ignore"), *JUNIT) }
                 .filter { annotation ->
                     words(annotation.arguments?.let { Kotlin.reason(tokens, it) }.orEmpty()) < MIN_WORDS
                 }.map { Finding(tokens.line(it.at), MESSAGE) }

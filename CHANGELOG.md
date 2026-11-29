@@ -426,3 +426,5 @@ in the README. Every release is also a Git tag.
   profiles of Jest and Vitest name the queries and the matcher in their new table `[searches]`.
 - A2 reads a threshold of a build file by the path of its keys, also in an element of XML such as `<minimum>`, a
   nested key of JSON or JavaScript, and YAML, and `thresholds` of `[diff]` names the keys of nyc.
+- N5 finds `@Ignore` of kotlin.test, I2 the bounds `atLeast` and `atMost` of Mockito and MockK and a count of
+  `.mock.calls.length` of Jest or Vitest, and N9 of testify any error through `assert.New(t)` and a suite.

@@ -239,8 +239,9 @@ abstract class Snapshot(
     )
 
 /**
- * I2: call counts and the order of calls. `toHaveBeenCalledTimes(0)` checks that nothing happened, and a count of 1 is
- * `toHaveBeenCalledOnce`, so neither is a finding.
+ * I2: call counts and the order of calls, also a count of `.mock.calls.length` that `toBe` compares.
+ * `toHaveBeenCalledTimes(0)` checks that nothing happened, and a count of 1 is `toHaveBeenCalledOnce`, so neither is a
+ * finding.
  */
 abstract class CallCounts(
     final override val profile: String
@@ -254,9 +255,11 @@ abstract class CallCounts(
         Script
             .assertions(file)
             .flatMap { assertion ->
+                val actual = assertion.chain.arguments(assertion.chain.links[assertion.entry]).firstOrNull()
+                val counted = actual != null && file.tokens.render(actual).endsWith(". mock . calls . length")
                 assertion.rest.filter {
-                    it.name in
-                        setOf("toHaveBeenCalledTimes", "toHaveBeenNthCalledWith")
+                    it.name in setOf("toHaveBeenCalledTimes", "toHaveBeenNthCalledWith") ||
+                        (counted && it.name in setOf("toBe", "toEqual", "toStrictEqual"))
                 }
             }.filter { link ->
                 val count = link.calls.firstOrNull()?.let { file.tokens.arguments(it).singleOrNull() }

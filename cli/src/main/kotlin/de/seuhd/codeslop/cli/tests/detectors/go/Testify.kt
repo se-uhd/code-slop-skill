@@ -5,10 +5,10 @@ import de.seuhd.codeslop.cli.lang.Expressions
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.neverNull
+import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.CallDetector
 import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
-import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.detectors.common.TestifyAssertions
@@ -26,15 +26,19 @@ internal object Testify {
     ): Boolean = tokens.render(range).endsWith(" . Error ( )")
 }
 
-/** N9: any error passes. */
+/** N9: any error passes, also through `assert.New(t)`, a suite, or the `Require()` of a suite. */
 class TestifyAnyError :
-    PatternDetector(
-        "N9",
-        PROFILE,
-        """\b(?:require|assert)\.Error\(\s*t\s*,\s*\w+\s*\)""",
-        "The test passes for any error. Check it with errors.Is or errors.As.",
-        Severity.CANDIDATE
-    )
+    TestifyAssertionDetector("N9", "The test passes for any error. Check it with errors.Is or errors.As.") {
+    override val severity = Severity.CANDIDATE
+
+    override fun matches(
+        file: SourceFile,
+        call: Call,
+        arguments: List<IntRange>
+    ): Boolean =
+        call.simpleName == "Error" &&
+            arguments.singleOrNull()?.let { it.count() == 1 && file.tokens.word(it.first) != null } == true
+}
 
 /**
  * A detector of the testify assertions of a file, which [matches] gets with their arguments after `t`. The assertion
