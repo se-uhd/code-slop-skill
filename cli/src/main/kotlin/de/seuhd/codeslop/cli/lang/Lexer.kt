@@ -148,8 +148,7 @@ private abstract class BaseLexer(
         pos = minOf(end + form.close.length, text.length)
     }
 
-    fun result(): Lexer.Result =
-        Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts.sortedBy { it.token.start })
+    fun result(): Lexer.Result = Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts)
 }
 
 private class CLexer(

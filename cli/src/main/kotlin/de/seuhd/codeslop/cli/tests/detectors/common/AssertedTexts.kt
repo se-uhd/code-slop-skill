@@ -64,7 +64,6 @@ internal object AssertedTexts {
             .groupBy { span ->
                 templates.filter { span.start >= it.start && span.end <= it.end }.minByOrNull { it.start }
             }.flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
-            .sortedBy { it.first().start }
             .map { spans -> spans.map { it to Phrases.normalize(file.text.substring(it.range)) } }
     }
 
