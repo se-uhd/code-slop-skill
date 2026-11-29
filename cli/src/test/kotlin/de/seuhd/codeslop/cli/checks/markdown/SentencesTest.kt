@@ -32,4 +32,10 @@ class SentencesTest {
         assertThat(lines(firstLine = false)).containsExactly(7)
         assertThat(lines(firstLine = true)).isEmpty()
     }
+
+    @Test
+    fun `a code span, a link target, a quotation, and an abbreviation end no sentence`() {
+        assertThat(Sentences.count("One. Two.")).isEqualTo(2)
+        assertThat(Sentences.count("Run `a. b` now, e.g. with [the docs](x.y.md) and \"a. b\". Done.")).isEqualTo(2)
+    }
 }

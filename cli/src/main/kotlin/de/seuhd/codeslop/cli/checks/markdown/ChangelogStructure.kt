@@ -229,6 +229,6 @@ object Sentences {
             start = match.range.last + 1
         }
         found += masked.substring(start).trim()
-        return found.count { WORD.containsMatchIn(it) }
+        return found.filter { WORD.containsMatchIn(it) }.size
     }
 }
