@@ -124,6 +124,9 @@ class MarkdownLimits(
 
         private val TWO_WORDS = Regex("""\S\s+\S""")
 
+        /** The line length of MD2 when the limits file sets none. */
+        const val DEFAULT_LINE_LENGTH = 120
+
         const val DEFAULT_MAX_LINES_ADVICE =
             "Move text verbatim to a file that a path-scoped rule or a document in doc/ holds, and never shorten " +
                 "text to meet the limit."
@@ -141,7 +144,7 @@ class MarkdownLimits(
             maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE,
             compatibility: Compatibility = Compatibility()
         ): MarkdownLimits {
-            val root = requireNotNull(load(text, name) as? Map<*, *>) { "$name has neither lineLength nor files." }
+            val root = requireNotNull(load(text, name) as? Map<*, *>) { "$name has no files." }
             val files = requireNotNull(root.typed<List<*>>("files", name)) { "$name has no files." }
             val entries =
                 files.mapIndexed { index, value ->
@@ -169,7 +172,7 @@ class MarkdownLimits(
                         lineLength = entry["lineLength"] != false
                     )
                 }
-            val lineLength = requireNotNull(root.typed<Int>("lineLength", name)) { "$name has no lineLength." }
+            val lineLength = root.typed<Int>("lineLength", name) ?: DEFAULT_LINE_LENGTH
             return MarkdownLimits(lineLength, entries, name, maxLinesAdvice, compatibility)
         }
 
@@ -215,7 +218,12 @@ class MarkdownLimits(
                         versionText = value["versionText"] == true,
                         maxBulletSentences = value.typed("maxBulletSentences", "$where, changelog"),
                         sentencesAfter = text(value["sentencesAfter"]),
-                        sentencesInFirstLine = value["sentencesInFirstLine"] == true
+                        sentencesInFirstLine = value["sentencesInFirstLine"] == true,
+                        versionPattern =
+                            pattern(
+                                value.typed("versionPattern", "$where, changelog"),
+                                "$where, changelog"
+                            )
                     )
                 }
 
@@ -223,6 +231,21 @@ class MarkdownLimits(
                     null
                 }
             }
+
+        private fun pattern(
+            value: String?,
+            where: String
+        ): String =
+            value?.also {
+                try {
+                    Regex(it)
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalArgumentException(
+                        "$where: versionPattern is no valid pattern: ${e.message?.lineSequence()?.first()}",
+                        e
+                    )
+                }
+            } ?: ChangelogSettings.VERSION_PATTERN
 
         private fun text(value: Any?): String? =
             when (value) {

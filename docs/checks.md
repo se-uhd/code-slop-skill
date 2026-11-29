@@ -51,10 +51,11 @@ differences over 683 messages and 120 commits.
 | `preface-is-section` | `false` | whether the lines before the first heading count as a section, reported at line 1 |
 | `line-length-skips-single-words` | `false` | whether a long line without two words, such as a link, passes |
 
-The limits file has `lineLength` and a list `files` of entries with `path` or `glob`, `maxLines`, `maxSectionLines`,
-`includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file applies to it. An entry
-with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program reads as it is, and
-`maxLinesTogether` limits the lines of all files that the entry names, counted together, such as `{AGENTS,CLAUDE}.md`.
+The limits file has `lineLength`, 120 by default, and a list `files` of entries with `path` or `glob`, `maxLines`,
+`maxSectionLines`, `includeUnscopedRules`, `changelog`, `adr`, and `source`. The first entry that matches a file
+applies to it. An entry with `lineLength: false` keeps its long lines, such as a prompt or a test input that a program
+reads as it is, and `maxLinesTogether` limits the lines of all files that the entry names, counted together, such as
+`{AGENTS,CLAUDE}.md`.
 `changelog` is `true` with `maxBulletLines`, or a map with these keys:
 
 | Key | Default | Meaning |
@@ -68,6 +69,14 @@ with `lineLength: false` keeps its long lines, such as a prompt or a test input 
 | `maxBulletSentences` | none | the sentences of a bullet, as pi-mail counted them |
 | `sentencesAfter` | none | the release after which `maxBulletSentences` applies |
 | `sentencesInFirstLine` | `false` | whether `maxBulletSentences` counts the first line of a bullet only, as the textcheck of mattermost-plugins did |
+| `versionPattern` | SemVer and CalVer | the pattern of the version in a release heading, such as `\d+\.\d+\.\d+` for three numbers |
+
+A release heading is `## [<version>] - YYYY-MM-DD`, and Keep a Changelog allows ` [YANKED]` after the date. The default
+pattern takes a number, further parts after `.`, `-`, or `_`, and build metadata after `+`, such as `1.0.0-rc.1`,
+`2026-11`, and `2026-11_rev1`. Two SemVer versions follow the precedence of SemVer 2.0.0. Other versions follow their
+numbers from left to right, and a version that extends another one is newer, such as `2026-11_rev1` after `2026-11`.
+When the parts without digits differ, such as in two code names, the dates of the headings set the order. A heading
+that the check cannot read gives one violation, and the check still reads its sections.
 
 `adr` has `template`, `minOptions`, `maxOptions`, and `maxSectionLines` by section. The check lists the Markdown files
 that Git tracks or would track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and

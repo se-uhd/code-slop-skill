@@ -378,3 +378,7 @@ in the README. Every release is also a Git tag.
   jar in `cli/build/libs` cannot check a message with older rules.
 - The full runs of PIT in CI leave out the full mutation matrix, because the choice of the classes of a change needs
   only the first test that killed a mutant.
+- MD5 accepts SemVer and CalVer versions, such as `2026-11_rev1`, and `versionPattern` of a changelog sets another
+  pattern. The versions follow SemVer, their numbers, or the dates of their headings.
+- A changelog heading that MD5 cannot read gives one violation, and MD5 still reads the sections below it.
+- A limits file without `lineLength` allows 120 characters per line, as MD2 states.

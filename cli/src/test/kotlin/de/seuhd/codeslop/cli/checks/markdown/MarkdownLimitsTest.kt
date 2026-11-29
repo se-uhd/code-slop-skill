@@ -103,6 +103,15 @@ class MarkdownLimitsTest {
     }
 
     @Test
+    fun `a limits file without lineLength allows 120 characters, as MD2 says`() {
+        val files = mapOf("a.md" to listOf("x".repeat(120), "y".repeat(121)))
+
+        assertThat(limits("files:\n  - glob: \"*.md\"\n    source: \"test\"\n").check(files).map { it.line })
+            .containsExactly(2)
+        assertThat(limits("files:\n  - glob: \"*.md\"\n    source: \"test\"\n").lineLength).isEqualTo(120)
+    }
+
+    @Test
     fun `an entry without a source fails`() {
         assertThatThrownBy { limits("lineLength: 120\nfiles:\n  - path: README.md\n") }
             .isInstanceOf(IllegalStateException::class.java)

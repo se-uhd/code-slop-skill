@@ -79,9 +79,9 @@ References:
 
 ### MD5: The changelog follows Keep a Changelog
 
-The changelog starts with its title, has a heading per version with the newest first, the sections Added, Changed,
-Deprecated, Removed, Fixed, and Security in this order, each once and with a bullet, and only bullets of at most the
-lines of its entry.
+The changelog starts with its title and has a heading per version with the newest first. A version follows the pattern
+of its entry, SemVer or CalVer by default. Each version has the sections Added, Changed, Deprecated, Removed, Fixed, and
+Security in this order, each once and with a bullet, and only bullets of at most the lines of its entry.
 
 Why: A fixed structure lets a reader and a release tool find a change.
 

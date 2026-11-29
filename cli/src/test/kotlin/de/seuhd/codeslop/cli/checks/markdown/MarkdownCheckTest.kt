@@ -587,7 +587,7 @@ class MarkdownCheckTest {
     @ValueSource(
         strings = [
             "",
-            "files:\n  - glob: \"**\"\n    source: test",
+            "lineLength: 120",
             "lineLength: 120\nfiles:\n  - glob: \"**\"\n    maxLines: \"200\"\n    source: test",
             "lineLength: 120\nfiles: ["
         ]

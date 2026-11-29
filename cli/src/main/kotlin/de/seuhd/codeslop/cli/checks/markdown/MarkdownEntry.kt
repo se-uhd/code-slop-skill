@@ -43,6 +43,7 @@ data class MarkdownEntry(
  * @property maxBulletSentences the most sentences of a bullet, or null for no limit
  * @property sentencesAfter the release after which [maxBulletSentences] applies, or null for every version
  * @property sentencesInFirstLine whether [maxBulletSentences] counts the first line of a bullet only, as textcheck did
+ * @property versionPattern the pattern of the version of a release heading, SemVer and CalVer by default
  */
 data class ChangelogSettings(
     val maxBulletLines: Int,
@@ -55,11 +56,15 @@ data class ChangelogSettings(
     val versionText: Boolean = false,
     val maxBulletSentences: Int? = null,
     val sentencesAfter: String? = null,
-    val sentencesInFirstLine: Boolean = false
+    val sentencesInFirstLine: Boolean = false,
+    val versionPattern: String = VERSION_PATTERN
 ) {
     companion object {
         /** The sections of Keep a Changelog 1.1.0 in their order. */
         val KEEP_A_CHANGELOG = listOf("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+
+        /** A number, parts after `.`, `-`, or `_`, and build metadata, as in `1.0.0-rc.1` and `2026-11_rev1`. */
+        const val VERSION_PATTERN = """\d+(?:[._-][0-9A-Za-z]+)*(?:\+[0-9A-Za-z.-]+)?"""
     }
 }
 
