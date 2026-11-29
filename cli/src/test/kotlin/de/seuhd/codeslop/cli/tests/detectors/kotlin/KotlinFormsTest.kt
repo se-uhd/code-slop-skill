@@ -118,7 +118,7 @@ class KotlinFormsTest {
             assertTrue(result.isFailure)
             """.trimIndent()
 
-        assertThat(lines(AssertjBroadException(), text)).containsExactly(1, 3, 5)
+        assertThat(lines(AssertjBroadException(), STAR + text).map { it - 1 }).containsExactly(1, 3, 5)
         assertThat(lines(Junit5BroadException(), junit)).containsExactly(1, 2)
     }
 
@@ -134,9 +134,9 @@ class KotlinFormsTest {
             assertThat(total + 1).isEqualTo(4)
             assertThat(total).usingRecursiveComparison().isEqualTo(total)
             """.trimIndent()
-        val imports = "import org.assertj.core.api.BDDAssertions.then\n"
+        val imports = STAR + "import org.assertj.core.api.BDDAssertions.then\n"
 
-        assertThat(lines(AssertjTrivialAssertion(), imports + text).map { it - 1 }).containsExactly(1, 2, 3, 7)
+        assertThat(lines(AssertjTrivialAssertion(), imports + text).map { it - 2 }).containsExactly(1, 2, 3, 7)
     }
 
     @Test
@@ -173,9 +173,9 @@ class KotlinFormsTest {
             val unused = assertThat(cart)
             assertThat(cart).toString()
             """.trimIndent()
-        val imports = "import org.assertj.core.api.BDDAssertions.then\n"
+        val imports = STAR + "import org.assertj.core.api.BDDAssertions.then\n"
 
-        assertThat(lines(AssertjAssertionWithoutCheck(), imports + text).map { it - 1 }).containsExactly(1, 2, 9, 10)
+        assertThat(lines(AssertjAssertionWithoutCheck(), imports + text).map { it - 2 }).containsExactly(1, 2, 9, 10)
     }
 
     @Test
@@ -287,5 +287,9 @@ class KotlinFormsTest {
             """.trimIndent()
 
         assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(3, 4, 5, 6, 8, 12)
+    }
+
+    private companion object {
+        const val STAR = "import org.assertj.core.api.Assertions.*\n"
     }
 }

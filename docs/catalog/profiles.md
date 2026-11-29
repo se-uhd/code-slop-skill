@@ -288,6 +288,8 @@ the skips that match `\bassumeThat\w*\s*\(`.
 Bad:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThat(cart.total())
 assertThatThrownBy { service.order(-1) }
 ```
@@ -295,8 +297,11 @@ assertThatThrownBy { service.order(-1) }
 Good:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThat(cart.total()).isEqualTo(300)
 assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+assertThatStatusIs(response, 200)
 ```
 
 ### T3
@@ -319,12 +324,16 @@ assertThat(cart.total()).isEqualTo(300)
 Bad:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThatThrownBy { service.order(-1) }.isInstanceOf(RuntimeException::class.java)
 ```
 
 Good:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
 assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
 ```
 

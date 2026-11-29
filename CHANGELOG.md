@@ -390,3 +390,5 @@ in the README. Every release is also a Git tag.
   option, and `code-slop --help` prints the usage of all commands.
 - N1 takes the type of an expression body from its last call, also in the lambda of `with`, so `assertEquals` gives no
   finding. The new candidate detector `Junit5UnknownReturn` reports a call of an unknown type, such as a helper.
+- N4, T3, and N9 of AssertJ take a call for an entry of AssertJ only when the imports resolve its name to AssertJ, so
+  a helper such as `assertThatStatusIs` and `MatcherAssert.assertThat` of Hamcrest give no finding.
