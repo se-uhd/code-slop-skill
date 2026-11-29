@@ -97,7 +97,21 @@ data class StringForm(
      * Whether the literal closes at the last [close] of a run of quotes, as a raw string of Kotlin does. The quotes
      * before it belong to the content, such as the `"` of `"""a """"`.
      */
-    val lastOfRun: Boolean = false
+    val lastOfRun: Boolean = false,
+    /**
+     * The prefixes, in any case, of which the form needs one before [open], such as `f` and `rf` of the f-strings of
+     * Python. A prefix opens the form only where a word starts, so that `if"a"` holds no f-string. The prefix stays
+     * code, as the letters before a quote of another form do.
+     */
+    val prefixes: List<String> = emptyList(),
+    /**
+     * Whether an interpolation is a replacement field of a format string, as in Python. A doubled bracket, `{{` or
+     * `}}`, stands for itself, and a backslash escapes no bracket. The code of a field ends at a conversion such as
+     * `!r`, at the `=` of the debug form, or at the `:` of a format spec, whose fields are interpolations of their own.
+     */
+    val fields: Boolean = false,
+    /** Whether `\N{...}`, the name of a character, is one escape, as in a Python string that is not raw. */
+    val namedEscapes: Boolean = false
 )
 
 /** The registry of the language adapters. */

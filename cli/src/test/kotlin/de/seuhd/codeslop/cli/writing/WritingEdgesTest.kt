@@ -130,6 +130,14 @@ class WritingEdgesTest {
     }
 
     @Test
+    fun `an f-string is one message as written, with the code of its fields`() {
+        val text = "Read {len(xs)} of {', '.join(xs)} files."
+        val file = SourceFile("a.py", Languages.byId("python")!!, "print(f\"$text\")\n")
+
+        assertThat(Sources.messages(file).map { it.lines.single() }).containsExactly(text)
+    }
+
+    @Test
     fun `a list ends at other text, the proper nouns of the context count, and findings sort by rule number`() {
         val sentence = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("We utilize the cache for all of them.")))
         val both = Writing(listOf(rules.getValue("W18"), rules.getValue("W3")), WritingContext(maxSentenceWords = 3))

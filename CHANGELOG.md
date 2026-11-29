@@ -322,6 +322,10 @@ in the README. Every release is also a Git tag.
 - I1 leaves out the message of `Truef`, `Errorf`, `Fail`, `XCTAssert`, `assert.fail`, or `assertTrue(message) { ... }`,
   the code of `assertThrows`, `Panics`, or `XCTAssertThrowsError`, and the request of `HTTPBodyContains`.
 - I1 reads the first two arguments and the lambda of a helper of the tests, whatever its name ends with.
+- The Python lexer reads the replacement fields of an f-string or a t-string as code, and each literal part is a string
+  literal. A prefix such as `rf` opens a string only where a word starts.
+- The code of a field of Python ends at a conversion such as `!r`, at the `=` of the debug form, or at the `:` of a
+  format spec with fields of its own, and holds the quotes and f-strings of Python 3.12. `{{` and `}}` are text.
 - I5 of Go finds a receive from `time.NewTimer`, `time.NewTicker`, or `time.Tick`, a `select` with one `time.After`,
   `Sleep` after a dot import of `time`, and `time.Sleep` as a function value.
 - T3 of Go finds `if v := f(); v != v` and a negated `reflect.DeepEqual` of a value with itself, and T3c an error check

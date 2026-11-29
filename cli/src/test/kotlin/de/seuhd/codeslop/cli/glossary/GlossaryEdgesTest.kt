@@ -120,6 +120,15 @@ class GlossaryEdgesTest {
     }
 
     @Test
+    fun `an f-string is one line of prose as written, and the names in its fields are identifiers`() {
+        val terms = Terms(Config.EMPTY)
+        terms.add("tool.py", "print(f\"Read the {path.name} of {owner!r} now\")\n")
+
+        assertThat(terms.lines.map { it.text }).containsExactly("Read the {path.name} of {owner!r} now")
+        assertThat(terms.identifiers.map { it.name }).contains("path", "name", "owner")
+    }
+
+    @Test
     fun `the command leaves out generated files, and a layer ends its last rule at the end of the file`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("build/Gen.kt", "class ExemptionComment\n// an exemption comment\n// an exemption comment\n")

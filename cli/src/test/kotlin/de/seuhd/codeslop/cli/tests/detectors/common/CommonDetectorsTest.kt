@@ -166,6 +166,18 @@ class CommonDetectorsTest {
     }
 
     @Test
+    fun `compares each literal part of an f-string with the parts of the f-strings of the production code`() {
+        val files = mapOf("shop/greeting.py" to "def greet(name):\n    return f\"Hello {name}, welcome to the shop\"\n")
+        val text =
+            "def test_greet(self):\n" +
+                "    self.assertEqual(greet(n), f\"Hello {n}, welcome to the shop\")\n" +
+                "    self.assertEqual(greet(n), f\"{n!r}: welcome {{to}} the shop\")\n" +
+                "    self.assertTrue(greet(n), f\"Hello {n}, welcome to the shop\")\n"
+
+        assertThat(Detection(root).lines(TextSpelledTwice(), "test_greeting.py", text, files)).containsExactly(2)
+    }
+
+    @Test
     fun `quotes the text that the production code spells out as well`() {
         val findings = Detection(root).findings(TextSpelledTwice(), path, asserted, production)
 

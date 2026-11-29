@@ -18,7 +18,7 @@ class TemplatesTest {
     private fun rendered(file: SourceFile): String = file.tokens.render(file.tokens.indices)
 
     @ParameterizedTest(name = "{0}: {1}")
-    @MethodSource("templates", "scriptTemplates")
+    @MethodSource("templates", "scriptTemplates", "formatStrings")
     fun `the code of a template is code, and each literal part of it is a string`(
         language: String,
         text: String,
@@ -105,6 +105,29 @@ class TemplatesTest {
         assertThat(strings(file)).containsExactly("", ")", "")
     }
 
+    @Test
+    fun `the field of an f-string keeps the comments of its code, and its format spec is text`() {
+        val file = file("python", "f\"\"\"a {\n    x  # the count\n} {n:#x} {d:%H:%M} b\"\"\"\n# done\n")
+
+        assertThat(file.comments.map { file.text.substring(it.range) }).containsExactly("# the count", "# done")
+        assertThat(rendered(file)).isEqualTo("f \"a \" x \" \" n \" \" d \" b\"")
+    }
+
+    @Test
+    fun `an f-string that the text ends in keeps the code of its field`() {
+        assertThat(rendered(file("python", "f\"{x"))).isEqualTo("f \"\" x")
+        assertThat(rendered(file("python", "f'{x:>{w"))).isEqualTo("f \"\" x \"\" w")
+        assertThat(rendered(file("python", "f'a {b}\nc'"))).isEqualTo("f \"a \" b \"\" c \"\"")
+    }
+
+    @Test
+    fun `the literal of an f-string is its text as written`() {
+        val tokens = file("python", "print(f\"Read {len(xs)} of {', '.join(xs)}.\")").tokens
+        val literals = tokens.literals.among(tokens.indices)
+
+        assertThat(literals.map { tokens.literals.text(it) }).containsExactly("Read {len(xs)} of {', '.join(xs)}.")
+    }
+
     companion object {
         @JvmStatic
         fun templates(): List<Arguments> =
@@ -185,6 +208,47 @@ class TemplatesTest {
                     "f(\"\"\"\na \\(b)\n\"\"\")",
                     "f ( \"\na \" b \"\n\" )",
                     listOf("\na ", "\n")
+                )
+            )
+
+        @JvmStatic
+        fun formatStrings(): List<Arguments> =
+            listOf(
+                Arguments.of(
+                    "python",
+                    "print(f\"waited {time.sleep(1)} s\")",
+                    "print ( f \"waited \" time . sleep ( 1 ) \" s\" )",
+                    listOf("waited ", " s")
+                ),
+                Arguments.of(
+                    "python",
+                    "f\"{{a}} {b} }}{{\"",
+                    "f \"{{a}} \" b \" }}{{\"",
+                    listOf("{{a}} ", " }}{{")
+                ),
+                Arguments.of(
+                    "python",
+                    "f\"{x!r:>10} {y=} {z = !s:^{w}} {a != b} {c==d} {e<=g}\"",
+                    "f \"\" x \" \" y \" \" z \"\" w \" \" a != b \" \" c == d \" \" e <= g \"\"",
+                    listOf("", " ", " ", "", " ", " ", " ", "")
+                ),
+                Arguments.of(
+                    "python",
+                    "f\"{d[\"key\"]} {f\"{n}\"} { {'k': 1}['k'] }\"",
+                    "f \"\" d [ \"key\" ] \" \" f \"\" n \"\" \" \" { \"k\" : 1 } [ \"k\" ] \"\"",
+                    listOf("", "key", " ", "", "", " ", "k", "k", "")
+                ),
+                Arguments.of(
+                    "python",
+                    "x = 1 if\"{a}\" else F'''{b}''' + br\"{c}\" + Rt'{d}' + elif_f\"{e}\"",
+                    "x = 1 if \"{a}\" else F \"\" b \"\" + br \"{c}\" + Rt \"\" d \"\" + elif_f \"{e}\"",
+                    listOf("{a}", "", "", "{c}", "", "", "{e}")
+                ),
+                Arguments.of(
+                    "python",
+                    "f\"\\{x} \\N{EM DASH} {y}\" + rf\"\\N{z}\" + f'\\''",
+                    "f \"\\\" x \" \\N{EM DASH} \" y \"\" + rf \"\\N\" z \"\" + f \"\\'\"",
+                    listOf("\\", " \\N{EM DASH} ", "", "\\N", "", "\\'")
                 )
             )
     }

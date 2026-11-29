@@ -4,7 +4,10 @@ import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.StringForm
 import de.seuhd.codeslop.cli.lang.Syntax
 
-/** Python: `#` comments, triple-quoted strings, and tests in `test_*.py` or `*_test.py` files. */
+/**
+ * Python: `#` comments, triple-quoted strings, and tests in `test_*.py` or `*_test.py` files. The replacement fields
+ * of an f-string or a t-string are code.
+ */
 class PythonLanguage : LanguageAdapter {
     override val id = "python"
     override val names = listOf("Python")
@@ -17,12 +20,22 @@ class PythonLanguage : LanguageAdapter {
             lineComments = listOf("#"),
             blockComment = null,
             nestedBlockComments = false,
-            strings =
-                listOf(
-                    StringForm("\"\"\"", multiLine = true),
-                    StringForm("'''", multiLine = true),
-                    StringForm("\""),
-                    StringForm("'")
-                )
+            strings = QUOTES.flatMap { forms(it) }
         )
+
+    private fun forms(quote: String): List<StringForm> {
+        val multiLine = quote.length > 1
+        val fields = StringForm(quote, multiLine = multiLine, interpolation = "{" to "}", fields = true)
+        return listOf(
+            fields.copy(prefixes = FORMAT, namedEscapes = true),
+            fields.copy(prefixes = RAW_FORMAT),
+            StringForm(quote, multiLine = multiLine)
+        )
+    }
+
+    private companion object {
+        private val QUOTES = listOf("\"\"\"", "'''", "\"", "'")
+        private val FORMAT = listOf("f", "t")
+        private val RAW_FORMAT = listOf("rf", "fr", "rt", "tr")
+    }
 }
