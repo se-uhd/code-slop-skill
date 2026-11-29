@@ -1957,7 +1957,7 @@ Good:
 
 #### CM8
 
-Checked by `detekt: ForbiddenComment with the list of coffee-kitty's config/detekt/detekt.yml`.
+Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
 
 Bad:
 
@@ -1973,7 +1973,7 @@ Good:
 
 #### CM9
 
-Checked by `detekt: ForbiddenComment`.
+Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
 
 Bad:
 
@@ -1989,7 +1989,7 @@ Good:
 
 #### CM10
 
-Checked by `detekt: ForbiddenComment`.
+Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
 
 Bad:
 
@@ -2005,7 +2005,7 @@ val retries = 0
 
 #### CM12
 
-Checked by `detekt: ForbiddenComment`.
+Checked by `detekt: ForbiddenComment with the comments of detekt.yml next to this profile`.
 
 Bad:
 

@@ -49,25 +49,25 @@ good = "@Operation(summary = \"Reads the coffee count of a user\")"
 
 [[rule]]
 id = "CM8"
-tool = "detekt: ForbiddenComment with the list of coffee-kitty's config/detekt/detekt.yml"
+tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// Note that this leverages the cache."
 good = "// ADR-012 the cache holds the prices"
 
 [[rule]]
 id = "CM9"
-tool = "detekt: ForbiddenComment"
+tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// ADR-012 the cache — not the database — holds the prices"
 good = "// ADR-012 the cache, not the database, holds the prices"
 
 [[rule]]
 id = "CM10"
-tool = "detekt: ForbiddenComment"
+tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// TODO: remove the retry"
 good = "val retries = 0"
 
 [[rule]]
 id = "CM12"
-tool = "detekt: ForbiddenComment"
+tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// ADR-012 see above for the limit"
 good = "// ADR-012 the limit of MAX_PRICE"
 

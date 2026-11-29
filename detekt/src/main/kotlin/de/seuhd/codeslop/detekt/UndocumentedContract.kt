@@ -4,35 +4,57 @@ import dev.detekt.api.Config
 import dev.detekt.api.Entity
 import dev.detekt.api.Finding
 import dev.detekt.api.Rule
+import dev.detekt.api.config
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
 
 /**
- * Reports a contract without KDoc: an interface in a package `ports`, each function that such an interface declares,
- * and a class whose name ends with `Properties`. Other code needs no KDoc (rule CM5).
+ * Reports a contract without KDoc: an interface that other modules can implement, each function that it declares, and
+ * a class that binds configuration properties (rule CM5). An interface counts unless it is private or internal, and
+ * with `packages` only in a package with one of these segments, such as `ports`. A class counts by an annotation of
+ * `classAnnotations`, by default `ConfigurationProperties`, or by a suffix of its name of `classSuffixes`.
  */
 class UndocumentedContract(
     config: Config
-) : Rule(config, "Ports, their functions, and *Properties classes require KDoc.") {
+) : Rule(config, "Contracts, their functions, and the classes of configuration properties require KDoc.") {
+    private val packages: List<String> by config(emptyList())
+    private val classSuffixes: List<String> by config(emptyList())
+    private val classAnnotations: List<String> by config(listOf("ConfigurationProperties"))
+
     override fun visitClass(klass: KtClass) {
-        val port =
-            klass.isInterface() &&
-                klass.containingKtFile.packageFqName
-                    .pathSegments()
-                    .any { it.asString() == "ports" }
-        if ((port || klass.name?.endsWith("Properties") == true) && klass.docComment == null) {
+        val contract = klass.isInterface() && visible(klass) && inPackages(klass)
+        if ((contract || binds(klass)) && klass.docComment == null) {
             report(Finding(Entity.atName(klass), "The contract ${klass.nameAsSafeName} is missing KDoc."))
         }
-        if (port) {
+        if (contract) {
             klass.body
                 ?.functions
                 ?.filter { it.docComment == null && !it.hasModifier(KtTokens.OVERRIDE_KEYWORD) }
                 ?.forEach {
                     report(
-                        Finding(Entity.atName(it), "The port function ${it.nameAsSafeName} is missing KDoc.")
+                        Finding(
+                            Entity.atName(it),
+                            "The function ${it.nameAsSafeName} of the contract ${klass.nameAsSafeName} is missing KDoc."
+                        )
                     )
                 }
         }
         super.visitClass(klass)
+    }
+
+    private fun visible(klass: KtClass): Boolean =
+        !klass.hasModifier(KtTokens.PRIVATE_KEYWORD) && !klass.hasModifier(KtTokens.INTERNAL_KEYWORD)
+
+    private fun inPackages(klass: KtClass): Boolean =
+        packages.isEmpty() ||
+            klass.containingKtFile.packageFqName
+                .pathSegments()
+                .any { it.asString() in packages }
+
+    private fun binds(klass: KtClass): Boolean {
+        val name = klass.name.orEmpty()
+        val annotations = classAnnotations.map { it.substringAfterLast('.') }
+        return classSuffixes.any(name::endsWith) ||
+            klass.annotationEntries.any { it.shortName?.asString() in annotations }
     }
 }

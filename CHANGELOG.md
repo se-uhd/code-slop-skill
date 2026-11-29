@@ -155,6 +155,14 @@ in the README. Every release is also a Git tag.
   and the reason for a full run names the directories that hold no class of a changed file.
 - The shell sampler swaps `-n` and `-z` after `[` as well as `[[`, and its operator `guard` mutates `|| cmd` for any
   command but `true`, not only for a function `die`.
+- The jar `code-slop-detekt` registers only the rule set `code-slop-comments`, without the alias
+  `campus-coffee-comments` of the two course repositories, which rename it in their `detekt.yml`.
+- `LineComment` accepts the number of an ADR in any count of digits and compares the numbers, so `ADR-0001` of
+  adr-tools and MADR passes.
+- `UndocumentedContract` reports each public interface and each class with `@ConfigurationProperties` by default, and
+  `packages`, `classSuffixes`, and `classAnnotations` choose others, such as the package `ports`.
+- `profiles/kotlin/comments/detekt.yml` holds the patterns of `ForbiddenComment` for CM8, CM9, CM10, and CM12, which
+  the profile names instead of the configuration of a consumer.
 - The runner of the hooks exits 1 with a note when a check cannot run, also outside of CI, so a Git hook stops the
   commit, and Claude Code, Codex, and the pi extension show the note. It skips a Java older than Java 17.
 - The runner and `vendor --check` read the pin of the jar from each configuration file of mise and from a table

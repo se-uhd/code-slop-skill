@@ -5,7 +5,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class UndocumentedContractTest {
-    private val rule = UndocumentedContract(Config.empty)
+    private val rule =
+        UndocumentedContract(RuleConfig(mapOf("packages" to listOf("ports"), "classSuffixes" to listOf("Properties"))))
 
     @Test
     fun `UndocumentedContract reports a port and its functions without KDoc`() {
@@ -55,5 +56,37 @@ class UndocumentedContractTest {
         val code = "/** The configuration. */\nclass Settings {\n    class LimitProperties(val max: Int)\n}"
 
         assertEquals(listOf("LimitProperties"), rule.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedContract reports each public interface and each class of ConfigurationProperties by default`() {
+        val defaults = UndocumentedContract(Config.empty)
+        val code =
+            "package app.api\n\ninterface Clock {\n    fun now(): Long\n}\n\ninternal interface Cache\n\n" +
+                "private interface Hidden\n\n@ConfigurationProperties(\"app\")\n" +
+                "class AppSettings(val name: String)\n\nclass GracePeriodProperties(val minutes: Int)"
+
+        assertEquals(listOf("Clock", "now", "AppSettings"), defaults.reportedNames(code))
+    }
+
+    @Test
+    fun `UndocumentedContract takes the packages, the suffixes, and the annotations of a contract from its settings`() {
+        val configured =
+            UndocumentedContract(
+                RuleConfig(
+                    mapOf(
+                        "packages" to listOf("spi"),
+                        "classSuffixes" to listOf("Settings"),
+                        "classAnnotations" to listOf("Bound")
+                    )
+                )
+            )
+        val code =
+            "package app.spi\n\ninterface Plugin\n\nclass AppSettings\n\n@Bound\nclass Limits\n\n" +
+                "@ConfigurationProperties\nclass Other"
+        val outside = "package app.ports\n\ninterface UserPort"
+
+        assertEquals(listOf("Plugin", "AppSettings", "Limits"), configured.reportedNames(code))
+        assertEquals(emptyList<String>(), configured.reportedNames(outside))
     }
 }
