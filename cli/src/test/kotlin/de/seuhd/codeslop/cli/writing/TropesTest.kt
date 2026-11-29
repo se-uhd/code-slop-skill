@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.writing
 
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
@@ -9,6 +10,7 @@ import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.URLEncoder
 import java.net.UnknownHostException
+import java.nio.ByteBuffer
 import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
@@ -16,6 +18,7 @@ import java.nio.file.Path
 import java.time.Duration
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Flow
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
@@ -205,8 +208,58 @@ class TropesTest {
         }
     }
 
+    @Test
+    fun `the client takes a body of the largest size that the check measures and refuses a longer one`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        listOf(0, 1).forEach { extra ->
+            server.createContext("/size$extra") { exchange ->
+                val body = ByteArray(LARGEST_BODY + extra) { 'x'.code.toByte() }
+                exchange.sendResponseHeaders(HTTP_OK, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}"
+
+            val largest = Tropes.http("$base/size0")
+            val longer = Tropes.http("$base/size1")
+
+            assertThat((largest as Tropes.Response.Body).bytes).hasSize(LARGEST_BODY)
+            assertThat((longer as Tropes.Response.Failure).reason).contains("$LARGEST_BODY")
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `a body above its capacity cancels the subscription once and fails, and later bytes change nothing`() {
+        val subscription = CountingSubscription()
+        val limited = LimitedBody(CAPACITY)
+
+        limited.onSubscribe(subscription)
+        listOf("abc", "de", "f").forEach { limited.onNext(listOf(ByteBuffer.wrap(it.toByteArray()))) }
+        limited.onComplete()
+
+        assertThat(subscription.cancels).isEqualTo(1)
+        assertThatThrownBy { limited.getBody().toCompletableFuture().join() }
+            .hasCauseInstanceOf(IOException::class.java)
+    }
+
+    private class CountingSubscription : Flow.Subscription {
+        var cancels = 0
+
+        override fun request(n: Long) = Unit
+
+        override fun cancel() {
+            cancels++
+        }
+    }
+
     private companion object {
         const val HTTP_OK = 200
+        const val CAPACITY = 4L
+        const val LARGEST_BODY = 2_000_001
         const val STALLED_LENGTH = 100_000L
         const val STALL_SECONDS = 60L
     }

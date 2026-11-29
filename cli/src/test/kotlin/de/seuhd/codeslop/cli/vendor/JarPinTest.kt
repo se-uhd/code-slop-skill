@@ -83,4 +83,25 @@ class JarPinTest {
             assertThat(it.path).isEqualTo("mise.toml")
         })
     }
+
+    @Test
+    fun `compares the checksum of a table of its own, and ignores a checksum of another algorithm`() {
+        val sum = JarPin.sha256(jar)
+        val table = { checksum: String ->
+            "[tools.\"http:code-slop-cli\"]\nversion = \"2026-11\"\nchecksum = \"$checksum\"\n"
+        }
+
+        val results =
+            listOf("sha256:$sum", "sha256:${"0".repeat(64)}", "blake3:${"0".repeat(64)}").map { checksum ->
+                Files.writeString(root.resolve("mise.toml"), table(checksum))
+                JarPin(root, jar).violations("2026-11").size
+            }
+
+        assertThat(results).containsExactly(0, 1, 0)
+    }
+
+    @Test
+    fun `finds no running jar in the tests, which load the classes from a directory`() {
+        assertThat(JarPin.running()).isNull()
+    }
 }

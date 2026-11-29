@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.util
 
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -51,5 +52,18 @@ class GitTest {
 
         assertThat(ignored).containsExactlyInAnyOrder("b.log", "\u00c4pfel.log", "Tab\t.log")
         assertThat(Git.ignored(repository.root, listOf("a.txt"))).isEmpty()
+    }
+
+    @Test
+    fun `names the rule that ignores each path, and no path of a negated rule, a tracked path, or an empty list`() {
+        repository.write("tracked/a.txt", "x\n")
+        repository.commit()
+        repository.write(".gitignore", "# local files\n*.log\n!keep.log\ntracked/\n")
+        val paths = listOf("a.log", "keep.log", "tracked/a.txt", "src/b.kt")
+
+        val rules = Git.ignoreRules(repository.root, paths)
+
+        assertThat(rules).containsExactly(entry("a.log", ".gitignore:2: *.log"))
+        assertThat(Git.ignoreRules(repository.root, emptyList())).isEmpty()
     }
 }

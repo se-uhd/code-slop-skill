@@ -243,7 +243,7 @@ class Tropes(
 }
 
 // ADR-001 the body up to its capacity, as BodyHandlers.limiting of Java 25 delivers it, and an IOException above it
-private class LimitedBody(
+internal class LimitedBody(
     private val capacity: Long
 ) : HttpResponse.BodySubscriber<ByteArray> {
     private val body = CompletableFuture<ByteArray>()
