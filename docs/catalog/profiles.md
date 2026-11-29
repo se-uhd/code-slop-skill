@@ -354,8 +354,13 @@ that match `@(?:Disabled|Enabled)\w*`, `@Ignore\b`, or `\bassume\w*\s*\(`.
 Bad:
 
 ```kotlin
+import org.assertj.core.api.Assertions.assertThat
+
 @Test
 fun `adds the price`() = assertThat(cart.total()).isEqualTo(300)
+
+@Test
+fun `keeps the total`() = checkTotal(cart, 300)
 ```
 
 Good:
@@ -370,6 +375,9 @@ fun `adds the user's price`() {
 fun `runs a coroutine`() = runTest {
     assertThat(cart.total()).isEqualTo(300)
 }
+
+@Test
+fun `compares the total`() = assertEquals(300, cart.total())
 
 private fun total(): Int = 300
 ```

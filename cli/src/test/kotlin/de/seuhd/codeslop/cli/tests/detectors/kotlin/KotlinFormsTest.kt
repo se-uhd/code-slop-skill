@@ -41,7 +41,7 @@ class KotlinFormsTest {
             inner class Helper {
                 fun help() {}
             }
-            @[Test Tag("fast")] fun grouped() = check()
+            @[Test Tag("fast")] fun grouped() = 1
             @Test
             internal fun visible() {
             }

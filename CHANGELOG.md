@@ -388,3 +388,5 @@ in the README. Every release is also a Git tag.
   the fix of the rule recommends, and no longer reports it.
 - Each command prints its usage on stdout and exits with 0 on `--help`, which `scan-tests` refused as an unknown
   option, and `code-slop --help` prints the usage of all commands.
+- N1 takes the type of an expression body from its last call, also in the lambda of `with`, so `assertEquals` gives no
+  finding. The new candidate detector `Junit5UnknownReturn` reports a call of an unknown type, such as a helper.

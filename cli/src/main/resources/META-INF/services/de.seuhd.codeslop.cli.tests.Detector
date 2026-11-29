@@ -24,6 +24,7 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5DisabledWithoutReason
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5RejectedTest
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5Retry
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TrivialAssertion
+de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5UnknownReturn
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmClock
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmConstraintConstant
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmFileWrite
