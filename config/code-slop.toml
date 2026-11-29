@@ -61,6 +61,24 @@ exclude = [
     { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
 ]
 
+# The repositories that use code-slop or that measured it. catalog --check refuses their names in a general rule, as it
+# refuses the names of languages and tools (ADR 004), and the references of a rule may still name them.
+[catalog]
+repositories = [
+    "coffee-kitty",
+    "campus-coffee-consumption",
+    "campus",
+    "mattermost-plugins",
+    "Mattermost",
+    "thesis",
+    "pi-mail",
+    "seuhd-infra",
+    "lecture-cut",
+    "hallucite",
+    "pymarkdown-skill",
+    "code-quality-mentor",
+]
+
 # The constructors of code-slop whose string arguments are messages that a user reads, besides the calls of the
 # profiles.
 [messages]

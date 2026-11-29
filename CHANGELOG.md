@@ -408,3 +408,7 @@ in the README. Every release is also a Git tag.
   longer changes its hash.
 - The scanner reads the tests of Python with the rules of every language, as the README now says, and leaves out the
   tests of Lua, whose assertions of busted no detector reads. A language adapter declares it with `scanned`.
+- T1b finds an exported timing field of an unexported field of the unit, such as `c.httpClient.Timeout`, whatever that
+  field is called, instead of only `c.http.Timeout`.
+- `catalog --check` refuses in a general rule the names of the repositories of `[catalog] repositories`, and the
+  rationale of T1b names no repository.

@@ -345,9 +345,19 @@ private object Commands {
         val options = Options.parse(args, valued = setOf("--root"), known = setOf("--check", "--write-docs"))
         val root = terminal.root(options)
         val resources = Resources.repository(root)
-        val words = AvoidedWords.from(terminal.config(options, root))
+        val config = terminal.config(options, root)
+        val words = AvoidedWords.from(config)
+        val repositories = config.strings("catalog.repositories").orEmpty()
         val check =
-            CatalogCheck(resources, Detectors.all, MutationAdapters.all, Languages.all, Implementations(root), words)
+            CatalogCheck(
+                resources,
+                Detectors.all,
+                MutationAdapters.all,
+                Languages.all,
+                Implementations(root),
+                words,
+                repositories = repositories
+            )
         return if (options.flag("--write-docs")) {
             val docs = CatalogDocs(Catalog.load(resources), Profile.load(resources), Detectors.all, resources)
             docs.render().forEach { (path, text) ->

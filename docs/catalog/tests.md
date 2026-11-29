@@ -91,10 +91,10 @@ Exemption: `code-slop: allow T1 <reason>`
 The test assigns a timeout, a wait, or another setting of the unit under test, so the test never runs the unit with the
 value that production uses.
 
-Why: Deleting the setting from the production code goes unnoticed. A review of mattermost-plugins found three tests that
-assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test, and the tests still
-passed after the setting was deleted from the production code. The third sets a package variable that exists only for
-the tests (I3). None of the three was a false positive.
+Why: Deleting the setting from the production code goes unnoticed. A review of one repository found three tests that
+assign a timeout or a wait. Two set the HTTP timeout and the poll wait of the unit under test. These tests still passed
+without the setting in the production code. The third sets a package variable that exists only for the tests (I3). None
+of the three was a false positive.
 
 Fix: Test the default of the production code, or inject a clock or a configuration through the public interface and
 assert the behavior that depends on it.

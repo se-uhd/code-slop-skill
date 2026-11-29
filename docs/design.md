@@ -64,9 +64,10 @@ files that the class serves, but not for a detector of a heuristic rule.
   example gives a finding of the detector and the good example none;
 - no field of a general rule, and no field of a group besides its ID, names a language, a framework, or a tool. The
   names are the IDs and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of
-  the profiles, and a list of tools without a profile. A name matches in any case, with hyphens, dots, or spaces between
-  its parts, and with a plural or version suffix. A name that is also an English word, such as `Go`, matches only in its
-  spelling;
+  the profiles, a list of tools without a profile, and the repositories of `[catalog] repositories` of the
+  configuration, which the references of a rule may name. A name matches in any case, with hyphens, dots, or spaces
+  between its parts, and with a plural or version suffix. A name that is also an English word, such as `Go`, matches
+  only in its spelling;
 - no line of a catalog or a profile uses a word of `[vocabulary.avoid]` of the repository (see Avoided words), except
   in `rules/writing.toml`, which lists the words that its rules detect;
 - every rule of `rules/writing.toml` names known kinds of text and a bad and a good example of each, and every rule
