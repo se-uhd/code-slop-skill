@@ -13,13 +13,15 @@ import java.util.TimeZone
  *
  * @property name the path of the limits file, which the messages name
  * @property maxLinesAdvice the advice after the message of a file with too many lines
+ * @property rules the folder of the rule files, whose files without `paths` an entry with `includeUnscopedRules` counts
  */
 class MarkdownLimits(
     val lineLength: Int,
     private val entries: List<MarkdownEntry>,
     private val name: String,
     private val maxLinesAdvice: String,
-    private val compatibility: Compatibility = Compatibility()
+    private val compatibility: Compatibility = Compatibility(),
+    private val rules: String = RuleIndex.FOLDER
 ) {
     /** @param files the lines of each Markdown file by its path relative to the root of the repository */
     fun check(files: Map<String, List<String>>): List<Violation> {
@@ -93,7 +95,7 @@ class MarkdownLimits(
         val violations = mutableListOf<Violation>()
         val unscoped =
             if (entry.includeUnscopedRules) {
-                files.filterKeys { it.startsWith(RULES) && !MarkdownLines(files.getValue(it)).scoped() }
+                files.filterKeys { it.startsWith(rules) && !MarkdownLines(files.getValue(it)).scoped() }
             } else {
                 emptyMap()
             }
@@ -119,16 +121,13 @@ class MarkdownLimits(
     }
 
     companion object {
-        /** The folder of the rule files, whose files without `paths` load with an entry of `includeUnscopedRules`. */
-        const val RULES = ".claude/rules/"
-
         private val TWO_WORDS = Regex("""\S\s+\S""")
 
         /** The line length of MD2 when the limits file sets none. */
         const val DEFAULT_LINE_LENGTH = 120
 
         const val DEFAULT_MAX_LINES_ADVICE =
-            "Move text verbatim to a file that a path-scoped rule or a document in doc/ holds, and never shorten " +
+            "Move text verbatim into a path-scoped rule or into a document that the file links, and never shorten " +
                 "text to meet the limit."
 
         /**
@@ -142,7 +141,8 @@ class MarkdownLimits(
             text: String,
             name: String,
             maxLinesAdvice: String = DEFAULT_MAX_LINES_ADVICE,
-            compatibility: Compatibility = Compatibility()
+            compatibility: Compatibility = Compatibility(),
+            rules: String = RuleIndex.FOLDER
         ): MarkdownLimits {
             val root = requireNotNull(load(text, name) as? Map<*, *>) { "$name has no files." }
             val files = requireNotNull(root.typed<List<*>>("files", name)) { "$name has no files." }
@@ -173,7 +173,7 @@ class MarkdownLimits(
                     )
                 }
             val lineLength = root.typed<Int>("lineLength", name) ?: DEFAULT_LINE_LENGTH
-            return MarkdownLimits(lineLength, entries, name, maxLinesAdvice, compatibility)
+            return MarkdownLimits(lineLength, entries, name, maxLinesAdvice, compatibility, rules)
         }
 
         private fun load(

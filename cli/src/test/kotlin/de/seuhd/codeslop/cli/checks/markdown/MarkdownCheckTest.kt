@@ -211,33 +211,9 @@ class MarkdownCheckTest {
         )
     }
 
-    @Test
-    fun `a changed file of the rule folder of the agents keeps the limits of its loader with another rule index`() {
-        val repository =
-            repository(
-                """
-                lineLength: 120
-                files:
-                  - path: CLAUDE.md
-                    maxLines: 1
-                    includeUnscopedRules: true
-                    source: "test"
-                  - glob: ".claude/rules/*.md"
-                    source: "test"
-                """
-            )
-        repository.write("CLAUDE.md", "# Rules\n")
-        repository.write(".claude/rules/always.md", "# Always\n")
-        val toml = "[markdown.rule-index]\nfolder = \"agent-rules\"\ntargets = []\n"
-
-        val result = check(repository, toml, files = listOf(".claude/rules/always.md"))
-
-        assertThat(result.violations.map { it.path }).containsExactly("CLAUDE.md")
-    }
-
     private val ruleLimits =
         """
-        lineLength: 90
+        lineLength: 100
         files:
           - glob: "*.md"
             source: "test"
@@ -265,16 +241,16 @@ class MarkdownCheckTest {
         val fixed = check(repository, "[markdown.rule-index]\n", fix = true)
 
         assertThat(stale.violations.map { it.toString() }).containsExactly(
-            "CLAUDE.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run gradle " +
-                "ruleIndex instead of editing the list.",
-            "AGENTS.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run gradle " +
-                "ruleIndex instead of editing the list."
+            "CLAUDE.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run " +
+                "code-slop check-markdown --fix instead of editing the list.",
+            "AGENTS.md: the list of the rule files differs from the front matter of .claude/rules/*.md. Run " +
+                "code-slop check-markdown --fix instead of editing the list."
         )
         assertThat(fixed.violations).isEmpty()
         assertThat(Files.readString(repository.root.resolve("CLAUDE.md"))).isEqualTo(
             "intro\n${RuleIndex.BEGIN}\n" +
-                "- `tests.md`: the tests of every module, their names, their levels, and the fixtures that\n" +
-                "  the tests of each level share.\n${RuleIndex.END}\n"
+                "- `tests.md`: the tests of every module, their names, their levels, and the fixtures that the " +
+                "tests\n  of each level share.\n${RuleIndex.END}\n"
         )
         assertThat(Files.readString(repository.root.resolve("AGENTS.md"))).contains(
             "| Rule file | Read it before you change | Content |\n|---|---|---|\n" +
@@ -469,7 +445,8 @@ class MarkdownCheckTest {
     @Test
     fun `the table rule-index names the folder, the targets, the tables, and the command`() {
         val repository = repository(ruleLimits.replace(".claude/rules/", "agent-rules/"))
-        repository.write("README.md", "${RuleIndex.BEGIN}\nold\n${RuleIndex.END}\n")
+        val begin = RuleIndex.begin("make rules", "agent-rules/")
+        repository.write("README.md", "$begin\nold\n${RuleIndex.END}\n")
         repository.write("agent-rules/a.md", "---\ndescription: \"the rule a\"\npaths:\n  - \"src/**\"\n---\n")
         repository.write("agent-rules/notes.txt", "no rule\n")
         val toml =
@@ -484,7 +461,7 @@ class MarkdownCheckTest {
                 "rules instead of editing the list."
         )
         assertThat(Files.readString(repository.root.resolve("README.md")))
-            .isEqualTo("${RuleIndex.BEGIN}\n- `a.md`: the rule a\n${RuleIndex.END}\n")
+            .isEqualTo("$begin\n- `a.md`: the rule a\n${RuleIndex.END}\n")
     }
 
     @Test

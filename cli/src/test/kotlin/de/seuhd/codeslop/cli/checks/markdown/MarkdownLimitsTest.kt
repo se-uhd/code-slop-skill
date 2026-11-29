@@ -103,6 +103,24 @@ class MarkdownLimitsTest {
     }
 
     @Test
+    fun `includeUnscopedRules counts the rule files of the folder that the limits get`() {
+        val yaml =
+            "files:\n  - path: CLAUDE.md\n    maxLines: 2\n    includeUnscopedRules: true\n    source: \"test\"\n"
+        val files =
+            mapOf(
+                "CLAUDE.md" to listOf("# Rules"),
+                "agent-rules/a.md" to listOf("# A", "Text."),
+                ".claude/rules/b.md" to listOf("# B")
+            )
+        val limits = MarkdownLimits.parse(yaml, "limits.yml", rules = "agent-rules/")
+
+        assertThat(limits.check(files).filter { it.path == "CLAUDE.md" }.map { it.message })
+            .singleElement()
+            .asString()
+            .startsWith("3 lines with agent-rules/a.md,")
+    }
+
+    @Test
     fun `a limits file without lineLength allows 120 characters, as MD2 says`() {
         val files = mapOf("a.md" to listOf("x".repeat(120), "y".repeat(121)))
 

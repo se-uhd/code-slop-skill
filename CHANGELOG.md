@@ -386,3 +386,6 @@ in the README. Every release is also a Git tag.
   matter of MADR or the `Date:` line of Michael Nygard, and the templates of both no longer stop the check.
 - An optional section of the template may be missing from a record, and `fileName` of an `adr` entry sets the
   pattern of the name, by default a number of three or more digits, so MD7 also numbers `0001-name.md`.
+- The rule index names `code-slop check-markdown --fix` by default, and its default marker line names the command and
+  the folder, so a repository with `command = "gradle ruleIndex"` keeps the marker of Coffee Kitty and campus.
+- `includeUnscopedRules` counts the rule files of `[markdown.rule-index] folder`, and the advice of MD3 names no folder.

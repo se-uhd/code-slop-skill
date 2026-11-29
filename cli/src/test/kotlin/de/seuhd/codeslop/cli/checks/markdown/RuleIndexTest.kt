@@ -8,7 +8,8 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 
 class RuleIndexTest {
-    private val settings = RuleIndexSettings(".claude/rules/", listOf("CLAUDE.md"), emptyList(), false, false, "x")
+    private val settings =
+        RuleIndexSettings(".claude/rules/", listOf("CLAUDE.md"), emptyList(), false, false, RuleIndex.COMMAND)
     private val rule = listOf("---", "description: \"one two\"", "paths:", "  - \"src/**\"", "---")
 
     private fun render(
