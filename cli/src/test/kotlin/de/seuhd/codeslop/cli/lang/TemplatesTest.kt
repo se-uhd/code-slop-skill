@@ -51,6 +51,7 @@ class TemplatesTest {
     @Test
     fun `a template that the text ends in keeps the code of its interpolation`() {
         assertThat(rendered(file("kotlin", "f(\"a \${g(1"))).isEqualTo("f ( \"a \" g ( 1")
+        assertThat(rendered(file("kotlin", "f(\"a \$bc"))).isEqualTo("f ( \"a \" bc")
         assertThat(rendered(file("typescript", "f(`a \${g(1)}"))).isEqualTo("f ( \"a \" g ( 1 ) \"\"")
     }
 

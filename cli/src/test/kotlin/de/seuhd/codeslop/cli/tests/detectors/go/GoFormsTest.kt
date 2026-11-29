@@ -251,6 +251,28 @@ class GoFormsTest {
     }
 
     @Test
+    fun `finds an assertion object of a package under an alias and one assigned to a declared variable`() {
+        val text =
+            """
+            import (
+                ta "github.com/stretchr/testify/assert"
+            )
+
+            func TestCart(t *testing.T) {
+                a := ta.New(t)
+                a.Equal(total, total)
+                var r *ta.Assertions
+                r = ta.New(t)
+                r.Equal(total, total)
+                o := other.New(t)
+                o.Equal(total, total)
+            }
+            """.trimIndent()
+
+        assertThat(lines(TestifyTrivialAssertion(), text)).containsExactly(7, 10)
+    }
+
+    @Test
     fun `finds a literal checked for nil and a comparison of a value with itself in other assertions`() {
         val text =
             """
