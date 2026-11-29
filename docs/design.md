@@ -237,7 +237,9 @@ code-slop check-comments [--root <dir>] [--config <file>] [--drafts] [<file>...]
 code-slop check-messages [--root <dir>] [--config <file>] [<file>...]
 ```
 
-Without `--root`, the root is the worktree that holds the working directory.
+Without `--root`, the root is the worktree that holds the working directory. `--help` after a command prints its
+usage on stdout and exits with 0, before the command reads an option or its input, and `code-slop --help` prints the
+usage of all commands.
 
 ## Configuration of a repository
 

@@ -75,13 +75,96 @@ class CliTest {
         val code = run("hook", "--root", repository.root.toString(), "--session", input = event)
 
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(out.toString()).isEmpty()
+        assertThat(out.toString() + err.toString()).isEmpty()
     }
 
     @Test
     fun `fails with the usage without a command`() {
         assertThat(run()).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).startsWith("Usage:")
+    }
+
+    @Test
+    fun `prints on stdout with 0 on --help the usage that a call without a command prints on stderr`() {
+        run()
+        val usage = err.toString()
+        err.reset()
+
+        assertThat(run("--help")).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString()).isEqualTo(usage)
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "check-commit",
+            "check-markdown",
+            "check-comments",
+            "check-messages",
+            "scan-tests",
+            "hook",
+            "check-text",
+            "vendor",
+            "mutation",
+            "catalog",
+            "writing",
+            "glossary",
+            "tropes",
+            "writing-rules"
+        ]
+    )
+    fun `prints the usage of a command on stdout and exits with 0 on --help`(command: String) {
+        assertThat(
+            run(command, "--root", work.resolve("missing").toString(), "--help")
+        ).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString()).startsWith("Usage: code-slop $command ")
+        assertThat(err.toString()).isEmpty()
+    }
+
+    @Test
+    fun `names the options of a repository after the commands that take them`() {
+        run("scan-tests", "--help")
+        val scan = out.toString()
+        out.reset()
+        run("tropes", "--help")
+
+        assertThat(scan).contains("--config <file>")
+        assertThat(out.toString()).doesNotContain("--config")
+    }
+
+    @Test
+    fun `names the file and the reason of an error of the file system`() {
+        val repository = Repository(work.resolve("repo"))
+        repository.write(".claude", "a file where vendor writes a directory\n")
+        repository.commit()
+
+        assertThat(run("vendor", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().trim().lines())
+            .singleElement()
+            .asString()
+            .contains(".claude")
+            .doesNotContain("Exception")
+    }
+
+    @Test
+    fun `names in the usage of all commands each command that prints its usage`() {
+        run("--help")
+        val commands =
+            out
+                .toString()
+                .lines()
+                .filter { COMMAND.matches(it) }
+                .map { it.trim().substringBefore(' ') }
+
+        val pages =
+            commands.map { command ->
+                out.reset()
+                run(command, "--help") to out.toString()
+            }
+
+        assertThat(commands).hasSize(COMMANDS).containsAll(Checks.all.map { it.name })
+        assertThat(pages).allMatch { (code, page) -> code == CheckResult.EXIT_CLEAN && page.startsWith("Usage:") }
     }
 
     @Test
@@ -349,5 +432,10 @@ class CliTest {
 
         assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).contains("--fixx", "nosuch.md", "nosuch.kt")
+    }
+
+    private companion object {
+        val COMMAND = Regex("""^  [a-z][a-z-]+ .*""")
+        const val COMMANDS = 14
     }
 }

@@ -92,12 +92,12 @@ class Cli(
     fun run(args: List<String>): Int {
         val command = args.firstOrNull()
         val rest = args.drop(1)
+        val usage = USAGES.firstOrNull { it.name == command }
         return try {
-            when (command) {
-                "--version", "version" -> CheckResult.EXIT_CLEAN.also { terminal.out.println("code-slop $VERSION") }
-                "hook" -> hook(rest)
-                in Commands.ALL -> Commands.ALL.getValue(command.orEmpty())(terminal, rest)
-                else -> Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
+            when {
+                command == Options.HELP -> help(usageOfAll())
+                usage != null && Options.help(rest) -> help(usage.page())
+                else -> dispatch(command, rest)
             }
         } catch (e: UsageException) {
             terminal.err.println("code-slop $command: ${e.message}")
@@ -116,6 +116,17 @@ class Cli(
             CheckResult.EXIT_FAILURE
         }
     }
+
+    private fun dispatch(
+        command: String?,
+        rest: List<String>
+    ): Int =
+        when (command) {
+            "--version", "version" -> CheckResult.EXIT_CLEAN.also { terminal.out.println("code-slop $VERSION") }
+            "hook" -> hook(rest)
+            in Commands.ALL -> Commands.ALL.getValue(command.orEmpty())(terminal, rest)
+            else -> Checks.byName(command.orEmpty())?.let { Commands.check(terminal, it.name, rest) } ?: usage()
+        }
 
     private fun describe(e: IOException): String =
         when (e) {
@@ -140,47 +151,113 @@ class Cli(
         return output.exitCode
     }
 
+    private fun help(text: String): Int {
+        terminal.out.println(text)
+        return CheckResult.EXIT_CLEAN
+    }
+
     private fun usage(): Int {
-        terminal.err.println(USAGE)
+        terminal.err.println(usageOfAll())
         return CheckResult.EXIT_FAILURE
     }
 
     companion object {
         val VERSION: String = Cli::class.java.`package`?.implementationVersion ?: "development"
 
-        private val USAGE =
+        private const val SUMMARY_COLUMN = 58
+
+        private val OPTIONS =
             """
-            Usage: code-slop <command> [options]
-
-            Commands:
-              check-commit [--range <range> | --message-file <file>]  check commit messages
-              check-markdown [--fix] [--only rule-index] [<file>...]   check Markdown files
-              check-comments [--drafts] [<file>...]                    check the comments of code files
-              check-messages [<file>...]                               check the messages of code files
-              scan-tests [<file>...]                                   scan test files against the test catalog
-                [--candidates] [--create-baseline | --update-baseline | --check-baseline-against <rev>]
-                [--update-follows] [--list]
-              hook [--root <dir>] [--session]                          dispatch a hook event from stdin
-              check-text --kind <kind> [<file>...]                     check a post, brief, report, or reply
-              vendor [--check | --force]                               copy the skills and launchers into a repository
-              mutation --tool <tool> <report>                          summarize the report of a mutation tool
-                [--targets --since <rev> [--base <rev>] [--unmutated <file>] [--project <dir>]
-                  [--include | --exclude | --ignore <glob>,...]]
-                [--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]
-              catalog (--check | --write-docs) [--root <dir>]          check the layers of a checkout of code-slop
-              writing [--kinds <kinds>] [--range <range>] [<file>...] report the writing rules of a repository
-                [--max-count <n>] [--candidates] [--as <kind>]
-              glossary [--check] [--glossary <file>] [--exclude <globs>] list the terms of a repository, or check them
-                [--min-uses <n>]
-              tropes [--file <file>...]                                fetch the trope catalog, or check local copies
-              writing-rules [--check] --source <dir> [--root <dir>]    copy the writing rules of ai-slop, or check them
-              --version                                                print the version
-
-            Options of the checks, scan-tests, and vendor:
+            Options of the checks, scan-tests, vendor, writing, glossary, and check-text:
               --root <dir>     the root of the repository (default: the worktree of the working directory)
               --config <file>  the configuration (default: the first of code-slop.toml, .code-slop.toml,
                                config/code-slop.toml, and .claude/code-slop/code-slop.toml in the root)
             """.trimIndent()
+
+        private val USAGES =
+            listOf(
+                Usage("check-commit", "[--range <range> | --message-file <file>]", "check commit messages"),
+                Usage("check-markdown", "[--fix] [--only rule-index] [<file>...]", "check Markdown files"),
+                Usage("check-comments", "[--drafts] [<file>...]", "check the comments of code files"),
+                Usage("check-messages", "[<file>...]", "check the messages of code files"),
+                Usage(
+                    "scan-tests",
+                    "[<file>...]\n[--candidates] [--create-baseline | --update-baseline | --check-baseline-against " +
+                        "<rev>]\n[--update-follows] [--list]",
+                    "scan test files against the test catalog"
+                ),
+                Usage("hook", "[--root <dir>] [--session]", "dispatch a hook event from stdin", options = false),
+                Usage("check-text", "--kind <kind> [<file>...]", "check a post, brief, report, or reply"),
+                Usage("vendor", "[--check | --force]", "copy the skills and launchers into a repository"),
+                Usage(
+                    "mutation",
+                    "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
+                        "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
+                        "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]",
+                    "summarize the report of a mutation tool",
+                    options = false
+                ),
+                Usage(
+                    "catalog",
+                    "(--check | --write-docs) [--root <dir>]",
+                    "check the layers of a checkout of code-slop",
+                    options = false
+                ),
+                Usage(
+                    "writing",
+                    "[--kinds <kinds>] [--range <range>] [<file>...]\n[--max-count <n>] [--candidates] [--as <kind>]",
+                    "report the writing rules of a repository"
+                ),
+                Usage(
+                    "glossary",
+                    "[--check] [--glossary <file>] [--exclude <globs>]\n[--min-uses <n>]",
+                    "list the terms of a repository, or check them"
+                ),
+                Usage(
+                    "tropes",
+                    "[--file <file>...]",
+                    "fetch the trope catalog, or check local copies",
+                    options = false
+                ),
+                Usage(
+                    "writing-rules",
+                    "[--check] --source <dir> [--root <dir>]",
+                    "copy the writing rules of ai-slop, or check them",
+                    options = false
+                )
+            )
+
+        private fun usageOfAll(): String =
+            (
+                listOf("Usage: code-slop <command> [options]", "", "Commands:") +
+                    USAGES.flatMap { it.lines() } +
+                    listOf(
+                        "  --version".padEnd(SUMMARY_COLUMN) + " print the version",
+                        "  --help".padEnd(SUMMARY_COLUMN) + " print this usage, or after a command its usage",
+                        "",
+                        OPTIONS
+                    )
+            ).joinToString("\n")
+    }
+
+    private class Usage(
+        val name: String,
+        private val synopsis: String,
+        private val summary: String,
+        private val options: Boolean = true
+    ) {
+        fun lines(): List<String> {
+            val lines = synopsis.lines()
+            val first = "  $name ${lines.first()}".padEnd(SUMMARY_COLUMN) + " $summary"
+            return listOf(first) + lines.drop(1).map { "    $it" }
+        }
+
+        fun page(): String {
+            val lines = synopsis.lines()
+            val usage = listOf("Usage: code-slop $name ${lines.first()}") + lines.drop(1).map { "    $it" }
+            val about = listOf("", summary.replaceFirstChar(Char::uppercaseChar) + ".")
+            return (usage + about + listOfNotNull(OPTIONS.takeIf { options }?.let { "\n$it" })).joinToString("\n")
+        }
     }
 }
 

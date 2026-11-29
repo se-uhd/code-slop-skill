@@ -384,3 +384,5 @@ in the README. Every release is also a Git tag.
   the test, `assert.False` of testify, `assert.ok(!s.includes(x))`, `isFalse()`, and `[[ $output != *x* ]]` of Bats.
 - I5 takes a timer in the array of `Promise.race` next to another promise as the deadline of a wait for an event, as
   the fix of the rule recommends, and no longer reports it.
+- Each command prints its usage on stdout and exits with 0 on `--help`, which `scan-tests` refused as an unknown
+  option, and `code-slop --help` prints the usage of all commands.

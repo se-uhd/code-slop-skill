@@ -35,6 +35,13 @@ class OptionsTest {
     }
 
     @Test
+    fun `asks for the usage with --help anywhere before a double dash`() {
+        assertThat(Options.help(listOf("a", "--root", "--help"))).isTrue()
+        assertThat(Options.help(listOf("a", "--", "--help"))).isFalse()
+        assertThat(Options.help(listOf("--helpful"))).isFalse()
+    }
+
+    @Test
     fun `rejects an unknown flag and an option without its value`() {
         assertThatThrownBy { Options.parse(listOf("--nonsense"), valued, known) }
             .isInstanceOf(UsageException::class.java)
