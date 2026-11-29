@@ -418,3 +418,5 @@ in the README. Every release is also a Git tag.
   detector `SpringWeakStatus`, also in a test without AssertJ, and the profile of AssertJ no longer knows them.
 - T2b finds a constant by a word of a limit at any place of its name, such as `NAME_LENGTH_MAX`, but not a string, and
   `prefixes` adds the prefixes of a repository instead of replacing `MAX_` and `MIN_`.
+- I1 counts the words of every script, and two characters of a script without spaces, such as Japanese, as a word, so
+  a text in Cyrillic reaches `min-words`. N5 takes a reason of a disabled test in any script.

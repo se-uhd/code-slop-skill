@@ -325,7 +325,7 @@ class Junit5DisabledWithoutReason : Detector {
     private fun words(text: String): Int = WORD.findAll(text).count()
 
     private companion object {
-        private val WORD = Regex("[A-Za-z]{2,}")
+        private val WORD = Regex("\\p{L}{2,}")
         const val MIN_WORDS = 2
         const val ABORTED = "TestAbortedException"
         const val MESSAGE =
