@@ -51,7 +51,7 @@ files instead.
 | no-light-verb-phrases | The text uses the verb of an action instead of a light verb and a noun | heuristic |  |
 | no-passive-without-actor | The text names the actor instead of a passive verb | heuristic |  |
 | no-list-announcement | A sentence before a list states its claim instead of announcing the list | heuristic |  |
-| define-abbreviations | An abbreviation has a definition | heuristic |  |
+| define-abbreviations | An abbreviation has a definition | deterministic | `check-markdown` |
 
 ## Rules
 
@@ -822,13 +822,13 @@ References:
 ### define-abbreviations: An abbreviation has a definition
 
 An abbreviation of capital letters, with or without digits, has a definition. The text defines it with its words, as in
-`Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository has a
-row for it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.
+`Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository defines
+it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.
 
 Why: A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then
 guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot
-tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so a review judges each
-candidate.
+tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the glossary of the
+repository defines such a name.
 
 Fix: Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the
 abbreviation in parentheses at its first use, or add a row for it to the glossary.
@@ -836,7 +836,8 @@ abbreviation in parentheses at its first use, or add a row for it to the glossar
 Exemption: A code span and a code block keep their words. A word that is no abbreviation stays. Such a word also appears
 in lowercase in the text, such as `NEVER`, or it has more than five letters, such as `INVARIANT`. A word of the list
 `capitals` is in capitals by a convention, such as a method of HTTP or a key word of RFC 2119, and it stays too. An
-identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name.
+identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that a term or a variant of
+the glossary holds, such as `TLA+` in `TLA+ model`, is defined.
 
 References:
 

@@ -494,12 +494,13 @@ which only the review skills and the hooks of these texts read. They have three 
   finding there needs a new wording.
 - The rules of instructions and briefs follow the layer of Simplified Technical English (STE) of ai-slop.
   `sentence-within-word-limit` limits a sentence to 35 words, and `no-personification` refuses a thing as the subject of
-  a verb of a person, such as a repository that fixes or a record that chooses. The heuristic rules report candidates:
-  `one-point-per-long-sentence` a sentence of 26 to 35 words, `no-light-verb-phrases` a light verb with the noun of an
-  action, `no-passive-without-actor` a passive verb without its actor, `no-list-announcement` a sentence that announces
-  a list with a pronoun, and `define-abbreviations` an abbreviation without a definition. `define-abbreviations` counts
-  as defined an abbreviation in parentheses after its words, an abbreviation before words with its initials, a term or a
-  variant of the glossary of the repository, and the common abbreviations of the rule.
+  a verb of a person, such as a repository that fixes or a record that chooses. `define-abbreviations` refuses an
+  abbreviation without a definition. It counts as defined an abbreviation in parentheses after its words, an
+  abbreviation before words with its initials, a term or a variant of the glossary of the repository, a name in capitals
+  inside one, such as `TLA+` in `TLA+ model`, and the common abbreviations of the rule. The heuristic rules report
+  candidates: `one-point-per-long-sentence` a sentence of 26 to 35 words, `no-light-verb-phrases` a light verb with the
+  noun of an action, `no-passive-without-actor` a passive verb without its actor, and `no-list-announcement` a sentence
+  that announces a list with a pronoun.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
@@ -806,7 +807,7 @@ kind. The writing rules implement it as a service of `java.util.ServiceLoader` i
 | comment, message | `comment`, `message`: the STE subset and the tropes of comments | yes | refused (`no-first-person-voice`) |
 | commit | `commit`: the commit format and the tropes of commits | yes | refused (`no-first-person-voice`) |
 | post: pull request, merge request, issue, comment, chat | `doc` and `pr`: the general subset and the tropes of pull requests | yes | allowed |
-| brief | `doc`: the general subset, and the rules of instructions: `sentence-within-word-limit` and `no-personification`, and `one-point-per-long-sentence`, `no-light-verb-phrases`, `no-passive-without-actor`, `no-list-announcement`, and `define-abbreviations` as candidates | yes | allowed |
+| brief | `doc`: the general subset, and the rules of instructions: `sentence-within-word-limit`, `no-personification`, and `define-abbreviations`, and `one-point-per-long-sentence`, `no-light-verb-phrases`, `no-passive-without-actor`, and `no-list-announcement` as candidates | yes | allowed |
 | report, reply | `doc`: the general subset | yes | allowed |
 
 `plugins/code-slop/hooks/texts.toml` lists for each kind the rules that refuse a text, from the measurement of

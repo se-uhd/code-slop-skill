@@ -1216,19 +1216,20 @@ examples = [
 id = "define-abbreviations"
 title = "An abbreviation has a definition"
 trope = "Invented concept labels (rising)"
-detection = "heuristic"
+detection = "deterministic"
 detector = "abbreviations"
 kinds = ["instruction", "brief"]
+checked-by = ["check-markdown"]
 principle = """
 An abbreviation of capital letters, with or without digits, has a definition. The text defines it with its words, as \
 in `Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository \
-has a row for it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
+defines it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
 """
 rationale = """
 A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then \
 guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot \
-tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so a review judges \
-each candidate.\
+tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the glossary of \
+the repository defines such a name.\
 """
 fix = """
 Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the \
@@ -1238,7 +1239,8 @@ exemption = """
 A code span and a code block keep their words. A word that is no abbreviation stays. Such a word also appears in \
 lowercase in the text, such as `NEVER`, or it has more than five letters, such as `INVARIANT`. A word of the list \
 `capitals` is in capitals by a convention, such as a method of HTTP or a key word of RFC 2119, and it stays too. An \
-identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name.\
+identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that a term or a variant \
+of the glossary holds, such as `TLA+` in `TLA+ model`, is defined.\
 """
 references = ["ai-slop-skill, rules-general.md (G.define-once)"]
 abbreviations = ["AI", "API", "ASCII", "CI", "CLI", "CPU", "CSS", "CSV", "DNS", "FAQ", "GB", "GPU", "GUI", "HEAD", "HTML", "HTTP", "HTTPS", "ID", "IDE", "IP", "ISO", "JDK", "JSON", "JVM", "KB", "LLM", "MB", "MIT", "OK", "OS", "PDF", "PNG", "PR", "README", "RFC", "SDK", "SHA", "SQL", "SSH", "SVG", "TCP", "TLS", "TODO", "TOML", "UI", "URI", "URL", "UTC", "UTF", "UUID", "VM", "XML", "YAML", "ZIP"]

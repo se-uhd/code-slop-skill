@@ -1,7 +1,8 @@
 # The writing rules that refuse a text of each kind that the hooks check outside of the files of a repository
 # (docs/design.md, hooks of the texts). Every other deterministic rule of the kind gives a note, which never blocks. A
 # rule is in a list only when the measurement of docs/measurements.md found no false positive of it in texts of the
-# kind. A rule of a convention, such as `no-stock-phrases`, blocks only in a repository that names it in [writing]
+# kind, besides `define-abbreviations`, whose false positives are names in capitals that the glossary of a repository
+# defines. A rule of a convention, such as `no-stock-phrases`, blocks only in a repository that names it in [writing]
 # conventions. A reply never blocks, so its list is empty.
 
 [post]
@@ -18,6 +19,7 @@ blocking = [
     "no-promotional-language", "no-question-headings", "plain-location-wording", "no-suspense-transitions",
     "no-ornate-nouns", "no-patronizing-analogies", "no-imagine-openings", "plain-copula", "no-inflated-verbs",
     "no-worth-noting-phrases", "no-pedagogical-voice", "no-figurative-jargon", "no-stock-phrases", "no-personification",
+    "define-abbreviations",
 ]
 
 [report]

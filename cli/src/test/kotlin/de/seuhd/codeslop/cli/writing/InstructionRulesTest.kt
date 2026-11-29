@@ -76,6 +76,10 @@ class InstructionRulesTest {
 
         assertThat(found("define-abbreviations", text)).containsExactly(1)
         assertThat(found("define-abbreviations", text, WritingContext(glossary = setOf("RW")))).isEmpty()
+        val names = "Ask the HSE office, and run the TLC checker.\n"
+        val glossary = WritingContext(glossary = setOf("HSE examination office", "TLC"))
+        assertThat(found("define-abbreviations", names)).containsExactly(1, 1)
+        assertThat(found("define-abbreviations", names, glossary)).isEmpty()
         assertThat(found("define-abbreviations", "The XYZ (an unrelated text) stays.\n")).containsExactly(1)
         assertThat(
             found("define-abbreviations", "Use JS (JavaScript) here, and RDB (Relational Data Base).\n")

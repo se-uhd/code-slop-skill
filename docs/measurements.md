@@ -530,7 +530,7 @@ session.
 | `no-light-verb-phrases` | all 13 of the first run | 9: a causative `make`, as in `make a failing check pass`, and `give` with two objects | candidate |
 | `no-passive-without-actor` | 20 | 9: an adjective such as `is untrusted`, an idiom such as `what is left`, or an unknown actor | candidate |
 | `no-list-announcement` | all 6 | 2: `They` after the sentence that names its subject | candidate |
-| `define-abbreviations` | every distinct abbreviation of 338 hits | 4: `IntelliJ IDEA` twice, the level `AA` of WCAG, and the graph format `DOT` | candidate |
+| `define-abbreviations` | every distinct abbreviation of 338 hits | 4: `IntelliJ IDEA` twice, the level `AA` of WCAG, and the graph format `DOT` | candidate, deterministic after the keys (below) |
 
 The first run found false findings that the tuning removed. Each change has a test that failed before it:
 
@@ -555,6 +555,31 @@ The findings of code-slop are rewritten, and `gradle check` passes with `instruc
 remaining `define-abbreviations` candidates of code-slop were the old rule IDs, such as `CM13`, which the keys of the
 rules replaced. The rewrite split long sentences into sentences of 26 to 35 words, so `one-point-per-long-sentence` has
 more candidates than before.
+
+### Abbreviations after the keys of the rules
+
+The keys of the rules removed the old IDs from the instructions, and `define-abbreviations` became deterministic, so it
+fails in `instruction` and refuses a brief. A name in capitals inside a term or a variant of the glossary now counts as
+defined, such as `TLA+` in `TLA+ model` of mattermost-plugins. On 2026-11-29, `code-slop writing --candidates` of the
+branch `rename-keys` ran again over the texts above, at the same commits, with code-slop at that branch. A false hit is
+a name in capitals that is no abbreviation. A rule ID of another tool, such as `MD038` of markdownlint, counts as a true
+hit, as the old IDs of code-slop did.
+
+| Texts | Hits before | Hits after | False hits |
+| --- | --- | --- | --- |
+| code-slop | 9 | 0 | 0 |
+| ai-slop | 40 | 41 | 5: the bibliography `DBLP` |
+| coffee-kitty | 24 | 19 | 4: the model checker `TLC` twice, the mutation tool `PIT`, and `IDEA` of IntelliJ IDEA |
+| campus | 80 | 77 | 9: the character `NUL` three times, `TLC`, `IDEA`, the tool `PMD`, `GNU`, the level `AA` of WCAG, and `ES2022` |
+| mattermost | 15 | 14 | 2: `TLC` twice |
+| pi-mail | 2 | 2 | 1: `TLC` |
+| seuhd-infra | 1 | 1 | 0 |
+| briefs, in an empty repository | 167 | 167 | 43: `PIT` 28 times, `TLC` 12 times, `NUL`, the graph format `DOT`, and the algorithm `A256GCM` of JWE |
+| briefs, with the glossary of code-slop | | 56 | 3: `NUL`, `DOT`, and `A256GCM` |
+
+Each false hit is a name that a glossary can define, as the glossary of code-slop defines `PIT` and `TLC`. No consumer
+names `instruction` in `[writing] kinds`, so the hits of its instructions fail no check, and its briefs get the
+glossary of the repository.
 
 ## Comment rules on third-party code
 

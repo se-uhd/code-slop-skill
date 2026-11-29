@@ -26,7 +26,7 @@ names, are a kind of their own, which only the review and the glossary check rea
 | Preamble (new) | commit, post, comment, instruction, brief | `This commit updates ...`, `This function is responsible for`, `These hide an effect:` before a list | `no-self-announcement`; `no-announcing-doc-comment` in doc comments and `no-list-announcement` before a list, heuristic |
 | Grandiose stakes inflation (rising) | commit, post, doc | `a critical fix that greatly improves the reliability` | `no-stakes-inflation`, heuristic |
 | Compulsive counting (new) | commit, post, doc | `This change makes three improvements:` | `no-compulsive-counting`, heuristic |
-| Invented concept labels (rising) | comment, doc, name, instruction, brief | `the retry paradox`, a test named after an invented label, `RW` for an area of a review | candidates of `code-slop glossary --check`; `define-abbreviations` for an abbreviation, heuristic |
+| Invented concept labels (rising) | comment, doc, name, instruction, brief | `the retry paradox`, a test named after an invented label, `RW` for an area of a review | candidates of `code-slop glossary --check`; `define-abbreviations` for an abbreviation |
 | Rule of Three (consistent) | doc, post | `fast, reliable, and secure` in a README | judgment |
 | Belaboring the unnecessary (new) | comment, post | a comment that defends an obvious choice at length | judgment |
 | Magic adverbs (consistent) | comment, commit, doc, message | `quietly drops the event`, `seamlessly` | `no-magic-adverbs` |

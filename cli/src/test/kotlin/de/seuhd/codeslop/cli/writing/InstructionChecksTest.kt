@@ -141,7 +141,7 @@ class InstructionChecksTest {
     }
 
     @Test
-    fun `a brief with a thing as the actor or a long sentence is refused, and the abbreviations give no refusal`() {
+    fun `a brief with a thing as the actor, an undefined abbreviation, or a long sentence is refused`() {
         val findings =
             WritingTexts().check(
                 dir,
@@ -152,7 +152,11 @@ class InstructionChecksTest {
 
         assertThat(
             rules(findings.blocking)
-        ).containsExactly("brief:1 no-personification", "brief:5 sentence-within-word-limit")
+        ).containsExactly(
+            "brief:1 no-personification",
+            "brief:3 define-abbreviations",
+            "brief:5 sentence-within-word-limit"
+        )
         assertThat(findings.notes).isEmpty()
         val post = listOf(Text("post", "Keep the option that the record chose.\n"))
         val posted = WritingTexts().check(dir, Config.EMPTY, SessionText.POST, post)

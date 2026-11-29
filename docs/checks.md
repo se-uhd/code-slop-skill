@@ -288,7 +288,7 @@ To check one text before it goes out, such as a brief before an agent starts a s
 file and run `code-slop check-text --kind brief <file>`, or pass it on stdin. The command exits with 2 and lists the
 findings of the rules that refuse a brief, and it prints the other findings as notes.
 `code-slop writing --as brief --candidates <file>` also prints the candidates of the heuristic rules, such as
-`define-abbreviations` for an abbreviation without a definition.
+`one-point-per-long-sentence` for a sentence of 26 to 35 words.
 
 ## `[messages]`
 

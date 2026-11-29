@@ -17,8 +17,10 @@ in the README. Every release is also a Git tag.
   the catalogs. `check-markdown` and `catalog --check` apply its rules when `[writing] kinds` names it.
 - `sentence-within-word-limit` limits the sentences of instructions and briefs to 35 words, and `no-personification`
   refuses a repository, a record, or a rule as the subject of a verb of a person. Both refuse a brief in the hooks.
-- In instructions and briefs, heuristic rules report long sentences, light verbs, passives without an actor, sentences
-  that announce a list, and abbreviations without a definition.
+- In instructions and briefs, heuristic rules report long sentences, light verbs, passives without an actor, and
+  sentences that announce a list.
+- `define-abbreviations` refuses an abbreviation without a definition in instructions and briefs, and a name in
+  capitals inside a term of the glossary, such as `TLA+` in `TLA+ model`, counts as defined.
 - `check-messages` checks the messages of the code, and the checks of comments, Markdown files, and commit messages
   apply the writing rules of their kind.
 - `gradle syncWritingRules` copies the selected rules of ai-slop-skill at a pinned version into `rules/ai-slop/`, and
