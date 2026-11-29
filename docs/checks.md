@@ -225,7 +225,9 @@ Markdown files, the string literals with prose, and the identifiers of a reposit
 Without `--check`, it prints a table of the terms of the glossary and the compounds of the identifiers that the prose
 uses. With `--check`, it fails on an avoided word that is also a term and on a use of a word that a row avoids in every
 sense, and it prints the candidates of the review, as `GlossaryCheck` describes them. `[glossary] exclude` keeps
-records and data out.
+records and data out. The glossary reads the concept tables whose first header is `Term`, `Preferred term`, or
+`Concept`, a table with the column `Accepted form` as the variants of its terms, the value tables, and the table of
+vocabulary to avoid. Both commands name each other table of the glossary on stderr, with its line and its header.
 
 `code-slop tropes [--file <file>...]` prints the trope catalog of tropes.fyi, which it fetches and checks as
 `fetch_tropes.py` of ai-slop does, and it prints the size, the count of trope headings, and the start of the SHA-256 on

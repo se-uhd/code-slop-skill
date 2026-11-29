@@ -389,3 +389,5 @@ in the README. Every release is also a Git tag.
 - The rule index names `code-slop check-markdown --fix` by default, and its default marker line names the command and
   the folder, so a repository with `command = "gradle ruleIndex"` keeps the marker of Coffee Kitty and campus.
 - `includeUnscopedRules` counts the rule files of `[markdown.rule-index] folder`, and the advice of MD3 names no folder.
+- `code-slop glossary` reads the concept tables headed `Preferred term` or `Concept` and the accepted forms of an
+  older glossary of ai-slop, and it names each table that it does not read on stderr.
