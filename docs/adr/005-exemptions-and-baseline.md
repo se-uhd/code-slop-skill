@@ -34,8 +34,8 @@ The second option, because one form works in every language and in the reports o
   The reason needs at least two words, and an unknown rule key is an error.
 * An exemption comment that starts its line continues on the next lines of its comment, up to three lines in all, so
   that a repository can wrap one that is longer than its line limit. The keys stand on the first line, and the reason
-  is the text after them on all lines. The comment stops at an empty comment line, at a line with another directive,
-  and at the end of the comment, and an exemption comment after code on its line does not continue.
+  is the text after them on all lines. The comment stops at an empty comment line, at a line with another directive of
+  code-slop, and at the end of the comment, and an exemption comment after code on its line does not continue.
 * `[tests.rules.<key>]` of `code-slop.toml` turns a rule off for globs, for a decision of the repository such as models
   that read the code by reflection.
 * The baseline `code-slop-baseline.tsv` holds the tolerated count per rule and file and may only fall. A scan fails on
