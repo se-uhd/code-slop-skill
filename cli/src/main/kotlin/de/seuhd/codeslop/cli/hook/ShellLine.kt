@@ -282,7 +282,7 @@ internal class ShellLine private constructor(
         private const val HEREDOC = "<<"
         private const val FIRST_PROCESS_FD = 63
         private val EXPANSION =
-            Regex("""\\[${'$'}`\\]|\$\([^)]*\)|\$\{[^}]*}|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9?@*#!$-]|`[^`]*`""")
+            Regex($$"""\\[$`\\]|\$\([^)]*\)|\$\{[^}]*}|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9?@*#!$-]|`[^`]*`""")
 
         private fun expand(body: String): String =
             EXPANSION.replace(body) { match ->
@@ -464,7 +464,7 @@ internal class ShellWords(
                 nested()
             }
 
-            cursor.skip("\${") -> {
+            cursor.skip($$"${") -> {
                 cursor.pos = closing("{", "}")
                 ShellLine.MARK
             }

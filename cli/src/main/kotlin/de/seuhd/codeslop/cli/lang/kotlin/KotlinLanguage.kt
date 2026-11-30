@@ -35,4 +35,4 @@ class KotlinLanguage : LanguageAdapter {
         )
 }
 
-private val KOTLIN_INTERPOLATION = "\${" to "}"
+private val KOTLIN_INTERPOLATION = $$"${" to "}"

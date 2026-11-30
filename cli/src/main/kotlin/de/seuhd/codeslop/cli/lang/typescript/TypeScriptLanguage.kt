@@ -21,7 +21,7 @@ class TypeScriptLanguage : LanguageAdapter {
             nestedBlockComments = false,
             strings =
                 listOf(
-                    StringForm("`", multiLine = true, interpolation = "\${" to "}"),
+                    StringForm("`", multiLine = true, interpolation = $$"${" to "}"),
                     StringForm("\""),
                     StringForm("'")
                 ),

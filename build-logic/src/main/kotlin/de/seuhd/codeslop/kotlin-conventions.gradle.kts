@@ -151,7 +151,7 @@ val coverageCheck =
             rule {
                 element = "METHOD"
                 // ADR-011 the methods that Kotlin generates for default arguments, which a full call skips
-                excludes = listOf("*lambda*", "*\$default(*", "*DefaultConstructorMarker*")
+                excludes = listOf("*lambda*", $$"*$default(*", "*DefaultConstructorMarker*")
                 limit {
                     counter = "LINE"
                     value = "COVEREDCOUNT"
