@@ -219,7 +219,7 @@ class PitTargets(
         private val TEST_CLASSES = listOf("build/classes/kotlin/test", "build/classes/java/test", "target/test-classes")
         private val BUILD = "the build in ${MAIN_CLASSES.joinToString()}"
         private val TEST_ROOTS = listOf("src/test/kotlin", "src/test/java")
-        private val CLASS_SEGMENT = Regex("""\[class:([^\]]+)]""")
+        private val CLASS_SEGMENT = Regex("""\[class:([^]]+)]""")
 
         /**
          * The selection for the subproject [project] of the repository [root], from the class files of its build: the

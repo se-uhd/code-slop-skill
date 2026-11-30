@@ -327,7 +327,7 @@ internal object Sleeps {
     }
 
     /**
-     * Whether the command at [offset] runs in the background: it ends with `&`, or it is in a subshell or a group of
+     * Whether [command] runs in the background: it ends with `&`, or it is in a subshell or a group of
      * braces that ends with `&`, such as `( sleep 1; unlock ) &`.
      */
     fun background(

@@ -5,7 +5,7 @@ import de.seuhd.codeslop.cli.tests.Detector
 
 internal class Coverage(
     private val rules: List<CatalogRule>,
-    private val profiles: List<Profile>,
+    profiles: List<Profile>,
     private val detectors: List<Detector>
 ) {
     private val tests = profiles.filter { it.kind == Profile.TESTS }

@@ -223,7 +223,7 @@ object Toml {
             return cursor.text.substring(start, cursor.pos)
         }
 
-        private fun value(): Any? =
+        private fun value(): Any =
             when {
                 cursor.startsWith("\"\"\"") -> Strings.multiLine(cursor, "\"\"\"")
                 cursor.startsWith("'''") -> Strings.multiLine(cursor, "'''")

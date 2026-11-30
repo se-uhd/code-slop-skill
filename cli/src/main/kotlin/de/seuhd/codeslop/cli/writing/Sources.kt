@@ -157,14 +157,8 @@ object Sources {
             .flatMap { call ->
                 val lambda = call.link.lambda
                 val body =
-                    if (lambda ==
-                        null
-                    ) {
-                        IntRange.EMPTY
-                    } else {
-                        lambda + 1 until maxOf(lambda + 1, tokens.partner(lambda))
-                    }
-                (call.arguments.flatten() + body).filter { tokens[it].kind == Token.Kind.STRING }
+                    if (lambda == null) IntRange.EMPTY else lambda + 1 until maxOf(lambda + 1, tokens.partner(lambda))
+                (call.arguments.flatten() + body.toList()).filter { tokens[it].kind == Token.Kind.STRING }
             }
     }
 

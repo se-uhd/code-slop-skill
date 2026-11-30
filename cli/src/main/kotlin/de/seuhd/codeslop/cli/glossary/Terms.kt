@@ -23,7 +23,7 @@ import de.seuhd.codeslop.cli.writing.TextKind
  * `no-avoided-words-in-comments` covers stay out. It also holds the identifiers, each split into its words.
  */
 class Terms(
-    private val config: Config
+    config: Config
 ) {
     /** A line of prose of a file, as the checks of the glossary read it. */
     data class Line(

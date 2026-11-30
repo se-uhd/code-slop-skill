@@ -66,6 +66,16 @@ class TropesTest {
     }
 
     @Test
+    fun `a body equals a body with the same bytes, and its hash code follows the bytes`() {
+        val body = Tropes.Response.Body("# A".toByteArray())
+        val same = Tropes.Response.Body("# A".toByteArray())
+        val other = Tropes.Response.Body("# B".toByteArray())
+
+        assertThat(body).isEqualTo(same).isNotEqualTo(other).isNotEqualTo(Tropes.Response.Failure("# A"))
+        assertThat(body.hashCode()).isEqualTo(same.hashCode()).isNotEqualTo(other.hashCode())
+    }
+
+    @Test
     fun `a fetch returns the catalog or an error that names the local copy`() {
         assertThat(fetch(Tropes.Response.Body(catalog.toByteArray())).getOrThrow()).isEqualTo(catalog)
         listOf(

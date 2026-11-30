@@ -86,7 +86,7 @@ internal class ShellLine private constructor(
             files
         )
 
-    private inner class Heredoc(
+    private class Heredoc(
         val command: Builder,
         val delimiter: String,
         val literal: Boolean,

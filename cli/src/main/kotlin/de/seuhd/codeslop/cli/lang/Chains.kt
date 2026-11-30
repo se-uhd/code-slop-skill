@@ -80,7 +80,7 @@ class Chain(
             if (typeArguments != null) index = typeArguments.last + 2
             val calls = mutableListOf<Int>()
             var lambda: Int? = null
-            var open = opening(tokens, index, syntax, lambda == null)
+            var open = opening(tokens, index, syntax, lambda = true)
             while (open != null) {
                 if (tokens.isSymbol(open, "(")) calls += open else lambda = open
                 open = opening(tokens, tokens.partner(open) + 1, syntax, lambda == null)

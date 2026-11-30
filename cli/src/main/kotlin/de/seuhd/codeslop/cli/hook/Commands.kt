@@ -5,11 +5,12 @@ import java.nio.file.Path
 
 /** Finds the commits and the edited files of a tool call. */
 object Commands {
-    private const val ARGUMENT = """(?:"[^"]*"|'[^']*'|[^\s;&|()]+)"""
+    private const val ARGUMENT_FORMS = """"[^"]*"|'[^']*'|[^\s;&|()]+"""
+    private const val ARGUMENT = "(?:$ARGUMENT_FORMS)"
     private val gitCommit =
         Regex("""(?<![\w.-])git((?:\s+(?:-[Cc]\s+$ARGUMENT|-[-\w]+(?:=$ARGUMENT)?))*)\s+commit(?![\w-])""")
-    private val directoryOption = Regex("""-C\s+($ARGUMENT)""")
-    private val cd = Regex("""(?:^|[;&|(\n])\s*cd\s+($ARGUMENT)""")
+    private val directoryOption = Regex("""-C\s+($ARGUMENT_FORMS)""")
+    private val cd = Regex("""(?:^|[;&|(\n])\s*cd\s+($ARGUMENT_FORMS)""")
     private val patchFile =
         Regex("""^\*\*\* (Add File|Update File|Delete File|Move to): (.+?)\s*$""", RegexOption.MULTILINE)
 

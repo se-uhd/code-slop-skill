@@ -38,7 +38,11 @@ class Tropes(
     sealed interface Response {
         data class Body(
             val bytes: ByteArray
-        ) : Response
+        ) : Response {
+            override fun equals(other: Any?): Boolean = other is Body && bytes.contentEquals(other.bytes)
+
+            override fun hashCode(): Int = bytes.contentHashCode()
+        }
 
         data class Failure(
             val reason: String
