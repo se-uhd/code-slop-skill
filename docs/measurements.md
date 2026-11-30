@@ -30,7 +30,7 @@ cores, Apple M4 Max), with other builds running.
 | `retry-hides-flaky-test` | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
 | `ignored-check-status` | | | | | 1 | 0 | 0; a check before `&&` in the middle of a test. The 46 `[[ ]]` in the middle of a test count only with `[tests.bats] bash` before 4.1, and seuhd-infra runs Bash 5 on Ubuntu 26.04 |
 | `checks-calls-not-outcome` (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
-| `repeats-production-text` (baseline) | 6 | 196 | 406 | 470 | 23 | not classified | see below |
+| `repeats-production-text` (baseline) | 6 | 194 | 392 | 481 | 23 | not classified | see below |
 
 `repeats-production-text` and `checks-calls-not-outcome` are heuristic and run against a baseline: A repository records
 the current count per file once, and a new occurrence fails. `checks-calls-not-outcome` in campus has 43 findings in
@@ -44,6 +44,12 @@ words on both sides. In mattermost-plugins, most findings are `if !strings.Conta
 version took for a check of absence. In pi-mail, 7 of the findings come from the lexer of `fix-checkers`, which splits a
 template string of the production code at its interpolations.
 
+The counts of `repeats-production-text` and `compares-incidental-prose` come from a scan of the same commits on
+2026-11-30, after both rules began to leave out an asserted text that the same test supplies before it outside every
+check, unless the text copies a production text: Against the scan of 47b1ea81 (6, 194, 392, 485, and 23 findings, and 7,
+30, 91, 176, and 56 candidates), the change removes 4 findings in pi-mail and 11 candidates, each a test input, such as
+the answer of a fake calendar or the note of a correction.
+
 The other deterministic rules `runner-skips-test-form`, `undiscovered-test`, `assertion-not-awaited`,
 `assertion-without-check`, `skip-without-reason`, `focused-test`, `swallowed-failure`, `always-passing-test`,
 `logs-instead-of-failing`, and `compares-error-by-text` gave no finding in the five repositories.
@@ -54,7 +60,7 @@ Candidates need judgment, so the scan prints them only with `--candidates`, for 
 
 | Rule | coffee-kitty | campus | mattermost | pi-mail | seuhd-infra |
 | --- | --- | --- | --- | --- | --- |
-| `compares-incidental-prose` | 8 | 30 | 91 | 198 | 60 |
+| `compares-incidental-prose` | 6 | 26 | 87 | 174 | 56 |
 | `uncontrolled-clock-or-locale` | | 17 | 178 | 9 | 11 |
 | `weak-assertion-of-known-value` | 14 | 47 | | | |
 | `swallowed-failure` | 1 | 14 | | | |

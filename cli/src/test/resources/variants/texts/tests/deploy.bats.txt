@@ -2,7 +2,7 @@
 
 @test "reports the order" {
   run bin/deploy.sh
-  echo "Your order is on its way"
+  echo "Your order needs a signature"
   [ "$output" = "Your order is on its way" ] # variant M7c repeats-production-text
 }
 

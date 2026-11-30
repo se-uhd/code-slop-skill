@@ -42,3 +42,10 @@ assert.Equal(t, 300, cart.Total())
 
 [diff]
 assertions = ['\b(?:assert|require)\.\w+\s*\(', '\.(?:Assert|Require)\(\)\.\w+\s*\(', '\.Assert\w+\s*\(']
+
+# A mock of testify matches the calls of the code under test with the arguments of `On`, and `AssertCalled` checks them,
+# so `repeats-production-text` reads no text in them as a test input. A call such as `Return` gives the mock its result,
+# which is a test input.
+[doubles]
+checks = ["On", 'Assert\w*Called']
+results = ['Return\w*', "Run", "Panic"]

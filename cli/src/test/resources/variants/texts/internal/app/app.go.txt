@@ -9,4 +9,6 @@ func Summary(n int) string { return fmt.Sprintf("In all, %d changes are not list
 
 func Find(text string) string { return "the user was not found" }
 
+func Complete() string { return "the list of the changes is complete" }
+
 func Checkout() error { return errors.New("the cart is empty") }

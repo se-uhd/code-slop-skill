@@ -20,5 +20,5 @@ func TestSummary(t *testing.T) {
 	if !slices.Equal([]string{Find("x")}, []string{"the user was not found"}) { // variant M7f repeats-production-text
 		t.Fatal("the user was found")
 	}
-	_ = Find("changes are not listed here.")
+	_ = Find("the list of the changes is complete")
 }

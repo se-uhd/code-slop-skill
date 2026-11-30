@@ -13,7 +13,7 @@ places:
 | Layer | Place | Content |
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
@@ -417,6 +417,40 @@ gives one finding per line where the detectors of two profiles of a file find it
     apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
     code, so a test that shares a text with its driver gets a finding of `repeats-production-text`.
+  - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
+    string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
+    test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
+    wording of the production code cannot fail the assertion. The scanner does not follow a value from the literal to
+    the assertion, because the syntax does not show where a value comes from, so a literal with the same text before the
+    assertion counts as its input. A literal after the assertion cannot supply the asserted value.
+  - A literal with a text that the production code spells out as a whole is a copy of the production text, such as
+    the label of a button that the test clicks, and no input. The production code spells out a text when a production
+    string contains it, or when a production string that a placeholder, an interpolation, or `+` continues builds it,
+    such as `"Set my times to " + span` for `Set my times to 08:00-10:00`. `Phrases.of` marks such a production string
+    as open on that side. A production string that only holds a part of the text, such as `the channel is archived` in
+    `a prompt while the channel is archived`, does not make the text a copy.
+  - A literal in the value of a variable that the test compares as a whole, such as `want := "..."` before
+    `got != want`, is an expected value and no input. The value is one that starts with a string literal.
+  - A test is a statement that an exemption comment above the test covers (`TestRanges`): an outermost statement that
+    is no class and no group of tests, such as `describe`, with the lines of annotations above it. It is a function of
+    Go with its subtests, a function inside a class of Kotlin, Swift, or Python, a call of `it` or `test`, or a test of
+    Bats. A literal of another test of the file, or of a statement of a class or a group outside its tests, is no input.
+  - A check is a compared value, an assertion with its message, an `assert` statement, a test command, an assertion
+    or a refutation of the shell, a check of absence, a failure of a test of Go such as `t.Errorf`, and an
+    expectation of a test double. `[doubles]` of a profile names the expectations of its test doubles in `checks`: a
+    stub or a verification, such as `On` of testify, `EXPECT` of gomock, and `every` and `verify` of MockK and Mockito.
+    A text in such a call, or in a later call of its chain, is part of the expectation, up to a call of `results`,
+    which gives the double its result, such as `Return` or `thenReturn`, so the result is a test input. An expectation
+    of a spy of Jest or Vitest, such as `toHaveBeenCalledWith`, is part of an assertion.
+  - Each literal part of a template counts on its own, as an input and as an asserted text, as it does for the
+    production code. A part that the test supplies is left out, and the other parts of the template still decide. The
+    interpolations are values that the test computes, so the scanner can tell where a text comes from only for the
+    literal parts, and a part that the test supplies cannot change with the production code while another part of the
+    same template can. The finding keeps the line where the template starts.
+  - `compares-incidental-prose` leaves out a text that the test supplies as well. Its principle is a sentence that no
+    document defines, and its rationale a rewording that breaks the test while the behavior stays the same. The test
+    defines its own input, and no change of the production code rewords it, so the text is not incidental prose of the
+    behavior.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
@@ -451,7 +485,7 @@ profile of the JVM or of Node.js. A later release adds their profiles.
 | Mocha, Chai, Jasmine, and `require('assert')` | The rules of Node.js. `focused-test`, `skip-without-reason`, `always-passing-test`, `broad-expected-failure`, and `swallowed-failure` miss `describe.only`, `this.retries`, `expect(1).to.equal(1)`, `fdescribe`, and `assert.equal(1, 1)` without a marker of `node:test`. |
 | Cypress | No test file, because Cypress names its tests `*.cy.ts`. |
 | The default names of `node:test` | `order-test.js`, `order_test.mjs`, `test-order.js`, and the files under `test/` are no test files. |
-| gotest.tools, is, quicktest, and gomock | The rules of the testing package. `always-passing-test` misses their assertions and `cmp.Diff` of a value with itself, and `checks-calls-not-outcome` misses `.Times(3)` and `gomock.InOrder`. |
+| gotest.tools, is, quicktest, and gomock | The rules of the testing package. `always-passing-test` misses their assertions and `cmp.Diff` of a value with itself, and `checks-calls-not-outcome` misses `.Times(3)` and `gomock.InOrder`. The profile of gomock names only the expectations of its mocks, which are no test inputs. |
 | swift-testing | `repeats-production-text`, `compares-incidental-prose`, and `tests-copied-production-function`. `always-passing-test`, `skip-without-reason`, and `fixed-sleep` miss `#expect(true)`, `@Test(.disabled())`, and `Task.sleep` in a file without `import XCTest`. |
 | shunit2 and other shell tests | `repeats-production-text`, `compares-incidental-prose`, and `tests-copied-production-function`, with the first two arguments of an assertion such as `assertEquals`, which may be its message in shunit2. |
 | busted of Lua | No test file, as [Test scanner](#test-scanner) says. |

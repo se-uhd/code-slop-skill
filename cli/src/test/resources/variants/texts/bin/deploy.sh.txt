@@ -1,2 +1,3 @@
 #!/bin/sh
 echo "Your order is on its way"
+echo "Your order needs a signature"

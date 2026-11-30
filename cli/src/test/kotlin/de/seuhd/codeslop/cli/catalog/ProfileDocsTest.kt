@@ -133,6 +133,22 @@ class ProfileDocsTest {
     }
 
     @Test
+    fun `names the calls of the checks of doubles and the calls of their results`() {
+        write(
+            "profiles/go/testify/profile.toml",
+            "[doubles]\nchecks = [\"On\", \"Assert\\\\w*\"]\nresults = [\"Return\"]\n"
+        )
+        write("profiles/go/gomock/profile.toml", "[doubles]\nchecks = [\"EXPECT\"]\n")
+        write("profiles/go/testing/profile.toml", "title = \"testing\"\n")
+
+        val document = render()
+
+        assertThat(section(document, "## go/testify")).contains("`On`", "`Assert\\w*`", "`Return`")
+        assertThat(section(document, "## go/gomock")).contains("`EXPECT`").doesNotContain("`Return`")
+        assertThat(section(document, "## go/testing")).doesNotContain("`")
+    }
+
+    @Test
     fun `renders no section of other catalogs when every profile belongs to the tests`() {
         write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit 5\"\n")
 

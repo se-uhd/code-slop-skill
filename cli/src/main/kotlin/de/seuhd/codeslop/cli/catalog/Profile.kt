@@ -29,7 +29,9 @@ data class Profile(
      * The searches of a text that `repeats-production-text` reads for its checks of absence, from the table
      * `[searches]`.
      */
-    val searches: Searches = Searches.of(config.table(SEARCHES))
+    val searches: Searches = Searches.of(config.table(SEARCHES)),
+    /** The expectations of the test doubles of the framework, from the table `[doubles]`, which are no test inputs. */
+    val doubles: Doubles = Doubles.of(config.table(DOUBLES))
 ) {
     /** Whether the profile applies to every test file of its language, because it has no markers. */
     val everyFile: Boolean get() = markers.isEmpty() && buildMarkers.isEmpty()
@@ -99,6 +101,37 @@ data class Profile(
         }
     }
 
+    /**
+     * The calls of the doubles of a framework that state a call that the double expects of the code under test, such
+     * as `On` of testify. A text in the arguments or the lambda of a call of [checks] is part of the expectation. So
+     * is a text in a later call of its chain, up to a call of [results], which gives the double its result, such as
+     * `Return`. `repeats-production-text` reads no text of an expectation as a test input.
+     */
+    data class Doubles(
+        val checks: List<Regex>,
+        val results: List<Regex>
+    ) {
+        /** Whether the call [name] starts an expectation of a test double. */
+        fun checks(name: String): Boolean = checks.any { it.matches(name) }
+
+        /** Whether the call [name] gives a test double its result and so ends an expectation. */
+        fun results(name: String): Boolean = results.any { it.matches(name) }
+
+        /** The expectations of these test doubles and of [other]. */
+        operator fun plus(other: Doubles): Doubles = Doubles(checks + other.checks, results + other.results)
+
+        companion object {
+            val NONE = Doubles(emptyList(), emptyList())
+
+            /** The checks of the table [config], the `[doubles]` of a profile. */
+            fun of(config: Config): Doubles =
+                Doubles(
+                    config.strings("checks").orEmpty().map(::Regex),
+                    config.strings("results").orEmpty().map(::Regex)
+                )
+        }
+    }
+
     companion object {
         fun load(resources: Resources): List<Profile> =
             resources.list("profiles").filterKeys { it.endsWith("/profile.toml") }.map { (name, text) ->
@@ -126,5 +159,6 @@ data class Profile(
 
         private const val DIFF = "diff"
         private const val SEARCHES = "searches"
+        private const val DOUBLES = "doubles"
     }
 }

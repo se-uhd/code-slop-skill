@@ -1,5 +1,14 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.lang.SourceFile
+
+/** A phrase of the production code, and whether the code adds a value [before] or [after] it, as a template does. */
+data class Phrase(
+    val text: String,
+    val before: Boolean = false,
+    val after: Boolean = false
+)
+
 /** Splits string literals into phrases of words, so that the rules can compare the texts of tests and production. */
 object Phrases {
     private const val UNSPACED = """\p{IsHan}\p{IsHiragana}\p{IsKatakana}"""
@@ -7,9 +16,27 @@ object Phrases {
     private val word = Regex("""[$UNSPACED]+|[^\s$UNSPACED]*[\p{L}&&[^$UNSPACED]][^\s$UNSPACED]*""")
     private val unspaced = Regex("""[$UNSPACED]+""")
 
-    /** The parts of [literal] between its placeholders, normalized, such as the static parts of a format string. */
-    fun fragments(literal: String): List<String> =
-        literal.split(placeholder).map(::normalize).filter { it.isNotEmpty() }
+    /**
+     * The phrases of the string literals of the production file [file], without its documentation. A phrase is open on
+     * a side where a placeholder, an interpolation, or a `+` adds a value, so that the code spells out a longer text.
+     */
+    fun of(file: SourceFile): List<Phrase> {
+        val tokens = file.tokens
+        val parts = file.parts.associateBy { it.content }
+        return (file.strings - file.documentation).flatMap { span ->
+            val part = parts[span]
+            val literal = tokens.literals.of(maxOf(tokens.indexAt(span.start + 1) - 1, 0))
+            val before =
+                part?.let { it.content.start > it.template.start } == true || tokens.isSymbol(literal.first - 1, "+")
+            val after = part?.let { it.content.end < it.template.end } == true || tokens.isSymbol(literal.last + 1, "+")
+            val pieces = file.text.substring(span.range).split(placeholder)
+            pieces.mapIndexedNotNull { index, piece ->
+                normalize(piece).takeIf { it.isNotEmpty() }?.let {
+                    Phrase(it, before = before || index > 0, after = after || index < pieces.lastIndex)
+                }
+            }
+        }
+    }
 
     /** [text] with its whitespace collapsed and trimmed. */
     fun normalize(text: String): String = text.replace(Regex("\\s+"), " ").trim()
@@ -18,18 +45,29 @@ object Phrases {
     fun contains(
         text: String,
         part: String
-    ): Boolean {
-        var index = text.indexOf(part)
-        var found = false
-        while (!found && index >= 0) {
+    ): Boolean = positions(text, part).any()
+
+    /** Whether [phrase], with the values that its code adds before or after it, spells out the whole [text]. */
+    fun spells(
+        text: String,
+        phrase: Phrase
+    ): Boolean =
+        positions(text, phrase.text).any { index ->
+            (index == 0 || phrase.before) && (index + phrase.text.length == text.length || phrase.after)
+        }
+
+    private fun positions(
+        text: String,
+        part: String
+    ): Sequence<Int> =
+        generateSequence(text.indexOf(part).takeIf { it >= 0 }) { index ->
+            text.indexOf(part, index + 1).takeIf { it >= 0 }
+        }.filter { index ->
             val before = text.getOrNull(index - 1)
             val after = text.getOrNull(index + part.length)
-            found = !(before != null && before.isLetterOrDigit() && part.first().isLetterOrDigit()) &&
+            !(before != null && before.isLetterOrDigit() && part.first().isLetterOrDigit()) &&
                 !(after != null && after.isLetterOrDigit() && part.last().isLetterOrDigit())
-            index = text.indexOf(part, index + 1)
         }
-        return found
-    }
 
     /**
      * The number of the words of [text] that contain a letter of any script, where whitespace separates the words. In a
@@ -45,14 +83,14 @@ object Phrases {
  * [Phrases.contains] finds it, is a run of the text, so a phrase is a candidate for a text through its rarest run.
  */
 class PhraseIndex(
-    phrases: Collection<String>
+    phrases: Collection<Phrase>
 ) {
     private val all = phrases.toList()
     private val byRun = HashMap<String, MutableList<Int>>()
     private val byRarest = HashMap<String, MutableList<Int>>()
 
     init {
-        val runs = all.map { runs(it).toSet() }
+        val runs = all.map { runs(it.text).toSet() }
         runs.forEachIndexed { id, set -> set.forEach { byRun.getOrPut(it) { mutableListOf() } += id } }
         runs.forEachIndexed { id, set ->
             set.minByOrNull { byRun.getValue(it).size }?.let { byRarest.getOrPut(it) { mutableListOf() } += id }
@@ -62,9 +100,26 @@ class PhraseIndex(
     /** Whether a phrase contains [text] or [text] contains a phrase, at word boundaries. */
     fun matches(text: String): Boolean {
         val runs = runs(text).toSet()
-        val inside = runs.flatMap { byRarest[it].orEmpty() }
-        val around = runs.minByOrNull { byRun[it]?.size ?: 0 }?.let { byRun[it] }.orEmpty()
-        return inside.any { Phrases.contains(text, all[it]) } || around.any { Phrases.contains(all[it], text) }
+        return inside(runs).any { Phrases.contains(text, all[it].text) } || around(text, runs)
+    }
+
+    /**
+     * Whether the production code spells out the whole [text]. A phrase contains it, or a phrase inside it spells it
+     * out with the values that its code adds before or after it, as `Set my times to ` + a time does.
+     */
+    fun spells(text: String): Boolean {
+        val runs = runs(text).toSet()
+        return around(text, runs) || inside(runs).any { Phrases.spells(text, all[it]) }
+    }
+
+    private fun inside(runs: Set<String>): List<Int> = runs.flatMap { byRarest[it].orEmpty() }
+
+    private fun around(
+        text: String,
+        runs: Set<String>
+    ): Boolean {
+        val candidates = runs.minByOrNull { byRun[it]?.size ?: 0 }?.let { byRun[it] }.orEmpty()
+        return candidates.any { Phrases.contains(all[it].text, text) }
     }
 
     private fun runs(text: String): List<String> {

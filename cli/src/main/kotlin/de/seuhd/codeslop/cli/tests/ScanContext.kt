@@ -70,7 +70,7 @@ class ScanContext(
     }
 
     private val production = mutableMapOf<String, List<SourceFile>>()
-    private val phrases = mutableMapOf<String, Set<String>>()
+    private val phrases = mutableMapOf<String, Set<Phrase>>()
 
     private val declaredProfiles: Set<String> by lazy {
         profiles
@@ -101,14 +101,8 @@ class ScanContext(
         return marked || profile.everyFile || profile.id in declaredProfiles
     }
 
-    /**
-     * The searches of a text of the profiles that apply to [file], which `repeats-production-text` reads for its checks
-     * of absence.
-     */
-    fun searches(file: SourceFile): Profile.Searches =
-        profiles
-            .filter { it.kind == Profile.TESTS && it.language == file.language.id && applies(it.id, file) }
-            .fold(Profile.Searches.NONE) { all, profile -> all + profile.searches }
+    /** The profiles of the tests that apply to [file], as [applies] decides. */
+    fun testProfiles(file: SourceFile): List<Profile> = profiles.filter { applies(it.id, file) }
 
     /**
      * The text of [path] relative to the root, or null when it cannot be read. A byte that is no UTF-8 becomes the
@@ -136,13 +130,8 @@ class ScanContext(
         }
 
     /** The normalized phrases of the string literals of the production files of [language], without documentation. */
-    fun productionPhrases(language: String): Set<String> =
-        phrases.getOrPut(language) {
-            production(language)
-                .flatMap { file ->
-                    (file.strings - file.documentation).flatMap { Phrases.fragments(file.text.substring(it.range)) }
-                }.toSet()
-        }
+    fun productionPhrases(language: String): Set<Phrase> =
+        phrases.getOrPut(language) { production(language).flatMap(Phrases::of).toSet() }
 
     /** The production phrases of [language] with at least [minWords] words, indexed once per scan. */
     fun phraseIndex(
@@ -150,7 +139,7 @@ class ScanContext(
         minWords: Int
     ): PhraseIndex =
         shared("phrases:$language:$minWords") {
-            PhraseIndex(productionPhrases(language).filter { Phrases.words(it) >= minWords })
+            PhraseIndex(productionPhrases(language).filter { Phrases.words(it.text) >= minWords })
         }
 
     /**
@@ -169,3 +158,14 @@ class ScanContext(
         const val MAX_FILE_SIZE = 2_000_000L
     }
 }
+
+/**
+ * The searches of a text of the profiles that apply to [file], which `repeats-production-text` reads for its checks of
+ * absence.
+ */
+fun ScanContext.searches(file: SourceFile): Profile.Searches =
+    testProfiles(file).fold(Profile.Searches.NONE) { all, profile -> all + profile.searches }
+
+/** The expectations of the test doubles of the profiles that apply to [file], whose texts are no test inputs. */
+fun ScanContext.doubles(file: SourceFile): Profile.Doubles =
+    testProfiles(file).fold(Profile.Doubles.NONE) { all, profile -> all + profile.doubles }

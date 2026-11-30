@@ -95,7 +95,11 @@ class ScanContextTest {
         assertThat(context.production("kotlin").map { it.path }).containsExactly("src/main/kotlin/Cart.kt")
         assertThat(context.production("typescript").map { it.path }).containsExactly("src/cart.ts")
         assertThat(context.production("cobol")).isEmpty()
-        assertThat(context.productionPhrases("kotlin")).containsExactlyInAnyOrder("The cart holds", "items", "total")
+        assertThat(
+            context.productionPhrases("kotlin").map {
+                it.text
+            }
+        ).containsExactlyInAnyOrder("The cart holds", "items", "total")
     }
 
     @Test

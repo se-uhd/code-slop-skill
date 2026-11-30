@@ -39,13 +39,14 @@ class ComparedOperandsTest {
 
     @Test
     fun `ends an operand in a block of Kotlin at the line break and keeps one over lines in parentheses`() {
-        val production = mapOf("src/main/kotlin/Shop.kt" to "val empty = \"the order is empty\"\n")
+        val production =
+            mapOf("src/main/kotlin/Shop.kt" to "val empty = \"the order is empty\"\nval new = \"the order is new\"\n")
         val text =
             """
             @Test
             fun counts() {
                 val ok = run {
-                    log("the order is empty")
+                    log("the order is new")
                     out == 4
                 }
                 assertTrue(

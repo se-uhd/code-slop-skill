@@ -1,6 +1,5 @@
 package de.seuhd.codeslop.cli.tests.detectors.common
 
-import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Call
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -15,6 +14,8 @@ import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
+import de.seuhd.codeslop.cli.tests.doubles
+import de.seuhd.codeslop.cli.tests.searches
 
 internal object AssertedTexts {
     private val MESSAGES = setOf("as", "describedAs", "withFailMessage", "overridingErrorMessage")
@@ -30,6 +31,7 @@ internal object AssertedTexts {
     private const val GO = "go"
     private const val SHELL = "shell"
     private const val ASSERT = "assert"
+    private const val REFUTE = "refute"
 
     const val PRODUCTION_TEXT = "repeats-production-text"
     const val PRODUCTION_TEXT_MIN_WORDS = 3
@@ -37,7 +39,7 @@ internal object AssertedTexts {
     /**
      * The asserted string literals of [file] with a text that the production code spells out as well. Without
      * [spelled], the literals with a text of at least [minWords] words and none that it spells out. A template counts
-     * once, at its start, with the first literal part that decides.
+     * once, at its start, with the first literal part that decides. A part that the test supplies does not count.
      */
     fun of(
         file: SourceFile,
@@ -46,41 +48,64 @@ internal object AssertedTexts {
         spelled: Boolean
     ): List<Pair<Span, String>> {
         val productionMinWords = context.ruleConfig(PRODUCTION_TEXT).int("min-words") ?: PRODUCTION_TEXT_MIN_WORDS
-        val searches = context.searches(file)
-        val asserted =
-            literals(file, searches).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }
-        if (asserted.isEmpty()) return emptyList()
+        val literals = literals(file, context).filter { (_, parts) -> parts.any { Phrases.words(it.text) >= minWords } }
+        if (literals.isEmpty()) return emptyList()
         val production = context.phraseIndex(file.language.id, productionMinWords)
-        return asserted.mapNotNull { parts ->
-            val texts = parts.map { (_, text) -> text }
+        val asserted =
+            literals
+                .map { (span, parts) -> span to parts.filter { !it.supplied.value || production.spells(it.text) } }
+                .map { (span, parts) -> span to parts.map { it.text } }
+                .filter { (_, texts) -> texts.any { Phrases.words(it) >= minWords } }
+        return asserted.mapNotNull { (span, texts) ->
             val matched = texts.firstOrNull { Phrases.words(it) >= productionMinWords && production.matches(it) }
             val long = texts.first { Phrases.words(it) >= minWords }
             val text = if (spelled) matched else long.takeIf { matched == null }
-            text?.let { parts.first().first to it }
+            text?.let { span to it }
         }
     }
 
     private fun literals(
         file: SourceFile,
-        searches: Profile.Searches
-    ): List<List<Pair<Span, String>>> {
+        context: ScanContext
+    ): List<Pair<Span, List<Part>>> {
         val shell = file.language.syntax is Syntax.Shell
         val testify = if (file.language.id == GO) TestifyAssertions.Objects.of(file) else null
-        val ranges = Ranges(if (shell) shell(file) else code(file, testify))
-        val absent = Ranges(AbsentTexts.of(file, testify, searches))
+        val compared = if (shell) shell(file) else code(file, testify)
+        val ranges = Ranges(compared.values)
+        val absent = AbsentTexts.of(file, testify, context.searches(file))
+        val excluded = Ranges(absent)
+        val inputs by lazy {
+            val checks =
+                buildList {
+                    addAll(compared.values)
+                    addAll(compared.checks)
+                    addAll(absent)
+                    addAll(Inputs.doubles(file, context.doubles(file)))
+                    for ((call, condition) in AbsentTexts.failures(file)) {
+                        addAll(listOfNotNull(call, condition).map(file.tokens::offsets))
+                    }
+                }
+            Inputs(file, checks, compared.values)
+        }
         val templates = file.parts.map { it.template }.distinct()
         return file.strings
-            .filter { span -> span.start in ranges && span.start !in absent }
+            .filter { span -> span.start in ranges && span.start !in excluded }
             .groupBy { span ->
                 templates.filter { span.start >= it.start && span.end <= it.end }.minByOrNull { it.start }
             }.flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
-            .map { spans -> spans.map { it to Phrases.normalize(file.text.substring(it.range)) } }
+            .map { spans ->
+                spans.first() to
+                    spans.map { span ->
+                        val text = Phrases.normalize(file.text.substring(span.range))
+                        Part(text, lazy { inputs.supplies(span, text) })
+                    }
+            }
     }
 
     private fun code(
         file: SourceFile,
         testify: TestifyAssertions.Objects?
-    ): List<IntRange> {
+    ): Compared {
         val tokens = file.tokens
         val reserved = file.language.reserved
         val compared =
@@ -88,18 +113,19 @@ internal object AssertedTexts {
                 .filter { tokens[it].kind == Token.Kind.SYMBOL && tokens[it].text in COMPARISONS }
                 .flatMap { listOf(left(tokens, it, reserved), right(tokens, it, reserved)) }
                 .filter { !it.isEmpty() }
-        val values =
-            file.calls.flatMap { call ->
-                values(file, call, testify?.let { TestifyAssertions.arguments(file, call, it) })
+        val assertions =
+            file.calls.mapNotNull { call ->
+                values(file, call, testify?.let { TestifyAssertions.arguments(file, call, it) })?.let { call to it }
             }
-        return buildList {
-            addAll(values)
-            addAll(compared)
-            addAll(AssertStatements.conditions(file))
-        }.map {
-            tokens[it.first].start until
-                tokens[it.last].end
-        }
+        val values =
+            buildList {
+                addAll(assertions.flatMap { (_, values) -> values })
+                addAll(compared)
+                addAll(AssertStatements.conditions(file))
+            }
+        val checks =
+            assertions.map { (call, _) -> call.chain.start..call.chain.end } + AssertStatements.statements(file)
+        return Compared(values.map(tokens::offsets), checks.map(tokens::offsets))
     }
 
     private fun left(
@@ -140,7 +166,7 @@ internal object AssertedTexts {
         file: SourceFile,
         call: Call,
         asserted: List<IntRange>?
-    ): List<IntRange> {
+    ): List<IntRange>? {
         val name = call.name.substringAfterLast('.')
         return when {
             AssertionSignatures.entry(call) -> {
@@ -155,16 +181,16 @@ internal object AssertedTexts {
                 call.arguments
             }
 
+            asserted == null && !AssertionSignatures.assertion(call) -> {
+                null
+            }
+
             ABSENT.matches(call.simpleName) -> {
                 emptyList()
             }
 
-            asserted != null || AssertionSignatures.assertion(call) -> {
-                function(file, call, asserted)
-            }
-
             else -> {
-                emptyList()
+                function(file, call, asserted)
             }
         }
     }
@@ -194,17 +220,17 @@ internal object AssertedTexts {
         return signature.values(values, lambda)
     }
 
-    private fun shell(file: SourceFile): List<IntRange> {
+    private fun shell(file: SourceFile): Compared {
         val commands = ShellCommands(file)
-        return commands.lines.indices
-            .flatMap { commands.commands(it + 1) }
-            .flatMap { command ->
+        val all = commands.lines.indices.flatMap { commands.commands(it + 1) }
+        val values =
+            all.flatMap { command ->
                 when {
                     command.name.startsWith(ASSERT) -> {
                         AssertionSignatures.of(SHELL, command.name, testify = false).values(command.argumentSpans, null)
                     }
 
-                    check(command) -> {
+                    check(command, present = true) -> {
                         listOf(command.offset until command.end)
                     }
 
@@ -213,17 +239,37 @@ internal object AssertedTexts {
                     }
                 }
             }
+        val checks =
+            all
+                .filter { it.name.startsWith(ASSERT) || it.name.startsWith(REFUTE) || check(it, present = false) }
+                .map { it.offset until it.end }
+        return Compared(values, checks)
     }
 
-    private fun check(command: ShellCommands.Command): Boolean {
+    private fun check(
+        command: ShellCommands.Command,
+        present: Boolean
+    ): Boolean {
         val name = command.name
-        val grep = name == "grep" && "-v" !in command.arguments && command.words.firstOrNull() != "!"
-        val test = name in setOf("[", "[[", "test") && !AbsentTexts.absent(command)
+        val grep = name == "grep" && (!present || ("-v" !in command.arguments && command.words.firstOrNull() != "!"))
+        val test = name in setOf("[", "[[", "test") && (!present || !AbsentTexts.absent(command))
         return test || grep
     }
 }
 
-private class Ranges(
+private class Part(
+    val text: String,
+    val supplied: Lazy<Boolean>
+)
+
+private class Compared(
+    val values: List<IntRange>,
+    val checks: List<IntRange>
+)
+
+private fun Tokens.offsets(range: IntRange): IntRange = this[range.first].start until this[range.last].end
+
+internal class Ranges(
     ranges: List<IntRange>
 ) {
     private val merged = mutableListOf<IntRange>()

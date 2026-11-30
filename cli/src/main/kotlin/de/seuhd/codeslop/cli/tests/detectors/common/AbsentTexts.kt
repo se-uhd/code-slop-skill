@@ -61,7 +61,7 @@ internal object AbsentTexts {
         return buildList {
             addAll(file.calls.flatMap { expected(file, it, testify, library) })
             addAll(statements)
-            addAll(failures(file))
+            addAll(failures(file).mapNotNull { it.second }.distinct().map { it to false })
         }.flatMap { (range, value) -> conditions.absent(range, value) }
             .map { tokens[it.first].start until tokens[it.last].end }
     }
@@ -139,15 +139,20 @@ internal object AbsentTexts {
         range: IntRange
     ): Boolean? = BOOLEANS[tokens.word(range.first)]?.takeIf { range.first == range.last }
 
-    private fun failures(file: SourceFile): List<Pair<IntRange, Boolean>> {
+    /**
+     * The tokens of the calls of [file] that fail a test of Go, such as `t.Errorf` of a `*testing.T`, each with the
+     * condition of the `if` around it, or null outside an `if`.
+     */
+    fun failures(file: SourceFile): List<Pair<IntRange, IntRange?>> {
         val tokens = file.tokens
         val testers = testers(file)
         return file.calls
             .filter { call ->
                 call.position == 1 && call.simpleName in FAILURES && call.chain.links[0].name in testers
-            }.mapNotNull { call -> tokens.enclosing(call.chain.start)?.let { condition(tokens, it) } }
-            .distinct()
-            .map { it to false }
+            }.map { call ->
+                val condition = tokens.enclosing(call.chain.start)?.let { condition(tokens, it) }
+                call.chain.start..call.chain.end to condition
+            }
     }
 
     private fun testers(file: SourceFile): Set<String> {

@@ -55,3 +55,10 @@ reason = "Mockito runs no tests, so it retries none."
 
 [diff]
 assertions = ['\bverify\w*\s*(?:<[^>\n]*>)?\s*\(']
+
+# A stub or a verification of Mockito matches the calls of the code under test with its arguments, or with those of the
+# call after `verify(mock)` or `should()`, so `repeats-production-text` reads no text in them as a test input. A call
+# such as `thenReturn` gives the stub its result, which is a test input.
+[doubles]
+checks = ['verify\w*', "whenever", "given", "should"]
+results = ['then[A-Z]\w*', 'will[A-Z]\w*']

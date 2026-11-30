@@ -16,7 +16,7 @@ func TestObjects(t *testing.T) {
 	a.NotEqual("the cart is empty", Find("x"))
 	a.Equal("a text of the test only", Find("x"))
 	other := struct{ Equal func(a, b string) }{}
-	other.Equal("the cart is empty", Find("x"))
+	other.Equal("the user was not found", Find("x"))
 }
 
 type CartSuite struct {

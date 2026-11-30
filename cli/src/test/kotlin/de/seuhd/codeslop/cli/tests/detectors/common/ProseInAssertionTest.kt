@@ -25,6 +25,31 @@ class ProseInAssertionTest {
     }
 
     @Test
+    fun `counts each empty string that a test of Go compares when min-words is 0, as no input of the next one`() {
+        val config =
+            Config(
+                mapOf("tests" to mapOf("rules" to mapOf("compares-incidental-prose" to mapOf("min-words" to 0L))))
+            )
+        val text =
+            """
+            package server
+
+            func TestNames(t *testing.T) {
+            	if got := name(); got != "" {
+            		t.Errorf("%q", got)
+            	}
+            	if got := title(); got != "" {
+            		t.Errorf("%q", got)
+            	}
+            }
+            """.trimIndent()
+
+        val lines = Detection(root, config).lines(ProseInAssertion(), "server/names_test.go", text)
+
+        assertThat(lines).containsExactly(4, 7)
+    }
+
+    @Test
     fun `takes the operand of a comparison only up to the bracket that opens before it`() {
         val text =
             "fun total() {\n    val label = \"the price of the cart in euro\"\n    assertTrue(label == \"x\")\n}\n"

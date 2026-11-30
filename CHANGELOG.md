@@ -57,7 +57,7 @@ in the README. Every release is also a Git tag.
 - `scan-tests` accepts the exemption comment `code-slop: allow <key> <reason>`, a baseline that may only fall, and
   hashes of the production functions that a test-side copy follows.
 - The test catalog has general rules in `plugins/code-slop/rules/tests.toml`, which name no language or tool, and
-  profiles for 16 frameworks with a bad and a good example per detector.
+  profiles for 17 frameworks with a bad and a good example per detector.
 - `catalog --check` keeps the layers apart, and `docs/catalog/tests.md` is generated from the rules and profiles.
 - `hook` dispatches the events of Claude Code, Codex, and pi after a tool call and at the end of a turn.
 - The Stop hook blocks the end of a turn while the test files that the agent edited in the turn have findings, committed
@@ -580,3 +580,7 @@ in the README. Every release is also a Git tag.
   scanner does with their tests now, and the forms that the profiles miss.
 - `repeats-production-text` leaves the files in a directory whose name starts with a dot, such as a fake server in
   `.cursor`, out of the production code, as it leaves out the fixtures in `test` or `e2e`.
+- `repeats-production-text` and `compares-incidental-prose` leave out an asserted text that the same test supplies
+  before it outside every check, such as an input or the result of a stub, unless it copies a production text.
+- The new table `[doubles]` of the profiles of MockK, Mockito, testify, and the new profile of gomock names the stubs
+  and the verifications of their doubles, such as `On`, `EXPECT`, and `verify`, whose texts are no test inputs.

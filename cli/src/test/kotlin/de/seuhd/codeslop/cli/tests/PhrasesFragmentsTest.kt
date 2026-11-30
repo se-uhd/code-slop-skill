@@ -1,15 +1,41 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class PhrasesFragmentsTest {
-    @Test
-    fun `splits a literal at its placeholders and escapes`() {
-        val literal = $$"Hi ${user.name}, you have %d new {0} notes\\n in  %-5.2f days {} or $count\nlater"
+    private fun phrases(
+        path: String,
+        text: String
+    ): List<Phrase> = Phrases.of(SourceFile(path, Languages.of(path)!!, text))
 
-        assertThat(Phrases.fragments(literal))
-            .containsExactly("Hi", ", you have", "new", "notes", "in", "days", "or", "later")
+    @Test
+    fun `splits a literal at its placeholders and escapes, and opens each phrase on the side of a placeholder`() {
+        val literal = $$"Hi ${user.name}, you have %d new {0} notes\\n in  %-5.2f days {} or $n"
+
+        val found = phrases("a.go", "package a\n\nvar a = \"$literal\"\n")
+
+        assertThat(found.map { it.text }).containsExactly("Hi", ", you have", "new", "notes", "in", "days", "or")
+        assertThat(found.map { it.before to it.after }).containsExactly(false to true, *Array(6) { true to true })
+    }
+
+    @Test
+    fun `opens a phrase where a plus or an interpolation adds a value, and closes a literal of its own`() {
+        val go =
+            "package a\n\nfunc b(s string) string {\n\tlog(\"the channel is archived\")\n" +
+                "\treturn \"Set my times to \" + s\n}\n"
+        val kotlin =
+            $$"fun b(name: String) = \"$name refused to review this email\"\n" +
+                "val c = x + \"the order is empty\"\n"
+
+        assertThat(phrases("a.go", go))
+            .containsExactly(Phrase("the channel is archived"), Phrase("Set my times to", after = true))
+        assertThat(phrases("src/main/kotlin/B.kt", kotlin)).containsExactly(
+            Phrase("refused to review this email", before = true),
+            Phrase("the order is empty", before = true)
+        )
     }
 
     @Test

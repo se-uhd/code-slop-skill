@@ -47,3 +47,10 @@ reason = "MockK runs no tests, so it retries none."
 
 [diff]
 assertions = ['\b(?:co)?[vV]erify\w*\s*[({]', '\bconfirmVerified\s*\(']
+
+# A stub or a verification of MockK matches the calls of the code under test with the values in its lambda, so
+# `repeats-production-text` reads no text in it as a test input. A call such as `returns` gives the stub its result,
+# which is a test input.
+[doubles]
+checks = ["every", "coEvery", 'verify\w*', 'coVerify\w*']
+results = ['returns\w*', "answers", "coAnswers", 'throws\w*', "just"]

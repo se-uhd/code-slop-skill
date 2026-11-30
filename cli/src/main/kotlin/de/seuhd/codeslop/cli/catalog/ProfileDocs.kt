@@ -2,7 +2,8 @@ package de.seuhd.codeslop.cli.catalog
 
 /**
  * Renders `docs/catalog/profiles.md`: each profile with its markers, its native tools, the syntax that
- * `change-weakens-test` compares in a change, and its examples.
+ * `change-weakens-test` compares in a change, the searches and the checks of doubles that `repeats-production-text`
+ * reads, and its examples.
  */
 class ProfileDocs(
     private val profiles: List<Profile>
@@ -42,6 +43,10 @@ class ProfileDocs(
                 appendLine(wrap(it))
             }
             searches(profile.searches)?.let {
+                appendLine()
+                appendLine(wrap(it))
+            }
+            doubles(profile.doubles)?.let {
                 appendLine()
                 appendLine(wrap(it))
             }
@@ -96,6 +101,18 @@ class ProfileDocs(
                 )} as a check that the search " +
                 "finds it."
         }
+
+    private fun doubles(doubles: Profile.Doubles): String? {
+        val checks = doubles.checks.map { it.pattern }
+        val results = doubles.results.map { it.pattern }
+        val until = if (results.isEmpty()) "" else ", up to a call that matches ${series(results, "or")}"
+        return if (checks.isEmpty()) {
+            null
+        } else {
+            "repeats-production-text reads a text in a call that matches ${series(checks, "or")}, or in a later call " +
+                "of its chain$until, as part of an expectation of a test double and not as a test input."
+        }
+    }
 
     private fun matching(
         label: String,

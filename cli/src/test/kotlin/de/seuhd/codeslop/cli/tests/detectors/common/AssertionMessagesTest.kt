@@ -39,11 +39,15 @@ class AssertionMessagesTest {
     @Test
     fun `compares the first two arguments of a helper of the shell and every argument of bats-assert`() {
         val production =
-            mapOf("bin/order.sh" to "echo \"the order is empty\"\necho \"the message of the order is wrong\"\n")
+            mapOf(
+                "bin/order.sh" to
+                    "echo \"the order is empty\"\necho \"the message of the order is wrong\"\n" +
+                    "echo \"the order is new\"\n"
+            )
         val text =
             $$"""
             @test "names the order" {
-                run printf "the message of the order is wrong"
+                run printf "the order is new"
                 run order; assert_eq "$output" "the order is empty" "the message of the order is wrong"
                 assert_output --partial "the message of the order is wrong"
                 refute_output "the order is empty"
