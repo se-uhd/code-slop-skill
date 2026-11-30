@@ -23,7 +23,7 @@ internal class Contents(
         for (dir in layout.skillsDirs) {
             for (skill in layout.skills) {
                 plugin.list("skills/$skill").forEach { (path, text) ->
-                    files["$dir/$skill/$path"] = layout.skillText(dir, skill, text)
+                    files["$dir/$skill/$path"] = layout.skillText(dir, skill, path, text)
                 }
             }
         }

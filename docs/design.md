@@ -163,17 +163,19 @@ that the root holds none of these files. `[vendor]` sets `skills` (default `revi
 `launcher`, `runner`, `pi-extension`, and `registrations`, where an empty path leaves the file out. The runner stays
 next to the launcher, where the launcher looks for it, and `vendor` writes the path of the launcher into the pi
 extension and into the snippets of `vendor --check`. Each copy of a skill names the shared catalog by its path relative
-to the directory of the skill, such as `<skill-dir>/../../../.claude/code-slop/catalog/` in `.agents/skills/`. Claude
-Code reads only `.claude/skills/`, and pi 1.6.1 and Codex 0.172 read `.agents/skills/` but not `.claude/skills/`, which
-`codex debug prompt-input` and the resolver of pi showed on 2026-11-29, so no client sees two copies of a skill. A skill
-that reads the files of another skill, such as `review-tests-diff` those of `review-tests`, needs that skill in
-`skills`, and `vendor` refuses a list without it. The launcher runs the jar through the runner, which finds Java 17 or
-later and the jar that the mise configuration pins in the data directory of mise, so a launcher needs its runner.
-`vendor --check` compares `.claude/settings.json` and `.codex/hooks.json` of the agents in `registrations` with the
-templates of the plugin, because `vendor` does not rewrite them. A group of an event has to reach at least the tools of
-the group of the template, and a matcher `*`, an empty one, or none reaches every tool. Next to the launcher and the
-runner, `vendor` writes a `.gitattributes` that keeps their LF line endings, because `sh` fails on CRLF with exit code
-2, which Codex reads as a block, and Git for Windows checks out with CRLF by default.
+to the directory of the skill, such as `<skill-dir>/../../../.claude/code-slop/catalog/` in `.agents/skills/`. A
+paragraph or a list item of a copy with a line that the longer path makes longer than the 120 characters of the plugin
+is wrapped again, so that the copy keeps the limit of the plugin. Claude Code reads only `.claude/skills/`, and pi 1.6.1
+and Codex 0.172 read `.agents/skills/` but not `.claude/skills/`, which `codex debug prompt-input` and the resolver of
+pi showed on 2026-11-29, so no client sees two copies of a skill. A skill that reads the files of another skill, such as
+`review-tests-diff` those of `review-tests`, needs that skill in `skills`, and `vendor` refuses a list without it. The
+launcher runs the jar through the runner, which finds Java 17 or later and the jar that the mise configuration pins in
+the data directory of mise, so a launcher needs its runner. `vendor --check` compares `.claude/settings.json` and
+`.codex/hooks.json` of the agents in `registrations` with the templates of the plugin, because `vendor` does not rewrite
+them. A group of an event has to reach at least the tools of the group of the template, and a matcher `*`, an empty one,
+or none reaches every tool. Next to the launcher and the runner, `vendor` writes a `.gitattributes` that keeps their LF
+line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as a block, and Git for Windows checks out
+with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
 extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the

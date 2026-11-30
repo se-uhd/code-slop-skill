@@ -9,11 +9,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.readLines
 import kotlin.io.path.readText
 
 /**
  * Each skill finds its catalog, its jar, and the files of other skills in the plugin and in a consumer. The consumer
- * has the copy that `vendor` writes, in the skills directory of each client or in a directory of its own.
+ * has the copy that `vendor` writes, in the skills directory of each client or in a directory of its own. The copy has
+ * no line over the 120 characters of the plugin that the plugin text does not have.
  */
 class SkillPathsTest {
     @TempDir
@@ -95,7 +97,33 @@ class SkillPathsTest {
         }
     }
 
+    @Test
+    fun `vendor adds no line over the width to a Markdown file of a copy and keeps the words of the plugin`() {
+        val root = consumer()
+
+        for (copy in DIRS.flatMap { dir -> skills.map { root.resolve("$dir/$it") } }) {
+            val original = plugin.resolve("skills/${copy.fileName}")
+            for (file in markdown(copy)) {
+                val source = original.resolve(copy.relativize(file).toString())
+                assertThat(long(file))
+                    .describedAs("the lines of %s over %d characters", root.relativize(file), MAX_LINE)
+                    .isSubsetOf(long(source))
+                assertThat(words(file)).describedAs("the words of %s", root.relativize(file)).isEqualTo(words(source))
+            }
+        }
+    }
+
+    private fun long(file: Path): List<String> = file.readLines().filter { it.length > MAX_LINE }
+
+    private fun markdown(dir: Path): List<Path> =
+        Files.walk(dir).use { paths -> paths.filter { it.toString().endsWith(".md") }.toList() }
+
+    private fun words(file: Path): String =
+        CATALOG_SPAN.replace(file.readText(), "`<catalog>/").trim().replace(Regex("\\s+"), " ")
+
     private companion object {
+        const val MAX_LINE = 120
+        val CATALOG_SPAN = Regex("""`<skill-dir>/[^`]*?code-slop/catalog/""")
         val DIRS = listOf(".claude/skills", ".agents/skills", "tools/agent/skills")
         val LOOKUP = Regex("""catalog is in the first of (.*?) that contains `(rules/[^`]+)`""")
         val SPAN = Regex("""`<skill-dir>/([^`]*)`""")

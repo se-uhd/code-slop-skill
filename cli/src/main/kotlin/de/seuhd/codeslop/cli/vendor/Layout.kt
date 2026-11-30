@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.vendor
 import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.writing.wrapLongParagraphs
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
@@ -82,16 +83,19 @@ internal class Layout(
             skillsDirs.any { dir -> (bundled + DEFAULT_SKILLS).any { path.startsWith("$dir/$it/") } }
 
     /**
-     * The text of [text], a file of a skill in the skills directory [dir], with the path of the shared catalog relative
-     * to the directory of the skill, which the plugin writes as `<skill-dir>/../../code-slop/catalog/`.
+     * The text of [text], the file [path] of a skill in [dir], with the path of the catalog relative to the skill,
+     * which the plugin writes as `<skill-dir>/../../code-slop/catalog/`. A paragraph of Markdown that a longer path
+     * makes longer than 120 characters is wrapped again.
      */
     fun skillText(
         dir: String,
         skill: String,
+        path: String,
         text: String
     ): String {
         val catalog = Path.of("$dir/$skill").relativize(Path.of(CATALOG)).invariantSeparatorsPathString
-        return text.replace(PLUGIN_CATALOG, "<skill-dir>/$catalog/")
+        val copy = text.replace(PLUGIN_CATALOG, "<skill-dir>/$catalog/")
+        return if (path.endsWith(".md")) wrapLongParagraphs(copy) else copy
     }
 
     /** [text], a template of the plugin, with the configured launcher in place of [DEFAULT_LAUNCHER]. */

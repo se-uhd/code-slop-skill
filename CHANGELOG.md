@@ -165,6 +165,8 @@ in the README. Every release is also a Git tag.
 - The note on Git hooks that are off names `git config core.hooksPath` instead of `mise install`.
 - `vendor` copies the skills to `.claude/skills/` for Claude Code and to `.agents/skills/` for Codex and pi, and each
   copy names the shared catalog by its path relative to the skill. `[vendor] skills-dir` takes a list.
+- `vendor` wraps each paragraph of a copied skill again when the path of the catalog makes a line longer than 120
+  characters, so that the copies in `.agents/skills/` keep the line limit of the plugin.
 - `vendor` writes a launcher of `[vendor] launcher` into the pi extension and the snippets of `vendor --check`, which
   compares the whole path, and puts the runner next to the launcher.
 - `vendor` notes each copy that Git ignores, and `vendor --check` fails on it, because a clone lacks the file.
