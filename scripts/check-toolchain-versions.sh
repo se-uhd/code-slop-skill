@@ -112,7 +112,8 @@ loose=$(sed -n '/^\[tools\]/,/^\[/p' mise.toml | grep -Ev '^[[:space:]]*(#|\[|$)
     awk '{ version = $NF; sub(/^[a-z]+-/, "", version); if (version !~ /^[0-9]+[.][0-9]+[.][0-9]+/) print }')
 [ -z "$loose" ] || fail "mise.toml pins a prefix instead of an exact version: $(printf '%s' "$loose" | tr '\n' ' ')"
 gradle=$(sed -n "s/^gradle *= *[\"']\([^\"']*\)[\"'].*/\1/p" mise.toml)
-wrapper=$(sed -n 's|^distributionUrl=.*/gradle-\([0-9][0-9.]*\)-bin\.zip$|\1|p' gradle/wrapper/gradle-wrapper.properties 2>/dev/null)
+[ -f gradle/wrapper/gradle-wrapper.properties ] || fail "gradle/wrapper/gradle-wrapper.properties is missing"
+wrapper=$(sed -n 's|^distributionUrl=.*/gradle-\([0-9][0-9.]*\)-bin\.zip$|\1|p' gradle/wrapper/gradle-wrapper.properties)
 [ -n "$gradle" ] && [ "$gradle" = "$wrapper" ] ||
     fail "mise.toml pins Gradle ${gradle:-none}, gradle/wrapper/gradle-wrapper.properties ${wrapper:-none}"
 grep -Eq '^distributionSha256Sum=[0-9a-f]{64}$' gradle/wrapper/gradle-wrapper.properties ||
