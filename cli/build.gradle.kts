@@ -8,6 +8,22 @@ base {
     archivesName.set("code-slop-cli")
 }
 
+repositories {
+    // ADR-014 the files of ai-slop-skill at the commit that config/writing-rules.toml pins, which the sync of the
+    // writing rules copies and dependency verification checks
+    exclusiveContent {
+        forRepository {
+            ivy {
+                name = "aiSlopSkill"
+                url = uri("https://raw.githubusercontent.com/se-uhd/ai-slop-skill")
+                patternLayout { artifact("[revision]/plugins/ai-slop/shared/[artifact].[ext]") }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup("se-uhd.ai-slop-skill") }
+    }
+}
+
 // ADR-014 the files of ai-slop-skill that config/writing-rules.toml names, at its pinned commit
 val writingRulesConfig = rootProject.layout.projectDirectory.file("config/writing-rules.toml")
 val writingRulesText = providers.fileContents(writingRulesConfig).asText

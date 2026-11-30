@@ -11,6 +11,10 @@ plugins {
     id("dev.detekt")
 }
 
+repositories {
+    mavenCentral()
+}
+
 val libs = the<VersionCatalogsExtension>().named("libs")
 val repository = layout.projectDirectory
 

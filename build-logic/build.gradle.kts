@@ -3,6 +3,11 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+repositories {
+    gradlePluginPortal()
+    mavenCentral()
+}
+
 kotlin {
     compilerOptions {
         allWarningsAsErrors.set(true)

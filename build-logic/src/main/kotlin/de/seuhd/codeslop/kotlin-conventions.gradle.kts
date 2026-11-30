@@ -15,6 +15,10 @@ plugins {
     jacoco
 }
 
+repositories {
+    mavenCentral()
+}
+
 val libs = the<VersionCatalogsExtension>().named("libs")
 val javaVersion = libs.findVersion("java").get().requiredVersion
 val javaTarget = libs.findVersion("java-target").get().requiredVersion
