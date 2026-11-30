@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-11] - 2026-11-30
+
 ### Added
 
 - Each rule and group of the catalogs has a key of words, such as `fixed-sleep`, which findings, exemption
