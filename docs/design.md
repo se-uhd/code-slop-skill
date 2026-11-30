@@ -335,7 +335,8 @@ text of the string literals, so that the detectors match only code. The code of 
 code, such as `Thread.sleep(100)` in `"${Thread.sleep(100)}"` or `"$name"` of Kotlin, `` `${...}` `` of TypeScript,
 `"\(...)"` of Swift, the replacement fields `{...}` of an f-string or a t-string of Python, and `$(...)` and
 `` `...` `` in double quotes and in the body of a heredoc whose delimiter has no quote, such as `<<EOF`, and each
-literal part of the template is a string literal. An expansion of a variable in a string of the shell, such as
+literal part of the template is a string literal. In a Kotlin string with an interpolation prefix, such as
+`$$"$x $${y}"`, only a run of as many dollars interpolates. An expansion of a variable in a string of the shell, such as
 `"${x:-y}"`, stays text. In a field of Python, the code ends at a conversion such as `!r`, at the `=` of the debug form,
 or at the `:` of a format spec, which is text except for its fields, and `{{` and `}}` are text. A prefix of a Python
 string, such as `rf`, opens it only where a word starts. The body of a heredoc ends at the line that is its delimiter,

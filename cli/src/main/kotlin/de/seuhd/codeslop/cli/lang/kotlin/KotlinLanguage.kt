@@ -26,9 +26,10 @@ class KotlinLanguage : LanguageAdapter {
                         multiLine = true,
                         interpolation = KOTLIN_INTERPOLATION,
                         names = "$",
-                        lastOfRun = true
+                        lastOfRun = true,
+                        interpolationPrefix = '$'
                     ),
-                    StringForm("\"", interpolation = KOTLIN_INTERPOLATION, names = "$"),
+                    StringForm("\"", interpolation = KOTLIN_INTERPOLATION, names = "$", interpolationPrefix = '$'),
                     StringForm("'")
                 )
         )

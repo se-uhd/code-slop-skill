@@ -74,6 +74,17 @@ class LexerTest {
     }
 
     @Test
+    fun `a Kotlin string with an interpolation prefix interpolates only a run of as many dollars`() {
+        val text = $$$"val a = $$\"${\" // one\nval b = $$\"\"\"$${f(\"//\")} ${c} $$d $e\"\"\" // two\n"
+
+        val file = SourceFile("a.kt", Languages.byId("kotlin")!!, text)
+
+        assertThat(file.comments.map { file.text.substring(it.range) }).containsExactly("// one", "// two")
+        assertThat(file.strings.map { file.text.substring(it.range) })
+            .containsExactly($$"${", "", "//", $$" ${c} ", $$" $e")
+    }
+
+    @Test
     fun `the patterns of an SVG of a model of campus end where Kotlin ends them`() {
         val text =
             "val PATH = Regex(\"\"\"<path\\b[^>]*\\bd=\"([^\"]+)\"\"\"\") // one\n" +

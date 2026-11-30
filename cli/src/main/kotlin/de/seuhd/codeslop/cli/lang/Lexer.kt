@@ -256,8 +256,11 @@ private class CLexer(
         val interpolation = form.interpolation ?: return super.quoted(form, opening)
         val contentStart = pos + opening
         val open = contentStart - form.open.length
+        val prefix = form.interpolationPrefix
+        val extra = if (prefix == null) "" else prefix.toString().repeat(maxOf(open - pos - 1, 0))
+        val prefixed = form.copy(names = form.names?.let { extra + it })
         pos = contentStart
-        val interpolations = templates.read(form, interpolation)
+        val interpolations = templates.read(prefixed, extra + interpolation.first to interpolation.second)
         val end = minOf(lastOfRun(text, pos, form), text.length)
         val tokenEnd = minOf(end + if (text.startsWith(form.close, end)) form.close.length else 0, text.length)
         literal(open, contentStart, end, tokenEnd, interpolations, form.literal)
@@ -590,7 +593,9 @@ private fun opening(
     at: Int,
     form: StringForm
 ): Int? {
-    if (form.prefixes.isEmpty()) return form.open.length.takeIf { text.startsWith(form.open, at) }
+    var run = 0
+    while (form.interpolationPrefix != null && text.getOrNull(at + run) == form.interpolationPrefix) run++
+    if (form.prefixes.isEmpty()) return (run + form.open.length).takeIf { text.startsWith(form.open, at + run) }
     val prefix =
         form.prefixes.firstOrNull {
             text.regionMatches(at, it, 0, it.length, ignoreCase = true) && text.startsWith(form.open, at + it.length)

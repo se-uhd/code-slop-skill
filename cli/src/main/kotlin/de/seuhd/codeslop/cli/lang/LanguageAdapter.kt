@@ -127,6 +127,11 @@ data class StringForm(
      */
     val prefixes: List<String> = emptyList(),
     /**
+     * The character of an interpolation prefix, such as `$` of `$$"$x $${y}"` in Kotlin. A run of n of them before
+     * [open] stays code, and each marker of [interpolation] and [names] then starts with n of them.
+     */
+    val interpolationPrefix: Char? = null,
+    /**
      * Whether an interpolation is a replacement field of a format string, as in Python. A doubled bracket, `{{` or
      * `}}`, stands for itself, and a backslash escapes no bracket. The code of a field ends at a conversion such as
      * `!r`, at the `=` of the debug form, or at the `:` of a format spec, whose fields are interpolations of their own.

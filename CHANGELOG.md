@@ -391,6 +391,8 @@ in the README. Every release is also a Git tag.
   the detectors find a sleep, a self-comparison, or a constant in it, and each literal part is a string literal.
 - The lexers read the interpolations `"${...}"` and `"$name"` of Kotlin, `` `${...}` `` of TypeScript, `"\(...)"` of
   Swift, and `"$(...)"` and `` "`...`" `` of the shell.
+- The Kotlin lexer reads a string with an interpolation prefix, such as `$$"$x $${y}"`, in which only a run of as
+  many dollars interpolates, so that a `${` in its text no longer makes the code after it an interpolation.
 - `always-passing-test` takes a template for a value that is never null.
 - `check-messages`, the glossary, and the reasons of a skip read a template as written, with its interpolations.
 - `repeats-production-text` takes the values of an assertion from its signature, as testify, JUnit, kotlin.test, XCTest,
