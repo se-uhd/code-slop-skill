@@ -16,8 +16,8 @@ class MarkdownLines(
 
     /**
      * Returns the index and the text of each line outside the front matter and the fenced code blocks, with the tables.
-     * With [indented], the lines of a code block indented by four spaces or a tab after a blank line, outside a list,
-     * stay out too, as CommonMark reads them.
+     * With [indented], the lines of a code block indented by four spaces or a tab after a blank line or a fenced block,
+     * outside a list, stay out too, as CommonMark reads them.
      */
     fun text(indented: Boolean = false): List<Pair<Int, String>> {
         var inCode = false
@@ -25,7 +25,8 @@ class MarkdownLines(
         return lines.withIndex().mapNotNull { (index, line) ->
             val fence = line.trimStart().startsWith("```") || line.trimStart().startsWith("~~~")
             if (fence) inCode = !inCode
-            val code = fence || inCode || blocks.next(line, indented && !inCode && !fence)
+            if (fence) blocks.fence(line)
+            val code = fence || inCode || blocks.next(line, indented)
             if (index < frontMatterEnd || code) null else index to line
         }
     }
@@ -33,7 +34,7 @@ class MarkdownLines(
     private class IndentedBlocks {
         private var block = false
         private var list = false
-        private var blank = true
+        private var paragraphEnded = true
 
         fun next(
             line: String,
@@ -41,11 +42,16 @@ class MarkdownLines(
         ): Boolean {
             val deep = INDENTED.containsMatchIn(line)
             if (line.isNotBlank()) {
-                block = open && deep && (block || (blank && !list))
+                block = open && deep && (block || (paragraphEnded && !list))
                 if (!block) list = ITEM.containsMatchIn(line) || (list && (deep || line.startsWith(" ")))
             }
-            blank = line.isBlank()
+            paragraphEnded = line.isBlank()
             return block
+        }
+
+        fun fence(line: String) {
+            next(line, open = false)
+            paragraphEnded = true
         }
     }
 

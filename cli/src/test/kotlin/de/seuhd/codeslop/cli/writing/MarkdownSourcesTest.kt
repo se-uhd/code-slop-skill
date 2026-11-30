@@ -63,4 +63,13 @@ class MarkdownSourcesTest {
         assertThat(MarkdownLines(lines).text(indented = true).map { it.first }).containsExactly(0, 1, 2, 3, 4, 5, 6)
         assertThat(MarkdownLines(lines).text().map { it.first }).hasSize(lines.size)
     }
+
+    @Test
+    fun `an indented block right after a fenced block is code, also when the fence follows a paragraph or a list`() {
+        val lines =
+            listOf("Run:", "```sh", "make", "```", "    after a paragraph", "") +
+                listOf("- item", "```", "x", "```", "    after a list")
+
+        assertThat(MarkdownLines(lines).text(indented = true).map { it.first }).containsExactly(0, 6)
+    }
 }
