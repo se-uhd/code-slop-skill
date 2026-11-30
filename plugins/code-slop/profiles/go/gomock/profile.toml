@@ -1,0 +1,10 @@
+title = "gomock"
+markers = ['go\.uber\.org/mock', 'github\.com/golang/mock']
+header = "import \"go.uber.org/mock/gomock\""
+
+# The calls after `EXPECT()` state the calls that a mock of gomock expects of the code under test, with the matchers of
+# their arguments, so `repeats-production-text` reads no text in them as a test input. A call such as `Return` gives the
+# mock its result, which is a test input.
+[doubles]
+checks = ["EXPECT"]
+results = ["Return", "Do", "DoAndReturn", "SetArg"]

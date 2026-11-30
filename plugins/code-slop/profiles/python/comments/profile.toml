@@ -1,0 +1,27 @@
+# How the comment rules show in Python. A docstring is a string, not a comment, so the lexer leaves it out, and the
+# rules on doc comments do not apply to it.
+title = "Comments in Python"
+kind = "comments"
+doc-markers = []
+# The directives of Python, flake8, Ruff, Pylint, Black, isort, mypy, Pyright, Pyre, pytype, Bandit, coverage.py, and
+# the encoding line of PEP 263, also as a modeline of Vim.
+directives = [
+  '^#\s?(?:noqa\b|type:|pragma\b|nosec\b|pylint:|fmt: ?(?:off|on|skip)\b|isort: ?\w)',
+  '^#\s?(?:mypy:|pyright:|ruff:|pyre-|pytype:)',
+  '^#\s?(?:-\*-\s*)?(?:en)?coding[:=]', '^#\s?vim?:',
+]
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = "# Read the file.\ntext = open(path).read()"
+good = "# ADR-002 the export is UTF-8\ntext = open(path).read()"
+
+# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
+# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
+# (rules/writing.toml).
+[messages]
+calls = [
+  'print', '[A-Z]\w*(?:Error|Exception|Warning)', '(?:\w+\.)*(?:logging|log|logger)\.(?:debug|info|warning|warn|error|critical|exception)',
+  '(?:sys\.)?exit', '(?:sys\.)?(?:stdout|stderr)\.write',
+]

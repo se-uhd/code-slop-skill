@@ -1,0 +1,185 @@
+package de.seuhd.codeslop.cli.lang
+
+import java.util.ServiceLoader
+
+/**
+ * What the core needs from a programming language: the file extensions and interpreters, the patterns of test files,
+ * and the syntax of comments and string literals. Each adapter is a service in `META-INF/services`, so that a new
+ * language adds an adapter and changes no other code.
+ */
+interface LanguageAdapter {
+    /** The name of the language in the profiles, such as `kotlin`. */
+    val id: String
+
+    /** The names of the language and its commands, such as `Go` and `go test`, which no general rule may use. */
+    val names: List<String> get() = listOf(id)
+    val extensions: Set<String>
+
+    /** The patterns of the paths of test files, relative to the root of a repository. */
+    val testPatterns: List<Regex>
+
+    /**
+     * Whether the test scanner reads the test files of the language. The other checks use the [testPatterns] in either
+     * case, such as `check-messages`, which leaves out the messages of the tests.
+     */
+    val scanned: Boolean get() = true
+
+    /** A path of a test file that [testPatterns] match, where the test of the profiles puts each example. */
+    val exampleTestPath: String? get() = null
+    val syntax: Syntax
+
+    /**
+     * The names of the interpreters of the language, such as `python`, by which the shebang of a script without an
+     * extension names its language. A version at the end of a name, as in `python3.12`, does not count.
+     */
+    val interpreters: List<String> get() = emptyList()
+
+    /**
+     * The globs of the generated files and of the code of other projects relative to the root of a repository. The
+     * scanner skips them, such as the files under `build` in the root or a vendored package. A directory of the same
+     * name deeper in the tree holds sources, such as a package.
+     */
+    val generated: List<String> get() = emptyList()
+
+    /**
+     * The reserved words of the language that start no call and end an operand, besides those of every language, such
+     * as `assert` and `and` of Python.
+     */
+    val reserved: Set<String> get() = emptySet()
+}
+
+/**
+ * The comments and string literals of a language. A [Syntax.CLike] language has `//` or `#` line comments and block
+ * comments, and a [Syntax.Shell] language has `#` comments and heredocs.
+ */
+sealed interface Syntax {
+    data class CLike(
+        val lineComments: List<String>,
+        val blockComment: Pair<String, String>?,
+        val nestedBlockComments: Boolean,
+        val strings: List<StringForm>,
+        /** Whether a `/` where an expression starts opens a regular expression literal, as in JavaScript. */
+        val regexLiterals: Boolean = false,
+        /**
+         * Whether the long brackets of Lua delimit strings, `[[ ]]` or `[==[ ]==]` with any number of `=`, and block
+         * comments after a line comment marker, such as `--[=[ ]=]`.
+         */
+        val longBrackets: Boolean = false,
+        /**
+         * Whether a string literal can open with any number of `#` before its quotes and close with as many after
+         * them, as the raw strings of Swift do, such as `##"a "# b"##`.
+         */
+        val rawHashes: Boolean = false,
+        /** The file extensions in which a `<` where an expression starts opens a JSX element, such as `tsx`. */
+        val jsx: Set<String> = emptySet(),
+        /** Whether a string literal that is a statement of its own documents the code, as a docstring of Python. */
+        val docstrings: Boolean = false,
+        /** Whether a statement that ends with `:` opens a block of the lines that are indented deeper, as in Python. */
+        val indentedBlocks: Boolean = false
+    ) : Syntax {
+        /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
+        fun blockDelimiters(raw: String): Pair<String, String>? {
+            val long = if (longBrackets) LONG_COMMENT.find(raw)?.groupValues?.get(1) else null
+            return when {
+                blockComment != null && raw.startsWith(blockComment.first) -> blockComment
+                long != null -> "--[$long[" to "]$long]"
+                else -> null
+            }
+        }
+
+        private companion object {
+            private val LONG_COMMENT = Regex("""^--\[(=*)\[""")
+        }
+    }
+
+    /**
+     * The shell: `#` comments, quotes, and heredocs. The command substitutions of a double-quoted string and of the
+     * body of a heredoc whose delimiter has no quote, such as `<<EOF`, are code. The body ends at the line that is the
+     * delimiter, after the tabs at its start for `<<-`, and the bodies of the heredocs of one line follow each other.
+     */
+    data object Shell : Syntax
+}
+
+/** A form of string literal, such as `"..."` with escapes or a raw string in backticks. */
+data class StringForm(
+    val open: String,
+    val close: String = open,
+    val escapes: Boolean = true,
+    val multiLine: Boolean = false,
+    /** Whether the form is a string literal. A quoted identifier, such as a name in backticks, is none. */
+    val literal: Boolean = true,
+    /**
+     * The opening marker and the closing bracket of an interpolation, such as `${` and `}`. The code of the
+     * interpolation is code, which can hold strings and comments of its own, and each part between is a literal.
+     */
+    val interpolation: Pair<String, String>? = null,
+    /** The marker of an interpolation of a name without brackets, such as `$` of `"$x"`, or null. */
+    val names: String? = null,
+    /**
+     * Whether the literal closes at the last [close] of a run of quotes, as a raw string of Kotlin does. The quotes
+     * before it belong to the content, such as the `"` of `"""a """"`.
+     */
+    val lastOfRun: Boolean = false,
+    /**
+     * The prefixes, in any case, of which the form needs one before [open], such as `f` and `rf` of the f-strings of
+     * Python. A prefix opens the form only where a word starts, so that `if"a"` holds no f-string. The prefix stays
+     * code, as the letters before a quote of another form do.
+     */
+    val prefixes: List<String> = emptyList(),
+    /**
+     * The character of an interpolation prefix, such as `$` of `$$"$x $${y}"` in Kotlin. A run of n of them before
+     * [open] stays code, and each marker of [interpolation] and [names] then starts with n of them.
+     */
+    val interpolationPrefix: Char? = null,
+    /**
+     * Whether an interpolation is a replacement field of a format string, as in Python. A doubled bracket, `{{` or
+     * `}}`, stands for itself, and a backslash escapes no bracket. The code of a field ends at a conversion such as
+     * `!r`, at the `=` of the debug form, or at the `:` of a format spec, whose fields are interpolations of their own.
+     */
+    val fields: Boolean = false,
+    /** Whether `\N{...}`, the name of a character, is one escape, as in a Python string that is not raw. */
+    val namedEscapes: Boolean = false
+)
+
+/** The registry of the language adapters. */
+object Languages {
+    val all: List<LanguageAdapter> by lazy {
+        ServiceLoader.load(LanguageAdapter::class.java, LanguageAdapter::class.java.classLoader).toList()
+    }
+
+    fun byId(id: String): LanguageAdapter? = all.firstOrNull { it.id == id }
+
+    /**
+     * The language among [languages] whose interpreter the shebang [line] names, such as `#!/usr/bin/env python3`, or
+     * null.
+     */
+    fun ofShebang(
+        line: String,
+        languages: List<LanguageAdapter> = all
+    ): LanguageAdapter? {
+        val words =
+            line
+                .takeIf { it.startsWith("#!") }
+                ?.removePrefix("#!")
+                ?.trim()
+                ?.split(SPACE)
+                .orEmpty()
+        val command = words.firstOrNull()?.substringAfterLast('/')
+        val program = if (command == ENV) words.drop(1).firstOrNull { !it.startsWith("-") && '=' !in it } else command
+        val name = program?.substringAfterLast('/')?.replace(VERSION, "").orEmpty()
+        return languages.firstOrNull { name.isNotEmpty() && name in it.interpreters }
+    }
+
+    /** The language of [path] by its extension among [languages], or null. */
+    fun of(
+        path: String,
+        languages: List<LanguageAdapter> = all
+    ): LanguageAdapter? {
+        val extension = path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
+        return languages.firstOrNull { extension in it.extensions }
+    }
+
+    private const val ENV = "env"
+    private val SPACE = Regex("""\s+""")
+    private val VERSION = Regex("""[\d.]+$""")
+}

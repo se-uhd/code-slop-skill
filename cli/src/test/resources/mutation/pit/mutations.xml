@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mutations partial="true">
+<mutation detected='true' status='KILLED' numberOfTestsRun='2'><sourceFile>Price.kt</sourceFile><mutatedClass>a.b.Price</mutatedClass><mutatedMethod>total</mutatedMethod><lineNumber>12</lineNumber><mutator>org.pitest.mutationtest.engine.gregor.mutators.MathMutator</mutator><killingTests>a.b.PriceTest.[method:adds()]|a.b.PriceTest.[method:rounds()]</killingTests><succeedingTests>a.b.PriceTest.[method:prints()]</succeedingTests></mutation>
+<mutation detected='false' status='SURVIVED' numberOfTestsRun='1'><sourceFile>Price.kt</sourceFile><mutatedClass>a.b.Price</mutatedClass><mutatedMethod>total</mutatedMethod><lineNumber>14</lineNumber><mutator>org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator</mutator><killingTests/><succeedingTests>a.b.PriceTest.[method:prints()]</succeedingTests></mutation>
+<mutation detected='false' status='NO_COVERAGE' numberOfTestsRun='0'><sourceFile>Price.kt</sourceFile><mutatedClass>a.b.Price</mutatedClass><mutatedMethod>unused</mutatedMethod><lineNumber>20</lineNumber><mutator>org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator</mutator><killingTests/><succeedingTests/></mutation>
+</mutations>

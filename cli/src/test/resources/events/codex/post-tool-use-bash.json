@@ -1,0 +1,1 @@
+{"session_id":"s-codex","turn_id":"t-1","transcript_path":null,"cwd":"{{CWD}}","hook_event_name":"PostToolUse","model":"gpt-5.5","permission_mode":"default","tool_name":"Bash","tool_use_id":"call_1","tool_input":{"command":"{{COMMAND}}"},"tool_response":"exit code 0"}

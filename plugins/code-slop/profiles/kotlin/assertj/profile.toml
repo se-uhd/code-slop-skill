@@ -1,0 +1,75 @@
+title = "AssertJ"
+markers = ['org\.assertj\.']
+header = "import org.assertj.core.api.Assertions.assertThat"
+
+[[rule]]
+id = "assertion-without-check"
+bad = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
+assertThat(cart.total())
+assertThatThrownBy { service.order(-1) }
+'''
+good = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
+assertThat(cart.total()).isEqualTo(300)
+assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+assertThatStatusIs(response, 200)
+'''
+
+[[rule]]
+id = "always-passing-test"
+bad = '''
+assertThat(true).isTrue()
+assertThat(total).isEqualTo(total)
+'''
+good = '''
+assertThat(cart.total()).isEqualTo(300)
+'''
+
+[[rule]]
+id = "broad-expected-failure"
+bad = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
+assertThatThrownBy { service.order(-1) }.isInstanceOf(RuntimeException::class.java)
+'''
+good = '''
+import org.assertj.core.api.Assertions.assertThatThrownBy
+
+assertThatThrownBy { service.order(-1) }.isInstanceOf(InvalidQuantityException::class.java)
+'''
+
+[[rule]]
+id = "weak-assertion-of-known-value"
+bad = '''
+assertThat(order.id).isNotNull()
+'''
+good = '''
+assertThat(order.id).isEqualTo(OrderId(7))
+'''
+
+[[not-applicable]]
+id = "checks-calls-not-outcome"
+reason = "AssertJ has no test doubles, so it counts no calls."
+
+[[not-applicable]]
+id = "searches-console-for-log-level"
+reason = "AssertJ does not capture the console."
+
+[[not-applicable]]
+id = "runner-skips-test-form"
+reason = "AssertJ runs no tests, so the form of a test is a matter of the runner."
+
+[[not-applicable]]
+id = "skip-without-reason"
+reason = "An assumption of AssertJ skips a test under a condition, and only a review can tell whether the condition always holds in the pipeline."
+
+[[not-applicable]]
+id = "retry-hides-flaky-test"
+reason = "AssertJ runs no tests, so it retries none."
+
+[diff]
+assertions = ['\bassertThat\w*\s*(?:<[^>\n]*>)?\s*\(', '\bassertSoftly\s*[({]']
+skips = ['\bassumeThat\w*\s*\(']

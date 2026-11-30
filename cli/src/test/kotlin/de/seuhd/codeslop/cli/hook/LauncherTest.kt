@@ -1,0 +1,368 @@
+package de.seuhd.codeslop.cli.hook
+
+import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.lang.Languages
+import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.util.Git
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+
+/** The POSIX launcher of the plugin, which filters the events before it starts the JVM. */
+class LauncherTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val launcher: Path =
+        Path
+            .of(
+                System.getProperty("user.dir")
+            ).parent
+            .resolve("plugins/code-slop/hooks/code-slop-hook.sh")
+
+    private fun run(
+        event: String,
+        environment: Map<String, String?> = emptyMap(),
+        args: List<String> = emptyList(),
+        config: String? = null,
+        working: String? = null,
+        record: String? = null,
+        withoutRunner: Boolean = false
+    ): Pair<Int, String> {
+        val repository = Repository(Files.createTempDirectory(work, "repo"))
+        repository.write("README.md", "x\n")
+        config?.let { repository.write("code-slop.toml", it) }
+        repository.commit()
+        working?.let { repository.write("code-slop.toml", it) }
+        record?.let { repository.write(".git/code-slop/session-s.json", it) }
+        val copy = repository.root.resolve(".claude/hooks/code-slop-hook.sh")
+        Files.createDirectories(copy.parent)
+        Files.copy(launcher, copy)
+        if (!withoutRunner) Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
+        val process = ProcessBuilder(listOf("sh", copy.toString()) + args).redirectErrorStream(true)
+        process.environment()["CLAUDE_PROJECT_DIR"] = repository.root.toString()
+        process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
+        environment.forEach { (name, value) ->
+            if (value == null) process.environment().remove(name) else process.environment()[name] = value
+        }
+        val started = process.start()
+        started.outputStream.use { it.write(event.toByteArray()) }
+        val output = started.inputStream.bufferedReader().readText()
+        check(started.waitFor(TIMEOUT, TimeUnit.SECONDS))
+        return started.exitValue() to output
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"tool_name":"Bash","tool_input":{"command":"ls -la"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/image.png"}}""",
+            """{"tool_name":"Edit","transcript_path":"/x/t.jsonl","tool_input":{"file_path":"/x/notes.txt"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/Cargo.toml"}}""",
+            """{"tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"git commit"}}"""
+        ]
+    )
+    fun `skips an event that no check needs without a word`(event: String) {
+        assertThat(run(event)).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"tool_name":"Bash","tool_input":{"command":"git commit -m x"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/ATest.kt"}}""",
+            """{"hook_event_name":"Stop","stop_hook_active":false}""",
+            """{"hook_event_name":"UserPromptSubmit","prompt":"Fix the parser"}"""
+        ]
+    )
+    fun `names the missing jar and exits with 1 for an event that a check needs`(event: String) {
+        val (code, output) = run(event)
+
+        assertThat(code).isEqualTo(1)
+        assertThat(output).startsWith("code-slop:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"tool_name":"edit","tool_input":{"path":"test/mail.test.mjs"}}""",
+            """{"tool_name":"edit","tool_input":{"path":"@README.MD"}}""",
+            """{"tool_name":"write","tool_input":{"path":"scripts/run.bash"}}""",
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.cjs\n+x\n"}}""",
+            """{"tool_name":"Write","tool_input":{"file_path":"/x/.claude/code-slop/code-slop.toml"}}""",
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Delete File: b.tsv\n"}}"""
+        ]
+    )
+    fun `passes an edit of every file type that a check reads`(event: String) {
+        assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m x"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"gh pr create"}}"""
+        ]
+    )
+    fun `skips a call before a tool that posts no text`(event: String) {
+        assertThat(run(event)).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"gh pr create --body x"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"bash","tool_input":{"command":"cd a; x/gh issue edit"}}""",
+            """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"glab mr note 1 -m x"}}"""
+        ]
+    )
+    fun `passes a call before a tool that posts a text`(event: String) {
+        assertThat(run(event).second).startsWith("code-slop:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["Bash", "bash", "PowerShell", "powershell"])
+    fun `reads each spelling of the shell tools before a call`(tool: String) {
+        val post = """{"hook_event_name":"PreToolUse","tool_name":"$tool","tool_input":{"command":"gh pr create"}}"""
+        val list = """{"hook_event_name":"PreToolUse","tool_name":"$tool","tool_input":{"command":"ls -la"}}"""
+
+        assertThat(run(post).second).startsWith("code-slop:")
+        assertThat(run(list)).isEqualTo(0 to "")
+    }
+
+    private fun shell(command: String): String =
+        Json.write(
+            mapOf(
+                "hook_event_name" to "PreToolUse",
+                "tool_name" to "Bash",
+                "tool_input" to mapOf("command" to command)
+            )
+        )
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git push -o ci.skip origin main",
+            "grep -rn github.com ghq",
+            "GH_TOKEN=x make release",
+            "curl -s https://example.com/x.json"
+        ]
+    )
+    fun `skips a shell command that names no tool that posts`(command: String) {
+        assertThat(run(shell(command))).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "timeout 60 gh pr comment 1 --body x",
+            "\"gh\" pr create",
+            "g\\h pr create",
+            "gh\tpr create",
+            "gh \\\n  pr create",
+            $$"x=1; $GH pr comment 1",
+            "git -c push.pushOption=merge_request.title=x push",
+            "git -C a push -o merge_request.title=x",
+            "curl -X POST https://api.github.com/repos/o/r/issues",
+            "cat x | xargs glab mr note 1 -m"
+        ]
+    )
+    fun `passes a shell command that posts a text in each form`(command: String) {
+        assertThat(run(shell(command)).second).startsWith("code-slop:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "[session]\nbriefs = false\n", "[hook]\nreplies = true\n# replies = true\n"])
+    fun `does nothing with --session in a repository that switches no part of the session on`(config: String) {
+        val events =
+            listOf(
+                """{"hook_event_name":"Stop","last_assistant_message":"x"}""",
+                """{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"x"}}"""
+            )
+
+        assertThat(events.map { run(it, args = listOf("--session"), config = config) }).containsOnly(0 to "")
+    }
+
+    @Test
+    fun `passes an event of the session with --session where code-slop toml switches a part on`() {
+        val config = "[session]\nreplies = true\n"
+        val stop = """{"hook_event_name":"Stop","last_assistant_message":"x"}"""
+        val edit = """{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"a.kt"}}"""
+
+        assertThat(run(stop, args = listOf("--session"), config = config).second).startsWith("code-slop:")
+        assertThat(run(edit, args = listOf("--session"), config = config)).isEqualTo(0 to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "[session]\nreplies = true\n",
+            "[ \"session\" ]\n\"briefs\" = true\n",
+            "session.reports = true\n",
+            "session = { briefs = true }\n"
+        ]
+    )
+    fun `passes an event of the session with --session where HEAD switches a part on`(config: String) {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+
+        assertThat(run(stop, args = listOf("--session"), config = config).second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `skips an event of the session for a part that only the working tree switches on`() {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+
+        val result = run(stop, args = listOf("--session"), working = "[session]\nreplies = true\n")
+
+        assertThat(result).isEqualTo(0 to "")
+    }
+
+    @Test
+    fun `keeps the parts of the record of the turn after HEAD switches them off`() {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+        val record = """{"checks":["replies"]}"""
+
+        val result = run(stop, args = listOf("--session"), config = "[session]\nreplies = false\n", record = record)
+
+        assertThat(result.second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `skips an event of the session in a turn whose record switches no part on, and reads HEAD at a prompt`() {
+        val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
+        val prompt = """{"hook_event_name":"UserPromptSubmit","session_id":"s"}"""
+        val config = "[session]\nreplies = true\n"
+        val record = """{"checks":[]}"""
+
+        val atStop = run(stop, args = listOf("--session"), config = config, record = record)
+        val atPrompt = run(prompt, args = listOf("--session"), config = config, record = record)
+
+        assertThat(atStop).isEqualTo(0 to "")
+        assertThat(atPrompt.second).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `passes the call of another tool only where the turn switches post-tools on`() {
+        val call = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"mcp__chat__post","tool_input":{}}"""
+        val tools = "[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__post\" }]\n"
+
+        val committed = run(call, config = tools)
+        val recordedOff = run(call, config = tools, record = """{"checks":["posts"]}""")
+        val recordedOn = run(call, config = "[hook]\nposts = true\n", record = """{"checks":["posts","post-tools"]}""")
+        val none = run(call)
+
+        assertThat(listOf(committed, recordedOn).map { it.second }).allMatch { it.startsWith("code-slop:") }
+        assertThat(listOf(recordedOff, none)).containsOnly(0 to "")
+    }
+
+    @Test
+    fun `keeps LF in the shell scripts of this repository on a checkout that converts line endings`() {
+        val scripts =
+            listOf(
+                "plugins/code-slop/hooks/code-slop-hook.sh",
+                "plugins/code-slop/hooks/code-slop.sh",
+                ".githooks/commit-msg",
+                "scripts/check-models.sh"
+            )
+        val root = launcher.parent.parent.parent.parent
+
+        val attributes = Git.run(root, "check-attr", "eol", "--", *scripts.toTypedArray()).orEmpty().lines()
+
+        assertThat(attributes).hasSize(scripts.size).allMatch { it.endsWith(": eol: lf") }
+    }
+
+    @Test
+    fun `lists the extensions of every language adapter`() {
+        val listed = Regex("""extensions='([^']*)'""").find(launcher.toFile().readText())?.groupValues?.get(1)
+
+        assertThat(listed?.split('|')).containsExactlyInAnyOrderElementsOf(
+            buildList {
+                addAll(Languages.all.flatMap { it.extensions })
+                add("md")
+                add("tsv")
+            }
+        )
+    }
+
+    @Test
+    fun `skips a large event in linear time`() {
+        val text = "See https://github.com/se-uhd/code-slop-skill for the details.\\n".repeat(LARGE)
+        val event = """{"tool_name":"Edit","tool_input":{"file_path":"a.txt"},"tool_response":{"file":"$text"}}"""
+        val started = System.nanoTime()
+
+        val result = run(event)
+
+        assertThat(result).isEqualTo(0 to "")
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(TIMEOUT / 3))
+    }
+
+    private fun fake(
+        name: String,
+        output: String,
+        code: Int
+    ): Path {
+        val script = work.resolve("fake-bin/$name")
+        Files.createDirectories(script.parent)
+        Files.writeString(script, "#!/bin/sh\nprintf '%s\\n' '$output' >&2\nexit $code\n")
+        script.toFile().setExecutable(true)
+        return script
+    }
+
+    private fun fakeEnvironment(javaHome: Path?): Map<String, String?> =
+        mapOf(
+            "PATH" to "${work.resolve("fake-bin")}:/usr/bin:/bin",
+            "JAVA_HOME" to javaHome?.toString(),
+            "CODE_SLOP_JAR" to Files.writeString(work.resolve("code-slop-cli-x.jar"), "jar").toString()
+        )
+
+    @Test
+    fun `turns a Java that is too old for the jar into a note and exit code 1`() {
+        fake("java", "java.lang.UnsupportedClassVersionError: class file version 61.0", 1)
+
+        val (code, output) = run(STOP, fakeEnvironment(javaHome = null))
+
+        assertThat(code).isEqualTo(1)
+        assertThat(output).startsWith("code-slop:").contains("Java 17")
+    }
+
+    @Test
+    fun `names the missing runner and exits with 1, also with --session`() {
+        val config = "[session]\nreplies = true\n"
+
+        val results =
+            listOf(emptyList(), listOf("--session")).map { args ->
+                run(STOP, args = args, config = config, withoutRunner = true)
+            }
+
+        assertThat(results).allSatisfy { (code, output) ->
+            assertThat(code).isEqualTo(1)
+            assertThat(output).startsWith("code-slop:").contains("code-slop.sh")
+        }
+    }
+
+    @Test
+    fun `runs the Java of mise before the one of JAVA_HOME`() {
+        val good = fake("java-25", "the Java of mise", 0)
+        Files.writeString(work.resolve("fake-bin/mise"), "#!/bin/sh\n[ \"$1 $2\" = \"which java\" ] && echo $good\n")
+        work.resolve("fake-bin/mise").toFile().setExecutable(true)
+        val old = fake("old/bin/java", "java.lang.UnsupportedClassVersionError: class file version 69.0", 1)
+
+        val (code, output) = run(STOP, fakeEnvironment(javaHome = old.parent.parent))
+
+        assertThat(code).isEqualTo(0)
+        assertThat(output).contains("the Java of mise")
+    }
+
+    private companion object {
+        const val TIMEOUT = 30L
+        const val LARGE = 40_000
+        const val STOP = """{"hook_event_name":"Stop","stop_hook_active":false}"""
+    }
+}

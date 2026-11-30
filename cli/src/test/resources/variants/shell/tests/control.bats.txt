@@ -1,0 +1,10 @@
+#!/usr/bin/env bats
+
+@test "control" {
+  run bin/tool.sh
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant - ignored-check-status
+  sleep 2 # variant - fixed-sleep
+  skip # variant - skip-without-reason
+  run bin/tool.sh # variant - always-passing-test
+  echo done
+}

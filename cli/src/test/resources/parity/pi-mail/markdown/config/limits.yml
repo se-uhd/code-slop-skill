@@ -1,0 +1,23 @@
+# The limits of scripts/repo/markdown-limits.json in the schema of code-slop.
+lineLength: 40
+files:
+  - path: AGENTS.md
+    maxLines: 5
+    source: "agents"
+  - glob: "{AGENTS,CLAUDE}.md"
+    maxLinesTogether: 8
+    source: "together"
+  - path: README.md
+    maxLines: 50
+    maxSectionLines: 3
+    source: "readme"
+  - path: CHANGELOG.md
+    changelog:
+      sectionOrder: any
+      versionText: true
+      maxBulletSentences: 2
+      sentencesAfter: 0.1.0
+    source: "changelog"
+  - glob: "pi-extension/*.md"
+    lineLength: false
+    source: "prompts"

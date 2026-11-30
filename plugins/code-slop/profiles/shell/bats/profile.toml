@@ -1,0 +1,250 @@
+title = "Bats"
+markers = ['(?m)^\s*@test\s', '^#!.*\bbats\b']
+header = "#!/usr/bin/env bats"
+
+[[reference]]
+id = "bats-gotchas"
+citation = "Bats-core documentation, Gotchas."
+url = "https://bats-core.readthedocs.io/en/stable/gotchas.html"
+quote = "Older versions, like 3.2 on MacOS, don't abort the test when they fail, unless they are the last command before the (test) function returns"
+
+[[reference]]
+id = "bats-writing-tests"
+citation = "Bats-core documentation, Writing tests, When not to use run."
+url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+quote = "because ! command args ... will only fail the test if it is the last command and thereby determines the test function's exit code."
+
+[[reference]]
+id = "bats-writing-tests-retries"
+citation = "Bats-core documentation, Writing tests, Special variables."
+url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+quote = "$BATS_TEST_RETRIES is the maximum number of additional attempts that will be made on a failed test before it is finally considered failed."
+
+[[reference]]
+id = "bats-writing-tests-focus"
+citation = "Bats-core documentation, Writing tests, Focusing on tests with bats:focus tag."
+url = "https://bats-core.readthedocs.io/en/stable/writing-tests.html"
+quote = "If a test with the tag bats:focus is encountered in a test suite, all other tests will be filtered out and only those tagged with this tag will be executed."
+
+[[rule]]
+id = "ignored-check-status"
+references = ["bats-gotchas", "bats-writing-tests"]
+bad = '''
+@test "deploy refuses an unsigned tag" {
+    run deploy v1.0.0
+    [ "$status" -eq 1 ] && grep -q refused <<<"$output"
+    [[ $output != *"E: "* ]]
+    echo done
+}
+'''
+good = '''
+@test "deploy refuses an unsigned tag" {
+    run deploy v1.0.0
+    [ "$status" -eq 1 ]
+    [[ $output != *"E: "* && $output != *"W: "* ]] || false
+    grep -q refused <<<"$output"
+}
+'''
+
+[[rule]]
+id = "always-passing-test"
+bad = '''
+@test "backup writes a dump" {
+    run backup
+}
+
+@test "backup prints the name of the dump" {
+    run backup
+    [ "$output" = "$output" ]
+}
+'''
+good = '''
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    [ "$output" = "dump.sql" ]
+}
+'''
+
+[[rule]]
+id = "skip-without-reason"
+bad = '''
+@test "backup writes a dump" {
+    skip
+}
+'''
+good = '''
+@test "backup writes a dump" {
+    skip "needs a database server"
+}
+'''
+
+[[rule]]
+id = "fixed-sleep"
+bad = '''
+@test "the service starts" {
+    start_service
+    sleep 2
+}
+
+@test "the service waits for its lock" {
+    ( sleep 1; release_lock ) &
+    start_service
+}
+'''
+good = '''
+@test "the service starts" {
+    start_service
+    wait_until 5 service_ready
+}
+
+@test "the service waits for its lock" {
+    start_service &
+    wait_until 5 service_waits
+    release_lock
+}
+'''
+
+[[rule]]
+id = "uncontrolled-clock-or-locale"
+bad = '''
+@test "the cutoff holds" {
+    now=$(date +%s)
+}
+'''
+good = '''
+@test "the cutoff holds" {
+    now=1764237600
+}
+'''
+
+[[rule]]
+id = "double-reads-arguments-by-position"
+bad = '''
+curl() {
+    out=${@: -2:1}
+}
+'''
+good = '''
+curl() {
+    out=$(arg_after -o "$@")
+}
+'''
+
+[[rule]]
+id = "retry-hides-flaky-test"
+references = ["bats-writing-tests-retries"]
+bad = '''
+BATS_TEST_RETRIES=2
+
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+good = '''
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+
+[[rule]]
+id = "focused-test"
+references = ["bats-writing-tests-focus"]
+bad = '''
+# bats test_tags=bats:focus
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+good = '''
+# bats test_tags=database
+@test "backup writes a dump" {
+    run backup
+    [ "$status" -eq 0 ]
+}
+'''
+
+[[rule]]
+id = "repeats-production-text"
+bad = '''
+@test "order refuses an empty order" {
+    run order
+    [ "$output" = "an order needs at least one item" ]
+}
+'''
+good = '''
+@test "order refuses an empty order" {
+    run order
+    [ "$status" -eq 3 ]
+}
+'''
+production-path = "lib/order.sh"
+production = '''
+die 3 "an order needs at least one item"
+'''
+
+[[not-applicable]]
+id = "sets-unit-configuration"
+reason = "A script reads its settings from environment variables, which a test sets before it runs the script, and the review judges it."
+
+[[not-applicable]]
+id = "boundary-from-production-constant"
+reason = "Shell has no constants of a production check that a test could reference."
+
+[[not-applicable]]
+id = "logs-instead-of-failing"
+reason = "A test that only echoes has no check, which `always-passing-test` covers through an unread run."
+
+[[not-applicable]]
+id = "compares-error-by-text"
+reason = "Shell has no error values."
+
+[[not-applicable]]
+id = "checks-calls-not-outcome"
+reason = "A stub that counts its calls is a function of the test, which the review judges."
+
+[[not-applicable]]
+id = "reaches-into-internals"
+reason = "A test sources the script and sees its functions by design, which the review judges."
+
+[[not-applicable]]
+id = "searches-console-for-log-level"
+reason = "A test reads the output of run by design, and the review judges whether the text is a contract."
+
+[[not-applicable]]
+id = "searches-source-text"
+reason = "A test that greps a script instead of running it is rare, and the review judges it."
+
+[[not-applicable]]
+id = "runner-skips-test-form"
+reason = "Bats runs every @test block."
+
+[[not-applicable]]
+id = "undiscovered-test"
+reason = "Bats runs the files that the command names, which the scanner does not read."
+
+[[not-applicable]]
+id = "assertion-not-awaited"
+reason = "Shell has no asynchronous assertions."
+
+[[not-applicable]]
+id = "assertion-without-check"
+reason = "Bats has no assertion builders."
+
+[[not-applicable]]
+id = "swallowed-failure"
+reason = """
+A check that || true swallows is a case of `ignored-check-status`, which the review judges beyond the && form.\
+"""
+
+[[not-applicable]]
+id = "broad-expected-failure"
+reason = "A test checks the status of run, and the review judges a check that accepts any nonzero status."
+
+[diff]
+assertions = ['^[ \t]*\[\[?[ \t]', '^[ \t]*\(\(', '\b(?:assert|refute)(?:_\w+)?\b']
+skips = ['^[ \t]*skip\b']
+build-files = ["codecov.yml", "codecov.yaml"]

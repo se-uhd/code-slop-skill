@@ -1,0 +1,15 @@
+package demo
+
+import org.junit.Rule
+import org.junit.jupiter.api.Test
+import org.springframework.boot.test.system.OutputCaptureRule
+
+class LogTest {
+    @get:Rule
+    val output = OutputCaptureRule() // variant E30 searches-console-for-log-level
+
+    @Test
+    fun e30() {
+        check("ERROR" !in output.out)
+    }
+}

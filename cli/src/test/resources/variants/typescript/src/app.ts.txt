@@ -1,0 +1,4 @@
+export function check(x: number): string {
+  if (x < 0) throw new Error("The amount must not be negative");
+  return "The amount is fine for this purchase";
+}

@@ -1,0 +1,52 @@
+# How the comment rules show in Go. A doc comment is the comment group directly before a declaration outside a
+# function body, as go/ast attaches it. check-comments finds it by these patterns, and the function bodies by the
+# braces after the keyword func, past a result type with struct{} or interface{}.
+title = "Comments in Go"
+kind = "comments"
+doc-markers = []
+doc-lead = '^\s*(func|type|var|const|import)\b|^\s+[A-Za-z_][A-Za-z0-9_]*(\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*(\s+[^:\s]|\s*=[^=]|\s*$)'
+package-lead = '^package\b'
+function-keyword = "func"
+type-braces = ["struct", "interface"]
+# A comment after a field or a spec outside a function body documents it, except after an import path.
+trailing-doc = true
+trailing-doc-except = '^\s*(import\s+)?([A-Za-z_.][A-Za-z0-9_]*\s+)?"'
+# A directive of Go is `//line `, `//export `, `//extern `, or `//` with a name, a colon, and a letter or digit, as
+# go/ast defines it, such as `//go:build` and `//nolint:errcheck`. The old build constraint `// +build` and `#nosec` of
+# gosec are directives as well.
+directives = ['^//(?:[a-z0-9]+:[a-z0-9]|nolint\b|line |export |extern )', '^//\s?\+build\b', '^//\s?#nosec\b']
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = "func f() {\n\t// Retry once.\n\tg()\n}"
+good = "func f() {\n\t// ADR-007 one retry for a lost connection\n\tg()\n}"
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = "// F does a.\n// It also does b.\n// And c.\n// And d.\n// And e.\nfunc F() {}"
+good = "// F does a, b, and c.\nfunc F() {}"
+
+[[rule]]
+id = "no-unfinished-work-marker"
+tool = "golangci-lint: godox"
+bad = "// TODO: remove the retry"
+good = "retries := 0"
+
+[[not-applicable]]
+id = "no-private-doc-comment"
+reason = "An unexported declaration is the private declaration of Go, and its doc comment is the convention of gofmt and godoc."
+
+[[not-applicable]]
+id = "short-generated-documentation"
+reason = "No framework of the consumer repositories generates API documentation from Go annotations."
+
+# The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
+# name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
+# (rules/writing.toml).
+[messages]
+calls = [
+  'fmt\.(?:Errorf|Print\w*|Fprint\w*)', 'errors\.New', 'log\.\w+', 'slog\.\w+', 'panic',
+  '(?:\w+\.)*(?:logger|log)\.(?:Debug|Info|Warn|Error)f?',
+]

@@ -1,0 +1,24 @@
+# The rules that differ from the defaults of detekt (docs/adr/002-static-analysis-and-thresholds.md).
+# The comment rules of code-slop-detekt (ADR 006) that coffee-kitty and campus-coffee-consumption activate as well.
+code-slop-comments:
+  active: true
+  KDocLength:
+    active: true
+  # internal: true reports the KDoc of an internal declaration too, as AGENTS.md asks. The consumers keep the default.
+  PrivateKDoc:
+    active: true
+    internal: true
+style:
+  active: true
+  # The limit of 120 characters holds for the lines of strings as well. With excludeRawStrings, detekt leaves out every
+  # line inside a string, and so does ktlint.
+  MaxLineLength:
+    active: true
+    excludeRawStrings: false
+  UseIfInsteadOfWhen:
+    active: true
+  ForbiddenComment:
+    active: true
+    comments:
+      - value: 'TODO:|FIXME:|STOPSHIP:'
+        reason: 'Fix it in this change or open an issue.'

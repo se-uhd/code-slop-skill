@@ -1,0 +1,22 @@
+# The limits of the Markdown files of the parity test, in the schema of coffee-kitty.
+lineLength: 120
+files:
+  - path: README.md
+    maxLines: 50
+    source: "the parity test"
+  - path: CHANGELOG.md
+    changelog: true
+    maxBulletLines: 2
+    source: "Keep a Changelog 1.1.0"
+  - glob: "doc/adr/[0-9][0-9][0-9]-*.md"
+    maxLines: 100
+    adr:
+      template: doc/adr/template.md
+      minOptions: 2
+      maxOptions: 5
+      maxSectionLines:
+        Context: 12
+    source: "ADR 016"
+  - path: doc/adr/template.md
+    maxLines: 100
+    source: "ADR 016"

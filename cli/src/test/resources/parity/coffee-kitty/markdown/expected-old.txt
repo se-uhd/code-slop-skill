@@ -1,0 +1,6 @@
+CHANGELOG.md:10: a section holds only bullets ('- ') and their continuation lines (two spaces).
+doc/adr/001-dash-bullets.md: Involved lists a person.
+doc/adr/001-dash-bullets.md: the ADR considers 0 options, not 2 to 5 (ADR 016).
+doc/adr/002-unknown-status.md: the status is one of Proposed/Rejected/Accepted/Deprecated/Superseded from doc/adr/template.md, and Superseded takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', amended by [ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it (ADR 017). Each link names an ADR.
+doc/adr/003-amended.md: the status is one of Proposed/Rejected/Accepted/Deprecated/Superseded from doc/adr/template.md, and Superseded takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', amended by [ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it (ADR 017). Each link names an ADR.
+report.md: no entry of config/markdown/limits.yml lists this file. Add the text to a listed file.

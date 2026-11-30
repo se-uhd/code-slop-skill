@@ -1,0 +1,1 @@
+find/server/a.go:5: ADR-find-01 is not an ADR of doc/adr/

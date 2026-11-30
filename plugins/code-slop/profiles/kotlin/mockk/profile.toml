@@ -1,0 +1,56 @@
+title = "MockK"
+markers = ['io\.mockk\.']
+header = "import io.mockk.verify"
+
+[[rule]]
+id = "checks-calls-not-outcome"
+bad = '''
+verify(exactly = 2) { repository.save(any()) }
+verifyOrder {
+    lock.acquire()
+    repository.save(any())
+}
+'''
+good = '''
+assertThat(repository.findAll()).containsExactly(order)
+verify(exactly = 0) { repository.delete(any()) }
+confirmVerified(mailer)
+'''
+
+[[not-applicable]]
+id = "always-passing-test"
+reason = "MockK verifies calls rather than values, so it has no assertion of a literal or of a value against itself."
+
+[[not-applicable]]
+id = "searches-console-for-log-level"
+reason = "MockK does not capture the console."
+
+[[not-applicable]]
+id = "runner-skips-test-form"
+reason = "MockK runs no tests, so the form of a test is a matter of the runner."
+
+[[not-applicable]]
+id = "assertion-without-check"
+reason = "A verification of MockK takes its calls as a lambda, so it has no builder that needs a final call."
+
+[[not-applicable]]
+id = "skip-without-reason"
+reason = "MockK cannot skip a test."
+
+[[not-applicable]]
+id = "broad-expected-failure"
+reason = "MockK does not expect failures. The assertions of the runner and of AssertJ do."
+
+[[not-applicable]]
+id = "retry-hides-flaky-test"
+reason = "MockK runs no tests, so it retries none."
+
+[diff]
+assertions = ['\b(?:co)?[vV]erify\w*\s*[({]', '\bconfirmVerified\s*\(']
+
+# A stub or a verification of MockK matches the calls of the code under test with the values in its lambda, so
+# `repeats-production-text` reads no text in it as a test input. A call such as `returns` gives the stub its result,
+# which is a test input.
+[doubles]
+checks = ["every", "coEvery", 'verify\w*', 'coVerify\w*']
+results = ['returns\w*', "answers", "coAnswers", 'throws\w*', "just"]

@@ -1,0 +1,5 @@
+[markdown]
+limits = "config/limits.yml"
+changelog-blank-line-ends-bullet = true
+preface-is-section = true
+line-length-skips-single-words = true

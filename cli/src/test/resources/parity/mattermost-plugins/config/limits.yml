@@ -1,0 +1,23 @@
+# The limits of textcheck/limits.go of mattermost-plugins for the files of the parity test.
+lineLength: 120
+files:
+  - glob: "{CLAUDE,AGENTS}.md"
+    maxLines: 200
+    source: "Claude Code memory"
+  - glob: ".claude/rules/*.md"
+    maxLines: 200
+    source: "Claude Code memory"
+  - glob: "*/CHANGELOG.md"
+    changelog:
+      recordDate: 2026-11-26
+      maxBulletSentences: 3
+    source: "Keep a Changelog 1.1.0"
+  - path: meeting-requests/server/prompt.md
+    lineLength: false
+    source: "the prompt of a chat bot"
+  - glob: "{README.md,*/README.md}"
+    maxLines: 200
+    source: "README"
+  - glob: "doc/adr/**"
+    maxLines: 100
+    source: "ADR"

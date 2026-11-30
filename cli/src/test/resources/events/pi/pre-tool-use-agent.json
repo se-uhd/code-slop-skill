@@ -1,0 +1,1 @@
+{"hook_event_name":"PreToolUse","session_id":"s-pi","tool_name":"Agent","tool_input":{"prompt":"{{TEXT}}","description":"Review the parser"},"tool_use_id":"{{ID}}","cwd":"{{CWD}}","client":"pi"}

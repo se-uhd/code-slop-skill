@@ -1,0 +1,4 @@
+# sh fails on a script with CRLF line endings, which Git for Windows checks out with core.autocrlf=true, and a syntax
+# error of sh exits with 2, which Codex and pi read as a block. Keep LF in every shell script.
+*.sh text eol=lf
+.githooks/* text eol=lf

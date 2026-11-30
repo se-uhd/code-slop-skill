@@ -1,0 +1,13 @@
+diff --git a/detekt/src/main/kotlin/de/seuhd/codeslop/detekt/LineComment.kt b/detekt/src/main/kotlin/de/seuhd/codeslop/detekt/LineComment.kt
+index 0072eb2..7239698 100644
+--- a/detekt/src/main/kotlin/de/seuhd/codeslop/detekt/LineComment.kt
++++ b/detekt/src/main/kotlin/de/seuhd/codeslop/detekt/LineComment.kt
+@@ -41,7 +41,7 @@ class LineComment(
+             }
+         }
+         val adrs by lazy { adrNumbers(Path.of(file.virtualFilePath)) }
+-        for (group in groups) {
++        for (group in groups.sortedBy { lineOf(it.first()) }) {
+             val numbers = pointedAdrs(group)
+             val message =
+                 when {

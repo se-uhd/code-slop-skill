@@ -1,0 +1,145 @@
+title = "Playwright Test"
+markers = ['@playwright/test']
+names = ["Playwright"]
+header = "import { expect, test } from '@playwright/test'"
+
+[[reference]]
+id = "eslint-playwright-await"
+citation = "eslint-plugin-playwright, rule missing-playwright-await."
+url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/main/docs/rules/missing-playwright-await.md"
+quote = "This rule checks that async Playwright APIs are properly awaited or returned."
+
+[[reference]]
+id = "eslint-playwright-focused"
+citation = "eslint-plugin-playwright, rule no-focused-test."
+url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/main/docs/rules/no-focused-test.md"
+quote = "Disallow usage of .only annotation (no-focused-test)"
+
+[[reference]]
+id = "eslint-playwright-skipped"
+citation = "eslint-plugin-playwright, rule no-skipped-test."
+url = "https://github.com/playwright-community/eslint-plugin-playwright/blob/main/docs/rules/no-skipped-test.md"
+quote = "Disallow usage of the .skip annotation (no-skipped-test)"
+
+[[reference]]
+id = "playwright-forbid-only"
+citation = "Playwright, class TestConfig, option forbidOnly."
+url = "https://playwright.dev/docs/api/class-testconfig"
+quote = "Whether to exit with an error if any tests or groups are marked as test.only() or test.describe.only(). Useful on CI."
+
+[[reference]]
+id = "playwright-testconfig"
+citation = "Playwright, class TestConfig, options retries and failOnFlakyTests."
+url = "https://playwright.dev/docs/api/class-testconfig"
+quote = "failOnFlakyTests: Whether to exit with an error if any tests are marked as flaky. Useful on CI."
+
+[[native]]
+tool = "eslint-plugin-playwright"
+rules = ["missing-playwright-await", "no-focused-test", "no-skipped-test with disallowFixme: true"]
+covers = ["assertion-not-awaited", "focused-test", "skip-without-reason"]
+references = ["eslint-playwright-await", "eslint-playwright-focused", "eslint-playwright-skipped"]
+
+[[native]]
+tool = "playwright.config"
+rules = ["forbidOnly: !!process.env.CI"]
+covers = ["focused-test"]
+references = ["playwright-forbid-only"]
+
+[[rule]]
+id = "assertion-not-awaited"
+references = ["eslint-playwright-await"]
+bad = '''
+test('shows the order', async ({ page }) => {
+  expect(page.getByRole('heading')).toBeVisible()
+})
+'''
+good = '''
+test('shows the order', async ({ page }) => {
+  await expect(page.getByRole('heading')).toBeVisible()
+})
+'''
+
+[[rule]]
+id = "focused-test"
+references = ["eslint-playwright-focused"]
+bad = '''
+test.only('shows the order', async ({ page }) => {})
+'''
+good = '''
+test('shows the order', async ({ page }) => {})
+'''
+
+[[rule]]
+id = "skip-without-reason"
+references = ["eslint-playwright-skipped"]
+bad = '''
+test.skip('shows the order', async ({ page }) => {})
+test.fixme('shows the total', async ({ page }) => {})
+'''
+good = '''
+test('shows the order', async ({ page }) => {})
+'''
+
+[[rule]]
+id = "assertion-without-check"
+bad = '''
+expect(page.getByRole('heading'))
+'''
+good = '''
+await expect(page.getByRole('heading')).toBeVisible()
+'''
+
+[[rule]]
+id = "retry-hides-flaky-test"
+references = ["playwright-testconfig"]
+bad = '''
+test.describe.configure({ retries: 2 })
+'''
+good = '''
+test.describe.configure({ mode: 'serial' })
+'''
+
+[[rule]]
+id = "always-passing-test"
+bad = '''
+test('shows the order', async ({ page }) => {
+  expect(true).toBe(true)
+})
+'''
+good = '''
+test('shows the order', async ({ page }) => {
+  await expect(page.getByRole('heading')).toHaveText('Order 7')
+})
+'''
+
+[[rule]]
+id = "broad-expected-failure"
+bad = '''
+expect(() => parseOrder('')).toThrow()
+'''
+good = '''
+expect(() => parseOrder('')).toThrow(OrderError)
+'''
+
+[[rule]]
+id = "fixed-sleep"
+bad = '''
+test('saves the order', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.waitForTimeout(500)
+})
+'''
+good = '''
+test('saves the order', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+'''
+
+[[not-applicable]]
+id = "checks-calls-not-outcome"
+reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is code of the test, which the review judges."
+
+[diff]
+assertions = ['\bexpect\s*[(.]']
+skips = ['\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(']

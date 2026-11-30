@@ -1,0 +1,12 @@
+{
+  "name": "code-slop",
+  "private": true,
+  "description": "Catch tests that cannot fail and tests coupled to implementation details, in a repository or a diff.",
+  "license": "MIT",
+  "homepage": "https://github.com/se-uhd/code-slop-skill",
+  "repository": "https://github.com/se-uhd/code-slop-skill",
+  "keywords": ["pi-package", "agent-skills"],
+  "pi": {
+    "skills": ["./plugins/code-slop/skills"]
+  }
+}

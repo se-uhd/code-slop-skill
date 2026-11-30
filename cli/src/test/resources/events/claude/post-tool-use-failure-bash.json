@@ -1,0 +1,1 @@
+{"session_id":"s-claude","transcript_path":"/tmp/transcript.jsonl","cwd":"{{CWD}}","permission_mode":"default","hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"{{COMMAND}}","description":"Commit and push"},"tool_use_id":"toolu_1","error":"Exit code 1\nerror: failed to push some refs","is_interrupt":false,"duration_ms":2100}

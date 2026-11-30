@@ -1,0 +1,51 @@
+title = "testify"
+markers = ['github\.com/stretchr/testify']
+header = "import \"github.com/stretchr/testify/require\""
+
+[[rule]]
+id = "broad-expected-failure"
+bad = '''
+require.Error(t, err)
+'''
+good = '''
+require.ErrorIs(t, err, ErrNotFound)
+'''
+
+[[rule]]
+id = "compares-error-by-text"
+bad = '''
+require.EqualError(t, err, ErrNotFound.Error())
+'''
+good = '''
+require.ErrorIs(t, err, ErrNotFound)
+'''
+
+[[rule]]
+id = "checks-calls-not-outcome"
+bad = '''
+store.AssertNumberOfCalls(t, "Save", 2)
+'''
+good = '''
+require.Equal(t, []Order{order}, store.Orders())
+store.AssertNumberOfCalls(t, "Delete", 0)
+'''
+
+[[rule]]
+id = "always-passing-test"
+bad = '''
+assert.Equal(t, total, total)
+require.True(t, true)
+'''
+good = '''
+assert.Equal(t, 300, cart.Total())
+'''
+
+[diff]
+assertions = ['\b(?:assert|require)\.\w+\s*\(', '\.(?:Assert|Require)\(\)\.\w+\s*\(', '\.Assert\w+\s*\(']
+
+# A mock of testify matches the calls of the code under test with the arguments of `On`, and `AssertCalled` checks them,
+# so `repeats-production-text` reads no text in them as a test input. A call such as `Return` gives the mock its result,
+# which is a test input.
+[doubles]
+checks = ["On", 'Assert\w*Called']
+results = ['Return\w*', "Run", "Panic"]

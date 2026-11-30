@@ -1,0 +1,15 @@
+{
+  "go_module": "example.org/price",
+  "files": [
+    {
+      "file_name": "price.go",
+      "mutations": [
+        // gremlins writes one entry per mutation
+        { "line": 10, "column": 8, "type": "CONDITIONALS_NEGATION", "status": "KILLED" },
+        { "line": 12, "column": 3, "type": "ARITHMETIC_BASE", "status": "LIVED" },
+        { "line": 14, "column": 3, "type": "INCREMENT_DECREMENT", "status": "NOT VIABLE" }
+      ]
+    }
+  ],
+  "mutants_total": 3
+}

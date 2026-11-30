@@ -1,0 +1,177 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.Options
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.tests.detectors.common.Follows
+import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.RepositoryPaths
+import de.seuhd.codeslop.cli.util.UnsafePathException
+import java.io.PrintStream
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * The subcommand `scan-tests`. Without an option, it scans the given test files, or every test file, and prints the
+ * errors. The options print the candidates or the test files, maintain the baseline, or update the hashes of
+ * `code-slop: follows`.
+ */
+class ScanTestsCommand(
+    private val root: Path,
+    private val config: Config,
+    private val out: PrintStream,
+    private val err: PrintStream
+) {
+    private val scanner = Scanner(root, config)
+
+    fun run(options: Options): Int {
+        val paths = options.positional.map { relative(it) }.ifEmpty { null }
+        val create = options.flag("--create-baseline")
+        val update = options.flag("--update-baseline")
+        val revision = options.value("--check-baseline-against")
+        return when {
+            create || update || revision != null -> baseline(create, update, revision)
+            options.flag("--update-follows") -> updateFollows(paths)
+            options.flag("--list") -> CheckResult.EXIT_CLEAN.also { scanner.testFiles(paths).forEach(out::println) }
+            else -> scan(paths, options.flag("--candidates"))
+        }
+    }
+
+    private fun baseline(
+        create: Boolean,
+        update: Boolean,
+        revision: String?
+    ): Int {
+        val file =
+            try {
+                scanner.baselineFile()
+            } catch (e: UnsafePathException) {
+                err.println(e.message)
+                return CheckResult.EXIT_FAILURE
+            }
+        return when {
+            create -> createBaseline(file)
+            update && Files.exists(file) && !Baseline.isBaseline(file) -> foreignBaseline()
+            update -> scanner.baseline(file).let { if (it.malformed.isEmpty()) updateBaseline(file) else malformed(it) }
+            else -> checkBaseline(revision.orEmpty(), file)
+        }
+    }
+
+    private fun scan(
+        paths: List<String>?,
+        candidates: Boolean
+    ): Int {
+        val result = scanner.scan(paths)
+        val check = TestScanCheck.toResult(result)
+        check.violations.forEach { err.println(it) }
+        check.failures.forEach { err.println(it) }
+        check.notes.forEach { out.println(it) }
+        if (candidates) result.candidates.forEach { out.println(it) }
+        if (result.tolerated.isNotEmpty()) {
+            out.println("${result.tolerated.size} errors are tolerated by ${scanner.baselinePath}.")
+        }
+        return check.exitCode
+    }
+
+    private fun createBaseline(baselineFile: Path): Int {
+        if (Files.exists(baselineFile)) {
+            err.println("${scanner.baselinePath} exists. Use --update-baseline, which only lowers the counts.")
+            return CheckResult.EXIT_VIOLATIONS
+        }
+        Baseline(scanner.counts()).write(baselineFile)
+        out.println("Wrote ${scanner.baselinePath}.")
+        return CheckResult.EXIT_CLEAN
+    }
+
+    private fun foreignBaseline(): Int {
+        err.println("${scanner.baselinePath} is not a baseline of code-slop scan-tests, so it stays as it is.")
+        return CheckResult.EXIT_FAILURE
+    }
+
+    private fun malformed(baseline: Baseline): Int {
+        baseline.problems(scanner.baselinePath).forEach(err::println)
+        return CheckResult.EXIT_FAILURE
+    }
+
+    private fun updateBaseline(baselineFile: Path): Int {
+        val old = scanner.baseline(baselineFile)
+        val counts = scanner.counts()
+        val raised = counts.filter { (key, count) -> count > old.allowed(key) }
+        if (raised.isNotEmpty()) {
+            raised.forEach { (key, count) ->
+                err.println("${key.path}: [${key.rule}] $count errors, the baseline allows ${old.allowed(key)}.")
+            }
+            err.println("The baseline only falls. Fix the new errors, or allow each one with a reason.")
+            return CheckResult.EXIT_VIOLATIONS
+        }
+        Baseline(old.counts.mapValues { (key, _) -> counts[key] ?: 0 }).write(baselineFile)
+        out.println("Updated ${scanner.baselinePath}.")
+        return CheckResult.EXIT_CLEAN
+    }
+
+    private fun checkBaseline(
+        revision: String,
+        baselineFile: Path
+    ): Int {
+        val commit = Git.run(root, "rev-parse", "--verify", "--quiet", "$revision^{commit}")
+        if (commit == null) {
+            err.println("$revision is no commit of this repository. Fetch it, such as with fetch-depth: 0 in CI.")
+            return CheckResult.EXIT_FAILURE
+        }
+        // ADR-012 the baseline of the revision is at the path that the configuration of the revision names
+        val path = Renames.baselinePathAt(root, commit)
+        val text = Git.run(root, "show", "$commit:$path")
+        if (text == null) out.println("$revision has no $path, so its baseline allows no error.")
+        val working = Baseline.read(baselineFile)
+        working.problems(scanner.baselinePath).forEach(err::println)
+        val raised = working.raisesOver(Baseline.parse(text.orEmpty()), Renames.since(root, commit))
+        raised.forEach { raise ->
+            val entry = "${raise.count} of ${raise.key.rule} in ${raise.key.path}"
+            err.println("${scanner.baselinePath}: allows $entry, $revision ${raise.allowed}.")
+        }
+        val loosened = Loosening.violations(root, commit, revision, config)
+        loosened.forEach { err.println(it) }
+        return when {
+            raised.isNotEmpty() || loosened.isNotEmpty() -> CheckResult.EXIT_VIOLATIONS
+            working.malformed.isNotEmpty() -> CheckResult.EXIT_FAILURE
+            else -> CheckResult.EXIT_CLEAN
+        }
+    }
+
+    private fun updateFollows(paths: List<String>?): Int {
+        val context = ScanContext(root, config, TestFiles(config), emptyList())
+        var changed = 0
+        for (path in scanner.testFiles(paths)) {
+            val text = context.read(path) ?: continue
+            val file = SourceFile(path, TestFiles(config).languageOf(path)!!, text)
+            var updated = text
+            for (reference in Follows.references(file).sortedByDescending { it.range.first }) {
+                val hash = Follows.hash(context, reference.path, reference.symbol) ?: continue
+                val symbol =
+                    if (reference.symbol.any {
+                            it.isWhitespace()
+                        }
+                    ) {
+                        "\"${reference.symbol}\""
+                    } else {
+                        reference.symbol
+                    }
+                val directive = "code-slop: follows ${reference.path}#$symbol sha256:$hash"
+                updated = updated.replaceRange(reference.range, directive)
+            }
+            if (updated != text) {
+                RepositoryPaths.write(root.resolve(path), updated)
+                changed++
+            }
+        }
+        out.println("Updated $changed files.")
+        return CheckResult.EXIT_CLEAN
+    }
+
+    private fun relative(path: String): String {
+        val absolute = Path.of(path).toAbsolutePath().normalize()
+        val real = runCatching { absolute.parent.toRealPath().resolve(absolute.fileName) }.getOrDefault(absolute)
+        return if (real.startsWith(root)) root.relativize(real).toString() else path
+    }
+}

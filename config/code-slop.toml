@@ -1,0 +1,99 @@
+# The configuration of code-slop for its own repository (docs/checks.md). The other checks keep their defaults.
+
+# check-comments applies only `no-avoided-words-in-comments` to the comments of these languages, because detekt checks
+# the comment rules of the Kotlin code (ADR 006) and the scripts keep the header comments that describe them.
+[comments]
+languages = ["kotlin", "shell", "python", "typescript"]
+rules = ["no-avoided-words-in-comments"]
+
+# The format of the commit messages of AGENTS.md: a required body of 1 to 5 bullets after an optional summary of one
+# sentence, a scope of lowercase letters, digits, and hyphens, lines of at most 72 characters, and a subject without a
+# period at the end.
+[commit]
+body = "bullets"
+body-required = true
+scope-pattern = "[a-z0-9-]+"
+max-subject = 72
+max-line = 72
+subject-period = false
+
+# The words that the prose of the repository avoids, with the text to use instead (GLOSSARY.md). check-markdown applies
+# them to the Markdown files, check-comments to the comments of the languages above, and catalog --check to the
+# catalogs and the profiles. A word matches as a whole word, so each plural has an entry of its own.
+[vocabulary.avoid]
+"escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <key> <reason>`"
+hatch = "exemption"
+hatches = "exemptions"
+gate = "the name of the check and its threshold, such as the coverage check with a minimum of 90% of the lines"
+gates = "the names of the checks and their thresholds"
+gated = "the name of the check and its threshold"
+gating = "the name of the check and its threshold"
+drift = "a statement that the copy no longer matches the original"
+drifts = "a statement that the copy no longer matches the original"
+drifted = "a statement that the copy no longer matches the original"
+drifting = "a statement that the copy no longer matches the original"
+lands = "is merged, or is on main"
+landed = "was merged, or is on main"
+lab = "variant, for the variants of the test scanner"
+labs = "variants"
+ratchet = "baseline"
+ratchets = "baselines"
+floor = "minimum"
+floors = "minimums"
+ceiling = "maximum"
+ceilings = "maximums"
+dogfood = "a statement that the repository checks itself with its own checks"
+dogfooding = "a statement that the repository checks itself with its own checks"
+surface = "show, or report"
+surfaces = "shows, or reports"
+surfaced = "showed, or reported"
+surfacing = "showing, or reporting"
+bite = "what happens, such as fails"
+bites = "what happens, such as fails"
+rot = "what happens, such as loses kills"
+rots = "what happens, such as loses kills"
+"wave through" = "passes unnoticed"
+"waves through" = "passes unnoticed"
+"slip past" = "passes unnoticed"
+"slips past" = "passes unnoticed"
+load-bearing = "important"
+heads-up = "the fact, or nothing"
+quietly = "the fact, or nothing"
+"keeping it honest" = "the fact, or nothing"
+"work tree" = "working tree for the checked-out files, or worktree for a checkout that git worktree manages"
+"→" = "to or becomes in prose, and -> in code"
+
+# The kinds of text whose deterministic writing rules of plugins/code-slop/rules/writing.toml fail the checks
+# (docs/checks.md). The kind instruction covers the skills, AGENTS.md, and the prose fields of the catalogs. The copies
+# of the rules of ai-slop quote the words and the characters that they replace, and the checks leave out test data
+# without a configuration.
+[writing]
+kinds = ["comment", "commit", "doc", "message", "instruction"]
+# The repository follows the conventions of ai-slop: the sentence case of headings and the plain forms of its phrases.
+conventions = ["sentence-case-headings", "no-stock-phrases"]
+exclude = [
+    { path = "plugins/code-slop/rules/ai-slop/**", reason = "the copy of ai-slop quotes the words that it replaces" },
+]
+
+# The repositories that use code-slop or that measured it. catalog --check refuses their names in a general rule, as it
+# refuses the names of languages and tools (ADR 004), and the references of a rule may still name them.
+[catalog]
+repositories = [
+    "coffee-kitty",
+    "campus-coffee-consumption",
+    "campus",
+    "mattermost-plugins",
+    "Mattermost",
+    "thesis",
+    "pi-mail",
+    "seuhd-infra",
+    "lecture-cut",
+    "hallucite",
+    "pymarkdown-skill",
+    "code-quality-mentor",
+]
+
+# The constructors of code-slop whose string arguments are messages that a user reads, besides the calls of the
+# profiles.
+[messages]
+calls = ["Violation", "CheckResult", "UsageException", "UnsafePathException", "HookOutput"]

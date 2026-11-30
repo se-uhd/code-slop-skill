@@ -1,0 +1,237 @@
+package de.seuhd.codeslop.cli.tests.detectors.swift
+
+import de.seuhd.codeslop.cli.lang.Call
+import de.seuhd.codeslop.cli.lang.Chain
+import de.seuhd.codeslop.cli.lang.Expressions
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Token
+import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.enclosings
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.neverNull
+import de.seuhd.codeslop.cli.tests.CallDetector
+import de.seuhd.codeslop.cli.tests.Severity
+
+private const val PROFILE = "swift/xctest"
+
+internal object Conditions {
+    /** Whether [range] is a condition that always holds, such as `true`, `1 == 1`, or `x == x`, or null if unknown. */
+    fun value(
+        tokens: Tokens,
+        range: IntRange
+    ): Boolean? =
+        when {
+            range.isEmpty() -> null
+            tokens.isSymbol(range.first, "!") -> value(tokens, (range.first + 1)..range.last)?.not()
+            range.count() == 1 && tokens.isWord(range.first, "true", "false") -> tokens.isWord(range.first, "true")
+            else -> comparison(tokens, range)
+        }
+
+    private fun comparison(
+        tokens: Tokens,
+        range: IntRange
+    ): Boolean? {
+        val operator = range.singleOrNull { tokens.isSymbol(it, "==") || tokens.isSymbol(it, "!=") }
+        val equal = operator?.let { equal(tokens, range.first until it, (it + 1)..range.last) }
+        return equal?.let { if (tokens.isSymbol(operator, "==")) it else !it }
+    }
+
+    private fun equal(
+        tokens: Tokens,
+        left: IntRange,
+        right: IntRange
+    ): Boolean? =
+        when {
+            Expressions.same(tokens, left, right) -> {
+                true
+            }
+
+            Expressions.literal(tokens, left) && Expressions.literal(tokens, right) -> {
+                tokens.render(left) == tokens.render(right)
+            }
+
+            else -> {
+                null
+            }
+        }
+}
+
+/**
+ * `skip-without-reason`: `XCTSkip()` without a reason, and `XCTSkipIf` or `XCTSkipUnless` with a condition that always
+ * skips.
+ */
+class XctestSkipWithoutReason :
+    CallDetector("skip-without-reason", PROFILE, "A skip without a reason. Pass the reason.") {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val condition = call.arguments.firstOrNull()
+        val first = condition?.takeIf { it.count() == 1 }?.let { tokens[it.first] }
+        val value = condition?.let { Conditions.value(tokens, it) }
+        return call.position == 0 &&
+            when (call.simpleName) {
+                "XCTSkip" -> call.arguments.isEmpty() || (first?.kind == Token.Kind.STRING && first.text.isBlank())
+                "XCTSkipIf" -> value == true
+                "XCTSkipUnless" -> value == false
+                else -> false
+            }
+    }
+}
+
+/**
+ * `fixed-sleep`: a fixed sleep, a run loop that runs until a date, and a block that a queue runs after a delay only to
+ * fulfill an expectation, which the test then waits for. A run loop that runs once before a date returns at its first
+ * event. A task group can take the first result with `next()` and then call `cancelAll()`. A sleep in a child task of
+ * it races the other children, so it is the deadline of a wait for an event.
+ */
+class XctestSleep :
+    CallDetector(
+        "fixed-sleep",
+        PROFILE,
+        "A fixed sleep makes the test slow and flaky. Wait for an expectation instead."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val name = call.name
+        val runLoop =
+            name.startsWith("RunLoop.") && call.simpleName == "run" &&
+                call.arguments.any { file.tokens.isWord(it.first, "until") }
+        val sleep =
+            (call.position == 0 && name in setOf("sleep", "usleep")) || name in setOf("Thread.sleep", "Task.sleep")
+        val fulfills = Delays.block(file, call)?.let { Delays.fulfillsOnly(file.tokens, it) } == true
+        val waits = (sleep && !Delays.deadline(file, call)) || runLoop || fulfills
+        return waits && !file.loops.polling(file.tokens[call.link.index].start)
+    }
+}
+
+/**
+ * `fixed-sleep` as a candidate: a block that a queue runs after a delay and that acts on the code under test, such as a
+ * call that frees a resource that the code waits for. The delay decides whether the code sees the event in time.
+ */
+class XctestDelayedAction :
+    CallDetector(
+        "fixed-sleep",
+        PROFILE,
+        "A block runs after a fixed delay, so the outcome depends on the time. Trigger the event when the code waits."
+    ) {
+    override val severity = Severity.CANDIDATE
+
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val block = Delays.block(file, call)
+        return block != null && !Delays.fulfillsOnly(file.tokens, block) &&
+            !file.loops.polling(file.tokens[call.link.index].start)
+    }
+}
+
+internal object Delays {
+    private val GROUPS = setOf("withTaskGroup", "withThrowingTaskGroup")
+    private val CHILDREN = setOf("addTask", "addTaskUnlessCancelled")
+
+    /**
+     * Whether [call] is in a child task of a task group that races at least one other child: The group takes the first
+     * result with `next()` and then cancels the other children with `cancelAll()`.
+     */
+    fun deadline(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val lambdas = file.calls.filter { it.link.lambda != null }.associateBy { it.link.lambda }
+        val around = { start: Int -> tokens.enclosings(start).mapNotNull { lambdas[it] } }
+        val child = around(call.chain.start).firstOrNull { it.simpleName in CHILDREN }
+        val group = child?.let { found -> around(found.chain.start).firstOrNull { it.simpleName in GROUPS } }
+        val calls = file.calls.filter { group != null && group in around(it.chain.start) }.map { it.simpleName }
+        return calls.count { it in CHILDREN } > 1 && "next" in calls && "cancelAll" in calls
+    }
+
+    /** The body of the block of `asyncAfter(deadline:)` or `asyncAfter(wallDeadline:)` of a queue, or null. */
+    fun block(
+        file: SourceFile,
+        call: Call
+    ): IntRange? {
+        val tokens = file.tokens
+        val execute =
+            call.arguments.firstOrNull {
+                tokens.isWord(it.first, "execute") &&
+                    tokens.isSymbol(it.first + 2, "{")
+            }
+        val open = call.link.lambda ?: execute?.let { it.first + 2 }
+        return if (call.simpleName == "asyncAfter" && call.position > 0 && open != null) tokens.inside(open) else null
+    }
+
+    /** Whether the statements of [body] only call `fulfill()` of expectations. */
+    fun fulfillsOnly(
+        tokens: Tokens,
+        body: IntRange
+    ): Boolean {
+        val statements =
+            generateSequence(body.first.takeIf { it <= body.last }) { index ->
+                ((Chain.at(tokens, index)?.end ?: index) + 1).takeIf { it <= body.last }
+            }.filterNot { tokens.isSymbol(it, ";") }.toList()
+        return statements.isNotEmpty() &&
+            statements.all { start ->
+                val chain = Chain.at(tokens, start)
+                chain != null && chain.links.size == 2 && chain.links.last().name == "fulfill" &&
+                    chain.arguments(chain.links.last()).isEmpty() && chain.links.last().called
+            }
+    }
+}
+
+/**
+ * `always-passing-test`: an assertion that cannot fail: a constant condition, a value compared with itself or two
+ * literals, also in a comparison that holds for equal values, and `nil` checked for nil.
+ */
+class XctestTrivialAssertion :
+    CallDetector(
+        "always-passing-test",
+        PROFILE,
+        "The assertion cannot fail. Compare the result of the code under test with an independent value."
+    ) {
+    override fun matches(
+        file: SourceFile,
+        call: Call
+    ): Boolean {
+        val tokens = file.tokens
+        val arguments = call.arguments
+        val first = arguments.firstOrNull()
+        return call.position == 0 &&
+            when (call.simpleName) {
+                "XCTAssert", "XCTAssertTrue", "XCTAssertFalse" -> {
+                    first?.let { Expressions.trivial(tokens, it) } == true
+                }
+
+                in COMPARISONS -> {
+                    arguments.size >= 2 && Expressions.pair(tokens, arguments[0], arguments[1])
+                }
+
+                "XCTAssertNil" -> {
+                    first != null && first.count() == 1 && tokens.isWord(first.first, "nil")
+                }
+
+                "XCTAssertNotNil" -> {
+                    first != null && tokens.neverNull(first)
+                }
+
+                else -> {
+                    false
+                }
+            }
+    }
+
+    private companion object {
+        private val COMPARISONS =
+            setOf(
+                "XCTAssertEqual",
+                "XCTAssertIdentical",
+                "XCTAssertGreaterThanOrEqual",
+                "XCTAssertLessThanOrEqual"
+            )
+    }
+}

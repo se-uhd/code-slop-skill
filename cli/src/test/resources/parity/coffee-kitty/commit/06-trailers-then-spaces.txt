@@ -1,0 +1,6 @@
+docs: fix a typo
+
+- Correct the name.
+
+Co-Authored-By: A <a@example.org>
+  

@@ -1,0 +1,19 @@
+package demo
+
+const val MAX_NOTE = 500
+
+class Rating(val stars: Int) {
+    enum class Kind { A, B }
+
+    init {
+        require(stars <= MAX_STARS) { "The rating has too many stars for this coffee" }
+    }
+
+    companion object {
+        const val MAX_STARS = 5
+    }
+}
+
+object Limits {
+    const val MAX_CUPS = 3
+}

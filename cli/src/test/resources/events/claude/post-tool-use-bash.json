@@ -1,0 +1,1 @@
+{"session_id":"s-claude","transcript_path":"/tmp/transcript.jsonl","cwd":"{{CWD}}","permission_mode":"default","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"{{COMMAND}}","description":"Commit the change"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false}}
