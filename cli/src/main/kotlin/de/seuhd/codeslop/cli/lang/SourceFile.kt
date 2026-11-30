@@ -45,13 +45,7 @@ class SourceFile(
     }
 
     private val lineStarts: IntArray =
-        IntArray(lines.size).also { starts ->
-            var offset = 0
-            for ((index, line) in lines.withIndex()) {
-                starts[index] = offset
-                offset += line.length + 1
-            }
-        }
+        lines.runningFold(0) { start, line -> start + line.length + 1 }.dropLast(1).toIntArray()
 
     /**
      * The last line of the block that [head] opens by its indentation, as in Python: the lines after [last], the last

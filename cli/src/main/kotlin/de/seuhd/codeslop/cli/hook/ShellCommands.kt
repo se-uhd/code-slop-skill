@@ -192,15 +192,14 @@ internal class Xargs(
     private var maxArgs: Int? = null
     private var maxLines: Int? = null
     private var argFile: String? = null
-    private val command: List<String>
+    private val command: List<String> = words.drop(readOptions(words)).ifEmpty { listOf("echo") }
 
-    init {
+    private fun readOptions(words: List<String>): Int {
         var index = 0
         while (index < words.size && flag(words[index]) && words[index] != "--") {
             index += option(words[index], words.getOrNull(index + 1))
         }
-        if (words.getOrNull(index) == "--") index++
-        command = words.drop(index).ifEmpty { listOf("echo") }
+        return if (words.getOrNull(index) == "--") index + 1 else index
     }
 
     private fun option(

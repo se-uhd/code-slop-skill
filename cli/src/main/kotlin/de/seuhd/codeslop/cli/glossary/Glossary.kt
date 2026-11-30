@@ -60,6 +60,20 @@ class Glossary(
         val concepts = mutableListOf<Concept>()
         val avoided = mutableListOf<Avoided>()
         val skipped = mutableListOf<Skipped>()
+        readTables(concepts, avoided, skipped)
+        this.concepts = concepts
+        this.avoided = avoided
+        this.skipped = skipped
+    }
+
+    /** Every name of every concept, in lowercase. */
+    val terms: Set<String> by lazy { concepts.flatMap { it.names }.map { it.lowercase() }.toSet() }
+
+    private fun readTables(
+        concepts: MutableList<Concept>,
+        avoided: MutableList<Avoided>,
+        skipped: MutableList<Skipped>
+    ) {
         var section = ""
         var index = 0
         while (index < lines.size) {
@@ -80,13 +94,7 @@ class Glossary(
                 index++
             }
         }
-        this.concepts = concepts
-        this.avoided = avoided
-        this.skipped = skipped
     }
-
-    /** Every name of every concept, in lowercase. */
-    val terms: Set<String> by lazy { concepts.flatMap { it.names }.map { it.lowercase() }.toSet() }
 
     private fun table(
         header: List<String>,
