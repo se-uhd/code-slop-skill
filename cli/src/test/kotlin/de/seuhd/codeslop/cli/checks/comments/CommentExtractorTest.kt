@@ -30,4 +30,24 @@ class CommentExtractorTest {
 
         assertThat(groups.map { it.line to it.trailing }).containsExactly(2 to false, 3 to true)
     }
+
+    @Test
+    fun `the lines of an exemption comment are no comment text, unless the exemption comment follows other text`() {
+        val known = setOf("always-passing-test")
+        val bare = ExemptionComment(emptyList(), known)
+        val pointer = ExemptionComment(listOf(Regex("ADR-\\d{3} ")), known)
+        val file =
+            SourceFile(
+                "a.ts",
+                typescript,
+                "// code-slop: allow always-passing-test the fake\n// answers late\n//\n// The rest.\nconst a = 1;\n" +
+                    "// ADR-001 code-slop: allow always-passing-test the fake\n// answers late\nconst b = 2;\n"
+            )
+
+        val plain = CommentExtractor(docMarker, bare).groups(file)
+        val prefixed = CommentExtractor(docMarker, pointer).groups(file)
+
+        assertThat(plain.map { it.text.size }).containsExactly(2, 2)
+        assertThat(prefixed.map { it.text.size }).containsExactly(4, 2)
+    }
 }

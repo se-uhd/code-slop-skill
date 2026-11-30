@@ -219,7 +219,7 @@ avoid, and its review skills call these words retired vocabulary.
 Only an exemption comment exempts a use, in the form of `[exemptions]`:
 `code-slop: allow no-avoided-words-in-comments <reason>` in a comment, and
 `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` in a Markdown file. In Markdown, the comment covers
-its own line, or, on a line of its own, the lines up to the next blank line, and `allow-file` covers the file.
+its own lines, or, on lines of its own, the lines up to the next blank line, and `allow-file` covers the file.
 `check-markdown` reports an exemption comment that exempts nothing, such as one without a reason.
 
 A row of the glossary joins the avoided words only when its scope matches `glossary-scope` and names no spelling of
@@ -332,11 +332,24 @@ The exemption comment `code-slop: allow <key>[,<key>...] <reason>` exempts the l
 from the rules that the comment names, and `allow-file` exempts the whole file. In `check-comments`, it covers its own
 line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
 below it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers
-its own line, or the next statement and the block that the statement opens. It needs known rule keys and a reason of at
-least two words, and it starts the text of its comment line. The catalog gives the comment rules `comment-is-a-pointer`,
-`short-pointer`, and `short-doc-comment` exemptions of their own, so an exemption comment exempts none of them. In
-`check-comments`, a line that holds only a valid exemption comment or a `code-slop: follows` marker does not count as
-comment text, and the rest of its comment still counts.
+its own line, or the statement after its comment and the block that the statement opens. It needs known rule keys and
+a reason of at least two words, and it starts the text of its comment line. The catalog gives the comment rules
+`comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` exemptions of their own, so an exemption comment
+exempts none of them. In `check-comments`, the lines of a valid exemption comment or a `code-slop: follows` marker do
+not count as comment text, and the rest of its comment still counts.
+
+An exemption comment without code before it continues on the next lines of the same comment, up to three lines in
+all, so that a repository can wrap one that is longer than its line limit:
+
+```kotlin
+// ADR-039 code-slop: allow checks-calls-not-outcome the loser of the race retries once
+// in a fresh transaction
+```
+
+The keys stand on the first line, and the reason is the text after them on all lines, so the reason can start on the
+second line, and its two words can be on different lines. The exemption comment stops at an empty comment line, at a
+line with another directive of code-slop, and at the end of the comment. Line comments on consecutive lines without
+code before them are one comment, and in Markdown the exemption comment continues up to the end of its HTML comment.
 
 | Key | Default | Meaning |
 | --- | --- | --- |

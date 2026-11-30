@@ -123,6 +123,17 @@ class WritingTextsTest {
     }
 
     @Test
+    fun `exempts every text of the call with an allow-file comment over two lines`() {
+        val file =
+            "<!-- code-slop: allow-file no-typographic-characters the release notes\nquote the old changelog -->\n\n" +
+                "C $DASH D\n"
+
+        val all = check(SessionText.POST, Text("title", "A $DASH B", markdown = false), Text("body", file))
+
+        assertThat(all.blocking).isEmpty()
+    }
+
+    @Test
     fun `exempts nothing with an allow-file comment that a code block or a code span of the post shows`() {
         val comment =
             "<!-- code-slop: allow-file no-typographic-characters the release notes quote the old " +

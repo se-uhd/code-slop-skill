@@ -7,7 +7,7 @@ package de.seuhd.codeslop.cli.checks.comments
  * @property lines the text of each line without the comment markers and without the one space after a line marker
  * @property trailing whether code comes before the comment on its first line
  * @property directives whether each of [lines] comes from a directive of a tool
- * @property exemptions whether each of [lines] holds only an exemption comment or a follows marker of code-slop
+ * @property exemptions whether each of [lines] belongs to an exemption comment or a follows marker of code-slop
  * @property textLine the line of the first of [lines], after the opening line of a block comment without text
  * @property indents the whitespace before the text of each of [lines], after the marker or the star of a block comment
  * @property license whether the group is a license notice, as [LicenseNotice] finds it

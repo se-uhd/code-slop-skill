@@ -145,6 +145,8 @@ in the README. Every release is also a Git tag.
 - `[comments] rules` limits `check-comments` to some of its rules, such as `no-avoided-words-in-comments` where detekt
   checks the others.
 - `gradle check` runs `check-comments` over the comments of this repository with the words of `config/code-slop.toml`.
+- An exemption comment without code before it continues on the next lines of its comment, up to three lines, so that
+  a repository can wrap it. The scanner, the comment, Markdown, and writing checks read it in the same way (ADR 005).
 
 ### Changed
 

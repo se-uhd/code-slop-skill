@@ -193,13 +193,15 @@ class CommentCheckTest {
     }
 
     @Test
-    fun `a line with only a valid exemption comment is no comment text, and the rest of its comment still counts`() {
+    fun `the lines of a valid exemption comment are no comment text, and the rest of its comment still counts`() {
         val code =
             """
             // code-slop: allow always-passing-test the fake answers late
             const a = 1;
 
-            // code-slop: allow short-pointer the license text stays verbatim
+            // code-slop: allow short-pointer the license
+            // text stays verbatim
+            // as the license asks
             // External: https://example.org/x The text of the license.
             // Line two.
             // Line three.
@@ -223,7 +225,7 @@ class CommentCheckTest {
 
         assertThat(
             check(mapOf("src/a.ts" to code), PI_MAIL)
-        ).containsExactly("src/a.ts:4 short-pointer", "src/a.ts:11 comment-is-a-pointer")
+        ).containsExactly("src/a.ts:4 short-pointer", "src/a.ts:13 comment-is-a-pointer")
     }
 
     @Test

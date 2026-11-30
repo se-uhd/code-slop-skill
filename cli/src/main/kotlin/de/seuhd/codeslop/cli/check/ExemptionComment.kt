@@ -7,8 +7,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /**
  * The exemption comments of a repository: `code-slop: allow <key>[,<key>...] <reason>` exempts its line from the rules
  * with these keys, and `code-slop: allow-file <key> <reason>` the whole file (ADR 005). An exemption comment needs
- * known rule keys and a reason of at least two words. It starts the text of the line, or, after `[exemptions] after`,
- * follows one of these patterns, so that the comment keeps a form that the comment rules allow, such as
+ * known rule keys on its first line and a reason of at least two words, which can continue on the next lines of the
+ * comment. It starts the text of the line, or, after `[exemptions] after`, follows one of these patterns, such as
  * `// ADR-024 code-slop: allow skip-without-reason <reason>`. The marker `code-slop: follows` takes the same place.
  */
 class ExemptionComment(
@@ -39,41 +39,89 @@ class ExemptionComment(
         val message: String
     ) : Directive
 
+    /** The [directive] of a comment from its line [first] to its line [last], in the comment or in a file. */
+    data class Found(
+        val first: Int,
+        val last: Int,
+        val directive: Directive
+    )
+
     /** The directive of [line], the text of a comment line without its marker, or null when it has none. */
-    fun parse(line: String): Directive? {
-        val at = line.indexOf(MARK)
-        val match = if (at < 0) null else DIRECTIVE.matchEntire(line.substring(at).trimEnd())
-        val prefix = line.substring(0, maxOf(at, 0))
-        val (kind, rest) = match?.destructured ?: return null
-        return when {
-            !placed(prefix) -> Invalid(prefix, misplaced())
-            kind == "follows" -> if (FOLLOWS.containsMatchIn(rest)) Follows(prefix) else null
-            else -> allow(prefix, kind == "allow-file", rest)
+    fun parse(line: String): Directive? = parse(line, emptyList())
+
+    /**
+     * The directives of [lines], the lines of one comment without their markers. An exemption comment continues on the
+     * next lines, up to three lines in all, and stops at an empty line or a line with another directive. With
+     * [afterCode], code comes before the comment, so an exemption comment on the first line has only that line.
+     */
+    fun read(
+        lines: List<String>,
+        afterCode: Boolean = false
+    ): List<Found> {
+        val found = mutableListOf<Found>()
+        var first = 0
+        while (first < lines.size) {
+            var last = first
+            val continues = (first > 0 || !afterCode) && split(lines[first])?.second?.startsWith("allow") == true
+            val end = minOf(lines.size, first + MAX_LINES) - 1
+            while (continues && last < end && continuation(lines[last + 1])) last++
+            parse(lines[first], lines.subList(first + 1, last + 1))?.let { found += Found(first, last, it) }
+            first = last + 1
         }
+        return found
     }
 
     /**
-     * The directives of [comment], a comment with its markers, by the index of their line in the comment. The markers
+     * The directives of [comment], a comment with its markers, by the index of their lines in the comment. The markers
      * are those of [syntax], such as `//` and the block comments of a language with C-like comments.
      */
     fun find(
         comment: String,
-        syntax: Syntax
-    ): List<IndexedValue<Directive>> {
+        syntax: Syntax,
+        afterCode: Boolean = false
+    ): List<Found> {
         val marker = markers(syntax)
-        return comment
-            .split('\n')
-            .withIndex()
-            .mapNotNull { (index, line) -> parse(marker.replaceFirst(line, ""))?.let { IndexedValue(index, it) } }
+        val close = (syntax as? Syntax.CLike)?.blockDelimiters(comment)?.second
+        val body = if (close == null) comment else comment.removeSuffix(close)
+        return read(body.split('\n').map { marker.replaceFirst(it, "") }, afterCode)
     }
 
-    /** The directives in the comments of [file], each with its line, counted from 1. */
-    fun directives(file: SourceFile): List<Pair<Int, Directive>> =
-        file.comments.flatMap { span ->
-            find(file.text.substring(span.range), file.language.syntax).map { (index, directive) ->
-                file.lineOf(span.start) + index to directive
+    /**
+     * The directives in the comments of [file], each with its first and last line, counted from 1. Line comments on
+     * consecutive lines without code before them are one comment.
+     */
+    fun directives(file: SourceFile): List<Found> =
+        comments(file).flatMap { comment ->
+            find(comment.text, file.language.syntax, comment.afterCode).map {
+                it.copy(first = comment.line + it.first, last = comment.line + it.last)
             }
         }
+
+    private class Comment(
+        val line: Int,
+        val text: String,
+        val afterCode: Boolean,
+        val end: Int
+    )
+
+    private fun comments(file: SourceFile): List<Comment> {
+        val comments = mutableListOf<Comment>()
+        for (span in file.comments) {
+            val raw = file.text.substring(span.range)
+            val line = file.lineOf(span.start)
+            val afterCode = file.text.substring(file.startOf(line), span.start).isNotBlank()
+            val own = !afterCode && (file.language.syntax as? Syntax.CLike)?.blockDelimiters(raw) == null
+            val last = comments.lastOrNull()
+            comments +=
+                if (own && last != null && last.end == line - 1) {
+                    comments.removeLast()
+                    Comment(last.line, last.text + "\n" + raw, afterCode = false, end = line)
+                } else {
+                    Comment(line, raw, afterCode, if (own) line else -1)
+                }
+        }
+        return comments
+    }
 
     private val example: String =
         after
@@ -88,20 +136,42 @@ class ExemptionComment(
      */
     fun directive(rule: String = "<key>"): String = "${example}code-slop: allow $rule <reason>"
 
+    private fun parse(
+        line: String,
+        more: List<String>
+    ): Directive? {
+        val (prefix, kind, rest) = split(line) ?: return null
+        return when {
+            !placed(prefix) -> Invalid(prefix, misplaced)
+            kind == "follows" -> if (FOLLOWS.containsMatchIn(rest)) Follows(prefix) else null
+            else -> allow(prefix, kind == "allow-file", rest, more)
+        }
+    }
+
+    private fun split(line: String): Triple<String, String, String>? {
+        val at = line.indexOf(MARK)
+        val match = if (at < 0) null else DIRECTIVE.matchEntire(line.substring(at).trimEnd())
+        return match?.let { Triple(line.substring(0, at), it.groupValues[1], it.groupValues[2]) }
+    }
+
+    private fun continuation(line: String): Boolean = line.isNotBlank() && split(line) == null
+
     private fun placed(prefix: String): Boolean =
         if (after.isEmpty()) prefix.isBlank() else after.any { it.matchEntire(prefix) != null }
 
-    private fun misplaced(): String =
+    private val misplaced: String by lazy {
         if (after.isEmpty()) {
             "An exemption comment starts its line: ${directive()}."
         } else {
             "An exemption comment follows a form of [exemptions] after in code-slop.toml, as in '${directive()}'."
         }
+    }
 
     private fun allow(
         prefix: String,
         file: Boolean,
-        rest: String
+        rest: String,
+        more: List<String>
     ): Directive {
         val names = NAMES.find(rest)
         val rules =
@@ -112,8 +182,8 @@ class ExemptionComment(
                 ?.toSet()
                 .orEmpty()
         val reason =
-            rest
-                .substring(names?.range?.last?.plus(1) ?: 0)
+            (listOf(rest.substring(names?.range?.last?.plus(1) ?: 0)) + more)
+                .joinToString(" ") { it.trim() }
                 .trim()
                 .removeSuffix("*/")
                 .removeSuffix("*)")
@@ -131,6 +201,7 @@ class ExemptionComment(
         private const val MARK = "code-slop:"
         private const val SHELL_COMMENT = "#"
         private const val MIN_REASON_WORDS = 2
+        private const val MAX_LINES = 3
         private const val NO_REASON = "The exemption comment needs a reason: code-slop: allow <key> <reason>."
         private val DIRECTIVE = Regex("""code-slop:\s*(allow-file|allow|follows)\b\s*(.*)""")
 

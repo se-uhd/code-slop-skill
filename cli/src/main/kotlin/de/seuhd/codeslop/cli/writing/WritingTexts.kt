@@ -46,15 +46,7 @@ class WritingTexts(
                 it.label to
                     MarkdownExemptions(outsideCode(it.body), exemptionComment)
             }
-        val everywhere =
-            texts
-                .filter { it.markdown }
-                .flatMap {
-                    allowedFiles(
-                        outsideCode(it.body),
-                        exemptionComment
-                    )
-                }.toSet()
+        val everywhere = exemptions.values.flatMap { it.fileRules }.toSet()
         val found =
             texts
                 .flatMap { text ->
@@ -90,19 +82,6 @@ class WritingTexts(
         }
     }
 
-    private fun allowedFiles(
-        lines: List<String>,
-        exemptionComment: ExemptionComment
-    ): List<String> =
-        COMMENT
-            .findAll(lines.joinToString("\n") { it.replace(CODE_SPAN, "") })
-            .flatMap { comment ->
-                (exemptionComment.parse(comment.groupValues[1].trim()) as? ExemptionComment.Allow)
-                    ?.takeIf { it.file }
-                    ?.rules
-                    .orEmpty()
-            }.toList()
-
     private fun outsideCode(body: String): List<String> {
         val lines = MarkdownLines.split(body)
         val prose = MarkdownLines(lines).text().toMap()
@@ -111,8 +90,6 @@ class WritingTexts(
 
     companion object {
         private const val CODE_LINE = "\u0000"
-        private val COMMENT = Regex("""<!--(.*?)-->""")
-        private val CODE_SPAN = Regex("""`[^`]*`""")
 
         /** The passages of [text] in the kind of [kind]: Markdown blocks, or one line for a title. */
         fun passages(
