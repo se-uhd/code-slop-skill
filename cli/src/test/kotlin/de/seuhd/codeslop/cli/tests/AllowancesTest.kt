@@ -143,14 +143,24 @@ class AllowancesTest {
             // code-slop: allow fixed-sleep a b
             // code-slop: allow fixed-sleep
             // code-slop: allow fixed-sleep one
-            /* code-slop: allow fixed-sleep
-               the reason is on the next line */
+            /* code-slop: allow fixed-sleep */
             // no directive here
             Thread.sleep(1)
             """.trimIndent()
 
         assertThat(allowances(text).invalid.map { it.line }).containsExactly(1, 2, 3, 4, 5)
         assertThat(covered(text)).isEmpty()
+    }
+
+    @Test
+    fun `accepts a reason on the next lines of the comment, and covers the statement after the comment`() {
+        val line = "// code-slop: allow fixed-sleep\n// the fake has no clock hook\nThread.sleep(1)\nThread.sleep(2)\n"
+        val block = "/* code-slop: allow fixed-sleep\n   the reason is on the next line */\nThread.sleep(1)\nfoo()\n"
+
+        assertThat(covered(line)).containsExactly(1, 2, 3)
+        assertThat(covered(block)).containsExactly(1, 2, 3)
+        assertThat(allowances(line).invalid + allowances(block).invalid).isEmpty()
+        assertThat(allowances(line).unused(setOf("fixed-sleep")).map { it.line }).containsExactly(1)
     }
 
     @Test

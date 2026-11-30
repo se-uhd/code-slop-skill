@@ -63,4 +63,17 @@ class CommentExemptionsTest {
             covered("// code-slop: allow-file no-magic-adverbs the file names the mode\nval a = 1\n")
         ).containsExactly(1, 2, 3)
     }
+
+    @Test
+    fun `an exemption comment that continues to the end of its comment covers the declaration below it`() {
+        val end =
+            "// code-slop: allow no-magic-adverbs the field\n// names the mode\nval a = 1 // quietly\n" +
+                "val b = 2 // quietly\n"
+        val inside =
+            "// code-slop: allow no-magic-adverbs the field\n// names the mode\n//\n// It quietly drops.\n" +
+                "val a = 1 // quietly\n"
+
+        assertThat(covered(end)).containsExactly(1, 2, 3)
+        assertThat(covered(inside)).containsExactly(1, 2, 3, 4)
+    }
 }

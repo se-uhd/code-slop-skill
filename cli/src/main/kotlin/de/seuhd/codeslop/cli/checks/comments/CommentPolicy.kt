@@ -12,7 +12,7 @@ import java.util.regex.PatternSyntaxException
  * @property adrDirectory the folder of the decision records, or null to take the first of [ADR_DIRECTORIES] that exists
  * @property pointers the kinds of pointer that `comment-is-a-pointer` takes: `adr`, `adr-draft`, `doc`, and `external`
  * @property externalPrefix the text that opens the pointer to an external constraint, before its link
- * @property onePointerLine whether a pointer other than an external one has one line instead of up to [maxPointerLines]
+ * @property onePointerLine whether a pointer has one line, unless it is external or starts with an exemption comment
  * @property maxDocLines the lines of a doc comment, or null for no limit, as `short-doc-comment` has no default
  * @property maxPackageLines the lines of a package comment, [maxDocLines] unless the table sets them
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines

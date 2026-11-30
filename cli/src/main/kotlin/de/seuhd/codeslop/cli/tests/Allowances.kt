@@ -11,7 +11,7 @@ import de.seuhd.codeslop.cli.lang.word
 
 /**
  * The exemptions of a test file, as [ExemptionComment] parses them. A comment `code-slop: allow <key> <reason>` covers
- * its own line, or the next statement with its blocks, and `code-slop: allow-file <key> <reason>` covers the file. A
+ * its own line, or the statement after its comment with its blocks, and `allow-file` covers the file. A
  * statement ends at `;`, at a bracket without a partner, or at a line break that no operator continues. A `;` in the
  * head of an `if` of Go belongs to it, and a statement that ends with `:` in Python covers its indented block.
  * Without [classBodies], a comment above a class or a `describe` block covers only its head.
@@ -35,7 +35,7 @@ class Allowances(
     val invalid = mutableListOf<Finding>()
 
     init {
-        for ((line, found) in exemptionComment.directives(file)) {
+        for ((line, _, found) in exemptionComment.directives(file)) {
             if (found is ExemptionComment.Invalid) invalid += Finding(line, found.message)
             if (found is ExemptionComment.Allow) {
                 val lines = if (found.file) 1..file.lines.size else covered(line)

@@ -289,7 +289,7 @@ link targets, and URLs are not prose.
   `no-avoided-words-in-markdown` leaves these words to it in its own text.
 - `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment
   (`no-avoided-words-in-comments`), with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an
-  exemption comment covers its own line after code, the rest of its comment, or, as the last line of its comment, the
+  exemption comment covers its own line after code, the rest of its comment, or, at the end of its comment, the
   comment or the declaration right below it without its body. `[comments] rules = ["no-avoided-words-in-comments"]`
   applies it without the other comment rules.
 - `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions,
@@ -342,18 +342,23 @@ file that is a symbolic link with a note, and a full scan skips a test file that
 longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
-- A comment `code-slop: allow <key>[,<key>...] <reason>` covers its own line, or, on a line of its own, the next
-  statement with the blocks that the statement opens, such as an `if` with its whole condition, its block, and an `else`
-  after its closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break outside
-  brackets that no operator continues, such as `||` at the end of the line. A `;` in the head of an `if`, `for`,
+- A comment `code-slop: allow <key>[,<key>...] <reason>` covers its own line, or, on a line of its own, the statement
+  after its comment with the blocks that the statement opens, such as an `if` with its whole condition, its block, and
+  an `else` after its closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break
+  outside brackets that no operator continues, such as `||` at the end of the line. A `;` in the head of an `if`, `for`,
   `switch`, or `select` of Go belongs to the head. In Python, a statement that ends with `:` also covers the lines that
   are indented deeper. Above a class or a `describe` block, the comment covers only the head, since the tests inside
   need exemptions of their own. `code-slop: allow-file <key> <reason>` covers the file. The reason needs at least two
   words, and an unknown key and an exemption of a rule that the scan checks in the file but that covers no finding are
   errors of their own (`exemption-comment`). `check-comments` keeps the exemption of a class for its body. The exemption
   comment starts the text of its comment line, or follows a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`, in
-  a repository with comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner
-  and for `check-comments`.
+  a repository with comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner,
+  `check-comments`, `check-messages`, `check-markdown`, and the writing checks.
+- An exemption comment without code before it continues on the next lines of its comment, up to three lines in all, so
+  that it fits the line limit of its file. Line comments on consecutive lines without code before them are one comment.
+  The keys stand on the first line, and the reason is the text after them on all lines, so it can start on the second
+  line. The exemption comment stops at an empty comment line, at a line with another directive of code-slop, and at the
+  end of the comment. Its errors name its first line.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates, one entry per line with the rule, the
   file, and the count separated by tabs. A scan fails when a file has more, and a full scan fails when a file has
@@ -731,9 +736,10 @@ pi.
 - The hooks of one call get the same decision by `tool_use_id` and the hash of the texts, because a client may run
   several handlers for one call, such as those of the repository and of the plugin. A later call that reuses the ID,
   as a model provider of pi may, gets a decision of its own.
-- An HTML comment `<!-- code-slop: allow <key> <reason> -->` in a Markdown body exempts its line, or, on a line of its
-  own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
-  `ExemptionComment`). A comment in a code block or a code span exempts nothing, since it shows the syntax.
+- An HTML comment `<!-- code-slop: allow <key> <reason> -->` in a Markdown body exempts its lines, or, on lines of
+  its own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
+  `ExemptionComment`). The exemption comment continues on the next lines of the HTML comment, as in a code comment. A
+  comment in a code block or a code span exempts nothing, since it shows the syntax.
 - A hook that times out lets the call run, which is the default of the three clients, and no registration sets
   `onFailure`. The pi extension gives up after `CODE_SLOP_HOOK_TIMEOUT_MS` (120 s).
 

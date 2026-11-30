@@ -24,7 +24,8 @@ class ExemptionExample(
             val rule = findings.firstOrNull { it.rule != Scanner.EXEMPTION_COMMENT }?.rule
             listOfNotNull(
                 rule?.let {
-                    "Where a case is justified, write `$marker ${directive(it)}` on its line or on the line above."
+                    "Where a case is justified, write `$marker ${directive(it)}` on its line or on the line above. " +
+                        "On the line above, the reason can continue on two more lines of the same comment."
                 },
                 (
                     "Correct each exemption comment of an exemption-comment error to the form " +

@@ -71,6 +71,34 @@ class LineCommentTest {
     }
 
     @Test
+    fun `LineComment accepts a pointer of two or three lines whose first line holds an exemption comment`() {
+        val code =
+            "// ADR-010 code-slop: allow boundary-from-production-constant the constant\n// is the requirement\n" +
+                "val b = 2\n\n// ADR-010 code-slop: allow-file fixed-sleep the server\n// answers late\n" +
+                "// on purpose\nval c = 3"
+
+        assertEquals(emptyList<String>(), findings(code))
+    }
+
+    @Test
+    fun `LineComment reports a pointer of four lines, with or without an exemption comment`() {
+        val code =
+            "// ADR-010 code-slop: allow fixed-sleep the server\n// answers\n// late\n// on purpose\nval a = 1\n\n" +
+                "// ADR-010 the server\n// answers\n// late\n// on purpose\nval b = 2"
+
+        assertEquals(listOf(FORMAT, FORMAT), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
+    fun `LineComment reports a pointer of two lines without an exemption comment, and checks the ADR with one`() {
+        val code =
+            "// ADR-010 the limit\n// The limit.\nval a = 1\n\n" +
+                "// ADR-099 code-slop: allow fixed-sleep the server\n// answers late\nval b = 2"
+
+        assertEquals(listOf(FORMAT, UNKNOWN), findings(code).map { it.take(PREFIX) })
+    }
+
+    @Test
     fun `LineComment reports an external constraint that a block comment continues`() {
         val code = "// External: https://example.org/issue The library fails\n/* for an empty list. */\nval list = 1"
 

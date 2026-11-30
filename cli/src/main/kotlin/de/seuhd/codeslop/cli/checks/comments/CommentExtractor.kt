@@ -5,9 +5,9 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
- * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. A line
- * that holds only a valid exemption comment, as [exemptionComment] parses it, is no comment text. A group can be the
- * license notice of the file.
+ * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. The
+ * lines of a valid exemption comment that starts the text of its line, as [exemptionComment] parses it, are no comment
+ * text. A group can be the license notice of the file.
  */
 class CommentExtractor(
     private val syntax: CommentSyntax,
@@ -15,6 +15,7 @@ class CommentExtractor(
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
         val bodies = syntax.functionKeyword?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
+        val exempt = exempt(file)
         val single =
             file.comments.map { span ->
                 val raw = file.text.substring(span.range)
@@ -32,7 +33,7 @@ class CommentExtractor(
                     lines = lines,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
-                    exemptions = lines.map(::exempt),
+                    exemptions = lines.indices.map { line + dropped + it in exempt },
                     textLine = line + dropped,
                     indents = texts.map { it.second }
                 )
@@ -42,8 +43,12 @@ class CommentExtractor(
         return groups.map { it.copy(license = LicenseNotice.holds(it.text, it === first)) }
     }
 
-    private fun exempt(line: String): Boolean =
-        exemptionComment.parse(line).let { it != null && it !is ExemptionComment.Invalid && it.prefix.isBlank() }
+    private fun exempt(file: SourceFile): Set<Int> =
+        exemptionComment
+            .directives(file)
+            .filter { it.directive !is ExemptionComment.Invalid && it.directive.prefix.isBlank() }
+            .flatMap { it.first..it.last }
+            .toSet()
 
     private fun kind(
         raw: String,

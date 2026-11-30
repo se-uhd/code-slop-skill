@@ -90,7 +90,7 @@ class ExemptionCommentTest {
         val comment = "/**\n * One line.\n * code-slop: allow-file short-pointer the license text stays verbatim */"
         val found = bare.find(comment, Languages.byId("kotlin")!!.syntax)
 
-        assertThat(found.map { it.index to (it.value as ExemptionComment.Allow).file }).containsExactly(2 to true)
+        assertThat(found.map { it.first to (it.directive as ExemptionComment.Allow).file }).containsExactly(2 to true)
     }
 
     @Test
@@ -113,9 +113,9 @@ class ExemptionCommentTest {
         val shell = bare.find("## code-slop: allow skip-without-reason the record states the reason", Syntax.Shell)
         val slashes = bare.find("// code-slop: allow skip-without-reason the record states the reason", Syntax.Shell)
 
-        assertThat(lua.map { it.value }).singleElement().isInstanceOf(ExemptionComment.Allow::class.java)
-        assertThat(shell.map { it.value }).singleElement().isInstanceOf(ExemptionComment.Allow::class.java)
-        assertThat(slashes.map { it.value }).singleElement().isInstanceOf(ExemptionComment.Invalid::class.java)
+        assertThat(lua.map { it.directive }).singleElement().isInstanceOf(ExemptionComment.Allow::class.java)
+        assertThat(shell.map { it.directive }).singleElement().isInstanceOf(ExemptionComment.Allow::class.java)
+        assertThat(slashes.map { it.directive }).singleElement().isInstanceOf(ExemptionComment.Invalid::class.java)
     }
 
     @Test
@@ -125,9 +125,9 @@ class ExemptionCommentTest {
         val found = bare.find("%% code-slop: allow skip-without-reason the record states the reason", percent)
         val other = bare.find("; code-slop: allow skip-without-reason the record states the reason", percent)
 
-        assertThat(found.map { it.index to (it.value as ExemptionComment.Allow).rules })
+        assertThat(found.map { it.first to (it.directive as ExemptionComment.Allow).rules })
             .containsExactly(0 to setOf("skip-without-reason"))
-        assertThat(other.map { it.value }).allMatch { it is ExemptionComment.Invalid }.hasSize(1)
+        assertThat(other.map { it.directive }).allMatch { it is ExemptionComment.Invalid }.hasSize(1)
     }
 
     @Test

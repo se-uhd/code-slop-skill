@@ -153,7 +153,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of `comment-is-a-pointer`: `adr`, `adr-draft`, `doc`, `external` |
 | `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
-| `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
+| `pointer-lines` | group | `one`: A pointer has one line, unless it is an external constraint or starts with an exemption comment |
 | `max-pointer-lines` | 3 | the lines of a pointer (`short-pointer`) |
 | `max-doc-lines` | none | the lines of a doc comment (`short-doc-comment`), which applies only with this key or the next one |
 | `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (`short-doc-comment`) |
@@ -219,7 +219,7 @@ avoid, and its review skills call these words retired vocabulary.
 Only an exemption comment exempts a use, in the form of `[exemptions]`:
 `code-slop: allow no-avoided-words-in-comments <reason>` in a comment, and
 `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` in a Markdown file. In Markdown, the comment covers
-its own line, or, on a line of its own, the lines up to the next blank line, and `allow-file` covers the file.
+its own lines, or, on lines of its own, the lines up to the next blank line, and `allow-file` covers the file.
 `check-markdown` reports an exemption comment that exempts nothing, such as one without a reason.
 
 A row of the glossary joins the avoided words only when its scope matches `glossary-scope` and names no spelling of
@@ -332,11 +332,24 @@ The exemption comment `code-slop: allow <key>[,<key>...] <reason>` exempts the l
 from the rules that the comment names, and `allow-file` exempts the whole file. In `check-comments`, it covers its own
 line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
 below it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers
-its own line, or the next statement and the block that the statement opens. It needs known rule keys and a reason of at
-least two words, and it starts the text of its comment line. The catalog gives the comment rules `comment-is-a-pointer`,
-`short-pointer`, and `short-doc-comment` exemptions of their own, so an exemption comment exempts none of them. In
-`check-comments`, a line that holds only a valid exemption comment or a `code-slop: follows` marker does not count as
-comment text, and the rest of its comment still counts.
+its own line, or the statement after its comment and the block that the statement opens. It needs known rule keys and
+a reason of at least two words, and it starts the text of its comment line. The catalog gives the comment rules
+`comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` exemptions of their own, so an exemption comment
+exempts none of them. In `check-comments`, the lines of a valid exemption comment or a `code-slop: follows` marker do
+not count as comment text, and the rest of its comment still counts.
+
+An exemption comment without code before it continues on the next lines of the same comment, up to three lines in
+all, so that it fits the line limit of its file:
+
+```kotlin
+// ADR-039 code-slop: allow checks-calls-not-outcome the loser of the race retries once
+// in a fresh transaction
+```
+
+The keys stand on the first line, and the reason is the text after them on all lines, so the reason can start on the
+second line, and its two words can be on different lines. The exemption comment stops at an empty comment line, at a
+line with another directive of code-slop, and at the end of the comment. Line comments on consecutive lines without
+code before them are one comment, and in Markdown the exemption comment continues up to the end of its HTML comment.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -345,4 +358,6 @@ comment text, and the rest of its comment still counts.
 A repository with comment rules that allow only some forms of comment sets `after`, so that the exemption comment stands
 inside such a comment, as in `// ADR-024 code-slop: allow skip-without-reason <reason>`. A bare exemption comment is
 then invalid, and the comment rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception
-for exemption comments, because the comment forms of Kotlin already accept one inside a pointer.
+for exemption comments, because the comment forms of Kotlin already accept one inside a pointer. A pointer whose first
+line holds an exemption comment has up to three lines in `LineComment`, and in `check-comments` with
+`pointer-lines = "one"` up to `max-pointer-lines`, as a pointer to an external constraint has.

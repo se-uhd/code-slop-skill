@@ -145,6 +145,10 @@ in the README. Every release is also a Git tag.
 - `[comments] rules` limits `check-comments` to some of its rules, such as `no-avoided-words-in-comments` where detekt
   checks the others.
 - `gradle check` runs `check-comments` over the comments of this repository with the words of `config/code-slop.toml`.
+- An exemption comment without code before it continues on up to two more lines of its comment, to fit the line limit.
+  The scanner and the checks of comments, Markdown, and writing read it alike (ADR 005).
+- `LineComment` and `check-comments` with `pointer-lines = "one"` accept a pointer of up to three lines when its first
+  line holds an exemption comment, as for a pointer to an external constraint.
 
 ### Changed
 
