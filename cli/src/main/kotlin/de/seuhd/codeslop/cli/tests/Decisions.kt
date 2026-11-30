@@ -8,11 +8,13 @@ import java.nio.file.Path
  * The keys of the configuration that remove findings: the entries of `[tests] exclude`, and a rule that `enabled` turns
  * off, `exclude` narrows, or `min-words` raises. Each needs a reason of at least two words,
  * so that the decision shows in a review. The [notes] name it in a full scan, and [violations] fail a scan for a
- * decision without its reason.
+ * decision without its reason. They also fail a scan for a table `[tests.rules.<key>]` with a key outside [rules], the
+ * keys of the test scanner.
  */
 class Decisions(
     root: Path,
-    config: Config
+    config: Config,
+    rules: Set<String>
 ) {
     private val source = config.source?.let { root.relativize(it).toString() } ?: Config.FILE_NAMES.first()
 
@@ -29,9 +31,14 @@ class Decisions(
                 notes += "$source excludes ${exclusion.path} from the scan: ${exclusion.reason}"
             }
         }
-        val rules = config.table("tests.rules")
-        for (id in rules.values.keys.sorted()) {
-            val rule = rules.table(id)
+        val table = config.table("tests.rules")
+        val (known, unknown) =
+            table.values.keys
+                .sorted()
+                .partition { it in rules }
+        unknown.forEach { violations += "$source: [tests.rules.$it] names no rule of the test scanner." }
+        for (id in known) {
+            val rule = table.table(id)
             val decision = decisions(id, rule).joinToString(" and ").ifEmpty { null } ?: continue
             val reason = rule.string("reason")?.trim().orEmpty()
             if (reasoned(reason)) {

@@ -167,6 +167,20 @@ class ScannerTest {
     }
 
     @Test
+    fun `refuses a table of tests rules for a rule of another catalog and keeps its findings`() {
+        val off = mapOf("enabled" to false, "reason" to "real timers")
+        val rules = mapOf("define-abbreviations" to off, "fixed-sleep" to off)
+        repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
+
+        val result = Scanner(repository.root, Config(mapOf("tests" to mapOf("rules" to rules)))).scan(null)
+
+        assertThat(result.errors).isEmpty()
+        assertThat(result.configViolations).containsExactly(
+            "code-slop.toml: [tests.rules.define-abbreviations] names no rule of the test scanner."
+        )
+    }
+
+    @Test
     fun `turns a rule off for some files`() {
         val config =
             Config(

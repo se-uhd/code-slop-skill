@@ -428,6 +428,8 @@ in the README. Every release is also a Git tag.
   nothing and fails the scan. A full scan names each excluded path with its reason.
 - `prefixes` of `boundary-from-production-constant` that drop `MAX_` or `MIN_` and a `min-words` above its default need
   the `reason` of their rule table, as `enabled = false` and `exclude` do.
+- A table `[tests.rules.<key>]` with a key that is no rule of the test scanner fails the scan, as an unknown key of
+  `[writing.rules]` and `[comments] rules` fails its check.
 - `--check-baseline-against` and the baseline guard of the hooks fail when the configuration checks less than at the
   base revision, such as a rule turned off, a new glob of `exclude`, or `[exemptions] after` removed.
 - A repository with more than one configuration file is an error of every command, and the baseline guard of the

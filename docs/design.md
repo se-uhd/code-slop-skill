@@ -420,12 +420,13 @@ adds the prefixes of the constants of a limit in a repository to the words of a 
 reason of at least two words: an entry of `[tests] exclude` its own `reason`, and a rule that `enabled = false` turns
 off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table. A scan fails without it, a
 plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each decision about a
-rule, with its reason. `heuristics = "report"` prints the findings of the heuristic rules with a baseline,
-`repeats-production-text` and `checks-calls-not-outcome`, as notes that neither fail a scan nor count against the
-baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as errors, which the
-baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
-`ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
-ignores such a failed check.
+rule, with its reason. A scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test
+scanner, so that a misspelled key does not leave its rule on without a message. `heuristics = "report"` prints the
+findings of the heuristic rules with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as notes that
+neither fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
+`"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
+that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that
+Bash is older than 4.1, which ignores such a failed check.
 
 ### Limits of the test scanner
 

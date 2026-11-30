@@ -37,6 +37,11 @@ class Scanner(
                 "these languages."
         }
     private val exemptionComment = ExemptionComment.from(config, catalog.rules.map { it.id }.toSet())
+    private val testRules =
+        catalog.rules
+            .filter { it.catalog == TESTS_CATALOG }
+            .map { it.id }
+            .toSet()
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
 
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
@@ -97,7 +102,7 @@ class Scanner(
             }
         val order = compareBy<ScanFinding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
-        val decisions = Decisions(root, config)
+        val decisions = Decisions(root, config, testRules)
         val full = paths == null
         return ScanResult(
             failing,
@@ -190,6 +195,8 @@ class Scanner(
     companion object {
         /** The rule key of a finding about an exemption comment itself. */
         const val EXEMPTION_COMMENT = "exemption-comment"
+
+        private const val TESTS_CATALOG = "tests"
 
         /**
          * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,
