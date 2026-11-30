@@ -283,7 +283,11 @@ class LauncherTest {
         val listed = Regex("""extensions='([^']*)'""").find(launcher.toFile().readText())?.groupValues?.get(1)
 
         assertThat(listed?.split('|')).containsExactlyInAnyOrderElementsOf(
-            Languages.all.flatMap { it.extensions } + "md" + "tsv"
+            buildList {
+                addAll(Languages.all.flatMap { it.extensions })
+                add("md")
+                add("tsv")
+            }
         )
     }
 

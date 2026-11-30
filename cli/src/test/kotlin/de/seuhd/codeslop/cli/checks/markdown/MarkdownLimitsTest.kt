@@ -171,9 +171,14 @@ class MarkdownLimitsTest {
             listOf("# Changelog", "", "## [1.0.0] - 2026-01-01", "", "### Added", "", "- one", "  two")
 
         private fun adr(options: Int): List<String> =
-            listOf("# Which option?", "", "## Decision Metadata", "", "### Status", "", "Accepted", "", "### Date") +
-                listOf("", "2026-11-26", "", "### Involved", "", "- A Person", "", "## Context", "", "Text.", "") +
-                listOf("## Considered Options", "") + (1..options).map { "- Option $it" }
+            buildList {
+                addAll(listOf("# Which option?", "", "## Decision Metadata", "", "### Status", ""))
+                addAll(listOf("Accepted", "", "### Date"))
+                addAll(listOf("", "2026-11-26", "", "### Involved", "", "- A Person"))
+                addAll(listOf("", "## Context", "", "Text.", ""))
+                addAll(listOf("## Considered Options", ""))
+                addAll((1..options).map { "- Option $it" })
+            }
 
         @JvmStatic
         fun changelogs(): List<Arguments> {

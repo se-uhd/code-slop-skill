@@ -233,7 +233,7 @@ class CommentCheckTest {
         val code =
             "// code-slop: allow always-passing-test the fake answers late\nconst a = 1;\n" +
                 "// ADR-001 code-slop: allow always-passing-test the fake answers late\nconst b = 2;\n"
-        val toml = PI_MAIL + "[exemptions]\nafter = ['ADR-\\d{3} ']\n"
+        val toml = "$PI_MAIL[exemptions]\nafter = ['ADR-\\d{3} ']\n"
 
         assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 comment-is-a-pointer")
     }

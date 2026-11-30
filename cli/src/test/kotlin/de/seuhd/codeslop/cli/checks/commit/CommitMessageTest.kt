@@ -287,7 +287,12 @@ class CommitMessageTest {
             )
 
         @JvmStatic
-        fun invalidMessages(): List<Arguments> = subjects() + bodies() + summaries()
+        fun invalidMessages(): List<Arguments> =
+            buildList {
+                addAll(subjects())
+                addAll(bodies())
+                addAll(summaries())
+            }
 
         private fun subjects(): List<Arguments> =
             listOf(
@@ -394,7 +399,8 @@ class CommitMessageTest {
                 )
             )
 
-        private fun words(count: Int) = (1..count).chunked(13).joinToString("\n") { it.joinToString(" ") { "w$it" } }
+        private fun words(count: Int) =
+            (1..count).chunked(13).joinToString("\n") { line -> line.joinToString(" ") { "w$it" } }
 
         private const val NO_BODY = "a blank line and at least one bullet must follow the subject"
         private const val NO_BULLET = "the body has no bullet"

@@ -263,11 +263,15 @@ class StructureTest {
             involved: String = "${bullet}A Person",
             context: String = "Text."
         ): List<String> =
-            listOf("# Which option?", "", "## Decision Metadata", "", "### Status", "") + status.lines() +
-                listOf("", "### Date", "", date, "", "### Involved", "", involved, "", "## Context", "") +
-                context.lines() + listOf("", "## Considered Options", "") +
-                (1..options).map { "${bullet}Option $it" } +
-                listOf("", "## Decision(s)", "", "Text.", "", "## Consequences", "", "Text.")
+            buildList {
+                addAll(listOf("# Which option?", "", "## Decision Metadata", "", "### Status", ""))
+                addAll(status.lines())
+                addAll(listOf("", "### Date", "", date, "", "### Involved", "", involved, "", "## Context", ""))
+                addAll(context.lines())
+                addAll(listOf("", "## Considered Options", ""))
+                addAll((1..options).map { "${bullet}Option $it" })
+                addAll(listOf("", "## Decision(s)", "", "Text.", "", "## Consequences", "", "Text."))
+            }
 
         private val ADR = adr("Accepted", 2)
         private const val TITLE = "an ADR starts with its title as the only heading '# '."

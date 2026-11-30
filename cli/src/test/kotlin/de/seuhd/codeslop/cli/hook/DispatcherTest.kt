@@ -273,7 +273,7 @@ class DispatcherTest {
     fun `lets a turn end that touched no test, whatever the working tree holds`(client: String) {
         repository.write("src/test/kotlin/OldTest.kt", sleepy)
         repository.commit()
-        repository.write("src/test/kotlin/OldTest.kt", sleepy + "// half-written by the user\n")
+        repository.write("src/test/kotlin/OldTest.kt", "$sleepy// half-written by the user\n")
         repository.write(sleepyTest, sleepy)
 
         assertThat(dispatcher.handle(Events.parse(client, "stop", repository.root))).isEqualTo(HookOutput(0))

@@ -99,7 +99,13 @@ class PitTargetsChangesTest {
             ClassIndex(
                 listOf(
                     CompiledClass(base, "$sources/KDocLimitsTest.kt", test = true),
-                    CompiledClass("$detekt.KDocLengthTest", "$sources/KDocLengthTest.kt", true, false, listOf(base))
+                    CompiledClass(
+                        "$detekt.KDocLengthTest",
+                        "$sources/KDocLengthTest.kt",
+                        test = true,
+                        shared = false,
+                        supertypes = listOf(base)
+                    )
                 ) + unchangedTests.drop(1)
             )
 

@@ -55,7 +55,7 @@ class LicenseNoticeTest {
             "// Copyright 2017 The Go Authors. All rights reserved.\n// Use of this source code is governed by a " +
                 "BSD-style\n// license that can be found in the LICENSE file.\npackage p\n"
 
-        assertThat(check(mapOf("p/p.go" to code), "$GO" + "max-package-lines = 2\n")).isEmpty()
+        assertThat(check(mapOf("p/p.go" to code), GO + "max-package-lines = 2\n")).isEmpty()
     }
 
     @Test

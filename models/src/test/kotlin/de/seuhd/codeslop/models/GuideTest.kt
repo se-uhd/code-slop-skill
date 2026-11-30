@@ -38,7 +38,11 @@ class GuideTest {
         val exit =
             K2JVMCompiler().exec(
                 PrintStream(messages, true, Charsets.UTF_8),
-                *(options + classpath + files.map { "$it" }).toTypedArray()
+                *buildList {
+                    addAll(options)
+                    addAll(classpath)
+                    addAll(files.map { "$it" })
+                }.toTypedArray()
             )
 
         assertThat(sections.keys).contains("map_each_action_to_a_function", "replay_the_steps_of_a_model")

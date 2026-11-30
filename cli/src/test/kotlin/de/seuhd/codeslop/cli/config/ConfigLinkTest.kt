@@ -79,7 +79,7 @@ class ConfigLinkTest {
 
         assertThat(Config.committed(repository.root).int("hook.stop-blocks")).isEqualTo(1)
         assertThat(Config.committedFiles(repository.root, "HEAD").map { it.values })
-            .containsExactly(mapOf("hook" to mapOf("stop-blocks" to 1L)), emptyMap<String, Any?>())
+            .containsExactly(mapOf("hook" to mapOf("stop-blocks" to 1L)), emptyMap())
     }
 
     private fun run(

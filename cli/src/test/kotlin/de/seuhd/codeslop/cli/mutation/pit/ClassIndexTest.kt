@@ -72,7 +72,14 @@ class ClassIndexTest {
 
         assertThat(nested)
             .isEqualTo(
-                CompiledClass($$"a.b.Outer$Inner", "a/b/Outer.kt", false, false, listOf(OBJECT), setOf(OBJECT))
+                CompiledClass(
+                    $$"a.b.Outer$Inner",
+                    "a/b/Outer.kt",
+                    test = false,
+                    shared = false,
+                    supertypes = listOf(OBJECT),
+                    references = setOf(OBJECT)
+                )
             )
         assertThat(nested?.topLevel).isEqualTo("a.b.Outer")
         assertThat(unnamed?.source).isEqualTo("Top.kt")

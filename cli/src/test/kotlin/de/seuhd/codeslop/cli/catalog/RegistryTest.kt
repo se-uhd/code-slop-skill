@@ -28,6 +28,7 @@ class RegistryTest {
         Files
             .walk(classes)
             .use { paths -> paths.filter { it.toString().endsWith(".class") }.toList() }
+            .asSequence()
             .map {
                 classes
                     .relativize(it)

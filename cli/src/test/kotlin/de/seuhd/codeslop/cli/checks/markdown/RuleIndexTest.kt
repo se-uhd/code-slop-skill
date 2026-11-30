@@ -10,7 +10,14 @@ import org.junit.jupiter.params.provider.ValueSource
 
 class RuleIndexTest {
     private val settings =
-        RuleIndexSettings(".claude/rules/", listOf("CLAUDE.md"), emptyList(), false, false, RuleIndex.COMMAND)
+        RuleIndexSettings(
+            ".claude/rules/",
+            listOf("CLAUDE.md"),
+            emptyList(),
+            alignedTable = false,
+            blankLines = false,
+            command = RuleIndex.COMMAND
+        )
     private val rule = listOf("---", "description: \"one two\"", "paths:", "  - \"src/**\"", "---")
 
     private fun render(

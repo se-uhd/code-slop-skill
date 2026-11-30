@@ -21,7 +21,11 @@ class MainTest {
         val classpath = System.getProperty("java.class.path")
         val process =
             ProcessBuilder(
-                listOf(java) + coverageAgent + listOf("-cp", classpath, "de.seuhd.codeslop.cli.MainKt", command)
+                buildList {
+                    addAll(listOf(java))
+                    addAll(coverageAgent)
+                    addAll(listOf("-cp", classpath, "de.seuhd.codeslop.cli.MainKt", command))
+                }
             ).redirectErrorStream(true)
                 .start()
         process.outputStream.close()

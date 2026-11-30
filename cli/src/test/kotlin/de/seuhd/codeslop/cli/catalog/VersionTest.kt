@@ -26,8 +26,11 @@ class VersionTest {
             }
 
         val versions =
-            version("plugins/code-slop/.claude-plugin/plugin.json", """"version": "([^"]+)"""") +
-                version(".claude-plugin/marketplace.json", """"version": "([^"]+)"""") + skills
+            buildList {
+                addAll(version("plugins/code-slop/.claude-plugin/plugin.json", """"version": "([^"]+)""""))
+                addAll(version(".claude-plugin/marketplace.json", """"version": "([^"]+)""""))
+                addAll(skills)
+            }
 
         assertThat(skills).isNotEmpty()
         assertThat(versions).containsOnly(build)

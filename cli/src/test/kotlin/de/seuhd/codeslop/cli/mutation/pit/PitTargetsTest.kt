@@ -169,8 +169,20 @@ class PitTargetsTest {
                     CompiledClass("a.Contract", "a/Contract.kt", test = true),
                     CompiledClass("a.BaseTest", "a/BaseTest.kt", test = true, supertypes = listOf("a.Contract")),
                     CompiledClass($$"a.BaseTest$Inner", "a/BaseTest.kt", test = true),
-                    CompiledClass("a.DetectorTest", "a/DetectorTest.kt", true, false, listOf("a.BaseTest")),
-                    CompiledClass($$"a.LexerTest$Nested", "a/LexerTest.kt", true, false, listOf($$"a.BaseTest$Inner")),
+                    CompiledClass(
+                        "a.DetectorTest",
+                        "a/DetectorTest.kt",
+                        test = true,
+                        shared = false,
+                        supertypes = listOf("a.BaseTest")
+                    ),
+                    CompiledClass(
+                        $$"a.LexerTest$Nested",
+                        "a/LexerTest.kt",
+                        test = true,
+                        shared = false,
+                        supertypes = listOf($$"a.BaseTest$Inner")
+                    ),
                     CompiledClass("a.LexerTest", "a/LexerTest.kt", test = true)
                 )
             )

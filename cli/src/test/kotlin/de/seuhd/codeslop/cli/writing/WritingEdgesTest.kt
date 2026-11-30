@@ -582,9 +582,12 @@ class WritingEdgesTest {
         val vocabulary = WritingContext(AvoidedWords(mapOf("heavy lifting" to "the work")))
 
         assertThat(
-            found("plain-copula", wrapped) + found("plain-location-wording", wrapped) +
-                found("no-worth-noting-phrases", wrapped) +
-                found("no-figurative-jargon", wrapped)
+            buildList {
+                addAll(found("plain-copula", wrapped))
+                addAll(found("plain-location-wording", wrapped))
+                addAll(found("no-worth-noting-phrases", wrapped))
+                addAll(found("no-figurative-jargon", wrapped))
+            }
         ).containsExactly(1, 2, 5, 6)
         assertThat(
             found("no-figurative-jargon", listOf(comment)) + found("no-magic-adverbs", listOf(comment))

@@ -75,7 +75,7 @@ class TemplatesTest {
         assertThat(tokens.literals.among(tokens.indices).map { tokens.literals.text(it) })
             .containsExactly($$"a ${g(\"b ${c}\")} d", "e")
         assertThat(literal in tokens.literals).isTrue()
-        assertThat(literal.first..literal.last - 1 in tokens.literals).isFalse()
+        assertThat(literal.first..<literal.last in tokens.literals).isFalse()
     }
 
     @Test

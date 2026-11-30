@@ -114,7 +114,12 @@ class ChangelogVersionsTest {
     fun `the last release before the cap, the release after which sentences count, and its CalVer successors`() {
         val long = { version: String -> listOf(release(version), "", "### Added", "", "- a\n  b\n  c", "") }
         val lines =
-            listOf("# Changelog", "") + long("2026-11_rev1") + long("2026-11") + long("2026-10_rev2")
+            buildList {
+                addAll(listOf("# Changelog", ""))
+                addAll(long("2026-11_rev1"))
+                addAll(long("2026-11"))
+                addAll(long("2026-10_rev2"))
+            }
         val yaml = { key: String, value: String ->
             "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
                 "      maxBulletLines: 2\n      $key: \"$value\"\n"
@@ -125,8 +130,11 @@ class ChangelogVersionsTest {
                 mapOf("CHANGELOG.md" to split)
             )
         val sentences =
-            listOf("# Changelog", "") + listOf(release("2026-11_rev1"), "", "### Added", "", "- One. Two.", "") +
-                listOf(release("2026-11"), "", "### Added", "", "- One. Two.", "")
+            buildList {
+                addAll(listOf("# Changelog", ""))
+                addAll(listOf(release("2026-11_rev1"), "", "### Added", "", "- One. Two.", ""))
+                addAll(listOf(release("2026-11"), "", "### Added", "", "- One. Two.", ""))
+            }
         val counted =
             MarkdownLimits
                 .parse(
@@ -143,8 +151,12 @@ class ChangelogVersionsTest {
     fun `the cap of a release with a code name follows the date of the configured release`() {
         val long = { heading: String -> listOf(heading, "", "### Added", "", "- a", "  b", "  c", "") }
         val lines =
-            listOf("# Changelog", "") + long(release("Falcon", "2026-03-01")) + long(release("Eagle", "2026-02-01")) +
-                long(release("Dove", "2026-01-01"))
+            buildList {
+                addAll(listOf("# Changelog", ""))
+                addAll(long(release("Falcon", "2026-03-01")))
+                addAll(long(release("Eagle", "2026-02-01")))
+                addAll(long(release("Dove", "2026-01-01")))
+            }
         val yaml =
             "lineLength: 120\nfiles:\n  - path: CHANGELOG.md\n    source: \"test\"\n    changelog:\n" +
                 "      maxBulletLines: 2\n      lastReleaseBeforeCap: \"Eagle\"\n      versionPattern: '[A-Z][a-z]+'\n"

@@ -67,7 +67,7 @@ class TropesTest {
 
     @Test
     fun `a body equals a body with the same bytes, and its hash code follows the bytes`() {
-        val body = Tropes.Response.Body("# A".toByteArray())
+        val body: Tropes.Response = Tropes.Response.Body("# A".toByteArray())
         val same = Tropes.Response.Body("# A".toByteArray())
         val other = Tropes.Response.Body("# B".toByteArray())
 

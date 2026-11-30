@@ -5,8 +5,6 @@ import java.nio.file.Path
 
 /** The hook events of Claude Code, Codex, and pi in `src/test/resources/events/<client>/`, with their placeholders. */
 object Events {
-    val clients = listOf("claude", "codex", "pi")
-
     fun text(
         client: String,
         name: String,

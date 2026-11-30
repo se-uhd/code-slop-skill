@@ -24,8 +24,7 @@ object Fixture {
                     val relative =
                         source
                             .relativize(file)
-                            .map { it.name.replace(Regex("^dot-"), ".").removeSuffix(".in") }
-                            .joinToString("/")
+                            .joinToString("/") { it.name.replace(Regex("^dot-"), ".").removeSuffix(".in") }
                     Files.createDirectories(target.resolve(relative).parent)
                     Files.copy(file, target.resolve(relative))
                 }
