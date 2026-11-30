@@ -712,7 +712,8 @@ private class Heredocs(
 
     fun open(match: MatchResult) {
         val delimiter = match.groups["delimiter"]?.value.orEmpty()
-        pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", match.groups["quoting"]?.value == ""))
+        val expands = match.groups["escape"]?.value == "" && match.groups["quote"]?.value == ""
+        pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", expands))
     }
 
     fun read() {
@@ -751,7 +752,7 @@ private class ShellLexer(
     text: String
 ) : BaseLexer(text) {
     private val heredoc =
-        Regex("""<<(?<tabs>-?)[ \t]*(?<quoting>\\?(?<quote>['"]?))(?<delimiter>[A-Za-z_]\w*)\k<quote>""")
+        Regex("""<<(?<tabs>-?)[ \t]*(?<escape>\\?)(?<quote>['"]?)(?<delimiter>[A-Za-z_]\w*)\k<quote>""")
     private val single = StringForm("'", escapes = false, multiLine = true)
     private val ansiC = StringForm("'", multiLine = true)
     private val heredocs = Heredocs(this)
