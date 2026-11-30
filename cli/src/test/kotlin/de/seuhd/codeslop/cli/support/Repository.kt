@@ -4,7 +4,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
-/** A Git repository in a temporary directory for the tests that run Git. */
+/**
+ * A Git repository in a temporary directory for the tests that run Git. Git runs without the global and the system
+ * configuration, with an identity of the repository, so a test passes on a machine without a Git identity, as in CI.
+ */
 class Repository(
     dir: Path
 ) {
@@ -34,7 +37,7 @@ class Repository(
 
     fun git(vararg args: String): String {
         val process =
-            ProcessBuilder(listOf("git", "-C", root.toString()) + args)
+            isolatedGit(root, args.toList())
                 .redirectErrorStream(true)
                 .start()
         val output = process.inputStream.bufferedReader().readText()

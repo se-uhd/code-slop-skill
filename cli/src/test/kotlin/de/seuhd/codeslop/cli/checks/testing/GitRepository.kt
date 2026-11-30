@@ -1,10 +1,15 @@
 package de.seuhd.codeslop.cli.checks.testing
 
+import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.isolatedGit
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
-/** A throwaway Git repository for the tests of the checks, with commits of any author. */
+/**
+ * A throwaway Git repository for the tests of the checks, with commits of any author. Git runs without the global and
+ * the system configuration, as [Repository] runs it.
+ */
 class GitRepository private constructor(
     val root: Path
 ) {
@@ -67,7 +72,7 @@ class GitRepository private constructor(
 
     fun git(vararg args: String): String {
         val process =
-            ProcessBuilder(listOf("git", "-C", root.toString()) + args)
+            isolatedGit(root, args.toList())
                 .redirectErrorStream(true)
                 .start()
         val output = process.inputStream.bufferedReader().readText()
@@ -80,10 +85,14 @@ class GitRepository private constructor(
     companion object {
         private const val TIMEOUT_SECONDS = 60L
 
-        /** Creates a repository with the branch `main` in [root]. */
+        /** Creates a repository with the branch `main` and an identity of its own in [root]. */
         fun init(root: Path): GitRepository {
             Files.createDirectories(root)
-            return GitRepository(root).also { it.git("init", "-q", "-b", "main") }
+            return GitRepository(root).also {
+                it.git("init", "-q", "-b", "main")
+                it.git("config", "user.name", "test")
+                it.git("config", "user.email", "test@example.org")
+            }
         }
     }
 }
