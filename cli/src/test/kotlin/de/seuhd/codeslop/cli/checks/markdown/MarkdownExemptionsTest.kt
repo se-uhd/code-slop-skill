@@ -60,4 +60,30 @@ class MarkdownExemptionsTest {
         assertThat(covered(span)).isEmpty()
         assertThat(covered(block)).isEmpty()
     }
+
+    @Test
+    fun `a comment of its own below other lines continues from its first line to the reason on its second`() {
+        val text =
+            "a gate\n\n<!-- code-slop: allow no-avoided-words-in-markdown\nthe table quotes a record -->\na gate\n"
+
+        assertThat(covered(text)).containsExactly(2, 3, 4)
+        assertThat(exemptions(text).invalid).isEmpty()
+    }
+
+    @Test
+    fun `an exemption comment on a later line of a comment after text covers its own lines`() {
+        val text =
+            "a gate <!-- one\ncode-slop: allow no-avoided-words-in-markdown the line\nquotes a tool -->\na gate\n"
+
+        assertThat(covered(text)).containsExactly(1, 2)
+    }
+
+    @Test
+    fun `a comment ends at its first closing mark, and an opening mark inside it opens no comment`() {
+        val closing = "<!-- one\n<!-->\ncode-slop: allow no-avoided-words-in-markdown the table quotes -->\na gate\n"
+        val inside = "<!-- a <!-->\ncode-slop: allow no-avoided-words-in-markdown the table quotes -->\na gate\n"
+
+        assertThat(covered(closing)).isEmpty()
+        assertThat(covered(inside)).isEmpty()
+    }
 }
