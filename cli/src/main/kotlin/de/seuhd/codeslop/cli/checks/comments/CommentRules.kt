@@ -13,7 +13,8 @@ import kotlin.io.path.readText
  * The detectors of the comment rules `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` for every
  * language without a native tool. A doc comment is short, and any other comment is a short pointer to a decision
  * record, a document, or an external constraint. A pointer names a record by the value of its number, so `ADR-1` names
- * `0001-cache.md`. A rule that `[comments] rules` leaves out is not checked.
+ * `0001-cache.md`. A pointer with an exemption comment on its first line has the lines of an external constraint. A
+ * rule that `[comments] rules` leaves out is not checked.
  */
 class CommentRules(
     private val root: Path,
@@ -54,7 +55,8 @@ class CommentRules(
         val first = lines.firstOrNull().orEmpty()
         val external = "external" in policy.pointers && this.external.containsMatchIn(first)
         val broken = if (external || "comment-is-a-pointer" !in policy.rules) null else target(first)
-        val max = if (policy.onePointerLine && !external) 1 else policy.maxPointerLines
+        val exemption = EXEMPTION.containsMatchIn(first)
+        val max = if (policy.onePointerLine && !external && !exemption) 1 else policy.maxPointerLines
         return when {
             broken != null -> {
                 "$broken (comment-is-a-pointer)."
@@ -165,6 +167,7 @@ class CommentRules(
 
     companion object {
         private val ADR = Regex("""^ADR[- ](\d+)\b""")
+        private val EXEMPTION = Regex("""code-slop:\s*allow(?:-file)?\b""")
         private val ADR_OR_DRAFT = Regex("""^ADR(?:[- ](\d+)|-([a-z][a-z0-9-]*-\d{2}))\b""")
         private val ADR_FILE = Regex("""^(\d+)-.*\.md$""")
         private val DRAFT_FILE = Regex("""^([a-z][a-z0-9-]*-\d{2})-[a-z0-9-]+\.md$""")

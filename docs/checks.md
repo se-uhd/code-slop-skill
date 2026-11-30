@@ -153,7 +153,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of `comment-is-a-pointer`: `adr`, `adr-draft`, `doc`, `external` |
 | `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
-| `pointer-lines` | group | `one`: A pointer other than an external constraint has one line |
+| `pointer-lines` | group | `one`: A pointer has one line, unless it is an external constraint or starts with an exemption comment |
 | `max-pointer-lines` | 3 | the lines of a pointer (`short-pointer`) |
 | `max-doc-lines` | none | the lines of a doc comment (`short-doc-comment`), which applies only with this key or the next one |
 | `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (`short-doc-comment`) |
@@ -358,4 +358,6 @@ code before them are one comment, and in Markdown the exemption comment continue
 A repository with comment rules that allow only some forms of comment sets `after`, so that the exemption comment stands
 inside such a comment, as in `// ADR-024 code-slop: allow skip-without-reason <reason>`. A bare exemption comment is
 then invalid, and the comment rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception
-for exemption comments, because the comment forms of Kotlin already accept one inside a pointer.
+for exemption comments, because the comment forms of Kotlin already accept one inside a pointer. A pointer whose first
+line holds an exemption comment has up to three lines in `LineComment`, and in `check-comments` with
+`pointer-lines = "one"` up to `max-pointer-lines`, as a pointer to an external constraint has.

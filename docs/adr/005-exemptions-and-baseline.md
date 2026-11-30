@@ -47,7 +47,8 @@ The second option, because one form works in every language and in the reports o
 
 * An exemption comment exempts only the rules that it names, also from the comment rules, and never a whole comment.
   A repository that allows only some forms of comment, such as `// ADR-NNN <text>`, names these forms in
-  `[exemptions] after`, and the exemption comment then stands inside such a comment.
+  `[exemptions] after`, and the exemption comment then stands inside such a comment. Where a pointer has one line, a
+  pointer whose first line holds an exemption comment has up to three lines, as `// External: <link> <reason>` does.
 * The review skills check whether the reason of each exemption and of each baseline entry holds (rule
   `change-weakens-test`).
 * The hooks check the baseline in a turn as well: against HEAD after an edit, against HEAD^ after a commit, and

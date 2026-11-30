@@ -52,7 +52,11 @@ Three lines hold a link and a reason. More lines turn the pointer back into an e
 catalog asks for an explanation in a decision record instead.\
 """
 fix = "Move the explanation into the decision record or the document, and keep the pointer and its reason."
-exemption = "A license notice, as `comment-is-a-pointer` describes it."
+exemption = """
+A license notice, as `comment-is-a-pointer` describes it. A repository can allow only one line for a pointer to a \
+decision. A pointer with an exemption comment on its first line can then still have three lines, for a long reason \
+of the exemption.\
+"""
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]

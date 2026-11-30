@@ -17,12 +17,11 @@ import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 
 /**
- * Reports each comment that is not a KDoc, unless it is a pointer `// ADR-NNN <text>` to a decision, with the number of
- * an ADR of the folder `adrDirectory`. The number has any count of digits, so `ADR-7` and `ADR-0007` both name
- * `0007-name.md`. `// External: <link> <reason>` of at most three lines passes too, for a constraint of a library or
- * platform that the code cannot change. Comments on consecutive lines count as one comment (rules
- * `comment-is-a-pointer` and `short-pointer`). An exemption comment of the test scanner is written inside such a
- * pointer, as in `// ADR-024 code-slop: allow skip-without-reason <reason>`, so this rule needs no exception for it.
+ * Reports each comment that is not a KDoc, unless it is a pointer `// ADR-NNN <text>` of one line to an ADR of the
+ * folder `adrDirectory`, by its number with any count of digits. `// External: <link> <reason>` of at most three lines
+ * passes too, for a constraint of a library or platform. Comments on consecutive lines count as one comment (rules
+ * `comment-is-a-pointer` and `short-pointer`). An exemption comment stands inside such a pointer, as in
+ * `// ADR-024 code-slop: allow skip-without-reason <reason>`, and its reason can continue on two more lines.
  */
 class LineComment(
     config: Config
@@ -78,7 +77,7 @@ class LineComment(
     private fun lineComments(group: List<PsiComment>): Boolean = group.all { it.tokenType == KtTokens.EOL_COMMENT }
 
     private fun external(group: List<PsiComment>): Boolean =
-        lineComments(group) && group.size <= MAX_EXTERNAL_LINES && EXTERNAL.matches(firstText(group))
+        lineComments(group) && group.size <= MAX_LINES && EXTERNAL.matches(firstText(group))
 
     private fun pointedAdrs(group: List<PsiComment>): List<String>? {
         val pointer = firstText(group)
@@ -88,7 +87,8 @@ class LineComment(
                 ?.groupValues
                 ?.get(1)
                 .orEmpty()
-        val wellFormed = group.size == 1 && lineComments(group) && text.replace(ADR, "").any { it.isLetter() }
+        val lines = if (EXEMPTION.containsMatchIn(pointer)) MAX_LINES else 1
+        val wellFormed = group.size <= lines && lineComments(group) && text.replace(ADR, "").any { it.isLetter() }
         return if (wellFormed) ADR.findAll(pointer).map { it.groupValues[1] }.toList() else null
     }
 
@@ -111,8 +111,9 @@ class LineComment(
     }
 
     private companion object {
-        const val MAX_EXTERNAL_LINES = 3
+        const val MAX_LINES = 3
         private val ADR = Regex("""ADR-(\d+)\b""")
+        private val EXEMPTION = Regex("""code-slop:\s*allow(?:-file)?\b""")
         private val POINTER = Regex("""ADR-\d+ (.+)""")
         private val ADR_FILE = Regex("""(\d+)-.+\.md""")
         private val EXTERNAL = Regex("""External: https?://\S+ \S.*""")

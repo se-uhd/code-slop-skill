@@ -147,6 +147,8 @@ in the README. Every release is also a Git tag.
 - `gradle check` runs `check-comments` over the comments of this repository with the words of `config/code-slop.toml`.
 - An exemption comment without code before it continues on the next lines of its comment, up to three lines, so that
   a repository can wrap it. The scanner, the comment, Markdown, and writing checks read it in the same way (ADR 005).
+- `LineComment` and `check-comments` with `pointer-lines = "one"` accept a pointer of up to three lines when its first
+  line holds an exemption comment, as for a pointer to an external constraint.
 
 ### Changed
 
