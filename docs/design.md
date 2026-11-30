@@ -354,11 +354,11 @@ gives one finding per line where the detectors of two profiles of a file find it
   comment starts the text of its comment line, or follows a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`, in
   a repository with comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner,
   `check-comments`, `check-messages`, `check-markdown`, and the writing checks.
-- An exemption comment without code before it continues on the next lines of its comment, up to three lines in all,
-  so that a repository can wrap it within its line limit. Line comments on consecutive lines without code before them
-  are one comment. The keys stand on the first line, and the reason is the text after them on all lines, so it can
-  start on the second line. The exemption comment stops at an empty comment line, at a line with another directive of
-  code-slop, and at the end of the comment. Its errors name its first line.
+- An exemption comment without code before it continues on the next lines of its comment, up to three lines in all, so
+  that it fits the line limit of its file. Line comments on consecutive lines without code before them are one comment.
+  The keys stand on the first line, and the reason is the text after them on all lines, so it can start on the second
+  line. The exemption comment stops at an empty comment line, at a line with another directive of code-slop, and at the
+  end of the comment. Its errors name its first line.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates, one entry per line with the rule, the
   file, and the count separated by tabs. A scan fails when a file has more, and a full scan fails when a file has

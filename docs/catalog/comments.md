@@ -57,8 +57,8 @@ catalog asks for an explanation in a decision record instead.
 
 Fix: Move the explanation into the decision record or the document, and keep the pointer and its reason.
 
-Exemption: A license notice, as `comment-is-a-pointer` describes it. A repository can allow only one line for a pointer
-to a decision. A pointer with an exemption comment on its first line can then still have three lines, for a long reason
+Exemption: A license notice, as `comment-is-a-pointer` describes it. Where a pointer to a decision has one line, as with
+`pointer-lines = "one"`, a pointer with an exemption comment on its first line has up to three lines, for a long reason
 of the exemption.
 
 References:

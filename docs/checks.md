@@ -339,7 +339,7 @@ exempts none of them. In `check-comments`, the lines of a valid exemption commen
 not count as comment text, and the rest of its comment still counts.
 
 An exemption comment without code before it continues on the next lines of the same comment, up to three lines in
-all, so that a repository can wrap one that is longer than its line limit:
+all, so that it fits the line limit of its file:
 
 ```kotlin
 // ADR-039 code-slop: allow checks-calls-not-outcome the loser of the race retries once
