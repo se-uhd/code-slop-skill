@@ -19,16 +19,23 @@ class ReadPropertiesTest {
 
     @Test
     fun `an exemption comment gives its rules and reason, an invalid one its message, and each the text before it`() {
-        val pointer = ExemptionComment.from(config("[exemptions]\nafter = ['ADR-\\d{3} ']\n"), setOf("N5"))
+        val pointer =
+            ExemptionComment.from(
+                config("[exemptions]\nafter = ['ADR-\\d{3} ']\n"),
+                setOf("skip-without-reason")
+            )
 
         val allow =
             pointer.parse(
-                "ADR-020 code-slop: allow N5 the lock order is the requirement"
+                "ADR-020 code-slop: allow skip-without-reason the lock order is the requirement"
             ) as ExemptionComment.Allow
-        val invalid = pointer.parse("code-slop: allow N5 the order is required") as ExemptionComment.Invalid
+        val invalid =
+            pointer.parse(
+                "code-slop: allow skip-without-reason the order is required"
+            ) as ExemptionComment.Invalid
 
         assertThat(listOf(allow.prefix, allow.rules, allow.reason))
-            .containsExactly("ADR-020 ", setOf("N5"), "the lock order is the requirement")
+            .containsExactly("ADR-020 ", setOf("skip-without-reason"), "the lock order is the requirement")
         assertThat(invalid.prefix).isEmpty()
         assertThat(invalid.message).contains("ADR-NNN")
     }

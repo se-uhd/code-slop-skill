@@ -3,7 +3,7 @@ markers = ['import\s+XCTest']
 header = "import XCTest"
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 bad = '''
 throw XCTSkip()
 '''
@@ -12,7 +12,7 @@ throw XCTSkip("needs the calendar permission of the test machine")
 '''
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
 bad = '''
 sleep(1)
 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { server.stop() }
@@ -32,7 +32,7 @@ try await withThrowingTaskGroup(of: Void.self) { group in
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 XCTAssertTrue(true)
 XCTAssertEqual(total, total)
@@ -42,7 +42,7 @@ XCTAssertEqual(cart.total, 300)
 '''
 
 [[rule]]
-id = "I1"
+id = "repeats-production-text"
 bad = '''
 XCTAssertEqual(error.message, "An order needs at least one item")
 '''
@@ -55,71 +55,71 @@ throw OrderError(message: "An order needs at least one item")
 '''
 
 [[not-applicable]]
-id = "T1b"
+id = "sets-unit-configuration"
 reason = "A type receives its settings through its initializer, so a test that sets one passes it as an argument, and the review judges it."
 
 [[not-applicable]]
-id = "T2b"
+id = "boundary-from-production-constant"
 reason = "Static constants are referenced like any other member, so a reference cannot be told from a local value, and the review judges it."
 
 [[not-applicable]]
-id = "T3c"
-reason = "A test that only prints has no assertion, which T3 covers in a review."
+id = "logs-instead-of-failing"
+reason = "A test that only prints has no assertion, which `always-passing-test` covers in a review."
 
 [[not-applicable]]
-id = "T11"
+id = "ignored-check-status"
 reason = "Swift has no command lists whose status the runner ignores."
 
 [[not-applicable]]
-id = "I1c"
+id = "compares-error-by-text"
 reason = "Errors are compared by their type or case, which the review judges."
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "XCTest has no doubles."
 
 [[not-applicable]]
-id = "I3"
+id = "reaches-into-internals"
 reason = "@testable import widens the access of a module by design, so the review judges what a test reads."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "A test that reads the console output is rare, and the review judges it."
 
 [[not-applicable]]
-id = "I6"
+id = "searches-source-text"
 reason = "Reading the source text in a test is rare, and the review judges it."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "XCTest runs every method whose name starts with test, whatever it returns."
 
 [[not-applicable]]
-id = "N2"
+id = "undiscovered-test"
 reason = "A method whose name does not start with test can be a helper, so only the review can identify a forgotten test."
 
 [[not-applicable]]
-id = "N3"
+id = "assertion-not-awaited"
 reason = "The assertions of XCTest are synchronous, and an expectation fails when nobody waits for it."
 
 [[not-applicable]]
-id = "N4"
+id = "assertion-without-check"
 reason = "XCTest has no assertion builders."
 
 [[not-applicable]]
-id = "N6"
+id = "focused-test"
 reason = "XCTest has no mark that runs one test alone in the source."
 
 [[not-applicable]]
-id = "N8"
+id = "swallowed-failure"
 reason = "A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow it."
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing one."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "Retries are a setting of the test plan, which the scanner does not read."
 
 [diff]

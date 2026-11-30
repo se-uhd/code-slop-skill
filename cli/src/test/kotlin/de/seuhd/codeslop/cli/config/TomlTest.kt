@@ -19,7 +19,7 @@ class TomlTest {
                     title = "x" # a trailing comment
                     [tests]
                     exclude = ["a/**", 'b/*.kt',]
-                    rules.T2b.prefixes = ["MAX_"]
+                    rules.boundary-from-production-constant.prefixes = ["MAX_"]
                     [[tests.extra]]
                     name = "one"
                     [[tests.extra]]
@@ -30,7 +30,7 @@ class TomlTest {
 
         assertThat(config.string("title")).isEqualTo("x")
         assertThat(config.strings("tests.exclude")).containsExactly("a/**", "b/*.kt")
-        assertThat(config.strings("tests.rules.T2b.prefixes")).containsExactly("MAX_")
+        assertThat(config.strings("tests.rules.boundary-from-production-constant.prefixes")).containsExactly("MAX_")
         assertThat(config.tables("tests.extra").map { it.string("name") }).containsExactly("one", "two")
     }
 

@@ -8,7 +8,10 @@ import de.seuhd.codeslop.cli.tests.Scanner
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** One example of a profile entry for one detector, such as the bad example of N4 in `kotlin/assertj`. */
+/**
+ * One example of a profile entry for one detector, such as the bad example of `assertion-without-check` in
+ * `kotlin/assertj`.
+ */
 data class Example(
     val detector: Detector,
     val profile: Profile,

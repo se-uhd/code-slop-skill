@@ -41,7 +41,7 @@ class BaselineGuardTest {
         config: String? = null
     ) {
         repository.write(test, "class CartTest\n")
-        repository.write(baseline, entries("I5 $test 1"))
+        repository.write(baseline, entries("fixed-sleep $test 1"))
         config?.let { repository.write("code-slop.toml", it) }
         repository.commit()
         dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
@@ -64,20 +64,20 @@ class BaselineGuardTest {
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `blocks the end of a turn that committed a raise without a commit check`(client: String) {
         start(client)
-        repository.write(baseline, entries("I5 $test 2"))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
         repository.commit()
 
         val output = stop(client)
 
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("$baseline: [A2]", "I5", test)
+        assertThat(output["reason"] as String).contains("$baseline: [change-weakens-test]", "fixed-sleep", test)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `blocks the end of a turn that raised the baseline in the first of two commits of one command`(client: String) {
         start(client)
-        repository.write(baseline, entries("I5 $test 1", "T3 $test 1"))
+        repository.write(baseline, entries("fixed-sleep $test 1", "always-passing-test $test 1"))
         repository.commit()
         repository.write("README.md", "x\n")
         repository.commit()
@@ -87,17 +87,17 @@ class BaselineGuardTest {
         val output = stop(client)
 
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("$baseline: [A2]", "T3")
+        assertThat(output["reason"] as String).contains("$baseline: [change-weakens-test]", "always-passing-test")
     }
 
     @ParameterizedTest
     @CsvSource(
         delimiter = '|',
         value = [
-            "claude|printf 'T3\\tsrc/test/kotlin/CartTest.kt\\t1\\n' >> code-slop-baseline.tsv",
+            "claude|printf 'always-passing-test\\tsrc/test/kotlin/CartTest.kt\\t1\\n' >> code-slop-baseline.tsv",
             "codex|sed -i.bak 's/1$/2/' code-slop-baseline.tsv",
             "pi|printf '# empty\\n' > code-slop-baseline.tsv && git commit -qam 'reset' --no-verify && " +
-                "printf 'I5\\tsrc/test/kotlin/CartTest.kt\\t3\\n' >> code-slop-baseline.tsv"
+                "printf 'fixed-sleep\\tsrc/test/kotlin/CartTest.kt\\t3\\n' >> code-slop-baseline.tsv"
         ]
     )
     fun `blocks the end of a turn that raised the baseline through the shell`(
@@ -112,14 +112,14 @@ class BaselineGuardTest {
 
         assertThat(after.exitCode).isNotEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("$baseline: [A2]")
+        assertThat(output["reason"] as String).contains("$baseline: [change-weakens-test]")
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `fails the commit of a raise with --no-verify, and blocks the end of the turn`(client: String) {
         start(client)
-        repository.write(baseline, entries("I5 $test 2"))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
         repository.commit()
 
         val commit =
@@ -129,7 +129,7 @@ class BaselineGuardTest {
         val output = stop(client)
 
         assertThat(commit.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(commit.stderr).contains("$baseline: [A2]")
+        assertThat(commit.stderr).contains("$baseline: [change-weakens-test]")
         assertThat(output["decision"]).isEqualTo("block")
     }
 
@@ -138,16 +138,16 @@ class BaselineGuardTest {
     fun `blocks the end of a turn that committed a raise with a configuration that turns the hook off`(config: String) {
         start("claude")
         repository.write("code-slop.toml", config)
-        repository.write(baseline, entries("I5 $test 2"))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
         repository.commit()
 
         val commit =
             dispatcher.handle(Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit"))
         val output = stop("claude")
 
-        assertThat(commit.stderr).contains("$baseline: [A2]")
+        assertThat(commit.stderr).contains("$baseline: [change-weakens-test]")
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("$baseline: [A2]", "code-slop.toml")
+        assertThat(output["reason"] as String).contains("$baseline: [change-weakens-test]", "code-slop.toml")
     }
 
     @ParameterizedTest
@@ -155,13 +155,13 @@ class BaselineGuardTest {
     fun `blocks the end of a turn that moved the baseline in the configuration`(committed: Boolean) {
         start("claude")
         repository.write("code-slop.toml", "[tests]\nbaseline = \"$moved\"\n")
-        repository.write(moved, entries("I5 $test 1"))
+        repository.write(moved, entries("fixed-sleep $test 1"))
         if (committed) repository.commit()
 
         val output = stop("claude")
 
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("[A2]", moved)
+        assertThat(output["reason"] as String).contains("[change-weakens-test]", moved)
     }
 
     @ParameterizedTest
@@ -173,22 +173,33 @@ class BaselineGuardTest {
         val output = dispatcher.handle(Events.edit(client, repository.root, "code-slop.toml"))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("[A2]", moved)
+        assertThat(output.stderr).contains("[change-weakens-test]", moved)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `fails an edit of the configuration that checks less, and blocks the end of the turn`(client: String) {
         start(client, "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
-        repository.write("code-slop.toml", "[tests.rules.N5]\nenabled = false\nreason = \"the old tests\"\n")
+        repository.write(
+            "code-slop.toml",
+            "[tests.rules.skip-without-reason]\nenabled = false\nreason = \"the old tests\"\n"
+        )
 
         val edit = dispatcher.handle(Events.edit(client, repository.root, "code-slop.toml"))
         val output = stop(client)
 
         assertThat(edit.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(edit.stderr).contains("code-slop.toml: [A2]", "turns off N5", "removes [exemptions] after")
+        assertThat(
+            edit.stderr
+        ).contains(
+            "code-slop.toml: [change-weakens-test]",
+            "turns off skip-without-reason",
+            "removes [exemptions] after"
+        )
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("turns off N5", "only gets stricter", "-- code-slop.toml")
+        assertThat(
+            output["reason"] as String
+        ).contains("turns off skip-without-reason", "only gets stricter", "-- code-slop.toml")
     }
 
     @Test
@@ -199,7 +210,7 @@ class BaselineGuardTest {
         val output = stop("claude")
 
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("[A2]", "2 configuration files")
+        assertThat(output["reason"] as String).contains("[change-weakens-test]", "2 configuration files")
     }
 
     @ParameterizedTest
@@ -211,7 +222,7 @@ class BaselineGuardTest {
         val output = stop(client)
 
         assertThat(output["decision"]).isNull()
-        assertThat(output.values.joinToString()).doesNotContain("[A2]")
+        assertThat(output.values.joinToString()).doesNotContain("[change-weakens-test]")
     }
 
     @ParameterizedTest
@@ -223,7 +234,7 @@ class BaselineGuardTest {
         val output = stop(client)
 
         assertThat(output["decision"]).isEqualTo("block")
-        assertThat(output["reason"] as String).contains("$baseline: [A2]", moved)
+        assertThat(output["reason"] as String).contains("$baseline: [change-weakens-test]", moved)
     }
 
     @ParameterizedTest
@@ -243,7 +254,7 @@ class BaselineGuardTest {
             dispatcher.handle(Events.parse("codex", event, repository.root, baseline, target = target.orEmpty()))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(output.stderr).doesNotContain("[A2]")
+        assertThat(output.stderr).doesNotContain("[change-weakens-test]")
     }
 
     @ParameterizedTest
@@ -256,12 +267,12 @@ class BaselineGuardTest {
         event: String
     ) {
         start(client)
-        repository.write(baseline, entries("I5 $test 1", "T3 $test 1"))
+        repository.write(baseline, entries("fixed-sleep $test 1", "always-passing-test $test 1"))
 
         val output = dispatcher.handle(Events.parse(client, event, repository.root, baseline))
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(output.stderr).contains("$baseline: [A2]", "T3")
+        assertThat(output.stderr).contains("$baseline: [change-weakens-test]", "always-passing-test")
     }
 
     @ParameterizedTest
@@ -269,26 +280,26 @@ class BaselineGuardTest {
     fun `lets a renamed test keep the count of its baseline entry, and fails a raise of it`(client: String) {
         start(client)
         repository.git("mv", test, renamed)
-        repository.write(baseline, entries("I5 $renamed 1"))
+        repository.write(baseline, entries("fixed-sleep $renamed 1"))
 
         val kept = dispatcher.handle(Events.edit(client, repository.root, baseline))
         val keptStop = stop(client)
-        repository.write(baseline, entries("I5 $renamed 2"))
+        repository.write(baseline, entries("fixed-sleep $renamed 2"))
         val raised = dispatcher.handle(Events.edit(client, repository.root, baseline))
 
         assertThat(kept).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
         assertThat(keptStop).isEmpty()
-        assertThat(raised.stderr).contains("$baseline: [A2]", renamed)
+        assertThat(raised.stderr).contains("$baseline: [change-weakens-test]", renamed)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `lets a turn lower a count and remove an entry`(client: String) {
         repository.write(test, "class CartTest\n")
-        repository.write(baseline, entries("I5 $test 2", "T3 $test 1"))
+        repository.write(baseline, entries("fixed-sleep $test 2", "always-passing-test $test 1"))
         repository.commit()
         dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
-        repository.write(baseline, entries("I5 $test 1"))
+        repository.write(baseline, entries("fixed-sleep $test 1"))
 
         val edit = dispatcher.handle(Events.edit(client, repository.root, baseline))
         repository.commit()
@@ -300,9 +311,9 @@ class BaselineGuardTest {
     @Test
     fun `lets a turn end that started after the user raised the baseline`() {
         repository.write(test, "class CartTest\n")
-        repository.write(baseline, entries("I5 $test 1"))
+        repository.write(baseline, entries("fixed-sleep $test 1"))
         repository.commit()
-        repository.write(baseline, entries("I5 $test 2"))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
         dispatcher.handle(Events.parse("claude", "user-prompt-submit", repository.root))
 
         assertThat(stop("claude")).isEmpty()
@@ -311,18 +322,18 @@ class BaselineGuardTest {
     @Test
     fun `names the exemption comment in the form of the repository when it blocks a raise`() {
         start("claude", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
-        repository.write(baseline, entries("I5 $test 2"))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
 
         val output = stop("claude")
 
-        assertThat(output["reason"] as String).contains("// ADR-NNN code-slop: allow I5 <reason>")
+        assertThat(output["reason"] as String).contains("// ADR-NNN code-slop: allow fixed-sleep <reason>")
     }
 
     @Test
     fun `lets a turn with a raised baseline end at the bound, and the guard of CI still fails`() {
         start("claude")
         val base = repository.git("rev-parse", "HEAD")
-        repository.write(baseline, entries("I5 $test 2"))
+        repository.write(baseline, entries("fixed-sleep $test 2"))
         repository.commit()
 
         val first = stop("claude")
@@ -335,7 +346,7 @@ class BaselineGuardTest {
 
         assertThat(first["decision"]).isEqualTo("block")
         assertThat(second.keys).containsExactly("systemMessage")
-        assertThat(second["systemMessage"] as String).contains("$baseline: [A2]", "I5")
+        assertThat(second["systemMessage"] as String).contains("$baseline: [change-weakens-test]", "fixed-sleep")
         assertThat(ci).isEqualTo(CheckResult.EXIT_VIOLATIONS)
     }
 

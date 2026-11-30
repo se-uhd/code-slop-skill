@@ -45,7 +45,7 @@ class ScannerTest {
 
     @Test
     fun `reports an error with its rule and line`() {
-        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n").lines()).containsExactly("I5" to 2)
+        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n").lines()).containsExactly("fixed-sleep" to 2)
     }
 
     @Test
@@ -56,8 +56,8 @@ class ScannerTest {
     @Test
     fun `accepts an exemption comment with a reason on the line or above it`() {
         val text =
-            "fun a() {\n    Thread.sleep(1) // code-slop: allow I5 the clock of the fake has no hook\n" +
-                "    // code-slop: allow I5 the fake server answers late on purpose\n    Thread.sleep(2)\n}\n"
+            "fun a() {\n    Thread.sleep(1) // code-slop: allow fixed-sleep the clock of the fake has no hook\n" +
+                "    // code-slop: allow fixed-sleep the fake server answers late on purpose\n    Thread.sleep(2)\n}\n"
 
         assertThat(scan(text).errors).isEmpty()
     }
@@ -65,39 +65,55 @@ class ScannerTest {
     @Test
     fun `covers the block that follows an exemption comment`() {
         val text =
-            "// code-slop: allow I5 waits for the timer of the library\n@Suppress(\"x\")\nfun a() {\n" +
+            "// code-slop: allow fixed-sleep waits for the timer of the library\n@Suppress(\"x\")\nfun a() {\n" +
                 "    Thread.sleep(1)\n    Thread.sleep(2)\n}\nfun b() {\n    Thread.sleep(3)\n}\n"
 
-        assertThat(scan(text).lines()).containsExactly("I5" to 8)
+        assertThat(scan(text).lines()).containsExactly("fixed-sleep" to 8)
     }
 
     @Test
     fun `refuses an exemption comment without a reason or with an unknown rule`() {
         val text =
-            "fun a() {\n    Thread.sleep(1) // code-slop: allow I5\n    // code-slop: allow X99 some reason here\n}\n"
+            "fun a() {\n    Thread.sleep(1) // code-slop: allow fixed-sleep\n" +
+                "    // code-slop: allow X99 some reason here\n}\n"
 
-        assertThat(scan(text).lines()).containsExactly(Scanner.ALLOW to 2, "I5" to 2, Scanner.ALLOW to 3)
+        assertThat(scan(text).lines()).containsExactly(
+            Scanner.EXEMPTION_COMMENT to 2,
+            "fixed-sleep" to 2,
+            Scanner.EXEMPTION_COMMENT to 3
+        )
     }
 
     @Test
     fun `parses the exemption comment as the comment check does, after the prefix that the repository sets`() {
         val text =
-            "fun a() {\n    Thread.sleep(1) // ADR-024 code-slop: allow I5 the fake clock has no hook\n" +
-                "    Thread.sleep(2) // code-slop: allow I5 the fake clock has no hook\n" +
-                "    Thread.sleep(3) // Waits. code-slop: allow I5 the fake clock has no hook\n}\n"
+            "fun a() {\n    Thread.sleep(1) // ADR-024 code-slop: allow fixed-sleep the fake clock has no hook\n" +
+                "    Thread.sleep(2) // code-slop: allow fixed-sleep the fake clock has no hook\n" +
+                "    Thread.sleep(3) // Waits. code-slop: allow fixed-sleep the fake clock has no hook\n}\n"
         val after = Config(mapOf("exemptions" to mapOf("after" to listOf("ADR-\\d{3} "))))
 
         val prefixed = scan(text, after).lines()
         val plain = scan(text).lines()
 
-        assertThat(prefixed).containsExactly(Scanner.ALLOW to 3, "I5" to 3, Scanner.ALLOW to 4, "I5" to 4)
-        assertThat(plain).containsExactly(Scanner.ALLOW to 2, "I5" to 2, Scanner.ALLOW to 4, "I5" to 4)
+        assertThat(prefixed).containsExactly(
+            Scanner.EXEMPTION_COMMENT to 3,
+            "fixed-sleep" to 3,
+            Scanner.EXEMPTION_COMMENT to 4,
+            "fixed-sleep" to 4
+        )
+        assertThat(plain).containsExactly(
+            Scanner.EXEMPTION_COMMENT to 2,
+            "fixed-sleep" to 2,
+            Scanner.EXEMPTION_COMMENT to 4,
+            "fixed-sleep" to 4
+        )
     }
 
     @Test
     fun `covers the whole file with allow-file`() {
         val text =
-            "// code-slop: allow-file I5 the file tests timeouts of a real server\nfun a() {\n    Thread.sleep(1)\n}\n"
+            "// code-slop: allow-file fixed-sleep the file tests timeouts of a real server\nfun a() {\n" +
+                "    Thread.sleep(1)\n}\n"
 
         assertThat(scan(text).errors).isEmpty()
     }
@@ -108,19 +124,25 @@ class ScannerTest {
         repository.write(path, text)
         val scanner = Scanner(repository.root, Config.EMPTY)
 
-        val within = scanner.scan(listOf(path), Baseline(mapOf(Baseline.Key("I5", path) to 2)))
-        val over = scanner.scan(listOf(path), Baseline(mapOf(Baseline.Key("I5", path) to 1)))
+        val within = scanner.scan(listOf(path), Baseline(mapOf(Baseline.Key("fixed-sleep", path) to 2)))
+        val over = scanner.scan(listOf(path), Baseline(mapOf(Baseline.Key("fixed-sleep", path) to 1)))
 
         assertThat(within.errors).isEmpty()
         assertThat(within.tolerated).hasSize(2)
-        assertThat(over.lines()).containsExactly("I5" to 2, "I5" to 3)
+        assertThat(over.lines()).containsExactly("fixed-sleep" to 2, "fixed-sleep" to 3)
     }
 
     @Test
     fun `reports a baseline entry above the current count in a full scan`() {
         repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
 
-        val result = Scanner(repository.root, Config.EMPTY).scan(null, Baseline(mapOf(Baseline.Key("I5", path) to 2)))
+        val result =
+            Scanner(repository.root, Config.EMPTY).scan(
+                null,
+                Baseline(
+                    mapOf(Baseline.Key("fixed-sleep", path) to 2)
+                )
+            )
 
         assertThat(result.errors).isEmpty()
         assertThat(result.baselineViolations).hasSize(1)
@@ -130,18 +152,18 @@ class ScannerTest {
     fun `needs a reason to turn a rule off or to exclude files from it, and names the reason`() {
         val rules =
             mapOf(
-                "I5" to mapOf("enabled" to false),
-                "N5" to mapOf("exclude" to listOf("legacy/**")),
-                "T3" to mapOf("enabled" to false, "reason" to "ADR-012 the models check nothing"),
-                "N1" to mapOf("min-words" to 2L)
+                "fixed-sleep" to mapOf("enabled" to false),
+                "skip-without-reason" to mapOf("exclude" to listOf("legacy/**")),
+                "always-passing-test" to mapOf("enabled" to false, "reason" to "ADR-012 the models check nothing"),
+                "runner-skips-test-form" to mapOf("min-words" to 2L)
             )
         repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
 
         val result = Scanner(repository.root, Config(mapOf("tests" to mapOf("rules" to rules)))).scan(null)
 
         assertThat(result.errors).isEmpty()
-        assertThat(result.configViolations).hasSize(2).allMatch { "I5" in it || "N5" in it }
-        assertThat(result.notes).anyMatch { "T3" in it && "ADR-012 the models check nothing" in it }
+        assertThat(result.configViolations).hasSize(2).allMatch { "fixed-sleep" in it || "skip-without-reason" in it }
+        assertThat(result.notes).anyMatch { "always-passing-test" in it && "ADR-012 the models check nothing" in it }
     }
 
     @Test
@@ -152,7 +174,10 @@ class ScannerTest {
                     "tests" to
                         mapOf(
                             "rules" to
-                                mapOf("I5" to mapOf("exclude" to listOf("src/test/**"), "reason" to "real timers"))
+                                mapOf(
+                                    "fixed-sleep" to
+                                        mapOf("exclude" to listOf("src/test/**"), "reason" to "real timers")
+                                )
                         )
                 )
             )
@@ -196,7 +221,7 @@ class ScannerTest {
             "fun a() {\n    repeat(3) {\n        Thread.sleep(1000)\n    }\n" +
                 "    while (!ready()) {\n        Thread.sleep(10)\n    }\n}\n"
 
-        assertThat(scanFile(path, text)).containsExactly("I5" to 3)
+        assertThat(scanFile(path, text)).containsExactly("fixed-sleep" to 3)
     }
 
     @Test
@@ -205,7 +230,7 @@ class ScannerTest {
             "import org.junit.jupiter.api.Disabled\n\n@Disabled(\"x\")\nfun a() {\n}\n\n" +
                 "@Disabled(\"waits for issue 42\")\nfun b() {\n}\n"
 
-        assertThat(scanFile(path, text)).containsExactly("N5" to 3)
+        assertThat(scanFile(path, text)).containsExactly("skip-without-reason" to 3)
     }
 
     @Test
@@ -214,7 +239,7 @@ class ScannerTest {
             "BATS_TEST_RETRIES=2\n\n# bats test_tags=bats:focus\n@test \"works\" {\n    run deploy\n" +
                 "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    [ \"\$status\" -eq 0 ]\n}\n"
 
-        assertThat(scanFile("tests/a.bats", text)).containsExactly("F6" to 1, "N6" to 3)
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("retry-hides-flaky-test" to 1, "focused-test" to 3)
     }
 
     @Test
@@ -249,7 +274,7 @@ class ScannerTest {
         repository.write(path, "fun a() {\n    Thread.sleep(1)\n}\n")
         val tracked = Scanner(repository.root, Config.EMPTY).scan(null)
 
-        assertThat(onDisk.lines()).containsExactly("I5" to 2)
+        assertThat(onDisk.lines()).containsExactly("fixed-sleep" to 2)
         assertThat(onDisk.notes).anyMatch { "Git" in it }
         assertThat(given.notes + tracked.notes).hasSize(2).noneMatch { "Git" in it }
         assertThat(missing.failures).hasSize(1)
@@ -264,9 +289,9 @@ class ScannerTest {
         val mail = "fun a() {\n    send(\"me@generated.example\")\n    Thread.sleep(1)\n}\n"
 
         assertThat(scanFile("internal/app/a_test.go", go)).isEmpty()
-        assertThat(scanFile("internal/app/b_test.go", late)).containsExactly("I5" to 5)
+        assertThat(scanFile("internal/app/b_test.go", late)).containsExactly("fixed-sleep" to 5)
         assertThat(scanFile(path, tagged)).isEmpty()
-        assertThat(scanFile(path, mail)).containsExactly("I5" to 3)
+        assertThat(scanFile(path, mail)).containsExactly("fixed-sleep" to 3)
         assertThat(listOf("x", "// @generated", "# Code generated by x. DO NOT EDIT.").map(Scanner::generated))
             .containsExactly(false, true, true)
     }
@@ -276,7 +301,7 @@ class ScannerTest {
         val text = "import { test } from \"node:test\"; test.only(\"first\", () => {});\n"
         repository.write("package.json", "{ \"devDependencies\": { \"vitest\": \"3.2.4\" } }\n")
 
-        assertThat(scanFile("a.test.ts", text)).containsExactly("N6" to 1)
+        assertThat(scanFile("a.test.ts", text)).containsExactly("focused-test" to 1)
     }
 
     @Test
@@ -291,7 +316,10 @@ class ScannerTest {
                 "test(\"a\", () => { expect(a).toBe(\"The amount must not be negative\"); " +
                 "expect(b).toBe(\"The cart holds too many items\"); });\n"
 
-        assertThat(scanFile("b.test.ts", text)).containsExactly("I1" to 2, "I1" to 2)
+        assertThat(scanFile("b.test.ts", text)).containsExactly(
+            "repeats-production-text" to 2,
+            "repeats-production-text" to 2
+        )
     }
 
     @Test
@@ -300,7 +328,7 @@ class ScannerTest {
             "import org.junit.jupiter.api.Test\n\nclass ATest {\n    @Test\n    fun a(): Unit = check(1 < 2)\n\n" +
                 "    @Test\n    fun b(): Int = 1\n}\n"
 
-        assertThat(scanFile(path, text)).containsExactly("N1" to 8)
+        assertThat(scanFile(path, text)).containsExactly("runner-skips-test-form" to 8)
     }
 
     @Test
@@ -309,7 +337,7 @@ class ScannerTest {
             "@test \"a\" {\n    helper()\n    {\n        echo x\n    }\n    run deploy\n" +
                 "    [ \"\$status\" -eq 0 ] && [ \"\$output\" = x ]\n    true\n}\n"
 
-        assertThat(scanFile("tests/a.bats", text)).containsExactly("T11" to 7)
+        assertThat(scanFile("tests/a.bats", text)).containsExactly("ignored-check-status" to 7)
     }
 
     @Test
@@ -342,7 +370,11 @@ class ScannerTest {
         val result = scan("fun a() {\n    runCatching { golden.writeText(render()) }\n    val now = Instant.now()\n}\n")
 
         assertThat(result.errors).isEmpty()
-        assertThat(result.candidates.map { it.rule to it.line }).containsExactly("N8" to 2, "T7" to 2, "F2" to 3)
+        assertThat(result.candidates.map { it.rule to it.line }).containsExactly(
+            "rewrites-own-expected-output" to 2,
+            "swallowed-failure" to 2,
+            "uncontrolled-clock-or-locale" to 3
+        )
     }
 
     @Test
@@ -350,16 +382,18 @@ class ScannerTest {
         val disabled = "@Disabled\n@Test\nfun a() {\n}\n"
 
         assertThat(scan(disabled).errors).isEmpty()
-        assertThat(scan("import org.junit.jupiter.api.Disabled\n$disabled").lines()).containsExactly("N5" to 2)
+        assertThat(
+            scan("import org.junit.jupiter.api.Disabled\n$disabled").lines()
+        ).containsExactly("skip-without-reason" to 2)
     }
 
     @Test
     fun `turns a rule off`() {
-        val config = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to false)))))
-        val enabled = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to true)))))
+        val config = Config(mapOf("tests" to mapOf("rules" to mapOf("fixed-sleep" to mapOf("enabled" to false)))))
+        val enabled = Config(mapOf("tests" to mapOf("rules" to mapOf("fixed-sleep" to mapOf("enabled" to true)))))
 
         assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", config).errors).isEmpty()
-        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", enabled).lines()).containsExactly("I5" to 2)
+        assertThat(scan("fun a() {\n    Thread.sleep(1)\n}\n", enabled).lines()).containsExactly("fixed-sleep" to 2)
     }
 
     @Test
@@ -371,17 +405,23 @@ class ScannerTest {
             Scanner(repository.root, Config.EMPTY).scan(listOf("src/test/kotlin/BTest.kt", path), Baseline(emptyMap()))
 
         assertThat(result.errors.map { Triple(it.path, it.line, it.rule) }).containsExactly(
-            Triple(path, 2, "I5"),
-            Triple(path, 3, "I3"),
-            Triple(path, 3, "I5"),
-            Triple("src/test/kotlin/BTest.kt", 2, "I5")
+            Triple(path, 2, "fixed-sleep"),
+            Triple(path, 3, "fixed-sleep"),
+            Triple(path, 3, "reaches-into-internals"),
+            Triple("src/test/kotlin/BTest.kt", 2, "fixed-sleep")
         )
     }
 
     @Test
     fun `reports a stale baseline entry only in a full scan`() {
         repository.write(path, "fun a() {\n}\n")
-        val baseline = Baseline(mapOf(Baseline.Key("I5", path) to 1, Baseline.Key("T3", path) to 0))
+        val baseline =
+            Baseline(
+                mapOf(
+                    Baseline.Key("fixed-sleep", path) to 1,
+                    Baseline.Key("always-passing-test", path) to 0
+                )
+            )
         val scanner = Scanner(repository.root, Config.EMPTY)
 
         assertThat(scanner.scan(listOf(path), baseline).baselineViolations).isEmpty()
@@ -391,20 +431,22 @@ class ScannerTest {
     @Test
     fun `counts the errors per rule and file without the baseline`() {
         repository.write(path, "fun a() {\n    Thread.sleep(1)\n    Thread.sleep(2)\n}\n")
-        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t2\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$path\t2\n")
 
-        assertThat(Scanner(repository.root, Config.EMPTY).counts()).containsExactly(entry(Baseline.Key("I5", path), 2))
+        assertThat(
+            Scanner(repository.root, Config.EMPTY).counts()
+        ).containsExactly(entry(Baseline.Key("fixed-sleep", path), 2))
     }
 
     @Test
     fun `reads the baseline from the configured path`() {
         val config = Config(mapOf("tests" to mapOf("baseline" to ".claude/code-slop/baseline.tsv")))
-        repository.write(".claude/code-slop/baseline.tsv", "I5\t$path\t1\n")
+        repository.write(".claude/code-slop/baseline.tsv", "fixed-sleep\t$path\t1\n")
 
         val result = scan("fun a() {\n    Thread.sleep(1)\n}\n", config)
 
         assertThat(result.errors).isEmpty()
-        assertThat(result.tolerated.map { it.rule to it.line }).containsExactly("I5" to 2)
+        assertThat(result.tolerated.map { it.rule to it.line }).containsExactly("fixed-sleep" to 2)
     }
 
     @Test
@@ -442,7 +484,7 @@ class ScannerTest {
         val result = scan("fun a() {\n    assertThat(text()).isEqualTo(\"$prose\")\n}\n")
 
         assertThat(result.errors).isEmpty()
-        assertThat(result.candidates.map { it.rule to it.line }).containsExactly("I1b" to 2)
+        assertThat(result.candidates.map { it.rule to it.line }).containsExactly("compares-incidental-prose" to 2)
     }
 
     @Test
@@ -451,7 +493,7 @@ class ScannerTest {
         val seen = mutableListOf<ScanContext>()
         val recorder =
             object : Detector {
-                override val rule = "I5"
+                override val rule = "fixed-sleep"
                 override val profile = Detector.ANY
 
                 override fun detect(
@@ -466,7 +508,9 @@ class ScannerTest {
 
         val result = Scanner(repository.root, config, detectors = listOf(recorder)).scan(listOf("checks/Rules.kt"))
 
-        assertThat(result.errors.map { Triple(it.rule, it.line, it.message) }).containsExactly(Triple("I5", 1, "seen"))
+        assertThat(
+            result.errors.map { Triple(it.rule, it.line, it.message) }
+        ).containsExactly(Triple("fixed-sleep", 1, "seen"))
         assertThat(seen.single().root).isEqualTo(repository.root)
         assertThat(seen.single().config).isSameAs(config)
         assertThat(seen.single().testFiles.isTest("checks/Rules.kt")).isTrue()

@@ -13,11 +13,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A2 in diff mode: what a change since [base] weakens in [paths], relative to [root]. A test file with fewer assertions
- * or more skips and a build file with a lower threshold each give a violation. The syntax of the assertions, the skips,
- * and the build files is that of the `[diff]` tables of the [profiles] that apply. A threshold is a number whose path
- * of keys holds threshold, minimum, or coverage, or matches `thresholds` of a profile. [BaselineGuard] checks the
- * baseline.
+ * `change-weakens-test` in diff mode: what a change since [base] weakens in [paths], relative to [root]. A test file
+ * with fewer assertions or more skips and a build file with a lower threshold each give a violation. The syntax of the
+ * assertions, the skips, and the build files is that of the `[diff]` tables of the [profiles] that apply. A threshold
+ * is a number whose path of keys holds threshold, minimum, or coverage, or matches `thresholds` of a profile.
+ * [BaselineGuard] checks the baseline.
  */
 class Weakening(
     private val root: Path,
@@ -107,7 +107,7 @@ class Weakening(
             ?.let { String(Files.readAllBytes(it), Charsets.UTF_8) }
 
     companion object {
-        const val RULE = "A2"
+        const val RULE = "change-weakens-test"
         private val THRESHOLD = Regex("(?i)threshold|minimum|coverage")
     }
 }

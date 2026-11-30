@@ -6,13 +6,13 @@ one command line runs the checks of commit messages, Markdown files, and comment
 
 ## Contents
 
-- The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as T3 "The test cannot fail", and
-  profiles that show each rule in a framework with a bad and a good example.
+- The test catalog: general rules in `plugins/code-slop/rules/tests.toml`, such as `always-passing-test` "The test
+  cannot fail", and profiles that show each rule in a framework with a bad and a good example.
   [docs/catalog/tests.md](docs/catalog/tests.md) lists the rules.
 - `code-slop-cli`, a self-contained jar that needs only a JDK of Java 17 or later:
   - `scan-tests` checks test files in Kotlin, Go, TypeScript and JavaScript, Swift, and Bats against the catalog, and
-    those of Python and of other shell tests against the rules of every language, I1, I1b, and T6c
-    ([docs/design.md](docs/design.md#test-scanner));
+    those of Python and of other shell tests against the rules of every language, `repeats-production-text`,
+    `compares-incidental-prose`, and `tests-copied-production-function` ([docs/design.md](docs/design.md#test-scanner));
   - `hook` gives the findings back to an agent after each edit and blocks the end of a turn while the tests that the
     agent edited have findings, at most three times after a prompt. A repository can switch on the checks of the texts
     that an agent posts, hands to a subagent, or replies ([docs/consumers.md](docs/consumers.md));
@@ -81,14 +81,14 @@ describes.
 [tests]
 exclude = [{ path = "generated/**", reason = "the build writes these tests" }]
 
-[tests.rules.T2b]
+[tests.rules.boundary-from-production-constant]
 exclude = ["models/**"]
 reason = "the models read the constants by design"
 ```
 
 The scanner reads every test file that Git lists, also a vendored copy of a package of another project, such as in
 `_vendor/`, so an entry of `[tests] exclude` leaves such a folder out with its reason. A justified case takes a comment
-`code-slop: allow <ID> <reason>`, and `scan-tests --create-baseline` records the existing errors once, so that only new
+`code-slop: allow <key> <reason>`, and `scan-tests --create-baseline` records the existing errors once, so that only new
 ones fail. [docs/measurements.md](docs/measurements.md) shows the findings in five repositories.
 
 The hooks and `check-commit` check the format of a commit message only in a repository that chooses one with a table
@@ -123,9 +123,10 @@ kinds = ["comment", "commit", "doc", "message", "instruction"]
 ```
 
 Then the checks of these kinds fail on the deterministic writing rules, as [docs/checks.md](docs/checks.md) describes.
-[docs/catalog/writing.md](docs/catalog/writing.md) lists the rules. The comment rules CM1 to CM3 are a separate
-convention: Every comment outside a doc comment points to a decision record, a document, or an external constraint.
-Only `[comments] languages` turns them on, so `kinds = ["comment"]` alone applies only the writing rules to comments.
+[docs/catalog/writing.md](docs/catalog/writing.md) lists the rules. The comment rules `comment-is-a-pointer`,
+`short-pointer`, and `short-doc-comment` are a separate convention: Every comment outside a doc comment points to a
+decision record, a document, or an external constraint. Only `[comments] languages` turns them on, so
+`kinds = ["comment"]` alone applies only the writing rules to comments.
 
 ## Connect a JVM application to its models
 

@@ -34,7 +34,7 @@ class TextHooksTest {
                     if (needle in line) Violation(text.label, index + 1, "uses \"$needle\" ($rule)") else null
                 }
             }
-            TextFindings(find(DASH, "W1"), find("gate", "W22"))
+            TextFindings(find(DASH, "no-typographic-characters"), find("gate", "no-figurative-jargon"))
         }
 
     private fun dispatcher(session: Boolean = false) = Dispatcher(repository.root, texts = rules, session = session)
@@ -85,7 +85,7 @@ class TextHooksTest {
         assertThat(decision(hook)).isEqualTo("deny")
         assertThat(
             reason
-        ).contains("gh pr create --body:1: uses \"$DASH\" (W1)", "<!--")
+        ).contains("gh pr create --body:1: uses \"$DASH\" (no-typographic-characters)", "<!--")
     }
 
     @ParameterizedTest
@@ -107,7 +107,7 @@ class TextHooksTest {
         val again = dispatcher().handle(post("codex", "A $DASH B", id = "call-2"))
 
         assertThat(decision(again)).isNull()
-        assertThat(context(again)).contains("(W1)")
+        assertThat(context(again)).contains("(no-typographic-characters)")
     }
 
     @ParameterizedTest
@@ -123,7 +123,7 @@ class TextHooksTest {
 
         assertThat(decision(atLimit)).isEqualTo(if (client == "codex") null else "ask")
         assertThat(decision(noted)).isNull()
-        assertThat(context(noted)).contains("uses \"gate\" (W22)")
+        assertThat(context(noted)).contains("uses \"gate\" (no-figurative-jargon)")
         assertThat(decision(counted)).isEqualTo("deny")
     }
 
@@ -146,7 +146,7 @@ class TextHooksTest {
             }
 
         assertThat(hooks.map(::decision)).containsOnly("deny")
-        assertThat(hooks.map(::reason)).allMatch { it.contains("(W1)") }
+        assertThat(hooks.map(::reason)).allMatch { it.contains("(no-typographic-characters)") }
     }
 
     @ParameterizedTest
@@ -216,7 +216,7 @@ class TextHooksTest {
 
         assertThat(decision(first)).isEqualTo("deny")
         assertThat(decision(again)).isNull()
-        assertThat(context(again)).contains("(W1)")
+        assertThat(context(again)).contains("(no-typographic-characters)")
     }
 
     @ParameterizedTest
@@ -373,7 +373,7 @@ class TextHooksTest {
         val again = dispatcher(session = true).handle(report("b"))
 
         assertThat(decision(first)).isEqualTo("deny")
-        assertThat(context(again)).contains("(W1)")
+        assertThat(context(again)).contains("(no-typographic-characters)")
     }
 
     @Test
@@ -390,7 +390,7 @@ class TextHooksTest {
         val clean = stop("Done, all.", true)
 
         assertThat(output(first)["decision"]).isEqualTo("block")
-        assertThat(output(first)["reason"].toString()).contains("report:1: uses \"$DASH\" (W1)")
+        assertThat(output(first)["reason"].toString()).contains("report:1: uses \"$DASH\" (no-typographic-characters)")
         assertThat(output(same).keys).containsExactly("systemMessage")
         assertThat(clean).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
     }
@@ -408,14 +408,19 @@ class TextHooksTest {
 
         assertThat(output(first)["decision"]).isEqualTo("block")
         assertThat(output(limit).keys).containsExactly("systemMessage")
-        assertThat(output(limit)["systemMessage"].toString()).contains("(W1)")
+        assertThat(output(limit)["systemMessage"].toString()).contains("(no-typographic-characters)")
     }
 
     @Test
     fun `keeps no long quote of a reply and no decision past the next prompt in the session record`() {
         configure("[hook]\nposts = true\n[session]\nreplies = true\n")
-        val heading = Violation("reply", 1, "uses \"Why The Customer Record Of Jane Roe Fails\" (W10: a heading)")
-        val short = Violation("reply", 3, "uses \"Why It Fails Now\" (W10: a heading)")
+        val heading =
+            Violation(
+                "reply",
+                1,
+                "uses \"Why The Customer Record Of Jane Roe Fails\" (no-question-headings: a heading)"
+            )
+        val short = Violation("reply", 3, "uses \"Why It Fails Now\" (no-question-headings: a heading)")
         val replies = mapOf(SessionText.REPLY to listOf(heading, short))
         val quoting = TextRules { _, _, kind, _ -> TextFindings(notes = replies[kind].orEmpty()) }
         val session = Dispatcher(repository.root, texts = quoting, session = true)
@@ -430,7 +435,7 @@ class TextHooksTest {
 
         assertThat(stored.reply).hasSize(2).noneMatch { "Jane" in it }.anyMatch { "\"Why It Fails Now\"" in it }
         assertThat(stored.decisions).isNotEmpty()
-        assertThat(note).contains("(W10: a heading) on line 1").doesNotContain("Jane")
+        assertThat(note).contains("(no-question-headings: a heading) on line 1").doesNotContain("Jane")
         assertThat(record.read().decisions).isEmpty()
     }
 
@@ -470,7 +475,10 @@ class TextHooksTest {
         assertThat(context(prompt))
             .startsWith("code-slop:")
             .contains(" 3 ")
-            .contains("- uses \"gate\" (W22) on lines 1, 2", "- uses \"$DASH\" (W1) on line 1")
+            .contains(
+                "- uses \"gate\" (no-figurative-jargon) on lines 1, 2",
+                "- uses \"$DASH\" (no-typographic-characters) on line 1"
+            )
         assertThat(next).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
     }
 
@@ -554,7 +562,7 @@ class TextHooksTest {
         val hook = dispatcher(session = true).handle(brief)
 
         assertThat(decision(hook)).isNull()
-        assertThat(context(hook)).contains("(W1)")
+        assertThat(context(hook)).contains("(no-typographic-characters)")
     }
 
     private companion object {

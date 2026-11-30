@@ -5,7 +5,7 @@
 # the doc comments, the messages, and the native tools of the language.
 
 [[group]]
-id = "RC"
+id = "functional-correctness"
 title = "Functional correctness"
 evidence = """
 An input, a command, or a test in a scratch copy, and the output that the code gives. The finding also quotes the \
@@ -13,7 +13,7 @@ output that a requirement, a document, a decision record, or the contract of the
 """
 
 [[group]]
-id = "RS"
+id = "safety-and-security"
 title = "Safety and security"
 evidence = """
 A reproduction in a scratch copy that shows the effect with a harmless marker, such as a file that an injected \
@@ -22,7 +22,7 @@ system.\
 """
 
 [[group]]
-id = "RR"
+id = "robustness"
 title = "Robustness"
 evidence = """
 A reproduction in a scratch copy: the input, the failure, or the parallel run, and the crash, the hang, the wrong \
@@ -30,7 +30,7 @@ result, or the state that it leaves.\
 """
 
 [[group]]
-id = "RM"
+id = "maintainability-and-readability"
 title = "Maintainability and readability"
 evidence = """
 The exact lines and the concrete cost for a reader: the change that the lines make harder, the places that have to \
@@ -38,7 +38,7 @@ change together, or the wrong conclusion that a reader draws from them.\
 """
 
 [[group]]
-id = "RA"
+id = "architecture"
 title = "Architecture"
 evidence = """
 The lines of the dependency, the call, or the copy, and the rule of the design that they break or the change that \
@@ -46,7 +46,7 @@ they make harder.\
 """
 
 [[group]]
-id = "RD"
+id = "documentation"
 title = "Documentation"
 evidence = """
 The exact lines, and for missing text the question that a reader cannot answer and the place where the answer \
@@ -54,7 +54,7 @@ belongs. For wrong text, the case in which the text and the code differ.\
 """
 
 [[group]]
-id = "RF"
+id = "fixes-at-the-root-cause"
 title = "Fixes at the root cause"
 evidence = """
 The lines of the workaround, the weakened check, or the detour, and the place where the cause starts. For a cause \
@@ -63,7 +63,8 @@ weakened check, the commit that weakened it.\
 """
 
 [[rule]]
-id = "RC1"
+id = "follow-the-contract"
+group = "functional-correctness"
 title = "The code does what its contract states"
 detection = "judgment"
 principle = """
@@ -79,7 +80,8 @@ exemption = "A difference that the contract leaves open, such as the order of an
 references = []
 
 [[rule]]
-id = "RC2"
+id = "follow-contract-at-boundaries"
+group = "functional-correctness"
 title = "Each boundary gives the result that the contract states"
 detection = "judgment"
 principle = """
@@ -93,7 +95,8 @@ exemption = "A boundary that no input can reach, because a type or an earlier ch
 references = []
 
 [[rule]]
-id = "RC3"
+id = "check-every-call-result"
+group = "functional-correctness"
 title = "The code checks the result of every call that can fail"
 detection = "judgment"
 principle = """
@@ -110,7 +113,8 @@ no finding.\
 references = []
 
 [[rule]]
-id = "RC4"
+id = "no-order-or-state-dependence"
+group = "functional-correctness"
 title = "The result does not depend on the order of calls or on earlier state"
 detection = "judgment"
 principle = """
@@ -124,7 +128,8 @@ exemption = "A dependence that the contract states, such as an append to a log, 
 references = []
 
 [[rule]]
-id = "RS1"
+id = "outside-input-only-as-data"
+group = "safety-and-security"
 title = "Input from outside reaches a command, a query, a path, or a template only as data"
 detection = "judgment"
 principle = """
@@ -141,7 +146,8 @@ finding unless the design treats it as untrusted.\
 references = []
 
 [[rule]]
-id = "RS2"
+id = "contained-atomic-file-operations"
+group = "safety-and-security"
 title = "File operations stay inside their root and never leave a partial file"
 detection = "judgment"
 principle = """
@@ -155,7 +161,8 @@ exemption = "A path that the user passes on purpose, such as the output file of 
 references = []
 
 [[rule]]
-id = "RS3"
+id = "keep-secrets-out"
+group = "safety-and-security"
 title = "Secrets stay out of the code, the output, and the logs"
 detection = "judgment"
 principle = """
@@ -169,7 +176,8 @@ exemption = "A placeholder or a key of a test that no system accepts is no findi
 references = []
 
 [[rule]]
-id = "RS4"
+id = "check-permission-on-every-path"
+group = "safety-and-security"
 title = "Each protected action checks the permission on every path, and the default refuses"
 detection = "judgment"
 principle = """
@@ -183,7 +191,8 @@ exemption = "An entry point that the design declares open, with the reason, is n
 references = []
 
 [[rule]]
-id = "RS5"
+id = "fail-closed"
+group = "safety-and-security"
 title = "A check that cannot decide refuses, and an irreversible action waits for its checks"
 detection = "judgment"
 principle = """
@@ -197,7 +206,8 @@ exemption = "A check that the design declares advisory, and that says so in its 
 references = []
 
 [[rule]]
-id = "RS6"
+id = "pin-and-verify-dependencies"
+group = "safety-and-security"
 title = "Every dependency and download is pinned and verified"
 detection = "judgment"
 principle = """
@@ -216,7 +226,8 @@ verifies, as long as the build of the library itself fixes and verifies what it 
 references = []
 
 [[rule]]
-id = "RS7"
+id = "no-hidden-agent-instructions"
+group = "safety-and-security"
 title = "No text of the repository gives a hidden instruction to an agent"
 detection = "judgment"
 principle = """
@@ -233,7 +244,8 @@ finding unless it hides an instruction that its purpose does not explain.\
 references = []
 
 [[rule]]
-id = "RR1"
+id = "report-errors-with-cause"
+group = "robustness"
 title = "An error reaches the user with its cause, and bad input causes no crash"
 detection = "judgment"
 principle = """
@@ -247,7 +259,8 @@ exemption = "A crash on a broken invariant of the program itself, which no input
 references = []
 
 [[rule]]
-id = "RR2"
+id = "limit-every-wait-and-resource"
+group = "robustness"
 title = "Every wait and every resource has a limit"
 detection = "judgment"
 principle = """
@@ -260,7 +273,8 @@ exemption = "A bound that the input cannot exceed by the design of the program i
 references = []
 
 [[rule]]
-id = "RR3"
+id = "safe-concurrent-runs"
+group = "robustness"
 title = "Concurrent runs do not corrupt shared state"
 detection = "judgment"
 principle = """
@@ -274,7 +288,8 @@ exemption = "State that only one run can reach, because a lock or the platform g
 references = []
 
 [[rule]]
-id = "RR4"
+id = "handle-unusual-input"
+group = "robustness"
 title = "Unusual input at the boundaries of the program is handled"
 detection = "judgment"
 principle = """
@@ -288,7 +303,8 @@ exemption = "Input that the contract excludes, and that the program refuses with
 references = []
 
 [[rule]]
-id = "RR5"
+id = "interruption-leaves-consistent-state"
+group = "robustness"
 title = "An interrupted run leaves a consistent state"
 detection = "judgment"
 principle = """
@@ -301,7 +317,8 @@ exemption = "State that the program recreates from its sources on each run is no
 references = []
 
 [[rule]]
-id = "RM1"
+id = "precise-names-and-terms"
+group = "maintainability-and-readability"
 title = "A name states what its thing is or does, with one term for each concept"
 detection = "judgment"
 principle = """
@@ -315,7 +332,8 @@ exemption = "A name that is only shorter or longer than the reviewer would choos
 references = []
 
 [[rule]]
-id = "RM2"
+id = "single-purpose-functions"
+group = "maintainability-and-readability"
 title = "A function does one thing at one level of detail"
 detection = "judgment"
 principle = """
@@ -329,7 +347,8 @@ exemption = "A long function that a reader follows in one pass, such as a table 
 references = []
 
 [[rule]]
-id = "RM3"
+id = "no-unused-code"
+group = "maintainability-and-readability"
 title = "Code that nothing uses is gone"
 detection = "judgment"
 principle = """
@@ -342,7 +361,8 @@ exemption = "A public interface that other repositories use, as its documentatio
 references = []
 
 [[rule]]
-id = "RM4"
+id = "named-values-and-visible-coupling"
+group = "maintainability-and-readability"
 title = "A value with a meaning has a name, and a hidden coupling is visible"
 detection = "judgment"
 principle = """
@@ -356,7 +376,8 @@ exemption = "A value whose meaning the next line states, such as 0 as the start 
 references = []
 
 [[rule]]
-id = "RA1"
+id = "dependencies-follow-layers"
+group = "architecture"
 title = "Dependencies follow the layers that the design states"
 detection = "judgment"
 principle = """
@@ -370,7 +391,8 @@ exemption = "A dependency that the design lists as an exception, with the reason
 references = []
 
 [[rule]]
-id = "RA2"
+id = "single-responsibility-per-part"
+group = "architecture"
 title = "Each part has one responsibility, and one requirement changes one part"
 detection = "judgment"
 principle = """
@@ -383,7 +405,8 @@ exemption = "A change that the design spreads on purpose, such as one entry per 
 references = []
 
 [[rule]]
-id = "RA3"
+id = "single-implementation-per-concept"
+group = "architecture"
 title = "A concept has one implementation"
 detection = "judgment"
 principle = """
@@ -399,7 +422,8 @@ Two pieces of code that look alike but follow different requirements, and may ch
 references = []
 
 [[rule]]
-id = "RA4"
+id = "narrow-explicit-interfaces"
+group = "architecture"
 title = "Parts work together through narrow, explicit interfaces"
 detection = "judgment"
 principle = """
@@ -412,7 +436,8 @@ exemption = "A test that checks an internal on purpose, as the test catalog allo
 references = []
 
 [[rule]]
-id = "RA5"
+id = "variants-use-extension-path"
+group = "architecture"
 title = "A new variant follows the extension path of the design"
 detection = "judgment"
 principle = """
@@ -426,7 +451,8 @@ exemption = "A design without an extension point for the kind of variant is no f
 references = []
 
 [[rule]]
-id = "RD1"
+id = "document-where-readers-look"
+group = "documentation"
 title = "The text that a reader needs exists where the reader looks"
 detection = "judgment"
 principle = """
@@ -440,7 +466,8 @@ exemption = "An internal detail that no user sets and that the code states plain
 references = []
 
 [[rule]]
-id = "RD2"
+id = "documentation-matches-code"
+group = "documentation"
 title = "The documentation agrees with the code"
 detection = "judgment"
 principle = """
@@ -453,7 +480,8 @@ exemption = "None."
 references = []
 
 [[rule]]
-id = "RD3"
+id = "no-repetition-in-documentation"
+group = "documentation"
 title = "The documentation does not repeat the code or itself"
 detection = "judgment"
 principle = """
@@ -470,7 +498,8 @@ the source, is no finding.\
 references = []
 
 [[rule]]
-id = "RF1"
+id = "fix-the-cause"
+group = "fixes-at-the-root-cause"
 title = "A fix removes the cause of the defect"
 detection = "judgment"
 principle = """
@@ -495,7 +524,8 @@ cause, links the report to its owner, and states when to remove the workaround.\
 references = []
 
 [[rule]]
-id = "RF2"
+id = "no-weakened-check"
+group = "fixes-at-the-root-cause"
 title = "A fix does not weaken a check"
 detection = "judgment"
 principle = """
@@ -519,7 +549,8 @@ wrong.\
 references = []
 
 [[rule]]
-id = "RF3"
+id = "no-detour-around-constraint"
+group = "fixes-at-the-root-cause"
 title = "The design does not go around a constraint that a change in the repository can remove"
 detection = "judgment"
 principle = """
@@ -540,7 +571,8 @@ the two costs.\
 references = []
 
 [[rule]]
-id = "RF4"
+id = "fix-every-place"
+group = "fixes-at-the-root-cause"
 title = "A fix changes every place that has the cause"
 detection = "judgment"
 principle = """

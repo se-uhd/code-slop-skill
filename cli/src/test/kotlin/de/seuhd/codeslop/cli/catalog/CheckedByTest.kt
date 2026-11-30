@@ -44,21 +44,22 @@ class CheckedByTest {
         write("models/src/test/kotlin/a/GuideTest.kt", "class GuideTest\n")
 
         val rules =
-            rule("CM1", "\"check-comments\", \"detekt:LineComment\"") + rule("CM2", "\"models:parseDot\"") +
-                rule("CM3", "\"test:models/src/test/kotlin/a/GuideTest.kt\", \"profiles\"")
+            rule("comment-is-a-pointer", "\"check-comments\", \"detekt:LineComment\"") +
+                rule("short-pointer", "\"models:parseDot\"") +
+                rule("short-doc-comment", "\"test:models/src/test/kotlin/a/GuideTest.kt\", \"profiles\"")
 
         assertThat(violations(rules)).isEmpty()
     }
 
     @Test
     fun `a rule without the field and an entry that names nothing fail`() {
-        val rules = rule("CM1", null) + rule("CM2", "\"detekt:Missing\", \"check-nothing\"")
+        val rules = rule("comment-is-a-pointer", null) + rule("short-pointer", "\"detekt:Missing\", \"check-nothing\"")
 
         val violations = violations(rules)
 
         assertThat(violations).hasSize(3)
-        assertThat(violations[0]).startsWith("rules/comments.toml: CM1: ").contains("checked-by")
-        assertThat(violations[1]).startsWith("rules/comments.toml: CM2: ").contains("detekt:Missing")
-        assertThat(violations[2]).startsWith("rules/comments.toml: CM2: ").contains("check-nothing")
+        assertThat(violations[0]).startsWith("rules/comments.toml: comment-is-a-pointer: ").contains("checked-by")
+        assertThat(violations[1]).startsWith("rules/comments.toml: short-pointer: ").contains("detekt:Missing")
+        assertThat(violations[2]).startsWith("rules/comments.toml: short-pointer: ").contains("check-nothing")
     }
 }

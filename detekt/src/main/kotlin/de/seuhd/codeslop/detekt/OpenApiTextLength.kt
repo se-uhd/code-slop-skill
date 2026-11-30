@@ -24,7 +24,7 @@ private val SENTENCE_BREAK = Regex("""[.!?]\s+[A-Z]""")
  * Reports a text of a Swagger annotation, such as `@Operation` or `@field:Schema`, that is too long. A `summary` or a
  * `title` has at most `maxSummaryLength` characters, and a `summary` one sentence. A `description` of `@Operation` or
  * `@Info` has at most `maxLongDescriptionLength`, and any other `description` at most `maxDescriptionLength`. A text is
- * the joined string literals of the argument (rule CM7).
+ * the joined string literals of the argument (rule `short-generated-documentation`).
  */
 class OpenApiTextLength(
     config: Config

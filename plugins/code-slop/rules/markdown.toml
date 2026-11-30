@@ -3,7 +3,7 @@
 # in prose does not stop an agent from writing more prose. docs/catalog/markdown.md is generated from this file.
 
 [[rule]]
-id = "MD1"
+id = "markdown-file-has-limits"
 title = "Every Markdown file has an entry in the limits"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -14,7 +14,7 @@ exemption = "Files that the repository ignores are not checked."
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 
 [[rule]]
-id = "MD2"
+id = "short-prose-lines"
 title = "A line of prose has at most the line length of the repository"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -28,7 +28,7 @@ exemption = "None."
 references = ["coffee-kitty, config/markdown/limits.yml"]
 
 [[rule]]
-id = "MD3"
+id = "file-within-line-limit"
 title = "A file has at most the lines of its entry"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -48,7 +48,7 @@ exemption = "An entry without a limit, with a source that states why."
 references = ["campus-coffee-consumption, doc/adr/015-limits-for-markdown-files.md"]
 
 [[rule]]
-id = "MD4"
+id = "section-within-line-limit"
 title = "A section has at most the lines of its entry"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -59,7 +59,7 @@ exemption = "None."
 references = ["coffee-kitty, config/markdown/limits.yml"]
 
 [[rule]]
-id = "MD5"
+id = "keep-a-changelog-format"
 title = "The changelog follows Keep a Changelog"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -75,7 +75,7 @@ exemption = "The releases up to a configured version keep their longer bullets, 
 references = ["Keep a Changelog 1.1.0, as coffee-kitty config/markdown/limits.yml cites it"]
 
 [[rule]]
-id = "MD6"
+id = "decision-record-follows-template"
 title = "A decision record has the structure of its template"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -91,7 +91,7 @@ exemption = "A record that holds measurements keeps only the structure, without 
 references = ["Michael Nygard, Documenting Architecture Decisions, as coffee-kitty config/markdown/limits.yml cites it"]
 
 [[rule]]
-id = "MD7"
+id = "decision-records-numbered-without-gaps"
 title = "The decision records are numbered without a gap"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -102,7 +102,7 @@ exemption = "The entry of a folder of records named by their date has `numbered:
 references = ["coffee-kitty, doc/adr/016-structure-of-an-adr.md"]
 
 [[rule]]
-id = "MD8"
+id = "rule-lists-match-front-matter"
 title = "The lists of the rule files match their front matter"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -116,7 +116,7 @@ exemption = "None."
 references = ["campus-coffee-consumption, doc/adr/014-instructions-for-agents.md"]
 
 [[rule]]
-id = "MD9"
+id = "no-avoided-words-in-markdown"
 title = "The prose uses none of the words that the repository avoids"
 detection = "deterministic"
 checked-by = ["check-markdown"]
@@ -129,5 +129,5 @@ A glossary that lists a word to avoid does not stop the next agent from writing 
 chance. A check finds every use, and its message names the term to use instead.\
 """
 fix = "Rewrite the sentence with the term that the message names, and put a quoted name in a code span."
-exemption = "An exemption comment in an HTML comment, `<!-- code-slop: allow MD9 <reason> -->`, on the line or above the paragraph."
+exemption = "An exemption comment in an HTML comment, `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->`, on the line or above the paragraph."
 references = ["ai-slop-skill, plugins/ai-slop/shared/glossary-format.md (Vocabulary to avoid)"]

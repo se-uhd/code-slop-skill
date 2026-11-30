@@ -17,10 +17,10 @@ import java.nio.file.Path
 
 /**
  * The writing rules for the texts that the hooks check outside of the files of a repository (`TextRules`). Each text
- * gets the rules of its kind, such as `post` or `brief`, and the words that the repository avoids (W4) as notes. The
- * rules that refuse a text of a kind are those of `hooks/texts.toml` of the plugin, and every other finding is a note.
- * An exemption comment in an HTML comment exempts a line or a block, and `allow-file` outside of code every text of
- * the call.
+ * gets the rules of its kind, such as `post` or `brief`, and the words that the repository avoids
+ * (`no-avoided-words-in-messages`) as notes. The rules that refuse a text of a kind are those of `hooks/texts.toml` of
+ * the plugin, and every other finding is a note. An exemption comment in an HTML comment exempts a line or a block, and
+ * `allow-file` outside of code every text of the call.
  */
 class WritingTexts(
     private val catalog: Catalog = Catalog.bundled,

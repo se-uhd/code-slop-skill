@@ -28,7 +28,14 @@ class KotlinDetectorsTest {
             "import org.assertj.core.api.Assertions.assertThatThrownBy\n"
 
     private fun prefixes(vararg prefixes: String) =
-        Config(mapOf("tests" to mapOf("rules" to mapOf("T2b" to mapOf("prefixes" to prefixes.toList())))))
+        Config(
+            mapOf(
+                "tests" to
+                    mapOf(
+                        "rules" to mapOf("boundary-from-production-constant" to mapOf("prefixes" to prefixes.toList()))
+                    )
+            )
+        )
 
     @Test
     fun `finds an assertion builder without a check`() {

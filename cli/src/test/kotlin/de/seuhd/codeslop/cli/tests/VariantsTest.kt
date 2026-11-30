@@ -70,7 +70,8 @@ class VariantsTest {
 
     private companion object {
         val ROOT: Path = Path.of(System.getProperty("user.dir"), "src/test/resources/variants")
-        val MARKER = Regex("""variant (\S+) (miss )?([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)""")
+        private const val KEY = """[a-z]+(?:-[a-z]+)+"""
+        val MARKER = Regex("""variant (\S+) (miss )?($KEY(?:,$KEY)*)""")
 
         @JvmStatic
         fun fixtures(): List<String> =

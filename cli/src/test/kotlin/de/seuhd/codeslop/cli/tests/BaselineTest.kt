@@ -7,15 +7,18 @@ class BaselineTest {
     @Test
     fun `moves the counts of renamed files to their new paths and adds them up`() {
         val baseline =
-            Baseline.parse("# header\nI5\told.kt\t2\nN5\told.kt\t1\nI5\tnew.kt\t1\nI5\tother.kt\t3\n")
+            Baseline.parse(
+                "# header\nfixed-sleep\told.kt\t2\nskip-without-reason\told.kt\t1\nfixed-sleep\tnew.kt\t1\n" +
+                    "fixed-sleep\tother.kt\t3\n"
+            )
 
         val renamed = baseline.renamed(mapOf("old.kt" to "new.kt"))
 
         assertThat(renamed.counts).containsExactlyInAnyOrderEntriesOf(
             mapOf(
-                Baseline.Key("I5", "new.kt") to 3,
-                Baseline.Key("N5", "new.kt") to 1,
-                Baseline.Key("I5", "other.kt") to 3
+                Baseline.Key("fixed-sleep", "new.kt") to 3,
+                Baseline.Key("skip-without-reason", "new.kt") to 1,
+                Baseline.Key("fixed-sleep", "other.kt") to 3
             )
         )
     }
@@ -24,13 +27,14 @@ class BaselineTest {
     fun `names each line that is no entry and keeps a line with whitespace at its end`() {
         val baseline =
             Baseline.parse(
-                "# header\nI5\ta.kt\t2 \nI5 b.kt 1\nN5\tc.kt\nN5\tc.kt\tone\nN5\tc.kt\t-1\n\t\t1\n" +
-                    "N5\tc.kt\t1\t2\n\nT3\td.kt\t0\n"
+                "# header\nfixed-sleep\ta.kt\t2 \nfixed-sleep b.kt 1\nskip-without-reason\tc.kt\n" +
+                    "skip-without-reason\tc.kt\tone\nskip-without-reason\tc.kt\t-1\n\t\t1\n" +
+                    "skip-without-reason\tc.kt\t1\t2\n\nalways-passing-test\td.kt\t0\n"
             )
 
         assertThat(baseline.counts)
             .containsExactlyInAnyOrderEntriesOf(
-                mapOf(Baseline.Key("I5", "a.kt") to 2, Baseline.Key("T3", "d.kt") to 0)
+                mapOf(Baseline.Key("fixed-sleep", "a.kt") to 2, Baseline.Key("always-passing-test", "d.kt") to 0)
             )
         assertThat(baseline.malformed).containsExactly(3, 4, 5, 6, 7, 8)
         assertThat(baseline.renamed(mapOf("a.kt" to "e.kt")).malformed).isEqualTo(baseline.malformed)
@@ -39,28 +43,35 @@ class BaselineTest {
 
     @Test
     fun `keeps a baseline without renames`() {
-        val baseline = Baseline.parse("I5\ta.kt\t2\n")
+        val baseline = Baseline.parse("fixed-sleep\ta.kt\t2\n")
 
         assertThat(baseline.renamed(emptyMap()).counts).isEqualTo(baseline.counts)
     }
 
     @Test
     fun `finds a higher count and a new entry, also of a renamed file, and no lower count`() {
-        val base = Baseline.parse("I5\told.kt\t2\nN5\ta.kt\t3\nT3\tb.kt\t1\n")
-        val current = Baseline.parse("I5\tnew.kt\t3\nN5\ta.kt\t1\nT3\tb.kt\t1\nI2\tb.kt\t1\n")
+        val base =
+            Baseline.parse(
+                "fixed-sleep\told.kt\t2\nskip-without-reason\ta.kt\t3\nalways-passing-test\tb.kt\t1\n"
+            )
+        val current =
+            Baseline.parse(
+                "fixed-sleep\tnew.kt\t3\nskip-without-reason\ta.kt\t1\nalways-passing-test\tb.kt\t1\n" +
+                    "checks-calls-not-outcome\tb.kt\t1\n"
+            )
 
         val raises = current.raisesOver(base, mapOf("old.kt" to "new.kt"))
 
         assertThat(raises).containsExactly(
-            Baseline.Raise(Baseline.Key("I2", "b.kt"), 1, 0),
-            Baseline.Raise(Baseline.Key("I5", "new.kt"), 3, 2)
+            Baseline.Raise(Baseline.Key("checks-calls-not-outcome", "b.kt"), 1, 0),
+            Baseline.Raise(Baseline.Key("fixed-sleep", "new.kt"), 3, 2)
         )
     }
 
     @Test
     fun `finds no raise when the counts follow a rename`() {
-        val base = Baseline.parse("I5\told.kt\t2\n")
+        val base = Baseline.parse("fixed-sleep\told.kt\t2\n")
 
-        assertThat(Baseline.parse("I5\tnew.kt\t2\n").raisesOver(base, mapOf("old.kt" to "new.kt"))).isEmpty()
+        assertThat(Baseline.parse("fixed-sleep\tnew.kt\t2\n").raisesOver(base, mapOf("old.kt" to "new.kt"))).isEmpty()
     }
 }

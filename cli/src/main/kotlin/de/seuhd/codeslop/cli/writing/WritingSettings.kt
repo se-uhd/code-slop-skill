@@ -27,11 +27,12 @@ object WritingSettings {
                 "[writing] exclude is no array of tables.".takeUnless {
                     table.value("exclude").let { it == null || it is List<*> }
                 },
-                "[writing] conventions is no array of rule IDs, as in conventions = [\"W11\"].".takeUnless {
-                    table.value("conventions").let { ids ->
-                        ids == null || (ids is List<*> && ids.all { it is String })
-                    }
-                },
+                "[writing] conventions is no array of rule keys, as in conventions = [\"sentence-case-headings\"]."
+                    .takeUnless {
+                        table.value("conventions").let { ids ->
+                            ids == null || (ids is List<*> && ids.all { it is String })
+                        }
+                    },
                 maxWords(table.value(MAX_WORDS), max)
             ) + rules(table)
 

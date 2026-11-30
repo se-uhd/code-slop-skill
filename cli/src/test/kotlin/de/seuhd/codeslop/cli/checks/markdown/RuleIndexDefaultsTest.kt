@@ -13,7 +13,10 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** The defaults of the rule index and of the advice of MD3, which name no folder or task of a consumer. */
+/**
+ * The defaults of the rule index and of the advice of `file-within-line-limit`, which name no folder or task of a
+ * consumer.
+ */
 class RuleIndexDefaultsTest {
     @TempDir
     private lateinit var dir: Path

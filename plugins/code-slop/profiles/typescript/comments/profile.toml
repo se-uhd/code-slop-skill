@@ -11,19 +11,19 @@ directives = [
 ]
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "// Keep the closing line.\nlines.push(closing);"
 good = "// ADR-009 the closing line stays\nlines.push(closing);"
 
 [[rule]]
-id = "CM3"
+id = "short-doc-comment"
 tool = "check-comments"
 bad = "/**\n * Sends.\n * It sends.\n * It sends again.\n * It retries.\n * It logs.\n * It returns.\n */"
 good = "/** Sends the mail and returns its id. */"
 
 [[rule]]
-id = "CM10"
+id = "no-unfinished-work-marker"
 tool = "ESLint: no-warning-comments"
 bad = "// TODO: remove the retry"
 good = "const retries = 0;"

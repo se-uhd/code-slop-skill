@@ -10,67 +10,67 @@ directives = [
 ]
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "detekt: code-slop-comments LineComment"
 bad = "// Sets the limit of the checks.\nval limit = 70"
 good = "// ADR-010 the limit of the checks\nval limit = 70"
 
 [[rule]]
-id = "CM2"
+id = "short-pointer"
 tool = "detekt: code-slop-comments LineComment"
 bad = "// External: https://example.org/issue The library fails\n// for an empty list, which the caller\n// cannot rule out, so the code\n// checks it first."
 good = "// External: https://example.org/issue The library fails\n// for an empty list, which the caller cannot rule out."
 
 [[rule]]
-id = "CM3"
+id = "short-doc-comment"
 tool = "detekt: code-slop-comments KDocLength"
 bad = "/**\n * Adds.\n *\n * @param x the value,\n *   which is positive\n */\nfun f(x: Int) = x"
 good = "/**\n * Adds.\n *\n * @param x the positive value\n */\nfun f(x: Int) = x"
 
 [[rule]]
-id = "CM4"
+id = "no-private-doc-comment"
 tool = "detekt: code-slop-comments PrivateKDoc"
 bad = "/** Negates. */\nprivate fun negate(x: Int) = -x"
 good = "private fun negate(x: Int) = -x"
 
 [[rule]]
-id = "CM5"
+id = "contract-has-doc-comment"
 tool = "detekt: code-slop-comments UndocumentedContract"
 bad = "package app.ports\n\ninterface UserPort {\n    fun find(id: Long): User?\n}"
 good = "package app.ports\n\n/** Finds the users. */\ninterface UserPort {\n    /** Returns the user with [id], or null. */\n    fun find(id: Long): User?\n}"
 
 [[rule]]
-id = "CM6"
+id = "document-each-parameter"
 tool = "detekt: code-slop-comments UndocumentedFunctionParameter"
 bad = "/**\n * Adds.\n *\n * @param a the first number\n */\nfun add(a: Int, b: Int) = a + b"
 good = "/**\n * Adds.\n *\n * @param a the first number\n * @param b the second number\n */\nfun add(a: Int, b: Int) = a + b"
 
 [[rule]]
-id = "CM7"
+id = "short-generated-documentation"
 tool = "detekt: code-slop-comments OpenApiTextLength"
 bad = "@Operation(summary = \"Reads the count. It returns the number of coffees of the user.\")"
 good = "@Operation(summary = \"Reads the coffee count of a user\")"
 
 [[rule]]
-id = "CM8"
+id = "no-filler-in-comments"
 tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// Note that this leverages the cache."
 good = "// ADR-012 the cache holds the prices"
 
 [[rule]]
-id = "CM9"
+id = "typed-characters-in-comments"
 tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// ADR-012 the cache — not the database — holds the prices"
 good = "// ADR-012 the cache, not the database, holds the prices"
 
 [[rule]]
-id = "CM10"
+id = "no-unfinished-work-marker"
 tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// TODO: remove the retry"
 good = "val retries = 0"
 
 [[rule]]
-id = "CM12"
+id = "name-target-not-position"
 tool = "detekt: ForbiddenComment with the comments of detekt.yml next to this profile"
 bad = "// ADR-012 see above for the limit"
 good = "// ADR-012 the limit of MAX_PRICE"

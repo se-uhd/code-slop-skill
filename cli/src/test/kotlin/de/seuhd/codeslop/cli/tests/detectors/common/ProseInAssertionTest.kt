@@ -13,7 +13,10 @@ class ProseInAssertionTest {
 
     @Test
     fun `counts an empty string at the end of an assertion as a text when min-words is 0`() {
-        val config = Config(mapOf("tests" to mapOf("rules" to mapOf("I1b" to mapOf("min-words" to 0L)))))
+        val config =
+            Config(
+                mapOf("tests" to mapOf("rules" to mapOf("compares-incidental-prose" to mapOf("min-words" to 0L))))
+            )
         val text = "fun total() {\n    assertEquals(total, \"\")\n}\n"
 
         val lines = Detection(root, config).lines(ProseInAssertion(), "src/test/kotlin/CartTest.kt", text)

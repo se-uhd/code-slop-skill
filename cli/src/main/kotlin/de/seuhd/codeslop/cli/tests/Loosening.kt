@@ -8,15 +8,19 @@ import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.nio.file.Path
 
 /**
- * A2 for the configuration: what the configuration [current] of the working tree checks less than [base], the
- * configuration of a base revision. Each change is a rule, a file, or a form of the exemption comment that the scan no
- * longer checks, or a hook that no longer runs. `scan-tests --check-baseline-against` and the hooks report it.
+ * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
+ * [base], the configuration of a base revision. Each change is a rule, a file, or a form of the exemption comment that
+ * the scan no longer checks, or a hook that no longer runs. `scan-tests --check-baseline-against` and the hooks report
+ * it.
  */
 class Loosening(
     private val base: Config,
     private val current: Config
 ) {
-    /** The changes, each as the end of a sentence that starts with "the configuration", such as `turns off N5`. */
+    /**
+     * The changes, each as the end of a sentence that starts with "the configuration", such as
+     * `turns off skip-without-reason`.
+     */
     fun changes(): List<String> = files() + heuristics() + rules() + exemptions() + listOfNotNull(bash()) + hooks()
 
     private fun files(): List<String> {
@@ -57,7 +61,7 @@ class Loosening(
         val table = "[tests.rules.$id]"
         val excluded = before.strings(EXCLUDE).orEmpty().toSet()
         val prefixes = after.strings(PREFIXES).orEmpty()
-        val dropped = before.strings(PREFIXES).orEmpty().filter { id == T2B && it !in prefixes }
+        val dropped = before.strings(PREFIXES).orEmpty().filter { id == BOUNDARY_CONSTANT && it !in prefixes }
         val default = Decisions.MIN_WORDS[id]
         val words = (before.int(MIN_WORDS) ?: default) to (after.int(MIN_WORDS) ?: default)
         val raised = default != null && words.let { (old, new) -> old != null && new != null && new > old }
@@ -91,7 +95,7 @@ class Loosening(
         val before = base.string(BASH)
         val after = current.string(BASH)
         val change = if (after == null) "removes [tests.bats] bash" else "sets [tests.bats] bash to $after"
-        return "$change, so T11 no longer flags [[ ]] and (( )) in the middle of a test".takeIf {
+        return "$change, so ignored-check-status no longer flags [[ ]] and (( )) in the middle of a test".takeIf {
             before != null && old(before) && (after == null || !old(after))
         }
     }
@@ -102,7 +106,7 @@ class Loosening(
         }
 
     companion object {
-        const val RULE = "A2"
+        const val RULE = "change-weakens-test"
 
         /** The word that starts the message of each loosening after the rule, before the name of the revision. */
         const val AGAINST = "Against"
@@ -115,7 +119,7 @@ class Loosening(
         private const val MIN_WORDS = "min-words"
         private const val AFTER = "exemptions.after"
         private const val BASH = "tests.bats.bash"
-        private const val T2B = "T2b"
+        private const val BOUNDARY_CONSTANT = "boundary-from-production-constant"
         private const val FOUR = 4
 
         private val CHECKED_BASH = KotlinVersion(FOUR, 1)
@@ -126,9 +130,9 @@ class Loosening(
         }
 
         /**
-         * The A2 violations of the configuration of the worktree [root], or of [current], against each configuration
-         * file of [commit], which [label] names, or against the defaults without a commit. A configuration that cannot
-         * be read, such as one in two files, is a violation of its own, so that a hook blocks on it.
+         * The [RULE] violations of the configuration of the worktree [root], or of [current], against each
+         * configuration file of [commit], which [label] names, or against the defaults without a commit. A
+         * configuration that cannot be read, such as one in two files, is a violation of its own, so a hook blocks.
          */
         fun violations(
             root: Path,

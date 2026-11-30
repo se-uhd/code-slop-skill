@@ -7,20 +7,20 @@
 
 @test "B01 check before && after the here-string" {
   run bin/tool.sh
-  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant M8a T11
-  sleep 2 # variant M8b I5
+  [ "$status" -eq 0 ] && [ "$output" = "x" ] # variant M8a ignored-check-status
+  sleep 2 # variant M8b fixed-sleep
   echo end
 }
 
 @test "B02 a sleep in the body of a heredoc" {
   cat > script <<EOF
-waited $(sleep 2) # variant M8c I5: a substitution in a heredoc runs
+waited $(sleep 2) # variant M8c fixed-sleep: a substitution in a heredoc runs
 EOF
   cat > quoted <<'EOF'
 waited $(sleep 2)
 EOF
   cat > dashed <<-EOF
-	waited `sleep 2` # variant M8d I5: a substitution in a heredoc that strips its tabs
+	waited `sleep 2` # variant M8d fixed-sleep: a substitution in a heredoc that strips its tabs
 	EOF
   cat > text <<EOF
 sleep 2 and \$(sleep 2)

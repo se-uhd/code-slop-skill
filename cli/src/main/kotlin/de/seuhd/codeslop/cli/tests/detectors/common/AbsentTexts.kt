@@ -44,9 +44,9 @@ internal object AbsentTexts {
     private val POLARITIES = mapOf(emptyList<String>() to true, listOf("not") to false)
 
     /**
-     * The characters of [file] in the texts that its tests expect to be absent, so that I1 does not count them. Such a
-     * text is that of a search or an operand of a comparison whose condition makes the check pass without it, as
-     * `docs/design.md` describes.
+     * The characters of [file] in the texts that its tests expect to be absent, so that `repeats-production-text` does
+     * not count them. Such a text is that of a search or an operand of a comparison whose condition makes the check
+     * pass without it, as `docs/design.md` describes.
      */
     fun of(
         file: SourceFile,

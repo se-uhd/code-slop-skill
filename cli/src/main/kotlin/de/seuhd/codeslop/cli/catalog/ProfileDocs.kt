@@ -1,8 +1,8 @@
 package de.seuhd.codeslop.cli.catalog
 
 /**
- * Renders `docs/catalog/profiles.md`: each profile with its markers, its native tools, the syntax that A2 compares in
- * a change, and its examples.
+ * Renders `docs/catalog/profiles.md`: each profile with its markers, its native tools, the syntax that
+ * `change-weakens-test` compares in a change, and its examples.
  */
 class ProfileDocs(
     private val profiles: List<Profile>
@@ -79,14 +79,14 @@ class ProfileDocs(
                     "takes the keys that match ${series(keys.map { it.pattern }, "or")} for thresholds as well"
                 }
             )
-        return if (parts.isEmpty()) null else "In a change, A2 ${parts.joinToString(", and it ")}."
+        return if (parts.isEmpty()) null else "In a change, change-weakens-test ${parts.joinToString(", and it ")}."
     }
 
     private fun searches(searches: Profile.Searches): String? =
         if (searches.calls.isEmpty()) {
             null
         } else {
-            "I1 reads a call whose name matches ${series(
+            "repeats-production-text reads a call whose name matches ${series(
                 searches.calls.map { it.pattern },
                 "or"
             )} as a search for the " +

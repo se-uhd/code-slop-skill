@@ -29,7 +29,7 @@ class WritingSettingsTest {
     fun `every kind is a string, and a rule turned off with a boolean and a reason is no problem`() {
         assertThat(problems("kinds = ['comment', 1]\n")).hasSize(1)
         assertThat(problems("kinds = []\n")).isEmpty()
-        assertThat(problems("[writing.rules.W7]\nenabled = false\nreason = 'a reason'\n")).isEmpty()
-        assertThat(problems("[writing.rules.W7]\nreason = 'a reason'\n")).isEmpty()
+        assertThat(problems("[writing.rules.no-magic-adverbs]\nenabled = false\nreason = 'a reason'\n")).isEmpty()
+        assertThat(problems("[writing.rules.no-magic-adverbs]\nreason = 'a reason'\n")).isEmpty()
     }
 }

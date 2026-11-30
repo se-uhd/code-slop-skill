@@ -6,7 +6,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
-// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// runs compare
 
 /**
  * The cases of `scripts/test-check-commit-message.sh` of coffee-kitty and campus-coffee-consumption, with the format of

@@ -29,12 +29,12 @@ class ExemptionScopeTest {
 
             func TestPost(t *testing.T) {
             	got := message()
-            	// code-slop: allow I1 the posts that the documentation shows
+            	// code-slop: allow repeats-production-text the posts that the documentation shows
             	if !strings.Contains(got, "x") ||
             		!strings.HasPrefix(got, "the list of the theses changed today") {
             		t.Errorf("post: %s", got)
             	}
-            	// code-slop: allow I1 the posts that the documentation shows
+            	// code-slop: allow repeats-production-text the posts that the documentation shows
             	if got := other(); !strings.Contains(got, "y") ||
             		!strings.HasPrefix(got, "a second message of the production code") {
             		t.Errorf("post: %s", got)
@@ -46,7 +46,7 @@ class ExemptionScopeTest {
             """.trimIndent()
 
         assertThat(findings(mapOf("post.go" to production, "post_test.go" to text), "post_test.go"))
-            .containsExactly("I1" to 15)
+            .containsExactly("repeats-production-text" to 15)
     }
 
     @Test
@@ -54,7 +54,7 @@ class ExemptionScopeTest {
         val production = "TEXTS = [\"the order of the shop is empty\", \"the cart of the shop is full\"]\n"
         val text =
             """
-            # code-slop: allow I1 the message that the documentation quotes
+            # code-slop: allow repeats-production-text the message that the documentation quotes
             def test_message():
                 out = describe()
 
@@ -62,13 +62,13 @@ class ExemptionScopeTest {
 
 
             def test_cart():
-                # code-slop: allow I1 the message that the documentation quotes
+                # code-slop: allow repeats-production-text the message that the documentation quotes
                 assert cart() == \
                     "the cart of the shop is full"
                 assert cart() == "the cart of the shop is full"
             """.trimIndent()
 
         assertThat(findings(mapOf("shop/texts.py" to production, "tests/test_texts.py" to text), "tests/test_texts.py"))
-            .containsExactly("I1" to 12)
+            .containsExactly("repeats-production-text" to 12)
     }
 }

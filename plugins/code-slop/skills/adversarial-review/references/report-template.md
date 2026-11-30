@@ -21,14 +21,14 @@ a diff the base, the target, and the count of changed files and lines. The scope
 
 | Area | Critical | Major | Minor | Refuted |
 | --- | --- | --- | --- | --- |
-| the ID and the title of the group | the counts of the confirmed findings | | | the count of the refuted ones |
+| the key and the title of the group | the counts of the confirmed findings | | | the count of the refuted ones |
 
 Count each finding once, under the area of its rule. The finding names the other areas that found it.
 
 ## 3. Findings
 
 The confirmed findings, the most severe first and then by area. Each one has the form of the brief of a reviewer, with a
-number of the report (`F1`, `F2`, and so on) in place of the number of the reviewer. Each one also names the areas of
+number of the report (`1`, `2`, and so on) in place of the number of the reviewer. Each one also names the areas of
 the reviewers that found it and the verdict of the disproving pass. Quote the commands and the output of each
 reproduction, because the scratch directory is gone when the user reads the report.
 

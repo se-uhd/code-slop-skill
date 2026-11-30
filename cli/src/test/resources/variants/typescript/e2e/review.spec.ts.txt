@@ -2,17 +2,17 @@ import { expect, test } from "@playwright/test";
 
 test("steps", async ({ page }, testInfo) => {
   await page.goto("/");
-  testInfo.skip(); // variant P01 N5
+  testInfo.skip(); // variant P01 skip-without-reason
   testInfo.skip(true, "Needs the staging server");
-  test.step("unawaited step", async () => { await expect(page).toHaveURL("/x"); }); // variant P02 N3
+  test.step("unawaited step", async () => { await expect(page).toHaveURL("/x"); }); // variant P02 assertion-not-awaited
   await test.step("awaited step", async () => { await expect(page).toHaveURL("/x"); });
   const items = [page.locator("a"), page.locator("b")];
-  items.map((l) => expect(l).toBeVisible()); // variant P03 N3
+  items.map((l) => expect(l).toBeVisible()); // variant P03 assertion-not-awaited
   await Promise.all(items.map((l) => expect(l).toBeVisible()));
-  (async () => { await expect(page).toHaveTitle("x"); })(); // variant P04 N3
+  (async () => { await expect(page).toHaveTitle("x"); })(); // variant P04 assertion-not-awaited
   await (async () => { await expect(page).toHaveTitle("x"); })();
-  await page.waitForTimeout?.(1000); // variant P05 I5
-  await page["waitForTimeout"](1000); // variant P06 I5
-  const label = `${await page.waitForTimeout(1000)}`; // variant P07 I5
-  const tagged = String.raw`a ${await page.waitForTimeout(1000)} b`; // variant P07b I5: a tagged template
+  await page.waitForTimeout?.(1000); // variant P05 fixed-sleep
+  await page["waitForTimeout"](1000); // variant P06 fixed-sleep
+  const label = `${await page.waitForTimeout(1000)}`; // variant P07 fixed-sleep
+  const tagged = String.raw`a ${await page.waitForTimeout(1000)} b`; // variant P07b fixed-sleep: a tagged template
 });

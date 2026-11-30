@@ -5,7 +5,7 @@ from shop.greeting import greet
 
 class GreetingTest(unittest.TestCase):
     def test_greet(self):
-        self.assertEqual(greet("Ada"), f"Hello {'Ada'}, welcome to the shop")  # variant P01 I1: a part of an f-string
+        self.assertEqual(greet("Ada"), f"Hello {'Ada'}, welcome to the shop")  # variant P01 repeats-production-text: a part of an f-string
         self.assertEqual(greet("Ada"), f"{'Ada'!r} is welcome {{to}} the shop")
         self.assertTrue(greet("Ada"), f"Hello {'Ada'}, welcome to the shop")
         self.assertIsNone(None, f"Hello {'Ada'}, welcome to the shop")

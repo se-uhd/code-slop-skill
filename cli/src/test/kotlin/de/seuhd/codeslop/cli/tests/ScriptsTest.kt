@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** I1 and N5 count the words of every script, also of a script without spaces between its words. */
+/**
+ * `repeats-production-text` and `skip-without-reason` count the words of every script, also of a script without spaces
+ * between its words.
+ */
 class ScriptsTest {
     @TempDir
     lateinit var root: Path
@@ -33,7 +36,9 @@ class ScriptsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("I1", "src/test/kotlin/MessagesTest.kt", text, production)).containsExactly(3, 4)
+        assertThat(
+            scan.errors("repeats-production-text", "src/test/kotlin/MessagesTest.kt", text, production)
+        ).containsExactly(3, 4)
     }
 
     @Test
@@ -48,6 +53,6 @@ class ScriptsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N5", "src/test/kotlin/LaterTest.kt", text)).isEmpty()
+        assertThat(scan.errors("skip-without-reason", "src/test/kotlin/LaterTest.kt", text)).isEmpty()
     }
 }

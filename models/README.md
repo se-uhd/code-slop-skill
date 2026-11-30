@@ -9,15 +9,16 @@ of a model, and ADR 008 records how a repository gets the library.
 
 How the build follows the rules:
 
-- M2: `checkStatecharts` fails when an INVARIANT breaks or when a view has a sentence for a rule that the configuration
-  does not check, and `checkClassDiagrams` fails when the Alloy Analyzer finds a counterexample to an assertion.
-- M4: `checkStatecharts` and `checkClassDiagrams` regenerate each diagram and fail when a committed one differs or has
-  no model. Each command owns its directory of diagrams.
-- M5: The view of a chart implements `ChartView`.
-- M7 and M8: The replay test runs `Tlc.check` and replays each step of the `StateGraph`. `nextActions`,
-  `functionNames`, and `annotatedActions` read both sides of the mapping.
-- M11 and M12: The conformance test reads the model with `AlloyModel` and compares its sigs, fields, and `bounds` with
-  the code.
+- `rules-as-invariants`: `checkStatecharts` fails when an INVARIANT breaks or when a view has a sentence for a rule that
+  the configuration does not check, and `checkClassDiagrams` fails when the Alloy Analyzer finds a counterexample to an
+  assertion.
+- `diagrams-derived-from-model`: `checkStatecharts` and `checkClassDiagrams` regenerate each diagram and fail when a
+  committed one differs or has no model. Each command owns its directory of diagrams.
+- `statechart-in-reader-words`: The view of a chart implements `ChartView`.
+- `replay-model-steps-on-code` and `map-actions-to-functions`: The replay test runs `Tlc.check` and replays each step of
+  the `StateGraph`. `nextActions`, `functionNames`, and `annotatedActions` read both sides of the mapping.
+- `structure-model-matches-classes` and `value-rules-match-model`: The conformance test reads the model with
+  `AlloyModel` and compares its sigs, fields, and `bounds` with the code.
 
 ## Contents
 

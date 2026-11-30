@@ -18,10 +18,16 @@ class StopGuardTest {
 
     @Test
     fun `blocks the first attempt to end a turn with findings and gives them to the agent`() {
-        val decision = guard.decide(listOf("a.kt:3: [I5]", "b.kt:7: [T3]"), stopHookActive = false)
+        val decision =
+            guard.decide(
+                listOf("a.kt:3: [fixed-sleep]", "b.kt:7: [always-passing-test]"),
+                stopHookActive = false
+            )
 
         assertThat(decision).isInstanceOf(StopGuard.Decision.Block::class.java)
-        assertThat((decision as StopGuard.Decision.Block).reason).contains("a.kt:3: [I5]", "b.kt:7: [T3]")
+        assertThat(
+            (decision as StopGuard.Decision.Block).reason
+        ).contains("a.kt:3: [fixed-sleep]", "b.kt:7: [always-passing-test]")
     }
 
     @Test
@@ -88,7 +94,8 @@ class StopGuardTest {
                         ?.toInt()
                 }
 
-        // code-slop: allow T2b the models of TLC have to cover the default limit of the production code
+        // code-slop: allow boundary-from-production-constant the models of TLC have to cover the default limit of the
+        // production code
         assertThat(limits).contains(0, 1, StopGuard.DEFAULT_MAX_BLOCKS)
     }
 

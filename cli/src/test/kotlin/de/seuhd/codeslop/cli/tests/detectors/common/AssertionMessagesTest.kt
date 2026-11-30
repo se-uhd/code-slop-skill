@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** I1 compares the condition of an assertion, and not its message, in the `assert` of Python and in the shell. */
+/**
+ * `repeats-production-text` compares the condition of an assertion, and not its message, in the `assert` of Python and
+ * in the shell.
+ */
 class AssertionMessagesTest {
     @TempDir
     lateinit var root: Path
@@ -30,7 +33,7 @@ class AssertionMessagesTest {
                 assert (total == 3), "the order is empty"
             """.trimIndent()
 
-        assertThat(scan.errors("I1", "tests/test_plan.py", text, production)).containsExactly(3)
+        assertThat(scan.errors("repeats-production-text", "tests/test_plan.py", text, production)).containsExactly(3)
     }
 
     @Test
@@ -47,6 +50,6 @@ class AssertionMessagesTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("I1", "test/order.bats", text, production)).containsExactly(3, 4)
+        assertThat(scan.errors("repeats-production-text", "test/order.bats", text, production)).containsExactly(3, 4)
     }
 }

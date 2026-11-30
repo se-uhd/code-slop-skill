@@ -57,8 +57,8 @@ class ScanTestsCommandTest {
         repository.commit()
 
         assertThat(run()).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(err.toString().lines()).anyMatch { it.startsWith("${quoted[0]}:2: [I5]") }
-        assertThat(err.toString().lines()).anyMatch { it.startsWith("${quoted[1]}:2: [I5]") }
+        assertThat(err.toString().lines()).anyMatch { it.startsWith("${quoted[0]}:2: [fixed-sleep]") }
+        assertThat(err.toString().lines()).anyMatch { it.startsWith("${quoted[1]}:2: [fixed-sleep]") }
     }
 
     @Test
@@ -85,8 +85,8 @@ class ScanTestsCommandTest {
                 CheckResult.EXIT_CLEAN,
                 CheckResult.EXIT_VIOLATIONS
             )
-        assertThat(loweredBaseline).containsExactly("I5\t$path\t1")
-        assertThat(baseline()).containsExactly("I5\t$path\t1")
+        assertThat(loweredBaseline).containsExactly("fixed-sleep\t$path\t1")
+        assertThat(baseline()).containsExactly("fixed-sleep\t$path\t1")
         assertThat(
             listOf(createdOut, againErr, loweredOut)
         ).allSatisfy { assertThat(it).contains(Baseline.DEFAULT_PATH) }
@@ -100,7 +100,7 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(1))
         run("--create-baseline")
         repository.commit()
-        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t2\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$path\t2\n")
 
         assertThat(run("--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).contains(path)
@@ -111,7 +111,7 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(1))
         repository.write("code-slop.toml", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
         repository.commit()
-        val off = Config(mapOf("tests" to mapOf("rules" to mapOf("I5" to mapOf("enabled" to false)))))
+        val off = Config(mapOf("tests" to mapOf("rules" to mapOf("fixed-sleep" to mapOf("enabled" to false)))))
 
         val same = run(Config.load(repository.root), "--check-baseline-against", "HEAD")
         val loosened = run(off, "--check-baseline-against", "HEAD")
@@ -120,8 +120,9 @@ class ScanTestsCommandTest {
         assertThat(loosened).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString().lines().filter { it.isNotBlank() })
             .containsExactlyInAnyOrder(
-                "code-slop.toml: [A2] Against HEAD, the configuration turns off I5.",
-                "code-slop.toml: [A2] Against HEAD, the configuration removes [exemptions] after, so a plain " +
+                "code-slop.toml: [change-weakens-test] Against HEAD, the configuration turns off fixed-sleep.",
+                "code-slop.toml: [change-weakens-test] Against HEAD, the configuration removes [exemptions] after, " +
+                    "so a plain " +
                     "exemption comment counts."
             )
     }
@@ -131,7 +132,7 @@ class ScanTestsCommandTest {
         repository.write(path, sleeps(1))
         run("--create-baseline")
         val file = repository.root.resolve(Baseline.DEFAULT_PATH)
-        Files.writeString(file, Files.readString(file).replace("I5\t$path\t1", "I5 $path 1"))
+        Files.writeString(file, Files.readString(file).replace("fixed-sleep\t$path\t1", "fixed-sleep $path 1"))
         repository.commit()
         err.reset()
 
@@ -142,7 +143,7 @@ class ScanTestsCommandTest {
         assertThat(listOf(scan, update, check))
             .containsExactly(CheckResult.EXIT_VIOLATIONS, CheckResult.EXIT_FAILURE, CheckResult.EXIT_FAILURE)
         assertThat(err.toString().lines().filter { it.startsWith("${Baseline.DEFAULT_PATH}:2: ") }).hasSize(3)
-        assertThat(Files.readString(repository.root.resolve(Baseline.DEFAULT_PATH))).contains("I5 $path 1")
+        assertThat(Files.readString(repository.root.resolve(Baseline.DEFAULT_PATH))).contains("fixed-sleep $path 1")
     }
 
     @Test
@@ -191,14 +192,14 @@ class ScanTestsCommandTest {
 
         assertThat(plain).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).contains("$path:2:")
-        assertThat(printed).doesNotContain("[F2]")
-        assertThat(out.toString()).contains("$path:3: [F2]")
+        assertThat(printed).doesNotContain("[uncontrolled-clock-or-locale]")
+        assertThat(out.toString()).contains("$path:3: [uncontrolled-clock-or-locale]")
     }
 
     @Test
     fun `names the baseline when it tolerates errors`() {
         repository.write(path, sleeps(1))
-        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t1\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$path\t1\n")
 
         assertThat(run()).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(out.toString()).contains(Baseline.DEFAULT_PATH)
@@ -252,7 +253,7 @@ class ScanTestsCommandTest {
         val raised = run("--update-baseline")
 
         assertThat(lowered).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(loweredBaseline).containsExactly("I5\t$other\t1")
+        assertThat(loweredBaseline).containsExactly("fixed-sleep\t$other\t1")
         assertThat(raised).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).contains(path).doesNotContain(other)
     }
@@ -283,8 +284,10 @@ class ScanTestsCommandTest {
         out.reset()
         run(after)
 
-        assertThat(plain).contains("# code-slop: allow I5 <reason>", "// code-slop: allow I5 <reason>")
-        assertThat(out.toString()).contains("// ADR-NNN code-slop: allow I5 <reason>")
+        assertThat(
+            plain
+        ).contains("# code-slop: allow fixed-sleep <reason>", "// code-slop: allow fixed-sleep <reason>")
+        assertThat(out.toString()).contains("// ADR-NNN code-slop: allow fixed-sleep <reason>")
     }
 
     @Test
@@ -300,9 +303,9 @@ class ScanTestsCommandTest {
     @Test
     fun `compares a moved baseline with the baseline of the revision at its old path`() {
         repository.write(path, sleeps(2))
-        repository.write(Baseline.DEFAULT_PATH, "I5\t$path\t1\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$path\t1\n")
         repository.commit()
-        repository.write("config/tolerated.tsv", "I5\t$path\t2\n")
+        repository.write("config/tolerated.tsv", "fixed-sleep\t$path\t2\n")
         val moved = Config(mapOf("tests" to mapOf("baseline" to "config/tolerated.tsv")))
 
         assertThat(run(moved, "--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_VIOLATIONS)
@@ -332,7 +335,7 @@ class ScanTestsCommandTest {
         val check = run("--check-baseline-against", "HEAD")
 
         assertThat(listOf(scan, update, check)).containsOnly(CheckResult.EXIT_CLEAN)
-        assertThat(baseline()).containsExactly("I5\t$renamed\t2")
+        assertThat(baseline()).containsExactly("fixed-sleep\t$renamed\t2")
     }
 
     @Test

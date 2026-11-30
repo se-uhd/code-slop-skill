@@ -2,5 +2,5 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0, // variant P06b F6
+  retries: process.env.CI ? 2 : 0, // variant P06b retry-hides-flaky-test
 });

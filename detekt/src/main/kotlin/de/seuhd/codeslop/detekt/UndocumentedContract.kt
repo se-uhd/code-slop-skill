@@ -9,10 +9,11 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
 
 /**
- * Reports a contract without KDoc: an interface that other modules can implement, each function that it declares, and
- * a class that binds configuration properties (rule CM5). An interface counts unless it is private or internal, and
- * with `packages` only in a package with one of these segments, such as `ports`. A class counts by an annotation of
- * `classAnnotations`, by default `ConfigurationProperties`, or by a suffix of its name of `classSuffixes`.
+ * Reports a contract without KDoc: an interface that other modules can implement, each function that it declares, and a
+ * class that binds configuration properties (rule `contract-has-doc-comment`). An interface counts unless it is private
+ * or internal, and with `packages` only in a package with one of these segments, such as `ports`. A class counts by an
+ * annotation of `classAnnotations`, by default `ConfigurationProperties`, or by a suffix of its name of
+ * `classSuffixes`.
  */
 class UndocumentedContract(
     config: Config

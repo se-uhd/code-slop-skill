@@ -16,7 +16,7 @@ import java.security.MessageDigest
 class StopGuard(
     private val stateFile: Path,
     private val maxBlocks: Int,
-    private val exemption: String = "code-slop: allow <ID> <reason>",
+    private val exemption: String = "code-slop: allow <key> <reason>",
     private val subject: String = "the files that the turn edited or in the baseline",
     private val advice: String =
         "Fix each one, or justify it with a comment `$exemption` on the line or above it, " +

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The comparison of the configuration of the working tree with that of a base revision (A2). */
+/** The comparison of the configuration of the working tree with that of a base revision (`change-weakens-test`). */
 class LooseningTest {
     @TempDir
     lateinit var work: Path
@@ -34,32 +34,38 @@ class LooseningTest {
     @Test
     fun `finds each loosening of a rule and none of a rule that the base turned off`() {
         val base =
-            "[tests.rules.T2b]\nprefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
-                "[tests.rules.I1]\nexclude = [\"a/**\"]\n[tests.rules.I3]\nenabled = false\n"
+            "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
+                "[tests.rules.repeats-production-text]\nexclude = [\"a/**\"]\n[tests.rules.reaches-into-internals]\n" +
+                "enabled = false\n"
         val current =
-            "[tests.rules.T2b]\nprefixes = [\"MAX_\"]\n" +
-                "[tests.rules.I1]\nexclude = [\"a/**\", \"b/**\"]\nmin-words = 4\n" +
-                "[tests.rules.I3]\nexclude = [\"c/**\"]\n[tests.rules.N5]\nenabled = false\n" +
-                "[tests.rules.I1b]\nmin-words = 5\n"
+            "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MAX_\"]\n" +
+                "[tests.rules.repeats-production-text]\nexclude = [\"a/**\", \"b/**\"]\nmin-words = 4\n" +
+                "[tests.rules.reaches-into-internals]\nexclude = [\"c/**\"]\n[tests.rules.skip-without-reason]\n" +
+                "enabled = false\n" +
+                "[tests.rules.compares-incidental-prose]\nmin-words = 5\n"
 
         assertThat(changes(base, current))
             .containsExactly(
-                "adds b/** to [tests.rules.I1] exclude",
-                "raises [tests.rules.I1] min-words from 3 to 4",
-                "turns off N5",
-                "drops MIN_ from [tests.rules.T2b] prefixes",
-                "drops LIMIT_ from [tests.rules.T2b] prefixes"
+                "drops MIN_ from [tests.rules.boundary-from-production-constant] prefixes",
+                "drops LIMIT_ from [tests.rules.boundary-from-production-constant] prefixes",
+                "adds b/** to [tests.rules.repeats-production-text] exclude",
+                "raises [tests.rules.repeats-production-text] min-words from 3 to 4",
+                "turns off skip-without-reason"
             )
     }
 
     @Test
-    fun `finds a default of min-words raised by a configuration, and no loosening by added prefixes of T2b`() {
-        val current = "[tests.rules.T2b]\nprefixes = [\"MIN_\", \"LIMIT_\"]\n[tests.rules.I1b]\nmin-words = 6\n"
+    fun `finds a raised default of min-words, and no loosening by added prefixes of a boundary constant`() {
+        val current =
+            "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MIN_\", \"LIMIT_\"]\n" +
+                "[tests.rules.compares-incidental-prose]\nmin-words = 6\n"
 
-        val other = "[tests.rules.N5]\nmin-words = 2\nprefixes = [\"A_\"]\n"
+        val other = "[tests.rules.skip-without-reason]\nmin-words = 2\nprefixes = [\"A_\"]\n"
 
-        assertThat(changes("", current)).containsExactly("raises [tests.rules.I1b] min-words from 5 to 6")
-        assertThat(changes(other, "[tests.rules.N5]\nmin-words = 9\n")).isEmpty()
+        assertThat(
+            changes("", current)
+        ).containsExactly("raises [tests.rules.compares-incidental-prose] min-words from 5 to 6")
+        assertThat(changes(other, "[tests.rules.skip-without-reason]\nmin-words = 9\n")).isEmpty()
     }
 
     @Test
@@ -94,11 +100,12 @@ class LooseningTest {
 
     @Test
     fun `passes a configuration that checks as much or more`() {
-        val base = "[tests]\nexclude = [\"models/**\"]\n[tests.rules.I5]\nexclude = [\"a/**\"]\n"
+        val base = "[tests]\nexclude = [\"models/**\"]\n[tests.rules.fixed-sleep]\nexclude = [\"a/**\"]\n"
         val current =
             "[tests]\ninclude = [\"tools/*.kt\"]\n" +
                 "exclude = [{ path = \"models/**\", reason = \"the models by design\" }]\n" +
-                "[tests.rules.I5]\nexclude = []\n[tests.rules.T2b]\nprefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
+                "[tests.rules.fixed-sleep]\nexclude = []\n[tests.rules.boundary-from-production-constant]\n" +
+                "prefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +
                 "[exemptions]\nafter = []\n"
 
         assertThat(changes(base, current)).isEmpty()
@@ -108,7 +115,10 @@ class LooseningTest {
     fun `compares the working tree with each configuration file of the commit, and with the defaults without one`() {
         val repository = Repository(work.resolve("repo"))
         val kept = ".claude/code-slop/code-slop.toml"
-        repository.write("code-slop.toml", "[tests.rules.N5]\nenabled = false\nreason = \"the old tests\"\n")
+        repository.write(
+            "code-slop.toml",
+            "[tests.rules.skip-without-reason]\nenabled = false\nreason = \"the old tests\"\n"
+        )
         repository.write(kept, "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
         repository.commit()
         val head = repository.git("rev-parse", "HEAD")
@@ -122,7 +132,7 @@ class LooseningTest {
         assertThat(strict).isEmpty()
         assertThat(violations + fresh).hasSize(2).allSatisfy {
             assertThat(it.path).isEqualTo(kept)
-            assertThat(it.message).startsWith("[A2] Against ").contains("[hook] tests = false")
+            assertThat(it.message).startsWith("[change-weakens-test] Against ").contains("[hook] tests = false")
         }
         assertThat(fresh.single().message).contains("the start")
     }

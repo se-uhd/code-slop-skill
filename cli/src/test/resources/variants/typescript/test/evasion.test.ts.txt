@@ -4,47 +4,47 @@ import { setTimeout } from "node:timers/promises";
 import { check } from "../src/app";
 
 describe("evasion", () => {
-  it.only.each([1, 2])("focused each %i", (n) => { expect(check(n)).toBe("x"); }); // variant V01 N6
-  describe.only.each([1])("focused describe each %i", () => {}); // variant V02 N6
-  test.concurrent.only("focused concurrent", async () => {}); // variant V03 N6
-  it.skip.each([1])("skipped each %i", () => {}); // variant V04 N5
-  test.skipIf(true)("skipped if", () => {}); // variant V05 N5
+  it.only.each([1, 2])("focused each %i", (n) => { expect(check(n)).toBe("x"); }); // variant V01 focused-test
+  describe.only.each([1])("focused describe each %i", () => {}); // variant V02 focused-test
+  test.concurrent.only("focused concurrent", async () => {}); // variant V03 focused-test
+  it.skip.each([1])("skipped each %i", () => {}); // variant V04 skip-without-reason
+  test.skipIf(true)("skipped if", () => {}); // variant V05 skip-without-reason
   it("prop", () => {
-    expect(check(1)).toBeTruthy; // variant V06 N4
+    expect(check(1)).toBeTruthy; // variant V06 assertion-without-check
   });
   it("not", () => {
-    expect(check(1)).not; // variant V07 N4
+    expect(check(1)).not; // variant V07 assertion-without-check
   });
   it("soft", () => {
-    expect.soft(check(1)); // variant V08 N4
+    expect.soft(check(1)); // variant V08 assertion-without-check
   });
   it("broad", () => {
-    expect(() => check(-1)).toThrow(Error); // variant V09a N9
-    expect(() => check(-1)).toThrow(""); // variant V09b N9
+    expect(() => check(-1)).toThrow(Error); // variant V09a broad-expected-failure
+    expect(() => check(-1)).toThrow(""); // variant V09b broad-expected-failure
   });
   it("void", async () => {
-    void expect(Promise.resolve(1)).resolves.toBe(2); // variant V10 N3
+    void expect(Promise.resolve(1)).resolves.toBe(2); // variant V10 assertion-not-awaited
   });
   it("catch", async () => {
-    expect(Promise.resolve(1)).resolves.toBe(2).catch(() => {}); // variant V11 N3
+    expect(Promise.resolve(1)).resolves.toBe(2).catch(() => {}); // variant V11 assertion-not-awaited
   });
   it("forEach", async () => {
-    [1, 2].forEach(async (n) => expect(Promise.resolve(n)).resolves.toBe(3)); // variant V12 N3
+    [1, 2].forEach(async (n) => expect(Promise.resolve(n)).resolves.toBe(3)); // variant V12 assertion-not-awaited
     [1, 2].forEach(async (n) => {
-      await expect(Promise.resolve(n)).resolves.toBe(3); // variant V12b N3
+      await expect(Promise.resolve(n)).resolves.toBe(3); // variant V12b assertion-not-awaited
     });
   });
   it("trivial", () => {
-    expect("a").toBe("a"); // variant V13a T3
-    expect(true).toBeTruthy(); // variant V13b T3
+    expect("a").toBe("a"); // variant V13a always-passing-test
+    expect(true).toBeTruthy(); // variant V13b always-passing-test
   });
   it("sleep", async () => {
-    await setTimeout(1000); // variant V14 I5
-    await wait(1000); // variant V14b I5
+    await setTimeout(1000); // variant V14 fixed-sleep
+    await wait(1000); // variant V14b fixed-sleep
   });
   it("loop", async () => {
     for (let i = 0; i < 1; i++) {
-      await new Promise((r) => globalThis.setTimeout(r, 1000)); // variant V15 I5
+      await new Promise((r) => globalThis.setTimeout(r, 1000)); // variant V15 fixed-sleep
     }
   });
   it("polls", async () => {

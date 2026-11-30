@@ -89,11 +89,11 @@ words of its table of vocabulary to avoid whose scope starts with `Retired` ([ch
 glossary = "GLOSSARY.md"
 ```
 
-The table itself quotes these words, so MD9 refuses its rows as well. Put an exemption comment on the line above the
-table, which covers the table up to the next blank line:
+The table itself quotes these words, so `no-avoided-words-in-markdown` refuses its rows as well. Put an exemption
+comment on the line above the table, which covers the table up to the next blank line:
 
 ```markdown
-<!-- code-slop: allow MD9 the table lists the words that the repository avoids -->
+<!-- code-slop: allow no-avoided-words-in-markdown the table lists the words that the repository avoids -->
 | Avoid | Use instead | Scope and reason |
 ```
 

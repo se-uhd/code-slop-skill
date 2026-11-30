@@ -42,10 +42,10 @@ class FollowsTest {
         repository.write("Sources/main.swift", "func apply(_ update: Int) -> Int {\n    return update + 2\n}\n")
         val changed = rules()
 
-        assertThat(missing).containsExactly("T6c")
+        assertThat(missing).containsExactly("tests-copied-production-function")
         assertThat(Files.readString(repository.root.resolve(test))).containsPattern("sha256:[0-9a-f]{12}")
         assertThat(recorded).isEmpty()
-        assertThat(changed).containsExactly("T6c")
+        assertThat(changed).containsExactly("tests-copied-production-function")
     }
 
     @Test
@@ -79,7 +79,10 @@ class FollowsTest {
         val findings = Scanner(repository.root, Config.EMPTY).scan(listOf(test)).errors
         updateFollows()
 
-        assertThat(findings.map { it.rule to it.line }).containsExactly("T6c" to 1, "T6c" to 3)
+        assertThat(findings.map { it.rule to it.line }).containsExactly(
+            "tests-copied-production-function" to 1,
+            "tests-copied-production-function" to 3
+        )
         assertThat(findings.first().message).contains("apply", "--update-follows")
         assertThat(findings.last().message).contains("../${outside.fileName}")
         assertThat(Files.readString(repository.root.resolve(test)))
@@ -94,7 +97,7 @@ class FollowsTest {
         repository.write("Sources/main.swift", "func other() {\n}\n")
         repository.write(test, "// code-slop: follows Sources/main.swift#\"apply(_ update:\" sha256:000000000000\n")
 
-        assertThat(rules()).containsExactly("T6c")
+        assertThat(rules()).containsExactly("tests-copied-production-function")
     }
 
     @Test

@@ -4,18 +4,18 @@ import { scheduler } from "node:timers/promises";
 import { suite, test } from "node:test";
 import { total, load } from "../src/app.ts";
 
-suite.only("focused suite", () => {}); // variant N01 N6
-test("context skip", (t) => { t.skip(); assert.equal(total(1, 2), 3); }); // variant N02 N5
+suite.only("focused suite", () => {}); // variant N01 focused-test
+test("context skip", (t) => { t.skip(); assert.equal(total(1, 2), 3); }); // variant N02 skip-without-reason
 test("context skip with a message", (t) => { t.skip("Waits for issue 42"); assert.equal(total(1, 2), 3); });
 test("t", async () => {
   const x = total(1, 2);
-  strictEqual(x, x); // variant N03 T3
-  assert.strict.equal(x, x); // variant N04 T3
-  assert.throws(() => total(1, 2), Error); // variant N05 N9
-  throws(() => total(1, 2)); // variant N06 N9
-  rejects(load()); // variant N07 N3,N9
+  strictEqual(x, x); // variant N03 always-passing-test
+  assert.strict.equal(x, x); // variant N04 always-passing-test
+  assert.throws(() => total(1, 2), Error); // variant N05 broad-expected-failure
+  throws(() => total(1, 2)); // variant N06 broad-expected-failure
+  rejects(load()); // variant N07 assertion-not-awaited,broad-expected-failure
   await rejects(load(), TypeError);
   const sleep = promisify(setTimeout);
-  await sleep(1000); // variant N08 I5
-  await scheduler.wait(1000); // variant N09 I5
+  await sleep(1000); // variant N08 fixed-sleep
+  await scheduler.wait(1000); // variant N09 fixed-sleep
 });

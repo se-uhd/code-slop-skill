@@ -7,7 +7,7 @@ file = "package.json"
 contains = '"vitest"'
 
 [[rule]]
-id = "N6"
+id = "focused-test"
 bad = '''
 it.only('adds the prices', () => {
   expect(total([1, 2])).toBe(3)
@@ -20,7 +20,7 @@ it('adds the prices', () => {
 '''
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 bad = '''
 it.skip('adds the prices', () => {})
 xit('rounds the total', () => {})
@@ -32,7 +32,7 @@ it('adds the prices', () => {
 '''
 
 [[rule]]
-id = "N9"
+id = "broad-expected-failure"
 bad = '''
 expect(() => order(-1)).toThrow()
 '''
@@ -42,7 +42,7 @@ expect(() => order(1)).not.toThrow()
 '''
 
 [[rule]]
-id = "N4"
+id = "assertion-without-check"
 bad = '''
 expect(total([1, 2]))
 '''
@@ -51,7 +51,7 @@ expect(total([1, 2])).toBe(3)
 '''
 
 [[rule]]
-id = "N3"
+id = "assertion-not-awaited"
 bad = '''
 it('loads the order', () => {
   expect(load(7)).resolves.toEqual(order)
@@ -64,7 +64,7 @@ it('loads the order', async () => {
 '''
 
 [[rule]]
-id = "I9"
+id = "unread-large-snapshot"
 bad = '''
 expect(render(page)).toMatchSnapshot()
 '''
@@ -73,7 +73,7 @@ expect(render(page).title).toBe('Orders')
 '''
 
 [[rule]]
-id = "I2"
+id = "checks-calls-not-outcome"
 bad = '''
 expect(save).toHaveBeenCalledTimes(2)
 '''
@@ -83,7 +83,7 @@ expect(remove).toHaveBeenCalledTimes(0)
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 expect(true).toBe(true)
 expect(total).toEqual(total)
@@ -93,7 +93,7 @@ expect(total([1, 2])).toBe(3)
 '''
 
 [[rule]]
-id = "N11"
+id = "weak-assertion-of-known-value"
 bad = '''
 expect(order.id).toBeDefined()
 '''
@@ -102,7 +102,7 @@ expect(order.id).toBe(7)
 '''
 
 [[rule]]
-id = "F6"
+id = "retry-hides-flaky-test"
 bad = '''
 test('adds the prices', { retry: 3 }, () => {
   expect(total([100, 200])).toBe(300)
@@ -115,7 +115,7 @@ test('adds the prices', () => {
 '''
 
 # The queries of Testing Library search an element by its text, and the matcher of jest-dom passes when the query finds
-# the element. With `.not` before the matcher, I1 reads the check as one of absence.
+# the element. With `.not` before the matcher, `repeats-production-text` reads the check as one of absence.
 [searches]
 calls = ['(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)']
 present = ["toBeInTheDocument"]

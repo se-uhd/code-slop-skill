@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-func TestTagged(t *testing.T) { // variant R2-G16b T3c: logs and never fails
-	time.Sleep(time.Second) // variant R2-G15 I5: plain go test builds a file under !integration
-	if err := Find("x"); err != nil { // variant R2-G16 T3c
+func TestTagged(t *testing.T) { // variant R2-G16b logs-instead-of-failing: logs and never fails
+	time.Sleep(time.Second) // variant R2-G15 fixed-sleep: plain go test builds a file under !integration
+	if err := Find("x"); err != nil { // variant R2-G16 logs-instead-of-failing
 		t.Log(err)
 	}
 }

@@ -16,4 +16,31 @@ class AsyncWithoutAwaitTest {
 
         assertThat(Detection(root).lines(VitestAsyncWithoutAwait(), "cart.test.ts", text)).containsExactly(2)
     }
+
+    @Test
+    fun `an async function that runs at once counts only for the assertions inside it`() {
+        val text =
+            """
+            expect(total()).toBe(1);
+            (async () => {
+              await load();
+            })();
+            expect(total()).toBe(2);
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(VitestAsyncWithoutAwait(), "cart.test.ts", text)).isEmpty()
+    }
+
+    @Test
+    fun `the findings of an async function that runs at once and of an assertion come in the order of their lines`() {
+        val text =
+            """
+            (async () => {
+              expect(total()).toBe(1);
+            })();
+            expect(load()).resolves.toBe(1);
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(VitestAsyncWithoutAwait(), "cart.test.ts", text)).containsExactly(1, 4)
+    }
 }

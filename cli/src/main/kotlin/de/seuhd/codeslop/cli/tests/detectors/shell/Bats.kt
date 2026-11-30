@@ -159,12 +159,12 @@ internal object BatsTests {
 }
 
 /**
- * T11: bats ignores the status of a check in an `&&` list unless it is the last command of the test. Bash before 4.1
- * does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false` follows it. The
- * second case applies only when `[tests.bats] bash` names a Bash before 4.1 that runs the tests.
+ * `ignored-check-status`: bats ignores the status of a check in an `&&` list unless it is the last command of the test.
+ * Bash before 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false`
+ * follows it. The second case applies only when `[tests.bats] bash` names a Bash before 4.1 that runs the tests.
  */
 class BatsCheckBeforeAnd : Detector {
-    override val rule = "T11"
+    override val rule = "ignored-check-status"
     override val profile = PROFILE
 
     override fun detect(
@@ -219,9 +219,12 @@ class BatsCheckBeforeAnd : Detector {
     }
 }
 
-/** T3: a `run` with a status and output that the test never reads. Printing them does not count as reading. */
+/**
+ * `always-passing-test`: a `run` with a status and output that the test never reads. Printing them does not count as
+ * reading.
+ */
 class BatsUnreadRun : Detector {
-    override val rule = "T3"
+    override val rule = "always-passing-test"
     override val profile = PROFILE
 
     override fun detect(
@@ -302,12 +305,12 @@ abstract class CommandDetector(
     ): Boolean
 }
 
-/** N5: `skip` without a reason, also with an empty one. */
-class BatsSkipWithoutReason : CommandDetector("N5", "A skip without a reason. Pass the reason.") {
+/** `skip-without-reason`: `skip` without a reason, also with an empty one. */
+class BatsSkipWithoutReason : CommandDetector("skip-without-reason", "A skip without a reason. Pass the reason.") {
     override fun matches(
         file: SourceFile,
         command: ShellCommands.Command
-    ): Boolean = command.name == "skip" && command.arguments.all { it.trim('"', '\'').isBlank() }
+    ): Boolean = command.name == "skip" && command.arguments.asSequence().all { it.trim('"', '\'').isBlank() }
 }
 
 internal object Sleeps {
@@ -346,12 +349,12 @@ internal object Sleeps {
 }
 
 /**
- * I5: `sleep` with any duration, also by its path, through `command`, or in a substitution, outside a loop that polls
- * for a condition and outside the background.
+ * `fixed-sleep`: `sleep` with any duration, also by its path, through `command`, or in a substitution, outside a loop
+ * that polls for a condition and outside the background.
  */
 class BatsSleep :
     CommandDetector(
-        "I5",
+        "fixed-sleep",
         "A fixed sleep makes the test slow and flaky. Wait for the condition in a loop with a deadline."
     ) {
     override fun matches(
@@ -361,12 +364,12 @@ class BatsSleep :
 }
 
 /**
- * I5 as a candidate: a sleep in the background, such as `( sleep 1; unlock ) &`, which acts on the code under test
- * after a delay while the test waits for it. The delay decides whether the code sees the event in time.
+ * `fixed-sleep` as a candidate: a sleep in the background, such as `( sleep 1; unlock ) &`, which acts on the code
+ * under test after a delay while the test waits for it. The delay decides whether the code sees the event in time.
  */
 class BatsDelayedAction :
     CommandDetector(
-        "I5",
+        "fixed-sleep",
         "A command runs in the background after a fixed delay, so the outcome depends on the time. Trigger the " +
             "event when the code waits for it."
     ) {
@@ -379,12 +382,12 @@ class BatsDelayedAction :
 }
 
 /**
- * T3: a check that compares a value with itself, such as `[ "$output" = "$output" ]` or
+ * `always-passing-test`: a check that compares a value with itself, such as `[ "$output" = "$output" ]` or
  * `assert_equal "$status" "$status"`, and holds whatever the command did.
  */
 class BatsSelfComparison :
     CommandDetector(
-        "T3",
+        "always-passing-test",
         "The check compares a value with itself, so it never fails. Compare with the expected value."
     ) {
     override fun matches(
@@ -423,18 +426,21 @@ class BatsSelfComparison :
     }
 }
 
-/** F6: `BATS_TEST_RETRIES` runs a failed test again, so a flaky test passes. */
+/** `retry-hides-flaky-test`: `BATS_TEST_RETRIES` runs a failed test again, so a flaky test passes. */
 class BatsRetry :
     PatternDetector(
-        "F6",
+        "retry-hides-flaky-test",
         PROFILE,
         """\bBATS_TEST_RETRIES=["']?[1-9]""",
         "A retry hides a flaky test. Remove BATS_TEST_RETRIES, and fix the cause of the flakiness."
     )
 
-/** N6: the tag `bats:focus` in a comment `# bats test_tags=` or `# bats file_tags=` runs the tagged tests alone. */
+/**
+ * `focused-test`: the tag `bats:focus` in a comment `# bats test_tags=` or `# bats file_tags=` runs the tagged tests
+ * alone.
+ */
 class BatsFocusedTest : Detector {
-    override val rule = "N6"
+    override val rule = "focused-test"
     override val profile = PROFILE
 
     private val tag = Regex("""^\s*#\s*bats\s+(?:test|file)_tags=.*\bbats:focus\b""")
@@ -449,11 +455,17 @@ class BatsFocusedTest : Detector {
 }
 
 class BatsClock :
-    PatternDetector("F2", PROFILE, """\$\(\s*date\b""", "The test reads the wall clock.", Severity.CANDIDATE)
+    PatternDetector(
+        "uncontrolled-clock-or-locale",
+        PROFILE,
+        """\$\(\s*date\b""",
+        "The test reads the wall clock.",
+        Severity.CANDIDATE
+    )
 
 class BatsPositionalArguments :
     PatternDetector(
-        "I12",
+        "double-reads-arguments-by-position",
         PROFILE,
         """\$\{[@*]:\s*-\d""",
         "A stub reads arguments by position, so reordering the flags fails the test.",

@@ -55,7 +55,13 @@ class CommentCheckCasesTest {
 
         val violations = check(mapOf("src/a.ts" to code), PI_MAIL)
 
-        assertThat(violations).containsExactly("src/a.ts:1 CM2", "src/a.ts:6 CM1", "src/a.ts:7 CM1")
+        assertThat(
+            violations
+        ).containsExactly(
+            "src/a.ts:1 short-pointer",
+            "src/a.ts:6 comment-is-a-pointer",
+            "src/a.ts:7 comment-is-a-pointer"
+        )
     }
 
     @Test
@@ -77,7 +83,7 @@ class CommentCheckCasesTest {
             export function f() {}
             """.trimIndent()
 
-        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 CM3")
+        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 short-doc-comment")
     }
 
     @Test
@@ -102,7 +108,9 @@ class CommentCheckCasesTest {
             }
             """.trimIndent()
 
-        assertThat(check(mapOf("p/p.go" to code), MATTERMOST)).containsExactly("p/p.go:4 CM3", "p/p.go:10 CM1")
+        assertThat(
+            check(mapOf("p/p.go" to code), MATTERMOST)
+        ).containsExactly("p/p.go:4 short-doc-comment", "p/p.go:10 comment-is-a-pointer")
     }
 
     @Test
@@ -114,7 +122,7 @@ class CommentCheckCasesTest {
                 "[comments]\nlanguages = [\"shell\"]\n"
             )
 
-        assertThat(violations).containsExactly("bin/check:5 CM1")
+        assertThat(violations).containsExactly("bin/check:5 comment-is-a-pointer")
     }
 
     @Test
@@ -135,9 +143,9 @@ class CommentCheckCasesTest {
         val absolute = check(files, TYPESCRIPT, CheckTarget.Files(listOf(dir.resolve("repo/src/b.ts"))))
         val commits = check(files, TYPESCRIPT, CheckTarget.Commits("HEAD"))
 
-        assertThat(relative).containsExactly("src/a.ts:1 CM1")
-        assertThat(absolute).containsExactly("src/b.ts:1 CM1")
-        assertThat(commits).containsExactly("src/a.ts:1 CM1", "src/b.ts:1 CM1")
+        assertThat(relative).containsExactly("src/a.ts:1 comment-is-a-pointer")
+        assertThat(absolute).containsExactly("src/b.ts:1 comment-is-a-pointer")
+        assertThat(commits).containsExactly("src/a.ts:1 comment-is-a-pointer", "src/b.ts:1 comment-is-a-pointer")
     }
 
     @Test
@@ -145,7 +153,7 @@ class CommentCheckCasesTest {
         val violations =
             check(mapOf("src/a.ts" to PLAIN, "vendor/b.ts" to PLAIN), "${TYPESCRIPT}exclude = [\"vendor/**\"]\n")
 
-        assertThat(violations).containsExactly("src/a.ts:1 CM1")
+        assertThat(violations).containsExactly("src/a.ts:1 comment-is-a-pointer")
     }
 
     @Test
@@ -156,11 +164,11 @@ class CommentCheckCasesTest {
             // because the user reads the output
             console.log(x);
 
-            // code-slop: allow I5 the fake answers late
+            // code-slop: allow fixed-sleep the fake answers late
             wait(x);
             """.trimIndent()
 
-        assertThat(check(mapOf("src/b.ts" to code), TYPESCRIPT)).containsExactly("src/b.ts:1 CM1")
+        assertThat(check(mapOf("src/b.ts" to code), TYPESCRIPT)).containsExactly("src/b.ts:1 comment-is-a-pointer")
     }
 
     @Test
@@ -182,13 +190,13 @@ class CommentCheckCasesTest {
         val allowed = check(mapOf("src/d.ts" to code), PI_MAIL)
         val defaults = check(mapOf("src/d.ts" to code), TYPESCRIPT)
 
-        assertThat(allowed).containsExactly("src/d.ts:5 CM1", "src/d.ts:7 CM1")
+        assertThat(allowed).containsExactly("src/d.ts:5 comment-is-a-pointer", "src/d.ts:7 comment-is-a-pointer")
         assertThat(defaults).containsExactly(
-            "src/d.ts:1 CM1",
-            "src/d.ts:3 CM1",
-            "src/d.ts:5 CM1",
-            "src/d.ts:7 CM1",
-            "src/d.ts:9 CM1"
+            "src/d.ts:1 comment-is-a-pointer",
+            "src/d.ts:3 comment-is-a-pointer",
+            "src/d.ts:5 comment-is-a-pointer",
+            "src/d.ts:7 comment-is-a-pointer",
+            "src/d.ts:9 comment-is-a-pointer"
         )
     }
 
@@ -200,8 +208,8 @@ class CommentCheckCasesTest {
         val drafts = check(files, "[comments]\nlanguages = [\"python\"]\npointers = [\"adr\", \"adr-draft\"]\n")
         val records = check(files, "[comments]\nlanguages = [\"python\"]\n")
 
-        assertThat(drafts).containsExactly("src/p.py:3 CM1")
-        assertThat(records).containsExactly("src/p.py:1 CM1", "src/p.py:3 CM1")
+        assertThat(drafts).containsExactly("src/p.py:3 comment-is-a-pointer")
+        assertThat(records).containsExactly("src/p.py:1 comment-is-a-pointer", "src/p.py:3 comment-is-a-pointer")
     }
 
     @Test
@@ -227,8 +235,8 @@ class CommentCheckCasesTest {
         val group = check(mapOf("src/e.ts" to code), TYPESCRIPT)
         val one = check(mapOf("src/e.ts" to code), "${TYPESCRIPT}pointer-lines = \"one\"\n")
 
-        assertThat(group).containsExactly("src/e.ts:6 CM2")
-        assertThat(one).containsExactly("src/e.ts:1 CM2", "src/e.ts:6 CM2")
+        assertThat(group).containsExactly("src/e.ts:6 short-pointer")
+        assertThat(one).containsExactly("src/e.ts:1 short-pointer", "src/e.ts:6 short-pointer")
     }
 
     @Test
@@ -251,7 +259,7 @@ class CommentCheckCasesTest {
         val counted = check(mapOf("src/f.ts" to code), "${TYPESCRIPT}max-doc-lines = 5\ncount-blank-doc-lines = true\n")
 
         assertThat(skipped).isEmpty()
-        assertThat(counted).containsExactly("src/f.ts:1 CM3")
+        assertThat(counted).containsExactly("src/f.ts:1 short-doc-comment")
     }
 
     @Test
@@ -282,7 +290,11 @@ class CommentCheckCasesTest {
 
         assertThat(
             check(mapOf("p/g.go" to code), MATTERMOST)
-        ).containsExactly("p/g.go:5 CM1", "p/g.go:10 CM1", "p/g.go:13 CM1")
+        ).containsExactly(
+            "p/g.go:5 comment-is-a-pointer",
+            "p/g.go:10 comment-is-a-pointer",
+            "p/g.go:13 comment-is-a-pointer"
+        )
     }
 
     private companion object {

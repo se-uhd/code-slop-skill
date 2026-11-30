@@ -60,7 +60,9 @@ class CommonDetectorsTest {
     @Test
     fun `finds an asserted text that the production code spells out as well`() {
         assertThat(lines(TextSpelledTwice(), asserted)).containsExactly(1, 6)
-        assertThat(lines(TextSpelledTwice(), asserted, config = minWords("I1", 2))).containsExactly(1, 4, 6)
+        assertThat(
+            lines(TextSpelledTwice(), asserted, config = minWords("repeats-production-text", 2))
+        ).containsExactly(1, 4, 6)
         assertThat(lines(TextSpelledTwice(), asserted, files = emptyMap())).isEmpty()
     }
 
@@ -191,7 +193,9 @@ class CommonDetectorsTest {
                 "assertThat(message(3)).isEqualTo(\"The cart holds 3 items and no more.\")\n"
 
         assertThat(lines(ProseInAssertion(), text)).containsExactly(1)
-        assertThat(lines(ProseInAssertion(), asserted, config = minWords("I1b", 2))).containsExactly(4, 5)
+        assertThat(
+            lines(ProseInAssertion(), asserted, config = minWords("compares-incidental-prose", 2))
+        ).containsExactly(4, 5)
     }
 
     @Test

@@ -11,7 +11,7 @@
 # and the examples are data: this file defines the words that it lists, so the check of the avoided words skips it.
 
 [[rule]]
-id = "W1"
+id = "no-typographic-characters"
 title = "The text uses the typed characters for dashes, arrows, and quotes"
 trope = "Em-dash addiction (consistent); Unicode decoration (fading)"
 detection = "deterministic"
@@ -51,7 +51,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W2"
+id = "no-emoji-in-messages"
 title = "A commit message or a message of a program has no emoji"
 trope = "Unicode decoration (fading)"
 detection = "deterministic"
@@ -79,7 +79,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W3"
+id = "sentence-within-word-limit"
 title = "A sentence of a comment, a message, an instruction, or a brief has at most 35 words"
 detection = "deterministic"
 detector = "sentence-length"
@@ -106,8 +106,8 @@ examples = [
 ]
 
 [[rule]]
-id = "W4"
-title = "A commit message, a message, a post, a brief, or a reply uses none of the words that the repository avoids"
+id = "no-avoided-words-in-messages"
+title = "A message, a commit message, or a text of a session uses none of the avoided words"
 trope = "Synonym cycling (new); Forced figurative language (new)"
 detection = "deterministic"
 detector = "vocabulary"
@@ -132,13 +132,13 @@ fix = "Write the term that the message of the check names."
 exemption = "A code span and a quoted name keep their wording, and an identifier keeps its name until a rename."
 references = ["ai-slop-skill, rules-general.md (G.one-term)", "tropes.fyi, Synonym cycling"]
 examples = [
-  { kind = "commit", bad = "fix(scanner): keep the escape hatch\n\n- Keep the escape hatch of T3", good = "fix(scanner): keep the exemption\n\n- Keep the exemption of T3" },
+  { kind = "commit", bad = "fix(scanner): keep the escape hatch\n\n- Keep the escape hatch of `always-passing-test`", good = "fix(scanner): keep the exemption\n\n- Keep the exemption of `always-passing-test`" },
   { kind = "message", bad = "The escape hatch needs a reason", good = "The exemption needs a reason" },
-  { kind = "post", bad = "Keeps the escape hatch of T3.", good = "Keeps the exemption of T3." },
+  { kind = "post", bad = "Keeps the escape hatch of the scanner.", good = "Keeps the exemption of the scanner." },
 ]
 
 [[rule]]
-id = "W5"
+id = "no-first-person-voice"
 title = "A comment or a commit message does not speak as the writer"
 trope = "Reasoning leak (new)"
 detection = "deterministic"
@@ -170,7 +170,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W6"
+id = "no-self-announcement"
 title = "A commit message or a post does not announce itself"
 trope = "Preamble (new)"
 detection = "deterministic"
@@ -197,7 +197,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W7"
+id = "no-magic-adverbs"
 title = "The text uses no magic adverb"
 trope = "\"Quietly\" and other magic adverbs (consistent)"
 detection = "deterministic"
@@ -229,7 +229,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W8"
+id = "no-appeal-to-familiarity"
 title = "The text does not appeal to what everyone knows"
 trope = "Appeal to familiarity (new)"
 detection = "deterministic"
@@ -260,7 +260,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W9"
+id = "no-promotional-language"
 title = "The text does not advertise"
 trope = "Promotional language (new)"
 detection = "deterministic"
@@ -292,7 +292,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W10"
+id = "no-question-headings"
 title = "A heading names its topic instead of asking a question"
 trope = "\"Where / What / Why\" headers (new)"
 detection = "deterministic"
@@ -323,7 +323,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W11"
+id = "sentence-case-headings"
 title = "A heading is in sentence case"
 trope = "Title case headings (consistent)"
 detection = "deterministic"
@@ -357,7 +357,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W12"
+id = "plain-location-wording"
 title = "The text says where a thing is without saying that it lives there"
 trope = "\"Where it actually lives\" (new)"
 detection = "deterministic"
@@ -388,7 +388,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W13"
+id = "no-suspense-transitions"
 title = "The text uses no suspense transition"
 trope = "\"Here's the kicker\" (consistent)"
 detection = "deterministic"
@@ -412,7 +412,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W14"
+id = "no-ornate-nouns"
 title = "The text uses no ornate noun for a field or a whole"
 trope = "\"Tapestry\" and \"landscape\" (consistent)"
 detection = "deterministic"
@@ -434,7 +434,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W15"
+id = "no-patronizing-analogies"
 title = "The text explains without a patronizing analogy"
 trope = "\"Think of it as...\" (fading)"
 detection = "deterministic"
@@ -460,7 +460,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W16"
+id = "no-imagine-openings"
 title = "A document does not open a paragraph with Imagine"
 trope = "\"Imagine a world where...\" (fading)"
 detection = "deterministic"
@@ -483,7 +483,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W17"
+id = "plain-copula"
 title = "The text uses a plain copula instead of `serves as`"
 trope = "The \"serves as\" dodge (fading)"
 detection = "deterministic"
@@ -507,7 +507,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W18"
+id = "no-inflated-verbs"
 title = "The text uses the plain verb instead of an inflated one"
 trope = "\"Delve\" and friends (fading)"
 detection = "deterministic"
@@ -543,7 +543,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W19"
+id = "no-worth-noting-phrases"
 title = "The text has no lead-in that announces a note"
 trope = "\"It's worth noting\" (fading)"
 detection = "deterministic"
@@ -569,7 +569,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W20"
+id = "no-pedagogical-voice"
 title = "The text does not walk the reader through the steps"
 trope = "\"Let's break this down\" (fading)"
 detection = "deterministic"
@@ -593,7 +593,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W21"
+id = "no-summary-announcement"
 title = "A comment or a commit message does not announce a summary"
 trope = "Signposted conclusion (consistent)"
 detection = "deterministic"
@@ -619,7 +619,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W22"
+id = "no-figurative-jargon"
 title = "The text uses plain words instead of figurative jargon"
 trope = "Forced figurative language (new)"
 detection = "deterministic"
@@ -646,7 +646,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W23"
+id = "no-stock-phrases"
 title = "The text uses none of the stock phrases of ai-slop"
 detection = "deterministic"
 convention = "the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`"
@@ -673,7 +673,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W24"
+id = "no-personification"
 title = "A verb of a person has a person, a role, or a program as its subject"
 detection = "deterministic"
 detector = "patterns"
@@ -708,7 +708,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W30"
+id = "no-negative-parallelism"
 title = "The text does not correct a claim that nobody made"
 trope = "Negative parallelism (consistent)"
 detection = "heuristic"
@@ -734,7 +734,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W31"
+id = "no-punchy-fragments"
 title = "The text does not break into short fragments"
 trope = "Short punchy fragments (rising)"
 detection = "heuristic"
@@ -757,7 +757,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W32"
+id = "no-collaborative-we"
 title = "A comment does not narrate the code as we"
 trope = "Collaborative communication (consistent); Reasoning leak (new)"
 detection = "heuristic"
@@ -779,7 +779,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W33"
+id = "no-stakes-inflation"
 title = "The text states the effect instead of inflating it"
 trope = "Grandiose stakes inflation (rising)"
 detection = "heuristic"
@@ -801,7 +801,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W34"
+id = "no-compulsive-counting"
 title = "The text does not count what the reader does not track"
 trope = "Compulsive counting (new)"
 detection = "heuristic"
@@ -824,7 +824,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W35"
+id = "no-vague-attributions"
 title = "The text names its source instead of a vague authority"
 trope = "Vague attributions (consistent)"
 detection = "heuristic"
@@ -847,7 +847,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W36"
+id = "no-clipped-tails"
 title = "A sentence ends with its point, not with a clipped tail"
 trope = "Comma-clipped trailing phrase (new)"
 detection = "heuristic"
@@ -866,7 +866,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W37"
+id = "no-narrowing-denials"
 title = "The text does not narrow down through denials"
 trope = "\"Not X. Not Y. Just Z.\" (consistent)"
 detection = "heuristic"
@@ -888,7 +888,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W38"
+id = "no-disguised-enumeration"
 title = "Consecutive paragraphs do not count themselves"
 trope = "Excessive enumeration (rising)"
 detection = "heuristic"
@@ -911,7 +911,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W39"
+id = "no-self-answered-questions"
 title = "The text does not answer its own short question"
 trope = "\"The X? A Y.\" (fading)"
 detection = "heuristic"
@@ -932,7 +932,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W40"
+id = "no-repeated-openings"
 title = "Consecutive sentences or bullets do not open with the same words"
 trope = "Anaphora abuse (fading)"
 detection = "heuristic"
@@ -953,7 +953,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W41"
+id = "no-bold-item-openings"
 title = "A list does not bold the first words of every item"
 trope = "Bold-first bullets (fading)"
 detection = "heuristic"
@@ -977,7 +977,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W42"
+id = "no-performed-honesty"
 title = "The text does not perform honesty"
 trope = "False vulnerability (fading)"
 detection = "heuristic"
@@ -995,7 +995,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W43"
+id = "no-false-ranges"
 title = "The text does not list things as a range"
 trope = "False ranges (fading)"
 detection = "heuristic"
@@ -1017,7 +1017,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W44"
+id = "no-superficial-quality-claims"
 title = "A commit message does not claim a quality that the change does not show"
 trope = "Superficial analyses (fading)"
 detection = "heuristic"
@@ -1039,7 +1039,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W45"
+id = "no-hyphen-as-dash"
 title = "The text does not set a hyphen as a dash"
 trope = "Em-dash addiction (consistent)"
 detection = "heuristic"
@@ -1062,7 +1062,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W46"
+id = "no-announcing-doc-comment"
 title = "A doc comment does not announce its declaration"
 trope = "Preamble (new)"
 detection = "heuristic"
@@ -1083,7 +1083,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W47"
+id = "no-modal-need"
 title = "The text uses `only has to` instead of the modal `need only`"
 detection = "heuristic"
 detector = "words"
@@ -1109,14 +1109,15 @@ examples = [
 ]
 
 [[rule]]
-id = "W48"
+id = "one-point-per-long-sentence"
 title = "A sentence of 26 to 35 words in an instruction or a brief has one point"
 detection = "heuristic"
 detector = "sentence-length"
 kinds = ["instruction", "brief"]
 principle = """
-A sentence of an instruction or a brief has at most 25 words. A sentence of 26 to 35 words stays when it has one \
-point and the reader does not hold several clauses before the point. W3 refuses a sentence of more than 35 words.\
+A sentence of an instruction or a brief has at most 25 words. A sentence of 26 to 35 words stays when it has one point \
+and the reader does not hold several clauses before the point. `sentence-within-word-limit` refuses a sentence of more \
+than 35 words.\
 """
 rationale = """
 STE aims at 25 words and keeps a sentence of up to 35 words with one point. The detector counts the words, and only \
@@ -1133,7 +1134,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W49"
+id = "no-light-verb-phrases"
 title = "The text uses the verb of an action instead of a light verb and a noun"
 detection = "heuristic"
 detector = "patterns"
@@ -1158,7 +1159,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W50"
+id = "no-passive-without-actor"
 title = "The text names the actor instead of a passive verb"
 detection = "heuristic"
 detector = "patterns"
@@ -1183,7 +1184,7 @@ examples = [
 ]
 
 [[rule]]
-id = "W51"
+id = "no-list-announcement"
 title = "A sentence before a list states its claim instead of announcing the list"
 trope = "Preamble (new)"
 detection = "heuristic"
@@ -1212,22 +1213,23 @@ examples = [
 ]
 
 [[rule]]
-id = "W52"
+id = "define-abbreviations"
 title = "An abbreviation has a definition"
 trope = "Invented concept labels (rising)"
-detection = "heuristic"
+detection = "deterministic"
 detector = "abbreviations"
 kinds = ["instruction", "brief"]
+checked-by = ["check-markdown"]
 principle = """
 An abbreviation of capital letters, with or without digits, has a definition. The text defines it with its words, as \
 in `Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository \
-has a row for it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
+defines it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
 """
 rationale = """
 A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then \
 guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot \
-tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so a review judges \
-each candidate.\
+tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the glossary of \
+the repository defines such a name.\
 """
 fix = """
 Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the \
@@ -1237,7 +1239,8 @@ exemption = """
 A code span and a code block keep their words. A word that is no abbreviation stays. Such a word also appears in \
 lowercase in the text, such as `NEVER`, or it has more than five letters, such as `INVARIANT`. A word of the list \
 `capitals` is in capitals by a convention, such as a method of HTTP or a key word of RFC 2119, and it stays too. An \
-identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name.\
+identifier with a hyphen, such as `FR-10` or `CC-BY-4.0`, keeps its name. A name in capitals that a term or a variant \
+of the glossary holds, such as `TLA+` in `TLA+ model`, is defined.\
 """
 references = ["ai-slop-skill, rules-general.md (G.define-once)"]
 abbreviations = ["AI", "API", "ASCII", "CI", "CLI", "CPU", "CSS", "CSV", "DNS", "FAQ", "GB", "GPU", "GUI", "HEAD", "HTML", "HTTP", "HTTPS", "ID", "IDE", "IP", "ISO", "JDK", "JSON", "JVM", "KB", "LLM", "MB", "MIT", "OK", "OS", "PDF", "PNG", "PR", "README", "RFC", "SDK", "SHA", "SQL", "SSH", "SVG", "TCP", "TLS", "TODO", "TOML", "UI", "URI", "URL", "UTC", "UTF", "UUID", "VM", "XML", "YAML", "ZIP"]

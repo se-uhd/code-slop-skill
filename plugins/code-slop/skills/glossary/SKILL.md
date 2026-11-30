@@ -88,13 +88,13 @@ files of the repository.
 4. **Vocabulary to avoid.** Put the competing names that the sources replace into the table of vocabulary to avoid, with
    the sense in which each is avoided. A row whose scope starts with `Retired`, the word of ai-slop for retired
    vocabulary, avoids its words in every sense. The `code-slop.toml` of a repository can name the glossary in
-   `[vocabulary] glossary`. Then the checks of code-slop fail on every use of such a word: CM13 in comments, MD9 in
-   Markdown files, and W4 in commit messages and messages. `[vocabulary] glossary-scope` sets another pattern for such
-   rows.
-   Every other row avoids a word in one sense, which only a review judges. A term of the glossary is never vocabulary to
-   avoid. MD9 leaves the words of the table to the glossary itself, so its notes can name the old terms. A word of
-   `[vocabulary.avoid]` that the table does not list needs `<!-- code-slop: allow MD9 <reason> -->` on the line above
-   the table.
+   `[vocabulary] glossary`. Then the checks of code-slop fail on every use of such a word:
+   `no-avoided-words-in-comments` in comments, `no-avoided-words-in-markdown` in Markdown files, and
+   `no-avoided-words-in-messages` in commit messages and messages. `[vocabulary] glossary-scope` sets another pattern
+   for such rows. Every other row avoids a word in one sense, which only a review judges. A term of the glossary is
+   never vocabulary to avoid. `no-avoided-words-in-markdown` leaves the words of the table to the glossary itself, so
+   its notes can name the old terms. A word of `[vocabulary.avoid]` that the table does not list needs
+   `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` on the line above the table.
 
 5. **Check.** Run `java -jar "$JAR" glossary --check` with the exclusions of step 1. A violation is a defect unless you
    show that the row is wrong, which goes into the report as a revision of the row. Judge each candidate:

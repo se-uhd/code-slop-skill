@@ -17,10 +17,10 @@ import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 
 /**
- * The text of a repository that its glossary covers, read through the language adapters and their lexers. It holds
- * the prose of the comments, the Markdown files, and the string literals with prose of the source files outside the
- * tests. Quotations and the lines that an exemption comment of MD9 or CM13 covers stay out. It also holds the
- * identifiers, each split into its words.
+ * The text of a repository that its glossary covers, read through the language adapters and their lexers. It holds the
+ * prose of the comments, the Markdown files, and the string literals with prose of the source files outside the tests.
+ * Quotations and the lines that an exemption comment of `no-avoided-words-in-markdown` or
+ * `no-avoided-words-in-comments` covers stay out. It also holds the identifiers, each split into its words.
  */
 class Terms(
     private val config: Config
@@ -60,7 +60,7 @@ class Terms(
         if (path.lowercase().endsWith(".md")) {
             val lines = MarkdownLines.split(text)
             val exempt = MarkdownExemptions(lines, exemptions)
-            Sources.markdown(path, lines).forEach { add(it) { line -> exempt.covers(MD9, line - 1) } }
+            Sources.markdown(path, lines).forEach { add(it) { line -> exempt.covers(AVOIDED_IN_MARKDOWN, line - 1) } }
             return
         }
         val language = Languages.of(path) ?: return
@@ -73,7 +73,7 @@ class Terms(
                 ?: CommentSyntax.NONE
         val groups = CommentExtractor(syntax, exemptions).groups(file)
         val exempt = CommentExemptions(file, groups, exemptions)
-        Sources.comments(path, groups).forEach { add(it) { line -> exempt.covers(CM13, line) } }
+        Sources.comments(path, groups).forEach { add(it) { line -> exempt.covers(AVOIDED_IN_COMMENTS, line) } }
         val test = language.testPatterns.any { it.containsMatchIn(path) }
         if (!test) {
             val tokens = file.tokens
@@ -101,8 +101,8 @@ class Terms(
     }
 
     companion object {
-        private const val MD9 = "MD9"
-        private const val CM13 = "CM13"
+        private const val AVOIDED_IN_MARKDOWN = "no-avoided-words-in-markdown"
+        private const val AVOIDED_IN_COMMENTS = "no-avoided-words-in-comments"
         private val WORDS = Regex("""[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+""")
 
         /** The words of an identifier in lowercase, as in `ExemptionComment` or `exemption_comment`. */

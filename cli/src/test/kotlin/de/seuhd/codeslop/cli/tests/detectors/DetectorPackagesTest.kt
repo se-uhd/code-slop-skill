@@ -9,7 +9,7 @@ import kotlin.io.path.invariantSeparatorsPathString
 /** The detectors of a language use the helpers of `lang/` and `detectors/common/`, and no code of another language. */
 class DetectorPackagesTest {
     private val detectors =
-        // code-slop: allow I6 the layers of ADR 004 limit the imports between the detector packages
+        // code-slop: allow searches-source-text the layers of ADR 004 limit the imports between the detector packages
         Path.of(System.getProperty("user.dir"), "src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors")
 
     @Test

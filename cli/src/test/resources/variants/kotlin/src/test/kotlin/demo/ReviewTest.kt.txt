@@ -1,6 +1,6 @@
 package demo
 
-import org.apache.commons.lang3.reflect.FieldUtils // variant K31i I3
+import org.apache.commons.lang3.reflect.FieldUtils // variant K31i reaches-into-internals
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatException
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -30,11 +30,11 @@ class ReviewTest {
     private val projectDir = File(".")
 
     @Test
-    private fun privateTest() { // variant K01 N1
+    private fun privateTest() { // variant K01 runner-skips-test-form
         assertThat(Rating(1).stars).isEqualTo(2)
     }
 
-    inner class NotNested { // variant K02 N1
+    inner class NotNested { // variant K02 runner-skips-test-form
         @Test
         fun neverRuns() {
             assertThat(Rating(1).stars).isEqualTo(2)
@@ -49,12 +49,12 @@ class ReviewTest {
         }
     }
 
-    @[Test] fun bracketed() = assertThat(Rating(1).stars).isEqualTo(2) // variant K03 N1
+    @[Test] fun bracketed() = assertThat(Rating(1).stars).isEqualTo(2) // variant K03 runner-skips-test-form
 
     @Test
     fun assumptions() {
-        assumeTrue(false) // variant K04 N5
-        throw TestAbortedException() // variant K05 N5
+        assumeTrue(false) // variant K04 skip-without-reason
+        throw TestAbortedException() // variant K05 skip-without-reason
     }
 
     @Test
@@ -66,10 +66,10 @@ class ReviewTest {
 
     @Test
     fun swallowed() {
-        runCatching { assertThat(Rating(1).stars).isEqualTo(2) } // variant K06 N8
+        runCatching { assertThat(Rating(1).stars).isEqualTo(2) } // variant K06 swallowed-failure
         try {
             assertEquals(2, Rating(1).stars)
-        } catch (e: AssertionFailedError) { // variant K07 N8
+        } catch (e: AssertionFailedError) { // variant K07 swallowed-failure
         }
         val result = runCatching { assertThat(Rating(1).stars).isEqualTo(2) }
         result.getOrThrow()
@@ -77,33 +77,33 @@ class ReviewTest {
 
     @Test
     fun broad() {
-        assertThatException().isThrownBy { error("x") } // variant K08 N9
-        assertThatThrownBy { error("x") }.isInstanceOfAny(Exception::class.java) // variant K09 N9
-        assertThat(catchThrowable { error("x") }).isNotNull() // variant K10 N9
-        assertTrue(runCatching { error("x") }.isFailure) // variant K11 N9
+        assertThatException().isThrownBy { error("x") } // variant K08 broad-expected-failure
+        assertThatThrownBy { error("x") }.isInstanceOfAny(Exception::class.java) // variant K09 broad-expected-failure
+        assertThat(catchThrowable { error("x") }).isNotNull() // variant K10 broad-expected-failure
+        assertTrue(runCatching { error("x") }.isFailure) // variant K11 broad-expected-failure
         assertThat(catchThrowable { error("x") }).hasMessage("x")
     }
 
     @Test
     fun trivial() {
         val x = 3
-        assertThat(x).isNotNull().isEqualTo(x) // variant K12 T3
-        assertThat(1 + 1).isEqualTo(2) // variant K13 T3
-        assertEquals(expected = x, actual = x) // variant K14 T3
-        assertTrue(actual = true) // variant K15 T3
-        assertNotNull(1) // variant K16 T3
-        assertNotNull("$x") // variant K16b T3: a template is never null
+        assertThat(x).isNotNull().isEqualTo(x) // variant K12 always-passing-test
+        assertThat(1 + 1).isEqualTo(2) // variant K13 always-passing-test
+        assertEquals(expected = x, actual = x) // variant K14 always-passing-test
+        assertTrue(actual = true) // variant K15 always-passing-test
+        assertNotNull(1) // variant K16 always-passing-test
+        assertNotNull("$x") // variant K16b always-passing-test: a template is never null
         assertEquals("$x", "${x + 1}")
-        assertThat((x + 1) * 2).isEqualTo((x + 1) * 2) // variant K17 T3
-        then(x).isEqualTo(x) // variant K18 T3
+        assertThat((x + 1) * 2).isEqualTo((x + 1) * 2) // variant K17 always-passing-test
+        then(x).isEqualTo(x) // variant K18 always-passing-test
         assertThat(listOf(x)).first().isEqualTo(listOf(x))
     }
 
     @Test
     fun withoutCheck() {
-        assertThat(service).also { println(it) } // variant K19 N4
-        then(service) // variant K20 N4
-        Mockito.verify(service) // variant K21 N4
+        assertThat(service).also { println(it) } // variant K19 assertion-without-check
+        then(service) // variant K20 assertion-without-check
+        Mockito.verify(service) // variant K21 assertion-without-check
         assertThat(service).also { it.isNotNull() }
         with(assertThat(Rating(1).stars)) { isEqualTo(1) }
         val assertion = assertThat(Rating(1).stars)
@@ -113,49 +113,49 @@ class ReviewTest {
     @Test
     fun waits() =
         runTest {
-            do { Thread.sleep(500) } while (false) // variant K22 I5
-            LockSupport.parkNanos(1_000_000_000) // variant K23 I5
-            CountDownLatch(1).await(1, TimeUnit.SECONDS) // variant K24 I5
-            withContext(Dispatchers.Default) { delay(1000) } // variant K25 I5
-            println("waited ${Thread.sleep(100)}") // variant K26 I5
-            println("a ${"b ${Thread.sleep(100)}"}") // variant K26b I5: a template in a template
-            println("${listOf(100L).map { Thread.sleep(it) }}") // variant K26c I5: braces in a template
-            println("""waited ${Thread.sleep(100)}""") // variant K26d I5: a raw string
+            do { Thread.sleep(500) } while (false) // variant K22 fixed-sleep
+            LockSupport.parkNanos(1_000_000_000) // variant K23 fixed-sleep
+            CountDownLatch(1).await(1, TimeUnit.SECONDS) // variant K24 fixed-sleep
+            withContext(Dispatchers.Default) { delay(1000) } // variant K25 fixed-sleep
+            println("waited ${Thread.sleep(100)}") // variant K26 fixed-sleep
+            println("a ${"b ${Thread.sleep(100)}"}") // variant K26b fixed-sleep: a template in a template
+            println("${listOf(100L).map { Thread.sleep(it) }}") // variant K26c fixed-sleep: braces in a template
+            println("""waited ${Thread.sleep(100)}""") // variant K26d fixed-sleep: a raw string
             println("waited \${Thread.sleep(100)}")
             println("waited ${"Thread.sleep(100)"}")
-            listOf(100L).forEach(Thread::sleep) // variant K27 I5
-            await().pollDelay(2, TimeUnit.SECONDS).until { true } // variant K28 I5
-            runBlocking(block = { delay(1000) }) // variant K29 I5
+            listOf(100L).forEach(Thread::sleep) // variant K27 fixed-sleep
+            await().pollDelay(2, TimeUnit.SECONDS).until { true } // variant K28 fixed-sleep
+            runBlocking(block = { delay(1000) }) // variant K29 fixed-sleep
             delay(1000)
             await().pollDelay(0, TimeUnit.SECONDS).until { true }
         }
 
-    @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE") // variant K30 I3
+    @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE") // variant K30 reaches-into-internals
     @Test
     fun internals() {
-        FieldUtils.readField(service, "cache", true) // variant K31 I3
+        FieldUtils.readField(service, "cache", true) // variant K31 reaches-into-internals
     }
 
     @Test
     fun sources() {
-        File("$projectDir/src/main/kotlin/demo/Limits.kt").readText() // variant K32 I6
-        File("../demo/src/main/kotlin/demo/Limits.kt").readText() // variant K33 I6
-        File(System.getProperty("user.dir"), "src/main/kotlin/demo/Limits.kt").readText() // variant K34 I6
+        File("$projectDir/src/main/kotlin/demo/Limits.kt").readText() // variant K32 searches-source-text
+        File("../demo/src/main/kotlin/demo/Limits.kt").readText() // variant K33 searches-source-text
+        File(System.getProperty("user.dir"), "src/main/kotlin/demo/Limits.kt").readText() // variant K34 searches-source-text
         File("$service/src/main/kotlin/demo/Limits.kt").readText()
     }
 
     @Test
     fun limits() {
-        assertThat(Limits::MAX_CUPS.get() + 1).isEqualTo(4) // variant K35 T2b
-        assertThat(Limits.let { it.MAX_CUPS }).isEqualTo(3) // variant K36 T2b
-        assertThat(with(demo.Limits) { MAX_CUPS }).isEqualTo(3) // variant K37 T2b
-        assertThat(Rating(1).stars.toString()).isEqualTo("${Limits.MAX_CUPS + 1}") // variant K38 T2b
-        assertThat(Rating(1).stars.toString()).isEqualTo("at most $MAX_NOTE") // variant K38b T2b: a name in a template
+        assertThat(Limits::MAX_CUPS.get() + 1).isEqualTo(4) // variant K35 boundary-from-production-constant
+        assertThat(Limits.let { it.MAX_CUPS }).isEqualTo(3) // variant K36 boundary-from-production-constant
+        assertThat(with(demo.Limits) { MAX_CUPS }).isEqualTo(3) // variant K37 boundary-from-production-constant
+        assertThat(Rating(1).stars.toString()).isEqualTo("${Limits.MAX_CUPS + 1}") // variant K38 boundary-from-production-constant
+        assertThat(Rating(1).stars.toString()).isEqualTo("at most $MAX_NOTE") // variant K38b boundary-from-production-constant: a name in a template
         assertThat(Rating(1).stars.toString()).isEqualTo("at most \$MAX_NOTE")
     }
 
-    private fun Limits.overLimit() = MAX_CUPS + 1 // variant K39 T2b
+    private fun Limits.overLimit() = MAX_CUPS + 1 // variant K39 boundary-from-production-constant
 
     context(Limits)
-    private fun aboveLimit() = MAX_CUPS + 1 // variant K39b T2b
+    private fun aboveLimit() = MAX_CUPS + 1 // variant K39b boundary-from-production-constant
 }

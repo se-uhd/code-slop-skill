@@ -46,7 +46,7 @@ class LicenseNoticeTest {
             "// Copyright IBM Corp. 2016, 2025\n// SPDX-License-Identifier: MPL-2.0\n\npackage p\n\n" +
                 "func F() {\n\t// A plain comment.\n\tg()\n}\n"
 
-        assertThat(check(mapOf("p/p.go" to code), GO)).containsExactly("p/p.go:7 CM1")
+        assertThat(check(mapOf("p/p.go" to code), GO)).containsExactly("p/p.go:7 comment-is-a-pointer")
     }
 
     @Test
@@ -65,7 +65,7 @@ class LicenseNoticeTest {
                 "func F() {\n\t// Permission is hereby granted, free of charge, to any person.\n\tg()\n" +
                 "\t// Copyright 2020 Someone.\n\th()\n}\n"
 
-        assertThat(check(mapOf("p/p.go" to code), GO)).containsExactly("p/p.go:10 CM1")
+        assertThat(check(mapOf("p/p.go" to code), GO)).containsExactly("p/p.go:10 comment-is-a-pointer")
     }
 
     @Test
@@ -75,7 +75,7 @@ class LicenseNoticeTest {
                 "# A plain comment.\nx = 1\n"
 
         assertThat(check(mapOf("bin/run.py" to code), "[comments]\nlanguages = [\"python\"]\n"))
-            .containsExactly("bin/run.py:6 CM1")
+            .containsExactly("bin/run.py:6 comment-is-a-pointer")
     }
 
     @Test
@@ -84,11 +84,11 @@ class LicenseNoticeTest {
             "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\n# Copyright 2020 A. Person\n\n# A comment.\nx = 1\n"
 
         assertThat(check(mapOf("bin/run.py" to code), "[comments]\nlanguages = [\"python\"]\n"))
-            .containsExactly("bin/run.py:6 CM1")
+            .containsExactly("bin/run.py:6 comment-is-a-pointer")
     }
 
     @Test
-    fun `a block comment with a license notice is no pointer of CM1 and CM2`() {
+    fun `a block comment with a license notice is no pointer of comment-is-a-pointer and short-pointer`() {
         val code =
             "/*\n * Copyright (c) 2013-2016 Dave Collins\n *\n * Permission to use, copy, modify, and distribute " +
                 "this software\n * for any purpose.\n */\n\nexport const a = 1;\n"
@@ -97,7 +97,7 @@ class LicenseNoticeTest {
     }
 
     @Test
-    fun `the writing rules and CM13 leave the license notice to its authors and still read the other comments`() {
+    fun `the writing rules and the avoided words leave the license notice to its authors and read other comments`() {
         val long =
             "THE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS " +
                 "SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS AND IN NO EVENT SHALL THE " +
@@ -111,7 +111,9 @@ class LicenseNoticeTest {
             "$GO[writing]\nkinds = [\"comment\"]\n[vocabulary.avoid]\nwarranty = \"promise\"\n" +
                 "warranties = \"promises\"\n"
 
-        assertThat(check(mapOf("p/p.go" to code), toml)).containsExactly("p/p.go:6 CM13", "p/p.go:6 W3")
+        assertThat(
+            check(mapOf("p/p.go" to code), toml)
+        ).containsExactly("p/p.go:6 no-avoided-words-in-comments", "p/p.go:6 sentence-within-word-limit")
     }
 
     @ParameterizedTest
@@ -137,7 +139,7 @@ class LicenseNoticeTest {
     }
 
     private companion object {
-        val RULE = Regex("""\((W\d+|CM\d+)[:)]""")
+        val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+)[:)]""")
         const val GO = "[comments]\nlanguages = [\"go\"]\n"
     }
 }

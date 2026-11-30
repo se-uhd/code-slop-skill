@@ -6,7 +6,7 @@
 # what the code cannot.
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 title = "A comment outside a doc comment points to a decision, a document, or an external constraint"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:LineComment"]
@@ -26,11 +26,11 @@ record, and point to the record with its number and the part that applies. Name 
 and the reason why the code cannot change it.\
 """
 exemption = """
-A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists \
-the directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice is \
-not a comment for CM1 to CM3 either. A license notice is the first comment of a file with a copyright line, or a \
-comment with an `SPDX-License-Identifier` line or the text of a license. Its authors wrote it, and the license \
-requires that it stays.\
+A directive of a tool, such as a suppression or a compiler pragma, is not a comment for this rule. A profile lists the \
+directive prefixes of its language, and `[comments] directives` adds those of a repository. A license notice is not a \
+comment for this rule, `short-pointer`, and `short-doc-comment` either. A license notice is the first comment of a \
+file with a copyright line, or a comment with an `SPDX-License-Identifier` line or the text of a license. Its authors \
+wrote it, and the license requires that it stays.\
 """
 references = [
   "coffee-kitty, doc/adr/013-limits-for-text.md and doc/adr/023-static-analysis-in-the-build.md",
@@ -39,7 +39,7 @@ references = [
 ]
 
 [[rule]]
-id = "CM2"
+id = "short-pointer"
 title = "A pointer has at most three lines"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:LineComment"]
@@ -52,11 +52,11 @@ Three lines hold a link and a reason. More lines turn the pointer back into an e
 catalog asks for an explanation in a decision record instead.\
 """
 fix = "Move the explanation into the decision record or the document, and keep the pointer and its reason."
-exemption = "A license notice, as CM1 describes it."
+exemption = "A license notice, as `comment-is-a-pointer` describes it."
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]
-id = "CM3"
+id = "short-doc-comment"
 title = "A doc comment is short"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:KDocLength"]
@@ -77,12 +77,12 @@ wraps, or shorten its text.\
 """
 exemption = """
 A repository raises the limit for a kind of declaration in its configuration, with the measurement. A license notice \
-that documents a package, as CM1 describes it, has no limit.\
+that documents a package, as `comment-is-a-pointer` describes it, has no limit.\
 """
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]
-id = "CM4"
+id = "no-private-doc-comment"
 title = "A private declaration has no doc comment"
 detection = "deterministic"
 checked-by = ["detekt:PrivateKDoc", "profiles"]
@@ -96,7 +96,7 @@ exemption = "None."
 references = ["coffee-kitty, doc/adr/023-static-analysis-in-the-build.md"]
 
 [[rule]]
-id = "CM5"
+id = "contract-has-doc-comment"
 title = "A contract has a doc comment"
 detection = "deterministic"
 checked-by = ["detekt:UndocumentedContract", "profiles"]
@@ -113,7 +113,7 @@ exemption = "An override inherits the doc comment of the declaration that it ove
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 
 [[rule]]
-id = "CM6"
+id = "document-each-parameter"
 title = "A documented public function documents each parameter"
 detection = "deterministic"
 checked-by = ["detekt:UndocumentedFunctionParameter", "profiles"]
@@ -130,7 +130,7 @@ exemption = "A local function, an override, and a function without a doc comment
 references = ["coffee-kitty, detekt-rules UndocumentedFunctionParameter"]
 
 [[rule]]
-id = "CM7"
+id = "short-generated-documentation"
 title = "The texts of the generated API documentation are short"
 detection = "deterministic"
 checked-by = ["detekt:OpenApiTextLength", "profiles"]
@@ -147,7 +147,7 @@ exemption = "A repository sets other limits in its configuration."
 references = ["coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-texts.md"]
 
 [[rule]]
-id = "CM8"
+id = "no-filler-in-comments"
 title = "A comment has no filler phrase and no inflated word"
 detection = "deterministic"
 checked-by = ["profiles"]
@@ -164,7 +164,7 @@ exemption = "A quotation, an identifier, and a string that the code shows keep t
 references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md"]
 
 [[rule]]
-id = "CM9"
+id = "typed-characters-in-comments"
 title = "A comment uses the typed form of dashes, arrows, and quotes"
 detection = "deterministic"
 checked-by = ["profiles"]
@@ -178,7 +178,7 @@ exemption = "A test of the characters themselves keeps them in a string, not in 
 references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md (G.em-dash-glyphs)"]
 
 [[rule]]
-id = "CM10"
+id = "no-unfinished-work-marker"
 title = "A comment marks no unfinished work"
 detection = "deterministic"
 checked-by = ["profiles"]
@@ -192,7 +192,7 @@ exemption = "None."
 references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
 
 [[rule]]
-id = "CM11"
+id = "no-narrating-comment"
 title = "A comment does not narrate the code"
 detection = "judgment"
 principle = """
@@ -205,10 +205,10 @@ agent writes.\
 """
 fix = "Delete the comment. When the code is unclear, rename or extract a function instead."
 exemption = "None. A review judges each case, because a lexer cannot tell narration from a reason."
-references = ["code-slop, rules/tests.toml (A3)"]
+references = ["code-slop, rules/tests.toml (`comments-narrate-test-steps`)"]
 
 [[rule]]
-id = "CM12"
+id = "name-target-not-position"
 title = "A comment names its target instead of a position"
 detection = "deterministic"
 checked-by = ["profiles"]
@@ -222,7 +222,7 @@ exemption = "None."
 references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
 
 [[rule]]
-id = "CM13"
+id = "no-avoided-words-in-comments"
 title = "A comment uses none of the words that the repository avoids"
 detection = "deterministic"
 checked-by = ["check-comments"]

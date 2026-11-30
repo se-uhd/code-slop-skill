@@ -31,10 +31,11 @@ import kotlin.io.path.readText
 
 /**
  * Checks the comments of the code files that Git tracks or would track, or of the files of the request. The comment
- * rules of `[comments] rules`, CM1 to CM3 and CM13 by default, apply in the languages of `[comments] languages`, with
- * the conventions of `profiles/<language>/comments`. The writing rules apply in every language when `[writing] kinds`
- * names `comment`. `[comments] exclude`, a generated file, and a license notice stay out of both. An exemption comment
- * exempts the lines of `CommentExemptions` from the rules that it names, except CM1 to CM3.
+ * rules of `[comments] rules`, by default those of `CommentPolicy.RULES`, apply in the languages of
+ * `[comments] languages`, with the conventions of `profiles/<language>/comments`. The writing rules apply in every
+ * language when `[writing] kinds` names `comment`. `[comments] exclude`, a generated file, and a license notice stay
+ * out of both. An exemption comment exempts the lines of `CommentExemptions` from the rules that it names, except those
+ * of `CommentRules`.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -98,17 +99,17 @@ class CommentCheck : Check {
                     .toSet()
             )
         private val words =
-            AvoidedWords.forRepository(request.config, request.root).takeIf { CM13 in policy.rules }
+            AvoidedWords.forRepository(request.config, request.root).takeIf { AVOIDED_WORDS in policy.rules }
                 ?: AvoidedWords(emptyMap())
         private val writing = WritingChecks(request.config, request.root)
         private val directives = policy.directivePatterns()
-        private val writingBesideCm13 by lazy {
+        private val writingBesideAvoidedWords by lazy {
             WritingChecks(request.config, request.root, vocabularyKinds = setOf(TextKind.COMMENT))
         }
 
         fun check(file: SourceFile): List<Violation> {
             val commented = file.language.id in policy.languages.orEmpty()
-            val prose = if (commented && CM13 in policy.rules) writingBesideCm13 else writing
+            val prose = if (commented && AVOIDED_WORDS in policy.rules) writingBesideAvoidedWords else writing
             val groups = CommentExtractor(CommentSyntax.of(file.language.id, directives), exemptionComment).groups(file)
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
             val own =
@@ -139,14 +140,14 @@ class CommentCheck : Check {
         group.lines
             .withIndex()
             .filterNot { (index, _) ->
-                group.directives[index] || group.code[index] || allowances.covers(CM13, group.textLine + index)
+                group.directives[index] || group.code[index] || allowances.covers(AVOIDED_WORDS, group.textLine + index)
             }.flatMap { (index, line) ->
                 words.find(line).map {
                     Violation(
                         file.path,
                         group.textLine + index,
                         "the comment uses \"${it.word}\", which the repository avoids. Use instead: " +
-                            "${it.instead} (CM13)."
+                            "${it.instead} (no-avoided-words-in-comments)."
                     )
                 }
             }
@@ -164,7 +165,7 @@ class CommentCheck : Check {
     }
 
     private companion object {
-        const val CM13 = "CM13"
+        const val AVOIDED_WORDS = "no-avoided-words-in-comments"
         const val NOTHING =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages and no " +
                 "comment in [writing] kinds."

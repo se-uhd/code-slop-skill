@@ -73,7 +73,7 @@ class DirectivesTest {
             "shell|a.sh|# bats test_tags=slow"
         ]
     )
-    fun `a directive of a common tool is no comment of CM1`(
+    fun `a directive of a common tool is no comment of comment-is-a-pointer`(
         language: String,
         path: String,
         directive: String
@@ -119,7 +119,9 @@ class DirectivesTest {
             )
 
         assertThat(lines(mapOf("a.py" to code), toml)).containsExactly("a.py:4", "a.py:4")
-        assertThat(report.map { "${it.path}:${it.line} ${it.rule}" }).containsExactly("a.py:4 W1")
+        assertThat(
+            report.map { "${it.path}:${it.line} ${it.rule}" }
+        ).containsExactly("a.py:4 no-typographic-characters")
     }
 
     @Test

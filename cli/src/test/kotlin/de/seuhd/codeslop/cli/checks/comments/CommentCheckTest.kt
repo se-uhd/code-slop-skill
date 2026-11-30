@@ -59,7 +59,13 @@ class CommentCheckTest {
 
         val violations = check(mapOf("src/a.ts" to code), PI_MAIL)
 
-        assertThat(violations).containsExactly("src/a.ts:1 CM2", "src/a.ts:6 CM1", "src/a.ts:7 CM1")
+        assertThat(
+            violations
+        ).containsExactly(
+            "src/a.ts:1 short-pointer",
+            "src/a.ts:6 comment-is-a-pointer",
+            "src/a.ts:7 comment-is-a-pointer"
+        )
     }
 
     @Test
@@ -81,7 +87,7 @@ class CommentCheckTest {
             export function f() {}
             """.trimIndent()
 
-        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 CM3")
+        assertThat(check(mapOf("src/b.mjs" to code), PI_MAIL)).containsExactly("src/b.mjs:5 short-doc-comment")
     }
 
     @Test
@@ -106,7 +112,9 @@ class CommentCheckTest {
             }
             """.trimIndent()
 
-        assertThat(check(mapOf("p/p.go" to code), MATTERMOST)).containsExactly("p/p.go:4 CM3", "p/p.go:10 CM1")
+        assertThat(
+            check(mapOf("p/p.go" to code), MATTERMOST)
+        ).containsExactly("p/p.go:4 short-doc-comment", "p/p.go:10 comment-is-a-pointer")
     }
 
     @Test
@@ -118,7 +126,7 @@ class CommentCheckTest {
                 "[comments]\nlanguages = [\"shell\"]\n"
             )
 
-        assertThat(violations).containsExactly("bin/check:5 CM1")
+        assertThat(violations).containsExactly("bin/check:5 comment-is-a-pointer")
     }
 
     @Test
@@ -133,7 +141,13 @@ class CommentCheckTest {
                 "[comments]\nlanguages = [\"lua\", \"python\", \"applescript\"]\n"
             )
 
-        assertThat(violations).containsExactly("bin/notify:3 CM1", "bin/release:3 CM1", "bin/report:3 CM1")
+        assertThat(
+            violations
+        ).containsExactly(
+            "bin/notify:3 comment-is-a-pointer",
+            "bin/release:3 comment-is-a-pointer",
+            "bin/report:3 comment-is-a-pointer"
+        )
     }
 
     @Test
@@ -157,7 +171,9 @@ class CommentCheckTest {
             }
             """.trimIndent()
 
-        assertThat(check(mapOf("p/p.go" to code), MATTERMOST)).containsExactly("p/p.go:7 CM1", "p/p.go:13 CM1")
+        assertThat(
+            check(mapOf("p/p.go" to code), MATTERMOST)
+        ).containsExactly("p/p.go:7 comment-is-a-pointer", "p/p.go:13 comment-is-a-pointer")
     }
 
     @Test
@@ -165,7 +181,7 @@ class CommentCheckTest {
         val script = "#!/usr/bin/env bash\nwork() {\n  #! A narrative comment.\n  true\n}\n"
 
         assertThat(check(mapOf("bin/a.sh" to script), "[comments]\nlanguages = [\"shell\"]\n"))
-            .containsExactly("bin/a.sh:3 CM1")
+            .containsExactly("bin/a.sh:3 comment-is-a-pointer")
     }
 
     @Test
@@ -180,10 +196,10 @@ class CommentCheckTest {
     fun `a line with only a valid exemption comment is no comment text, and the rest of its comment still counts`() {
         val code =
             """
-            // code-slop: allow T3 the fake answers late
+            // code-slop: allow always-passing-test the fake answers late
             const a = 1;
 
-            // code-slop: allow CM2 the license text stays verbatim
+            // code-slop: allow short-pointer the license text stays verbatim
             // External: https://example.org/x The text of the license.
             // Line two.
             // Line three.
@@ -200,37 +216,46 @@ class CommentCheckTest {
              * Three.
              * Four.
              * Five.
-             * code-slop: allow CM3 the doc comment is generated
+             * code-slop: allow short-doc-comment the doc comment is generated
              */
             export function f() {}
             """.trimIndent()
 
-        assertThat(check(mapOf("src/a.ts" to code), PI_MAIL)).containsExactly("src/a.ts:4 CM2", "src/a.ts:11 CM1")
+        assertThat(
+            check(mapOf("src/a.ts" to code), PI_MAIL)
+        ).containsExactly("src/a.ts:4 short-pointer", "src/a.ts:11 comment-is-a-pointer")
     }
 
     @Test
     fun `a repository can require the exemption comment inside a pointer, so that a bare one fails as a comment`() {
         val code =
-            "// code-slop: allow T3 the fake answers late\nconst a = 1;\n" +
-                "// ADR-001 code-slop: allow T3 the fake answers late\nconst b = 2;\n"
+            "// code-slop: allow always-passing-test the fake answers late\nconst a = 1;\n" +
+                "// ADR-001 code-slop: allow always-passing-test the fake answers late\nconst b = 2;\n"
         val toml = PI_MAIL + "[exemptions]\nafter = ['ADR-\\d{3} ']\n"
 
-        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 CM1")
+        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:1 comment-is-a-pointer")
     }
 
     @Test
-    fun `with only CM13, a comment line with an avoided word fails, outside a directive and an exemption`() {
+    fun `with only the avoided words, a comment with an avoided word fails outside a directive and an exemption`() {
         val code =
             "// The gate of the\n// build drift.\nconst a = 1; // eslint-disable-line gate\n/** One gate. */\n" +
-                "// code-slop: allow CM13 the comment quotes a record\n// The gate stays.\nconst b = 2;\n" +
-                "const c = 3; // code-slop: allow CM13 the gate is a quoted name\n"
+                "// code-slop: allow no-avoided-words-in-comments the comment quotes a record\n// The gate stays.\n" +
+                "const b = 2;\n" +
+                "const c = 3; // code-slop: allow no-avoided-words-in-comments the gate is a quoted name\n"
         val toml =
-            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"CM13\"]\n\n" +
+            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"no-avoided-words-in-comments\"]\n\n" +
                 "[vocabulary.avoid]\ngate = \"check\"\ndrift = \"change\"\n"
 
         val violations = check(mapOf("src/a.ts" to code), toml)
 
-        assertThat(violations).containsExactly("src/a.ts:1 CM13", "src/a.ts:2 CM13", "src/a.ts:4 CM13")
+        assertThat(
+            violations
+        ).containsExactly(
+            "src/a.ts:1 no-avoided-words-in-comments",
+            "src/a.ts:2 no-avoided-words-in-comments",
+            "src/a.ts:4 no-avoided-words-in-comments"
+        )
     }
 
     @Test
@@ -238,7 +263,7 @@ class CommentCheckTest {
         val result =
             result(
                 mapOf("src/a.ts" to "const a = 1;\n"),
-                "[comments]\nlanguages = [\"typescript\"]\nrules = [\"CM9\"]\n"
+                "[comments]\nlanguages = [\"typescript\"]\nrules = [\"typed-characters-in-comments\"]\n"
             )
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)

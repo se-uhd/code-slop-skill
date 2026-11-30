@@ -24,9 +24,7 @@ class WritingChecksTest {
 
     private fun rules(violations: List<Violation>): List<String> =
         violations.map {
-            "${it.path}:${it.line ?: 0} ${Regex(
-                """\((W\d+):"""
-            ).find(it.message)?.groupValues?.get(1) ?: "-"}"
+            "${it.path}:${it.line ?: 0} ${RULE.find(it.message)?.groupValues?.get(1) ?: "-"}"
         }
 
     @Test
@@ -36,8 +34,8 @@ class WritingChecksTest {
                 config(
                     "[writing]\nkinds = ['comment', 'name']\n" +
                         "exclude = [{ path = 'docs/**', reason = 'the docs quote' }, 'old/**', { path = 'x/**' }]\n" +
-                        "[writing.rules.W7]\nenabled = false\nreason = 'a reason'\n" +
-                        "[writing.rules.W8]\nenabled = false\n" +
+                        "[writing.rules.no-magic-adverbs]\nenabled = false\nreason = 'a reason'\n" +
+                        "[writing.rules.no-appeal-to-familiarity]\nenabled = false\n" +
                         "[writing.rules.W99]\nenabled = false\nreason = 'a reason'\n"
                 ),
                 null
@@ -53,11 +51,11 @@ class WritingChecksTest {
             .hasSize(5)
             .anyMatch { "name" in it }
             .anyMatch { "W99" in it }
-            .anyMatch { "W8" in it }
+            .anyMatch { "no-appeal-to-familiarity" in it }
             .anyMatch { "old/**" in it }
             .anyMatch { "x/**" in it }
         val passages = listOf(Passage(TextKind.COMMENT, "a.kt", 2, listOf("quietly utilize")))
-        assertThat(rules(checks.violations(passages))).containsExactly("a.kt:2 W18")
+        assertThat(rules(checks.violations(passages))).containsExactly("a.kt:2 no-inflated-verbs")
         assertThat(checks.violations(passages, withLine = false).single().message).startsWith("line 2 ")
     }
 
@@ -69,7 +67,8 @@ class WritingChecksTest {
         repository.write("README.md", "# Title\n\nThe tool leverages a cache.\n")
         repository.write("docs/limits.yml", "lineLength: 120\nfiles:\n  - glob: \"*.md\"\n    source: \"a test\"\n")
         val toml =
-            "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[markdown]\nlimits = 'docs/limits.yml'\n" +
+            "[comments]\nlanguages = ['kotlin']\nrules = ['no-avoided-words-in-comments']\n[markdown]\n" +
+                "limits = 'docs/limits.yml'\n" +
                 "[writing]\nkinds = ['comment', 'doc', 'message']\n"
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
         val off =
@@ -79,9 +78,9 @@ class WritingChecksTest {
                 request.target
             )
 
-        assertThat(rules(CommentCheck().check(request).violations)).containsExactly("src/Main.kt:1 W18")
-        assertThat(rules(MarkdownCheck().check(request).violations)).containsExactly("README.md:3 W18")
-        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Main.kt:3 W7")
+        assertThat(rules(CommentCheck().check(request).violations)).containsExactly("src/Main.kt:1 no-inflated-verbs")
+        assertThat(rules(MarkdownCheck().check(request).violations)).containsExactly("README.md:3 no-inflated-verbs")
+        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Main.kt:3 no-magic-adverbs")
         assertThat(CommentCheck().check(off).violations).isEmpty()
         assertThat(MarkdownCheck().check(off).violations).isEmpty()
         assertThat(MessageCheck().check(off).exitCode).isEqualTo(0)
@@ -99,30 +98,34 @@ class WritingChecksTest {
 
         assertThat(checks.applies(TextKind.COMMENT, "cli/src/test/resources/a.kt")).isFalse()
         assertThat(checks.applies(TextKind.COMMENT, "web/fixtures/a.ts")).isFalse()
-        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Other.kt:2 W7")
+        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Other.kt:2 no-magic-adverbs")
     }
 
     @Test
-    fun `an exemption comment with the ID of a writing rule exempts its lines in comments and Markdown`() {
+    fun `an exemption comment with the key of a writing rule exempts its lines in comments and Markdown`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(
             "src/Main.kt",
-            "// code-slop: allow W18 the comment quotes a name\n// Utilizes the cache\nfun main() {}\n\n" +
-                "// Utilizes more\nfun other() {}\n"
+            "// code-slop: allow no-inflated-verbs the comment quotes a name\n// Utilizes the cache\n" +
+                "fun main() {}\n\n// Utilizes more\nfun other() {}\n"
         )
         repository.write(
             "README.md",
-            "# Title\n\n<!-- code-slop: allow W18 the paragraph quotes a name -->\nThe tool leverages a cache.\n\n" +
-                "It leverages more.\n\n<!-- code-slop: allow W18 -->\n"
+            "# Title\n\n<!-- code-slop: allow no-inflated-verbs the paragraph quotes a name -->\n" +
+                "The tool leverages a cache.\n\n" +
+                "It leverages more.\n\n<!-- code-slop: allow no-inflated-verbs -->\n"
         )
         repository.write("docs/limits.yml", "lineLength: 120\nfiles:\n  - glob: \"*.md\"\n    source: \"a test\"\n")
         val toml =
-            "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[markdown]\nlimits = 'docs/limits.yml'\n" +
+            "[comments]\nlanguages = ['kotlin']\nrules = ['no-avoided-words-in-comments']\n[markdown]\n" +
+                "limits = 'docs/limits.yml'\n" +
                 "[writing]\nkinds = ['comment', 'doc']\n"
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
 
-        assertThat(rules(CommentCheck().check(request).violations)).containsExactly("src/Main.kt:5 W18")
-        assertThat(rules(MarkdownCheck().check(request).violations)).containsExactly("README.md:8 -", "README.md:6 W18")
+        assertThat(rules(CommentCheck().check(request).violations)).containsExactly("src/Main.kt:5 no-inflated-verbs")
+        assertThat(
+            rules(MarkdownCheck().check(request).violations)
+        ).containsExactly("README.md:8 -", "README.md:6 no-inflated-verbs")
     }
 
     @Test
@@ -130,15 +133,19 @@ class WritingChecksTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(
             "src/Main.kt",
-            "fun main() {\n    // code-slop: allow W1 the arrow separates the fields of the output\n" +
+            "fun main() {\n" +
+                "    // code-slop: allow no-typographic-characters the arrow separates the fields of the output\n" +
                 "    println(\"old \u2192 new\")\n" +
-                "    println(\"first \u2192 second\") // code-slop: allow W1 the format has the arrow\n" +
+                "    println(\"first \u2192 second\") // code-slop: allow no-typographic-characters the format has " +
+                "the arrow\n" +
                 "    println(\"left \u2192 right\")\n}\n"
         )
         val toml = "[comments]\nlanguages = ['kotlin']\n[writing]\nkinds = ['message']\n"
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
 
-        assertThat(rules(MessageCheck().check(request).violations)).containsExactly("src/Main.kt:5 W1")
+        assertThat(
+            rules(MessageCheck().check(request).violations)
+        ).containsExactly("src/Main.kt:5 no-typographic-characters")
     }
 
     @Test
@@ -146,25 +153,34 @@ class WritingChecksTest {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(
             "src/F.kt",
-            "package a\n\n// code-slop: allow W7 the log level is named quietly in the API\n" +
+            "package a\n\n// code-slop: allow no-magic-adverbs the log level is named quietly in the API\n" +
                 "// The logger effortlessly drops events.\nclass F {\n" +
                 "    // The buffer effortlessly grows.\n    fun a() = 1\n\n" +
                 "    // Another comment that seamlessly says effortlessly.\n    fun b() = 2\n}\n\n" +
-                "// The writer seamlessly flushes.\n// code-slop: allow W7 the word is the name of the mode\n" +
+                "// The writer seamlessly flushes.\n" +
+                "// code-slop: allow no-magic-adverbs the word is the name of the mode\n" +
                 "fun c(\n    a: Int, // effortlessly\n) = 3 // It effortlessly returns.\n\n" +
-                "// code-slop: allow W7 the doc comment below names the mode of the API\n" +
+                "// code-slop: allow no-magic-adverbs the doc comment below names the mode of the API\n" +
                 "/** Flushes effortlessly. */\n" +
                 "fun d() {\n    // It effortlessly loops.\n}\n"
         )
-        val toml = "[comments]\nlanguages = ['kotlin']\nrules = ['CM13']\n[writing]\nkinds = ['comment']\n"
+        val toml =
+            "[comments]\nlanguages = ['kotlin']\nrules = ['no-avoided-words-in-comments']\n[writing]\n" +
+                "kinds = ['comment']\n"
         val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
 
         assertThat(rules(CommentCheck().check(request).violations))
-            .containsExactly("src/F.kt:6 W7", "src/F.kt:9 W7", "src/F.kt:9 W7", "src/F.kt:13 W7", "src/F.kt:22 W7")
+            .containsExactly(
+                "src/F.kt:6 no-magic-adverbs",
+                "src/F.kt:9 no-magic-adverbs",
+                "src/F.kt:9 no-magic-adverbs",
+                "src/F.kt:13 no-magic-adverbs",
+                "src/F.kt:22 no-magic-adverbs"
+            )
     }
 
     @Test
-    fun `check-comments leaves a word that the repository avoids to CM13 only when CM13 runs`() {
+    fun `check-comments leaves an avoided word to no-avoided-words-in-comments only when that rule runs`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write("src/Q.kt", "// The logger effortlessly drops events.\nfun a() = 1\n")
 
@@ -174,18 +190,20 @@ class WritingChecksTest {
                     "[vocabulary.avoid]\neffortlessly = 'the fact'\n[writing]\nkinds = ['comment']\n"
             val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
             return CommentCheck().check(request).violations.map {
-                if ("(CM13)" in
+                if ("(no-avoided-words-in-comments)" in
                     it.message
                 ) {
-                    "CM13"
+                    "no-avoided-words-in-comments"
                 } else {
                     rules(listOf(it)).single()
                 }
             }
         }
 
-        assertThat(check("CM2")).contains("src/Q.kt:1 W7").doesNotContain("CM13")
-        assertThat(check("CM13")).containsExactly("CM13")
+        assertThat(
+            check("short-pointer")
+        ).contains("src/Q.kt:1 no-magic-adverbs").doesNotContain("no-avoided-words-in-comments")
+        assertThat(check("no-avoided-words-in-comments")).containsExactly("no-avoided-words-in-comments")
     }
 
     @Test
@@ -200,9 +218,9 @@ class WritingChecksTest {
         assertThat(problems("max-sentence-words = 0\n")).hasSize(1)
         assertThat(problems("max-sentence-words = 'many'\n")).hasSize(1)
         assertThat(problems("max-sentence-words = { words = 50 }\n")).hasSize(1)
-        assertThat(problems("rules = 'W3'\n")).hasSize(1)
-        assertThat(problems("[writing.rules.W7]\nenabled = 'no'\n")).hasSize(1)
-        assertThat(problems("[writing.rules]\nW7 = 1\n")).hasSize(1)
+        assertThat(problems("rules = 'sentence-within-word-limit'\n")).hasSize(1)
+        assertThat(problems("[writing.rules.no-magic-adverbs]\nenabled = 'no'\n")).hasSize(1)
+        assertThat(problems("[writing.rules]\nno-magic-adverbs = 1\n")).hasSize(1)
         assertThat(problems("max-sentence-words = 35\nkinds = ['comment']\nexclude = []\n")).isEmpty()
         assertThat(problems("max-sentence-words = { words = 50, reason = 'the logs quote tables' }\n")).isEmpty()
         val loose =
@@ -242,8 +260,10 @@ class WritingChecksTest {
         val range = CheckRequest(repository.root, config(toml), CheckTarget.Commits("HEAD"))
         val file = CheckRequest(repository.root, config(toml), CheckTarget.MessageFile(repository.root.resolve("MSG")))
 
-        assertThat(rules(CommitCheck().check(range).violations)).anyMatch { it.endsWith(" W6") }
-        assertThat(rules(CommitCheck().check(file).violations)).containsExactly("commit message:0 W5")
+        assertThat(rules(CommitCheck().check(range).violations)).anyMatch { it.endsWith(" no-self-announcement") }
+        assertThat(
+            rules(CommitCheck().check(file).violations)
+        ).containsExactly("commit message:0 no-first-person-voice")
         assertThat(CommitCheck().check(file.copy(config = Config.EMPTY)).violations).isEmpty()
     }
 
@@ -273,11 +293,14 @@ class WritingChecksTest {
             )
 
         assertThat(all.map { "${it.path}:${it.line} ${it.rule}" })
-            .contains("src/Main.kt:1 W18", "src/Main.kt:3 W7", "README.md:3 W31")
-            .anyMatch { it.startsWith("commit ") && it.endsWith(" W6") }
+            .contains(
+                "src/Main.kt:1 no-inflated-verbs",
+                "src/Main.kt:3 no-magic-adverbs",
+                "README.md:3 no-punchy-fragments"
+            ).anyMatch { it.startsWith("commit ") && it.endsWith(" no-self-announcement") }
             .noneMatch { it.startsWith("build/") || it.startsWith("copy/") }
-        assertThat(all.filter(report::candidate).map { it.rule }).containsExactly("W31")
-        assertThat(deterministic.map { it.rule }).containsExactly("W18")
+        assertThat(all.filter(report::candidate).map { it.rule }).containsExactly("no-punchy-fragments")
+        assertThat(deterministic.map { it.rule }).containsExactly("no-inflated-verbs")
         assertThat(report.exclusions).containsExactly(WritingExclusion("copy/**", "a copy of a text"))
     }
 
@@ -301,7 +324,11 @@ class WritingChecksTest {
             )
 
         assertThat(findings.map { "${it.path}:${it.line} ${it.rule}" })
-            .containsExactly("a/B.kt:2 W18", "src/Main.kt:1 W18", "src/Main.kt:3 W7")
+            .containsExactly(
+                "a/B.kt:2 no-inflated-verbs",
+                "src/Main.kt:1 no-inflated-verbs",
+                "src/Main.kt:3 no-magic-adverbs"
+            )
     }
 
     @Test
@@ -321,9 +348,11 @@ class WritingChecksTest {
                 candidates = false
             )
 
-        assertThat(rules(check.violations)).contains("src/app.ts:1 W1").noneMatch { it.startsWith("dist/") }
+        assertThat(rules(check.violations)).contains("src/app.ts:1 no-typographic-characters").noneMatch {
+            it.startsWith("dist/")
+        }
         assertThat(report.map { "${it.path}:${it.line} ${it.rule}" })
-            .contains("src/app.ts:1 W1")
+            .contains("src/app.ts:1 no-typographic-characters")
             .noneMatch { it.startsWith("dist/") }
     }
 
@@ -332,11 +361,13 @@ class WritingChecksTest {
         val repository = GitRepository.init(dir.resolve("exempted"))
         repository.write(
             "src/Main.kt",
-            "// code-slop: allow W18 the comment quotes the old name\n// Utilizes the cache\nfun main() = 1\n"
+            "// code-slop: allow no-inflated-verbs the comment quotes the old name\n// Utilizes the cache\n" +
+                "fun main() = 1\n"
         )
         repository.write(
             "README.md",
-            "# Title\n\n<!-- code-slop: allow W1 the dash quotes the log -->\nThe build \u2014 a copy.\n"
+            "# Title\n\n<!-- code-slop: allow no-typographic-characters the dash quotes the log -->\n" +
+                "The build \u2014 a copy.\n"
         )
         val toml = "[comments]\nlanguages = ['kotlin']\nrules = []\n[writing]\nkinds = ['comment']\n"
 
@@ -352,5 +383,9 @@ class WritingChecksTest {
 
         assertThat(check.violations).isEmpty()
         assertThat(report).isEmpty()
+    }
+
+    private companion object {
+        val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+):""")
     }
 }

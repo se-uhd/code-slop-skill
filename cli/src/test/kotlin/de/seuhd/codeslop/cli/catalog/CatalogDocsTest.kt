@@ -45,10 +45,14 @@ class CatalogDocsTest {
     private val long = (1..40).joinToString(" ") { "word$it" }
 
     private val rules =
-        "[[group]]\nid = \"T\"\ntitle = \"Group of T\"\n[[group]]\nid = \"Z\"\ntitle = \"Group without rules\"\n" +
-            "[[rule]]\nid = \"T1\"\ntitle = \"First\"\ndetection = \"heuristic\"\nbaseline = true\n" +
+        "[[group]]\nid = \"cannot-fail\"\ntitle = \"Cannot fail\"\n[[group]]\nid = \"empty\"\ntitle = \"Empty\"\n" +
+            "[[rule]]\nid = \"asserts-only-own-setup\"\ngroup = \"cannot-fail\"\ntitle = \"First\"\n" +
+            "detection = \"heuristic\"\n" +
+            "baseline = true\n" +
             "principle = \"$long\"\nreferences = [\"paper\", \"missing-reference\"]\n" +
-            "[[rule]]\nid = \"T2\"\ntitle = \"Second\"\ndetection = \"deterministic\"\nexemption = \"its own\"\n"
+            "[[rule]]\nid = \"expected-from-code-under-test\"\ngroup = \"cannot-fail\"\ntitle = \"Second\"\n" +
+            "detection = \"deterministic\"\n" +
+            "exemption = \"its own\"\n"
 
     @Test
     fun `renders a document per catalog and one of the profiles`() {
@@ -64,13 +68,19 @@ class CatalogDocsTest {
         write("rules/tests.toml", rules)
 
         val document =
-            render(Fake("T1", "kotlin/junit5"), Fake("T1", "go/testing"), Fake("T1", "go/testing"), Fake("T2", "*"))
-                .getValue("docs/catalog/tests.md")
+            render(
+                Fake("asserts-only-own-setup", "kotlin/junit5"),
+                Fake("asserts-only-own-setup", "go/testing"),
+                Fake("asserts-only-own-setup", "go/testing"),
+                Fake("expected-from-code-under-test", "*")
+            ).getValue("docs/catalog/tests.md")
 
-        assertThat(row(document, "T1"))
+        assertThat(row(document, "asserts-only-own-setup"))
             .contains("heuristic, baseline", "go/testing, kotlin/junit5")
             .doesNotContain("all languages")
-        assertThat(row(document, "T2")).contains("deterministic", "all languages").doesNotContain("baseline")
+        assertThat(
+            row(document, "expected-from-code-under-test")
+        ).contains("deterministic", "all languages").doesNotContain("baseline")
     }
 
     @Test
@@ -79,21 +89,27 @@ class CatalogDocsTest {
 
         val document = render().getValue("docs/catalog/tests.md")
 
-        assertThat(document).contains("## T: Group of T", "### T1: First", "### T2: Second")
-        assertThat(document).contains("`code-slop: allow T1 <reason>`", "Exemption: its own")
-        assertThat(document).doesNotContain("Group without rules")
+        assertThat(
+            document
+        ).contains(
+            "## cannot-fail: Cannot fail",
+            "### asserts-only-own-setup: First",
+            "### expected-from-code-under-test: Second"
+        )
+        assertThat(document).contains("`code-slop: allow asserts-only-own-setup <reason>`", "Exemption: its own")
+        assertThat(document).doesNotContain("## empty").doesNotContain("## Other rules")
     }
 
     @Test
     fun `states the evidence of a group under its heading`() {
-        val area = "[[group]]\nid = \"R\"\ntitle = \"Area\"\nevidence = \"A failing run\"\n"
-        val rule = "[[rule]]\nid = \"R1\"\ntitle = \"Third\"\ndetection = \"judgment\"\n"
+        val area = "[[group]]\nid = \"area\"\ntitle = \"Area\"\nevidence = \"A failing run\"\n"
+        val rule = "[[rule]]\nid = \"third-rule\"\ngroup = \"area\"\ntitle = \"Third\"\ndetection = \"judgment\"\n"
         write("rules/review.toml", area + rules + rule)
 
         val document = render().getValue("docs/catalog/review.md")
 
-        assertThat(document).contains("## R: Area\n\nEvidence of a finding: A failing run\n")
-        assertThat(document).contains("## T: Group of T\n\n### T1: First")
+        assertThat(document).contains("## area: Area\n\nEvidence of a finding: A failing run\n\n### third-rule: Third")
+        assertThat(document).contains("## cannot-fail: Cannot fail\n\n### asserts-only-own-setup: First")
     }
 
     @Test
@@ -121,14 +137,18 @@ class CatalogDocsTest {
         write("rules/tests.toml", rules)
         write(
             "profiles/go/testing/profile.toml",
-            "[[not-applicable]]\nid = \"T1\"\nreason = \"Go has no such construct.\"\n" +
-                "[[not-applicable]]\nid = \"T2\"\nreason = \"Another reason.\"\n"
+            "[[not-applicable]]\nid = \"asserts-only-own-setup\"\nreason = \"Go has no such construct.\"\n" +
+                "[[not-applicable]]\nid = \"expected-from-code-under-test\"\nreason = \"Another reason.\"\n"
         )
-        write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"T1\"\n")
+        write("profiles/kotlin/junit5/profile.toml", "[[rule]]\nid = \"asserts-only-own-setup\"\n")
 
         val document = render().getValue("docs/catalog/tests.md")
-        val first = document.substringAfter("### T1").substringBefore("### T2")
-        val second = document.substringAfter("### T2")
+        val first =
+            document
+                .substringAfter(
+                    "### asserts-only-own-setup"
+                ).substringBefore("### expected-from-code-under-test")
+        val second = document.substringAfter("### expected-from-code-under-test")
 
         assertThat(first).contains("`go`", "Go has no such construct.").doesNotContain("Another reason.", "`kotlin`")
         assertThat(second).contains("Another reason.").doesNotContain("Go has no such construct.")

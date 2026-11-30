@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
-/** The templates of Michael Nygard and of MADR, which MD6 reads as it reads the template of the consumers. */
+/**
+ * The templates of Michael Nygard and of MADR, which `decision-record-follows-template` reads as it reads the template
+ * of the consumers.
+ */
 class AdrTemplatesTest {
     private fun check(
         template: String,

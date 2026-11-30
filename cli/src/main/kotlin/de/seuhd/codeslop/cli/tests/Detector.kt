@@ -17,9 +17,9 @@ data class Finding(
 )
 
 /**
- * The implementation of one general rule for one profile, such as N1 for `kotlin/junit5`. Each detector is a service
- * in `META-INF/services`, so that a new detector changes no other code. The profile [ANY] applies to test files of
- * every language.
+ * The implementation of one general rule for one profile, such as `runner-skips-test-form` for `kotlin/junit5`. Each
+ * detector is a service in `META-INF/services`, so that a new detector changes no other code. The profile [ANY] applies
+ * to test files of every language.
  */
 interface Detector {
     val rule: String

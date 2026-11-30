@@ -4,10 +4,10 @@ names = ["Java", "JVM"]
 [[native]]
 tool = "detekt"
 rules = ["ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest"]
-covers = ["I5", "F2"]
+covers = ["fixed-sleep", "uncontrolled-clock-or-locale"]
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
 bad = '''
 Thread.sleep(500)
 repeat(3) {
@@ -20,7 +20,7 @@ assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue()
 '''
 
 [[rule]]
-id = "I3"
+id = "reaches-into-internals"
 bad = '''
 val field = Cart::class.java.getDeclaredField("items")
 field.isAccessible = true
@@ -30,7 +30,7 @@ assertThat(cart.items()).containsExactly(item)
 '''
 
 [[rule]]
-id = "I6"
+id = "searches-source-text"
 bad = '''
 val source = Path.of("src/main/kotlin/Cart.kt").readText()
 '''
@@ -39,7 +39,7 @@ val cart = Cart(listOf(item))
 '''
 
 [[rule]]
-id = "F2"
+id = "uncontrolled-clock-or-locale"
 bad = '''
 val order = Order(createdAt = Instant.now())
 '''
@@ -48,7 +48,7 @@ val order = Order(createdAt = Instant.parse("2026-11-27T10:00:00Z"))
 '''
 
 [[rule]]
-id = "N8"
+id = "swallowed-failure"
 bad = '''
 runCatching { assertThat(service.count()).isEqualTo(1) }
 runCatching { service.order(1) }
@@ -59,7 +59,7 @@ assertThat(service.count()).isEqualTo(1)
 '''
 
 [[rule]]
-id = "T7"
+id = "rewrites-own-expected-output"
 bad = '''
 golden.writeText(render(order))
 '''
@@ -69,7 +69,7 @@ tempDir.resolve("order.txt").writeText(render(order))
 '''
 
 [[rule]]
-id = "T2b"
+id = "boundary-from-production-constant"
 production-path = "src/main/kotlin/Note.kt"
 production = '''
 class Note(val text: String) {
@@ -86,7 +86,7 @@ val text = "a".repeat(501)
 '''
 
 [[rule]]
-id = "I1"
+id = "repeats-production-text"
 bad = '''
 assertThat(error.message).isEqualTo("An order needs at least one item")
 '''
@@ -99,7 +99,7 @@ fun check(order: Order) = require(order.items.isNotEmpty()) { "An order needs at
 '''
 
 [[rule]]
-id = "I1b"
+id = "compares-incidental-prose"
 bad = '''
 assertThat(page.text()).isEqualTo("Thank you for your order, we will ship it soon")
 '''
@@ -108,7 +108,7 @@ assertThat(page.orderId()).isEqualTo(OrderId(7))
 '''
 
 [[rule]]
-id = "T6c"
+id = "tests-copied-production-function"
 bad = '''
 // code-slop: follows src/main/kotlin/Price.kt#total sha256:000000000000
 private fun total(prices: List<Int>): Int {
@@ -129,31 +129,34 @@ fun total(prices: List<Int>): Int {
 '''
 
 [[not-applicable]]
-id = "T1b"
+id = "sets-unit-configuration"
 reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an argument, and the review judges it."
 
 [[not-applicable]]
-id = "T3c"
-reason = "A test fails by an exception, so a test that only logs has no assertion, which T3 covers in a review."
+id = "logs-instead-of-failing"
+reason = """
+A test fails by an exception, so a test that only logs has no assertion, which `always-passing-test` covers in a \
+review.\
+"""
 
 [[not-applicable]]
-id = "T11"
+id = "ignored-check-status"
 reason = "Kotlin has no command lists whose status the runner ignores."
 
 [[not-applicable]]
-id = "I1c"
-reason = "Exceptions are compared by their type, and N9 covers a type that is too broad."
+id = "compares-error-by-text"
+reason = "Exceptions are compared by their type, and `broad-expected-failure` covers a type that is too broad."
 
 [[not-applicable]]
-id = "N2"
+id = "undiscovered-test"
 reason = "The runners find a test by its annotation, and the build decides which source sets run, which a review checks."
 
 [[not-applicable]]
-id = "N3"
+id = "assertion-not-awaited"
 reason = "The assertions of the profiles are synchronous, and coroutine tests run in runTest."
 
 [[not-applicable]]
-id = "N6"
+id = "focused-test"
 reason = "JUnit has no mark that runs one test alone."
 
 [diff]

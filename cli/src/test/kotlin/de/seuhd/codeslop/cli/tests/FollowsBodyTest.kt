@@ -39,6 +39,6 @@ class FollowsBodyTest {
         val changed = rules()
 
         assertThat(recorded).isEmpty()
-        assertThat(changed).containsExactly("T6c")
+        assertThat(changed).containsExactly("tests-copied-production-function")
     }
 }

@@ -123,7 +123,7 @@ class MarkdownLimits(
     companion object {
         private val TWO_WORDS = Regex("""\S\s+\S""")
 
-        /** The line length of MD2 when the limits file sets none. */
+        /** The line length of `short-prose-lines` when the limits file sets none. */
         const val DEFAULT_LINE_LENGTH = 120
 
         const val DEFAULT_MAX_LINES_ADVICE =

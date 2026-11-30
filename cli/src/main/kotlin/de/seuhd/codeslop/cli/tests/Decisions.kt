@@ -58,10 +58,15 @@ class Decisions(
     companion object {
         private val WORD = Regex("[A-Za-z]{2,}")
         private const val MIN_REASON_WORDS = 2
-        private const val I1B_MIN_WORDS = 5
+        private const val INCIDENTAL_PROSE = "compares-incidental-prose"
+        private const val INCIDENTAL_PROSE_MIN_WORDS = 5
 
         /** The `min-words` of the rules that have the option, without a configuration. */
-        val MIN_WORDS = mapOf(AssertedTexts.I1 to AssertedTexts.I1_MIN_WORDS, "I1b" to I1B_MIN_WORDS)
+        val MIN_WORDS =
+            mapOf(
+                AssertedTexts.PRODUCTION_TEXT to AssertedTexts.PRODUCTION_TEXT_MIN_WORDS,
+                INCIDENTAL_PROSE to INCIDENTAL_PROSE_MIN_WORDS
+            )
 
         /** Whether [reason] has at least two words, as the reason of a decision needs. */
         fun reasoned(reason: String): Boolean = WORD.findAll(reason).count() >= MIN_REASON_WORDS

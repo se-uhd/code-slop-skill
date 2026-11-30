@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** An operand of `==` ends at the end of its statement, so I1 does not read the statements around a comparison. */
+/**
+ * An operand of `==` ends at the end of its statement, so `repeats-production-text` does not read the statements around
+ * a comparison.
+ */
 class ComparedOperandsTest {
     @TempDir
     lateinit var root: Path
@@ -31,7 +34,7 @@ class ComparedOperandsTest {
                 assert message == "the order is empty" and len(message) > 0
             """.trimIndent()
 
-        assertThat(scan.errors("I1", "tests/test_words.py", text, production)).containsExactly(11)
+        assertThat(scan.errors("repeats-production-text", "tests/test_words.py", text, production)).containsExactly(11)
     }
 
     @Test
@@ -52,6 +55,8 @@ class ComparedOperandsTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("I1", "src/test/kotlin/ShopTest.kt", text, production)).containsExactly(9)
+        assertThat(
+            scan.errors("repeats-production-text", "src/test/kotlin/ShopTest.kt", text, production)
+        ).containsExactly(9)
     }
 }

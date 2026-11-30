@@ -12,7 +12,7 @@ directives = [
 ]
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "# Read the file.\ntext = open(path).read()"
 good = "# ADR-002 the export is UTF-8\ntext = open(path).read()"

@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** N1 decides the type of an expression body from its last call, as JUnit, kotlin.test, and AssertJ document it. */
+/**
+ * `runner-skips-test-form` decides the type of an expression body from its last call, as JUnit, kotlin.test, and
+ * AssertJ document it.
+ */
 class ExpressionBodyTest {
     @TempDir
     lateinit var root: Path
@@ -52,8 +55,8 @@ class ExpressionBodyTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N1", path, text)).isEmpty()
-        assertThat(scan.candidates("N1", path, text)).isEmpty()
+        assertThat(scan.errors("runner-skips-test-form", path, text)).isEmpty()
+        assertThat(scan.candidates("runner-skips-test-form", path, text)).isEmpty()
     }
 
     @Test
@@ -92,8 +95,8 @@ class ExpressionBodyTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N1", path, text)).containsExactly(8, 11, 14, 17, 20, 23, 26, 29)
-        assertThat(scan.candidates("N1", path, text)).isEmpty()
+        assertThat(scan.errors("runner-skips-test-form", path, text)).containsExactly(8, 11, 14, 17, 20, 23, 26, 29)
+        assertThat(scan.candidates("runner-skips-test-form", path, text)).isEmpty()
     }
 
     @Test
@@ -124,7 +127,7 @@ class ExpressionBodyTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("N1", path, text)).isEmpty()
-        assertThat(scan.candidates("N1", path, text)).containsExactly(6, 9, 15, 18, 21)
+        assertThat(scan.errors("runner-skips-test-form", path, text)).isEmpty()
+        assertThat(scan.candidates("runner-skips-test-form", path, text)).containsExactly(6, 9, 15, 18, 21)
     }
 }

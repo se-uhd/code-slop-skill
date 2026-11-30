@@ -7,7 +7,8 @@ import de.seuhd.codeslop.cli.lang.Syntax
 /**
  * Lua: `--` line comments, block comments and strings in long brackets of any level, such as `--[==[ ]==]`, and tests
  * in `*_spec.lua` or `*_test.lua` files. The test scanner does not read the tests of Lua. No profile knows busted, the
- * test framework of Lua, so I1 cannot read its assertions, and T6c cannot find the `end` of a function of Lua.
+ * test framework of Lua, so `repeats-production-text` cannot read its assertions, and
+ * `tests-copied-production-function` cannot find the `end` of a function of Lua.
  */
 class LuaLanguage : LanguageAdapter {
     override val id = "lua"

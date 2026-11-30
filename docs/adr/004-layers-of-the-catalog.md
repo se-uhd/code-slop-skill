@@ -34,15 +34,15 @@ The second option (`docs/design.md`, Layers).
 * `plugins/code-slop/rules/` holds the general catalogs as TOML. A general rule names no language, framework, or tool.
 * `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule in a framework with a bad and a good
   example, the rules that do not apply with the reason, and the native tool that checks a rule. Its `[diff]` names the
-  syntax of the assertions, the skips, and the build files that A2 compares in a change.
+  syntax of the assertions, the skips, and the build files that `change-weakens-test` compares in a change.
 * Language adapters, detectors, and mutation adapters are services of `java.util.ServiceLoader`, so that a new one adds
   a class and a line in its service file.
 * The data files are inside the plugin directory, because a client installs only that directory and a skill reads them
   relative to its own directory. The jar holds the plugin directory under `code-slop/`.
 * `code-slop catalog --check` in `gradle check` keeps the layers apart: every reference names an existing rule, every
-  deterministic rule has a detector, a reason, or for A2 the syntax of `[diff]` in each profile, no general rule names
-  a language or a tool, and `docs/catalog/` is current. A test runs every bad and good example through the scanner and
-  its selection of the profiles.
+  deterministic rule has a detector, a reason, or for `change-weakens-test` the syntax of `[diff]` in each profile, no
+  general rule names a language or a tool, and `docs/catalog/` is current. A test runs every bad and good example
+  through the scanner and its selection of the profiles.
 
 ## Consequences
 

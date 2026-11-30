@@ -17,29 +17,29 @@ trailing-doc-except = '^\s*(import\s+)?([A-Za-z_.][A-Za-z0-9_]*\s+)?"'
 directives = ['^//(?:[a-z0-9]+:[a-z0-9]|nolint\b|line |export |extern )', '^//\s?\+build\b', '^//\s?#nosec\b']
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "func f() {\n\t// Retry once.\n\tg()\n}"
 good = "func f() {\n\t// ADR-007 one retry for a lost connection\n\tg()\n}"
 
 [[rule]]
-id = "CM3"
+id = "short-doc-comment"
 tool = "check-comments"
 bad = "// F does a.\n// It also does b.\n// And c.\n// And d.\n// And e.\nfunc F() {}"
 good = "// F does a, b, and c.\nfunc F() {}"
 
 [[rule]]
-id = "CM10"
+id = "no-unfinished-work-marker"
 tool = "golangci-lint: godox"
 bad = "// TODO: remove the retry"
 good = "retries := 0"
 
 [[not-applicable]]
-id = "CM4"
+id = "no-private-doc-comment"
 reason = "An unexported declaration is the private declaration of Go, and its doc comment is the convention of gofmt and godoc."
 
 [[not-applicable]]
-id = "CM7"
+id = "short-generated-documentation"
 reason = "No framework of the consumer repositories generates API documentation from Go annotations."
 
 # The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified

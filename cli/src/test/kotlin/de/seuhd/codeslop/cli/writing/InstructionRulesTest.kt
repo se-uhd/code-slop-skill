@@ -45,7 +45,7 @@ class InstructionRulesTest {
         ]
     )
     fun `a thing that cannot act is not the subject of a verb of a person`(sentence: String) {
-        assertThat(found("W24", sentence)).containsExactly(1)
+        assertThat(found("no-personification", sentence)).containsExactly(1)
     }
 
     @ParameterizedTest
@@ -64,7 +64,7 @@ class InstructionRulesTest {
         ]
     )
     fun `a denial, an object, a passive, a command, and a code span give no finding`(sentence: String) {
-        assertThat(found("W24", sentence)).isEmpty()
+        assertThat(found("no-personification", sentence)).isEmpty()
     }
 
     @Test
@@ -74,13 +74,19 @@ class InstructionRulesTest {
                 "and the TLA+ model.\n\nTemporal Logic of Actions (TLA+) and Java Persistence API (JPA) are " +
                 "defined, and GLOSSARY.md is a file. JPA again.\n\nThe JSON of the API, a GET, the CIs, and PRs.\n"
 
-        assertThat(found("W52", text)).containsExactly(1)
-        assertThat(found("W52", text, WritingContext(glossary = setOf("RW")))).isEmpty()
-        assertThat(found("W52", "The XYZ (an unrelated text) stays.\n")).containsExactly(1)
-        assertThat(found("W52", "Use JS (JavaScript) here, and RDB (Relational Data Base).\n")).isEmpty()
+        assertThat(found("define-abbreviations", text)).containsExactly(1)
+        assertThat(found("define-abbreviations", text, WritingContext(glossary = setOf("RW")))).isEmpty()
+        val names = "Ask the HSE office, and run the TLC checker.\n"
+        val glossary = WritingContext(glossary = setOf("HSE examination office", "TLC"))
+        assertThat(found("define-abbreviations", names)).containsExactly(1, 1)
+        assertThat(found("define-abbreviations", names, glossary)).isEmpty()
+        assertThat(found("define-abbreviations", "The XYZ (an unrelated text) stays.\n")).containsExactly(1)
+        assertThat(
+            found("define-abbreviations", "Use JS (JavaScript) here, and RDB (Relational Data Base).\n")
+        ).isEmpty()
         assertThat(
             found(
-                "W52",
+                "define-abbreviations",
                 "TLA+ (Temporal Logic of Actions), RD (Research & Development), " +
                     "and TDD (Test-Driven Development).\n\nABCDE stays undefined, and ABCDEF is a word.\n"
             )
@@ -93,29 +99,31 @@ class InstructionRulesTest {
             "NEVER push, and never force. Each rule is an INVARIANT. Use FR-10, CC-BY-4.0, and UTF-8.\n\n" +
                 "Run `PIT` and the tool/XY path, and keep MY_VAR and $" + "HOME.\n\n> A quote with QQ.\n"
 
-        assertThat(found("W52", text)).isEmpty()
-        assertThat(found("W52", "The XY and the XYs.\n")).containsExactly(1)
-        assertThat(found("W52", "A paragraph starts here\nand names the XY on its second line.\n")).containsExactly(2)
-        assertThat(found("W52", "The AB2C ends, and the A2 stays.\n")).containsExactly(1)
+        assertThat(found("define-abbreviations", text)).isEmpty()
+        assertThat(found("define-abbreviations", "The XY and the XYs.\n")).containsExactly(1)
+        assertThat(
+            found("define-abbreviations", "A paragraph starts here\nand names the XY on its second line.\n")
+        ).containsExactly(2)
+        assertThat(found("define-abbreviations", "The AB2C ends, and the A2 stays.\n")).containsExactly(1)
     }
 
     @Test
     fun `a sentence of 26 to 35 words is a candidate, and the maximum of the repository ends the band`() {
         val text = "${words(25)}\n\n${words(26)}\n\n${words(35)}\n\n${words(36)}\n"
 
-        assertThat(found("W48", text)).containsExactly(3, 5)
-        assertThat(found("W3", text)).containsExactly(7)
-        assertThat(found("W48", text, WritingContext(maxSentenceWords = 30))).containsExactly(3)
+        assertThat(found("one-point-per-long-sentence", text)).containsExactly(3, 5)
+        assertThat(found("sentence-within-word-limit", text)).containsExactly(7)
+        assertThat(found("one-point-per-long-sentence", text, WritingContext(maxSentenceWords = 30))).containsExactly(3)
     }
 
     @Test
     fun `a passive with its actor, a colon after a subject, and a light verb of a thing give no candidate`() {
-        assertThat(found("W50", "The report is written by the skill.")).isEmpty()
-        assertThat(found("W50", "The report is written.")).containsExactly(1)
-        assertThat(found("W51", "The checks of the build are:\n\n- a\n- b\n")).isEmpty()
-        assertThat(found("W51", "They are:\n\n- a\n- b\n")).containsExactly(1)
-        assertThat(found("W49", "Carry out a check of the links.")).containsExactly(1)
-        assertThat(found("W49", "Provide the list of the links.")).isEmpty()
+        assertThat(found("no-passive-without-actor", "The report is written by the skill.")).isEmpty()
+        assertThat(found("no-passive-without-actor", "The report is written.")).containsExactly(1)
+        assertThat(found("no-list-announcement", "The checks of the build are:\n\n- a\n- b\n")).isEmpty()
+        assertThat(found("no-list-announcement", "They are:\n\n- a\n- b\n")).containsExactly(1)
+        assertThat(found("no-light-verb-phrases", "Carry out a check of the links.")).containsExactly(1)
+        assertThat(found("no-light-verb-phrases", "Provide the list of the links.")).isEmpty()
     }
 
     @Test

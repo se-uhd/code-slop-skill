@@ -1,19 +1,19 @@
 #!/usr/bin/env bats
 
 check_output() {
-  [ "$output" = "x" ] && [ "$status" -eq 0 ] # variant B04 T11
+  [ "$output" = "x" ] && [ "$status" -eq 0 ] # variant B04 ignored-check-status
   true
 }
 
 @test "B02 assert_* before &&" {
   run bin/tool.sh
-  assert_success && assert_output "x" # variant B02 T11
+  assert_success && assert_output "x" # variant B02 ignored-check-status
   echo end
 }
 
 @test "B03 pipe into grep before &&" {
   run bin/tool.sh
-  echo "$output" | grep -q nothing && echo found # variant B03 T11
+  echo "$output" | grep -q nothing && echo found # variant B03 ignored-check-status
   echo end
 }
 
@@ -23,24 +23,24 @@ check_output() {
 }
 
 @test "B05 run whose output is only printed" {
-  run bin/tool.sh # variant B05 T3
+  run bin/tool.sh # variant B05 always-passing-test
   echo "$output"
 }
 
 @test "B06 run read only in a comment" {
-  run bin/tool.sh # variant B06 T3
+  run bin/tool.sh # variant B06 always-passing-test
   true # $status is ignored here
 }
 
 @test "B07 skip with an empty reason, sleep with a variable" {
-  skip "" # variant B07a N5
+  skip "" # variant B07a skip-without-reason
   DELAY=2
-  sleep "$DELAY" # variant B07b I5
+  sleep "$DELAY" # variant B07b fixed-sleep
 }
 
 @test "B08 sleep in a loop that runs once" {
   for i in 1; do
-    sleep 5 # variant B08 I5
+    sleep 5 # variant B08 fixed-sleep
   done
   run bin/tool.sh
   [ "$status" -eq 0 ]

@@ -31,8 +31,8 @@ internal object AssertedTexts {
     private const val SHELL = "shell"
     private const val ASSERT = "assert"
 
-    const val I1 = "I1"
-    const val I1_MIN_WORDS = 3
+    const val PRODUCTION_TEXT = "repeats-production-text"
+    const val PRODUCTION_TEXT_MIN_WORDS = 3
 
     /**
      * The asserted string literals of [file] with a text that the production code spells out as well. Without
@@ -45,7 +45,7 @@ internal object AssertedTexts {
         minWords: Int,
         spelled: Boolean
     ): List<Pair<Span, String>> {
-        val productionMinWords = context.ruleConfig(I1).int("min-words") ?: I1_MIN_WORDS
+        val productionMinWords = context.ruleConfig(PRODUCTION_TEXT).int("min-words") ?: PRODUCTION_TEXT_MIN_WORDS
         val searches = context.searches(file)
         val asserted =
             literals(file, searches).filter { parts -> parts.any { (_, text) -> Phrases.words(text) >= minWords } }

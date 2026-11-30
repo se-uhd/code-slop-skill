@@ -7,11 +7,11 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * The abbreviations of capital letters that a text uses without a definition (rule W52), once each at its first line.
- * The text is all passages of one file or one text. It defines an abbreviation in parentheses after its words, as in
- * `Simplified Technical English (STE)`, or before words whose initials spell it. A name of the glossary and a common
- * abbreviation of the rule need no definition. A word in capitals that the text also writes in lowercase, that has more
- * than five letters, or that the rule lists as a convention, is no abbreviation.
+ * The abbreviations of capital letters that a text uses without a definition (rule `define-abbreviations`), once each
+ * at its first line. The text is all passages of one file or one text. It defines an abbreviation in parentheses after
+ * its words, as in `Simplified Technical English (STE)`, or before words whose initials spell it. A name of the
+ * glossary, a name in capitals inside one, and a common abbreviation of the rule need no definition. A word that the
+ * text also writes in lowercase, a word of more than five letters, and a convention of the rule are no abbreviations.
  */
 class AbbreviationsDetector : WritingDetector {
     override val name = "abbreviations"
@@ -22,7 +22,7 @@ class AbbreviationsDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val text = passages.flatMap { it.prose }.joinToString("\n")
-        val known = rule.abbreviations + rule.capitals + context.glossary + defined(text)
+        val known = rule.abbreviations + rule.capitals + glossary(context.glossary) + defined(text)
         val lowercase = LOWERCASE.findAll(text).map { it.value }.toSet()
         val uses =
             passages
@@ -39,6 +39,9 @@ class AbbreviationsDetector : WritingDetector {
             rule.finding(passage, line, "uses the abbreviation $abbreviation, which the text does not define")
         }
     }
+
+    private fun glossary(names: Set<String>): Set<String> =
+        names + names.flatMap { name -> ABBREVIATION.findAll(name).map { it.groupValues[1] } }
 
     private fun defined(text: String): Set<String> =
         INSIDE.findAll(text).map { it.groupValues[1] }.toSet() +

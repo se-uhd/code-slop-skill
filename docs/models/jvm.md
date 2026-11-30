@@ -12,12 +12,12 @@ of the subproject `models` depend on the library.
 
 The library provides:
 
-- for the stored classes (M11), `AlloyModel` with `classSigs`, `abstractClassSigs`, `enumSigs`, `children`, and the
-  `multiplicity` and `target` of a field;
-- for the assertions (M2), `AlloyModel.execute`, which runs a command of the model;
-- for the actions (M7, M8), `Tlc.check`, `StateGraph`, `ModelState`, `TlaValue`, `nextActions`, `functionNames`, and
-  `annotatedActions`;
-- for the bounds (M12), `AlloyModel.bounds`, the value of each function without parameters.
+- for the stored classes (`structure-model-matches-classes`), `AlloyModel` with `classSigs`, `abstractClassSigs`,
+  `enumSigs`, `children`, and the `multiplicity` and `target` of a field;
+- for the assertions (`rules-as-invariants`), `AlloyModel.execute`, which runs a command of the model;
+- for the actions (`replay-model-steps-on-code`, `map-actions-to-functions`), `Tlc.check`, `StateGraph`, `ModelState`,
+  `TlaValue`, `nextActions`, `functionNames`, and `annotatedActions`;
+- for the bounds (`value-rules-match-model`), `AlloyModel.bounds`, the value of each function without parameters.
 
 The app keeps the marker interface, the scan of its model package, the list of the classes that the model leaves out,
 the mapping from each action to a function, the requests of a step, the app on fakes that replays them, the table of
@@ -63,7 +63,7 @@ a decision.
 
 `checkClassDiagrams` fails when the Alloy Analyzer finds a counterexample to an assertion, and the legend of the class
 diagram marks the assertion as broken. The conformance test runs each command of the model as well, so that a `run`
-without an instance fails too, and the name of the failed test names the command (M2):
+without an instance fails too, and the name of the failed test names the command (`rules-as-invariants`):
 
 ```kotlin
 @TestFactory
@@ -105,9 +105,9 @@ internal object MoneyMapping {
 }
 ```
 
-Two tests check that the mapping is complete in both directions (M8). `MoneyConformanceTest` lists the functions that
-the model leaves out (`LEFT_OUT`) and the functions that change nothing (`QUERIES`). With the helpers of the library,
-the two tests read:
+Two tests check that the mapping is complete in both directions (`map-actions-to-functions`). `MoneyConformanceTest`
+lists the functions that the model leaves out (`LEFT_OUT`) and the functions that change nothing (`QUERIES`). With the
+helpers of the library, the two tests read:
 
 ```kotlin
 @Test
@@ -183,8 +183,8 @@ the model.
 
 ## Replay the steps of a model
 
-A replay test (M7) runs TLC on a configuration with a larger bound than the chart and replays each step of the state
-graph on the services:
+A replay test (`replay-model-steps-on-code`) runs TLC on a configuration with a larger bound than the chart and replays
+each step of the state graph on the services:
 
 ```kotlin
 val RESULT: CheckResult by lazy {
@@ -216,8 +216,8 @@ fun `each step of the model leads the money services to the state after the step
   of the code back as a `ModelState` with the variables of the model. The first assertion checks that the app can
   build the state, and the second that the step leads to the state after it.
 - A refused action, which `REFUSALS` lists in campus, must throw the exception of its action and change nothing.
-- Each state is built several times at the limits of the code (M9): Coffee Kitty raises each count by
-  `Int.MAX_VALUE - MaxCount`, and campus multiplies each amount by 1,000 cents.
+- Each state is built several times at the limits of the code (`replay-model-bounds-at-limits`): Coffee Kitty raises
+  each count by `Int.MAX_VALUE - MaxCount`, and campus multiplies each amount by 1,000 cents.
 - Random walks start at an initial state and pick a step from `graph.steps` with a seeded `Random`, so that the app
   builds its own state over 30 steps.
 - A test asserts that `RESULT.broken` is empty, because the replay checks the code only against a model that holds.
@@ -250,8 +250,8 @@ val BOUNDS: Map<String, List<Place>> =
 - `Place.Constraint` reads a constraint of Bean Validation on a property of a domain class, such as `@Size(max = ...)`.
 - `Place.Column` and `Place.Check` read the width of a column and a CHECK constraint from the Flyway migrations.
 
-Two tests use the table (M12). The first checks that the bounds of the model are exactly the bounds of the table and of
-the value rules. The second checks for each place that it states the value of the model:
+Two tests use the table (`value-rules-match-model`). The first checks that the bounds of the model are exactly the
+bounds of the table and of the value rules. The second checks for each place that it states the value of the model:
 
 ```kotlin
 @TestFactory

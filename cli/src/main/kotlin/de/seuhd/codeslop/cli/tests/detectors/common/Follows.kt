@@ -15,12 +15,13 @@ import de.seuhd.codeslop.cli.util.RepositoryPaths
 import java.security.MessageDigest
 
 /**
- * T6c: a test-side copy of a production function names the function in a comment `code-slop: follows <path>#<name>
- * sha256:<hash>`. The detector fails when the function changed since someone reviewed the copy. The body of a function
- * ends at the brace that closes it, or with its indented block in a language such as Python.
+ * `tests-copied-production-function`: a test-side copy of a production function names the function in a comment
+ * `code-slop: follows <path>#<name> sha256:<hash>`. The detector fails when the function changed since someone reviewed
+ * the copy. The body of a function ends at the brace that closes it, or with its indented block in a language such as
+ * Python.
  */
 class FollowedFunctionChanged : Detector {
-    override val rule = "T6c"
+    override val rule = "tests-copied-production-function"
     override val profile = Detector.ANY
 
     override fun detect(

@@ -7,8 +7,9 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * I1 leaves out a text that the test expects to be absent, in each language of I1, and keeps a text that the test
- * expects to be present. Each test file holds both, so that a finding names the lines of the present texts.
+ * `repeats-production-text` leaves out a text that the test expects to be absent, in each language of
+ * `repeats-production-text`, and keeps a text that the test expects to be present. Each test file holds both, so that a
+ * finding names the lines of the present texts.
  */
 class AbsentTextsTest {
     @TempDir

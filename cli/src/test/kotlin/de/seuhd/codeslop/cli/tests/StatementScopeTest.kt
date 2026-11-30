@@ -13,11 +13,11 @@ class StatementScopeTest {
         text: String
     ): List<Int> {
         val file = SourceFile(path, Languages.of(path)!!, text)
-        val allowances = Allowances(file, ExemptionComment(emptyList(), setOf("I5")), classBodies = false)
-        return (1..text.split('\n').size).filter { allowances.covers("I5", it) }
+        val allowances = Allowances(file, ExemptionComment(emptyList(), setOf("fixed-sleep")), classBodies = false)
+        return (1..text.split('\n').size).filter { allowances.covers("fixed-sleep", it) }
     }
 
-    private val comment = "// code-slop: allow I5 the fake server answers late\n"
+    private val comment = "// code-slop: allow fixed-sleep the fake server answers late\n"
 
     @Test
     fun `takes a semicolon of the head of a loop of Go for part of the head and ends at a later one`() {
@@ -36,8 +36,10 @@ class StatementScopeTest {
 
     @Test
     fun `covers the indented block of Python only after a colon`() {
-        val block = "# code-slop: allow I5 the fake server answers late\nfor i in range(3):\n    sleep(1)\n\nsleep(2)\n"
-        val line = "# code-slop: allow I5 the fake server answers late\nsleep(1)\n    sleep(2)\n"
+        val block =
+            "# code-slop: allow fixed-sleep the fake server answers late\nfor i in range(3):\n    sleep(1)\n\n" +
+                "sleep(2)\n"
+        val line = "# code-slop: allow fixed-sleep the fake server answers late\nsleep(1)\n    sleep(2)\n"
 
         assertThat(covered("tests/test_a.py", block)).containsExactly(1, 2, 3)
         assertThat(covered("tests/test_a.py", line)).containsExactly(1, 2)

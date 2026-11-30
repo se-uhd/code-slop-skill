@@ -32,7 +32,7 @@ class BatsMarkersTest {
             }
             """.trimIndent()
 
-        assertThat(scan.errors("T11", "test/files_test.sh", shunit)).isEmpty()
-        assertThat(scan.errors("T11", "test/files.bats", bats)).containsExactly(2)
+        assertThat(scan.errors("ignored-check-status", "test/files_test.sh", shunit)).isEmpty()
+        assertThat(scan.errors("ignored-check-status", "test/files.bats", bats)).containsExactly(2)
     }
 }

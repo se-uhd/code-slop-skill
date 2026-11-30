@@ -25,11 +25,14 @@ data class WritingContext(
     val maxSentenceWords: Int? = null,
     /** The words that the Markdown files of the repository write with a capital in the middle of a sentence. */
     val properNouns: Set<String> = emptySet(),
-    /** The kinds of text whose avoided words a check outside the writing rules fails, such as CM13 for comments. */
+    /**
+     * The kinds of text whose avoided words a check outside the writing rules fails, such as
+     * `no-avoided-words-in-comments` for comments.
+     */
     val vocabularyKinds: Set<TextKind> = emptySet(),
     /** The terms and variants of the glossary of the repository, which define the abbreviations among them. */
     val glossary: Set<String> = emptySet(),
-    /** The IDs of the rules of a convention that the repository follows, from `[writing] conventions`. */
+    /** The keys of the rules of a convention that the repository follows, from `[writing] conventions`. */
     val conventions: Set<String> = emptySet()
 ) {
     companion object {
@@ -70,6 +73,12 @@ class Writing(
     private val context: WritingContext = WritingContext(),
     private val detectors: List<WritingDetector> = WritingDetectors.all
 ) {
+    private val positions = rules.associate { it.id to it.position }
+
+    /** The order of findings: by path, by line, and by the position of the rule in the catalog. */
+    val order: Comparator<WritingFinding> =
+        compareBy({ it.path }, { it.line }, { positions.getValue(it.rule) })
+
     /**
      * The findings in [passages] of the rules of [detections], outside the lines in another language than English. A
      * candidate counts only with [Detection.HEURISTIC], also a finding of a convention that the repository does not
@@ -101,7 +110,7 @@ class Writing(
                 }
             }.filter { (!it.candidate || Detection.HEURISTIC in detections) && (it.path to it.line) !in others }
             .distinct()
-            .sortedWith(compareBy({ it.path }, { it.line }, { it.rule.drop(1).toIntOrNull() ?: 0 }))
+            .sortedWith(order)
     }
 
     private companion object {
@@ -111,11 +120,11 @@ class Writing(
 
 /**
  * The deterministic writing rules that a check applies to its kind of text, after `[writing]` of `code-slop.toml`:
- * `kinds` per kind of text, `exclude` with a reason, `max-sentence-words` above the maximum of W3 with a reason, and
- * `conventions` for the rules of a convention that the repository follows. `[writing.rules.<ID>]` turns a rule off
- * with `enabled = false` and a `reason` of at least two words.
- * The files that `vendor` manages are copies, test data is data, and nobody writes a generated file, so all of them
- * keep their wording, in the checks as in [WritingReport].
+ * `kinds` per kind of text, `exclude` with a reason, `max-sentence-words` above the maximum of
+ * `sentence-within-word-limit` with a reason, and `conventions` for the rules of a convention that the repository
+ * follows. `[writing.rules.<key>]` turns a rule off with `enabled = false` and a `reason` of at least two words. The
+ * files that `vendor` manages are copies, test data is data, and nobody writes a generated file, so all of them keep
+ * their wording, in the checks as in [WritingReport].
  */
 class WritingChecks(
     config: Config,
@@ -171,7 +180,7 @@ class WritingChecks(
                 }.keys
                 .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." } +
             context.conventions.filter { id -> rules.none { it.id == id && it.convention != null } }.map {
-                "[writing] conventions names $it, which is no rule of a convention, such as W11."
+                "[writing] conventions names $it, which is no rule of a convention, such as sentence-case-headings."
             } +
             WritingExclusion.problems(table) +
             WritingSettings.problems(
@@ -200,12 +209,12 @@ class WritingChecks(
         return generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
     }
 
-    /** The findings of the deterministic writing rules in [passages], each with the ID of its rule. */
+    /** The findings of the deterministic writing rules in [passages], each with the key of its rule. */
     fun findings(passages: List<Passage>): List<WritingFinding> = writing.findings(passages)
 
     /**
      * The violations of the deterministic writing rules in [passages], which hold one file or one commit, without the
-     * findings whose rule ID and line [exempt] exempts, as an exemption comment does.
+     * findings whose rule key and line [exempt] exempts, as an exemption comment does.
      */
     fun violations(
         passages: List<Passage>,

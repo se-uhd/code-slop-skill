@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 
 class DisabledTest {
-    @Disabled("") // variant E27 N5
+    @Disabled("") // variant E27 skip-without-reason
     @Test
     fun e27() {}
 

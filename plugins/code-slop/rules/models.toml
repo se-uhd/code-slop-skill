@@ -5,7 +5,7 @@
 # library code-slop-models provides the parts of such a test.
 
 [[rule]]
-id = "M1"
+id = "model-order-dependent-flows"
 title = "Model a flow whose correctness depends on the order of its steps"
 detection = "judgment"
 principle = """
@@ -19,7 +19,8 @@ A reviewer reads one function at a time. The code does not show which states a u
 between them, and a test covers only the orders that its author thought of.
 """
 fix = """
-Write a model of the flow with the steps as named actions (M3) and the rules as invariants (M2).
+Write a model of the flow with the steps as named actions (`small-model-named-steps`) and the rules as invariants
+(`rules-as-invariants`).
 """
 exemption = """
 A flow of one step without shared state needs no model.
@@ -27,7 +28,7 @@ A flow of one step without shared state needs no model.
 references = []
 
 [[rule]]
-id = "M2"
+id = "rules-as-invariants"
 title = "State each accepted rule as an invariant, and treat a broken rule as a finding"
 detection = "deterministic"
 checked-by = ["models:Tlc"]
@@ -49,7 +50,7 @@ A rule that the stakeholder rejects leaves the model, and the commit names the d
 references = []
 
 [[rule]]
-id = "M3"
+id = "small-model-named-steps"
 title = "Keep the model small and name every step"
 detection = "judgment"
 principle = """
@@ -72,7 +73,7 @@ A model of concurrent requests that only a rule checks, without a chart, can be 
 references = []
 
 [[rule]]
-id = "M4"
+id = "diagrams-derived-from-model"
 title = "Derive each diagram from its model, and fail the build when a committed diagram differs"
 detection = "deterministic"
 checked-by = ["models:writeOrCompare", "models:classDiagrams"]
@@ -94,7 +95,7 @@ None.
 references = []
 
 [[rule]]
-id = "M5"
+id = "statechart-in-reader-words"
 title = "Label a statechart in the words of its reader"
 detection = "judgment"
 principle = """
@@ -120,8 +121,8 @@ None.
 references = []
 
 [[rule]]
-id = "M6"
-title = "Hand the stakeholder the chart, each broken rule with its shortest path, and what the model leaves out"
+id = "report-model-to-stakeholder"
+title = "Report the chart, each broken rule and its shortest path, and what the model leaves out"
 detection = "judgment"
 principle = """
 The reviewer of a model gets the chart and the sentence of each broken rule. Each broken rule comes with the
@@ -141,7 +142,7 @@ None.
 references = []
 
 [[rule]]
-id = "M7"
+id = "replay-model-steps-on-code"
 title = "Replay every step of the model on the code"
 detection = "judgment"
 principle = """
@@ -165,7 +166,7 @@ A model of a design that has no code yet has no replay test until the code exist
 references = []
 
 [[rule]]
-id = "M8"
+id = "map-actions-to-functions"
 title = "Map each action to a function, and each function to an action or a reason"
 detection = "judgment"
 principle = """
@@ -186,7 +187,7 @@ None.
 references = []
 
 [[rule]]
-id = "M9"
+id = "replay-model-bounds-at-limits"
 title = "Replay the bounds of the model at the limits of the code"
 detection = "judgment"
 principle = """
@@ -195,8 +196,8 @@ largest length for \"longest\" and one character more for \"too long\". A bound 
 of the code is replayed at that limit, such as each count raised to the largest value that the code stores.
 """
 rationale = """
-The bounds keep the model small (M3), and a fault that needs larger values stays hidden unless the replay moves the
-states to the limits.
+The bounds keep the model small (`small-model-named-steps`), and a fault that needs larger values stays hidden unless
+the replay moves the states to the limits.
 """
 fix = """
 Build each state a second time at the limits of the code.
@@ -207,7 +208,7 @@ A bound without a counterpart in the code, such as the number of users, is repla
 references = []
 
 [[rule]]
-id = "M10"
+id = "test-model-assumptions"
 title = "Test each assumption that a model makes about the code"
 detection = "judgment"
 principle = """
@@ -227,7 +228,7 @@ None.
 references = []
 
 [[rule]]
-id = "M11"
+id = "structure-model-matches-classes"
 title = "Check a structure model against the classes in both directions"
 detection = "judgment"
 principle = """
@@ -249,7 +250,7 @@ None.
 references = []
 
 [[rule]]
-id = "M12"
+id = "value-rules-match-model"
 title = "Check every place that states a value rule against the model"
 detection = "judgment"
 principle = """

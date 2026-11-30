@@ -9,10 +9,10 @@ quote = "func TestXxx(*testing.T) where Xxx does not start with a lowercase lett
 [[native]]
 tool = "go vet"
 rules = ["tests, which go test runs as well and which fails the package on a test with a wrong signature or name"]
-covers = ["N2"]
+covers = ["undiscovered-test"]
 
 [[rule]]
-id = "N2"
+id = "undiscovered-test"
 references = ["go-testing"]
 bad = '''
 func Testtotal(t *testing.T) {
@@ -27,7 +27,7 @@ func TestTotal(t *testing.T) {
 '''
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 bad = '''
 func TestTotal(t *testing.T) {
 	t.Skip()
@@ -40,7 +40,7 @@ func TestTotal(t *testing.T) {
 '''
 
 [[rule]]
-id = "T3c"
+id = "logs-instead-of-failing"
 bad = '''
 func TestTotal(t *testing.T) {
 	if got := total(); got != 300 {
@@ -57,7 +57,7 @@ func TestTotal(t *testing.T) {
 '''
 
 [[rule]]
-id = "I5"
+id = "fixed-sleep"
 bad = '''
 func TestPoll(t *testing.T) {
 	start()
@@ -77,7 +77,7 @@ func TestPoll(t *testing.T) {
 '''
 
 [[rule]]
-id = "T1b"
+id = "sets-unit-configuration"
 bad = '''
 func TestPoll(t *testing.T) {
 	p := newPoller()
@@ -96,7 +96,7 @@ var (
 '''
 
 [[rule]]
-id = "I1c"
+id = "compares-error-by-text"
 bad = '''
 if err.Error() != ErrNotFound.Error() {
 	t.Fatal(err)
@@ -109,7 +109,7 @@ if !errors.Is(err, ErrNotFound) {
 '''
 
 [[rule]]
-id = "T3"
+id = "always-passing-test"
 bad = '''
 if got != got {
 	t.Fatal(got)
@@ -122,7 +122,7 @@ if got != 300 {
 '''
 
 [[rule]]
-id = "F2"
+id = "uncontrolled-clock-or-locale"
 bad = '''
 order := Order{CreatedAt: time.Now()}
 '''
@@ -131,7 +131,7 @@ order := Order{CreatedAt: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)}
 '''
 
 [[rule]]
-id = "T9"
+id = "double-discards-needed-data"
 bad = '''
 func (l *fakeLogger) Info(msg string, _ ...any) {
 	l.messages = append(l.messages, msg)
@@ -144,7 +144,7 @@ func (l *fakeLogger) Info(msg string, args ...any) {
 '''
 
 [[rule]]
-id = "I1"
+id = "repeats-production-text"
 bad = '''
 func TestOrder(t *testing.T) {
 	if err.Error() != "an order needs at least one item" {
@@ -165,55 +165,55 @@ var ErrEmptyOrder = errors.New("an order needs at least one item")
 '''
 
 [[not-applicable]]
-id = "T2b"
+id = "boundary-from-production-constant"
 reason = "A test of a package sees its constants without a qualifier, so a reference cannot be told from a local value, and the review judges it."
 
 [[not-applicable]]
-id = "T11"
+id = "ignored-check-status"
 reason = "Go has no command lists whose status the runner ignores."
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "The testing package has no doubles, and go/testify covers the call counts of its mocks."
 
 [[not-applicable]]
-id = "I3"
+id = "reaches-into-internals"
 reason = "A test in the same package reads unexported fields by design, so the review judges a field that only the production code should set."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "A test captures log output through a handler that it passes in, so a search of the console text is rare and the review judges it."
 
 [[not-applicable]]
-id = "I6"
+id = "searches-source-text"
 reason = "Reading the source text of the package is rare in tests, and the review judges it."
 
 [[not-applicable]]
-id = "N1"
-reason = "go test reports a test function with the wrong form under N2."
+id = "runner-skips-test-form"
+reason = "go test reports a test function with the wrong form under `undiscovered-test`."
 
 [[not-applicable]]
-id = "N3"
+id = "assertion-not-awaited"
 reason = "The assertions of the testing package are synchronous."
 
 [[not-applicable]]
-id = "N4"
+id = "assertion-without-check"
 reason = "The testing package has no assertion builders."
 
 [[not-applicable]]
-id = "N6"
+id = "focused-test"
 reason = "go test has no mark that runs one test alone in the source."
 
 [[not-applicable]]
-id = "N8"
+id = "swallowed-failure"
 reason = "A failed test stops its goroutine through runtime.Goexit, which recover does not catch."
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "The testing package has no expected errors. go/testify covers its error assertions."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "go test does not retry a failed test."
 
 [diff]

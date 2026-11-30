@@ -3,7 +3,7 @@ markers = ['io\.mockk\.']
 header = "import io.mockk.verify"
 
 [[rule]]
-id = "I2"
+id = "checks-calls-not-outcome"
 bad = '''
 verify(exactly = 2) { repository.save(any()) }
 verifyOrder {
@@ -18,31 +18,31 @@ confirmVerified(mailer)
 '''
 
 [[not-applicable]]
-id = "T3"
+id = "always-passing-test"
 reason = "MockK verifies calls rather than values, so it has no assertion of a literal or of a value against itself."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "MockK does not capture the console."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "MockK runs no tests, so the form of a test is a matter of the runner."
 
 [[not-applicable]]
-id = "N4"
+id = "assertion-without-check"
 reason = "A verification of MockK takes its calls as a lambda, so it has no builder that needs a final call."
 
 [[not-applicable]]
-id = "N5"
+id = "skip-without-reason"
 reason = "MockK cannot skip a test."
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "MockK does not expect failures. The assertions of the runner and of AssertJ do."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "MockK runs no tests, so it retries none."
 
 [diff]

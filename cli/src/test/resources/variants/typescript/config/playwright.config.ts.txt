@@ -3,6 +3,6 @@ import { defineConfig } from "@playwright/test";
 const RETRIES = 2;
 const WORKERS = 4;
 export default defineConfig({
-  retries: RETRIES, // variant P08 F6
+  retries: RETRIES, // variant P08 retry-hides-flaky-test
   workers: WORKERS,
 });

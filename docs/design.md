@@ -12,8 +12,8 @@ places:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has an ID, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
-| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which A2 compares in a change. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
+| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
+| Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
@@ -46,15 +46,15 @@ files that the class serves, but not for a detector of a heuristic rule.
 
 `code-slop catalog --check`, which `gradle check` runs as `catalogCheck`, enforces the separation:
 
-- every detector, profile entry, and adapter names a rule ID of `rules/`, every detector names a profile, and every
+- every detector, profile entry, and adapter names a rule key of `rules/`, every detector names a profile, and every
   reference in the form of an ID names an entry of `rules/references.toml` or of its profile;
 - every rule has the detection class `deterministic`, `heuristic`, or `judgment`, and a judgment rule has no detector;
 - every deterministic rule of the test catalog has, in each profile of the tests, a detector or an entry in
   `[[not-applicable]]` with a reason. For a rule that the comparison of a change checks, `checked-by = ["diff"]` as in
-  A2, a `[diff]` with assertions or skips counts as well. A detector of `*`, and a detector or an entry of a profile
-  without markers, which applies to every test file of its language, count for each profile of the language. A profile
-  without markers also counts as covered when each other profile of its language covers the rule with a detector or an
-  entry of its own;
+  `change-weakens-test`, a `[diff]` with assertions or skips counts as well. A detector of `*`, and a detector or an
+  entry of a profile without markers, which applies to every test file of its language, count for each profile of the
+  language. A profile without markers also counts as covered when each other profile of its language covers the rule
+  with a detector or an entry of its own;
 - every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
   it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
   tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
@@ -62,7 +62,7 @@ files that the class serves, but not for a detector of a heuristic rule.
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
   adapter, after the `header` of the profile, so that the scanner selects the profiles as in a repository. The bad
   example gives a finding of the detector and the good example none;
-- no field of a general rule, and no field of a group besides its ID, names a language, a framework, or a tool. The
+- no field of a general rule, and no field of a group besides its key, names a language, a framework, or a tool. The
   names are the IDs and `names` of the language adapters, the profiles, and the mutation adapters, the native tools of
   the profiles, a list of tools without a profile, and the repositories of `[catalog] repositories` of the
   configuration, which the references of a rule may name. A name matches in any case, with hyphens, dots, or spaces
@@ -74,6 +74,13 @@ files that the class serves, but not for a detector of a heuristic rule.
   besides a judgment rule names a writing detector of the registry, which in turn serves a rule;
 - the prose fields of the rules and the groups of the catalogs pass the deterministic writing rules of the kind
   `instruction` when `[writing] kinds` of the repository names it (`CatalogInstructions`);
+- every key of a rule has 2 to 5 lowercase words with hyphens, and every key of a group 1 to 5, with one word only
+  for a title of one word (ADR 015). A key names one rule or group of all catalogs, differs from each ID of
+  `rules/references.toml`, and holds no number word other than `one` and no common abbreviation of
+  `define-abbreviations`. The words of a key give no finding of a deterministic writing rule of documents;
+- every rule of `rules/tests.toml` and `rules/review.toml` names a group of its catalog in `group`, every group has a
+  rule, and a rule of another catalog has no `group`. Every entry of a list `blocking` of `hooks/texts.toml` names a
+  writing rule, and no file of the plugin or of `docs/catalog/` names a rule in the form of an old ID, such as `I5`;
 - `docs/catalog/*.md` is what `code-slop catalog --write-docs` generates from these files, and nothing else.
 
 `ExtensionTest` adds a language, a profile, a detector, and a mutation adapter that exist only in the test, and shows
@@ -259,7 +266,7 @@ A repository configures code-slop in `code-slop.toml` in its root. The command l
 with its other configuration or out of sight. A repository has one of these files: `Config.load` reads it, and a
 second one is an error of every command (exit code 1), so that no file can replace the configuration of another place.
 Without a file, every check uses its defaults. The hooks read the file of a commit, the first in this order when a
-commit holds two, and the baseline guard reports the second file as an A2 violation.
+commit holds two, and the baseline guard reports the second file as a `change-weakens-test` violation.
 
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
@@ -275,17 +282,20 @@ returns the uses of a line in their order and leaves out a word inside a longer 
 `findAt` gives their places, so that the writing rules match a phrase across the lines of a paragraph. Code spans,
 link targets, and URLs are not prose.
 
-- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks (MD9),
-  fenced or indented, also without a limits file. `checks/markdown/MarkdownExemptions.kt` reads the exemption comments
-  of a file from HTML comments outside the code blocks. The glossary of `[vocabulary] glossary` defines the words of
-  its table of vocabulary to avoid, so MD9 leaves these words to it in its own text.
-- `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment (CM13),
-  with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an exemption comment covers its own
-  line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
-  below it without its body. `[comments] rules = ["CM13"]` applies it without CM1 to CM3.
+- `check-markdown` applies it to the lines of each Markdown file outside the front matter and the code blocks
+  (`no-avoided-words-in-markdown`), fenced or indented, also without a limits file.
+  `checks/markdown/MarkdownExemptions.kt` reads the exemption comments of a file from HTML comments outside the code
+  blocks. The glossary of `[vocabulary] glossary` defines the words of its table of vocabulary to avoid, so
+  `no-avoided-words-in-markdown` leaves these words to it in its own text.
+- `check-comments` applies it to each comment line outside a directive of a tool and the code of a comment
+  (`no-avoided-words-in-comments`), with the exemption comments that `checks/comments/CommentExemptions.kt` reads: an
+  exemption comment covers its own line after code, the rest of its comment, or, as the last line of its comment, the
+  comment or the declaration right below it without its body. `[comments] rules = ["no-avoided-words-in-comments"]`
+  applies it without the other comment rules.
 - `catalog --check` applies it to every line of the catalogs and the profiles of this repository, without exemptions,
   besides `rules/writing.toml`, which lists the words that its rules detect.
-- W4 of `rules/writing.toml` applies it to commit messages, messages, and the texts of a session.
+- `no-avoided-words-in-messages` of `rules/writing.toml` applies it to commit messages, messages, and the texts of a
+  session.
 
 `ExemptionComment` parses every exemption, so the form of `[exemptions] after` applies to the avoided words as well,
 and no other key exempts a file or a line. `AvoidedWords.forRepository(config, root)` adds the rows of the glossary of
@@ -296,18 +306,19 @@ of its text, and skips the lines that an exemption comment covers.
 ## Test scanner
 
 `code-slop scan-tests [<file>...]` scans the given test files, or every test file of the repository, and prints each
-error as `path:line: [ID] message`. A detector runs on a test file when the file has the language of its profile and
+error as `path:line: [key] message`. A detector runs on a test file when the file has the language of its profile and
 the profile applies to the file. The exit codes are those of the checks.
 
 The scanner reads the test files of Kotlin, Go, TypeScript and JavaScript, Swift, the shell, and Python. Each test file
-gets the rules of every language, I1, I1b, and T6c, and the rules of the profiles that apply to it. Python has no
-profile yet, so its tests get only the rules of every language. These rules read the `assert` statement, the docstrings,
-and the indented blocks of Python. The profile of Bats applies to a file with `@test` or with a shebang of `bats`, so a
-test of shunit2, such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the
-tests of Lua, which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
-I1 cannot read its assertions, and T6c cannot find the `end` of a function of Lua. A scan of the tests of Lua would
-apply I1 to some of its assertions only. [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks
-without a profile.
+gets the rules of every language, `repeats-production-text`, `compares-incidental-prose`, and
+`tests-copied-production-function`, and the rules of the profiles that apply to it. Python has no profile yet, so its
+tests get only the rules of every language. These rules read the `assert` statement, the docstrings, and the indented
+blocks of Python. The profile of Bats applies to a file with `@test` or with a shebang of `bats`, so a test of shunit2,
+such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the tests of Lua,
+which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
+`repeats-production-text` cannot read its assertions, and `tests-copied-production-function` cannot find the `end` of a
+function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
+[Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
@@ -331,18 +342,18 @@ file that is a symbolic link with a note, and a full scan skips a test file that
 longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
-- A comment `code-slop: allow <ID>[,<ID>...] <reason>` covers its own line, or, on a line of its own, the next statement
-  with the blocks that the statement opens, such as an `if` with its whole condition, its block, and an `else` after its
-  closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break outside brackets that no
-  operator continues, such as `||` at the end of the line. A `;` in the head of an `if`, `for`, `switch`, or `select` of
-  Go belongs to the head. In Python, a statement that ends with `:` also covers the lines that are indented deeper.
-  Above a class or a `describe` block, the comment covers only the head, since the tests inside need exemptions of
-  their own. `code-slop: allow-file <ID> <reason>` covers the file. The reason needs at least two words,
-  and an unknown ID and an exemption of a rule that the scan checks in the file but that covers no finding are errors of
-  their own (`ALLOW`). `check-comments` keeps the exemption of a class for its body. The exemption comment starts the
-  text of its comment line, or follows a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`, in a repository with
-  comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner and for
-  `check-comments`.
+- A comment `code-slop: allow <key>[,<key>...] <reason>` covers its own line, or, on a line of its own, the next
+  statement with the blocks that the statement opens, such as an `if` with its whole condition, its block, and an `else`
+  after its closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break outside
+  brackets that no operator continues, such as `||` at the end of the line. A `;` in the head of an `if`, `for`,
+  `switch`, or `select` of Go belongs to the head. In Python, a statement that ends with `:` also covers the lines that
+  are indented deeper. Above a class or a `describe` block, the comment covers only the head, since the tests inside
+  need exemptions of their own. `code-slop: allow-file <key> <reason>` covers the file. The reason needs at least two
+  words, and an unknown key and an exemption of a rule that the scan checks in the file but that covers no finding are
+  errors of their own (`exemption-comment`). `check-comments` keeps the exemption of a class for its body. The exemption
+  comment starts the text of its comment line, or follows a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`, in
+  a repository with comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner
+  and for `check-comments`.
 - The baseline `code-slop-baseline.tsv` (`[tests] baseline` sets another path, such as `.claude/code-slop/baseline.tsv`)
   holds the count of errors per rule and file that the repository tolerates, one entry per line with the rule, the
   file, and the count separated by tabs. A scan fails when a file has more, and a full scan fails when a file has
@@ -355,32 +366,33 @@ gives one finding per line where the detectors of two profiles of a file find it
   nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
   did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
 - The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
-  with each configuration file of the revision, or with the defaults without one, and reports as A2 a rule turned off,
-  a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix dropped from
-  `prefixes` of T2b, a raised `min-words`, `heuristics = "report"`, `[exemptions] after` removed or a new pattern in it,
-  a Bash of 4.1 or later in `[tests.bats] bash` after an older one, and `[hook] tests` or `stop` turned off. A first
-  pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also accepts
-  the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in the same
-  way, so that a hook blocks on it.
+  with each configuration file of the revision, or with the defaults without one, and reports as `change-weakens-test` a
+  rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix
+  dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`, `heuristics = "report"`,
+  `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in `[tests.bats] bash` after an older one,
+  and `[hook] tests` or `stop` turned off. A first pattern of `[exemptions] after` changes the form of the exemption
+  comment, and it counts only when it also accepts the plain form. The baseline guard reports a configuration that
+  cannot be read, such as one in two files, in the same way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
   to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
-- I1 compares the string literals that an assertion compares, which are the values of `assertThat`, `expect`, the
-  assertion functions, the assertions of testify that T3 reads, also through `assert.New(t)`, `require.New(t)`, or a
-  suite, and a string next to `==`, with the strings of the production code at word boundaries. The signature of an
-  assertion function, as testify, JUnit, kotlin.test, XCTest, `node:assert`, or unittest documents it, decides which of
-  its arguments are values: not its message, such as that of `Truef`, the code that it runs, such as the block of
-  `assertThrows`, or the request of `HTTPBodyContains`. A function that no framework declares, such as a helper of the
-  tests, compares its first two arguments and its trailing lambda, also in the shell, where every argument of
-  bats-assert is a value. The condition of an `assert` statement of Python is a value up to the comma before its
-  message. An operand of `==` ends with its statement: at `;`, at a line break outside parentheses and brackets that no
-  operator continues, and at `&&`, `||`, and a reserved word of the language, such as `and` of Python. Each literal part
-  of a template is a string of its own, in the tests as in the production code. The name of a test, the message of an
-  assertion, and a check that a text is absent do not count as compared text. The fixtures and helpers in a directory
-  such as `test`, `e2e`, or `testdata` do not count as production code, and neither do the tools in a directory whose
-  name starts with a dot, such as a fake server in `.cursor`, and the documentation of the production code: a comment,
-  which the lexer blanks, and a docstring of Python, a string literal that is a statement of its own.
+- `repeats-production-text` compares the string literals that an assertion compares, which are the values of
+  `assertThat`, `expect`, the assertion functions, the assertions of testify that `always-passing-test` reads, also
+  through `assert.New(t)`, `require.New(t)`, or a suite, and a string next to `==`, with the strings of the production
+  code at word boundaries. The signature of an assertion function, as testify, JUnit, kotlin.test, XCTest,
+  `node:assert`, or unittest documents it, decides which of its arguments are values: not its message, such as that of
+  `Truef`, the code that it runs, such as the block of `assertThrows`, or the request of `HTTPBodyContains`. A function
+  that no framework declares, such as a helper of the tests, compares its first two arguments and its trailing lambda,
+  also in the shell, where every argument of bats-assert is a value. The condition of an `assert` statement of Python is
+  a value up to the comma before its message. An operand of `==` ends with its statement: at `;`, at a line break
+  outside parentheses and brackets that no operator continues, and at `&&`, `||`, and a reserved word of the language,
+  such as `and` of Python. Each literal part of a template is a string of its own, in the tests as in the production
+  code. The name of a test, the message of an assertion, and a check that a text is absent do not count as compared
+  text. The fixtures and helpers in a directory such as `test`, `e2e`, or `testdata` do not count as production code,
+  and neither do the tools in a directory whose name starts with a dot, such as a fake server in `.cursor`, and the
+  documentation of the production code: a comment, which the lexer blanks, and a docstring of Python, a string literal
+  that is a statement of its own.
   - A check is one of absence when it passes without its text. `AbsentTexts` reads the text of a search, such as
     `strings.Contains`, `includes`, `has`, or `in`, and the operands of `==` and `!=`, in a condition whose value an
     assertion or an `if` sets: `true` for `assertTrue` or `assert.ok`, `false` for `assertFalse`, `assert.False` of
@@ -396,23 +408,24 @@ gives one finding per line where the detectors of two profiles of a file find it
     `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
     apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
-    code, so a test that shares a text with its driver gets a finding of I1.
+    code, so a test that shares a text with its driver gets a finding of `repeats-production-text`.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
-`{ path = "<glob>", reason = "<reason>" }`, and `[tests.rules.<ID>]` sets `enabled`, `exclude`, and the options of a
-detector, such as `min-words` of I1 or `prefixes` of T2b, which adds the prefixes of the constants of a limit in a
-repository to the words of a limit that T2b finds in any name, such as `MAX` and `LIMIT`. Each key that removes
-findings needs a reason of at least two words: an entry of `[tests] exclude` its own `reason`, and a rule that `enabled
-= false` turns off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table. A scan fails
-without it, a plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each
-decision about a rule, with its reason.
-`heuristics = "report"` prints the findings of the heuristic rules with a baseline, I1 and I2, as notes that neither
-fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
-`"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
-that runs the Bats tests, and T11 flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than
-4.1, which ignores such a failed check.
+`{ path = "<glob>", reason = "<reason>" }`, and `[tests.rules.<key>]` sets `enabled`, `exclude`, and the options of a
+detector, such as `min-words` of `repeats-production-text` or `prefixes` of `boundary-from-production-constant`, which
+adds the prefixes of the constants of a limit in a repository to the words of a limit that
+`boundary-from-production-constant` finds in any name, such as `MAX` and `LIMIT`. Each key that removes findings needs a
+reason of at least two words: an entry of `[tests] exclude` its own `reason`, and a rule that `enabled = false` turns
+off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table. A scan fails without it, a
+plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each decision about a
+rule, with its reason. `heuristics = "report"` prints the findings of the heuristic rules with a baseline,
+`repeats-production-text` and `checks-calls-not-outcome`, as notes that neither fail a scan nor count against the
+baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as errors, which the
+baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
+`ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
+ignores such a failed check.
 
 ### Limits of the test scanner
 
@@ -422,30 +435,32 @@ profile of the JVM or of Node.js. A later release adds their profiles.
 
 | Framework | What the scanner does with its tests now |
 | --- | --- |
-| pytest and unittest | I1, I1b, and T6c with `assert` of Python and the assertions of unittest. No rule finds `assert True`, `time.sleep`, `pytest.mark.skip`, `pytest.raises(Exception)`, or `match=`, and A2 counts no assertion of Python. Django `tests.py` and unittest `test*.py` without `_` are no test files. |
-| Kotest | The rules of the JVM, such as I5 for `Thread.sleep`. N6, N5, T3, N9, and I1 miss `shouldBe`, `xtest`, and `shouldThrow`, and A2 counts no assertion of Kotest. |
-| Hamcrest and Truth | The rules of the JVM. T3 and N4 miss `assertThat(1, equalTo(1))` and `assertThat(true).isTrue()` of Truth. |
-| JUnit 4 | The rules of JUnit 5 that read `org.junit.` and the JVM. N9 misses `@Test(expected = Exception::class)` and `ExpectedException`, and N2 misses `org.junit.Test` in a project with the Jupiter engine only. |
-| Mocha, Chai, Jasmine, and `require('assert')` | The rules of Node.js. N6, N5, T3, N9, and N8 miss `describe.only`, `this.retries`, `expect(1).to.equal(1)`, `fdescribe`, and `assert.equal(1, 1)` without a marker of `node:test`. |
+| pytest and unittest | `repeats-production-text`, `compares-incidental-prose`, and `tests-copied-production-function` with `assert` of Python and the assertions of unittest. No rule finds `assert True`, `time.sleep`, `pytest.mark.skip`, `pytest.raises(Exception)`, or `match=`, and `change-weakens-test` counts no assertion of Python. Django `tests.py` and unittest `test*.py` without `_` are no test files. |
+| Kotest | The rules of the JVM, such as `fixed-sleep` for `Thread.sleep`. `focused-test`, `skip-without-reason`, `always-passing-test`, `broad-expected-failure`, and `repeats-production-text` miss `shouldBe`, `xtest`, and `shouldThrow`, and `change-weakens-test` counts no assertion of Kotest. |
+| Hamcrest and Truth | The rules of the JVM. `always-passing-test` and `assertion-without-check` miss `assertThat(1, equalTo(1))` and `assertThat(true).isTrue()` of Truth. |
+| JUnit 4 | The rules of JUnit 5 that read `org.junit.` and the JVM. `broad-expected-failure` misses `@Test(expected = Exception::class)` and `ExpectedException`, and `undiscovered-test` misses `org.junit.Test` in a project with the Jupiter engine only. |
+| Mocha, Chai, Jasmine, and `require('assert')` | The rules of Node.js. `focused-test`, `skip-without-reason`, `always-passing-test`, `broad-expected-failure`, and `swallowed-failure` miss `describe.only`, `this.retries`, `expect(1).to.equal(1)`, `fdescribe`, and `assert.equal(1, 1)` without a marker of `node:test`. |
 | Cypress | No test file, because Cypress names its tests `*.cy.ts`. |
 | The default names of `node:test` | `order-test.js`, `order_test.mjs`, `test-order.js`, and the files under `test/` are no test files. |
-| gotest.tools, is, quicktest, and gomock | The rules of the testing package. T3 misses their assertions and `cmp.Diff` of a value with itself, and I2 misses `.Times(3)` and `gomock.InOrder`. |
-| swift-testing | I1, I1b, and T6c. T3, N5, and I5 miss `#expect(true)`, `@Test(.disabled())`, and `Task.sleep` in a file without `import XCTest`. |
-| shunit2 and other shell tests | I1, I1b, and T6c, with the first two arguments of an assertion such as `assertEquals`, which may be its message in shunit2. |
+| gotest.tools, is, quicktest, and gomock | The rules of the testing package. `always-passing-test` misses their assertions and `cmp.Diff` of a value with itself, and `checks-calls-not-outcome` misses `.Times(3)` and `gomock.InOrder`. |
+| swift-testing | `repeats-production-text`, `compares-incidental-prose`, and `tests-copied-production-function`. `always-passing-test`, `skip-without-reason`, and `fixed-sleep` miss `#expect(true)`, `@Test(.disabled())`, and `Task.sleep` in a file without `import XCTest`. |
+| shunit2 and other shell tests | `repeats-production-text`, `compares-incidental-prose`, and `tests-copied-production-function`, with the first two arguments of an assertion such as `assertEquals`, which may be its message in shunit2. |
 | busted of Lua | No test file, as [Test scanner](#test-scanner) says. |
 
 The profiles that exist miss these forms too:
 
-- I3 misses `Whitebox.setInternalState` of PowerMock, `ReflectionHelpers.setField` of Robolectric, and the private
-  calls of a spy of MockK. I6 misses the source sets of Kotlin Multiplatform, such as `src/commonMain`.
-- F6 misses the retries of the Gradle plugin `org.gradle.test-retry`, of Surefire, and of `test.retry` in a
-  configuration of Vitest, because the scanner reads no build file for F6.
-- N2 of Go does not report an example without `// Output:`, which `go test` compiles but does not run, because such
-  an example often only documents the API, as two examples of cobra do.
-- I2 misses the counts of Sinon, such as `sinon.assert.callCount`.
-- I1 counts a string in the arguments of a call inside the actual value, such as `count("a b c")`, as compared text.
-- I1 and I1b count two characters of Chinese or Japanese as one word, so a long name in these scripts, such as the
-  name of a font, counts as several words.
+- `reaches-into-internals` misses `Whitebox.setInternalState` of PowerMock, `ReflectionHelpers.setField` of Robolectric,
+  and the private calls of a spy of MockK. `searches-source-text` misses the source sets of Kotlin Multiplatform, such
+  as `src/commonMain`.
+- `retry-hides-flaky-test` misses the retries of the Gradle plugin `org.gradle.test-retry`, of Surefire, and of
+  `test.retry` in a configuration of Vitest, because the scanner reads no build file for `retry-hides-flaky-test`.
+- `undiscovered-test` of Go does not report an example without `// Output:`, which `go test` compiles but does not run,
+  because such an example often only documents the API, as two examples of cobra do.
+- `checks-calls-not-outcome` misses the counts of Sinon, such as `sinon.assert.callCount`.
+- `repeats-production-text` counts a string in the arguments of a call inside the actual value, such as
+  `count("a b c")`, as compared text.
+- `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
+  a long name in these scripts, such as the name of a font, counts as several words.
 
 ## Writing rules
 
@@ -460,16 +475,14 @@ which only the review skills and the hooks of these texts read. They have three 
   `raw.githubusercontent.com` through an Ivy repository, and dependency verification checks their checksums.
   `writingRulesCheck`, which `gradle check` runs, renders the copy again and fails when the files differ. The copy has
   no other license than the repository, because the author of ai-slop licenses its rules to code-slop under MIT.
-- `plugins/code-slop/rules/writing.toml` holds the rules of code-slop in its own words: the deterministic rules W1 to
-  W24 and the heuristic rules W30 to W52. Each names its
-  `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of the detector,
-  such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`, `brief`,
-  `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
-  `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, and `candidate-words` the
-  words of a list that give only candidates, both with `candidate-reason`. `convention` marks a rule that states a
-  convention, which gives candidates until `[writing] conventions` names it.
-  `rules/tropes-in-code.md` maps every trope of the catalog to the kinds of text where it shows up and to its rule, or
-  to judgment.
+- `plugins/code-slop/rules/writing.toml` holds the deterministic and the heuristic rules of code-slop in its own words.
+  Each names its `kinds`, its `trope` of the catalog of tropes.fyi with the status there, its `detector`, the data of
+  the detector, such as `words`, `patterns` with a `scope`, or `characters`, and examples per kind. The kinds `post`,
+  `brief`, `report`, and `reply` are the texts of a session, whose examples are those of a post or a document, and
+  `candidate-kinds` names the kinds in which a deterministic rule gives only candidates, and `candidate-words` the words
+  of a list that give only candidates, both with `candidate-reason`. `convention` marks a rule that states a convention,
+  which gives candidates until `[writing] conventions` names it. `rules/tropes-in-code.md` maps every trope of the
+  catalog to the kinds of text where it shows up and to its rule, or to judgment.
 - The kind `instruction` is the text that tells an agent or a person what to do (`Instructions`): a `SKILL.md` and the
   files under the `references/` of a skill, `AGENTS.md` and `CLAUDE.md` in any directory, and the Markdown files of
   `.claude/rules/`, `.claude/agents/`, and `.claude/commands/`. The prose fields of the rules and the groups of a
@@ -479,13 +492,15 @@ which only the review skills and the hooks of these texts read. They have three 
   also a document, and with both kinds in `[writing] kinds`, `check-markdown` reports each finding once.
   `catalog --check` applies the rules of `instruction` to the prose fields, which have no exemption comment, so a
   finding there needs a new wording.
-- The rules of instructions and briefs follow the layer of Simplified Technical English (STE) of ai-slop. W3 limits a
-  sentence to 35 words, and W24 refuses a thing as the subject of a verb of a person, such as a repository that fixes
-  or a record that chooses. The heuristic rules report candidates: W48 a sentence of 26 to 35 words, W49 a light verb
-  with the noun of an action, W50 a passive verb without its actor, W51 a sentence that announces a list with a pronoun,
-  and W52 an abbreviation without a definition. W52 counts as defined an abbreviation in parentheses after its words,
-  an abbreviation before words with its initials, a term or a variant of the glossary of the repository, and the common
-  abbreviations of the rule.
+- The rules of instructions and briefs follow the layer of Simplified Technical English (STE) of ai-slop.
+  `sentence-within-word-limit` limits a sentence to 35 words, and `no-personification` refuses a thing as the subject of
+  a verb of a person, such as a repository that fixes or a record that chooses. `define-abbreviations` refuses an
+  abbreviation without a definition. It counts as defined an abbreviation in parentheses after its words, an
+  abbreviation before words with its initials, a term or a variant of the glossary of the repository, a name in capitals
+  inside one, such as `TLA+` in `TLA+ model`, and the common abbreviations of the rule. The heuristic rules report
+  candidates: `one-point-per-long-sentence` a sentence of 26 to 35 words, `no-light-verb-phrases` a light verb with the
+  noun of an action, `no-passive-without-actor` a passive verb without its actor, and `no-list-announcement` a sentence
+  that announces a list with a pronoun.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
@@ -501,12 +516,14 @@ which only the review skills and the hooks of these texts read. They have three 
 data, of the copies of `vendor`, or of the generated files of a language adapter. The words of a rule go through
 `AvoidedWords`, the mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of
 the repository, which names its replacement, only where a check of that entry runs on the same text and fails as the
-rule does: CM13 in the comments of a repository whose `[comments] rules` names it, MD9 in Markdown files, and W4 in
-commit messages and messages. In the texts of a session, W4 gives a note, so the rule keeps its finding and W4 adds the
-note. An exemption comment with the ID of a writing rule exempts the lines that it covers for MD9 in a Markdown file and
-for CM13 in a comment, and in `check-messages` its line or the next statement and the block that the statement opens, as
-for the test scanner. `docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that decided
-which rules are deterministic.
+rule does: `no-avoided-words-in-comments` in the comments of a repository whose `[comments] rules` names it,
+`no-avoided-words-in-markdown` in Markdown files, and `no-avoided-words-in-messages` in commit messages and messages. In
+the texts of a session, `no-avoided-words-in-messages` gives a note, so the rule keeps its finding and
+`no-avoided-words-in-messages` adds the note. An exemption comment with the key of a writing rule exempts the lines that
+it covers for `no-avoided-words-in-markdown` in a Markdown file and for `no-avoided-words-in-comments` in a comment, and
+in `check-messages` its line or the next statement and the block that the statement opens, as for the test scanner.
+`docs/checks.md` lists the settings, and `docs/measurements.md` the measurements that decided which rules are
+deterministic.
 
 `code-slop tropes` is a port of the checks of `fetch_tropes.py` of ai-slop: one source, no bundled copy, a body that
 starts with a title and holds at least five trope headings, at most 2 MB, and the size, the heading count, and the hash
@@ -557,22 +574,22 @@ definitions.
   and removes them from the session record when the turn ends (ADR 010). It prints
   `{"decision": "block", "reason": ...}` to make the agent continue, or `{"systemMessage": ...}` to tell the user about
   findings that remain, and exits with 0 in both cases.
-- A2 runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after a commit, the
-  files of the commit against its parent. A test file with fewer assertions or more skips and a build file with a
-  lower threshold, minimum, or coverage each give an A2 error, so the Stop hook blocks on them. A2 reads a number of a
-  build file by the path of the keys and elements around it, in XML, in braces as in JSON, and by the indentation of
-  YAML, such as `coverageThreshold.global.lines`. `thresholds` of `[diff]` adds the paths of a tool, such as `lines` of
-  nyc. An assertion or a skip
-  is a match of a pattern in `[diff]` of a profile that applies to the old or the new version of the file, and a build
-  file is a file that `[diff]` of a profile names.
+- `change-weakens-test` runs in diff mode (`Weakening`): at the end of a turn, the touched files against HEAD, and after
+  a commit, the files of the commit against its parent. A test file with fewer assertions or more skips and a build file
+  with a lower threshold, minimum, or coverage each give a `change-weakens-test` error, so the Stop hook blocks on
+  them. `change-weakens-test` reads a number of a build file by the path of the keys and elements around it, in XML, in
+  braces as in JSON, and by the indentation of YAML, such as `coverageThreshold.global.lines`. `thresholds` of `[diff]`
+  adds the paths of a tool, such as `lines` of nyc. An assertion or a skip is a match of a pattern in `[diff]` of a
+  profile that applies to the old or the new version of the file, and a build file is a file that `[diff]` of a profile
+  names.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
-  new entry, and another path are A2 errors. A deleted baseline passes, because the scan then reports every error. After
-  an edit tool changes the baseline or a configuration file, or after a patch deletes or moves one, it compares with
-  HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the session record
-  holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell or in a commit
-  of the turn blocks the end of the turn. The message says that the baseline only falls and how to restore it, and it
-  shows the exemption comment in the form of `[exemptions] after`.
+  new entry, and another path are `change-weakens-test` errors. A deleted baseline passes, because the scan then reports
+  every error. After an edit tool changes the baseline or a configuration file, or after a patch deletes or moves one,
+  it compares with HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the
+  session record holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell
+  or in a commit of the turn blocks the end of the turn. The message says that the baseline only falls and how to
+  restore it, and it shows the exemption comment in the form of `[exemptions] after`.
 -  `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop`
   set to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3,
   and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
@@ -713,7 +730,7 @@ pi.
 - The hooks of one call get the same decision by `tool_use_id` and the hash of the texts, because a client may run
   several handlers for one call, such as those of the repository and of the plugin. A later call that reuses the ID,
   as a model provider of pi may, gets a decision of its own.
-- An HTML comment `<!-- code-slop: allow <ID> <reason> -->` in a Markdown body exempts its line, or, on a line of its
+- An HTML comment `<!-- code-slop: allow <key> <reason> -->` in a Markdown body exempts its line, or, on a line of its
   own, the lines up to the next blank line, and `allow-file` the whole post (`MarkdownExemptions` with
   `ExemptionComment`). A comment in a code block or a code span exempts nothing, since it shows the syntax.
 - A hook that times out lets the call run, which is the default of the three clients, and no registration sets
@@ -787,13 +804,14 @@ kind. The writing rules implement it as a service of `java.util.ServiceLoader` i
 
 | Kind of text | Kinds of the writing catalog | Avoided words | First person |
 | --- | --- | --- | --- |
-| comment, message | `comment`, `message`: the STE subset and the tropes of comments | yes | refused (W5) |
-| commit | `commit`: the commit format and the tropes of commits | yes | refused (W5) |
+| comment, message | `comment`, `message`: the STE subset and the tropes of comments | yes | refused (`no-first-person-voice`) |
+| commit | `commit`: the commit format and the tropes of commits | yes | refused (`no-first-person-voice`) |
 | post: pull request, merge request, issue, comment, chat | `doc` and `pr`: the general subset and the tropes of pull requests | yes | allowed |
-| brief | `doc`: the general subset, and the rules of instructions: W3 and W24, and W48 to W52 as candidates | yes | allowed |
+| brief | `doc`: the general subset, and the rules of instructions: `sentence-within-word-limit`, `no-personification`, and `define-abbreviations`, and `one-point-per-long-sentence`, `no-light-verb-phrases`, `no-passive-without-actor`, and `no-list-announcement` as candidates | yes | allowed |
 | report, reply | `doc`: the general subset | yes | allowed |
 
 `plugins/code-slop/hooks/texts.toml` lists for each kind the rules that refuse a text, from the measurement of
 [measurements.md](measurements.md#writing-rules-in-the-hooks). Every other deterministic finding is a note: the avoided
-words (W4) and the sentence case of headings (W11) in every kind, and the announcement of a pull request (W6) in a post,
-because the measurement found false positives of them. The findings in a reply are notes in any case.
+words (`no-avoided-words-in-messages`) and the sentence case of headings (`sentence-case-headings`) in every kind, and
+the announcement of a pull request (`no-self-announcement`) in a post, because the measurement found false positives of
+them. The findings in a reply are notes in any case.

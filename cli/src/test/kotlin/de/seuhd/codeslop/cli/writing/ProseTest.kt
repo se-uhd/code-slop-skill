@@ -13,7 +13,11 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class ProseTest {
-    private val rules = WritingRule.of(Catalog.bundled).filter { it.id == "W1" || it.id == "W3" }
+    private val rules =
+        WritingRule.of(Catalog.bundled).filter {
+            it.id == "no-typographic-characters" ||
+                it.id == "sentence-within-word-limit"
+        }
 
     private fun findings(
         path: String,
@@ -152,9 +156,11 @@ class ProseTest {
             20
         )}\\n  FILE   ${words(20)}\")\n}\n"
 
-        assertThat(findings("A.kt", "kotlin", kotlin)).containsExactly("25 W3", "29 W3")
+        assertThat(
+            findings("A.kt", "kotlin", kotlin)
+        ).containsExactly("25 sentence-within-word-limit", "29 sentence-within-word-limit")
         assertThat(findings("g.go", "go", go)).isEmpty()
-        assertThat(findings("run.sh", "shell", shell)).containsExactly("6 W3")
+        assertThat(findings("run.sh", "shell", shell)).containsExactly("6 sentence-within-word-limit")
         assertThat(findings("M.kt", "kotlin", message)).isEmpty()
     }
 
@@ -180,7 +186,9 @@ class ProseTest {
     fun `the kinds of text have their keys, and a finding prints its place and message`() {
         assertThat(TextKind.entries.map { TextKind.of(it.key) }).containsExactlyElementsOf(TextKind.entries)
         assertThat(TextKind.of("name")).isNull()
-        assertThat(WritingFinding("W1", "a.md", 3, "uses X").toString()).isEqualTo("a.md:3: uses X")
+        assertThat(
+            WritingFinding("no-typographic-characters", "a.md", 3, "uses X").toString()
+        ).isEqualTo("a.md:3: uses X")
     }
 
     @Test
@@ -265,7 +273,7 @@ class ProseTest {
                 line = 3,
                 endLine = 5,
                 kind = CommentGroup.Kind.LINE,
-                lines = listOf("noinspection X", "The text", "code-slop: allow W1 a reason"),
+                lines = listOf("noinspection X", "The text", "code-slop: allow no-typographic-characters a reason"),
                 trailing = false,
                 directives = listOf(true, false, false),
                 exemptions = listOf(false, false, true)

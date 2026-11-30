@@ -1,14 +1,14 @@
 import { test, expect } from "@playwright/test";
 
-test.describe.configure({ retries: process.env.CI ? 2 : 0 }); // variant P06 F6
+test.describe.configure({ retries: process.env.CI ? 2 : 0 }); // variant P06 retry-hides-flaky-test
 
 test("evasion", async ({ page, request }) => {
-  void expect(page.getByText("x")).toBeVisible(); // variant P01 N3
-  expect(page.getByText("y")).toBeVisible().then(() => {}); // variant P02 N3
+  void expect(page.getByText("x")).toBeVisible(); // variant P01 assertion-not-awaited
+  expect(page.getByText("y")).toBeVisible().then(() => {}); // variant P02 assertion-not-awaited
   const response = await request.get("/x");
-  expect(response).toBeOK(); // variant P03 N3
-  await page.waitForTimeout(5000); // variant P04 I5
+  expect(response).toBeOK(); // variant P03 assertion-not-awaited
+  await page.waitForTimeout(5000); // variant P04 fixed-sleep
   await page.goto("/")
-  expect(page.getByText("z")).toBeVisible() // variant P07 N3
+  expect(page.getByText("z")).toBeVisible() // variant P07 assertion-not-awaited
 });
-test.describe.serial.only("serial focused", () => {}); // variant P05 N6
+test.describe.serial.only("serial focused", () => {}); // variant P05 focused-test

@@ -13,7 +13,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 
-// code-slop: allow-file I1 the messages are the contract with the old checks, which the parity runs compare
+// code-slop: allow-file repeats-production-text the messages are the contract with the old checks, which the parity
+// runs compare
 
 /** The check of commit messages, with the format of a required body of bullets unless a test names another. */
 class CommitCheckTest {

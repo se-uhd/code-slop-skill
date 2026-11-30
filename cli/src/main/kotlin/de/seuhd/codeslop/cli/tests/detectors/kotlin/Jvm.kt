@@ -20,12 +20,12 @@ import de.seuhd.codeslop.cli.tests.Severity
 private const val PROFILE = "kotlin/jvm"
 
 /**
- * I5: a fixed sleep, also `LockSupport.parkNanos`, a reference `Thread::sleep`, a wait on a latch that nobody else can
- * count down, and the poll delay of Awaitility. A delay of coroutines counts where it runs in real time: in
- * `runBlocking`, and in a block of `withContext`, `launch`, or `async` on a dispatcher of threads.
+ * `fixed-sleep`: a fixed sleep, also `LockSupport.parkNanos`, a reference `Thread::sleep`, a wait on a latch that
+ * nobody else can count down, and the poll delay of Awaitility. A delay of coroutines counts where it runs in real
+ * time: in `runBlocking`, and in a block of `withContext`, `launch`, or `async` on a dispatcher of threads.
  */
 class JvmSleep : Detector {
-    override val rule = "I5"
+    override val rule = "fixed-sleep"
     override val profile = PROFILE
 
     override fun detect(
@@ -104,11 +104,11 @@ class JvmSleep : Detector {
 }
 
 /**
- * I3: reflection into the internals of the code under test, also through `FieldUtils` of Commons Lang, and the
- * suppression of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which reaches internal members.
+ * `reaches-into-internals`: reflection into the internals of the code under test, also through `FieldUtils` of Commons
+ * Lang, and the suppression of `INVISIBLE_MEMBER` or `INVISIBLE_REFERENCE`, which reaches internal members.
  */
 class JvmReflection : Detector {
-    override val rule = "I3"
+    override val rule = "reaches-into-internals"
     override val profile = PROFILE
 
     override fun detect(
@@ -169,12 +169,12 @@ class JvmReflection : Detector {
 }
 
 /**
- * I6: a test that reads the production source text by a path relative to the working directory, also below `..` or
- * after `System.getProperty("user.dir")`. A variable of the file that holds the working directory counts as well, such
- * as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
+ * `searches-source-text`: a test that reads the production source text by a path relative to the working directory,
+ * also below `..` or after `System.getProperty("user.dir")`. A variable of the file that holds the working directory
+ * counts as well, such as `projectDir` in `"$projectDir/src/main/..."` with `val projectDir = File(".")`.
  */
 class JvmSourceText : Detector {
-    override val rule = "I6"
+    override val rule = "searches-source-text"
     override val profile = PROFILE
 
     private val source = Regex("""^(?:\./|\.\./)*(?:[\w.-]+/)*src/main(?:/|$)""")
@@ -239,10 +239,10 @@ class JvmSourceText : Detector {
     }
 }
 
-/** F2: the wall clock. */
+/** `uncontrolled-clock-or-locale`: the wall clock. */
 class JvmClock :
     PatternDetector(
-        "F2",
+        "uncontrolled-clock-or-locale",
         PROFILE,
         """\b(?:Instant|LocalDate|LocalDateTime|ZonedDateTime|OffsetDateTime|LocalTime)\.now\s*\(\s*\)|""" +
             """\bSystem\.currentTimeMillis\s*\(""",
@@ -250,10 +250,10 @@ class JvmClock :
         Severity.CANDIDATE
     )
 
-/** N8: runCatching around the code under test can swallow a failure. */
+/** `swallowed-failure`: runCatching around the code under test can swallow a failure. */
 class JvmRunCatching :
     PatternDetector(
-        "N8",
+        "swallowed-failure",
         PROFILE,
         """\brunCatching\s*\{""",
         "runCatching can swallow the failure of the code under test.",
@@ -261,11 +261,12 @@ class JvmRunCatching :
     )
 
 /**
- * N8: `runCatching` around an assertion as a statement whose result nobody reads, so the error of a failed assertion
- * ends in the discarded result. [JvmRunCatching] reports the other uses of `runCatching` as candidates.
+ * `swallowed-failure`: `runCatching` around an assertion as a statement whose result nobody reads, so the error of a
+ * failed assertion ends in the discarded result. [JvmRunCatching] reports the other uses of `runCatching` as
+ * candidates.
  */
 class JvmRunCatchingAssertion : Detector {
-    override val rule = "N8"
+    override val rule = "swallowed-failure"
     override val profile = PROFILE
 
     override fun detect(
@@ -317,10 +318,10 @@ class JvmRunCatchingAssertion : Detector {
     }
 }
 
-/** T7: a test that writes a file, which may be its own golden file. */
+/** `rewrites-own-expected-output`: a test that writes a file, which may be its own golden file. */
 class JvmFileWrite :
     PatternDetector(
-        "T7",
+        "rewrites-own-expected-output",
         PROFILE,
         """(?i)\b(?:golden|snapshot|expected|fixture)\w*\b.*\b(?:writeText|Files\.write(?:String)?)\s*\(|""" +
             """\b(?:writeText|Files\.write(?:String)?)\s*\(.*\b(?:golden|snapshot|expected|fixture)""",
@@ -329,14 +330,15 @@ class JvmFileWrite :
     )
 
 /**
- * T2b: the test takes its boundary values from the constant that the production check uses. The detector finds a
- * reference to a `const val` of the production code whose name holds a word of a limit, such as `MAX` or `LIMIT`. The
- * reference is qualified by its class or object, imported under any alias, or in the scope of `with(Owner)`,
- * `Owner.run`, `Owner.apply`, or `it` of `Owner.let`. An extension of `Owner`, a function with the context `Owner`, and
- * a bare name in the package of a top-level constant count too. `prefixes` adds the prefixes of other constants.
+ * `boundary-from-production-constant`: the test takes its boundary values from the constant that the production check
+ * uses. The detector finds a reference to a `const val` of the production code whose name holds a word of a limit, such
+ * as `MAX` or `LIMIT`. The reference is qualified by its class or object, imported under any alias, or in the scope of
+ * `with(Owner)`, `Owner.run`, `Owner.apply`, or `it` of `Owner.let`. An extension of `Owner`, a function with the
+ * context `Owner`, and a bare name in the package of a top-level constant count too. `prefixes` adds the prefixes of
+ * other constants.
  */
 class JvmConstraintConstant : Detector {
-    override val rule = "T2b"
+    override val rule = "boundary-from-production-constant"
     override val profile = PROFILE
 
     override fun detect(

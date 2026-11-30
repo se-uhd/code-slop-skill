@@ -18,21 +18,21 @@ Accepted, amended by [ADR-012](012-baseline-guard-in-the-hooks.md)
 ## Context
 
 The measurement of `docs/measurements.md` found justified findings of deterministic rules, such as a call order that a
-decision record requires, and hundreds of findings of rule I1, whose cases need judgment. A repository that adopts the
-scanner cannot fix them all at once, and a scanner without an exception would be turned off.
+decision record requires, and hundreds of findings of rule `repeats-production-text`, whose cases need judgment. A
+repository that adopts the scanner cannot fix them all at once, and a scanner without an exception would be turned off.
 
 ## Considered Options
 
 * Suppress findings with the annotations or comments of each language.
-* One comment `code-slop: allow <ID> <reason>` in every language, a configuration per rule, and a baseline.
+* One comment `code-slop: allow <key> <reason>` in every language, a configuration per rule, and a baseline.
 
 ## Decision(s)
 
 The second option, because one form works in every language and in the reports of the review skills.
 
-* `code-slop: allow <ID> <reason>` covers its line, or the next statement and its block. `allow-file` covers the file.
-  The reason needs at least two words, and an unknown rule ID is an error.
-* `[tests.rules.<ID>]` of `code-slop.toml` turns a rule off for globs, for a decision of the repository such as models
+* `code-slop: allow <key> <reason>` covers its line, or the next statement and its block. `allow-file` covers the file.
+  The reason needs at least two words, and an unknown rule key is an error.
+* `[tests.rules.<key>]` of `code-slop.toml` turns a rule off for globs, for a decision of the repository such as models
   that read the code by reflection.
 * The baseline `code-slop-baseline.tsv` holds the tolerated count per rule and file and may only fall. A scan fails on
   more, a full scan fails on fewer, `--update-baseline` refuses to raise a count, and CI runs
@@ -44,6 +44,7 @@ The second option, because one form works in every language and in the reports o
 * An exemption comment exempts only the rules that it names, also from the comment rules, and never a whole comment.
   A repository that allows only some forms of comment, such as `// ADR-NNN <text>`, names these forms in
   `[exemptions] after`, and the exemption comment then stands inside such a comment.
-* The review skills check whether the reason of each exemption and of each baseline entry holds (rule A2).
+* The review skills check whether the reason of each exemption and of each baseline entry holds (rule
+  `change-weakens-test`).
 * The hooks check the baseline in a turn as well: against HEAD after an edit, against HEAD^ after a commit, and
   against the start of the turn at its end ([ADR 012](012-baseline-guard-in-the-hooks.md)).

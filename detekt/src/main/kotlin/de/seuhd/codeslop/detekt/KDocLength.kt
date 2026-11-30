@@ -10,7 +10,7 @@ import org.jetbrains.kotlin.psi.KtDeclaration
 
 /**
  * Reports a KDoc with more than `maxTypeLines` lines of description on a type or more than `maxMemberLines` on another
- * declaration, and a block tag such as `@param` that takes more than one line (rule CM3).
+ * declaration, and a block tag such as `@param` that takes more than one line (rule `short-doc-comment`).
  */
 class KDocLength(
     config: Config

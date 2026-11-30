@@ -6,7 +6,7 @@ doc-markers = ["---"]
 directives = ['^--\s?luacheck:', '^---?\s?@diagnostic\b', '^--\s?stylua:\s?ignore']
 
 [[rule]]
-id = "CM1"
+id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "-- Bind the key.\nhs.hotkey.bind(mods, key, fn)"
 good = "-- ADR-004 the key of the mail window\nhs.hotkey.bind(mods, key, fn)"

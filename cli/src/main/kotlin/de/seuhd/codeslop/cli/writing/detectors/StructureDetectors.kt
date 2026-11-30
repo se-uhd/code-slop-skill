@@ -8,9 +8,9 @@ import de.seuhd.codeslop.cli.writing.WritingFinding
 import de.seuhd.codeslop.cli.writing.WritingRule
 
 /**
- * Headings below the title in title case (rule W11), without their parts in parentheses. After an ID such as `FR-10`
- * or `ADR 013:`, every word after the first but the short ones starts with a capital. Two or more of them are no
- * acronym and no proper noun, that is, no word that the Markdown files write with a capital in a sentence.
+ * Headings below the title in title case (rule `sentence-case-headings`), without their parts in parentheses. After an
+ * ID such as `FR-10` or `ADR 013:`, every word after the first but the short ones starts with a capital. Two or more of
+ * them are no acronym and no proper noun, that is, no word that the Markdown files write with a capital in a sentence.
  */
 class TitleCaseDetector : WritingDetector {
     override val name = "title-case"
@@ -92,7 +92,10 @@ class TitleCaseDetector : WritingDetector {
     }
 }
 
-/** Runs of short sentences in one passage (rule W31): at least `min-run` sentences of at most `max-words` words. */
+/**
+ * Runs of short sentences in one passage (rule `no-punchy-fragments`): at least `min-run` sentences of at most
+ * `max-words` words.
+ */
 class FragmentsDetector : WritingDetector {
     override val name = "fragments"
 
@@ -110,7 +113,10 @@ class FragmentsDetector : WritingDetector {
     }
 }
 
-/** Runs of passages in a row, such as paragraphs or bullets, whose first sentence matches a pattern (rule W38). */
+/**
+ * Runs of passages in a row, such as paragraphs or bullets, whose first sentence matches a pattern (rule
+ * `no-disguised-enumeration`).
+ */
 class OpeningsDetector : WritingDetector {
     override val name = "openings"
 
@@ -132,7 +138,9 @@ class OpeningsDetector : WritingDetector {
         }
 }
 
-/** Sentences of a passage, or items of a list, in a row that open with the same two words (rule W40). */
+/**
+ * Sentences of a passage, or items of a list, in a row that open with the same two words (rule `no-repeated-openings`).
+ */
 class AnaphoraDetector : WritingDetector {
     override val name = "anaphora"
 
@@ -180,7 +188,7 @@ class AnaphoraDetector : WritingDetector {
     }
 }
 
-/** Lists in which most items open with bold, as the first words of an item (rule W41). */
+/** Lists in which most items open with bold, as the first words of an item (rule `no-bold-item-openings`). */
 class BoldItemsDetector : WritingDetector {
     override val name = "bold-items"
 

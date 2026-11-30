@@ -13,11 +13,14 @@ import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.detectors.common.plainCount
 
-/** N6: a focused test turns off every other test of the file, also in `.only.each` and `describe.serial.only`. */
+/**
+ * `focused-test`: a focused test turns off every other test of the file, also in `.only.each` and
+ * `describe.serial.only`.
+ */
 abstract class FocusedTest(
     final override val profile: String
 ) : Detector {
-    override val rule = "N6"
+    override val rule = "focused-test"
 
     override fun detect(
         file: SourceFile,
@@ -27,7 +30,13 @@ abstract class FocusedTest(
             .chains(file)
             .filter { chain ->
                 val focused = Script.root(file, chain) in setOf("fit", "fdescribe") && chain.links.first().called
-                focused || (Script.isTest(file, chain) && chain.links.drop(1).any { it.name == "only" })
+                focused || (
+                    Script.isTest(file, chain) &&
+                        chain.links
+                            .asSequence()
+                            .drop(1)
+                            .any { it.name == "only" }
+                )
             }.map {
                 Finding(
                     it.tokens.line(it.start),
@@ -37,15 +46,16 @@ abstract class FocusedTest(
 }
 
 /**
- * N5: a skipped test, such as `it.skip`, `xit`, `test.skip.each`, or `test.skipIf(true)`. Playwright's conditional
- * `test.skip(condition, reason)` names its reason and passes. With [contextPosition], the callback of a test takes its
- * context at that position, and a skip of the context without a reason is a finding too, such as `ctx.skip()`.
+ * `skip-without-reason`: a skipped test, such as `it.skip`, `xit`, `test.skip.each`, or `test.skipIf(true)`.
+ * Playwright's conditional `test.skip(condition, reason)` names its reason and passes. With [contextPosition], the
+ * callback of a test takes its context at that position, and a skip of the context without a reason is a finding too,
+ * such as `ctx.skip()`.
  */
 abstract class SkippedTest(
     final override val profile: String,
     private val contextPosition: Int?
 ) : Detector {
-    override val rule = "N5"
+    override val rule = "skip-without-reason"
 
     override fun detect(
         file: SourceFile,
@@ -101,13 +111,14 @@ abstract class SkippedTest(
 }
 
 /**
- * N9: a matcher that accepts any error: no argument, the base class `Error`, an empty message, or a regular expression
- * of `.*`, which matches any message. A rejection checked only for an instance of `Error` counts too.
+ * `broad-expected-failure`: a matcher that accepts any error: no argument, the base class `Error`, an empty message, or
+ * a regular expression of `.*`, which matches any message. A rejection checked only for an instance of `Error` counts
+ * too.
  */
 abstract class ThrowWithoutType(
     final override val profile: String
 ) : Detector {
-    override val rule = "N9"
+    override val rule = "broad-expected-failure"
 
     override fun detect(
         file: SourceFile,
@@ -143,11 +154,14 @@ abstract class ThrowWithoutType(
     }
 }
 
-/** N4: `expect(x)` without a matcher checks nothing, also with `.not` alone or a matcher that is never called. */
+/**
+ * `assertion-without-check`: `expect(x)` without a matcher checks nothing, also with `.not` alone or a matcher that is
+ * never called.
+ */
 abstract class ExpectWithoutMatcher(
     final override val profile: String
 ) : Detector {
-    override val rule = "N4"
+    override val rule = "assertion-without-check"
 
     override fun detect(
         file: SourceFile,
@@ -165,18 +179,18 @@ abstract class ExpectWithoutMatcher(
 }
 
 /**
- * N3: an asynchronous assertion that nobody awaits, so its failure never reaches the test. [matchers] are the
- * asynchronous matchers of the framework, and `.resolves`, `.rejects`, and `expect.poll` are asynchronous everywhere.
- * `void` discards the promise, and so does a callback of `forEach` or of a `map` whose array nobody uses. An async
- * function that runs at once and that nobody awaits loses the failures of its assertions too, and with [steps], so
- * does a `test.step` of Playwright that nobody awaits.
+ * `assertion-not-awaited`: an asynchronous assertion that nobody awaits, so its failure never reaches the test.
+ * [matchers] are the asynchronous matchers of the framework, and `.resolves`, `.rejects`, and `expect.poll` are
+ * asynchronous everywhere. `void` discards the promise, and so does a callback of `forEach` or of a `map` whose array
+ * nobody uses. An async function that runs at once and that nobody awaits loses the failures of its assertions too, and
+ * with [steps], so does a `test.step` of Playwright that nobody awaits.
  */
 abstract class AsyncWithoutAwait(
     final override val profile: String,
     private val matchers: Set<String>,
     private val steps: Boolean = false
 ) : Detector {
-    override val rule = "N3"
+    override val rule = "assertion-not-awaited"
 
     override fun detect(
         file: SourceFile,
@@ -197,7 +211,9 @@ abstract class AsyncWithoutAwait(
             }
         val asserting = Script.assertions(file).map { it.chain.start }
         val functions =
-            tokens.indices.filter { open -> immediate(tokens, open) && asserting.any { it in tokens.inside(open) } }
+            tokens.indices.filter { open ->
+                immediate(tokens, open) && asserting.asSequence().any { it in tokens.inside(open) }
+            }
         return (assertions + unawaitedSteps + functions)
             .map { Finding(tokens.line(it), MESSAGE) }
             .distinct()
@@ -217,21 +233,22 @@ abstract class AsyncWithoutAwait(
         open: Int
     ): Boolean {
         val close = tokens.partner(open)
-        val async = tokens.isSymbol(open, "(") && tokens.isWord(open + 1, "async") && close > open
+        val async = tokens.isSymbol(open, "(") && tokens.isWord(open + 1, "async") && close != NO_PARTNER
         return async && tokens.isSymbol(close + 1, "(") && !Script.used(tokens, open)
     }
 
     private companion object {
+        const val NO_PARTNER = -1
         const val MESSAGE =
             "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
     }
 }
 
-/** I9: a snapshot that nobody reads. */
+/** `unread-large-snapshot`: a snapshot that nobody reads. */
 abstract class Snapshot(
     profile: String
 ) : PatternDetector(
-        "I9",
+        "unread-large-snapshot",
         profile,
         """\.toMatch(?:Inline)?Snapshot\(""",
         "A snapshot that nobody reads. Assert the parts that the behavior defines.",
@@ -239,14 +256,14 @@ abstract class Snapshot(
     )
 
 /**
- * I2: call counts and the order of calls, also a count of `.mock.calls.length` that `toBe` compares.
- * `toHaveBeenCalledTimes(0)` checks that nothing happened, and a count of 1 is `toHaveBeenCalledOnce`, so neither is a
- * finding.
+ * `checks-calls-not-outcome`: call counts and the order of calls, also a count of `.mock.calls.length` that `toBe`
+ * compares. `toHaveBeenCalledTimes(0)` checks that nothing happened, and a count of 1 is `toHaveBeenCalledOnce`, so
+ * neither is a finding.
  */
 abstract class CallCounts(
     final override val profile: String
 ) : Detector {
-    override val rule = "I2"
+    override val rule = "checks-calls-not-outcome"
 
     override fun detect(
         file: SourceFile,
@@ -272,11 +289,14 @@ abstract class CallCounts(
             }
 }
 
-/** T3: an assertion that cannot fail: a value compared with itself, or a literal checked against a literal. */
+/**
+ * `always-passing-test`: an assertion that cannot fail: a value compared with itself, or a literal checked against a
+ * literal.
+ */
 abstract class TrivialExpect(
     final override val profile: String
 ) : Detector {
-    override val rule = "T3"
+    override val rule = "always-passing-test"
 
     override fun detect(
         file: SourceFile,
@@ -313,11 +333,11 @@ abstract class TrivialExpect(
     }
 }
 
-/** N11: a weak assertion where the exact value is known. */
+/** `weak-assertion-of-known-value`: a weak assertion where the exact value is known. */
 abstract class WeakExpect(
     profile: String
 ) : PatternDetector(
-        "N11",
+        "weak-assertion-of-known-value",
         profile,
         """\.(?:toBeTruthy|toBeDefined)\(\s*\)""",
         "A weak assertion. Assert the exact value if it is known.",

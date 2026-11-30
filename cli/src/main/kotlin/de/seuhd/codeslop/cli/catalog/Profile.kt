@@ -16,14 +16,19 @@ data class Profile(
     val kind: String,
     val markers: List<Regex>,
     val buildMarkers: List<BuildMarker>,
-    /** The IDs of the rules that the profile shows with examples. */
+    /** The keys of the rules that the profile shows with examples. */
     val entries: List<String>,
-    /** The IDs of the rules that do not apply, with a reason. Those of an [everyFile] profile hold for its language. */
+    /**
+     * The keys of the rules that do not apply, with a reason. Those of an [everyFile] profile hold for its language.
+     */
     val notApplicable: List<String>,
     val config: Config,
-    /** What A2 counts in a change of a test file of the profile, from the table `[diff]`. */
+    /** What `change-weakens-test` counts in a change of a test file of the profile, from the table `[diff]`. */
     val diff: Diff = Diff.of(config.table(DIFF)),
-    /** The searches of a text that I1 reads for its checks of absence, from the table `[searches]`. */
+    /**
+     * The searches of a text that `repeats-production-text` reads for its checks of absence, from the table
+     * `[searches]`.
+     */
     val searches: Searches = Searches.of(config.table(SEARCHES))
 ) {
     /** Whether the profile applies to every test file of its language, because it has no markers. */
@@ -41,10 +46,10 @@ data class Profile(
     )
 
     /**
-     * The syntax of a framework that A2 counts in a change. Each match of [assertions] in the code of a test file is an
-     * assertion, and each match of [skips] is a skip, with `^` and `$` at the lines. [buildFiles] are the globs of the
-     * build files of its tools whose thresholds a change must not lower. [thresholds] match the paths of the keys of
-     * the thresholds of its tools whose names hold no word of a threshold, such as `lines` of nyc.
+     * The syntax of a framework that `change-weakens-test` counts in a change. Each match of [assertions] in the code
+     * of a test file is an assertion, and each match of [skips] is a skip, with `^` and `$` at the lines. [buildFiles]
+     * are the globs of the build files of its tools whose thresholds a change must not lower. [thresholds] match the
+     * paths of the keys of the thresholds of its tools whose names hold no word of a threshold, such as `lines` of nyc.
      */
     data class Diff(
         val assertions: List<Regex>,
@@ -70,7 +75,7 @@ data class Profile(
     /**
      * The searches of a library. A call whose name matches [calls] searches the text of its first argument, such as
      * `queryByText` of Testing Library. A matcher of [present], such as `toBeInTheDocument`, passes when the search
-     * finds its text. With `.not` before such a matcher, I1 reads the check as one of absence.
+     * finds its text. With `.not` before such a matcher, `repeats-production-text` reads the check as one of absence.
      */
     data class Searches(
         val calls: List<Regex>,

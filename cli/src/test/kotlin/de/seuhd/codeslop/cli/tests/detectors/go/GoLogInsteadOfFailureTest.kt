@@ -48,4 +48,24 @@ class GoLogInsteadOfFailureTest {
 
         assertThat(Detection(root).lines(GoLogInsteadOfFailure(), "cart_test.go", text)).containsExactly(2)
     }
+
+    @Test
+    fun `a return after the log counts only when the condition checks an error of a selector for nil`() {
+        val text =
+            """
+            func TestFind(t *testing.T) {
+                if (*c).err != nil {
+                    t.Log("find")
+                    return
+                }
+                if c.err != nil {
+                    t.Log("find")
+                    return
+                }
+                t.Fatal("x")
+            }
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(GoLogInsteadOfFailure(), "cart_test.go", text)).containsExactly(6)
+    }
 }

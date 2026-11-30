@@ -11,7 +11,9 @@ import java.util.ServiceLoader
  * cases, and the data of that detector, such as a list of words or of patterns.
  */
 class WritingRule(
-    private val rule: CatalogRule
+    private val rule: CatalogRule,
+    /** The position of the rule in its catalog, which orders the findings of one line. */
+    val position: Int = 0
 ) {
     val id: String get() = rule.id
     val title: String get() = rule.title
@@ -126,7 +128,8 @@ class WritingRule(
             }
 
         /** The rules of the writing catalog in [catalog]. */
-        fun of(catalog: Catalog): List<WritingRule> = catalog.rules.filter { it.catalog == CATALOG }.map(::WritingRule)
+        fun of(catalog: Catalog): List<WritingRule> =
+            catalog.rules.filter { it.catalog == CATALOG }.mapIndexed { index, rule -> WritingRule(rule, index) }
     }
 }
 

@@ -3,7 +3,7 @@ markers = ['org\.testcontainers\.']
 header = "import org.testcontainers.junit.jupiter.Testcontainers"
 
 [[rule]]
-id = "N5"
+id = "skip-without-reason"
 bad = '''
 @Testcontainers(disabledWithoutDocker = true)
 class RepositoryTest
@@ -14,31 +14,31 @@ class RepositoryTest
 '''
 
 [[not-applicable]]
-id = "T3"
+id = "always-passing-test"
 reason = "Testcontainers starts dependencies and asserts nothing."
 
 [[not-applicable]]
-id = "I2"
+id = "checks-calls-not-outcome"
 reason = "Testcontainers runs real dependencies instead of doubles, so it counts no calls."
 
 [[not-applicable]]
-id = "I4b"
+id = "searches-console-for-log-level"
 reason = "A test reads the log of a container mostly to wait until the container is ready, which the review tells apart from a check of a log level."
 
 [[not-applicable]]
-id = "N1"
+id = "runner-skips-test-form"
 reason = "Testcontainers runs no tests, so the form of a test is a matter of the runner."
 
 [[not-applicable]]
-id = "N4"
+id = "assertion-without-check"
 reason = "Testcontainers has no assertions."
 
 [[not-applicable]]
-id = "N9"
+id = "broad-expected-failure"
 reason = "Testcontainers does not expect failures."
 
 [[not-applicable]]
-id = "F6"
+id = "retry-hides-flaky-test"
 reason = "Testcontainers retries the start of a container, never a failed test."
 
 [diff]

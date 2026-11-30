@@ -9,10 +9,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A2 for the baseline of the worktree [root] in the hooks (ADR 012): a count above an earlier [State], a new entry, or
- * a baseline at another path, by the comparison of `scan-tests --check-baseline-against`. [Loosening] adds a
- * configuration that checks less. [config] is the configuration that the hook reads, and the baseline of the working
- * tree is at the path of its own configuration.
+ * `change-weakens-test` for the baseline of the worktree [root] in the hooks (ADR 012): a count above an earlier
+ * [State], a new entry, or a baseline at another path, by the comparison of `scan-tests --check-baseline-against`.
+ * [Loosening] adds a configuration that checks less. [config] is the configuration that the hook reads, and the
+ * baseline of the working tree is at the path of its own configuration.
  */
 class BaselineGuard(
     private val root: Path,
@@ -124,7 +124,7 @@ class BaselineGuard(
     }
 
     companion object {
-        const val RULE = "A2"
+        const val RULE = "change-weakens-test"
         private const val SHORT = 12
     }
 }

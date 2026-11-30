@@ -27,38 +27,47 @@ class BaselineGuardCheckTest {
     @Test
     fun `finds a raised count and a moved baseline, and names the commit and the path to restore`() {
         write("code-slop.toml", "[tests]\nbaseline = \"ci/baseline.tsv\"\n")
-        write("ci/baseline.tsv", "# baseline\nI5\tsrc/a_test.go\t3\n")
-        val base = BaselineGuard.State("0123456789abcdef", Baseline.DEFAULT_PATH, "I5\tsrc/a_test.go\t1\n")
+        write("ci/baseline.tsv", "# baseline\nfixed-sleep\tsrc/a_test.go\t3\n")
+        val base = BaselineGuard.State("0123456789abcdef", Baseline.DEFAULT_PATH, "fixed-sleep\tsrc/a_test.go\t1\n")
 
         val result = guard().check(base, "HEAD")
 
         assertThat(result.violations.map { it.path }).containsExactly(Baseline.DEFAULT_PATH, "ci/baseline.tsv")
-        assertThat(result.violations.first().message).contains("[A2]", "ci/baseline.tsv")
-        assertThat(result.violations.last().message).contains("[A2]", "I5", "src/a_test.go", "2 more", "HEAD")
+        assertThat(result.violations.first().message).contains("[change-weakens-test]", "ci/baseline.tsv")
+        assertThat(
+            result.violations.last().message
+        ).contains("[change-weakens-test]", "fixed-sleep", "src/a_test.go", "2 more", "HEAD")
         assertThat(result.notes.first())
             .contains("git checkout 0123456789ab -- ${Baseline.DEFAULT_PATH}", "[tests] baseline")
             .doesNotContain("0123456789abc")
-        assertThat(result.notes.drop(1)).singleElement().asString().contains("// code-slop: allow I5 <reason>")
+        assertThat(result.notes.drop(1)).singleElement().asString().contains("// code-slop: allow fixed-sleep <reason>")
     }
 
     @Test
     fun `names no commit and no path to restore when a baseline without a commit rose in place`() {
-        write(Baseline.DEFAULT_PATH, "# baseline\nT3\tdeploy.bats\t1\n")
+        write(Baseline.DEFAULT_PATH, "# baseline\nalways-passing-test\tdeploy.bats\t1\n")
 
         val result = guard().check(BaselineGuard.State(null, Baseline.DEFAULT_PATH, null), "start")
 
         assertThat(result.violations).singleElement().satisfies({
             assertThat(it.path).isEqualTo(Baseline.DEFAULT_PATH)
-            assertThat(it.message).contains("T3", "deploy.bats", "1 more", "start")
+            assertThat(it.message).contains("always-passing-test", "deploy.bats", "1 more", "start")
         })
         assertThat(result.notes.first()).doesNotContain("git checkout", "[tests] baseline")
-        assertThat(result.notes.drop(1)).singleElement().asString().contains("# code-slop: allow T3 <reason>")
+        assertThat(
+            result.notes.drop(1)
+        ).singleElement().asString().contains("# code-slop: allow always-passing-test <reason>")
     }
 
     @Test
     fun `passes a lower count, a removed entry, and a deleted baseline without notes`() {
-        val base = BaselineGuard.State(null, Baseline.DEFAULT_PATH, "I5\ta.kt\t2\nT3\ta.kt\t1\n")
-        write(Baseline.DEFAULT_PATH, "# baseline\nI5\ta.kt\t1\n")
+        val base =
+            BaselineGuard.State(
+                null,
+                Baseline.DEFAULT_PATH,
+                "fixed-sleep\ta.kt\t2\nalways-passing-test\ta.kt\t1\n"
+            )
+        write(Baseline.DEFAULT_PATH, "# baseline\nfixed-sleep\ta.kt\t1\n")
 
         val lowered = guard().check(base, "HEAD")
         Files.delete(root.resolve(Baseline.DEFAULT_PATH))
@@ -72,32 +81,34 @@ class BaselineGuardCheckTest {
 
     @Test
     fun `counts everything in the working tree as a raise without a base`() {
-        write(Baseline.DEFAULT_PATH, "# baseline\nI5\ta.kt\t1\n")
+        write(Baseline.DEFAULT_PATH, "# baseline\nfixed-sleep\ta.kt\t1\n")
 
         val result = guard().check(null, "HEAD")
 
-        assertThat(result.violations).singleElement().satisfies({ assertThat(it.message).contains("I5", "a.kt") })
+        assertThat(
+            result.violations
+        ).singleElement().satisfies({ assertThat(it.message).contains("fixed-sleep", "a.kt") })
     }
 
     @Test
     fun `reads the path of the baseline from the configuration on disk, or from the given one when that is broken`() {
         val given = Config(mapOf("tests" to mapOf("baseline" to "given.tsv")))
         write("code-slop.toml", "[tests]\nbaseline = \"disk.tsv\"\n")
-        write("disk.tsv", "I5\ta.kt\t1\n")
+        write("disk.tsv", "fixed-sleep\ta.kt\t1\n")
 
         val disk = guard(given).working()
         write("code-slop.toml", "[tests\n")
         val broken = guard(given).working()
         val default = guard().working()
 
-        assertThat(disk).isEqualTo(BaselineGuard.State(null, "disk.tsv", "I5\ta.kt\t1\n"))
+        assertThat(disk).isEqualTo(BaselineGuard.State(null, "disk.tsv", "fixed-sleep\ta.kt\t1\n"))
         assertThat(broken).isEqualTo(BaselineGuard.State(null, "given.tsv", null))
         assertThat(default.path).isEqualTo(Baseline.DEFAULT_PATH)
     }
 
     @Test
     fun `reads no baseline at a path outside the root`() {
-        Files.writeString(work.resolve("outside.tsv"), "I5\ta.kt\t1\n")
+        Files.writeString(work.resolve("outside.tsv"), "fixed-sleep\ta.kt\t1\n")
         write("repo/code-slop.toml", "[tests]\nbaseline = \"../outside.tsv\"\n")
 
         val state = BaselineGuard(root.resolve("repo"), Config.EMPTY).working()
@@ -133,11 +144,13 @@ class BaselineGuardCheckTest {
 
         assertThat(two.violations).singleElement().satisfies({
             assertThat(it.path).isEqualTo("code-slop.toml")
-            assertThat(it.message).startsWith("[A2]").contains("code-slop.toml and config/code-slop.toml")
+            assertThat(
+                it.message
+            ).startsWith("[change-weakens-test]").contains("code-slop.toml and config/code-slop.toml")
         })
         assertThat(broken.violations).singleElement().satisfies({
             assertThat(it.path).isEqualTo("config/code-slop.toml")
-            assertThat(it.message).startsWith("[A2]").contains("TOML")
+            assertThat(it.message).startsWith("[change-weakens-test]").contains("TOML")
         })
         assertThat(two.notes + broken.notes).isEmpty()
     }
@@ -150,7 +163,10 @@ class BaselineGuardCheckTest {
 
         assertThat(result.violations).singleElement().satisfies({
             assertThat(it.message)
-                .isEqualTo("[A2] Against HEAD, the configuration turns off the hook with [hook] tests = false.")
+                .isEqualTo(
+                    "[change-weakens-test] Against HEAD, the configuration turns off the hook with [hook] tests = " +
+                        "false."
+                )
         })
         assertThat(result.notes)
             .singleElement()
