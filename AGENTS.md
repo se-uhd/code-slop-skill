@@ -21,6 +21,12 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   run the check of the workflows, `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana.
   Run `scripts/run-qodana.sh` before a push when Docker is available.
 - `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
+- After a change of a dependency or a plugin, write `gradle/verification-metadata.xml` from an empty Gradle home:
+  `GRADLE_USER_HOME=$(mktemp -d) gradle --write-verification-metadata pgp,sha256 --export-keys build`, and the same
+  for the PIT tasks and `localRelease`. Gradle checks the parent POM (Project Object Model) of a dependency only
+  when it downloads the POM, so a full cache hides a missing entry until CI fails. Remove an ignored key that the
+  keyring now holds, and give a trusted key no version. Then run `gradle build --dependency-verification strict` from
+  another empty Gradle home.
 - ADR 002, ADR 007, and ADR 011 give the reason for each threshold. Never lower a threshold to make a build pass; raise
   it with a new measurement.
 
