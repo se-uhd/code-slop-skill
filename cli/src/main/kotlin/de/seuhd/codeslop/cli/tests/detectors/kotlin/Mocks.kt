@@ -64,6 +64,7 @@ class MockitoVerifyWithoutCall :
         val path =
             call.position >= 1 &&
                 call.chain.links
+                    .asSequence()
                     .take(call.position)
                     .none { it.called }
         val qualified = path && (call.name.startsWith("org.mockito.") || call.name == "Mockito.verify")

@@ -30,7 +30,13 @@ abstract class FocusedTest(
             .chains(file)
             .filter { chain ->
                 val focused = Script.root(file, chain) in setOf("fit", "fdescribe") && chain.links.first().called
-                focused || (Script.isTest(file, chain) && chain.links.drop(1).any { it.name == "only" })
+                focused || (
+                    Script.isTest(file, chain) &&
+                        chain.links
+                            .asSequence()
+                            .drop(1)
+                            .any { it.name == "only" }
+                )
             }.map {
                 Finding(
                     it.tokens.line(it.start),
@@ -205,7 +211,9 @@ abstract class AsyncWithoutAwait(
             }
         val asserting = Script.assertions(file).map { it.chain.start }
         val functions =
-            tokens.indices.filter { open -> immediate(tokens, open) && asserting.any { it in tokens.inside(open) } }
+            tokens.indices.filter { open ->
+                immediate(tokens, open) && asserting.asSequence().any { it in tokens.inside(open) }
+            }
         return (assertions + unawaitedSteps + functions)
             .map { Finding(tokens.line(it), MESSAGE) }
             .distinct()
@@ -225,11 +233,12 @@ abstract class AsyncWithoutAwait(
         open: Int
     ): Boolean {
         val close = tokens.partner(open)
-        val async = tokens.isSymbol(open, "(") && tokens.isWord(open + 1, "async") && close > open
+        val async = tokens.isSymbol(open, "(") && tokens.isWord(open + 1, "async") && close != NO_PARTNER
         return async && tokens.isSymbol(close + 1, "(") && !Script.used(tokens, open)
     }
 
     private companion object {
+        const val NO_PARTNER = -1
         const val MESSAGE =
             "The assertion is asynchronous, and nobody awaits it, so it never fails the test. Add await."
     }

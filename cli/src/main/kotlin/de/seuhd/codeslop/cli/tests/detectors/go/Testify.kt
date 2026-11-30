@@ -111,6 +111,7 @@ class TestifyCallCounts :
     ): Boolean {
         val mocked =
             call.chain.links
+                .asSequence()
                 .take(call.position)
                 .any { it.name == "On" }
         val count =

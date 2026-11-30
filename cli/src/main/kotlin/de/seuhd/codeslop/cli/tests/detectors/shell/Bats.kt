@@ -310,7 +310,7 @@ class BatsSkipWithoutReason : CommandDetector("skip-without-reason", "A skip wit
     override fun matches(
         file: SourceFile,
         command: ShellCommands.Command
-    ): Boolean = command.name == "skip" && command.arguments.all { it.trim('"', '\'').isBlank() }
+    ): Boolean = command.name == "skip" && command.arguments.asSequence().all { it.trim('"', '\'').isBlank() }
 }
 
 internal object Sleeps {

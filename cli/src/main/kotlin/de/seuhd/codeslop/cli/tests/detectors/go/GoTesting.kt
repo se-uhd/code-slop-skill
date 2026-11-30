@@ -249,11 +249,13 @@ class GoLogInsteadOfFailure : Detector {
         val tokens = file.tokens
         val main = GoFunctions.functions(file).filter { it.name == "TestMain" }.map { it.body }
         return tokens.indices
-            .filter { tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") && main.none { body -> it in body } }
-            .filter { start ->
+            .filter {
+                tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") &&
+                    main.asSequence().none { body -> it in body }
+            }.filter { start ->
                 val branches = branches(file, start)
                 val returns = branches.size == 1 && errorCheck(file, start)
-                branches.all { it != null && GoFunctions.logsOnly(file, it, returns) }
+                branches.asSequence().all { it != null && GoFunctions.logsOnly(file, it, returns) }
             }.map {
                 Finding(
                     tokens.line(it),
@@ -285,7 +287,7 @@ class GoLogInsteadOfFailure : Detector {
         val condition = GoIfs.ifBody(tokens, start)?.let { GoIfs.condition(tokens, start, it).toList() }.orEmpty()
         val operand = condition.dropLast(2)
         val name = operand.lastOrNull()?.let { tokens.word(it) }.orEmpty()
-        val selector = operand.all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
+        val selector = operand.asSequence().all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
         val nil = condition.takeLast(2).map { tokens[it].text } == listOf("!=", "nil")
         return operand.isNotEmpty() && selector && nil && ERROR.matches(name)
     }
@@ -299,9 +301,9 @@ class GoLogInsteadOfFailure : Detector {
         return tests.mapIndexedNotNull { id, function ->
             val name = GoFunctions.parameterName(file, function) ?: "t"
             val inside = calls[id].orEmpty()
-            val logs = inside.any { GoFunctions.logs(it) }
+            val logs = inside.asSequence().any { GoFunctions.logs(it) }
             val fails =
-                inside.any { call ->
+                inside.asSequence().any { call ->
                     val root =
                         call.chain.links
                             .first()
