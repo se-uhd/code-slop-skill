@@ -116,6 +116,7 @@ class PitTargets(
                 .toSet()
         val reached =
             changedTests
+                .asSequence()
                 .flatMap(tests::within)
                 .flatMap { it.references }
                 .map { it.substringBefore('$') }
@@ -126,7 +127,7 @@ class PitTargets(
                         ?.let(main::ofSource)
                         .orEmpty()
                         .map { it.name }
-                }
+                }.toList()
         val mutated = effects.filterIsInstance<Effect.Mutated>().flatMap { it.classes }
         return (mutated + killedIn + reached).filter { allowed(it, include, exclude) }
     }

@@ -25,10 +25,10 @@ internal object TestifyAssertions {
         val links = call.chain.links
         val root = links.first().name
         val suite = objects.suites.any { (name, body) -> name == root && call.link.index in body }
-        return when {
-            call.position == 1 && packaged(file, root) -> call.arguments.drop(1)
-            call.position == 1 && (root in objects.held || suite) -> call.arguments
-            call.position == 2 && suite && owner(call) -> call.arguments
+        return when (call.position) {
+            1 if packaged(file, root) -> call.arguments.drop(1)
+            1 if (root in objects.held || suite) -> call.arguments
+            2 if suite && owner(call) -> call.arguments
             else -> null
         }
     }
@@ -52,6 +52,7 @@ internal object TestifyAssertions {
                 val tokens = file.tokens
                 val held =
                     file.calls
+                        .asSequence()
                         .filter { it.position == 1 && it.simpleName == "New" && it.rest.isEmpty() }
                         .filter {
                             file.imports.resolve(

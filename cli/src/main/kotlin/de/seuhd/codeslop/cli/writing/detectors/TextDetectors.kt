@@ -26,6 +26,7 @@ class CharactersDetector : WritingDetector {
             val codes = line.codePoints().toArray()
             codes
                 .withIndex()
+                .asSequence()
                 .filter { (index, code) ->
                     code in rule.characters || rule.ranges.any { code in it } ||
                         (emoji(rule, code, codes.getOrNull(index + 1)) && !named(codes, index))
@@ -34,7 +35,7 @@ class CharactersDetector : WritingDetector {
                 .map { code ->
                     val name = Character.getName(code) ?: "U+%04X".format(code)
                     rule.finding(passage, number, "uses U+%04X %s".format(code, name))
-                }
+                }.toList()
         }
 
     private fun emoji(

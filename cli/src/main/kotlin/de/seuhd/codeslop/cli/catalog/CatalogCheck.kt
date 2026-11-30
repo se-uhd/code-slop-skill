@@ -67,13 +67,13 @@ class CatalogCheck(
     private fun detection(): List<Violation> =
         catalog.rules.mapNotNull { rule ->
             val path = "rules/${rule.catalog}.toml"
-            when {
-                rule.detection == null -> {
+            when (rule.detection) {
+                null -> {
                     val value = rule.config.string("detection").orEmpty()
                     Violation(path, null, "${rule.id}: the detection class '$value' is none of $CLASSES")
                 }
 
-                rule.detection == Detection.JUDGMENT && rule.id in detectorRules -> {
+                Detection.JUDGMENT if rule.id in detectorRules -> {
                     Violation(path, null, "${rule.id}: a judgment rule has a detector")
                 }
 

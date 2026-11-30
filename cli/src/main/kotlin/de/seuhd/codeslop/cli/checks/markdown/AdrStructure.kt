@@ -135,7 +135,7 @@ class AdrStructure(
                 val found = paths.mapNotNull { NUMBER.find(it)?.groupValues?.get(1) }
                 val numbers = found.map { it.toInt() }
                 val last = numbers.maxOrNull() ?: 0
-                val width = found.map(String::length).maxOrNull() ?: 0
+                val width = found.maxOfOrNull(String::length) ?: 0
                 if (numbers.sorted() == (1..last).toList()) {
                     null
                 } else {

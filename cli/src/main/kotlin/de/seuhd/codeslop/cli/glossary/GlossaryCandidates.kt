@@ -34,6 +34,7 @@ internal class GlossaryCandidates(
                             .last()
                             .lowercase()
                     index.entries
+                        .asSequence()
                         .filter { (key, _) ->
                             val parts = key.split(' ')
                             parts.size == 2 && (parts[1] == head || parts[1] == "${head}s") &&
@@ -47,7 +48,7 @@ internal class GlossaryCandidates(
                             val uses = lines.size
                             "${first.path}:${first.line}: candidate: \"$phrase\" ($uses uses) shares the head noun " +
                                 "of the term \"${concept.term}\" of ${glossary.path}:${concept.line}"
-                        }
+                        }.toList()
                 }
             }.distinct()
     }

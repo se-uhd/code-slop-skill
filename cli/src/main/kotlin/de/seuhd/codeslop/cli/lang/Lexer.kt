@@ -53,9 +53,9 @@ private class Interpolation(
 private abstract class BaseLexer(
     val text: String
 ) {
-    private val out = StringBuilder(text)
+    val code: CharSequence
+        field = StringBuilder(text)
 
-    val code: CharSequence get() = out
     private val comments = mutableListOf<Span>()
     private val strings = mutableListOf<Span>()
     private val parts = mutableListOf<TemplatePart>()
@@ -69,7 +69,7 @@ private abstract class BaseLexer(
         start: Int,
         end: Int
     ) {
-        for (i in start until end) if (out[i] != '\n') out[i] = ' '
+        for (i in start until end) if (code[i] != '\n') code[i] = ' '
     }
 
     /** Runs [read], and when it fails, undoes what it read and goes on after the first character. */
@@ -77,7 +77,7 @@ private abstract class BaseLexer(
         val start = pos
         val counts = Triple(comments.size, strings.size, parts.size)
         if (!read()) {
-            for (i in start until minOf(pos, text.length)) out[i] = text[i]
+            for (i in start until minOf(pos, text.length)) code[i] = text[i]
             while (comments.size > counts.first) comments.removeLast()
             while (strings.size > counts.second) strings.removeLast()
             while (parts.size > counts.third) parts.removeLast()
@@ -131,20 +131,20 @@ private abstract class BaseLexer(
         hide(start, end)
     }
 
-    fun previousCode(before: Int = pos): Char? = previousOffset(before).let { if (it >= 0) out[it] else null }
+    fun previousCode(before: Int = pos): Char? = previousOffset(before).let { if (it >= 0) code[it] else null }
 
     fun previousOffset(before: Int): Int {
         var i = before - 1
-        while (i >= 0 && out[i].isWhitespace()) i--
+        while (i >= 0 && code[i].isWhitespace()) i--
         return i
     }
 
     fun previousWord(): String {
         var end = pos
-        while (end > 0 && out[end - 1].isWhitespace()) end--
+        while (end > 0 && code[end - 1].isWhitespace()) end--
         var start = end
-        while (start > 0 && out[start - 1].isLetter()) start--
-        return out.substring(start, end)
+        while (start > 0 && code[start - 1].isLetter()) start--
+        return code.substring(start, end)
     }
 
     fun lineEnd(from: Int): Int = text.indexOf('\n', from).let { if (it < 0) text.length else it }
@@ -161,7 +161,7 @@ private abstract class BaseLexer(
     }
 
     fun result(unquoted: List<Span> = emptyList()): Lexer.Result =
-        Lexer.Result(out.toString(), comments, strings.sortedBy { it.start }, parts, unquoted)
+        Lexer.Result(code.toString(), comments, strings.sortedBy { it.start }, parts, unquoted)
 }
 
 private class CLexer(
@@ -257,7 +257,7 @@ private class CLexer(
         val contentStart = pos + opening
         val open = contentStart - form.open.length
         val prefix = form.interpolationPrefix
-        val extra = if (prefix == null) "" else prefix.toString().repeat(maxOf(open - pos - 1, 0))
+        val extra = prefix?.toString()?.repeat(maxOf(open - pos - 1, 0)).orEmpty()
         val prefixed = form.copy(names = form.names?.let { extra + it })
         pos = contentStart
         val interpolations = templates.read(prefixed, extra + interpolation.first to interpolation.second)
@@ -282,14 +282,12 @@ private class CLexer(
         return starts
     }
 
-    private fun regexStarts(): Boolean {
-        val previous = previousCode()
-        return when {
-            previous == null -> true
-            previous in POSTFIX && postfix(code, previousOffset(pos)) -> false
+    private fun regexStarts(): Boolean =
+        when (val previous = previousCode()) {
+            null -> true
+            in POSTFIX if postfix(code, previousOffset(pos)) -> false
             else -> previous in REGEX_AFTER || previousWord() in REGEX_KEYWORDS
         }
-    }
 
     private fun blockComment(delimiters: Pair<String, String>) {
         val (open, close) = delimiters

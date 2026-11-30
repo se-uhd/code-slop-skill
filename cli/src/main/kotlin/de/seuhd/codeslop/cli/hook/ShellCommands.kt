@@ -33,16 +33,16 @@ internal class ShellCommands private constructor(
     ) {
         val name = words.firstOrNull()?.substringAfterLast('/') ?: return
         val rest = words.drop(1)
-        when {
-            name in RESERVED -> run(command, rest.dropWhile(ASSIGNMENT::matches))
-            name in HEADERS -> Unit
-            name == "function" -> unresolved += "the line defines the function ${rest.firstOrNull().orEmpty()}"
-            name == "case" -> unresolved += "the line has a case statement"
-            name == "alias" -> if (rest.any { '=' in it }) unresolved += "the line defines an alias"
-            name in WRAPPERS -> unwrap(command, WRAPPERS.getValue(name), rest)
-            name == "xargs" -> Xargs(rest).commands(command).forEach { run(command.copy(words = it, stdin = null), it) }
-            name in SHELLS -> shell(command, name, rest)
-            name == "eval" -> nested(rest.joinToString(" "), "the string of eval")
+        when (name) {
+            in RESERVED -> run(command, rest.dropWhile(ASSIGNMENT::matches))
+            in HEADERS -> Unit
+            "function" -> unresolved += "the line defines the function ${rest.firstOrNull().orEmpty()}"
+            "case" -> unresolved += "the line has a case statement"
+            "alias" -> if (rest.any { '=' in it }) unresolved += "the line defines an alias"
+            in WRAPPERS -> unwrap(command, WRAPPERS.getValue(name), rest)
+            "xargs" -> Xargs(rest).commands(command).forEach { run(command.copy(words = it, stdin = null), it) }
+            in SHELLS -> shell(command, name, rest)
+            "eval" -> nested(rest.joinToString(" "), "the string of eval")
             else -> found(command, words)
         }
     }

@@ -161,9 +161,9 @@ internal object GoTime {
         file: SourceFile,
         call: Call
     ): String? =
-        when {
-            call.position == 1 && call.name.startsWith("time.") -> call.simpleName
-            call.position == 0 && dotImported(file, "time") -> call.simpleName
+        when (call.position) {
+            1 if call.name.startsWith("time.") -> call.simpleName
+            0 if dotImported(file, "time") -> call.simpleName
             else -> null
         }
 }

@@ -80,6 +80,7 @@ class TitleCaseDetector : WritingDetector {
         /** The words that [passages] write with a capital in the middle of a sentence, outside headings. */
         fun properNouns(passages: List<Passage>): Set<String> =
             passages
+                .asSequence()
                 .filter { !it.heading }
                 .flatMap { it.sentences }
                 .flatMap { sentence ->

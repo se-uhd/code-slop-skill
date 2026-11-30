@@ -31,7 +31,7 @@ internal object Conditions {
         tokens: Tokens,
         range: IntRange
     ): Boolean? {
-        val operator = range.filter { tokens.isSymbol(it, "==") || tokens.isSymbol(it, "!=") }.singleOrNull()
+        val operator = range.singleOrNull { tokens.isSymbol(it, "==") || tokens.isSymbol(it, "!=") }
         val equal = operator?.let { equal(tokens, range.first until it, (it + 1)..range.last) }
         return equal?.let { if (tokens.isSymbol(operator, "==")) it else !it }
     }

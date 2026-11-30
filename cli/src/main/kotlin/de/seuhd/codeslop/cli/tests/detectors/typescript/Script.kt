@@ -239,9 +239,9 @@ private fun usedBy(
     token: Token,
     open: Int?
 ): Boolean? =
-    when {
-        token.text in CLOSING -> if (open == null || tokens.isSymbol(open, "{")) false else null
-        token.text in MEMBER -> null
+    when (token.text) {
+        in CLOSING -> if (open == null || tokens.isSymbol(open, "{")) false else null
+        in MEMBER -> null
         else -> token.text !in ENDING
     }
 

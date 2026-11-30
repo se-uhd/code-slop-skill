@@ -21,7 +21,7 @@ class JarPin(
     /** The violations of the running jar against the pin, or none when the repository pins no jar or none runs. */
     fun violations(version: String): List<Violation> {
         val running = jar?.takeIf { Files.isRegularFile(it) }
-        val pin = running?.let { CONFIGS.asSequence().mapNotNull(::pin).firstOrNull() }
+        val pin = running?.let { CONFIGS.firstNotNullOfOrNull(::pin) }
         if (running == null || pin == null) return emptyList()
         val actual = sha256(running)
         val message =

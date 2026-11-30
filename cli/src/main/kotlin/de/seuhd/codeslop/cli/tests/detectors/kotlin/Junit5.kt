@@ -232,11 +232,11 @@ internal object TestReturns {
     private fun assertion(call: Call): Kind {
         val name = call.simpleName
         val owner = call.name.substringBeforeLast('.', "")
-        return when {
-            name in UNIT_ASSERTIONS -> Kind.UNIT
-            name in VALUE_ASSERTIONS -> Kind.VALUE
-            name == "assertNotNull" && owner == "kotlin.test" -> Kind.VALUE
-            name == "assertNotNull" && owner.endsWith(".Assertions") -> Kind.UNIT
+        return when (name) {
+            in UNIT_ASSERTIONS -> Kind.UNIT
+            in VALUE_ASSERTIONS -> Kind.VALUE
+            "assertNotNull" if owner == "kotlin.test" -> Kind.VALUE
+            "assertNotNull" if owner.endsWith(".Assertions") -> Kind.UNIT
             else -> Kind.UNKNOWN
         }
     }

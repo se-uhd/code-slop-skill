@@ -422,18 +422,17 @@ internal class ShellWords(
         cursor.pos++
         val out = StringBuilder()
         while (!cursor.atEnd && cursor.peek() != '"') {
-            val c = cursor.peek()
-            when {
-                c == '\\' && text.getOrNull(cursor.pos + 1)?.let { it in "$`\"\\\n" } == true -> {
+            when (val c = cursor.peek()) {
+                '\\' if text.getOrNull(cursor.pos + 1)?.let { it in "$`\"\\\n" } == true -> {
                     if (text[cursor.pos + 1] != '\n') out.append(text[cursor.pos + 1])
                     cursor.pos += 2
                 }
 
-                c == '$' -> {
+                '$' -> {
                     out.append(dollar())
                 }
 
-                c == '`' -> {
+                '`' -> {
                     out.append(backticks())
                 }
 

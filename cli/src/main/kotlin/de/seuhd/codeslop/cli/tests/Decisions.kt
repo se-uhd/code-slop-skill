@@ -22,13 +22,13 @@ class Decisions(
     val violations = mutableListOf<String>()
 
     init {
-        for (exclusion in TestFiles.exclusions(config)) {
-            val path = exclusion.path.ifEmpty { "<glob>" }
-            if (exclusion.reason == null) {
+        for ((excluded, reason) in TestFiles.exclusions(config)) {
+            val path = excluded.ifEmpty { "<glob>" }
+            if (reason == null) {
                 violations += "$source: [tests] exclude lists \"$path\", which needs the form " +
                     "{ path = \"$path\", reason = \"...\" } with a reason of at least two words."
             } else {
-                notes += "$source excludes ${exclusion.path} from the scan: ${exclusion.reason}"
+                notes += "$source excludes $excluded from the scan: $reason"
             }
         }
         val table = config.table("tests.rules")

@@ -70,6 +70,7 @@ fun Tokens.statementEnd(
  */
 fun Tokens.documentation(strings: List<Span>): Set<Span> =
     indices
+        .asSequence()
         .filter { this[it].kind == Token.Kind.STRING && literals.of(it).first == it }
         .map { literals.of(it) }
         .filter { alone(it) }

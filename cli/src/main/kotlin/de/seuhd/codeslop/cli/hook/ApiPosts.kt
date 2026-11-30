@@ -21,12 +21,12 @@ internal object ApiPosts {
         sent.forEach { (option, value) ->
             val key = value.substringBefore('=')
             val content = value.substringAfter('=', "")
-            when {
-                option == "--input" -> {
+            when (option) {
+                "--input" -> {
                     body.json("--input", run.file(value), run.source(value))
                 }
 
-                option == "-F" && content.startsWith("@") -> {
+                "-F" if content.startsWith("@") -> {
                     body.field(key, run.file(content.drop(1)), run.source(content.drop(1)))
                 }
 
@@ -101,7 +101,7 @@ internal object ApiPosts {
     ) {
         val at = value.indexOf('@')
         val equals = value.indexOf('=')
-        if (at >= 0 && (equals < 0 || at < equals)) {
+        if (at >= 0 && equals !in 0..at) {
             val file = value.substring(at + 1)
             body.field(value.substring(0, at), run.file(file), run.source(file))
         } else {

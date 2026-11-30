@@ -99,6 +99,7 @@ class Writing(
         val others = passages.flatMap { passage -> passage.otherLines.map { passage.path to it } }.toSet()
         val kinds = passages.map { it.kind }.toSet()
         return rules
+            .asSequence()
             .filter { it.detection in detections && it.kinds.any(kinds::contains) }
             .flatMap { rule ->
                 val detector = detectors.firstOrNull { it.name == rule.detector }
@@ -111,6 +112,7 @@ class Writing(
             }.filter { (!it.candidate || Detection.HEURISTIC in detections) && (it.path to it.line) !in others }
             .distinct()
             .sortedWith(order)
+            .toList()
     }
 
     private companion object {

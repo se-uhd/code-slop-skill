@@ -61,13 +61,8 @@ data class Passage(
     val otherLines: Set<Int> by lazy {
         prose
             .withIndex()
-            .filter {
-                (
-                    English.reads(
-                        listOf(it.value)
-                    ) ?: english
-                ) == false
-            }.map { line + it.index }
+            .filter { !(English.reads(listOf(it.value)) ?: english) }
+            .map { line + it.index }
             .toSet()
     }
 

@@ -356,6 +356,7 @@ internal object Timers {
     private fun raced(file: SourceFile): Set<Int> {
         val tokens = file.tokens
         return file.calls
+            .asSequence()
             .filter { it.name == RACE }
             .mapNotNull { it.arguments.singleOrNull() }
             .filter { tokens.isSymbol(it.first, "[") && tokens.partner(it.first) == it.last }
