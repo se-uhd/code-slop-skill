@@ -92,7 +92,11 @@ internal object AssertedTexts {
             file.calls.flatMap { call ->
                 values(file, call, testify?.let { TestifyAssertions.arguments(file, call, it) })
             }
-        return (values + compared + AssertStatements.conditions(file)).map {
+        return buildList {
+            addAll(values)
+            addAll(compared)
+            addAll(AssertStatements.conditions(file))
+        }.map {
             tokens[it.first].start until
                 tokens[it.last].end
         }

@@ -26,15 +26,26 @@ class MarkdownLimits(
     /** @param files the lines of each Markdown file by its path relative to the root of the repository */
     fun check(files: Map<String, List<String>>): List<Violation> {
         val adrs = files.keys.filter { path -> entryFor(path)?.adr != null }.toSet()
-        return files.toSortedMap().flatMap { (path, lines) ->
-            val entry = entryFor(path)
-            if (entry == null) {
-                listOf(Violation(path, null, "no entry of $name lists this file. Add the text to a listed file."))
-            } else {
-                (if (entry.lineLength) checkLineLength(path, lines) else emptyList()) +
-                    checkEntry(path, lines, entry, files) + checkAdr(path, lines, entry, files, adrs)
-            }
-        } + checkTogether(files) + AdrStructure.checkNumbering(adrs.filter { entryFor(it)?.adr?.numbered != false })
+        return buildList {
+            addAll(
+                files.toSortedMap().flatMap { (path, lines) ->
+                    val entry = entryFor(path)
+                    if (entry == null) {
+                        listOf(
+                            Violation(path, null, "no entry of $name lists this file. Add the text to a listed file.")
+                        )
+                    } else {
+                        buildList {
+                            addAll(if (entry.lineLength) checkLineLength(path, lines) else emptyList())
+                            addAll(checkEntry(path, lines, entry, files))
+                            addAll(checkAdr(path, lines, entry, files, adrs))
+                        }
+                    }
+                }
+            )
+            addAll(checkTogether(files))
+            addAll(AdrStructure.checkNumbering(adrs.filter { entryFor(it)?.adr?.numbered != false }))
+        }
     }
 
     private fun checkTogether(files: Map<String, List<String>>): List<Violation> =

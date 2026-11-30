@@ -83,7 +83,16 @@ class TextGuard(
         val count = record.refusals[kind.key] ?: 0
         val decisions = key?.let { record.decisions + (it to outcome) } ?: record.decisions
         return record.copy(
-            refused = if (refused) record.refused - hash + hash else record.refused,
+            refused =
+                if (refused) {
+                    buildList {
+                        addAll(record.refused)
+                        remove(hash)
+                        add(hash)
+                    }
+                } else {
+                    record.refused
+                },
             refusals = if (refused) record.refusals + (kind.key to count + 1) else record.refusals,
             decisions =
                 decisions.entries
@@ -100,7 +109,14 @@ class TextGuard(
         unreadable: List<String>
     ): Decision {
         val count = findings.blocking.size + unreadable.size
-        val list = list(unreadable + findings.blocking.map { it.toString() } + findings.notes.map { it.toString() })
+        val list =
+            list(
+                buildList {
+                    addAll(unreadable)
+                    addAll(findings.blocking.map { it.toString() })
+                    addAll(findings.notes.map { it.toString() })
+                }
+            )
         return if (kind == SessionText.POST && client != CODEX) {
             Decision.Ask(
                 "code-slop: the agent sends this ${kind.noun} again, which the writing rules find problems in or " +
@@ -211,8 +227,11 @@ class TextGuard(
         MessageDigest
             .getInstance("SHA-256")
             .digest(
-                (listOf(kind.key) + texts.flatMap { listOf(it.label, it.body) } + unreadable)
-                    .joinToString("\u0000")
+                buildList {
+                    addAll(listOf(kind.key))
+                    addAll(texts.flatMap { listOf(it.label, it.body) })
+                    addAll(unreadable)
+                }.joinToString("\u0000")
                     .toByteArray()
             ).joinToString("") { "%02x".format(it) }
 

@@ -43,11 +43,22 @@ class CatalogCheck(
     fun check(documents: Map<String, String>): CheckResult =
         CheckResult(
             violations =
-                references() + detection() + checkedBy() + profileEntries() + texts.citations() +
-                    Coverage(catalog.rules, profiles, detectors).gaps() + examples() + mutation() +
-                    texts.vocabulary(Vocabulary(names() + repositories)) + texts.avoided(words) + writing() +
-                    documents(documents) + Keys(resources, catalog, writingDetectors).violations(documents) +
-                    instructions?.violations().orEmpty()
+                buildList {
+                    addAll(references())
+                    addAll(detection())
+                    addAll(checkedBy())
+                    addAll(profileEntries())
+                    addAll(texts.citations())
+                    addAll(Coverage(catalog.rules, profiles, detectors).gaps())
+                    addAll(examples())
+                    addAll(mutation())
+                    addAll(texts.vocabulary(Vocabulary(names() + repositories)))
+                    addAll(texts.avoided(words))
+                    addAll(writing())
+                    addAll(documents(documents))
+                    addAll(Keys(resources, catalog, writingDetectors).violations(documents))
+                    addAll(instructions?.violations().orEmpty())
+                }
         )
 
     private fun references(): List<Violation> =
@@ -104,7 +115,12 @@ class CatalogCheck(
         profiles.flatMap { profile ->
             val path = "profiles/${profile.id}/profile.toml"
             val covered = profile.config.tables("native").flatMap { it.strings("covers").orEmpty() }
-            val unknown = (profile.entries + profile.notApplicable + covered).filter { it !in ids }
+            val unknown =
+                buildList {
+                    addAll(profile.entries)
+                    addAll(profile.notApplicable)
+                    addAll(covered)
+                }.filter { it !in ids }
             val language = profile.language.takeIf { it !in languageIds }
             unknown.map { Violation(path, null, "names the unknown rule $it") } +
                 listOfNotNull(language?.let { Violation(path, null, "names the language $it, which has no adapter") })
@@ -164,7 +180,12 @@ class CatalogCheck(
                 (rule.candidateWords - rule.words.keys).map {
                     Violation(path, null, "${rule.id}: names the candidate word $it, which its words do not list")
                 }
-            listOfNotNull(detector) + kinds + examples + candidates
+            buildList {
+                addAll(listOfNotNull(detector))
+                addAll(kinds)
+                addAll(examples)
+                addAll(candidates)
+            }
         } +
             writingDetectors
                 .filter { rules.isNotEmpty() && it.name !in named }
@@ -188,13 +209,21 @@ class CatalogCheck(
     }
 
     private fun names(): List<String> =
-        languages.flatMap { it.names + it.id } +
-            profiles
-                .flatMap { profile ->
-                    profile.names + profile.framework.takeIf { it != profile.kind } +
-                        profile.config.tables("native").mapNotNull { it.string("tool") }
-                }.filterNotNull() +
-            mutationAdapters.flatMap { it.names + it.tool } + TOOLS_WITHOUT_PROFILE
+        buildList {
+            addAll(languages.flatMap { it.names + it.id })
+            addAll(
+                profiles
+                    .flatMap { profile ->
+                        buildList {
+                            addAll(profile.names)
+                            add(profile.framework.takeIf { it != profile.kind })
+                            addAll(profile.config.tables("native").mapNotNull { it.string("tool") })
+                        }
+                    }.filterNotNull()
+            )
+            addAll(mutationAdapters.flatMap { it.names + it.tool })
+            addAll(TOOLS_WITHOUT_PROFILE)
+        }
 
     private fun documents(documents: Map<String, String>): List<Violation> {
         val rendered = CatalogDocs(catalog, profiles, detectors, resources).render()

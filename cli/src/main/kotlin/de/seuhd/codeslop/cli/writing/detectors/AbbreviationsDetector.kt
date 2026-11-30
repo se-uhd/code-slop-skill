@@ -22,7 +22,13 @@ class AbbreviationsDetector : WritingDetector {
         context: WritingContext
     ): List<WritingFinding> {
         val text = passages.flatMap { it.prose }.joinToString("\n")
-        val known = rule.abbreviations + rule.capitals + glossary(context.glossary) + defined(text)
+        val known =
+            buildSet {
+                addAll(rule.abbreviations)
+                addAll(rule.capitals)
+                addAll(glossary(context.glossary))
+                addAll(defined(text))
+            }
         val lowercase = LOWERCASE.findAll(text).map { it.value }.toSet()
         val uses =
             passages

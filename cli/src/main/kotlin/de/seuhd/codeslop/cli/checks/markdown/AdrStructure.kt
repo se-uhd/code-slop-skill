@@ -32,9 +32,11 @@ class AdrStructure(
     ): List<Violation> {
         val prose = withoutComments(MarkdownLines(lines).prose().map { it.second })
         val record = FrontMatter(lines)
-        return (
-            headingViolations(path, prose) + metadataViolations(prose, record, allAdrPaths) + sizeViolations(prose)
-        ).map { Violation(path, null, it) }
+        return buildList {
+            addAll(headingViolations(path, prose))
+            addAll(metadataViolations(prose, record, allAdrPaths))
+            addAll(sizeViolations(prose))
+        }.map { Violation(path, null, it) }
     }
 
     private fun headingViolations(

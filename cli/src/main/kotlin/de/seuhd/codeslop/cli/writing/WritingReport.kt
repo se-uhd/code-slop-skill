@@ -171,9 +171,12 @@ class WritingReport(
         maxCount: Int?
     ): List<Pair<String, String>> {
         val args =
-            listOf("log", "--no-merges", "-z", "--format=%H%n%B") + listOfNotNull(maxCount?.let { "--max-count=$it" }) +
-                range +
-                "--"
+            buildList {
+                addAll(listOf("log", "--no-merges", "-z", "--format=%H%n%B"))
+                addAll(listOfNotNull(maxCount?.let { "--max-count=$it" }))
+                add(range)
+                add("--")
+            }
         val log = if (range.startsWith("-")) null else Git.run(root, *args.toTypedArray())
         return log.orEmpty().split('\u0000').filter { it.isNotBlank() }.map { record ->
             val sha = record.substringBefore('\n')

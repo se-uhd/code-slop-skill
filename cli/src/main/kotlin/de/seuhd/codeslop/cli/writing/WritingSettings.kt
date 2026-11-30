@@ -16,25 +16,30 @@ object WritingSettings {
         table: Config,
         max: Int
     ): List<String> =
-        (table.values.keys - KEYS).map { "[writing] has no setting $it, only ${KEYS.joinToString(", ")}." } +
-            listOfNotNull(
-                "[writing] kinds is no array of strings, as in kinds = [\"comment\"].".takeUnless {
-                    table.value("kinds").let { kinds ->
-                        kinds == null ||
-                            (kinds is List<*> && kinds.all { it is String })
-                    }
-                },
-                "[writing] exclude is no array of tables.".takeUnless {
-                    table.value("exclude").let { it == null || it is List<*> }
-                },
-                "[writing] conventions is no array of rule keys, as in conventions = [\"sentence-case-headings\"]."
-                    .takeUnless {
-                        table.value("conventions").let { ids ->
-                            ids == null || (ids is List<*> && ids.all { it is String })
+        buildList {
+            addAll((table.values.keys - KEYS).map { "[writing] has no setting $it, only ${KEYS.joinToString(", ")}." })
+            addAll(
+                listOfNotNull(
+                    "[writing] kinds is no array of strings, as in kinds = [\"comment\"].".takeUnless {
+                        table.value("kinds").let { kinds ->
+                            kinds == null ||
+                                (kinds is List<*> && kinds.all { it is String })
                         }
                     },
-                maxWords(table.value(MAX_WORDS), max)
-            ) + rules(table)
+                    "[writing] exclude is no array of tables.".takeUnless {
+                        table.value("exclude").let { it == null || it is List<*> }
+                    },
+                    "[writing] conventions is no array of rule keys, as in conventions = [\"sentence-case-headings\"]."
+                        .takeUnless {
+                            table.value("conventions").let { ids ->
+                                ids == null || (ids is List<*> && ids.all { it is String })
+                            }
+                        },
+                    maxWords(table.value(MAX_WORDS), max)
+                )
+            )
+            addAll(rules(table))
+        }
 
     private fun maxWords(
         value: Any?,

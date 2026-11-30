@@ -214,8 +214,11 @@ abstract class AsyncWithoutAwait(
             tokens.indices.filter { open ->
                 immediate(tokens, open) && asserting.asSequence().any { it in tokens.inside(open) }
             }
-        return (assertions + unawaitedSteps + functions)
-            .map { Finding(tokens.line(it), MESSAGE) }
+        return buildList {
+            addAll(assertions)
+            addAll(unawaitedSteps)
+            addAll(functions)
+        }.map { Finding(tokens.line(it), MESSAGE) }
             .distinct()
             .sortedBy { it.line }
     }

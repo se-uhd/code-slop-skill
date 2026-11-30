@@ -162,33 +162,45 @@ class WritingChecks(
      * convention that names no rule of a convention.
      */
     val problems: List<String> =
-        table.strings("kinds").orEmpty().filter { TextKind.of(it) == null }.map {
-            "[writing] kinds names \"$it\", which is none of ${TextKind.entries.joinToString(
-                ", "
-            ) { kind -> kind.key }}."
-        } +
-            table.table("rules").values.keys.filter { id -> rules.none { it.id == id } }.map {
-                "[writing.rules.$it] names no rule of the writing catalog."
-            } +
-            disabled
-                .filterValues {
-                    (
-                        it
-                            .string("reason")
-                            ?.trim()
-                            ?.split(Regex("\\s+"))
-                            ?.size ?: 0
-                    ) < MIN_REASON_WORDS
-                }.keys
-                .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." } +
-            context.conventions.filter { id -> rules.none { it.id == id && it.convention != null } }.map {
-                "[writing] conventions names $it, which is no rule of a convention, such as sentence-case-headings."
-            } +
-            WritingExclusion.problems(table) +
-            WritingSettings.problems(
-                table,
-                rules.firstOrNull { it.detector == SENTENCE_LENGTH }?.maxWords ?: Int.MAX_VALUE
+        buildList {
+            addAll(
+                table.strings("kinds").orEmpty().filter { TextKind.of(it) == null }.map {
+                    "[writing] kinds names \"$it\", which is none of ${TextKind.entries.joinToString(
+                        ", "
+                    ) { kind -> kind.key }}."
+                }
             )
+            addAll(
+                table.table("rules").values.keys.filter { id -> rules.none { it.id == id } }.map {
+                    "[writing.rules.$it] names no rule of the writing catalog."
+                }
+            )
+            addAll(
+                disabled
+                    .filterValues {
+                        (
+                            it
+                                .string("reason")
+                                ?.trim()
+                                ?.split(Regex("\\s+"))
+                                ?.size ?: 0
+                        ) < MIN_REASON_WORDS
+                    }.keys
+                    .map { "[writing.rules.$it] turns the rule off and needs a reason of at least two words." }
+            )
+            addAll(
+                context.conventions.filter { id -> rules.none { it.id == id && it.convention != null } }.map {
+                    "[writing] conventions names $it, which is no rule of a convention, such as sentence-case-headings."
+                }
+            )
+            addAll(WritingExclusion.problems(table))
+            addAll(
+                WritingSettings.problems(
+                    table,
+                    rules.firstOrNull { it.detector == SENTENCE_LENGTH }?.maxWords ?: Int.MAX_VALUE
+                )
+            )
+        }
 
     private val writing = Writing(rules.filter { it.id !in disabled }, context)
 

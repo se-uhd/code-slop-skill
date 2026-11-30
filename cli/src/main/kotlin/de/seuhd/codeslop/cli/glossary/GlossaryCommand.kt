@@ -39,7 +39,14 @@ class GlossaryCommand(
             )
         }
         val glossary = Glossary(path, if (file.isRegularFile()) file.readText() else "")
-        val terms = read(exclude + config.strings("glossary.exclude").orEmpty() + path)
+        val terms =
+            read(
+                buildList {
+                    addAll(exclude)
+                    addAll(config.strings("glossary.exclude").orEmpty())
+                    add(path)
+                }
+            )
         val scope = Regex(config.string("vocabulary.glossary-scope") ?: AvoidedWords.GLOSSARY_SCOPE)
         val glossaryCheck = GlossaryCheck(glossary, terms, scope, minUses)
         return if (check) {

@@ -70,11 +70,13 @@ class Tlc(
         val tmp = dir.resolve("tmp").createDirectories().toAbsolutePath()
         // External: https://lamport.azurewebsites.net/tla/current-tools.pdf -deadlock turns off the deadlock check.
         val command =
-            listOf(java, "-XX:+UseParallelGC", "-Djava.io.tmpdir=$tmp", "-cp", jar.toString(), "tlc2.TLC") +
-                listOf("-workers", "1", "-continue") +
-                listOf("-deadlock", "-config", "${spec.nameWithoutExtension}.cfg", "-metadir", "states") +
-                (if (dump) listOf("-dump", "dot,actionlabels", "graph") else emptyList()) +
-                spec.name
+            buildList {
+                addAll(listOf(java, "-XX:+UseParallelGC", "-Djava.io.tmpdir=$tmp", "-cp", jar.toString(), "tlc2.TLC"))
+                addAll(listOf("-workers", "1", "-continue"))
+                addAll(listOf("-deadlock", "-config", "${spec.nameWithoutExtension}.cfg", "-metadir", "states"))
+                addAll(if (dump) listOf("-dump", "dot,actionlabels", "graph") else emptyList())
+                add(spec.name)
+            }
         val process = ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         val exit = process.waitFor()

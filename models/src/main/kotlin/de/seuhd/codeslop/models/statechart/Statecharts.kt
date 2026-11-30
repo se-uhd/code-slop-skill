@@ -92,13 +92,22 @@ private fun process(
         )
     val stale = writeOrCompare(settings.mode, settings.charts, files)
     if (settings.mode == "write") return emptyList()
-    val unchecked = view.rules.keys - result.rules.toSet() - BrokenRule.DEADLOCK
-    return stale.map { "$it differs from the model $name. ${settings.advice}" } +
-        result.broken.map { "The model $name breaks the rule ${it.name}. See $reportFile." } +
-        unchecked.map {
-            "The view of the model $name has a sentence for the rule $it, which $name.cfg does not check. " +
-                "Restore the INVARIANT, or delete the sentence when the stakeholder no longer needs the rule."
+    val unchecked =
+        buildSet {
+            addAll(view.rules.keys)
+            removeAll(result.rules.toSet())
+            remove(BrokenRule.DEADLOCK)
         }
+    return buildList {
+        addAll(stale.map { "$it differs from the model $name. ${settings.advice}" })
+        addAll(result.broken.map { "The model $name breaks the rule ${it.name}. See $reportFile." })
+        addAll(
+            unchecked.map {
+                "The view of the model $name has a sentence for the rule $it, which $name.cfg does not check. " +
+                    "Restore the INVARIANT, or delete the sentence when the stakeholder no longer needs the rule."
+            }
+        )
+    }
 }
 
 /** Returns the `java` command of the running JVM, which also runs TLC. */

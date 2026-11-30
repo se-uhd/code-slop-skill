@@ -80,8 +80,11 @@ class CommentExtractor(
                 .dropLastWhile { it.first.isEmpty() }
         }
         val marker =
-            (syntax.docMarkers + clike?.lineComments.orEmpty() + listOf("#"))
-                .filter { raw.startsWith(it) }
+            buildList {
+                addAll(syntax.docMarkers)
+                addAll(clike?.lineComments.orEmpty())
+                addAll(listOf("#"))
+            }.filter { raw.startsWith(it) }
                 .maxByOrNull { it.length }
                 .orEmpty()
         val rest = raw.removePrefix(marker)

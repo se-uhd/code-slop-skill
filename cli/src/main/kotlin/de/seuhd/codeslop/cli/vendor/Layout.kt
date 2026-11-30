@@ -44,35 +44,47 @@ internal class Layout(
         }
 
     val problems: List<String> =
-        listOf(
-            "manifest" to manifest,
-            "launcher" to launcher,
-            "runner" to runner.takeIf { configuredRunner != null },
-            "pi-extension" to piExtension
-        ).plus(skillsDirs.map { "skills-dir" to it }).mapNotNull { (key, path) ->
-            path?.let(RepositoryPaths::problem)?.let { "[vendor] $key = \"$path\" $it." }
-        } +
-            configured.orEmpty().filterNot { it in bundled }.map {
-                "[vendor] skills names \"$it\", which code-slop $version does not have."
-            } +
-            missingSkills.map { (skill, read) ->
-                "[vendor] skills names \"$skill\", which reads the files of \"$read\". Add \"$read\" to the list."
-            } +
-            listOfNotNull(
-                "[vendor] runner = \"\" leaves out the runner, which the launcher needs.".takeIf {
-                    launcher != null && runner == null
-                },
-                "[vendor] launcher = \"\" leaves out the launcher, which the pi extension runs.".takeIf {
-                    launcher == null && piExtension != null
-                },
-                "[vendor] runner = \"$runner\" is not next to the launcher, which runs ${launcher?.let(::runnerOf)}."
-                    .takeIf {
-                        configuredRunner != null && launcher != null && runner != null &&
-                            runner != runnerOf(launcher)
-                    },
-                "[vendor] launcher = \"$launcher\" has a character that is no letter, digit, '.', '_', '-', or '/'."
-                    .takeIf { launcher != null && !TEMPLATE_PATH.matches(launcher) }
+        buildList {
+            addAll(
+                listOf(
+                    "manifest" to manifest,
+                    "launcher" to launcher,
+                    "runner" to runner.takeIf { configuredRunner != null },
+                    "pi-extension" to piExtension
+                ).plus(skillsDirs.map { "skills-dir" to it }).mapNotNull { (key, path) ->
+                    path?.let(RepositoryPaths::problem)?.let { "[vendor] $key = \"$path\" $it." }
+                }
             )
+            addAll(
+                configured.orEmpty().filterNot { it in bundled }.map {
+                    "[vendor] skills names \"$it\", which code-slop $version does not have."
+                }
+            )
+            addAll(
+                missingSkills.map { (skill, read) ->
+                    "[vendor] skills names \"$skill\", which reads the files of \"$read\". Add \"$read\" to the list."
+                }
+            )
+            addAll(
+                listOfNotNull(
+                    "[vendor] runner = \"\" leaves out the runner, which the launcher needs.".takeIf {
+                        launcher != null && runner == null
+                    },
+                    "[vendor] launcher = \"\" leaves out the launcher, which the pi extension runs.".takeIf {
+                        launcher == null && piExtension != null
+                    },
+                    "[vendor] runner = \"$runner\" is not next to the launcher, which runs ${launcher?.let(
+                        ::runnerOf
+                    )}."
+                        .takeIf {
+                            configuredRunner != null && launcher != null && runner != null &&
+                                runner != runnerOf(launcher)
+                        },
+                    "[vendor] launcher = \"$launcher\" has a character that is no letter, digit, '.', '_', '-', or '/'."
+                        .takeIf { launcher != null && !TEMPLATE_PATH.matches(launcher) }
+                )
+            )
+        }
 
     val directories: List<String> = skillsDirs.flatMap { dir -> skills.map { "$dir/$it" } } + CATALOG
 

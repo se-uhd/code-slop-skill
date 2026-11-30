@@ -23,7 +23,11 @@ data class HookOutput(
                     HookOutput(
                         CheckResult.EXIT_VIOLATIONS,
                         stderr =
-                            (result.violations.map { it.toString() } + result.failures + result.notes).joinToString(
+                            buildList {
+                                addAll(result.violations.map { it.toString() })
+                                addAll(result.failures)
+                                addAll(result.notes)
+                            }.joinToString(
                                 "\n"
                             )
                     )

@@ -21,7 +21,15 @@ class Loosening(
      * The changes, each as the end of a sentence that starts with "the configuration", such as
      * `turns off skip-without-reason`.
      */
-    fun changes(): List<String> = files() + heuristics() + rules() + exemptions() + listOfNotNull(bash()) + hooks()
+    fun changes(): List<String> =
+        buildList {
+            addAll(files())
+            addAll(heuristics())
+            addAll(rules())
+            addAll(exemptions())
+            addAll(listOfNotNull(bash()))
+            addAll(hooks())
+        }
 
     private fun files(): List<String> {
         val excluded = TestFiles.exclusions(base).map { it.path }.toSet()
@@ -65,14 +73,18 @@ class Loosening(
         val default = Decisions.MIN_WORDS[id]
         val words = (before.int(MIN_WORDS) ?: default) to (after.int(MIN_WORDS) ?: default)
         val raised = default != null && words.let { (old, new) -> old != null && new != null && new > old }
-        return listOfNotNull("turns off $id".takeIf { after.bool(ENABLED) == false }) +
-            after
-                .strings(EXCLUDE)
-                .orEmpty()
-                .filter { it !in excluded }
-                .map { "adds $it to $table exclude" } +
-            dropped.map { "drops $it from $table prefixes" } +
-            listOfNotNull("raises $table min-words from ${words.first} to ${words.second}".takeIf { raised })
+        return buildList {
+            addAll(listOfNotNull("turns off $id".takeIf { after.bool(ENABLED) == false }))
+            addAll(
+                after
+                    .strings(EXCLUDE)
+                    .orEmpty()
+                    .filter { it !in excluded }
+                    .map { "adds $it to $table exclude" }
+            )
+            addAll(dropped.map { "drops $it from $table prefixes" })
+            addAll(listOfNotNull("raises $table min-words from ${words.first} to ${words.second}".takeIf { raised }))
+        }
     }
 
     private fun exemptions(): List<String> {

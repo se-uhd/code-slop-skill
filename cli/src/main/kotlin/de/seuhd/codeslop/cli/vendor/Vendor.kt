@@ -55,7 +55,14 @@ class Vendor(
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
         val manifest = Manifest.read(root, layout.manifest, layout::manages)
         val expected = contents.files(layout.languages ?: manifest.languages ?: contents.languages())
-        val links = links(expected.keys + manifest.hashes.keys + layout.directories)
+        val links =
+            links(
+                buildSet {
+                    addAll(expected.keys)
+                    addAll(manifest.hashes.keys)
+                    addAll(layout.directories)
+                }
+            )
         val clear = { path: String -> links.none { path == it.path || path.startsWith("${it.path}/") } }
         val added = added(manifest, clear).associateWith { if (copies.isFile(it)) copies.hash(it) else null }
         val findings = Findings(layout, copies, manifest, version)
@@ -64,9 +71,17 @@ class Vendor(
                 Violation(paths.first(), null, "is ignored by Git through $rule${more(paths)}. $IGNORED")
             }
         val violations =
-            manifest.problems + links + findings.version() + findings.copies(added, clear) +
-                findings.outdated(expected) + added.keys.map { Violation(it, null, ADDED) } +
-                findings.languages(contents) + jarPin.violations(version) + ignored
+            buildList {
+                addAll(manifest.problems)
+                addAll(links)
+                addAll(findings.version())
+                addAll(findings.copies(added, clear))
+                addAll(findings.outdated(expected))
+                addAll(added.keys.map { Violation(it, null, ADDED) })
+                addAll(findings.languages(contents))
+                addAll(jarPin.violations(version))
+                addAll(ignored)
+            }
         val registrations =
             layout.launcher
                 ?.let {
@@ -97,9 +112,12 @@ class Vendor(
             }
         return CheckResult(
             notes =
-                deleted.map { "Deleted $it." } + written.keys.map { "Wrote $it." } +
-                    "Wrote ${layout.manifest} with the hashes of the ${files.size} files of code-slop $version." +
-                    ignored
+                buildList {
+                    addAll(deleted.map { "Deleted $it." })
+                    addAll(written.keys.map { "Wrote $it." })
+                    add("Wrote ${layout.manifest} with the hashes of the ${files.size} files of code-slop $version.")
+                    addAll(ignored)
+                }
         )
     }
 
@@ -121,7 +139,15 @@ class Vendor(
         manifest: Manifest,
         files: Map<String, String>
     ): List<Violation> {
-        val links = links(files.keys + manifest.hashes.keys + layout.directories + layout.manifest)
+        val links =
+            links(
+                buildSet {
+                    addAll(files.keys)
+                    addAll(manifest.hashes.keys)
+                    addAll(layout.directories)
+                    add(layout.manifest)
+                }
+            )
         if (manifest.problems.isNotEmpty() || links.isNotEmpty()) return manifest.problems + links
         val edited =
             manifest.hashes.filter { (path, hash) ->
@@ -134,8 +160,11 @@ class Vendor(
                     !(copies.isFile(path) && copies.hash(path) == Copies.sha256(text))
             }
         val added = added(manifest) { true }.filterNot { it in files }
-        return edited.keys.map { Violation(it, null, EDITED) } + foreign.keys.map { Violation(it, null, FOREIGN) } +
-            added.map { Violation(it, null, ADDED) }
+        return buildList {
+            addAll(edited.keys.map { Violation(it, null, EDITED) })
+            addAll(foreign.keys.map { Violation(it, null, FOREIGN) })
+            addAll(added.map { Violation(it, null, ADDED) })
+        }
     }
 
     private fun links(paths: Collection<String>): List<Violation> =

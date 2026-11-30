@@ -112,8 +112,11 @@ class MarkdownCheck : Check {
     ): List<Violation> {
         val files = files(request.root, config)
         val violations =
-            limits.check(files) + MarkdownWording(request.config, request.root).violations(files) +
-                stale.takeIf { ruleIndex?.inLimits != false }.orEmpty()
+            buildList {
+                addAll(limits.check(files))
+                addAll(MarkdownWording(request.config, request.root).violations(files))
+                addAll(stale.takeIf { ruleIndex?.inLimits != false }.orEmpty())
+            }
         val requested =
             (request.target as? CheckTarget.Files)?.paths.orEmpty().map {
                 RepositoryPaths.relative(request.root, it)

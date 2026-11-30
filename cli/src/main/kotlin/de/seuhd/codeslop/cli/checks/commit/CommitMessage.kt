@@ -104,7 +104,11 @@ class CommitMessage(
         val blank = rest.firstOrNull()?.isEmpty() == true
         val gap = if (rest.isNotEmpty() && !blank) listOf(NO_BLANK_AFTER_SUMMARY) else emptyList()
         val start = BODY_START + summary.size + if (blank) 1 else 0
-        return summary(summary) + gap + bullets(if (blank) rest.drop(1) else rest, start, NO_BULLET_AFTER_SUMMARY)
+        return buildList {
+            addAll(summary(summary))
+            addAll(gap)
+            addAll(bullets(if (blank) rest.drop(1) else rest, start, NO_BULLET_AFTER_SUMMARY))
+        }
     }
 
     private fun summary(lines: List<String>): List<String> {

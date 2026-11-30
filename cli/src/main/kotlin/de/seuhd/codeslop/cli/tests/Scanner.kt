@@ -111,10 +111,13 @@ class Scanner(
             stale,
             failures,
             reported.sortedWith(order),
-            ExemptionExample(config).lines(failing) + listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }) +
-                listOfNotNull(noTests.takeIf { full && listed.isEmpty() }) +
-                links.map { "$it is a symbolic link, which the scan skips." } +
-                decisions.notes.takeIf { full }.orEmpty(),
+            buildList {
+                addAll(ExemptionExample(config).lines(failing))
+                addAll(listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }))
+                addAll(listOfNotNull(noTests.takeIf { full && listed.isEmpty() }))
+                addAll(links.map { "$it is a symbolic link, which the scan skips." })
+                addAll(decisions.notes.takeIf { full }.orEmpty())
+            },
             decisions.violations
         )
     }
@@ -180,7 +183,11 @@ class Scanner(
             allowances.unused(active.map { it.rule }.toSet()).map {
                 ScanFinding(file.path, it.line, EXEMPTION_COMMENT, Severity.ERROR, it.message)
             }
-        return (invalid + unused + findings).distinct().sortedWith(compareBy({ it.line }, { it.rule }))
+        return buildList {
+            addAll(invalid)
+            addAll(unused)
+            addAll(findings)
+        }.distinct().sortedWith(compareBy({ it.line }, { it.rule }))
     }
 
     private fun enabled(

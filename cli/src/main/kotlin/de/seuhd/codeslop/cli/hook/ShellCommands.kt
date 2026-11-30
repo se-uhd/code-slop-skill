@@ -170,7 +170,13 @@ internal class ShellCommands private constructor(
                     strings = setOf("-S", "--split-string")
                 )
             ).associateBy { it.name }
-        private val ENTRIES = TOOLS + SHELLS + WRAPPERS.keys + setOf("xargs", "eval")
+        private val ENTRIES =
+            buildSet {
+                addAll(TOOLS)
+                addAll(SHELLS)
+                addAll(WRAPPERS.keys)
+                addAll(setOf("xargs", "eval"))
+            }
     }
 }
 

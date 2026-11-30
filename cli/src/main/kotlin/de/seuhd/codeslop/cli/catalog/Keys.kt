@@ -20,7 +20,15 @@ internal class Keys(
     private val writingRules = WritingRule.of(catalog)
 
     fun violations(documents: Map<String, String>): List<Violation> =
-        forms() + duplicates() + words() + phrases() + groups() + blocking() + oldIds(documents)
+        buildList {
+            addAll(forms())
+            addAll(duplicates())
+            addAll(words())
+            addAll(phrases())
+            addAll(groups())
+            addAll(blocking())
+            addAll(oldIds(documents))
+        }
 
     private fun forms(): List<Violation> =
         catalog.rules.filterNot { RULE.matches(it.id) }.map {

@@ -45,7 +45,11 @@ class GlossaryCheck(
 
     private fun uses(term: String): List<Terms.Line> {
         val key = WORD.findAll(term.lowercase()).joinToString(" ") { it.value }
-        return (index[key].orEmpty() + index["${key}s"].orEmpty() + index["${key}es"].orEmpty()).distinct()
+        return buildList {
+            addAll(index[key].orEmpty())
+            addAll(index["${key}s"].orEmpty())
+            addAll(index["${key}es"].orEmpty())
+        }.distinct()
     }
 
     fun check(): CheckResult {
@@ -86,8 +90,13 @@ class GlossaryCheck(
         return CheckResult(
             violations = termAvoided + violations,
             notes =
-                inOneSense + candidates.identifiers() + candidates.headNouns(index) + undefined() +
-                    candidates.definitions()
+                buildList {
+                    addAll(inOneSense)
+                    addAll(candidates.identifiers())
+                    addAll(candidates.headNouns(index))
+                    addAll(undefined())
+                    addAll(candidates.definitions())
+                }
         )
     }
 

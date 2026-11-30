@@ -58,8 +58,11 @@ internal object AbsentTexts {
             file.calls.mapNotNull { call -> search(call, library)?.let { call.chain.start..call.chain.end to it } }
         val conditions = Conditions(tokens, searches.toMap())
         val statements = AssertStatements.conditions(file).map { it to true }
-        return (file.calls.flatMap { expected(file, it, testify, library) } + statements + failures(file))
-            .flatMap { (range, value) -> conditions.absent(range, value) }
+        return buildList {
+            addAll(file.calls.flatMap { expected(file, it, testify, library) })
+            addAll(statements)
+            addAll(failures(file))
+        }.flatMap { (range, value) -> conditions.absent(range, value) }
             .map { tokens[it.first].start until tokens[it.last].end }
     }
 

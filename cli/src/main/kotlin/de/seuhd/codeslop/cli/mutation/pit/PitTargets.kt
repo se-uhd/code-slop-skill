@@ -129,7 +129,11 @@ class PitTargets(
                         .map { it.name }
                 }.toList()
         val mutated = effects.filterIsInstance<Effect.Mutated>().flatMap { it.classes }
-        return (mutated + killedIn + reached).filter { allowed(it, include, exclude) }
+        return buildList {
+            addAll(mutated)
+            addAll(killedIn)
+            addAll(reached)
+        }.filter { allowed(it, include, exclude) }
     }
 
     private fun withSubtypes(classes: Set<String>): Set<String> {

@@ -125,7 +125,11 @@ private fun writeOrCheck(
         unknownDiagrams(diagrams, files.keys).map {
             "$it is the class diagram of no Alloy model in $models. Delete it, or restore its model."
         }
-    return broken + stale + unknown
+    return buildList {
+        addAll(broken)
+        addAll(stale)
+        addAll(unknown)
+    }
 }
 
 private class ClassDiagram(

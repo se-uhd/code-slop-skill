@@ -229,16 +229,18 @@ class Cli(
             )
 
         private fun usageOfAll(): String =
-            (
-                listOf("Usage: code-slop <command> [options]", "", "Commands:") +
-                    USAGES.flatMap { it.lines() } +
+            buildList {
+                addAll(listOf("Usage: code-slop <command> [options]", "", "Commands:"))
+                addAll(USAGES.flatMap { it.lines() })
+                addAll(
                     listOf(
                         "  --version".padEnd(SUMMARY_COLUMN) + " print the version",
                         "  --help".padEnd(SUMMARY_COLUMN) + " print this usage, or after a command its usage",
                         "",
                         OPTIONS
                     )
-            ).joinToString("\n")
+                )
+            }.joinToString("\n")
     }
 
     private class Usage(
@@ -257,7 +259,11 @@ class Cli(
             val lines = synopsis.lines()
             val usage = listOf("Usage: code-slop $name ${lines.first()}") + lines.drop(1).map { "    $it" }
             val about = listOf("", summary.replaceFirstChar(Char::uppercaseChar) + ".")
-            return (usage + about + listOfNotNull(OPTIONS.takeIf { options }?.let { "\n$it" })).joinToString("\n")
+            return buildList {
+                addAll(usage)
+                addAll(about)
+                addAll(listOfNotNull(OPTIONS.takeIf { options }?.let { "\n$it" }))
+            }.joinToString("\n")
         }
     }
 }

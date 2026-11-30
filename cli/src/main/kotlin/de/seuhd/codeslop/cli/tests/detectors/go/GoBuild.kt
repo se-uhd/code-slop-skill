@@ -60,7 +60,12 @@ object GoBuild {
             "sparc64",
             "wasm"
         )
-    private val PLATFORM = OPERATING_SYSTEMS + ARCHITECTURES + setOf("unix", "cgo", "gc", "gccgo")
+    private val PLATFORM =
+        buildSet {
+            addAll(OPERATING_SYSTEMS)
+            addAll(ARCHITECTURES)
+            addAll(setOf("unix", "cgo", "gc", "gccgo"))
+        }
     private val RELEASE = Regex("""^go1\.\d+$""")
 
     /** Whether plain `go test`, which sets no tag of its own, builds [file] on no platform. */
