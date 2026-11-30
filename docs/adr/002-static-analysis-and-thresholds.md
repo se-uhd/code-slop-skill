@@ -38,6 +38,8 @@ The second option, because a threshold without a measurement on this code cannot
   in `detektBuildLogic`, to `build-logic` and the Gradle scripts. `detektMain` and `detektTest` apply the rules of
   `config/detekt/type-resolution.yml` with type resolution. No baseline of detekt accepts an existing finding.
 * ktlint and detekt run on their own Kotlin compilers, `ktlint-kotlin` and `detekt-kotlin` of the version catalog.
+* Qodana leaves out its inspection `DestructuringDeclaration`, because it asks for more than the 3 entries that
+  `DestructuringDeclarationWithTooManyEntries` of detekt allows.
 
 ## Consequences
 

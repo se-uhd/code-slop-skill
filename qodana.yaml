@@ -17,6 +17,10 @@ profile:
         - "!scope#test:*..*"
     - inspection: RedundantSuppression
       enabled: true
+    # DestructuringDeclarationWithTooManyEntries of detekt allows at most 3 entries (ADR 002), and this inspection asks
+    # for more where a block reads the fourth or a later property of a data class.
+    - inspection: DestructuringDeclaration
+      enabled: false
 
 projectJDK: "25"
 
