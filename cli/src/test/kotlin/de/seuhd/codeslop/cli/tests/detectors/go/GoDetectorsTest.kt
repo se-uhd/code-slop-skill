@@ -237,4 +237,18 @@ class GoDetectorsTest {
 
         assertThat(lines(TestifyCallCounts(), text)).containsExactly(2)
     }
+
+    @Test
+    fun `finds a sentinel error that EqualValues or Contains of testify compares by its text`() {
+        val text =
+            """
+            func TestFind(t *testing.T) {
+                assert.EqualValues(t, ErrNotFound.Error(), err.Error())
+                assert.Contains(t, err.Error(), ErrNotFound.Error())
+                assert.EqualValues(t, "not found", err.Error())
+            }
+            """.trimIndent()
+
+        assertThat(lines(TestifySentinelText(), text)).containsExactly(2, 3)
+    }
 }

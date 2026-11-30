@@ -43,6 +43,27 @@ class ExemptionCommentTest {
     }
 
     @Test
+    fun `the reason starts after the last key, also with a word that has a hyphen`() {
+        val directive = bare.parse("code-slop: allow always-passing-test well-known fakes answer late")
+
+        assertThat(directive).isEqualTo(
+            ExemptionComment.Allow("", false, setOf("always-passing-test"), "well-known fakes answer late")
+        )
+    }
+
+    @Test
+    fun `an old rule ID is an unknown rule, as a misspelled key is`() {
+        val old = bare.parse("code-slop: allow I5, skip-without-reason the fake answers late")
+        val misspelled = bare.parse("code-slop: allow always-passing-tests the fake answers late")
+
+        assertThat(listOf(old, misspelled)).allMatch { it is ExemptionComment.Invalid }
+        val message = (old as ExemptionComment.Invalid).message
+        assertThat(message).contains("I5").doesNotContain("skip-without-reason")
+        assertThat(message.replace("I5", "<name>"))
+            .isEqualTo((misspelled as ExemptionComment.Invalid).message.replace("always-passing-tests", "<name>"))
+    }
+
+    @Test
     fun `an exemption comment after other text is invalid, unless the repository names that text as a form`() {
         val after = "ADR-024 code-slop: allow skip-without-reason the record states the reason"
 

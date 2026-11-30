@@ -54,6 +54,20 @@ class TypeScriptFormsTest {
     }
 
     @Test
+    fun `finds a skip and a todo of node test by a method or an option at their lines`() {
+        val text =
+            """
+            import { test, it } from "node:test";
+            test.skip("a", () => {});
+            test("b", () => {});
+            it.todo("c");
+            test("d", { skip: true }, () => {});
+            """.trimIndent()
+
+        assertThat(lines(NodeTestSkippedTest(), text)).containsExactly(2, 4, 5)
+    }
+
+    @Test
     fun `reads the reason of a skip in a template as written`() {
         val text =
             "import { test } from \"@playwright/test\";\n" +

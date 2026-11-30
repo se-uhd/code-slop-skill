@@ -306,4 +306,39 @@ class GoFormsTest {
 
         assertThat(lines(TestifySentinelText(), text)).containsExactly(3, 4)
     }
+
+    @Test
+    fun `finds a select with one case after a dot import and inside a case of a switch`() {
+        val dot =
+            """
+            package cart
+
+            import . "time"
+
+            func TestDot(t *testing.T) {
+                select {
+                case <-After(Second):
+                }
+            }
+            """.trimIndent()
+        val switch =
+            """
+            package cart
+
+            import "time"
+
+            func TestSwitch(t *testing.T) {
+                switch n {
+                case 1:
+                    select {
+                    case <-time.After(time.Second):
+                    }
+                case 2:
+                }
+            }
+            """.trimIndent()
+
+        assertThat(lines(GoSleep(), dot)).containsExactly(7)
+        assertThat(lines(GoSleep(), switch)).containsExactly(9)
+    }
 }

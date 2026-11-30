@@ -98,6 +98,37 @@ class KotlinFormsTest {
     }
 
     @Test
+    fun `a runCatching after a word on the line above is a statement, and after an operator it is a value`() {
+        val text =
+            """
+            fun discarded() {
+                val total = count
+                runCatching { assertThat(total).isEqualTo(3) }
+                val kept =
+                    runCatching { assertThat(total).isEqualTo(3) }
+                save()
+            }
+            """.trimIndent()
+
+        assertThat(lines(JvmRunCatchingAssertion(), text)).containsExactly(3)
+    }
+
+    @Test
+    fun `a runCatching that ends a block other than a function body, or the text, gives no finding`() {
+        val block =
+            """
+            fun check(ok: Boolean) {
+                if (ok) {
+                    runCatching { assertThat(total).isEqualTo(3) }
+                }
+            }
+            """.trimIndent()
+
+        assertThat(lines(JvmRunCatchingAssertion(), block)).isEmpty()
+        assertThat(lines(JvmRunCatchingAssertion(), "runCatching { assertThat(total).isEqualTo(3) }")).isEmpty()
+    }
+
+    @Test
     fun `finds an expected failure of any exception in AssertJ and in runCatching`() {
         val text =
             """

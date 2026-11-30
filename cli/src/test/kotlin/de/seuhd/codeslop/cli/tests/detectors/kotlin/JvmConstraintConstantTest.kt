@@ -54,4 +54,73 @@ class JvmConstraintConstantTest {
 
         assertThat(lines).containsExactly(3)
     }
+
+    private val limits =
+        mapOf("src/main/kotlin/Limits.kt" to "package shop\n\nobject Limits {\n    const val MAX_CUPS = 3\n}\n")
+
+    private fun lines(text: String) =
+        Detection(root).lines(JvmConstraintConstant(), "src/test/kotlin/CupsTest.kt", text, limits)
+
+    @Test
+    fun `takes the body of an extension that starts on the line after its return type`() {
+        val text =
+            """
+            package shop
+
+            fun Limits.over(): Int
+                = MAX_CUPS + 1
+            fun Limits.above(): Int
+            {
+                return MAX_CUPS + 1
+            }
+            """.trimIndent()
+
+        assertThat(lines(text)).containsExactly(4, 7)
+    }
+
+    @Test
+    fun `an extension without a body gives its receiver to no declaration after it`() {
+        val text =
+            """
+            package shop
+
+            abstract class Base {
+                abstract fun Limits.check()
+                val cups = MAX_CUPS + 1
+            }
+            """.trimIndent()
+
+        assertThat(lines(text)).isEmpty()
+    }
+
+    @Test
+    fun `the body of an extension starts after a parameter list over several lines`() {
+        val text =
+            """
+            package shop
+
+            fun Limits.over(
+                cups: Int
+            ) = MAX_CUPS + cups
+            """.trimIndent()
+
+        assertThat(lines(text)).containsExactly(5)
+    }
+
+    @Test
+    fun `an expression body ends at its line, after a bracket that a later line closes`() {
+        val text =
+            """
+            package shop
+
+            object Probe {
+                fun Limits.few() = listOf(1,
+                    MAX_CUPS)
+                fun Limits.many() = 2
+                init { println(MAX_CUPS) }
+            }
+            """.trimIndent()
+
+        assertThat(lines(text)).containsExactly(5)
+    }
 }

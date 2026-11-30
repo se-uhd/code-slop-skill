@@ -207,4 +207,19 @@ class GlossaryTest {
             AvoidedWords.forRepository(scoped, repository.root).avoided
         ).containsOnlyKeys("dev build", "test-build")
     }
+
+    @Test
+    fun `an exempted line of Markdown stays out of the terms, and a word with digits is no word`() {
+        val terms = Terms(Config.EMPTY)
+
+        terms.add(
+            "docs/a.md",
+            "# A\n\n<!-- code-slop: allow no-avoided-words-in-markdown the line quotes the old tool -->\n" +
+                "The gate opens.\n\nThe gate closes.\n"
+        )
+
+        assertThat(terms.lines.map { it.line }).contains(6).doesNotContain(4)
+        assertThat(Terms.prose("ab1 cd2 ef3")).isFalse()
+        assertThat(Terms.split("retry42Times")).containsExactly("retry", "times")
+    }
 }
