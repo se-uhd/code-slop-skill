@@ -47,13 +47,12 @@ class TestScanCheck : Check {
             )
 
         /** The reported findings, each as `path:line: [key] message`, and a line that says why they pass. */
-        fun reported(result: ScanResult): List<String> =
-            if (result.reported.isEmpty()) {
-                emptyList()
-            } else {
-                result.reported.map { it.toString() } +
-                    "${result.reported.size} findings of heuristic rules are reported, not errors " +
+        fun reported(result: ScanResult): List<String> {
+            if (result.reported.isEmpty()) return emptyList()
+            val note =
+                "${result.reported.size} findings of heuristic rules are reported, not errors " +
                     "([tests] heuristics = \"${Scanner.REPORT}\")."
-            }
+            return result.reported.map { it.toString() } + note
+        }
     }
 }

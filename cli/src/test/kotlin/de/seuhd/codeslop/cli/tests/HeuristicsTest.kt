@@ -71,6 +71,17 @@ class HeuristicsTest {
     }
 
     @Test
+    fun `the note after the reported findings is one line that names the setting`() {
+        repository.write(path, test.replace("        Thread.sleep(10)\n", ""))
+        val request =
+            CheckRequest(repository.root, config("report"), CheckTarget.Files(listOf(Path.of(path))), fix = false)
+
+        val notes = TestScanCheck().check(request).notes
+
+        assertThat(notes.drop(1)).singleElement().asString().contains("[tests] heuristics")
+    }
+
+    @Test
     fun `with report the Stop hook blocks on a deterministic finding and not on a heuristic one`() {
         repository.write("code-slop.toml", "[tests]\nheuristics = \"report\"\n")
         repository.commit()

@@ -239,6 +239,8 @@ in the README. Every release is also a Git tag.
 - `check-markdown` and the writing rules read an indented line right after a fenced code block as code, as CommonMark
   does, also when the fence follows a paragraph or a list.
 - A paragraph such as `Note: ...` at the end of a commit message stays prose, and only trailers end the message.
+- With `[tests] heuristics = "report"`, the note after the reported findings is one line, which `scan-tests` and the
+  hooks no longer split after `not errors`.
 - An exemption comment in a code block of a Markdown file exempts nothing.
 - `[writing]` refuses an unknown key, a value of the wrong type, and a `max-sentence-words` above 35 without a reason.
 - The definitions of `glossary --check` follow `scan_glossary.py` of ai-slop: the first sentence counts, `e.g.` ends no
