@@ -132,7 +132,7 @@ class CatalogCheck(
                 if (detector.profile == Detector.ANY) {
                     listOf(
                         Violation("profiles/", null, "has no bad and good example of ${detector.rule}").takeIf {
-                            profiles.asSequence().none { complete(it, detector.rule) }
+                            profiles.none { complete(it, detector.rule) }
                         }
                     )
                 } else {
@@ -148,7 +148,7 @@ class CatalogCheck(
         profile: Profile,
         rule: String
     ): Boolean =
-        profile.config.tables("rule").asSequence().any {
+        profile.config.tables("rule").any {
             it.string("id") == rule && it.string("bad") != null && it.string("good") != null
         }
 
@@ -171,7 +171,7 @@ class CatalogCheck(
             val examples =
                 rule.kinds
                     .filter { kind ->
-                        rule.examples.asSequence().none {
+                        rule.examples.none {
                             it.kind in WritingRule.exampleKinds(kind) && it.bad != null &&
                                 it.good != null
                         }

@@ -36,6 +36,5 @@ object LicenseNotice {
     fun holds(
         lines: List<String>,
         first: Boolean
-    ): Boolean =
-        lines.asSequence().any { NOTICE.containsMatchIn(it) || (first && COPYRIGHT.containsMatchIn(it.trim())) }
+    ): Boolean = lines.any { NOTICE.containsMatchIn(it) || (first && COPYRIGHT.containsMatchIn(it.trim())) }
 }

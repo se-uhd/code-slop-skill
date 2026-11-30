@@ -251,11 +251,11 @@ class GoLogInsteadOfFailure : Detector {
         return tokens.indices
             .filter {
                 tokens.isWord(it, "if") && !tokens.isWord(it - 1, "else") &&
-                    main.asSequence().none { body -> it in body }
+                    main.none { body -> it in body }
             }.filter { start ->
                 val branches = branches(file, start)
                 val returns = branches.size == 1 && errorCheck(file, start)
-                branches.asSequence().all { it != null && GoFunctions.logsOnly(file, it, returns) }
+                branches.all { it != null && GoFunctions.logsOnly(file, it, returns) }
             }.map {
                 Finding(
                     tokens.line(it),
@@ -287,7 +287,7 @@ class GoLogInsteadOfFailure : Detector {
         val condition = GoIfs.ifBody(tokens, start)?.let { GoIfs.condition(tokens, start, it).toList() }.orEmpty()
         val operand = condition.dropLast(2)
         val name = operand.lastOrNull()?.let { tokens.word(it) }.orEmpty()
-        val selector = operand.asSequence().all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
+        val selector = operand.all { tokens[it].kind == Token.Kind.WORD || tokens.isSymbol(it, ".") }
         val nil = condition.takeLast(2).map { tokens[it].text } == listOf("!=", "nil")
         return operand.isNotEmpty() && selector && nil && ERROR.matches(name)
     }
@@ -301,9 +301,9 @@ class GoLogInsteadOfFailure : Detector {
         return tests.mapIndexedNotNull { id, function ->
             val name = GoFunctions.parameterName(file, function) ?: "t"
             val inside = calls[id].orEmpty()
-            val logs = inside.asSequence().any { GoFunctions.logs(it) }
+            val logs = inside.any { GoFunctions.logs(it) }
             val fails =
-                inside.asSequence().any { call ->
+                inside.any { call ->
                     val root =
                         call.chain.links
                             .first()

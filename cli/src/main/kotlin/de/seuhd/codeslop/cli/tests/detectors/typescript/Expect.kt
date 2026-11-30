@@ -212,7 +212,7 @@ abstract class AsyncWithoutAwait(
         val asserting = Script.assertions(file).map { it.chain.start }
         val functions =
             tokens.indices.filter { open ->
-                immediate(tokens, open) && asserting.asSequence().any { it in tokens.inside(open) }
+                immediate(tokens, open) && asserting.any { it in tokens.inside(open) }
             }
         return buildList {
             addAll(assertions)
