@@ -6,7 +6,9 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 
 ## Build
 
-- `mise install` installs Java, Gradle, and TLC and enables the Git hooks of `.githooks/`. As an agent, run
+- `mise install` installs Java, Gradle, and TLC in the exact versions of `mise.toml` and enables the Git hooks of
+  `.githooks/`. A version is never a prefix such as `9.9`, and `gradle/wrapper/gradle-wrapper.properties` names the
+  same Gradle for IntelliJ and Qodana (`scripts/check-toolchain-versions.sh`). As an agent, run
   `git config core.hooksPath .githooks` before your first commit unless `git config core.hooksPath` already prints
   `.githooks`.
 - Never run `gradle --stop`, and never end a process that you did not start. The agents on a machine share the daemons

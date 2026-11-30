@@ -12,6 +12,8 @@
 #     run that cannot reach GitHub skips the comparison locally and fails under CI.
 #  5. Gradle verifies the signatures and checksums of the dependencies, strictly in CI and leniently locally. A script
 #     that a workflow runs passes the arguments of the script to each Gradle call and adds strict verification in CI.
+#  6. mise.toml pins each tool to its exact version, not to a prefix such as `9.9`, and the wrapper properties name the
+#     Gradle of mise.toml for IntelliJ and Qodana.
 #
 # It prints GitHub Actions error annotations.
 set -euo pipefail
@@ -101,3 +103,18 @@ echo "Gradle verifies the dependencies, strictly in CI, also in the scripts of t
 pinned=$(sed -n '/<trusted-keys>/,/<\/trusted-keys>/p' gradle/verification-metadata.xml | grep -E '<(trusted-key|trusting)[[:space:]][^>]*version=' || true)
 [ -z "$pinned" ] || fail "trusted keys in gradle/verification-metadata.xml name a version: $(printf '%s' "$pinned" | head -3 | tr '\n' ' ')"
 echo "No trusted key is pinned to a version."
+
+### 6. Exact versions of the tools ###
+# A prefix such as '9.9' or 'temurin-25' makes mise take the newest version that matches, so a machine with an older
+# patch builds with other tools than CI.
+loose=$(sed -n '/^\[tools\]/,/^\[/p' mise.toml | grep -Ev '^[[:space:]]*(#|\[|$)' |
+    sed -n "s/^\([^=]*\)= *{\{0,1\} *\(version *= *\)\{0,1\}[\"']\([^\"']*\)[\"'].*/\1 \3/p" |
+    awk '{ version = $NF; sub(/^[a-z]+-/, "", version); if (version !~ /^[0-9]+[.][0-9]+[.][0-9]+/) print }')
+[ -z "$loose" ] || fail "mise.toml pins a prefix instead of an exact version: $(printf '%s' "$loose" | tr '\n' ' ')"
+gradle=$(sed -n "s/^gradle *= *[\"']\([^\"']*\)[\"'].*/\1/p" mise.toml)
+wrapper=$(sed -n 's|^distributionUrl=.*/gradle-\([0-9][0-9.]*\)-bin\.zip$|\1|p' gradle/wrapper/gradle-wrapper.properties 2>/dev/null)
+[ -n "$gradle" ] && [ "$gradle" = "$wrapper" ] ||
+    fail "mise.toml pins Gradle ${gradle:-none}, gradle/wrapper/gradle-wrapper.properties ${wrapper:-none}"
+grep -Eq '^distributionSha256Sum=[0-9a-f]{64}$' gradle/wrapper/gradle-wrapper.properties ||
+    fail "gradle/wrapper/gradle-wrapper.properties has no distributionSha256Sum"
+echo "mise.toml pins the exact version of each tool, and the wrapper properties name Gradle $gradle."

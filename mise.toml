@@ -1,8 +1,11 @@
 [tools]
-java = 'temurin-25'
-gradle = '9.9'
+# Each tool has its exact version, so that every machine and CI build with the same tools
+# (scripts/check-toolchain-versions.sh). gradle/wrapper/gradle-wrapper.properties names the same Gradle for IntelliJ
+# and Qodana, which do not read mise.toml.
+java = 'temurin-25.0.5.1+2.0.LTS'
+gradle = '9.9.3'
 # Node runs the tests of the pi extension (PiExtensionTest), which pi loads as TypeScript.
-node = '24'
+node = '24.22.3'
 # actionlint and zizmor check the workflows of .github/ in CI, and actionlint checks the shell of each `run:` with
 # shellcheck.
 actionlint = '1.7.12'

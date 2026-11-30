@@ -4,6 +4,10 @@
       <verify-metadata>true</verify-metadata>
       <verify-signatures>true</verify-signatures>
       <keyring-format>armored</keyring-format>
+      <trusted-artifacts>
+         <trust file=".*-sources[.]jar" regex="true" reason="IntelliJ downloads the sources for its editor, and no build uses them"/>
+         <trust group="gradle" name="gradle" file="gradle-.*-src[.]zip" regex="true" reason="IntelliJ downloads the sources of Gradle for the build scripts"/>
+      </trusted-artifacts>
       <ignored-keys>
          <ignored-key id="0548F2E9D52EC853" reason="Key couldn't be downloaded from any key server"/>
          <ignored-key id="09A79E1E15A04694" reason="Key couldn't be downloaded from any key server"/>
