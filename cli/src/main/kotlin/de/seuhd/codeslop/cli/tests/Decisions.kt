@@ -5,11 +5,11 @@ import de.seuhd.codeslop.cli.tests.detectors.common.AssertedTexts
 import java.nio.file.Path
 
 /**
- * The keys of the configuration that remove findings: the entries of `[tests] exclude`, and a rule that `enabled` turns
- * off, `exclude` narrows, or `min-words` raises. Each needs a reason of at least two words,
- * so that the decision shows in a review. The [notes] name it in a full scan, and [violations] fail a scan for a
- * decision without its reason. They also fail a scan for a table `[tests.rules.<key>]` with a key outside [rules], the
- * keys of the test scanner.
+ * The keys of the configuration that remove findings: the entries of `[tests] exclude`, a rule that `enabled` turns
+ * off, `exclude` narrows, or `min-words` raises, and the searches of `[tests.searches]`. Each needs a reason of at
+ * least two words, so that the decision shows in a review. The [notes] name it in a full scan, and [violations] fail a
+ * scan for a decision without its reason. They also fail a scan for a table `[tests.rules.<key>]` with a key outside
+ * [rules], the keys of the test scanner, and for another problem of `[tests.searches]`.
  */
 class Decisions(
     root: Path,
@@ -37,6 +37,8 @@ class Decisions(
                 .sorted()
                 .partition { it in rules }
         unknown.forEach { violations += "$source: [tests.rules.$it] names no rule of the test scanner." }
+        SearchSettings.problems(config).forEach { violations += "$source: $it" }
+        SearchSettings.decision(config)?.let { (decision, reason) -> notes += "$source $decision: $reason" }
         for (id in known) {
             val rule = table.table(id)
             val decision = decisions(id, rule).joinToString(" and ").ifEmpty { null } ?: continue

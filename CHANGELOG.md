@@ -584,3 +584,9 @@ in the README. Every release is also a Git tag.
   before it outside every check, such as an input or the result of a stub, unless it copies a production text.
 - The new table `[doubles]` of the profiles of MockK, Mockito, testify, and the new profile of gomock names the stubs
   and the verifications of their doubles, such as `On`, `EXPECT`, and `verify`, whose texts are no test inputs.
+- `[tests.searches]` of `code-slop.toml` names the searches of the helpers of the tests, with `calls`, `present`, and a
+  `reason`, and a scan fails without the reason or on a wrong value. A search looks for the texts of all its arguments.
+- A full scan prints the searches of `[tests.searches]` with their reason, and `change-weakens-test` reports each search
+  that a change adds to the table.
+- `repeats-production-text` reads a count of the results of a search compared with 0, such as `len(x) != 0`, `x.size`,
+  `x.length`, `isEmpty()`, or `toHaveLength(0)`, as a check of presence or of absence.

@@ -378,9 +378,10 @@ gives one finding per line where the detectors of two profiles of a file find it
   rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix
   dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`, `heuristics = "report"`,
   `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in `[tests.bats] bash` after an older one,
-  and `[hook] tests` or `stop` turned off. A first pattern of `[exemptions] after` changes the form of the exemption
-  comment, and it counts only when it also accepts the plain form. The baseline guard reports a configuration that
-  cannot be read, such as one in two files, in the same way, so that a hook blocks on it.
+  a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and `[hook] tests` or `stop` turned off. A
+  first pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also
+  accepts the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in
+  the same way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
@@ -408,10 +409,19 @@ gives one finding per line where the detectors of two profiles of a file find it
     `if` of Go that calls `t.Error`, `t.Errorf`, `t.Fatal`, or `t.Fatalf` of a `*testing.T` or `testing.TB`. `.not` of
     `expect`, `!`, `not`, `.not()`, a comparison with `false`, and `!=` turn the value over, and `&&` and `||` keep it
     for their operands. `[searches]` of a profile adds the searches of a library and its matchers of presence, such as
-    `queryByText` of Testing Library and `toBeInTheDocument`, so `.not.toBeInTheDocument()` checks an absence. A test
-    command of Bats with one comparison is a check of absence with `!=` or with `!`, such as
-    `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of Kotlin,
-    counts as compared text.
+    `queryByText` of Testing Library and `toBeInTheDocument`, so `.not.toBeInTheDocument()` checks an absence. Such a
+    search looks for the texts of all its arguments, because a helper can take its text at any position, such as
+    `withText(posts, text)`. `[tests.searches]` of `code-slop.toml` adds the searches of a repository, with the same
+    keys, to every test file. A test command of Bats with one comparison is a check of absence with `!=` or with `!`,
+    such as `[[ $output != *"text"* ]]`. A search in a condition that no assertion or failure sets, such as an `if` of
+    Kotlin, counts as compared text.
+  - A comparison of the count of the results of a search with 0 is a check of presence or of absence. The count is
+    `len(x)` of Go and Python, or `x.size`, `x.length`, or `x.count`, also as a call. `x == 0`, `0 >= x`, and `x <= 0`
+    pass without the text, and `x != 0`, `x > 0`, and `0 < x` with it. `x.isEmpty()` and `isEmpty` of Swift turn the
+    value of the search over, and `x.isNotEmpty()` keeps it. An equality with a number, such as
+    `assertEquals(0, x.size)` or `toBe(0)`, reads 0 as false and another number as true, and so do `hasSize`,
+    `toHaveLength`, `toHaveCount`, and `Len` of testify. `isEmpty()` of AssertJ, and `Empty` and `Zero` of testify,
+    expect false. The shell has no count that the rule reads.
   - A string inside a call within a compared value, such as `assert.equal(words("a b c"), 3)` or
     `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
     apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
@@ -455,20 +465,23 @@ gives one finding per line where the detectors of two profiles of a file find it
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
-`{ path = "<glob>", reason = "<reason>" }`, and `[tests.rules.<key>]` sets `enabled`, `exclude`, and the options of a
-detector, such as `min-words` of `repeats-production-text` or `prefixes` of `boundary-from-production-constant`, which
-adds the prefixes of the constants of a limit in a repository to the words of a limit that
+`{ path = "<glob>", reason = "<reason>" }`. `[tests.searches]` names the searches of the helpers of the tests with
+`calls`, `present`, and a `reason`, and a scan fails on another key, on a value of the wrong type, and on a pattern that
+is no regular expression, as `SearchSettings` checks. `[tests.rules.<key>]` sets `enabled`, `exclude`, and the options
+of a detector, such as `min-words` of `repeats-production-text` or `prefixes` of `boundary-from-production-constant`,
+which adds the prefixes of the constants of a limit in a repository to the words of a limit that
 `boundary-from-production-constant` finds in any name, such as `MAX` and `LIMIT`. Each key that removes findings needs a
-reason of at least two words: an entry of `[tests] exclude` its own `reason`, and a rule that `enabled = false` turns
-off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table. A scan fails without it, a
-plain glob in `[tests] exclude` excludes nothing, and a full scan prints each excluded path and each decision about a
-rule, with its reason. A scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test
-scanner, so that a misspelled key does not leave its rule on without a message. `heuristics = "report"` prints the
-findings of the heuristic rules with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as notes that
-neither fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
-`"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
-that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that
-Bash is older than 4.1, which ignores such a failed check.
+reason of at least two words: an entry of `[tests] exclude` its own `reason`, a rule that `enabled = false` turns off,
+`exclude` narrows, or `min-words` raises above its default the `reason` of its table, and the searches of
+`[tests.searches]` the `reason` of that table. A scan fails without it, a plain glob in `[tests] exclude` excludes
+nothing, and a full scan prints each excluded path, each decision about a rule, and the searches, with their reasons. A
+scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test scanner, so that a misspelled
+key does not leave its rule on without a message. `heuristics = "report"` prints the findings of the heuristic rules
+with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as notes that neither fail a scan nor count
+against the baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as
+errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
+`ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
+ignores such a failed check.
 
 ### Limits of the test scanner
 

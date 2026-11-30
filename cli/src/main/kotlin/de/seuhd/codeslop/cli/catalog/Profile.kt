@@ -75,7 +75,7 @@ data class Profile(
     }
 
     /**
-     * The searches of a library. A call whose name matches [calls] searches the text of its first argument, such as
+     * The searches of a library. A call whose name matches [calls] searches for the texts of its arguments, such as
      * `queryByText` of Testing Library. A matcher of [present], such as `toBeInTheDocument`, passes when the search
      * finds its text. With `.not` before such a matcher, `repeats-production-text` reads the check as one of absence.
      */

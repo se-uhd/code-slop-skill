@@ -84,7 +84,18 @@ exclude = [{ path = "generated/**", reason = "the build writes these tests" }]
 [tests.rules.boundary-from-production-constant]
 exclude = ["models/**"]
 reason = "the models read the constants by design"
+
+[tests.searches]
+calls = ["withText"]
+present = ["toBeVisible"]
+reason = "the helpers of the end-to-end tests find the posts by their text"
 ```
+
+`[tests.searches]` names the searches of the helpers of the tests for every test file, with the keys of `[searches]` of
+a profile: `calls` holds the patterns of the names of the calls that search for the texts of their arguments, such as
+`withText(posts, text)`, and `present` the matchers that pass when the search finds them. `repeats-production-text`
+leaves out the text of a check that passes without it, such as `len(withText(posts, text)) != 0` before `t.Errorf`. The
+table needs a `reason`, which a full scan prints, and `change-weakens-test` reports a new search.
 
 The scanner reads every test file that Git lists, also a vendored copy of a package of another project, such as in
 `_vendor/`, so an entry of `[tests] exclude` leaves such a folder out with its reason. A justified case takes a comment

@@ -10,8 +10,8 @@ import java.nio.file.Path
 /**
  * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
  * [base], the configuration of a base revision. Each change is a rule, a file, or a form of the exemption comment that
- * the scan no longer checks, or a hook that no longer runs. `scan-tests --check-baseline-against` and the hooks report
- * it.
+ * the scan no longer checks, a search of `[tests.searches]` that removes findings, or a hook that no longer runs.
+ * `scan-tests --check-baseline-against` and the hooks report it.
  */
 class Loosening(
     private val base: Config,
@@ -26,6 +26,7 @@ class Loosening(
             addAll(files())
             addAll(heuristics())
             addAll(rules())
+            addAll(searches())
             addAll(exemptions())
             addAll(listOfNotNull(bash()))
             addAll(hooks())
@@ -86,6 +87,17 @@ class Loosening(
             addAll(listOfNotNull("raises $table min-words from ${words.first} to ${words.second}".takeIf { raised }))
         }
     }
+
+    private fun searches(): List<String> =
+        listOf(SearchSettings.CALLS, SearchSettings.PRESENT).flatMap { key ->
+            val path = "${SearchSettings.TABLE}.$key"
+            val before = base.strings(path).orEmpty().toSet()
+            current
+                .strings(path)
+                .orEmpty()
+                .filter { it !in before }
+                .map { "adds $it to [tests.searches] $key" }
+        }
 
     private fun exemptions(): List<String> {
         val before = base.strings(AFTER).orEmpty()

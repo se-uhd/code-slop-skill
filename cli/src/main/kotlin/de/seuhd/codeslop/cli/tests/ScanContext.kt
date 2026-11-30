@@ -160,11 +160,14 @@ class ScanContext(
 }
 
 /**
- * The searches of a text of the profiles that apply to [file], which `repeats-production-text` reads for its checks of
- * absence.
+ * The searches of a text of the profiles that apply to [file] and of `[tests.searches]` of the configuration, which
+ * `repeats-production-text` reads for its checks of absence. The searches of the configuration apply to every test
+ * file.
  */
 fun ScanContext.searches(file: SourceFile): Profile.Searches =
-    testProfiles(file).fold(Profile.Searches.NONE) { all, profile -> all + profile.searches }
+    testProfiles(file).fold(shared(SearchSettings.TABLE) { SearchSettings.of(config) }) { all, profile ->
+        all + profile.searches
+    }
 
 /** The expectations of the test doubles of the profiles that apply to [file], whose texts are no test inputs. */
 fun ScanContext.doubles(file: SourceFile): Profile.Doubles =

@@ -87,20 +87,17 @@ class ProfileDocs(
         return if (parts.isEmpty()) null else "In a change, change-weakens-test ${parts.joinToString(", and it ")}."
     }
 
-    private fun searches(searches: Profile.Searches): String? =
-        if (searches.calls.isEmpty()) {
+    private fun searches(searches: Profile.Searches): String? {
+        val calls = searches.calls.map { it.pattern }
+        val present = searches.present.toList()
+        val found = if (present.isEmpty()) "" else ", and ${series(present, "or")} as a check that it finds them"
+        return if (calls.isEmpty()) {
             null
         } else {
-            "repeats-production-text reads a call whose name matches ${series(
-                searches.calls.map { it.pattern },
-                "or"
-            )} as a search for the " +
-                "text of its first argument, and ${series(
-                    searches.present.toList(),
-                    "or"
-                )} as a check that the search " +
-                "finds it."
+            "repeats-production-text reads a call whose name matches ${series(calls, "or")} as a search for the " +
+                "texts of its arguments$found."
         }
+    }
 
     private fun doubles(doubles: Profile.Doubles): String? {
         val checks = doubles.checks.map { it.pattern }

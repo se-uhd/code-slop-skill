@@ -30,18 +30,39 @@ internal object AbsentTexts {
         )
     private val BOOLEANS = mapOf("true" to true, "True" to true, "false" to false, "False" to false)
     private val RELATIONS = mapOf("==" to true, "===" to true, "!=" to false, "!==" to false)
+    private val COUNT_LEFT =
+        mapOf("==" to false, "===" to false, "<=" to false, "!=" to true, "!==" to true, ">" to true)
+    private val COUNT_RIGHT =
+        mapOf("==" to false, "===" to false, ">=" to false, "!=" to true, "!==" to true, "<" to true)
     private val TRUE = setOf("assertTrue", "assert", "ok", "XCTAssertTrue", "XCTAssert", "True", "Truef")
-    private val FALSE = setOf("assertFalse", "XCTAssertFalse", "False", "Falsef")
+    private val FALSE =
+        setOf("assertFalse", "XCTAssertFalse") + setOf("False", "Empty", "Zero").flatMap { listOf(it, it + "f") }
     private val EQUALITY =
         setOf("assertEquals", "assertEqual", "equal", "strictEqual", "deepEqual", "deepStrictEqual", "XCTAssertEqual") +
-            setOf("Equal", "EqualValues", "Exactly").flatMap { listOf(it, it + "f") }
-    private val MATCHERS = mapOf("isTrue" to true, "toBeTruthy" to true, "isFalse" to false, "toBeFalsy" to false)
-    private val EQUALITY_MATCHERS = setOf("toBe", "toEqual", "toStrictEqual", "isEqualTo")
+            setOf("Equal", "EqualValues", "Exactly", "Len").flatMap { listOf(it, it + "f") }
+    private val MATCHERS =
+        mapOf(
+            "isTrue" to true,
+            "toBeTruthy" to true,
+            "isNotEmpty" to true,
+            "isFalse" to false,
+            "toBeFalsy" to false,
+            "isEmpty" to false
+        )
+    private val EQUALITY_MATCHERS =
+        setOf("toBe", "toEqual", "toStrictEqual", "isEqualTo", "hasSize", "toHaveLength", "toHaveCount")
     private val FAILURES = setOf("Error", "Errorf", "Fatal", "Fatalf")
     private val TESTING = setOf("T", "B", "F", "TB")
     private val HEADS = arrayOf("if", "else", "for", "switch", "select", "func", "go", "defer", "return", "case")
     private val SHELL = setOf("=", "==", "!=", "=~")
-    private val POLARITIES = mapOf(emptyList<String>() to true, listOf("not") to false)
+    private val POLARITIES =
+        mapOf(
+            emptyList<String>() to true,
+            listOf("not") to false,
+            listOf("isNotEmpty") to true,
+            listOf("isEmpty") to false
+        )
+    private val COUNTS = setOf("size", "length", "count")
 
     /**
      * The characters of [file] in the texts that its tests expect to be absent, so that `repeats-production-text` does
@@ -76,16 +97,34 @@ internal object AbsentTexts {
     private fun search(
         call: Call,
         library: Profile.Searches
-    ): Pair<IntRange, Boolean>? {
-        val polarity = POLARITIES[call.rest.map { it.name }] ?: return null
+    ): Search? {
+        val rest = call.rest.map { it.name }
+        val counted = rest.singleOrNull() in COUNTS
+        val polarity = POLARITIES[rest]
+        val arguments = call.arguments
         val needle =
             when {
-                call.name in CONTAINS -> call.arguments.getOrNull(1)
-                call.position > 0 && call.simpleName in METHODS -> call.arguments.firstOrNull()
-                library.searches(call.simpleName) -> call.arguments.firstOrNull()
-                else -> null
+                polarity == null && !counted -> {
+                    null
+                }
+
+                call.name in CONTAINS -> {
+                    arguments.getOrNull(1)
+                }
+
+                call.position > 0 && call.simpleName in METHODS -> {
+                    arguments.firstOrNull()
+                }
+
+                library.searches(call.simpleName) && arguments.isNotEmpty() -> {
+                    arguments.first().first..arguments.last().last
+                }
+
+                else -> {
+                    null
+                }
             }
-        return needle?.let { it to polarity }
+        return needle?.let { Search(it, polarity) }
     }
 
     private fun expected(
@@ -137,7 +176,15 @@ internal object AbsentTexts {
     private fun boolean(
         tokens: Tokens,
         range: IntRange
-    ): Boolean? = BOOLEANS[tokens.word(range.first)]?.takeIf { range.first == range.last }
+    ): Boolean? {
+        val token = tokens[range.first]
+        val count =
+            token.text
+                .toLongOrNull()
+                ?.takeIf { token.kind == Token.Kind.NUMBER }
+                ?.let { it != 0L }
+        return (count ?: BOOLEANS[tokens.word(range.first)])?.takeIf { range.first == range.last }
+    }
 
     /**
      * The tokens of the calls of [file] that fail a test of Go, such as `t.Errorf` of a `*testing.T`, each with the
@@ -180,7 +227,7 @@ internal object AbsentTexts {
 
     private class Conditions(
         private val tokens: Tokens,
-        private val searches: Map<IntRange, Pair<IntRange, Boolean>>
+        private val searches: Map<IntRange, Search>
     ) {
         private val python = tokens.file.language.id == "python"
 
@@ -229,9 +276,34 @@ internal object AbsentTexts {
             val top = top(range)
             val comparison = top.firstNotNullOfOrNull(::relation)
             val membership = top.firstOrNull { tokens.isWord(it, "in") }
-            return searches[range]?.let { (needle, present) -> listOf(needle) to present }
+            val search = searches[range]
+            return search?.present?.let { listOf(search.needle) to it }
+                ?: counted(range, top)
                 ?: comparison?.let { listOf(range) to it }
                 ?: membership?.let { membership(range.first, it) }
+        }
+
+        private fun counted(
+            range: IntRange,
+            top: List<Int>
+        ): Pair<List<IntRange>, Boolean>? {
+            count(range)?.let { return listOf(it) to true }
+            val zero = { index: Int -> tokens[index].kind == Token.Kind.NUMBER && tokens[index].text == "0" }
+            return top.firstNotNullOfOrNull { index ->
+                val operator = tokens[index].takeIf { it.kind == Token.Kind.SYMBOL }?.text
+                val left = count(range.first until index)?.takeIf { index + 1 == range.last && zero(range.last) }
+                val right = count((index + 1)..range.last)?.takeIf { index - 1 == range.first && zero(range.first) }
+                left?.let { needle -> COUNT_LEFT[operator]?.let { listOf(needle) to it } }
+                    ?: right?.let { needle -> COUNT_RIGHT[operator]?.let { listOf(needle) to it } }
+            }
+        }
+
+        private fun count(range: IntRange): IntRange? {
+            val length =
+                tokens.isWord(range.first, "len") && tokens.isSymbol(range.first + 1, "(") &&
+                    tokens.partner(range.first + 1) == range.last
+            val search = searches[if (length) (range.first + 2) until range.last else range]
+            return search?.takeIf { if (length) it.present == true else it.present == null }?.needle
         }
 
         private fun membership(
@@ -246,3 +318,8 @@ internal object AbsentTexts {
             RELATIONS[tokens.getOrNull(index)?.takeIf { it.kind == Token.Kind.SYMBOL }?.text]
     }
 }
+
+private class Search(
+    val needle: IntRange,
+    val present: Boolean?
+)

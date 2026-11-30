@@ -30,7 +30,7 @@ cores, Apple M4 Max), with other builds running.
 | `retry-hides-flaky-test` | | 1 | | | | 0 | 0; `retries: process.env.CI ? 1 : 0` of `frontend/playwright.config.ts` |
 | `ignored-check-status` | | | | | 1 | 0 | 0; a check before `&&` in the middle of a test. The 46 `[[ ]]` in the middle of a test count only with `[tests.bats] bash` before 4.1, and seuhd-infra runs Bash 5 on Ubuntu 26.04 |
 | `checks-calls-not-outcome` (baseline) | 1 | 54 | | | | not classified | the call orders in campus that ADR 020 of campus requires |
-| `repeats-production-text` (baseline) | 6 | 194 | 392 | 481 | 23 | not classified | see below |
+| `repeats-production-text` (baseline) | 6 | 189 | 392 | 481 | 23 | not classified | see below |
 
 `repeats-production-text` and `checks-calls-not-outcome` are heuristic and run against a baseline: A repository records
 the current count per file once, and a new occurrence fails. `checks-calls-not-outcome` in campus has 43 findings in
@@ -48,7 +48,9 @@ The counts of `repeats-production-text` and `compares-incidental-prose` come fro
 2026-11-30, after both rules began to leave out an asserted text that the same test supplies before it outside every
 check, unless the text copies a production text: Against the scan of 47b1ea81 (6, 194, 392, 485, and 23 findings, and 7,
 30, 91, 176, and 56 candidates), the change removes 4 findings in pi-mail and 11 candidates, each a test input, such as
-the answer of a fake calendar or the note of a correction.
+the answer of a fake calendar or the note of a correction. Since the same day, `repeats-production-text` also reads a
+comparison of the count of the results of a search with 0 as a check of presence or of absence. The rule thus leaves out
+5 more findings in campus, where end-to-end tests check with `toHaveCount(0)` that an error text is gone.
 
 The other deterministic rules `runner-skips-test-form`, `undiscovered-test`, `assertion-not-awaited`,
 `assertion-without-check`, `skip-without-reason`, `focused-test`, `swallowed-failure`, `always-passing-test`,

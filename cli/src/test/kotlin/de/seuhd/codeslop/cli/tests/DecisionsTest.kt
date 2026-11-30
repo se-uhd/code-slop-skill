@@ -118,6 +118,21 @@ class DecisionsTest {
     }
 
     @Test
+    fun `names the searches of tests searches with their reason, and refuses them without a reason`() {
+        val reasoned =
+            mapOf("calls" to listOf("withText"), "present" to listOf("seen"), "reason" to "the e2e helpers")
+        val bare = mapOf("calls" to listOf("withText"))
+
+        val decisions = Decisions(work, Config(mapOf("tests" to mapOf("searches" to reasoned))), RULES)
+        val refused = Decisions(work, Config(mapOf("tests" to mapOf("searches" to bare))), RULES)
+
+        assertThat(decisions.notes).singleElement().asString().contains("withText", "seen", "the e2e helpers")
+        assertThat(decisions.violations).isEmpty()
+        assertThat(refused.notes).isEmpty()
+        assertThat(refused.violations).singleElement().asString().contains("[tests.searches]", "reason")
+    }
+
+    @Test
     fun `counts the words of a reason by their letters`() {
         assertThat(listOf("real timers", "a b", "ok", "  ", "x-y z").map(Decisions::reasoned))
             .containsExactly(true, false, false, false, false)

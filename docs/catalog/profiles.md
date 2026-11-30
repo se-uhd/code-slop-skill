@@ -1124,8 +1124,8 @@ In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(
 `jest.config.*`.
 
 repeats-production-text reads a call whose name matches
-`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the text of
-its first argument, and `toBeInTheDocument` as a check that the search finds it.
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the texts of
+its arguments, and `toBeInTheDocument` as a check that it finds them.
 
 ### focused-test
 
@@ -1625,8 +1625,8 @@ skips that match `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or
 compares the thresholds in `vitest.config.*` and `vite.config.*`.
 
 repeats-production-text reads a call whose name matches
-`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the text of
-its first argument, and `toBeInTheDocument` as a check that the search finds it.
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the texts of
+its arguments, and `toBeInTheDocument` as a check that it finds them.
 
 ### focused-test
 

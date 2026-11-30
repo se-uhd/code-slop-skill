@@ -149,6 +149,17 @@ class ProfileDocsTest {
     }
 
     @Test
+    fun `names the calls of the searches and their matchers, also without matchers`() {
+        write("profiles/typescript/jest/profile.toml", "[searches]\ncalls = [\"queryByText\"]\npresent = [\"seen\"]\n")
+        write("profiles/typescript/vitest/profile.toml", "[searches]\ncalls = [\"getByText\"]\n")
+
+        val document = render()
+
+        assertThat(section(document, "## typescript/jest")).contains("`queryByText`", "`seen`")
+        assertThat(section(document, "## typescript/vitest")).contains("`getByText`")
+    }
+
+    @Test
     fun `renders no section of other catalogs when every profile belongs to the tests`() {
         write("profiles/kotlin/junit5/profile.toml", "title = \"JUnit 5\"\n")
 

@@ -99,6 +99,18 @@ class LooseningTest {
     }
 
     @Test
+    fun `finds each search that tests searches adds`() {
+        val base = "[tests.searches]\ncalls = [\"postsOf\"]\npresent = [\"seen\"]\nreason = \"the e2e helpers\"\n"
+        val current =
+            "[tests.searches]\ncalls = [\"postsOf\", \"withText\"]\npresent = [\"seen\", \"toBeVisible\"]\n" +
+                "reason = \"the e2e helpers\"\n"
+
+        assertThat(changes(base, current))
+            .containsExactly("adds withText to [tests.searches] calls", "adds toBeVisible to [tests.searches] present")
+        assertThat(changes(current, base)).isEmpty()
+    }
+
+    @Test
     fun `passes a configuration that checks as much or more`() {
         val base = "[tests]\nexclude = [\"models/**\"]\n[tests.rules.fixed-sleep]\nexclude = [\"a/**\"]\n"
         val current =
