@@ -13,11 +13,11 @@ class ShellCommandsTest {
 
     @Test
     fun `keeps the quotes and escapes of each word and the brackets of a condition and a substitution`() {
-        val words = words("[[ -n \"\$a\" ]] && echo \"x \\\" y\" 'z\\' \$(date +%s) | cat # done\n")
+        val words = words($$"[[ -n \"$a\" ]] && echo \"x \\\" y\" 'z\\' $(date +%s) | cat # done\n")
 
         assertThat(words).containsExactly(
-            listOf("[[", "-n", "\"\$a\"", "]]"),
-            listOf("echo", "\"x \\\" y\"", "'z\\'", "\$(date", "+%s)"),
+            listOf("[[", "-n", $$"\"$a\"", "]]"),
+            listOf("echo", "\"x \\\" y\"", "'z\\'", "$(date", "+%s)"),
             listOf("cat")
         )
     }

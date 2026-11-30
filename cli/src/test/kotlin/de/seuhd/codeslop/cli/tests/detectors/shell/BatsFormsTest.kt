@@ -26,14 +26,14 @@ class BatsFormsTest {
                 /usr/bin/sleep 1
                 command sleep 1
                 env LC_ALL=C sleep 1
-                : "${'$'}(sleep 1)"
+                : "$(sleep 1)"
                 x=`sleep 2`
                 echo "sleep 1"
                 sleeper 1
                 sleep
                 run sleep 1
                 ! sleep 1
-                echo '${'$'}(sleep 1)'
+                echo '$(sleep 1)'
                 ( sleep 1 )
             }
             """.trimIndent()
@@ -44,12 +44,12 @@ class BatsFormsTest {
     @Test
     fun `reads a command substitution in a double-quoted string as code`() {
         val text =
-            """
+            $$"""
             @test "stamps" {
-                printf '%s\n' "${'$'}(date +%s)" > stamp
-                echo '${'$'}(date)'
-                echo "at \${'$'}(date)"
-                echo "${'$'}{x:-${'$'}(date)}"
+                printf '%s\n' "$(date +%s)" > stamp
+                echo '$(date)'
+                echo "at \$(date)"
+                echo "${x:-$(date)}"
             }
             """.trimIndent()
 
@@ -62,16 +62,16 @@ class BatsFormsTest {
             """
             @test "stamps" {
                 cat > a <<EOF
-            at ${'$'}(date +%s)
+            at $(date +%s)
             EOF
                 cat > b <<'EOF'
-            at ${'$'}(date +%s)
+            at $(date +%s)
             EOF
                 cat > c <<-EOF
-            	at `sleep 1` and ${'$'}(date)
+            	at `sleep 1` and $(date)
             	EOF
                 cat > d <<EOF
-            sleep 1 and \${'$'}(date)
+            sleep 1 and \$(date)
             EOF
             }
             """.trimIndent()
@@ -104,21 +104,21 @@ class BatsFormsTest {
     @Test
     fun `finds a check that compares a value with itself`() {
         val text =
-            """
+            $$"""
             @test "compares" {
                 run deploy
-                [ "${'$'}output" = "${'$'}output" ]
-                [ "${'$'}status" -eq "${'$'}{status}" ]
-                test "${'$'}output" == "${'$'}output"
-                [[ ${'$'}status -ge ${'$'}status ]]
-                [[ ${'$'}output == "${'$'}output" ]]
-                [[ ${'$'}output == ${'$'}output ]]
-                assert_equal "${'$'}status" "${'$'}status"
-                [ "${'$'}output" != "${'$'}output" ]
-                ! [ "${'$'}output" = "${'$'}output" ]
-                [ "${'$'}output" = "done" ]
-                assert_equal "${'$'}output" "done"
-                [ "${'$'}output" = "${'$'}output" -a -n x ]
+                [ "$output" = "$output" ]
+                [ "$status" -eq "${status}" ]
+                test "$output" == "$output"
+                [[ $status -ge $status ]]
+                [[ $output == "$output" ]]
+                [[ $output == $output ]]
+                assert_equal "$status" "$status"
+                [ "$output" != "$output" ]
+                ! [ "$output" = "$output" ]
+                [ "$output" = "done" ]
+                assert_equal "$output" "done"
+                [ "$output" = "$output" -a -n x ]
                 [ 1 -le 1 ]
             }
             """.trimIndent()
@@ -129,9 +129,9 @@ class BatsFormsTest {
     @Test
     fun `reads the run of a test on one line and a check on the line of the run`() {
         val text =
-            """
+            $$"""
             @test "one line" { run deploy; }
-            @test "one line that reads" { run deploy; [ "${'$'}status" -eq 0 ]; }
+            @test "one line that reads" { run deploy; [ "$status" -eq 0 ]; }
             @test "same line" {
                 run deploy; assert_success
                 cd dir && run deploy
@@ -145,13 +145,13 @@ class BatsFormsTest {
     @Test
     fun `ends an indented test at its closing brace`() {
         val text =
-            """
+            $$"""
               @test "indented" {
                 run deploy
               }
             @test "next" {
               run deploy
-              [ "${'$'}status" -eq 0 ]
+              [ "$status" -eq 0 ]
             }
             """.trimIndent()
 

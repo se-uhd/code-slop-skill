@@ -139,13 +139,13 @@ class WritingEdgesTest {
                 "a.kt",
                 Languages.byId("kotlin")!!,
                 "fun f(p: String) {\n" +
-                    "    error(\"Cannot read \${p.trim()}: \${if (p.isEmpty()) \"none\" else \"some\"} left.\")\n}\n"
+                    $$"    error(\"Cannot read ${p.trim()}: ${if (p.isEmpty()) \"none\" else \"some\"} left.\")\n}\n"
             )
-        val shell = SourceFile("b.sh", Languages.byId("shell")!!, "echo \"Read \$(wc -l < \"f\") lines.\"\n")
+        val shell = SourceFile("b.sh", Languages.byId("shell")!!, "echo \"Read $(wc -l < \"f\") lines.\"\n")
 
         assertThat(Sources.messages(kotlin).map { it.line to it.lines.single() })
-            .containsExactly(2 to "Cannot read \${p.trim()}: \${if (p.isEmpty()) \"none\" else \"some\"} left.")
-        assertThat(Sources.messages(shell).map { it.lines.single() }).containsExactly("Read \$(wc -l < \"f\") lines.")
+            .containsExactly(2 to $$"Cannot read ${p.trim()}: ${if (p.isEmpty()) \"none\" else \"some\"} left.")
+        assertThat(Sources.messages(shell).map { it.lines.single() }).containsExactly("Read $(wc -l < \"f\") lines.")
     }
 
     @Test
@@ -161,12 +161,12 @@ class WritingEdgesTest {
         fun messages(text: String) =
             Sources.messages(SourceFile("a.sh", Languages.byId("shell")!!, text)).map { it.lines.joinToString("\n") }
 
-        assertThat(messages("cat <<EOF\nVersion \$(echo \"\$v\") is the one we need\nEOF\n")).isEmpty()
-        assertThat(messages("x=\"\$(echo a) is the rest of the line\"\n")).isEmpty()
+        assertThat(messages($$"cat <<EOF\nVersion $(echo \"$v\") is the one we need\nEOF\n")).isEmpty()
+        assertThat(messages("x=\"$(echo a) is the rest of the line\"\n")).isEmpty()
         assertThat(messages("(echo \"Read the docs now\") > \"the output file\"\n"))
             .containsExactly("Read the docs now")
-        assertThat(messages("echo \"Version \$(cat VERSION) is the one we need\"\n"))
-            .containsExactly("Version \$(cat VERSION) is the one we need")
+        assertThat(messages("echo \"Version $(cat VERSION) is the one we need\"\n"))
+            .containsExactly("Version $(cat VERSION) is the one we need")
     }
 
     @Test

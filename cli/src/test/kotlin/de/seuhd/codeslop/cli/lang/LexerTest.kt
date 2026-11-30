@@ -25,16 +25,16 @@ class LexerTest {
     @Test
     fun `a TypeScript template keeps its interpolations, with comments and nested templates, apart from its text`() {
         val text =
-            "const s = `value: \${/* inside */ 1}`;\nconst u = `\${`https://example.org`}`;\n" +
-                "const v = `a \${f(`b \${c}`)} d`; // after\n"
+            $$"const s = `value: ${/* inside */ 1}`;\nconst u = `${`https://example.org`}`;\n" +
+                $$"const v = `a ${f(`b ${c}`)} d`; // after\n"
 
         assertThat(comments("typescript", text)).containsExactly("/* inside */", "// after")
     }
 
     @Test
     fun `an interpolation ends at the bracket that matches its braces`() {
-        val typescript = "const s = `\${ {a: 1}.a } // text`; // after\n"
-        val kotlin = "val s = \"\${listOf(1).map { it }} // text\" // after\n"
+        val typescript = $$"const s = `${ {a: 1}.a } // text`; // after\n"
+        val kotlin = $$"val s = \"${listOf(1).map { it }} // text\" // after\n"
 
         assertThat(comments("typescript", typescript) + comments("kotlin", kotlin))
             .containsExactly("// after", "// after")
@@ -56,7 +56,7 @@ class LexerTest {
 
     @Test
     fun `a Kotlin template holds strings of its own`() {
-        val text = "val s = \"\${map[\"https://example.org\"]}\" // after\nval t = \"\"\"\${\"//\"}\"\"\"\n"
+        val text = $$"val s = \"${map[\"https://example.org\"]}\" // after\nval t = \"\"\"${\"//\"}\"\"\"\n"
 
         assertThat(comments("kotlin", text)).containsExactly("// after")
     }
@@ -68,7 +68,7 @@ class LexerTest {
                 "val d = Regex(\"\"\"d=\"([^\"]+)\"\"\"\").find(svg) // two\n" +
                 "version(\"p.json\", \"\"\"\"version\": \"([^\"]+)\"\"\"\") // three\n" +
                 "val q = Regex(\"\"\"\"[^\"]*\"\"\"\") // four\n" +
-                "val t = \"\"\"\${\"x\"}\"\"\"\" // five\n"
+                $$"val t = \"\"\"${\"x\"}\"\"\"\" // five\n"
 
         assertThat(comments("kotlin", text)).containsExactly("// one", "// two", "// three", "// four", "// five")
     }
@@ -114,7 +114,7 @@ class LexerTest {
     @Test
     fun `a here-string, a shift in arithmetic, and an ANSI-C string open no heredoc and hide no comment`() {
         val text =
-            "cmd <<< \"yes\"\n# one\nmask=\$((1 << bits))\n# two\n((n <<= 1))\n# three\necho \$'it\\'s'\n# four\n"
+            "cmd <<< \"yes\"\n# one\nmask=$((1 << bits))\n# two\n((n <<= 1))\n# three\necho $'it\\'s'\n# four\n"
 
         assertThat(comments("shell", text)).containsExactly("# one", "# two", "# three", "# four")
     }

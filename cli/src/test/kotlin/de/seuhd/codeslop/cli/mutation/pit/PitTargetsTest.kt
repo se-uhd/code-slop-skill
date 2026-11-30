@@ -19,7 +19,7 @@ class PitTargetsTest {
         ClassIndex(
             listOf(
                 CompiledClass("a.Detector", "a/Detector.kt"),
-                CompiledClass("a.Detector\$Inner", "a/Detector.kt"),
+                CompiledClass($$"a.Detector$Inner", "a/Detector.kt"),
                 CompiledClass("a.Lexer", "a/Lexer.kt"),
                 CompiledClass("b.Other", "b/Other.kt"),
                 CompiledClass("a.Generated", null)
@@ -29,10 +29,10 @@ class PitTargetsTest {
         ClassIndex(
             listOf(
                 CompiledClass("a.DetectorTest", "a/DetectorTest.kt", test = true),
-                CompiledClass("a.DetectorTest\$Nested", "a/DetectorTest.kt", test = true),
+                CompiledClass($$"a.DetectorTest$Nested", "a/DetectorTest.kt", test = true),
                 CompiledClass("a.DetectorTestKt", "a/DetectorTest.kt", shared = false),
                 CompiledClass("a.LexerTest", "a/LexerTest.kt", test = true),
-                CompiledClass("a.LexerTest\$1", "a/LexerTest.kt"),
+                CompiledClass("a.LexerTest$1", "a/LexerTest.kt"),
                 CompiledClass("a.Probe", "a/LexerTest.kt", shared = false),
                 CompiledClass("a.Fixture", "a/Fixture.kt")
             )
@@ -92,7 +92,7 @@ class PitTargetsTest {
     @Test
     fun `mutates every class of a changed main file and none of a deleted one`() {
         assertThat(classes(usual, main("a/Detector.kt"), main("a/Gone.kt", 'D')))
-            .containsExactly("a.Detector", "a.Detector\$Inner")
+            .containsExactly("a.Detector", $$"a.Detector$Inner")
         assertThat(classes(usual, main("a/Lexer.kt", 'A'))).containsExactly("a.Lexer")
     }
 
@@ -111,7 +111,7 @@ class PitTargetsTest {
                 mutant("a/Lexer.kt", killing = listOf(test("a.LexerTest")))
             )
 
-        assertThat(classes(report, test("a/DetectorTest.kt", 'M'))).containsExactly("a.Detector", "a.Detector\$Inner")
+        assertThat(classes(report, test("a/DetectorTest.kt", 'M'))).containsExactly("a.Detector", $$"a.Detector$Inner")
         assertThat(classes(report, test("a/LexerTest.kt", 'M'))).containsExactly("a.Lexer")
     }
 
@@ -153,7 +153,7 @@ class PitTargetsTest {
     fun `lists the top-level classes of the group without a mutant in the report`() {
         val detector = report(mutant("a/Detector.kt"))
         val inlined =
-            Mutant("a/Comparisons.kt", 1, "Negate", MutantStatus.KILLED, unit = "a.Lexer\$f\$\$inlined\$sortedBy\$1")
+            Mutant("a/Comparisons.kt", 1, "Negate", MutantStatus.KILLED, unit = $$$"a.Lexer$f$$inlined$sortedBy$1")
 
         assertThat(targets.unmutated(usual)).containsExactly("a.Generated")
         assertThat(targets.unmutated(detector)).containsExactly("a.Generated", "a.Lexer", "b.Other")
@@ -168,9 +168,9 @@ class PitTargetsTest {
                 listOf(
                     CompiledClass("a.Contract", "a/Contract.kt", test = true),
                     CompiledClass("a.BaseTest", "a/BaseTest.kt", test = true, supertypes = listOf("a.Contract")),
-                    CompiledClass("a.BaseTest\$Inner", "a/BaseTest.kt", test = true),
+                    CompiledClass($$"a.BaseTest$Inner", "a/BaseTest.kt", test = true),
                     CompiledClass("a.DetectorTest", "a/DetectorTest.kt", true, false, listOf("a.BaseTest")),
-                    CompiledClass("a.LexerTest\$Nested", "a/LexerTest.kt", true, false, listOf("a.BaseTest\$Inner")),
+                    CompiledClass($$"a.LexerTest$Nested", "a/LexerTest.kt", true, false, listOf($$"a.BaseTest$Inner")),
                     CompiledClass("a.LexerTest", "a/LexerTest.kt", test = true)
                 )
             )
@@ -179,9 +179,9 @@ class PitTargetsTest {
         val throughInterface = selection.decide(usual, listOf(test("a/Contract.kt", 'M')), unmutated = everyClass)
         val throughNested = selection.decide(usual, listOf(test("a/BaseTest.kt", 'M')), unmutated = everyClass)
 
-        assertThat(throughInterface).isEqualTo(PitTargets.Decision.Classes(listOf("a.Detector", "a.Detector\$Inner")))
+        assertThat(throughInterface).isEqualTo(PitTargets.Decision.Classes(listOf("a.Detector", $$"a.Detector$Inner")))
         assertThat((throughNested as PitTargets.Decision.Classes).classes)
-            .containsExactly("a.Detector", "a.Detector\$Inner", "a.Lexer")
+            .containsExactly("a.Detector", $$"a.Detector$Inner", "a.Lexer")
     }
 
     @Test
@@ -190,7 +190,7 @@ class PitTargetsTest {
             ClassIndex(
                 listOf(
                     CompiledClass("a.NewTest", "a/NewTest.kt", test = true, references = setOf("a.Lexer", "b.Other")),
-                    CompiledClass("a.NewTest\$1", "a/NewTest.kt", references = setOf("a.Detector\$Inner")),
+                    CompiledClass("a.NewTest$1", "a/NewTest.kt", references = setOf($$"a.Detector$Inner")),
                     CompiledClass("a.LexerTest", "a/LexerTest.kt", test = true)
                 )
             )
@@ -206,7 +206,7 @@ class PitTargetsTest {
             PitTargets("cli", main, naming)
                 .decide(withoutTest, listOf(test("a/NewTest.kt", 'A')), unmutated = everyClass)
 
-        assertThat(decision).isEqualTo(PitTargets.Decision.Classes(listOf("a.Detector", "a.Detector\$Inner")))
+        assertThat(decision).isEqualTo(PitTargets.Decision.Classes(listOf("a.Detector", $$"a.Detector$Inner")))
     }
 
     @Test
@@ -287,8 +287,9 @@ class PitTargetsTest {
     fun `keeps the classes that the globs of the job include and do not exclude`() {
         val changes = arrayOf(main("a/Detector.kt"), main("b/Other.kt"))
 
-        assertThat(classes(usual, *changes, include = listOf("a.*"))).containsExactly("a.Detector", "a.Detector\$Inner")
-        assertThat(classes(usual, *changes, exclude = listOf("a.Detector\$*"))).containsExactly("a.Detector", "b.Other")
+        assertThat(classes(usual, *changes, include = listOf("a.*")))
+            .containsExactly("a.Detector", $$"a.Detector$Inner")
+        assertThat(classes(usual, *changes, exclude = listOf("a.Detector$*"))).containsExactly("a.Detector", "b.Other")
         assertThat(classes(usual, *changes, include = listOf("?.Other"))).containsExactly("b.Other")
     }
 
@@ -306,7 +307,7 @@ class PitTargetsTest {
         assertThat(
             listOf(
                 test("a.BTest"),
-                "a.BTest\$Inner.[engine:junit-jupiter]/[method:x()]",
+                $$"a.BTest$Inner.[engine:junit-jupiter]/[method:x()]",
                 "a.BTest.method",
                 "plain",
                 ""

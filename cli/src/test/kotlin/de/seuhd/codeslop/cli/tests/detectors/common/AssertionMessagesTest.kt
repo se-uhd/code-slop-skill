@@ -41,10 +41,10 @@ class AssertionMessagesTest {
         val production =
             mapOf("bin/order.sh" to "echo \"the order is empty\"\necho \"the message of the order is wrong\"\n")
         val text =
-            """
+            $$"""
             @test "names the order" {
                 run printf "the message of the order is wrong"
-                run order; assert_eq "${'$'}output" "the order is empty" "the message of the order is wrong"
+                run order; assert_eq "$output" "the order is empty" "the message of the order is wrong"
                 assert_output --partial "the message of the order is wrong"
                 refute_output "the order is empty"
             }

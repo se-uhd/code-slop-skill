@@ -222,14 +222,14 @@ class AbsentTextsTest {
     @Test
     fun `leaves out the text of a test command of Bats that passes without the text`() {
         val text =
-            """
+            $$"""
             @test "greets" {
               run greet
-              [[ ${'$'}output != *"$OLD"* ]]
-              [[ "${'$'}output" == *"$OLD"* ]]
-              ! [[ "${'$'}output" == *"$OLD"* ]]
-              [ ! "${'$'}output" = "$GREETING" ]
-              [[ "${'$'}output" != *"a"* && "${'$'}output" == *"$OLD"* ]]
+              [[ $output != *"$$OLD"* ]]
+              [[ "$output" == *"$$OLD"* ]]
+              ! [[ "$output" == *"$$OLD"* ]]
+              [ ! "$output" = "$$GREETING" ]
+              [[ "$output" != *"a"* && "$output" == *"$$OLD"* ]]
             }
             """.trimIndent()
 

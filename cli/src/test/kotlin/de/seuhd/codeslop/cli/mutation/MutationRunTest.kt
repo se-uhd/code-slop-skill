@@ -23,7 +23,7 @@ class MutationRunTest {
         indent: String = "    ",
         mutant: String = "    printf 'not ok 1 works\\n# (in test file tests/a.bats, line 2)\\n'\n",
         command: String = "run-tests.sh",
-        source: String = "check() {\n${indent}if [[ -n \$1 ]]; then echo set; fi\n}\n"
+        source: String = "check() {\n${indent}if [[ -n $1 ]]; then echo set; fi\n}\n"
     ): Pair<Int, String> {
         val repository = Repository(work.resolve("repository"))
         repository.write("lib/a.sh", source)
@@ -31,7 +31,7 @@ class MutationRunTest {
         val tests = work.resolve("run-tests.sh")
         Files.writeString(
             tests,
-            "#!/bin/sh\nif grep -q -- '-z' \"\$1/lib/a.sh\"; then\n${mutant}else\n" +
+            "#!/bin/sh\nif grep -q -- '-z' \"$1/lib/a.sh\"; then\n${mutant}else\n" +
                 "    echo 'ok 1 works'\n    echo 'ok 2 works'\nfi\n$extraTap"
         )
         tests.toFile().setExecutable(true)
@@ -96,15 +96,15 @@ class MutationRunTest {
     @Test
     fun `mutates the POSIX test and the guard of any command but true`() {
         val source =
-            "check() {\n    [ -n \"\$1\" ] || exit 1\n    run || fail \"the run failed\"\n    cleanup || true\n}\n"
+            "check() {\n    [ -n \"$1\" ] || exit 1\n    run || fail \"the run failed\"\n    cleanup || true\n}\n"
 
         val (exit, _) = run("", source = source)
 
         val rows = Files.readAllLines(work.resolve("out/results.tsv")).map { it.split('\t') }
         assertThat(exit).isZero()
         assertThat(rows.map { Triple(it[LINE], it[OPERATOR], it[MUTATED]) }).containsExactly(
-            Triple("2", "guard", "[ -n \"\$1\" ] || : exit 1"),
-            Triple("2", "nz", "[ -z \"\$1\" ] || exit 1"),
+            Triple("2", "guard", "[ -n \"$1\" ] || : exit 1"),
+            Triple("2", "nz", "[ -z \"$1\" ] || exit 1"),
             Triple("3", "guard", "run || : fail \"the run failed\"")
         )
     }

@@ -167,7 +167,7 @@ class LauncherTest {
             "g\\h pr create",
             "gh\tpr create",
             "gh \\\n  pr create",
-            "x=1; \$GH pr comment 1",
+            $$"x=1; $GH pr comment 1",
             "git -c push.pushOption=merge_request.title=x push",
             "git -C a push -o merge_request.title=x",
             "curl -X POST https://api.github.com/repos/o/r/issues",

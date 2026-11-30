@@ -45,10 +45,10 @@ class BatsDetectorsTest {
     @Test
     fun `skips the functions that a test defines`() {
         val text =
-            """
+            $$"""
             @test "stubs curl" {
                 curl() {
-                    echo ${'$'}{1} > out
+                    echo ${1} > out
                     [ -f stub ] && grep -q stub out
                 }
                 function wget {
@@ -108,9 +108,9 @@ class BatsDetectorsTest {
     @Test
     fun `reads the status after a case whose branch ends on a line of its own`() {
         val text =
-            """
+            $$"""
             @test "deploys on linux" {
-                case "${'$'}OS" in
+                case "$OS" in
                     linux)
                         run deploy
                         ;;
@@ -125,13 +125,13 @@ class BatsDetectorsTest {
     @Test
     fun `finds a run whose status and output the test never reads or only prints`() {
         val text =
-            """
+            $$"""
             @test "backup writes a dump" {
                 run backup
             }
             @test "reads the status" {
                 run backup
-                [ "${'$'}status" -eq 0 ]
+                [ "$status" -eq 0 ]
             }
             @test "two runs" {
                 run first
@@ -144,7 +144,7 @@ class BatsDetectorsTest {
             }
             @test "reads the lines" {
                 run backup
-                echo "${'$'}{lines[0]}"
+                echo "${lines[0]}"
             }
             """.trimIndent()
 

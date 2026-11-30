@@ -134,7 +134,7 @@ class TextHooksTest {
         val commands =
             listOf(
                 "timeout 60 gh pr comment 1 --body 'A $DASH B'",
-                "for n in 1; do gh pr comment \"\$n\" --body 'C $DASH D'; done",
+                $$"for n in 1; do gh pr comment \"$n\" --body 'C $$DASH D'; done",
                 "bash -c \"gh issue comment 3 --body 'E $DASH F'\""
             )
 
@@ -153,14 +153,14 @@ class TextHooksTest {
     @ValueSource(strings = ["claude", "codex", "pi"])
     fun `refuses a post whose text it cannot read once, and asks or notes for the identical command`(client: String) {
         configure("[hook]\nposts = true\n")
-        val command = "gh pr comment 1 --body \"\$BODY\""
+        val command = $$"gh pr comment 1 --body \"$BODY\""
         val post = { id: String ->
             Events.parse(client, "pre-tool-use-bash", repository.root, command = command, id = id)
         }
 
         val first = dispatcher().handle(post("u-1"))
         val again = dispatcher().handle(post("u-2"))
-        val other = dispatcher().handle(post("u-3").copy(command = "gh pr comment 2 --body \"\$OTHER\""))
+        val other = dispatcher().handle(post("u-3").copy(command = $$"gh pr comment 2 --body \"$OTHER\""))
 
         assertThat(decision(first)).isEqualTo("deny")
         assertThat(reason(first)).contains("gh pr comment --body", "--body-file <file>")

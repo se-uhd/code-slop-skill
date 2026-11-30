@@ -33,9 +33,9 @@ class ShellLexerTest {
 
     @Test
     fun `blanks the body of a heredoc up to its delimiter line`() {
-        val text = "cat <<EOF\nhello \$x\nEOF\necho done"
+        val text = $$"cat <<EOF\nhello $x\nEOF\necho done"
 
-        assertThat(strings(text)).containsExactly("hello \$x\n")
+        assertThat(strings(text)).containsExactly($$"hello $x\n")
         assertThat(Lexer.lex(text, Syntax.Shell).code).isEqualTo("cat <<EOF\n        \nEOF\necho done")
     }
 
@@ -71,10 +71,10 @@ class ShellLexerTest {
                 Arguments.of("echo a;# b", listOf("# b")),
                 Arguments.of("echo a #b", listOf("#b")),
                 Arguments.of("echo a# b", emptyList<String>()),
-                Arguments.of("echo a#b \${#x}", emptyList<String>()),
+                Arguments.of($$"echo a#b ${#x}", emptyList<String>()),
                 Arguments.of("echo \\# a", emptyList<String>()),
                 Arguments.of("sort < in.txt # b", listOf("# b")),
-                Arguments.of("x=\$((1 + 2", emptyList<String>())
+                Arguments.of("x=$((1 + 2", emptyList<String>())
             )
 
         @JvmStatic
@@ -91,7 +91,7 @@ class ShellLexerTest {
         @JvmStatic
         fun heredocs(): List<Arguments> =
             listOf(
-                Arguments.of("cat <<'EOF'\na \$b\nEOF\n", listOf("a \$b\n")),
+                Arguments.of($$"cat <<'EOF'\na $b\nEOF\n", listOf($$"a $b\n")),
                 Arguments.of("cat << \"EOF\"\na\nEOF\n", listOf("a\n")),
                 Arguments.of("cat <<-EOF\n\ta\n\tEOF\n", listOf("\ta\n")),
                 Arguments.of("cat <<EOF | grep 'a'\nx\nEOF\n", listOf("a", "x\n")),

@@ -57,10 +57,10 @@ class PostFormsTest {
     @ValueSource(
         strings = [
             "echo gh pr create --body x",
-            "eval \"\$(ssh-agent -s)\" && git push origin main",
-            "\$EDITOR notes.md",
+            "eval \"$(ssh-agent -s)\" && git push origin main",
+            $$"$EDITOR notes.md",
             "command -v gh",
-            "for f in *.md; do wc -l \"\$f\"; done",
+            $$"for f in *.md; do wc -l \"$f\"; done",
             "bash scripts/release.sh",
             "gh pr view 12 --json body",
             "sudo apt-get install gh",
@@ -75,7 +75,7 @@ class PostFormsTest {
             "curl -s https://api.github.com/repos/o/r/issues",
             "curl -X POST https://example.com/hook -d '{\"body\": \"x\"}'",
             "curl -G https://gitlab.com/api/v4/projects/1/issues -d state=opened",
-            "curl -X POST \"\$HOOK\" -d @body.json"
+            $$"curl -X POST \"$HOOK\" -d @body.json"
         ]
     )
     fun `finds nothing in a line that posts nothing, also where the parser cannot follow the line`(command: String) {
@@ -121,7 +121,7 @@ class PostFormsTest {
                 read("a subshell", "( $CREATE )"),
                 read("if", "if true; then $CREATE; fi"),
                 read("a condition with gh", "if gh pr view 12 >/dev/null; then $COMMENT; fi"),
-                read("for", "for n in 1; do gh pr comment \"\$n\" --body '$BODY'; done"),
+                read("for", $$"for n in 1; do gh pr comment \"$n\" --body '$$BODY'; done"),
                 read("while", "while true; do $COMMENT; break; done"),
                 read("until", "until false; do $COMMENT; done"),
                 read("!", "! $CREATE")
@@ -152,7 +152,7 @@ class PostFormsTest {
                 read("zsh -c", "zsh -c '$CREATE'"),
                 read("bash with a heredoc", "bash <<'EOF'\n$COMMENT\nEOF"),
                 read("eval", "eval '$CREATE'"),
-                read("a command substitution", "url=\$($COMMENT)"),
+                read("a command substitution", "url=$($COMMENT)"),
                 read("backticks", "echo `$COMMENT`")
             )
 
@@ -199,7 +199,7 @@ class PostFormsTest {
                 ),
                 read(
                     "gh api graphql with a variable",
-                    "gh api graphql -f query='mutation(\$b: String!) { addComment(input: {body: \$b}) { x } }' " +
+                    $$"gh api graphql -f query='mutation($b: String!) { addComment(input: {body: $b}) { x } }' " +
                         "-f b='$BODY'"
                 ),
                 read(
@@ -228,10 +228,10 @@ class PostFormsTest {
             listOf(
                 cannotRead(
                     "a variable",
-                    "BODY=\"$BODY\"; gh pr create --title T --body \"\$BODY\"",
+                    $$"BODY=\"$$BODY\"; gh pr create --title T --body \"$BODY\"",
                     "gh pr create --body"
                 ),
-                cannotRead("sed", "gh pr create --title T --body \"\$(sed -n p body.md)\"", "gh pr create --body"),
+                cannotRead("sed", "gh pr create --title T --body \"$(sed -n p body.md)\"", "gh pr create --body"),
                 cannotRead("a missing file", "gh pr comment 1 --body-file missing.md", "gh pr comment --body-file"),
                 cannotRead(
                     "an unknown input",
@@ -248,26 +248,26 @@ class PostFormsTest {
                     "make-notes | xargs -0 gh pr create --title T --body",
                     "--body"
                 ),
-                cannotRead("eval of a variable", "CMD=\"$COMMENT\"; eval \"\$CMD\"", "eval"),
-                cannotRead("sh -c of printf", "sh -c \"\$(printf 'gh pr create --body %s' '$BODY')\"", "sh -c"),
-                cannotRead("a function", "f() { gh pr create --title T --body \"\$1\"; }; f '$BODY'", "function f"),
+                cannotRead("eval of a variable", $$"CMD=\"$$COMMENT\"; eval \"$CMD\"", "eval"),
+                cannotRead("sh -c of printf", "sh -c \"$(printf 'gh pr create --body %s' '$BODY')\"", "sh -c"),
+                cannotRead("a function", "f() { gh pr create --title T --body \"$1\"; }; f '$BODY'", "function f"),
                 cannotRead(
                     "the keyword function",
-                    "function post { gh pr comment 1 --body \"\$1\"; }; post x",
+                    "function post { gh pr comment 1 --body \"$1\"; }; post x",
                     "function"
                 ),
                 cannotRead("an alias", "alias g=gh\ng pr create --title T --body '$BODY'", "alias"),
-                cannotRead("a name from a variable", "\$GH pr comment 1 --body '$BODY'", "name of the command"),
+                cannotRead("a name from a variable", $$"$GH pr comment 1 --body '$$BODY'", "name of the command"),
                 cannotRead(
                     "a name from a substitution",
-                    "\$(which gh) pr comment 1 --body '$BODY'",
+                    "$(which gh) pr comment 1 --body '$BODY'",
                     "name of the command"
                 ),
                 cannotRead("case", "case x in x) $COMMENT;; esac", "case"),
                 cannotRead("env -S", "env -S '$COMMENT'", "env -S"),
                 cannotRead(
                     "a push option from a variable",
-                    "O=merge_request.description=x; git push -o \"\$O\"",
+                    $$"O=merge_request.description=x; git push -o \"$O\"",
                     "git push -o"
                 )
             )
@@ -277,7 +277,7 @@ class PostFormsTest {
             listOf(
                 cannotRead(
                     "gh api of a variable",
-                    "gh api repos/o/r/issues/1/comments -f body=\"\$BODY\"",
+                    $$"gh api repos/o/r/issues/1/comments -f body=\"$BODY\"",
                     "comments body"
                 ),
                 cannotRead(
@@ -286,17 +286,17 @@ class PostFormsTest {
                     "--input"
                 ),
                 cannotRead("gh api of no JSON", "gh api repos/o/r/issues/1/comments --input body.md", "--input"),
-                cannotRead("a GraphQL query of a variable", "gh api graphql -f query=\"\$Q\"", "query"),
+                cannotRead("a GraphQL query of a variable", $$"gh api graphql -f query=\"$Q\"", "query"),
                 cannotRead(
                     "a GraphQL string of a variable",
-                    "gh api graphql -f query=\"mutation { a(body: \\\"\$B\\\") }\"",
+                    $$"gh api graphql -f query=\"mutation { a(body: \\\"$B\\\") }\"",
                     "body"
                 ),
-                cannotRead("an endpoint of a variable", "gh api \"\$URL\" -f body=\"\$BODY\"", "body"),
-                cannotRead("curl of a variable", "curl -X POST $GITHUB/repos/o/r/issues -d \"\$(jq -n x)\"", "-d"),
+                cannotRead("an endpoint of a variable", $$"gh api \"$URL\" -f body=\"$BODY\"", "body"),
+                cannotRead("curl of a variable", "curl -X POST $GITHUB/repos/o/r/issues -d \"$(jq -n x)\"", "-d"),
                 cannotRead(
                     "a URL of a variable",
-                    "API=$GITHUB/repos/o/r/issues; curl -X POST \"\$API\" -d @body.json",
+                    $$"API=$$GITHUB/repos/o/r/issues; curl -X POST \"$API\" -d @body.json",
                     "URL"
                 )
             )

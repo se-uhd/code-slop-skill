@@ -34,9 +34,9 @@ class Junit5DisabledWithoutReasonTest {
             "import org.junit.jupiter.api.Assumptions.assumeTrue\n" +
                 "import org.junit.jupiter.api.Disabled\n\n" +
                 "class CartTest {\n" +
-                "    @Disabled(\"\${ISSUE_URL}\")\n" +
-                "    fun total() = assumeTrue(false, \"Needs \${ENV_NAME}\")\n\n" +
-                "    @Disabled(\"\$x\")\n" +
+                $$"    @Disabled(\"${ISSUE_URL}\")\n" +
+                $$"    fun total() = assumeTrue(false, \"Needs ${ENV_NAME}\")\n\n" +
+                $$"    @Disabled(\"$x\")\n" +
                 "    fun price() = Unit\n" +
                 "}\n"
 

@@ -86,7 +86,7 @@ class ScanContextTest {
 
     @Test
     fun `collects the production files of a language and the phrases of their literals`() {
-        write("src/main/kotlin/Cart.kt", "val text = \"The cart holds \$n items\"\nval word = \"total\"\n")
+        write("src/main/kotlin/Cart.kt", $$"val text = \"The cart holds $n items\"\nval word = \"total\"\n")
         write("src/test/kotlin/CartTest.kt", "val text = \"the test file\"\n")
         write("src/cart.ts", "const text = 'a typescript text'\n")
         val files = listOf("src/main/kotlin/Cart.kt", "src/test/kotlin/CartTest.kt", "src/cart.ts", "src/Gone.kt")

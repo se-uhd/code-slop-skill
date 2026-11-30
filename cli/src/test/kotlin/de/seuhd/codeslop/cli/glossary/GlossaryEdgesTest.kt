@@ -112,10 +112,10 @@ class GlossaryEdgesTest {
     @Test
     fun `a template is one line of prose as written, and the names in its interpolations are identifiers`() {
         val terms = Terms(Config.EMPTY)
-        terms.add("B.kt", "val s = \"Read the \${file.name} of \${if (a) \"the owner\" else \"a guest\"} now\"\n")
+        terms.add("B.kt", $$"val s = \"Read the ${file.name} of ${if (a) \"the owner\" else \"a guest\"} now\"\n")
 
         assertThat(terms.lines.map { it.text })
-            .containsExactly("Read the \${file.name} of \${if (a) \"the owner\" else \"a guest\"} now")
+            .containsExactly($$"Read the ${file.name} of ${if (a) \"the owner\" else \"a guest\"} now")
         assertThat(terms.identifiers.map { it.name }).contains("file", "name")
     }
 
@@ -131,7 +131,7 @@ class GlossaryEdgesTest {
     @Test
     fun `the body of a heredoc is one line of prose as written, with its substitutions`() {
         val terms = Terms(Config.EMPTY)
-        val body = "Usage: tool reads \$(basename \"\$f\") once\n"
+        val body = $$"Usage: tool reads $(basename \"$f\") once\n"
         terms.add("tool.sh", "cat <<EOF\n${body}EOF\ncat <<'EOF'\nThe plain body\nEOF\n")
 
         assertThat(terms.lines.map { it.text }).containsExactly(body, "The plain body\n")

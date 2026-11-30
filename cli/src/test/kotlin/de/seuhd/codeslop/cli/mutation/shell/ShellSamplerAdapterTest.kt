@@ -28,7 +28,7 @@ class ShellSamplerAdapterTest {
 
     @Test
     fun `reads no killing tests from a row of five fields, whose last field is the mutated line`() {
-        val mutant = parse("lib/a.sh\t3\tnz\tsurvived\t[[ -z \$x ]]").mutants.single()
+        val mutant = parse($$"lib/a.sh\t3\tnz\tsurvived\t[[ -z $x ]]").mutants.single()
 
         assertThat(mutant.killingTests).isEmpty()
     }
@@ -52,7 +52,7 @@ class ShellSamplerAdapterTest {
 
     @Test
     fun `reads line 0 for a line that is no number and an unknown status as invalid`() {
-        val mutant = parse("lib/a.sh\tx\tnz\terror\t[[ -z \$x ]]\t").mutants.single()
+        val mutant = parse($$"lib/a.sh\tx\tnz\terror\t[[ -z $x ]]\t").mutants.single()
 
         assertThat(mutant.line).isZero()
         assertThat(mutant.status).isEqualTo(MutantStatus.INVALID)

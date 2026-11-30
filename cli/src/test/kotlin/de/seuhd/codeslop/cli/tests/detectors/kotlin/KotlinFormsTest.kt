@@ -278,14 +278,14 @@ class KotlinFormsTest {
     @Test
     fun `finds a source path below the working directory, its parent, or a variable that holds it`() {
         val text =
-            """
+            $$"""
             val projectDir = File(".")
             val rootDir = Path.of("")
             val tempDir = createTempDir()
             fun reads() {
-                File("${'$'}projectDir/src/main/kotlin/Cart.kt").readText()
-                File("${'$'}{rootDir}/src/main/kotlin/Cart.kt").readText()
-                File("${'$'}tempDir/src/main/kotlin/Cart.kt").readText()
+                File("$projectDir/src/main/kotlin/Cart.kt").readText()
+                File("${rootDir}/src/main/kotlin/Cart.kt").readText()
+                File("$tempDir/src/main/kotlin/Cart.kt").readText()
                 File("../shop/src/main/kotlin/Cart.kt").readText()
                 File(System.getProperty("user.dir"), "src/main/kotlin/Cart.kt").readText()
                 File(tempDir, "src/main/kotlin/Cart.kt").readText()

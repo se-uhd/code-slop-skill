@@ -53,9 +53,9 @@ class ShellCommandsTest {
                 "alias g=gh",
                 "env -S 'gh pr view'",
                 "env --split-string='gh pr view'",
-                "\$GH pr view",
-                "eval \"\$CMD\"",
-                "bash -c \"\$SCRIPT\"",
+                $$"$GH pr view",
+                $$"eval \"$CMD\"",
+                $$"bash -c \"$SCRIPT\"",
                 "make-script | sh"
             ).map { resolve(it).unresolved.single() }
 

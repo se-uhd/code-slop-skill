@@ -48,7 +48,7 @@ class PostsTest {
     @Test
     fun `reads the body of the Claude Code pattern with a heredoc in a command substitution`() {
         val command =
-            "gh pr create --title \"Add it\" --body \"\$(cat <<'EOF'\n## Summary\n" +
+            "gh pr create --title \"Add it\" --body \"$(cat <<'EOF'\n## Summary\n" +
                 "- Adds the parser (and its tests).\nEOF\n)\""
 
         assertThat(bodies(command)).containsExactly("Add it", "## Summary\n- Adds the parser (and its tests).")
@@ -90,7 +90,7 @@ class PostsTest {
         Files.writeString(work.resolve("docs/body.md"), "From the file.\n")
         val marker = work.resolve("ran")
 
-        val found = found("cd docs; gh pr create -F body.md --title \"\$(touch $marker)\"")
+        val found = found("cd docs; gh pr create -F body.md --title \"$(touch $marker)\"")
 
         assertThat(found.texts.map { it.body }).containsExactly("From the file.\n")
         assertThat(found.unreadable).singleElement().asString().startsWith("gh pr create --title:")
@@ -103,7 +103,7 @@ class PostsTest {
 
         val missing = found("gh pr create --body-file missing.md")
 
-        assertThat(bodies("gh pr comment 1 --body \"\$(cat notes.md)\"")).containsExactly("Notes.")
+        assertThat(bodies("gh pr comment 1 --body \"$(cat notes.md)\"")).containsExactly("Notes.")
         assertThat(missing.texts).isEmpty()
         assertThat(missing.unreadable).singleElement().asString().startsWith("gh pr create --body-file:")
     }
@@ -111,18 +111,18 @@ class PostsTest {
     @Test
     fun `keeps the escapes of quotes and replaces each expansion that only a shell knows`() {
         val texts =
-            bodies("gh pr create --body \"Say \\\"hi\\\" to \$USER and \${HOME} on \$(date)\" --title \$'a\\tb'")
+            bodies($$"gh pr create --body \"Say \\\"hi\\\" to $USER and ${HOME} on $(date)\" --title $'a\\tb'")
 
         assertThat(texts).containsExactly("Say \"hi\" to X and X on X", "a\tb")
     }
 
     @Test
     fun `expands an unquoted heredoc and keeps a quoted one as written`() {
-        val unquoted = "gh pr create --body-file - <<EOF\nCost: \\\$5 for \$NAME\nEOF"
-        val quoted = "gh pr create --body-file - <<\"EOF\"\nCost: \$5\nEOF"
+        val unquoted = $$"gh pr create --body-file - <<EOF\nCost: \\$5 for $NAME\nEOF"
+        val quoted = "gh pr create --body-file - <<\"EOF\"\nCost: $5\nEOF"
 
-        assertThat(bodies(unquoted)).containsExactly("Cost: \$5 for X\n")
-        assertThat(bodies(quoted)).containsExactly("Cost: \$5\n")
+        assertThat(bodies(unquoted)).containsExactly("Cost: $5 for X\n")
+        assertThat(bodies(quoted)).containsExactly("Cost: $5\n")
     }
 
     @Test

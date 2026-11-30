@@ -67,12 +67,12 @@ class ClassIndexTest {
 
     @Test
     fun `names a class by its binary name and its source file in the directory of its package`() {
-        val nested = ClassIndex.read(bytes("a.b.Outer\$Inner", source = "Outer.kt"))
+        val nested = ClassIndex.read(bytes($$"a.b.Outer$Inner", source = "Outer.kt"))
         val unnamed = ClassIndex.read(bytes("Top", source = "Top.kt"))
 
         assertThat(nested)
             .isEqualTo(
-                CompiledClass("a.b.Outer\$Inner", "a/b/Outer.kt", false, false, listOf(OBJECT), setOf(OBJECT))
+                CompiledClass($$"a.b.Outer$Inner", "a/b/Outer.kt", false, false, listOf(OBJECT), setOf(OBJECT))
             )
         assertThat(nested?.topLevel).isEqualTo("a.b.Outer")
         assertThat(unnamed?.source).isEqualTo("Top.kt")
@@ -97,7 +97,7 @@ class ClassIndexTest {
         val facade =
             bytes("a.FileKt") {
                 method(it, "helper", ClassFile.ACC_PRIVATE or ClassFile.ACC_STATIC)
-                method(it, "access\$helper", public or ClassFile.ACC_STATIC or ClassFile.ACC_SYNTHETIC)
+                method(it, $$"access$helper", public or ClassFile.ACC_STATIC or ClassFile.ACC_SYNTHETIC)
                 method(it, "<clinit>", ClassFile.ACC_STATIC)
                 it.withField("cache", ConstantDescs.CD_int, ClassFile.ACC_PRIVATE)
             }
@@ -111,14 +111,14 @@ class ClassIndexTest {
     fun `reads the class files of directories, without module-info and other files, and skips a missing directory`() {
         val classes = Files.createDirectories(work.resolve("classes/a"))
         Files.write(classes.resolve("B.class"), bytes("a.B"))
-        Files.write(classes.resolve("B\$C.class"), bytes("a.B\$C"))
+        Files.write(classes.resolve($$"B$C.class"), bytes($$"a.B$C"))
         val module = ModuleAttribute.of(ModuleDesc.of("probe")) { it.moduleFlags(AccessFlag.OPEN) }
         Files.write(work.resolve("classes/module-info.class"), ClassFile.of().buildModule(module))
         Files.writeString(classes.resolve("notes.txt"), "no class")
 
         val index = ClassIndex.read(listOf(work.resolve("classes"), work.resolve("missing")))
 
-        assertThat(index.ofSource("a/B.kt").map { it.name }).containsExactlyInAnyOrder("a.B", "a.B\$C")
+        assertThat(index.ofSource("a/B.kt").map { it.name }).containsExactlyInAnyOrder("a.B", $$"a.B$C")
         assertThat(index.ofSource("a/C.kt")).isEmpty()
         assertThat(index.hasTopLevel("a.B")).isTrue()
         assertThat(index.hasTopLevel("a.C")).isFalse()
@@ -152,14 +152,14 @@ class ClassIndexTest {
             ClassIndex(
                 listOf(
                     CompiledClass("a.B", "a/B.kt"),
-                    CompiledClass("a.B\$f\$\$inlined\$sortedBy\$1", "a/Comparisons.kt"),
-                    CompiledClass("c.D\$1", "c/Other.kt")
+                    CompiledClass($$$"a.B$f$$inlined$sortedBy$1", "a/Comparisons.kt"),
+                    CompiledClass("c.D$1", "c/Other.kt")
                 )
             )
 
-        assertThat(index.ofSource("a/B.kt").map { it.name }).containsExactly("a.B", "a.B\$f\$\$inlined\$sortedBy\$1")
+        assertThat(index.ofSource("a/B.kt").map { it.name }).containsExactly("a.B", $$$"a.B$f$$inlined$sortedBy$1")
         assertThat(index.ofSource("a/Comparisons.kt")).isEmpty()
-        assertThat(index.sourceOf("c.D\$1")).isEqualTo("c/Other.kt")
+        assertThat(index.sourceOf("c.D$1")).isEqualTo("c/Other.kt")
         assertThat(index.sourceOf("e.Missing")).isNull()
         assertThat(index.within("a.B")).hasSize(2)
     }

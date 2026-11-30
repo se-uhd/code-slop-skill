@@ -84,7 +84,7 @@ class LongFileTest {
                 Form(
                     "tests/big.bats",
                     listOf("#!/usr/bin/env bats", "", "@test \"big\" {"),
-                    listOf("  run true", "  [ \"\$status\" -eq 0 ]"),
+                    listOf("  run true", $$"  [ \"$status\" -eq 0 ]"),
                     listOf("}")
                 ),
                 Form(

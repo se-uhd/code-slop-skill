@@ -48,7 +48,7 @@ class WeakeningTest {
         val bats = "test/order.bats"
         val spec = "tests/order.spec.ts"
         val checks =
-            "@test \"order totals\" {\n    run total\n    [ \"\$status\" -eq 0 ]\n    [ \"\$output\" = 3 ]\n}\n"
+            $$"@test \"order totals\" {\n    run total\n    [ \"$status\" -eq 0 ]\n    [ \"$output\" = 3 ]\n}\n"
         val page =
             "import { expect, test } from '@playwright/test'\n\ntest('order totals', async ({ page }) => {\n" +
                 "  await expect(page.getByText('3')).toBeVisible()\n})\n"
@@ -56,7 +56,7 @@ class WeakeningTest {
         repository.write(spec, page)
         repository.commit()
 
-        repository.write(bats, checks.replace("    [ \"\$output\" = 3 ]\n", ""))
+        repository.write(bats, checks.replace($$"    [ \"$output\" = 3 ]\n", ""))
         repository.write(spec, page.replace("test('order", "test.fixme('order"))
         val violations = Weakening(repository.root, Config.EMPTY, "HEAD").violations(listOf(bats, spec))
 

@@ -87,7 +87,7 @@ class ClientHooksTest {
         ).containsExactlyInAnyOrder("UserPromptSubmit", "PreToolUse", "SubagentStop", "Stop")
         assertThat(matchers(path).getValue("PreToolUse").single().split('|'))
             .containsExactlyInAnyOrder("Agent", "SendMessage", "SubagentHandback")
-        assertThat(commands).allMatch { it.endsWith("--session") && "\${CLAUDE_PLUGIN_ROOT}" in it }
+        assertThat(commands).allMatch { it.endsWith("--session") && $$"${CLAUDE_PLUGIN_ROOT}" in it }
     }
 
     @Test

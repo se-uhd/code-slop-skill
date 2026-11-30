@@ -25,7 +25,7 @@ class ApiPostsTest {
         )
         Files.writeString(
             work.resolve("graphql.json"),
-            """{"query": "mutation(${'$'}b: String!) { a(input: {body: ${'$'}b}) { x } }", "variables": {"b": "B1",""" +
+            $$"""{"query": "mutation($b: String!) { a(input: {body: $b}) { x } }", "variables": {"b": "B1",""" +
                 """ "input": {"title": "T1"}}}"""
         )
     }
@@ -97,8 +97,8 @@ class ApiPostsTest {
             "gh api repos/o/r/issues/1/comments --input missing.json",
             "gh api repos/o/r/issues/1/comments --input body.md",
             "gh api repos/o/r/issues/1/comments --input list.json",
-            "gh api repos/o/r/issues/1/comments -f body=\"\$BODY\"",
-            "gh api \"\$ENDPOINT\" -f body=\"\$BODY\""
+            $$"gh api repos/o/r/issues/1/comments -f body=\"$BODY\"",
+            $$"gh api \"$ENDPOINT\" -f body=\"$BODY\""
         ]
     )
     fun `names a body of a REST call that it cannot read`(command: String) {
@@ -112,8 +112,8 @@ class ApiPostsTest {
     fun `reads the strings and the variables of the text arguments of a GraphQL mutation`() {
         val literal = bodies("gh api graphql -f query='mutation { a(body: \"Say \\\"hi\\\"\\nnow\", x: \"y\") }'")
         val block = bodies("gh api graphql -f query='mutation { a(title: \"\"\"\n  A block\n  \"\"\") }'")
-        val variable = bodies("gh api graphql -f query='mutation(\$t: String!) { a(description: \$t) }' -f t=V -f n=N")
-        val nested = bodies("gh api graphql -f query='mutation(\$i: I!) { a(input: \$i) }' -F 'i[body]=Nested'")
+        val variable = bodies($$"gh api graphql -f query='mutation($t: String!) { a(description: $t) }' -f t=V -f n=N")
+        val nested = bodies($$"gh api graphql -f query='mutation($i: I!) { a(input: $i) }' -F 'i[body]=Nested'")
         val file = bodies("gh api graphql -F query=@query.graphql")
         val document = bodies("gh api graphql --input graphql.json")
 
@@ -130,7 +130,7 @@ class ApiPostsTest {
         strings = [
             "gh api graphql -f query='query { viewer { login } }'",
             "gh api graphql -f owner=o",
-            "gh api graphql -f query='mutation(\$b: String!) { a(body: \$b) }'"
+            $$"gh api graphql -f query='mutation($b: String!) { a(body: $b) }'"
         ]
     )
     fun `finds nothing in a GraphQL call without a mutation or without its variable`(command: String) {
@@ -140,9 +140,9 @@ class ApiPostsTest {
     @ParameterizedTest
     @ValueSource(
         strings = [
-            "gh api graphql -f query=\"\$QUERY\"",
+            $$"gh api graphql -f query=\"$QUERY\"",
             "gh api graphql -F query=@missing.graphql",
-            "gh api graphql -f query='mutation { a(body: \"'\"\$B\"'\") }'"
+            $$"gh api graphql -f query='mutation { a(body: \"'\"$B\"'\") }'"
         ]
     )
     fun `names a GraphQL query or string that it cannot read`(command: String) {
@@ -161,7 +161,7 @@ class ApiPostsTest {
             "curl https://gitlab.example.com/api/v4/projects/1/issues/1/notes --form-string body=B",
             "curl --url https://api.github.com/repos/o/r/issues/1/comments --json '{\"body\": \"B\"}'",
             "curl -X PUT 'https://gitlab.example.com/api/v4/projects/1/merge_requests/2?body=B'",
-            "curl -d '{\"body\": \"B\"}' \"\$GITLAB/api/v4/projects/1/issues/1/notes\"",
+            $$"curl -d '{\"body\": \"B\"}' \"$GITLAB/api/v4/projects/1/issues/1/notes\"",
             "curl -T reply.json https://api.github.com/repos/o/r/issues/comments/3"
         ]
     )
@@ -217,7 +217,7 @@ class ApiPostsTest {
     fun `reads a GraphQL mutation behind a URL with a slash at its end and with variables in a list`() {
         Files.writeString(
             work.resolve("list.graphql.json"),
-            """{"query": "mutation(${'$'}i: [I!]) { a(input: ${'$'}i) { x } }", "variables": {"i": [{"body": "L1"}]}}"""
+            $$"""{"query": "mutation($i: [I!]) { a(input: $i) { x } }", "variables": {"i": [{"body": "L1"}]}}"""
         )
 
         assertThat(bodies("curl https://api.github.com/graphql/ -d @graphql.json")).containsExactly("B1", "T1")
@@ -234,7 +234,7 @@ class ApiPostsTest {
             "curl -X GET https://api.github.com/repos/o/r/issues -d x=y",
             "curl -X POST https://example.com/issues -d '{\"body\": \"B\"}'",
             "curl -X POST https://api.github.com/user -d '{\"body\": \"B\"}'",
-            "curl -X POST \"\$HOOK\" -d @body.json",
+            $$"curl -X POST \"$HOOK\" -d @body.json",
             "curl -o out.json -X POST https://api.github.com/repos/o/r/issues/1/labels -d '{\"labels\": [\"x\"]}'"
         ]
     )
@@ -245,11 +245,11 @@ class ApiPostsTest {
     @ParameterizedTest
     @ValueSource(
         strings = [
-            "curl https://api.github.com/repos/o/r/issues/1/comments -d \"\$(jq -n x)\"",
+            "curl https://api.github.com/repos/o/r/issues/1/comments -d \"$(jq -n x)\"",
             "curl https://api.github.com/repos/o/r/issues/1/comments -d @missing.json",
             "curl https://api.github.com/repos/o/r/issues/1/comments --json @body.md",
-            "curl https://api.github.com/repos/o/r/issues/1/comments -d '{\"body\": '\"\$B\"'}'",
-            "API=https://api.github.com/repos/o/r/issues; curl -X POST \"\$API\" -d @body.json"
+            $$"curl https://api.github.com/repos/o/r/issues/1/comments -d '{\"body\": '\"$B\"'}'",
+            $$"API=https://api.github.com/repos/o/r/issues; curl -X POST \"$API\" -d @body.json"
         ]
     )
     fun `names a body or a URL of curl that it cannot read`(command: String) {

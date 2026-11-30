@@ -35,7 +35,7 @@ class RunnerTest {
         release: String? = null
     ): Path {
         val java = Files.createDirectories(home.resolve("bin")).resolve("java")
-        Files.writeString(java, "#!/bin/sh\necho \"java of $home \$*\"\nexit $exitCode\n")
+        Files.writeString(java, "#!/bin/sh\necho \"java of $home $*\"\nexit $exitCode\n")
         Files.setPosixFilePermissions(java, PosixFilePermissions.fromString("rwxr-xr-x"))
         release?.let { Files.writeString(home.resolve("release"), "IMPLEMENTOR=\"x\"\nJAVA_VERSION=\"$it\"\n") }
         return home

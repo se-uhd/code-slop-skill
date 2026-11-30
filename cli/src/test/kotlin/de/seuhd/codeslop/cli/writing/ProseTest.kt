@@ -39,7 +39,7 @@ class ProseTest {
 
         assertThat(Prose.clean(line)).isEqualTo("See X in the notes at X X, and X.")
         assertThat(Prose.clean("90% of %s")).isEqualTo("90% of %s")
-        assertThat(Prose.clean("Read \${file.name} with %s and {0}", values = true)).isEqualTo("Read X with X and X")
+        assertThat(Prose.clean($$"Read ${file.name} with %s and {0}", values = true)).isEqualTo("Read X with X and X")
     }
 
     @Test

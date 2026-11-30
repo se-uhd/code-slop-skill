@@ -167,7 +167,7 @@ class LoopsTest {
                 Arguments.of(shell, "while true; do here; break; done", false),
                 Arguments.of(shell, "while true; do\n  here\n  if ready; then\n    break\n  fi\ndone", true),
                 Arguments.of(shell, "while true; do\n  here\n  [ -f x ] && break\ndone", true),
-                Arguments.of(shell, "while true; do\n  case \$x in\n    a) break ;;\n  esac\n  here\ndone", true),
+                Arguments.of(shell, $$"while true; do\n  case $x in\n    a) break ;;\n  esac\n  here\ndone", true),
                 Arguments.of(shell, "while true; do\n  ( here; exit 0 )\ndone", true),
                 Arguments.of(shell, "while true; do\n  [ -f skip ] && continue\n  here\n  break\ndone", true),
                 Arguments.of(shell, "for f in a; do\n  here\n  break\ndone", false)

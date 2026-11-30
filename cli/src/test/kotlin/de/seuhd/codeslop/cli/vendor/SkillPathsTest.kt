@@ -87,13 +87,13 @@ class SkillPathsTest {
 
     @Test
     fun `each skill that runs the jar of CODE_SLOP_JAR also takes the directory that holds it`() {
-        val runners = skills.filter { "`\$CODE_SLOP_JAR`" in text(plugin.resolve("skills/$it")) }
+        val runners = skills.filter { $$"`$CODE_SLOP_JAR`" in text(plugin.resolve("skills/$it")) }
 
         assertThat(runners).contains("review-tests", "review-comments", "review-writing", "glossary")
         runners.forEach { skill ->
             assertThat(text(plugin.resolve("skills/$skill")))
                 .describedAs(skill)
-                .contains("the file in `\$CODE_SLOP_JAR`, or the `code-slop-cli-*.jar` in it when it is a directory")
+                .contains($$"the file in `$CODE_SLOP_JAR`, or the `code-slop-cli-*.jar` in it when it is a directory")
         }
     }
 

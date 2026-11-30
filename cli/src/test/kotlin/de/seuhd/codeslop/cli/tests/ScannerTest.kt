@@ -251,7 +251,7 @@ class ScannerTest {
     fun `reports a retry and a focused test of bats, and a conditional in the middle only for an old Bash`() {
         val text =
             "BATS_TEST_RETRIES=2\n\n# bats test_tags=bats:focus\n@test \"works\" {\n    run deploy\n" +
-                "    [[ \$output == *done* ]]\n    [[ \$output != *E:* ]] || false\n    [ \"\$status\" -eq 0 ]\n}\n"
+                $$"    [[ $output == *done* ]]\n    [[ $output != *E:* ]] || false\n    [ \"$status\" -eq 0 ]\n}\n"
 
         assertThat(scanFile("tests/a.bats", text)).containsExactly("retry-hides-flaky-test" to 1, "focused-test" to 3)
     }
@@ -349,7 +349,7 @@ class ScannerTest {
     fun `ends a function of a bats test whose brace opens on the next line`() {
         val text =
             "@test \"a\" {\n    helper()\n    {\n        echo x\n    }\n    run deploy\n" +
-                "    [ \"\$status\" -eq 0 ] && [ \"\$output\" = x ]\n    true\n}\n"
+                $$"    [ \"$status\" -eq 0 ] && [ \"$output\" = x ]\n    true\n}\n"
 
         assertThat(scanFile("tests/a.bats", text)).containsExactly("ignored-check-status" to 7)
     }

@@ -25,8 +25,8 @@ class PitJobScriptTest {
         val gradle = bin.resolve("gradle")
         Files.writeString(
             gradle,
-            "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> \"\$RUNS\"\n" +
-                "if [ \"\$(grep -c '' \"\$RUNS\")\" -le \"\$LOST\" ]; then echo '$LOST_MINION'; fi\n"
+            $$"#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$RUNS\"\n" +
+                $$"if [ \"$(grep -c '' \"$RUNS\")\" -le \"$LOST\" ]; then echo '$$LOST_MINION'; fi\n"
         )
         gradle.toFile().setExecutable(true)
         val process =

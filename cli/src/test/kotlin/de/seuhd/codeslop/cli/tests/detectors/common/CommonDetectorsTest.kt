@@ -18,7 +18,7 @@ class CommonDetectorsTest {
     private val path = "src/test/kotlin/CartTest.kt"
     private val cart = "src/main/kotlin/Cart.kt"
     private val production =
-        mapOf(cart to "fun message(n: Int) = \"The cart holds \$n items and no more.\"\nval short = \"two words\"\n")
+        mapOf(cart to $$"fun message(n: Int) = \"The cart holds $n items and no more.\"\nval short = \"two words\"\n")
 
     private fun lines(
         detector: Detector,
@@ -69,10 +69,10 @@ class CommonDetectorsTest {
     @Test
     fun `counts a template once, by the first literal part that the production code spells out`() {
         val text =
-            "assertThat(message(n)).isEqualTo(\"The cart holds \${n} items and no more.\")\n" +
-                "assertThat(message(n)).isEqualTo(\"\${n} items and no more. The rest is prose of this test\")\n" +
-                "assertThat(message(n)).isEqualTo(\"\${n} words of prose that no production string has\")\n" +
-                "assertThat(message(n)).isEqualTo(\"The cart holds \${\"\${n} items and no more.\"}\")\n"
+            $$"assertThat(message(n)).isEqualTo(\"The cart holds ${n} items and no more.\")\n" +
+                $$"assertThat(message(n)).isEqualTo(\"${n} items and no more. The rest is prose of this test\")\n" +
+                $$"assertThat(message(n)).isEqualTo(\"${n} words of prose that no production string has\")\n" +
+                $$"assertThat(message(n)).isEqualTo(\"The cart holds ${\"${n} items and no more.\"}\")\n"
 
         assertThat(lines(TextSpelledTwice(), text)).containsExactly(1, 2, 4)
         assertThat(lines(ProseInAssertion(), text)).containsExactly(3)

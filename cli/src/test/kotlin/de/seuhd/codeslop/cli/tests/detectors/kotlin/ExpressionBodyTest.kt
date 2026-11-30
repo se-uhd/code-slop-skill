@@ -62,7 +62,7 @@ class ExpressionBodyTest {
     @Test
     fun `reports an expression body that returns a value, also as the last statement of a lambda`() {
         val text =
-            """
+            $$"""
             import org.assertj.core.api.Assertions.assertThat
             import kotlin.test.assertNotNull
             import org.junit.jupiter.api.Test
@@ -88,7 +88,7 @@ class ExpressionBodyTest {
                 fun number() = 42
 
                 @Test
-                fun text() = "a ${'$'}{total()} b"
+                fun text() = "a ${total()} b"
 
                 @Test
                 fun caught() = runCatching { order(-1) }

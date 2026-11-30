@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 class PhrasesFragmentsTest {
     @Test
     fun `splits a literal at its placeholders and escapes`() {
-        val literal = "Hi \${user.name}, you have %d new {0} notes\\n in  %-5.2f days {} or \$count\nlater"
+        val literal = $$"Hi ${user.name}, you have %d new {0} notes\\n in  %-5.2f days {} or $count\nlater"
 
         assertThat(Phrases.fragments(literal))
             .containsExactly("Hi", ", you have", "new", "notes", "in", "days", "or", "later")

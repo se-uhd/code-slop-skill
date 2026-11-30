@@ -65,17 +65,17 @@ class PostTextsTest {
         strings = [
             "gh pr comment 1 --body 'unterminated",
             "gh pr comment 1 --body-file - <",
-            "gh pr comment 1 --body \"unterminated \$(cat body.md",
+            "gh pr comment 1 --body \"unterminated $(cat body.md",
             "gh pr comment 1 --body-file <(cat body.md",
             "gh pr comment 1 --body-file - <<EOF\nno end",
-            "gh pr comment 1 --body \"\${NAME:-\${USER\"",
-            "gh pr comment 1 --body \"\$((1 + (2\"",
-            "gh pr comment 1 --body \$'open \\",
+            $$"gh pr comment 1 --body \"${NAME:-${USER\"",
+            "gh pr comment 1 --body \"$((1 + (2\"",
+            "gh pr comment 1 --body $'open \\",
             "gh pr comment 1 --body `cat body.md",
             "gh pr comment 1 --body x\\",
             ") ) ( (( gh pr comment 1 --body x",
-            "x=\$(case y in y) gh pr comment 1 --body x;; esac)",
-            "gh pr comment 1 --body \"\$(\$(\$(\$(\$(\$(cat body.md))))))\"",
+            "x=$(case y in y) gh pr comment 1 --body x;; esac)",
+            "gh pr comment 1 --body \"$($($($($($(cat body.md))))))\"",
             "printf x | tee a | tee b | cat a b > a; gh pr comment 1 -F a"
         ]
     )
@@ -86,7 +86,7 @@ class PostTextsTest {
     @Test
     fun `ends on a long line within a few seconds`() {
         val long =
-            "gh pr comment 1 --body \"" + "word \$X \\\" ".repeat(LONG) + "\" && " + "{ ( true ) } ; ".repeat(LONG)
+            "gh pr comment 1 --body \"" + $$"word $X \\\" ".repeat(LONG) + "\" && " + "{ ( true ) } ; ".repeat(LONG)
 
         val found = assertTimeoutPreemptively(Duration.ofSeconds(LIMIT), ThrowingSupplier { found(long) })
 
@@ -123,12 +123,12 @@ class PostTextsTest {
                 ),
                 case(
                     "a subshell in a substitution",
-                    "gh pr comment 1 --body \"\$( (cat body.md) )\"",
+                    "gh pr comment 1 --body \"$( (cat body.md) )\"",
                     "From the file."
                 ),
                 case(
                     "a substitution in a word",
-                    "gh pr create --body \"\$(cat body.md) and more\" --title \"\$(cat title.txt)\"",
+                    "gh pr create --body \"$(cat body.md) and more\" --title \"$(cat title.txt)\"",
                     "From the file. and more",
                     "Title."
                 ),
@@ -177,7 +177,7 @@ class PostTextsTest {
                 ),
                 case(
                     "the names of two process substitutions",
-                    "gh pr comment 1 --body \"\$(echo <(true) <(true))\"",
+                    "gh pr comment 1 --body \"$(echo <(true) <(true))\"",
                     "/dev/fd/63 /dev/fd/62"
                 )
             )
@@ -187,20 +187,20 @@ class PostTextsTest {
             listOf(
                 case(
                     "arithmetic",
-                    "gh pr comment 1 --body \"Step \$((n + 1)) of \$((n * (2 + 1))) works.\"",
+                    "gh pr comment 1 --body \"Step $((n + 1)) of $((n * (2 + 1))) works.\"",
                     "Step X of X works."
                 ),
-                case("nested parameters", "gh pr comment 1 --body \"Hi \${NAME:-\${USER}} there\"", "Hi X there"),
+                case("nested parameters", $$"gh pr comment 1 --body \"Hi ${NAME:-${USER}} there\"", "Hi X there"),
                 case(
                     "special parameters",
-                    "gh pr comment 1 --body \"Exit \$? of \$1 by \$_who for \$1st\"",
+                    $$"gh pr comment 1 --body \"Exit $? of $1 by $_who for $1st\"",
                     "Exit X of X by X for Xst"
                 ),
-                case("a dollar alone", "gh pr comment 1 --body \"Costs \$ 5\"", "Costs \$ 5"),
+                case("a dollar alone", "gh pr comment 1 --body \"Costs $ 5\"", "Costs $ 5"),
                 case("a continued line in quotes", "gh pr comment 1 --body \"One \\\n two\"", "One  two"),
                 case(
                     "ANSI-C escapes",
-                    "gh pr create --body \$'Line\\none\\ttab \\q it\\'s' --title T",
+                    "gh pr create --body $'Line\\none\\ttab \\q it\\'s' --title T",
                     "Line\none\ttab \\q it's",
                     "T"
                 ),

@@ -18,7 +18,7 @@ class PitTargetsChangesTest {
     private val detekt = "de.seuhd.codeslop.detekt"
     private val tests = "detekt/src/test/kotlin/de/seuhd/codeslop/detekt"
     private val sources = "de/seuhd/codeslop/detekt"
-    private val inlined = "$detekt.LineComment\$visitKtFile\$\$inlined"
+    private val inlined = $$$"$$$detekt.LineComment$visitKtFile$$inlined"
 
     private fun resource(name: String): Path =
         Path.of(PitTargetsChangesTest::class.java.getResource("/mutation/pit/changes/$name")!!.toURI())
@@ -28,13 +28,13 @@ class PitTargetsChangesTest {
     private val detektMain =
         listOf(
             CompiledClass("$detekt.KDocLength", "$sources/KDocLength.kt"),
-            CompiledClass("$detekt.KDocLength\$Companion", "$sources/KDocLength.kt"),
+            CompiledClass($$"$$detekt.KDocLength$Companion", "$sources/KDocLength.kt"),
             CompiledClass("$detekt.PrivateKDoc", "$sources/PrivateKDoc.kt"),
             CompiledClass("$detekt.LineComment", "$sources/LineComment.kt"),
-            CompiledClass("$detekt.LineComment\$Companion", "$sources/LineComment.kt"),
-            CompiledClass("$inlined\$collectDescendantsOfType\$default\$1", "$sources/psiUtils.kt"),
-            CompiledClass("$inlined\$collectDescendantsOfType\$default\$2", "$sources/psiUtils.kt"),
-            CompiledClass("$inlined\$collectDescendantsOfType\$default\$3", "$sources/psiUtils.kt")
+            CompiledClass($$"$$detekt.LineComment$Companion", "$sources/LineComment.kt"),
+            CompiledClass($$"$$inlined$collectDescendantsOfType$default$1", "$sources/psiUtils.kt"),
+            CompiledClass($$"$$inlined$collectDescendantsOfType$default$2", "$sources/psiUtils.kt"),
+            CompiledClass($$"$$inlined$collectDescendantsOfType$default$3", "$sources/psiUtils.kt")
         )
 
     private val lineCommentTest = CompiledClass("$detekt.LineCommentTest", "$sources/LineCommentTest.kt", test = true)
@@ -108,14 +108,14 @@ class PitTargetsChangesTest {
                 .decide(detektReport(), changes, unmutated = emptySet())
 
         assertThat(changes).containsExactly(Change('M', "$tests/KDocLimitsTest.kt"))
-        assertThat(classes(decision)).containsExactly("$detekt.KDocLength", "$detekt.KDocLength\$Companion")
+        assertThat(classes(decision)).containsExactly("$detekt.KDocLength", $$"$$detekt.KDocLength$Companion")
     }
 
     @Test
     fun `chooses the classes of a lambda that Kotlin inlined into a changed main file`() {
         val repository = repository("detekt/src/main/kotlin/$sources/LineComment.kt" to "LineComment.kt.txt")
         val changes = changesAfter(repository, "sorted-by.patch")
-        val main = ClassIndex(detektMain + CompiledClass("$inlined\$sortedBy\$1", "$sources/Comparisons.kt"))
+        val main = ClassIndex(detektMain + CompiledClass($$"$$inlined$sortedBy$1", "$sources/Comparisons.kt"))
 
         val decision =
             PitTargets("detekt", main, ClassIndex(unchangedTests))
@@ -123,11 +123,11 @@ class PitTargetsChangesTest {
 
         assertThat(classes(decision)).containsExactlyInAnyOrder(
             "$detekt.LineComment",
-            "$detekt.LineComment\$Companion",
-            "$inlined\$collectDescendantsOfType\$default\$1",
-            "$inlined\$collectDescendantsOfType\$default\$2",
-            "$inlined\$collectDescendantsOfType\$default\$3",
-            "$inlined\$sortedBy\$1"
+            $$"$$detekt.LineComment$Companion",
+            $$"$$inlined$collectDescendantsOfType$default$1",
+            $$"$$inlined$collectDescendantsOfType$default$2",
+            $$"$$inlined$collectDescendantsOfType$default$3",
+            $$"$$inlined$sortedBy$1"
         )
     }
 
