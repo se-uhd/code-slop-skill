@@ -9,6 +9,7 @@ in the README. Every release is also a Git tag.
 
 - Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
   of `rules/review.toml` do.
+- `SkillBriefsTest` checks each brief in the references of a skill with the rules that block a brief.
 
 ### Changed
 
@@ -28,6 +29,8 @@ in the README. Every release is also a Git tag.
 
 - `check-markdown`, `check-comments`, `check-messages`, `scan-tests`, and `writing` check the files below a folder that
   a path argument names, as the review skills pass it. Before, they checked nothing for a folder and passed.
+- The brief templates of the adversarial review and the addition of `adversarial-review-diff` pass the rules of a
+  brief, which refused three sentences of more than 35 words and the name `PATH` outside a code span.
 - `review-tests`, `review-tests-diff`, and the report template named the groups of the test catalog by the letters of
   the old rule IDs, which ADR 015 removed, and the template left out two groups.
 - `review-tests-diff` runs `git diff` with `core.quotePath=false`, as it says, so that a file name with a non-ASCII
