@@ -5,6 +5,12 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Changed
+
+- Gradle makes 6 attempts with pauses from 2 s to 32 s for a download that fails with a timeout, status 429, or 5xx,
+  because a job of the release 2026-11 failed on status 429 of Maven Central.
+- The toolchain check makes 4 attempts to fetch the metadata of detekt and the tags of the actions.
+
 ## [2026-11] - 2026-11-30
 
 ### Added
