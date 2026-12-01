@@ -3,7 +3,7 @@ name: adversarial-review
 description: Review the code of a whole repository adversarially for defects of functional correctness, safety and security, robustness, maintainability and readability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause, and report only the defects that a reproduction or the exact lines show. Use when the user asks for an adversarial, critical, deep, or security review of a repository or a code base, asks to find the bugs or the weak points of a project, or wants an audit before a release. Runs the deterministic checks of code-slop first, gives each area to an independent reviewer (a subagent in Claude Code and Codex), lets a second pass try to disprove each finding, and writes `build/code-slop/adversarial-review.md`. Changes nothing in the repository. For a change, a branch, a commit range, or a pull request, use adversarial-review-diff.
 license: MIT
 metadata:
-  version: "2026-11"
+  version: "2026-12"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

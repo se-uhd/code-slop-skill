@@ -10,7 +10,7 @@
       "name": "code-slop",
       "source": "./plugins/code-slop",
       "description": "Review tests, comments, writing, terms, and models, and check commit messages, Markdown files, comments, and messages. A deterministic scanner finds tests that cannot fail and tests coupled to implementation details in Kotlin, Go, TypeScript, Swift, and shell. The skills review-tests, review-tests-diff, review-comments, review-writing, glossary, statechart, and domain-model review what a scanner cannot decide. The skills adversarial-review and adversarial-review-diff try to break the code of a repository or a change. The hooks give the findings back to the agent after each edit and before the end of a turn.",
-      "version": "2026-11",
+      "version": "2026-12",
       "homepage": "https://github.com/se-uhd/code-slop-skill",
       "license": "MIT"
     }

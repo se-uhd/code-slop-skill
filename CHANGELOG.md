@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12] - 2026-12-01
+
 ### Added
 
 - Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
