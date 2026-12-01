@@ -28,8 +28,6 @@ trim-trailing-whitespace = false
 [markdown]
 limits = "config/markdown/limits.yml"
 max-lines-advice = "Remove text that a check already enforces or that describes the code, or move text to a file that a path-scoped rule loads."
-# The old check reads every Markdown file of the worktree, also an ignored one.
-files = "tree"
 changelog-blank-line-ends-bullet = true
 adr-bullets = ["* "]
 adr-status-message = "the status is one of Proposed/Rejected/Accepted/Deprecated/Superseded from doc/adr/template.md, and Superseded takes ' by [ADR-NNN](NNN-name.md)'. Another status takes ', amended by [ADR-NNN](NNN-name.md)' for each later ADR that changes a part of it (ADR 017). Each link names an ADR."
