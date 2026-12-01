@@ -1,6 +1,6 @@
 ---
 name: review-writing
-description: Review the prose of a repository, or of a change, against the writing rules of code-slop and the AI trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, descriptions of pull requests, Markdown documents such as the README and decision records, and instructions such as skills, `AGENTS.md`, and the rules of the catalogs. Use when the user asks to review, audit, or clean up the writing, the wording, or the AI slop of a repository, a branch, a commit message, or a pull request, or runs `/code-slop:review-writing`. Runs the deterministic writing rules and the candidates of the heuristic ones with `code-slop writing`, fetches the trope catalog live, judges the rest against the rules of ai-slop that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
+description: Review the prose of a repository, or of a change, against the writing rules of code-slop and the AI trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, descriptions of pull requests, Markdown documents such as the README and decision records, and instructions such as skills, `AGENTS.md`, and the rules of the catalogs. Use for any review of the writing, the wording, or the AI slop of a repository, a folder, a branch, a commit message, or a pull request, such as a request to deslop the documents or to find em dashes, magic adverbs, and stock phrases. Runs the deterministic writing rules and the candidates of the heuristic ones with `code-slop writing`, fetches the trope catalog live, judges the rest against the rules of ai-slop that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
 license: MIT
 metadata:
   version: "2026-11"
@@ -47,8 +47,8 @@ of `rules/writing.toml` as the guide.
 - Paths: only these files or folders.
 - `--tropes=<path>` (repeatable) replaces the download of the trope catalog with one or more files of the user. Paths
   can be absolute or relative to the working directory. Step 3 passes them to `tropes --file` in the order given, which
-  concatenates them and checks the result as it checks a download. Without `--tropes`, the catalog is fetched live
-  (step 3).
+  concatenates them and checks the result as it checks a download. Without `--tropes`, the command fetches the catalog
+  live (step 3).
 
 ## Workflow
 

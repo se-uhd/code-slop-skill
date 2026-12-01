@@ -1,6 +1,6 @@
 ---
 name: statechart
-description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use for /statechart, to review a requirement as states and steps, or to show a bug as a path through states. The commands that write and check a chart need the JVM library code-slop-models in any JVM build, and without it, the skill runs TLC by hand."
+description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use when the user asks to model, check, or draw a flow, a workflow, or a state machine of an app, such as an order or a booking, to review a requirement as states and steps, to check a rule in every state, to show a bug as a path through states, or to find out why the replay test of a model fails, also when the user asks only for a chart of the states. The commands that write and check a chart need the JVM library code-slop-models in any JVM build, and without it, the skill runs TLC by hand. For the stored classes and the limits of their values, use domain-model."
 license: MIT
 metadata:
   version: "2026-11"
@@ -131,8 +131,8 @@ model:
   the model or a function of the port has no counterpart (`map-actions-to-functions`).
 - An input class of the model becomes a concrete value at its limit, such as a note of the largest length for the class
   "longest" and one character more for the class "too long" (`replay-model-bounds-at-limits`).
-- A bound of the model that stands for a limit of the code is replayed at that limit. A bound for the largest count that
-  the code stores means that the test builds each state a second time with each count raised to that limit
+- The test replays a bound of the model that stands for a limit of the code at that limit. A bound for the largest
+  count that the code stores means that the test builds each state a second time with each count raised to that limit
   (`replay-model-bounds-at-limits`).
 
 A model of concurrent requests has no chart. It extends the model of one request and computes the result of each

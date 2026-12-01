@@ -1,6 +1,6 @@
 ---
 name: domain-model
-description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use for /domain-model, when a class or a property of the domain changes, to find where the layers of an app state different limits, or to review the domain as a diagram. The commands that write and check a diagram need the JVM library code-slop-models, and without it, the skill runs the Alloy Analyzer by hand."
+description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use when a stored class or one of its properties changes in an app with a domain model, when the user asks where the layers of an app state different limits for a value, such as the length of a name in the API and in the database, or to review or draw the domain as a class diagram. The commands that write and check a diagram need the JVM library code-slop-models, and without it, the skill runs the Alloy Analyzer by hand. For a flow of states and steps, use statechart."
 license: MIT
 metadata:
   version: "2026-11"
@@ -85,7 +85,7 @@ hand, and tell the user that no check compares the diagram with the model (`diag
 
 ## Change a class of the domain
 
-When a property of a stored class is added or changed, change the model in the same step:
+When you add or change a property of a stored class, change the model in the same step:
 
 1. Give the sig of the class a field for the property, and for a text or number property a predicate
    `valid<Sig><Field>`. When the model has assertions over all text properties, such as one about the values that the

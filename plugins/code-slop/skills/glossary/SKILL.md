@@ -1,6 +1,6 @@
 ---
 name: glossary
-description: Build or maintain GLOSSARY.md for a code repository and check its terminology. Use when the user asks for a glossary of a code base, for proposed definitions, for a check of competing names, or for a check that the comments, the Markdown documents, the messages of the program, and the identifiers use one term for each concept, or runs `/code-slop:glossary`. Reads the text through the language adapters and lexers of code-slop with `code-slop glossary`, and writes definitions in the form of ISO 704 and in the format of the glossary of ai-slop. Flags competing names, avoided terms, new terms without a definition, and deficient definitions. Writes the glossary and `build/code-slop/glossary-report.md`, and validates an existing glossary with --check.
+description: Build or maintain GLOSSARY.md for a code repository and check its terminology. Use when the user asks for a glossary of a code base, for proposed definitions, for the terms that the repository uses without a definition, for a check of competing names or of the vocabulary to avoid, or for a check that the comments, the Markdown documents, the messages of the program, and the identifiers use one term for each concept. Reads the text through the language adapters and lexers of code-slop with `code-slop glossary`, and writes definitions in the form of ISO 704 and in the format of the glossary of ai-slop. Flags competing names, avoided terms, new terms without a definition, and deficient definitions. Writes the glossary and `build/code-slop/glossary-report.md`, converts an existing glossary to the format with --convert, and validates it with --check.
 license: MIT
 metadata:
   version: "2026-11"
@@ -11,8 +11,9 @@ metadata:
 
 This skill establishes the concepts of a code repository, records one term for each concept in `GLOSSARY.md`, and
 checks how the comments, the documents, the messages, and the identifiers name them. It follows the method of the
-repository glossary of ai-slop. The glossary is maintained project content, and the report records suggestions for
-revising the files. Preserve the distinctions that matter to the project and the prose that explains them.
+repository glossary of ai-slop. The glossary is project content that its authors maintain, and the report records
+suggestions for revising the files. Preserve the distinctions that matter to the project and the prose that explains
+them.
 
 ## Client and paths
 
@@ -61,14 +62,14 @@ files of the repository.
 
 ## Workflow
 
-1. **Read the text.** Run `java -jar "$JAR" glossary` and save the table in the scratchpad. List the directories of the
-   repository with `git ls-files | sed 's|/[^/]*$||' | sort | uniq -c`, and sort them into the kinds of the method of
-   ai-slop. Defining sources state what the terms mean: the README, `AGENTS.md`, `CLAUDE.md`, design documents, current
-   decision records, and the doc comments of the main modules. Using sources use the terms: other documents, comments,
-   messages, scripts, and tests. Records keep the terms of their date: the changelog, dated notes, decision records
-   that describe a past state, and commit messages. Data is text that the project stores but did not write, such as
-   fixtures and copies of other projects. Exclude the records and the data with `--exclude` in every later run, and name
-   them in the scope paragraph.
+1. **Read the text.** Run `java -jar "$JAR" glossary` and save the table in a scratch directory outside the
+   repository. List the directories of the repository with `git ls-files | sed 's|/[^/]*$||' | sort | uniq -c`, and
+   sort them into the kinds of the method of ai-slop. Defining sources state what the terms mean: the README,
+   `AGENTS.md`, `CLAUDE.md`, design documents, current decision records, and the doc comments of the main modules.
+   Using sources use the terms: other documents, comments, messages, scripts, and tests. Records keep the terms of
+   their date: the changelog, dated notes, decision records that describe a past state, and commit messages. Data is
+   text that the project stores but did not write, such as fixtures and copies of other projects. Exclude the records
+   and the data with `--exclude` in every later run, and name them in the scope paragraph.
 
 2. **Establish the concepts.** Read the defining sources in full where they describe the product and its terms, and
    the using sources through searches for the terms of the table and their variants. Identify the concepts that
@@ -119,7 +120,7 @@ files of the repository.
      the reason;
    - the defects of the glossary;
    - the items requiring author judgment, with each proposed definition written in full.
-   State when no confirmed issue was found.
+   State it in the report when the review found no confirmed issue.
 
 7. **Answer.** Tell the user the paths of the glossary and the report, the main decisions on terms, and the open
    questions. Stop without committing or changing other files.
