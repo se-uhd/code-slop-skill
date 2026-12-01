@@ -10,6 +10,12 @@ in the README. Every release is also a Git tag.
 - Gradle makes 6 attempts with pauses from 2 s to 32 s for a download that fails with a timeout, status 429, or 5xx,
   because a job of the release 2026-11 failed on status 429 of Maven Central.
 - The toolchain check makes 4 attempts to fetch the metadata of detekt and the tags of the actions.
+- A finding of `change-weakens-test` in a test file states the number of assertions or skips before and after the
+  change.
+- The advice of the Stop hook offers the exemption comment only for a rule that accepts one, and tells the agent to
+  fix each finding as its message says.
+- The pi extension asks the user whether the call may run, as the messages of the hook do, since a tool of
+  `[[hook.post-tools]]` runs no command.
 
 ### Fixed
 

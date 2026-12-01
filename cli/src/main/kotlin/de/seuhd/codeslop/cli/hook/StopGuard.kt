@@ -19,8 +19,8 @@ class StopGuard(
     private val exemption: String = "code-slop: allow <key> <reason>",
     private val subject: String = "the files that the turn edited or in the baseline",
     private val advice: String =
-        "Fix each one, or justify it with a comment `$exemption` on the line or above it, " +
-            "in Markdown as `<!-- $exemption -->`"
+        "Fix each one as its message says. For a justified case of a rule that accepts an exemption, add the comment " +
+            "`$exemption` on the line or above it, in Markdown `<!-- $exemption -->`"
 ) {
     sealed interface Decision {
         /** Block the end of the turn and give [reason] to the agent. */
