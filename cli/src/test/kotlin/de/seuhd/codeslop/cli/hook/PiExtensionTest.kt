@@ -188,7 +188,7 @@ class PiExtensionTest {
             ).results.single()
 
         assertThat((no["result"] as Map<*, *>)["block"]).isEqualTo(true)
-        assertThat((no["result"] as Map<*, *>)["reason"].toString()).startsWith("The user did not let the command run.")
+        assertThat((no["result"] as Map<*, *>)["reason"].toString()).startsWith("The user did not let the call run.")
         assertThat(no["notes"] as List<*>).singleElement().asString().startsWith("confirm: R1")
         assertThat(yes["result"]).isNull()
     }

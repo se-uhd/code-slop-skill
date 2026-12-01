@@ -5,6 +5,51 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12] - 2026-12-01
+
+### Added
+
+- Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
+  of `rules/review.toml` do.
+- `SkillBriefsTest` checks each brief in the references of a skill with the rules that block a brief.
+- `[markdown] exclude` lists the globs of the Markdown files that `check-markdown` leaves out, also of files that Git
+  tracks. Outside a Git repository, it applies to the files on disk as well.
+
+### Changed
+
+- Gradle makes 6 attempts with pauses from 2 s to 32 s for a download that fails with a timeout, status 429, or 5xx,
+  because a job of the release 2026-11 failed on status 429 of Maven Central.
+- The toolchain check makes 4 attempts to fetch the metadata of detekt and the tags of the actions.
+- The skills name another skill by its name, such as `review-tests`, instead of a slash command of one client. The
+  descriptions name more of the requests that a skill handles and the sibling skill for a change or a repository.
+- `review-tests` and `review-tests-diff` name the groups of the test catalog by their keys, and each finding gives the
+  evidence of its group.
+- The plugin description names the skills `review-writing` and `glossary`.
+- A finding of `change-weakens-test` in a test file states the number of assertions or skips before and after the
+  change.
+- The advice of the Stop hook offers the exemption comment only for a rule that accepts one, and tells the agent to
+  fix each finding as its message says.
+- The pi extension asks the user whether the call may run, as the messages of the hook do, since a tool of
+  `[[hook.post-tools]]` runs no command.
+
+### Removed
+
+- The keys `files` and `tree-exclude` of `[markdown]`, so `check-markdown` always leaves out the files that Git ignores,
+  such as a local `ai-slop-report.md`. A table that sets one of the keys fails with a message that names `exclude`.
+
+### Fixed
+
+- `check-markdown`, `check-comments`, `check-messages`, `scan-tests`, and `writing` check the files below a folder that
+  a path argument names, as the review skills pass it. Before, they checked nothing for a folder and passed.
+- The brief templates of the adversarial review and the addition of `adversarial-review-diff` pass the rules of a
+  brief, which refused three sentences of more than 35 words and the name `PATH` outside a code span.
+- `review-tests`, `review-tests-diff`, and the report template named the groups of the test catalog by the letters of
+  the old rule IDs, which ADR 015 removed, and the template left out two groups.
+- `review-comments` stated that the exemption comment exempts no comment rule, but it exempts
+  `no-avoided-words-in-comments`.
+- `review-tests-diff` runs `git diff` with `core.quotePath=false`, as it says, so that a file name with a non-ASCII
+  character matches.
+
 ## [2026-11] - 2026-11-30
 
 ### Added

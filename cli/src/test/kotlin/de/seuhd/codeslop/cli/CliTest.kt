@@ -258,6 +258,23 @@ class CliTest {
     }
 
     @Test
+    fun `checks a message file and the commits of a range also when a path argument is a folder without files`() {
+        val repository = Repository(work)
+        repository.write("README.md", "x\n")
+        repository.write("code-slop.toml", "[commit]\n")
+        repository.commit("Add a feature")
+        Files.writeString(work.resolve("message"), "Add a feature\n")
+        Files.createDirectories(work.resolve("empty"))
+        val root = repository.root.toString()
+
+        val messageFile = run("check-commit", "--root", root, "--message-file", "message", "empty")
+        val range = run("check-commit", "--root", root, "--range", "HEAD", "empty")
+
+        assertThat(listOf(messageFile, range))
+            .containsExactly(CheckResult.EXIT_VIOLATIONS, CheckResult.EXIT_VIOLATIONS)
+    }
+
+    @Test
     fun `prints a check that cannot run on stderr with exit code 1`() {
         val repository = Repository(work)
         repository.write("code-slop.toml", "[commit]\n")
@@ -306,6 +323,31 @@ class CliTest {
 
         assertThat(run("scan-tests", "--root", repository.root.toString())).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(err.toString()).contains("a_test.go:3: [undiscovered-test]")
+    }
+
+    @Test
+    fun `a check, the scan, and the writing report read the files below a folder, and a folder without files passes`() {
+        val repository = Repository(work)
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"kotlin\"]\n")
+        repository.write("src/main/kotlin/A.kt", "// Utilizes the cache.\nfun f(x: Int) = x + 1\n")
+        repository.write(sleepyTest, sleepy)
+        Files.createDirectories(work.resolve("empty"))
+        val root = repository.root.toString()
+
+        val comments = run("check-comments", "--root", root, "src/main")
+        val scan = run("scan-tests", "--root", root, "src/test")
+        val writing = run("writing", "--kinds", "comment", "src", dir = repository.root)
+        val empty = run("check-comments", "--root", root, "empty")
+
+        assertThat(listOf(comments, scan, writing, empty))
+            .containsExactly(
+                CheckResult.EXIT_VIOLATIONS,
+                CheckResult.EXIT_VIOLATIONS,
+                CheckResult.EXIT_CLEAN,
+                CheckResult.EXIT_CLEAN
+            )
+        assertThat(err.toString()).contains("src/main/kotlin/A.kt:1:", "$sleepyTest:6: [fixed-sleep]")
+        assertThat(out.toString()).contains("src/main/kotlin/A.kt:1: ").contains("no-inflated-verbs")
     }
 
     @Test

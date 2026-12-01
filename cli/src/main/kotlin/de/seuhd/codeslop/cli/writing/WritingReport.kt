@@ -43,22 +43,22 @@ class WritingReport(
     private val writing by lazy { Writing(WritingRule.of(catalog), WritingContext.of(config, root)) }
 
     /**
-     * The findings in [kinds] of text, in the files of [paths] or of the whole repository, and in the commits of
-     * [range], at most [maxCount] of them. With [candidates], the heuristic rules count too.
+     * The findings in [kinds] of text, in the files of [paths] or of the whole repository when [paths] is null, and in
+     * the commits of [range], at most [maxCount] of them. With [candidates], the heuristic rules count too.
      */
     fun findings(
         kinds: Set<TextKind>,
-        paths: List<String>,
+        paths: List<String>?,
         range: String?,
         maxCount: Int?,
         candidates: Boolean
     ): List<WritingFinding> {
         val detections = detections(candidates)
         val files =
-            paths
-                .ifEmpty {
-                    Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-                }.filter(files::reads)
+            (
+                paths
+                    ?: Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
+            ).filter(files::reads)
         val scopes =
             files.sorted().flatMap { path ->
                 val file = root.resolve(path)

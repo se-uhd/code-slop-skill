@@ -252,14 +252,16 @@ line prints the violations and failures on stderr and the notes on stdout.
 
 ```text
 code-slop check-commit   [--root <dir>] [--config <file>] (--range <range> | --message-file <file>)
-code-slop check-markdown [--root <dir>] [--config <file>] [--fix] [--only rule-index] [<file>...]
-code-slop check-comments [--root <dir>] [--config <file>] [--drafts] [<file>...]
-code-slop check-messages [--root <dir>] [--config <file>] [<file>...]
+code-slop check-markdown [--root <dir>] [--config <file>] [--fix] [--only rule-index] [<path>...]
+code-slop check-comments [--root <dir>] [--config <file>] [--drafts] [<path>...]
+code-slop check-messages [--root <dir>] [--config <file>] [<path>...]
 ```
 
-Without `--root`, the root is the worktree that holds the working directory. `--help` after a command prints its
-usage on stdout and exits with 0, before the command reads an option or its input, and `code-slop --help` prints the
-usage of all commands.
+Without `--root`, the root is the worktree that holds the working directory. A path names a file, or a folder for the
+files below it that Git lists, tracked or untracked and not ignored, and outside a Git repository for every file below
+it (`util/PathArguments.kt`). A folder without such files leaves nothing to check, and no path checks the whole
+repository. `--help` after a command prints its usage on stdout and exits with 0, before the command reads an option
+or its input, and `code-slop --help` prints the usage of all commands.
 
 ## Configuration of a repository
 
@@ -307,9 +309,9 @@ of its text, and skips the lines that an exemption comment covers.
 
 ## Test scanner
 
-`code-slop scan-tests [<file>...]` scans the given test files, or every test file of the repository, and prints each
-error as `path:line: [key] message`. A detector runs on a test file when the file has the language of its profile and
-the profile applies to the file. The exit codes are those of the checks.
+`code-slop scan-tests [<path>...]` scans the given test files and the test files of the given folders, or every test
+file of the repository, and prints each error as `path:line: [key] message`. A detector runs on a test file when the
+file has the language of its profile and the profile applies to the file. The exit codes are those of the checks.
 
 The scanner reads the test files of Kotlin, Go, TypeScript and JavaScript, Swift, the shell, and Python. Each test file
 gets the rules of every language, `repeats-production-text`, `compares-incidental-prose`, and

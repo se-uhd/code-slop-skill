@@ -282,7 +282,7 @@ class WritingChecksTest {
                 config("[writing]\nexclude = [{ path = 'copy/**', reason = 'a copy of a text' }]\n")
             )
 
-        val all = report.findings(TextKind.entries.toSet(), emptyList(), "HEAD", 5, candidates = true)
+        val all = report.findings(TextKind.entries.toSet(), null, "HEAD", 5, candidates = true)
         val deterministic =
             report.findings(
                 setOf(TextKind.COMMENT),
@@ -317,7 +317,7 @@ class WritingChecksTest {
         val findings =
             WritingReport(repository.root, Config.EMPTY).findings(
                 setOf(TextKind.COMMENT, TextKind.MESSAGE),
-                emptyList(),
+                null,
                 null,
                 null,
                 candidates = false
@@ -342,7 +342,7 @@ class WritingChecksTest {
         val report =
             WritingReport(repository.root, config(toml)).findings(
                 setOf(TextKind.COMMENT),
-                emptyList(),
+                null,
                 null,
                 null,
                 candidates = false

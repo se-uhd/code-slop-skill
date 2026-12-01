@@ -52,4 +52,4 @@ What held up, in one line per attempt, and the parts that the reviewers did not 
 ## 8. Outside the diff
 
 Only for a diff: the defects outside the changed lines and the code that depends on them, one line each, for
-`/code-slop:adversarial-review`.
+the skill `adversarial-review`.

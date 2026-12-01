@@ -56,13 +56,21 @@ class Weakening(
         val syntax = profiles.filter { context.applies(it.id, before) || context.applies(it.id, after) }.map { it.diff }
         val assertion = union(syntax.flatMap { it.assertions })
         val skip = union(syntax.flatMap { it.skips })
-        val assertions = count(assertion, before) - count(assertion, after)
-        val skips = count(skip, after) - count(skip, before)
+        val (assertionsBefore, assertionsAfter) = count(assertion, before) to count(assertion, after)
+        val (skipsBefore, skipsAfter) = count(skip, before) to count(skip, after)
         return listOfNotNull(
-            Violation(path, null, "[$RULE] The change removes $assertions assertions. Restore the checks.")
-                .takeIf { assertions > 0 },
-            Violation(path, null, "[$RULE] The change adds $skips skips. Fix the test instead of skipping it.")
-                .takeIf { skips > 0 }
+            Violation(
+                path,
+                null,
+                "[$RULE] The change lowers the number of assertions from $assertionsBefore to $assertionsAfter. " +
+                    "Restore the checks."
+            ).takeIf { assertionsAfter < assertionsBefore },
+            Violation(
+                path,
+                null,
+                "[$RULE] The change raises the number of skips from $skipsBefore to $skipsAfter. Fix the test " +
+                    "instead of skipping it."
+            ).takeIf { skipsAfter > skipsBefore }
         )
     }
 

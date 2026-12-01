@@ -112,7 +112,7 @@ class DirectivesTest {
         val report =
             WritingReport(repository.root, Config(Toml.parse(toml))).findings(
                 setOf(TextKind.COMMENT),
-                emptyList(),
+                null,
                 null,
                 null,
                 candidates = false

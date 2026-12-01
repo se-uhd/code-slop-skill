@@ -6,39 +6,73 @@
 # them against the baseline when baseline is true), or "judgment" (only a review finds the cases). detection-reason says
 # why a rule has a weaker class than the first draft of the catalog gave it.
 # Every rule accepts the exemption comment "code-slop: allow <key> <reason>", and the field exemption names a stricter
-# form.
+# form. The field evidence of a group names what a review shows for a finding of a rule of the group.
 
 [[group]]
 id = "tests-that-cannot-fail"
 title = "Tests that cannot fail"
+evidence = """
+A change of the production code that breaks the behavior that the test names, such as a deleted line or another \
+constant, while the test still passes.\
+"""
 
 [[group]]
 id = "never-run-or-pass-vacuously"
 title = "Tests that never run or pass vacuously"
+evidence = """
+The lines that keep the test or its assertion from running, such as a skip, a missing annotation, an assertion that \
+nobody awaits, or a callback that never runs. A run can confirm it: After a change that makes the assertion false, the \
+test still passes or does not run.\
+"""
 
 [[group]]
 id = "coupled-to-implementation-details"
 title = "Tests coupled to implementation details"
+evidence = """
+A change that keeps the behavior that the test names and makes the test fail. Examples are a refactoring, \
+another order of calls with the same outcome, a new wording of a text that no requirement fixes, and other timing.\
+"""
 
 [[group]]
 id = "flaky-tests"
 title = "Flaky tests"
+evidence = """
+The source of the nondeterminism in the test or its setup, such as the wall clock, a seed, the order of the tests, \
+a shared state, or an external resource. The finding also names a condition in which the test fails while the code \
+is correct.\
+"""
 
 [[group]]
 id = "test-design"
 title = "Design of tests"
+evidence = """
+The lines of the test and their concrete cost for a reader or for a later change. Examples are a name that states \
+another behavior than the assertion checks, and a second test of the same case.\
+"""
 
 [[group]]
 id = "changes-that-weaken-tests"
 title = "Changes that weaken tests"
+evidence = """
+The lines of the diff that remove or weaken a check, or an expected value that changes together with the code. The \
+finding also names the requirement that explains the change, or states that no requirement does.\
+"""
 
 [[group]]
 id = "missing-tests"
 title = "Missing tests"
+evidence = """
+The behavior that no test checks, the lines of the production code that implement it, and a change of these lines \
+that breaks the behavior while every test passes.\
+"""
 
 [[group]]
 id = "patterns-behind-custom-annotations"
 title = "Patterns behind custom annotations"
+evidence = """
+The endpoint or the documented status, the annotation or the document that states its rule, and the missing check \
+or test that the pattern requires.\
+"""
 
 [[rule]]
 id = "asserts-only-own-setup"

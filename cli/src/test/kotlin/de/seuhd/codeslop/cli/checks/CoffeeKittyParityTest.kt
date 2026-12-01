@@ -18,7 +18,9 @@ import kotlin.io.path.readText
 /**
  * Compares the checks under the configuration of coffee-kitty with the old checks of coffee-kitty on the same input.
  * `expected-old.txt` holds what `scripts/check-commit-message.sh` and the Markdown classes of `build-logic` printed for
- * the fixtures, and each key of the configuration changes the result when it is missing.
+ * the fixtures, and each key of the configuration changes the result when it is missing. The old Markdown check also
+ * read the file `report.md`, which the fixture ignores, and `check-markdown` reads only the files that Git does not
+ * ignore.
  */
 class CoffeeKittyParityTest {
     @TempDir
@@ -98,14 +100,14 @@ class CoffeeKittyParityTest {
     }
 
     @Test
-    fun `the Markdown files fail as in the old build-logic, and each key restores one of its rules`() {
+    fun `the Markdown files fail as in the old build-logic, without the ignored file, and each key restores a rule`() {
         val expected =
             fixtures
                 .resolve("markdown/expected-old.txt")
                 .readText()
                 .lines()
-                .filter { it.isNotEmpty() }
-        val keys = listOf("files", "changelog-blank-line-ends-bullet", "adr-bullets", "adr-status-message")
+                .filter { it.isNotEmpty() && !it.startsWith("report.md:") }
+        val keys = listOf("changelog-blank-line-ends-bullet", "adr-bullets", "adr-status-message")
 
         val unchanged = keys.filter { markdown(config(without = it)) == expected }
 

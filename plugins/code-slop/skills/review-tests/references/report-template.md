@@ -9,11 +9,12 @@ applied, the version of code-slop, and the mutation data that you used.
 
 ## 2. Findings
 
-One table per category (T, N, I, F, D, and for a diff A), with these columns:
+One table for each group of `rules/tests.toml` with findings, under the key and the title of the group, in the order of
+the catalog, with these columns:
 
 | Location | Rule | Quote | Why it is a problem | Fix | Confirmed |
 | --- | --- | --- | --- | --- | --- |
-| `path:line`, or all locations of a pattern with the count | the key | a short quote of the test | the change that goes unnoticed, or the refactoring that breaks the test | the suggested fix | how you ran it, or "no" |
+| `path:line`, or all locations of a pattern with the count | the key | a short quote of the test | the evidence of the group, such as the change that goes unnoticed or the refactoring that breaks the test | the suggested fix | how you ran it, or "no" |
 
 ## 3. Accepted cases
 

@@ -185,8 +185,8 @@ export default function (pi: ExtensionAPI) {
 		const reason = typeof output?.permissionDecisionReason === "string" ? output.permissionDecisionReason : "";
 		if (output?.permissionDecision === "deny") return { block: true, reason };
 		if (output?.permissionDecision === "ask") {
-			if (ctx.hasUI && !(await ctx.ui.confirm("code-slop", `${reason}\n\nRun the command anyway?`))) {
-				return { block: true, reason: `The user did not let the command run. ${reason}` };
+			if (ctx.hasUI && !(await ctx.ui.confirm("code-slop", `${reason}\n\nLet the call run anyway?`))) {
+				return { block: true, reason: `The user did not let the call run. ${reason}` };
 			}
 			if (!ctx.hasUI) notes.set(event.toolCallId, reason);
 			return undefined;

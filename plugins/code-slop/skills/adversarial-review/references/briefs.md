@@ -21,8 +21,8 @@ Context
 - Results of the deterministic checks: <scratch>/checks.txt. Do not report what it already reports.
 - Checklist: the group <key> of <catalog>/rules/review.toml and its rules. <The profiles of the languages in scope>
   say what the rules leave to a language.
-- Environment: <scratch>/env.sh, which sets the PATH, TMPDIR, and what else the tools need in a copy. Source it in
-  every shell.
+- Environment: <scratch>/env.sh, which sets `PATH`, `TMPDIR`, and the other variables that the tools need in a copy.
+  Source it in every shell.
 - Scratch directory: <scratch>/<area>/. Clone <scratch>/base into it for an experiment that changes or builds code,
   and run only what the experiment needs, such as one test instead of the whole build. Keep the reproductions there,
   because the disproving pass reruns them.
@@ -33,9 +33,11 @@ Rules
 What counts as a finding
 A finding needs the evidence that the group names: <the evidence of the group>. The expected behavior comes from a
 requirement, a document, a decision record, the name of a test, or the contract of an interface, not from your taste.
-None of these is a finding: a style preference, a question of formatting that a tool decides, a risk that no input
-reaches, an attack that needs the access that it would give, and a result of the deterministic checks. A suspected
-defect that depends on an intention that the repository does not state is a question.
+A suspected defect that depends on an intention that the repository does not state is a question. None of these is a
+finding:
+- a style preference, or a question of formatting that a tool decides;
+- a risk that no input reaches, or an attack that needs the access that it would give;
+- a result of the deterministic checks.
 
 Severity
 - critical: a security hole, data loss, or a check or guard that passes what it has to refuse;
@@ -63,7 +65,7 @@ Return your result as your final message, with these sections:
 
 ## Examples of findings
 
-The examples show the form and the evidence. Their project is invented.
+The examples show the form and the evidence of a finding in an invented project.
 
 ```markdown
 ### robustness-1. The sync hangs without end when the server accepts the connection and never answers
@@ -89,6 +91,16 @@ The examples show the form and the evidence. Their project is invented.
 These are no findings: "`process` would read better as `handleItems`" names no misreading, and "the function has 60
 lines" names no change that the length makes harder.
 
+## Addition to the brief of a reviewer of a change
+
+The skill `adversarial-review-diff` adds this text to the brief of each reviewer, after the section "What counts as a
+finding".
+
+```text
+Also ask what the change breaks for the code that depends on it. Examples are a caller that relies on the old behavior,
+a check or a test that the change removes or weakens, a changed default, and data or configuration in the old format.
+```
+
 ## Brief of the disproving pass
 
 ```text
@@ -110,10 +122,12 @@ For each finding:
 1. Rerun its reproduction in a new clone of <scratch>/base under <scratch>/disprove-<n>/, and compare the output
    with its evidence. Write your own reproduction when the finding has none that runs. For a finding of lines and
    their cost, read the lines and check that the cost follows from them.
-2. Look for a reason that refutes it: No input reaches the code; an earlier check, a type, or the caller excludes the
-   input; a document or a decision record states the behavior as intended; checks.txt already reports it; the
-   expected behavior comes from taste and not from a requirement; the cost for a reader is not concrete; or the fix
-   breaks a stated requirement.
+2. Look for a reason that refutes it:
+   - No input reaches the code, or an earlier check, a type, or the caller excludes the input.
+   - A document or a decision record states the behavior as intended.
+   - The file checks.txt already reports it.
+   - The expected behavior comes from taste and not from a requirement, or the cost for a reader is not concrete.
+   - The fix breaks a stated requirement.
 3. Check that the fix removes the cause of the defect. If the fix only hides the defect, weakens a check, or goes
    around the cause, write a fix that removes the cause. Test that fix with your reproduction.
 4. Check the severity against this scale: <the severity scale of the brief of a reviewer>.
