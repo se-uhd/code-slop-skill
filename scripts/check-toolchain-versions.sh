@@ -4,12 +4,12 @@
 #  1. The Java major of gradle/libs.versions.toml (`java`, the source of truth), mise.toml, and
 #     gradle/gradle-daemon-jvm.properties agree.
 #  2. detekt runs on the Kotlin compiler that it was built with: `detekt-kotlin` of the catalog equals the compiler of
-#     the Gradle module metadata of detekt-core. A run that cannot fetch the metadata skips the check locally and
-#     fails under CI.
+#     the Gradle module metadata of detekt-core. A run that cannot fetch the metadata in 4 attempts skips the check
+#     locally and fails under CI.
 #  3. The linter of qodana.yaml belongs to the release of qodana-action that the workflow pins.
 #  4. Every workflow action is pinned to a full commit SHA with its release in a trailing `# vX.Y.Z` comment, except a
 #     reusable workflow of the repository itself. The SHA is the commit of that tag in the repository of the action. A
-#     run that cannot reach GitHub skips the comparison locally and fails under CI.
+#     run that cannot reach GitHub in 4 attempts skips the comparison locally and fails under CI.
 #  5. Gradle verifies the signatures and checksums of the dependencies, strictly in CI and leniently locally. A script
 #     that a workflow runs passes the arguments of the script to each Gradle call and adds strict verification in CI.
 #  6. mise.toml pins each tool to its exact version, not to a prefix such as `9.9`, and the wrapper properties name the
@@ -29,6 +29,18 @@ unreachable() {
     echo "::warning::could not fetch $1, so the check did not run"
 }
 
+# Runs the command up to 4 times, with pauses of 5, 10, and 20 seconds. Maven Central and GitHub refuse some requests
+# of a CI run for a short time, such as with status 429.
+with_retries() {
+    local pause=5 attempt
+    for attempt in 1 2 3 4; do
+        "$@" && return 0
+        [ "$attempt" -eq 4 ] || sleep "$pause"
+        pause=$((pause * 2))
+    done
+    return 1
+}
+
 ### 1. Java ###
 catalog=$(sed -n 's/^java = "\([0-9][0-9]*\)".*/\1/p' gradle/libs.versions.toml)
 mise=$(sed -n "s/^java *= *.*-\([0-9][0-9]*\).*/\1/p" mise.toml)
@@ -41,7 +53,7 @@ echo "Java $catalog in the catalog, mise.toml, and the Gradle daemon."
 ### 2. detekt and its Kotlin ###
 detekt=$(sed -n 's/^detekt = "\([^"]*\)".*/\1/p' gradle/libs.versions.toml)
 detekt_kotlin=$(sed -n 's/^detekt-kotlin = "\([^"]*\)".*/\1/p' gradle/libs.versions.toml)
-module=$(curl -fsSL --max-time 20 "https://repo1.maven.org/maven2/dev/detekt/detekt-core/$detekt/detekt-core-$detekt.module" 2>/dev/null || true)
+module=$(with_retries curl -fsSL --max-time 20 "https://repo1.maven.org/maven2/dev/detekt/detekt-core/$detekt/detekt-core-$detekt.module" 2>/dev/null || true)
 if [ -z "$module" ]; then
     unreachable "the module metadata of detekt $detekt"
 else
@@ -70,7 +82,7 @@ checked=0
 while read -r action sha version; do
     [ -n "$action" ] || continue
     repository=$(printf '%s' "$action" | cut -d/ -f1,2)
-    if ! tags=$(git ls-remote --tags "https://github.com/$repository" "refs/tags/$version" "refs/tags/$version^{}" 2>/dev/null); then
+    if ! tags=$(with_retries git ls-remote --tags "https://github.com/$repository" "refs/tags/$version" "refs/tags/$version^{}" 2>/dev/null); then
         unreachable "the tags of $repository"
         continue
     fi
