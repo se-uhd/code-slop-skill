@@ -74,6 +74,9 @@ files instead.
 
 ## tests-that-cannot-fail: Tests that cannot fail
 
+Evidence of a finding: A change of the production code that breaks the behavior that the test names, such as a deleted
+line or another constant, while the test still passes.
+
 ### asserts-only-own-setup: The assertion checks only what the test set up
 
 An assertion checks a value that the test itself stubbed or constructed, and the code under test is not on the path from
@@ -337,6 +340,10 @@ Exemption: `code-slop: allow caught-assertion-in-double <reason>`
 
 ## never-run-or-pass-vacuously: Tests that never run or pass vacuously
 
+Evidence of a finding: The lines that keep the test or its assertion from running, such as a skip, a missing annotation,
+an assertion that nobody awaits, or a callback that never runs. A run can confirm it: After a change that makes the
+assertion false, the test still passes or does not run.
+
 ### runner-skips-test-form: The runner skips a test because of its form
 
 The runner does not run a test whose form it rejects, such as a test function that returns a value, and it does not fail
@@ -520,6 +527,10 @@ Fix: Assert the exact value.
 Exemption: `code-slop: allow weak-assertion-of-known-value <reason>`
 
 ## coupled-to-implementation-details: Tests coupled to implementation details
+
+Evidence of a finding: A change that keeps the behavior that the test names and makes the test fail. Examples are a
+refactoring, another order of calls with the same outcome, a new wording of a text that no requirement fixes, and other
+timing.
 
 ### repeats-production-text: The test spells out a text that the production code spells out as well
 
@@ -787,6 +798,10 @@ Exemption: `code-slop: allow proof-by-absent-log-line <reason>`
 
 ## flaky-tests: Flaky tests
 
+Evidence of a finding: The source of the nondeterminism in the test or its setup, such as the wall clock, a seed, the
+order of the tests, a shared state, or an external resource. The finding also names a condition in which the test fails
+while the code is correct.
+
 ### fixed-wait-to-settle: A fixed wait
 
 The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` does not decide.
@@ -885,6 +900,9 @@ Exemption: `code-slop: allow parallel-tests-share-state <reason>`
 
 ## test-design: Design of tests
 
+Evidence of a finding: The lines of the test and their concrete cost for a reader or for a later change. Examples are a
+name that states another behavior than the assertion checks, and a second test of the same case.
+
 ### logic-computes-expected-value: Logic in a test that computes the expected value
 
 The test uses conditions or loops to compute its expected value.
@@ -964,6 +982,9 @@ Exemption: `code-slop: allow runs-code-without-checking <reason>`
 
 ## changes-that-weaken-tests: Changes that weaken tests
 
+Evidence of a finding: The lines of the diff that remove or weaken a check, or an expected value that changes together
+with the code. The finding also names the requirement that explains the change, or states that no requirement does.
+
 ### expected-value-follows-code: An expected value that changes together with the code that it checks
 
 A change edits an expected value of a test and the production code that computes it, without a requirement that explains
@@ -1000,6 +1021,9 @@ Exemption: `code-slop: allow comments-narrate-test-steps <reason>`
 
 ## missing-tests: Missing tests
 
+Evidence of a finding: The behavior that no test checks, the lines of the production code that implement it, and a
+change of these lines that breaks the behavior while every test passes.
+
 ### derivation-without-golden-test: A derivation that stored data depends on has no golden test
 
 A derivation that persisted data depends on, such as a stable identifier or a hash, has no test with a fixed expected
@@ -1012,6 +1036,9 @@ Fix: Add a test that pins the derived value for a fixed input.
 Exemption: `code-slop: allow derivation-without-golden-test <reason>`
 
 ## patterns-behind-custom-annotations: Patterns behind custom annotations
+
+Evidence of a finding: The endpoint or the documented status, the annotation or the document that states its rule, and
+the missing check or test that the pattern requires.
 
 ### endpoint-without-access-rule: An endpoint without its access rule
 
