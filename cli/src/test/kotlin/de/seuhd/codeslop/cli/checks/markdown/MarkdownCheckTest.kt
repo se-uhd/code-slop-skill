@@ -172,24 +172,28 @@ class MarkdownCheckTest {
         assertThat(result.violations.map { it.path }).contains("doc/adr/001-a-decision.md")
     }
 
-    @Test
-    fun `the tree of files also reads an ignored file, as the old check of coffee-kitty did`() {
-        val repository =
-            repository(
-                """
-                lineLength: 20
-                files:
-                  - path: listed.md
-                    source: "test"
-                """
-            )
+    @ParameterizedTest
+    @ValueSource(strings = ["files = \"tree\"", "tree-exclude = [\"generated/**\"]"])
+    fun `a removed key is a failure of the check that names the key and its replacement exclude`(line: String) {
+        val repository = repository("lineLength: 20\nfiles:\n  - path: listed.md\n    source: \"test\"\n")
         repository.write("listed.md", "short\n")
-        repository.write(".gitignore", "report.md\n")
-        Files.writeString(repository.root.resolve("report.md"), "an ignored report\n")
+        val key = line.substringBefore(" =")
 
-        val result = check(repository, "[markdown]\nfiles = \"tree\"\n")
+        val result = check(repository, "[markdown]\n$line\n")
 
-        assertThat(result.violations.map { it.path }).containsExactly("report.md")
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures).singleElement().asString().contains("setting $key.", "[markdown] exclude")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["\"generated/**\"", "[\"generated/**\", 1]", "{ path = \"generated/**\" }"])
+    fun `an exclude that is no array of globs is a failure of the check`(value: String) {
+        val repository = repository("lineLength: 20\nfiles:\n  - path: listed.md\n    source: \"test\"\n")
+        repository.write("listed.md", "short\n")
+
+        val result = check(repository, "[markdown]\nexclude = $value\n")
+
+        assertThat(result.failures).singleElement().asString().startsWith("[markdown] exclude")
     }
 
     @Test
@@ -531,21 +535,26 @@ class MarkdownCheckTest {
     }
 
     @Test
-    fun `the tree of files leaves out build output by default, or the globs of tree-exclude`() {
+    fun `the globs of exclude leave out a tracked and an untracked file, also from the files that a hook names`() {
         val repository = repository("lineLength: 120\nfiles:\n  - path: listed.md\n    source: \"test\"")
         repository.write("listed.md", "a\n")
-        repository.write("build/report.md", "a\n")
         repository.write("generated/api.md", "a\n")
+        repository.write("prompt.md", "a\n")
+        repository.commit("test@example.org", "docs: add the files")
+        Files.writeString(repository.root.resolve("notes.md"), "an untracked note\n")
+        val toml = "[markdown]\nexclude = [\"generated/**\", \"notes.md\"]\n"
 
-        val defaults = check(repository, "[markdown]\nfiles = \"tree\"\n")
-        val excluded = check(repository, "[markdown]\nfiles = \"tree\"\ntree-exclude = [\"generated/**\"]\n")
+        val defaults = check(repository)
+        val excluded = check(repository, toml)
+        val named = check(repository, toml, listOf("generated/api.md", "prompt.md"))
 
-        assertThat(defaults.violations.map { it.path }).containsExactly("generated/api.md")
-        assertThat(excluded.violations.map { it.path }).containsExactly("build/report.md")
+        assertThat(defaults.violations.map { it.path }).containsExactly("generated/api.md", "notes.md", "prompt.md")
+        assertThat(excluded.violations.map { it.path }).containsExactly("prompt.md")
+        assertThat(named.violations.map { it.path }).containsExactly("prompt.md")
     }
 
     @Test
-    fun `outside a Git repository, the check reads the worktree without build output`() {
+    fun `outside a Git repository, the check reads the worktree without build output and the globs of exclude`() {
         val root = Files.createDirectories(dir.resolve("plain"))
         Files.writeString(root.resolve(".git"), "gitdir: ${dir.resolve("missing")}\n")
         val files =
@@ -554,18 +563,22 @@ class MarkdownCheckTest {
                 "listed.md" to "a\n",
                 "unlisted.md" to "a\n",
                 "build/out.md" to "a\n",
-                "a/node_modules/b.md" to "a\n"
+                "a/node_modules/b.md" to "a\n",
+                "generated/api.md" to "a\n"
             )
         files.forEach { (path, text) ->
             val file = root.resolve(path)
             Files.createDirectories(file.parent)
             Files.writeString(file, text)
         }
-        val request = CheckRequest(root, Config(Toml.parse("[markdown]\n")), CheckTarget.Files(emptyList()))
 
-        val result = MarkdownCheck().check(request)
+        fun request(toml: String) = CheckRequest(root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
 
-        assertThat(result.violations.map { it.path }).containsExactly("unlisted.md")
+        val defaults = MarkdownCheck().check(request("[markdown]\n"))
+        val excluded = MarkdownCheck().check(request("[markdown]\nexclude = [\"generated/**\"]\n"))
+
+        assertThat(defaults.violations.map { it.path }).containsExactly("generated/api.md", "unlisted.md")
+        assertThat(excluded.violations.map { it.path }).containsExactly("unlisted.md")
     }
 
     @ParameterizedTest

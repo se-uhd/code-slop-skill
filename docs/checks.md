@@ -72,8 +72,7 @@ differences over 683 messages and 120 commits.
 | --- | --- | --- |
 | `limits` | `config/markdown/limits.yml` | the limits file; without it and without this key, only `no-avoided-words-in-markdown` and the writing rules apply |
 | `max-lines-advice` | move text verbatim | the advice after the message of a file with too many lines |
-| `files` | `git` | `tree` reads every Markdown file of the working tree, also an ignored one, outside `tree-exclude` |
-| `tree-exclude` | build, `.gradle`, `.git`, `.claude/worktrees`, `node_modules`, `.idea` | globs that `tree` leaves out |
+| `exclude` | none | globs of files that `check-markdown` leaves out, also files that Git tracks |
 | `changelog-blank-line-ends-bullet` | `false` | whether a blank line ends a bullet of the changelog |
 | `adr-bullets` | `"- "`, `"* "` | the markers of a bullet of Involved and Considered Options |
 | `adr-status-message` | the generic message | the message of an invalid status of an ADR |
@@ -126,10 +125,15 @@ its template:
   keys optional, as MADR does.
 - the options below `## Considered Options`.
 
-A part that the template does not have is not checked. The check lists the Markdown files that Git tracks or would
-track. The keys `files`, `changelog-blank-line-ends-bullet`, `adr-bullets`, and
-`adr-status-message` restore the old check of coffee-kitty, and `CoffeeKittyParityTest` compares the result with the
-output of that check. `PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and
+A part that the template does not have is not checked.
+
+The check reads the Markdown files that Git tracks or would track, without the files of `exclude`, so a file that Git
+ignores, such as a local `ai-slop-report.md`, never fails it. Outside a Git repository, it reads the Markdown files on
+disk without those in `.git`, `build`, `.gradle`, and `node_modules`, and without the files of `exclude`. The keys
+`files` and `tree-exclude` no longer exist, and a table that sets one of them is a failure of the check that names
+`exclude`. The keys `changelog-blank-line-ends-bullet`, `adr-bullets`, and `adr-status-message` restore the old check
+of coffee-kitty, and `CoffeeKittyParityTest` compares the result with the output of that check, which also read an
+ignored file. `PiMailParityTest` and `MattermostParityTest` do the same for the keys of pi-mail and
 mattermost-plugins.
 
 `[markdown.rule-index]` turns on the lists of the rule files: `folder` (`.claude/rules`), `targets` (`CLAUDE.md`,

@@ -10,6 +10,8 @@ in the README. Every release is also a Git tag.
 - Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
   of `rules/review.toml` do.
 - `SkillBriefsTest` checks each brief in the references of a skill with the rules that block a brief.
+- `[markdown] exclude` lists the globs of the Markdown files that `check-markdown` leaves out, also of files that Git
+  tracks. Outside a Git repository, it applies to the files on disk as well.
 
 ### Changed
 
@@ -27,6 +29,11 @@ in the README. Every release is also a Git tag.
   fix each finding as its message says.
 - The pi extension asks the user whether the call may run, as the messages of the hook do, since a tool of
   `[[hook.post-tools]]` runs no command.
+
+### Removed
+
+- The keys `files` and `tree-exclude` of `[markdown]`, so `check-markdown` always leaves out the files that Git ignores,
+  such as a local `ai-slop-report.md`. A table that sets one of the keys fails with a message that names `exclude`.
 
 ### Fixed
 

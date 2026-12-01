@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.markdown.Compatibility
+import de.seuhd.codeslop.cli.checks.markdown.MarkdownFiles
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLimits
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownWording
@@ -13,20 +14,18 @@ import de.seuhd.codeslop.cli.checks.markdown.RuleIndex
 import de.seuhd.codeslop.cli.checks.markdown.RuleIndexSettings
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
-import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.writing.WritingChecks
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.readText
 
 /**
- * Checks each Markdown file that Git tracks or would track against its entry in the limits file of the table
- * `[markdown]`, and checks that the lists of the rule files match their front matter. With `--fix`, it writes these
- * lists first. With files, it reports the violations of these files and of the files with limits that depend on them.
+ * Checks each Markdown file of [MarkdownFiles] against its entry in the limits file of the table `[markdown]`, and
+ * checks that the lists of the rule files match their front matter. With `--fix`, it writes these lists first. With
+ * files, it reports the violations of these files and of the files with limits that depend on them.
  * `no-avoided-words-in-markdown` and the writing rules apply as `MarkdownWording` describes, also without a limits file
  * in a repository that names none in its configuration.
  */
@@ -35,7 +34,9 @@ class MarkdownCheck : Check {
 
     override fun check(request: CheckRequest): CheckResult =
         try {
-            val problems = WritingChecks(request.config, request.root).problems
+            val problems =
+                WritingChecks(request.config, request.root).problems +
+                    MarkdownFiles.problems(request.config.table("markdown"))
             if (problems.isEmpty()) checkFiles(request) else CheckResult(failures = problems)
         } catch (e: IllegalArgumentException) {
             CheckResult(failures = listOf(e.message ?: e.toString()))
@@ -97,11 +98,7 @@ class MarkdownCheck : Check {
         root: Path,
         config: Config
     ): Map<String, List<String>> =
-        markdownFiles(
-            root,
-            config.string("files") == "tree",
-            config.strings("tree-exclude") ?: TREE_EXCLUDE
-        ).associateWith { MarkdownLines.split(root.resolve(it).readText()) }
+        MarkdownFiles.of(root, config).associateWith { MarkdownLines.split(root.resolve(it).readText()) }
 
     private fun checkLimits(
         request: CheckRequest,
@@ -219,48 +216,10 @@ class MarkdownCheck : Check {
             (rule && (limits.includesUnscopedRules(violation.path) || violation.path in ruleIndex?.targets.orEmpty()))
     }
 
-    private fun markdownFiles(
-        root: Path,
-        tree: Boolean,
-        treeExclude: List<String>
-    ): List<String> {
-        val listed =
-            if (tree) {
-                null
-            } else {
-                Git.run(
-                    root,
-                    "ls-files",
-                    "-z",
-                    "--cached",
-                    "--others",
-                    "--exclude-standard",
-                    "--",
-                    "*.md"
-                )
-            }
-        val excluded = (if (tree) treeExclude else OUTSIDE).map(::Glob)
-        val paths =
-            listed?.split('\u0000')?.filter { it.isNotEmpty() }?.distinct()
-                ?: Files.walk(root).use { walk ->
-                    walk
-                        .filter { it.isRegularFile() && it.name.endsWith(".md") }
-                        .map { root.relativize(it).invariantSeparatorsPathString }
-                        .filter { path -> excluded.none { it.matches(path) } }
-                        .sorted()
-                        .toList()
-                }
-        return paths.filter { root.resolve(it).isRegularFile() }
-    }
-
     private companion object {
         const val DEFAULT_LIMITS = "config/markdown/limits.yml"
         const val RULE_INDEX = "rule-index"
 
         fun part(request: CheckRequest) = "check-markdown has no part ${request.only}."
-
-        private val OUTSIDE = listOf(".git/**", "**/build/**", "**/.gradle/**", "**/node_modules/**")
-        private val TREE_EXCLUDE =
-            listOf("**/build/**", "**/.gradle/**", ".git/**", ".claude/worktrees/**", "**/node_modules/**", ".idea/**")
     }
 }
