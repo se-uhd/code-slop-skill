@@ -387,7 +387,7 @@ class WritingEdgesTest {
             WritingReport(
                 repository.root,
                 Config(Toml.parse("[writing]\nconventions = ['sentence-case-headings']\n"))
-            ).findings(TextKind.entries.toSet(), emptyList(), "HEAD", null, candidates = false)
+            ).findings(TextKind.entries.toSet(), null, "HEAD", null, candidates = false)
 
         assertThat(findings.map { it.rule }).contains("sentence-case-headings", "no-self-announcement")
     }

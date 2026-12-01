@@ -26,7 +26,7 @@ class GeneratedTextTest {
 
         val report =
             WritingReport(repository.root, Config.EMPTY)
-                .findings(setOf(TextKind.COMMENT, TextKind.MESSAGE), emptyList(), null, null, candidates = false)
+                .findings(setOf(TextKind.COMMENT, TextKind.MESSAGE), null, null, null, candidates = false)
         val messages = MessageCheck().check(CheckRequest(repository.root, config, CheckTarget.Files(emptyList())))
 
         assertThat(report.map { it.path to it.rule }).containsExactly(

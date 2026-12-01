@@ -11,6 +11,11 @@ in the README. Every release is also a Git tag.
   because a job of the release 2026-11 failed on status 429 of Maven Central.
 - The toolchain check makes 4 attempts to fetch the metadata of detekt and the tags of the actions.
 
+### Fixed
+
+- `check-markdown`, `check-comments`, `check-messages`, `scan-tests`, and `writing` check the files below a folder that
+  a path argument names, as the review skills pass it. Before, they checked nothing for a folder and passed.
+
 ## [2026-11] - 2026-11-30
 
 ### Added

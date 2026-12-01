@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.detectors.common.Follows
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.PathArguments
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import java.io.PrintStream
@@ -26,7 +27,7 @@ class ScanTestsCommand(
     private val scanner = Scanner(root, config)
 
     fun run(options: Options): Int {
-        val paths = options.positional.map { relative(it) }.ifEmpty { null }
+        val paths = PathArguments.files(root, options.positional.map { relative(it) })
         val create = options.flag("--create-baseline")
         val update = options.flag("--update-baseline")
         val revision = options.value("--check-baseline-against")
