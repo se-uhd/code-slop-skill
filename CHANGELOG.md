@@ -5,11 +5,18 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
+  of `rules/review.toml` do.
+
 ### Changed
 
 - Gradle makes 6 attempts with pauses from 2 s to 32 s for a download that fails with a timeout, status 429, or 5xx,
   because a job of the release 2026-11 failed on status 429 of Maven Central.
 - The toolchain check makes 4 attempts to fetch the metadata of detekt and the tags of the actions.
+- `review-tests` and `review-tests-diff` name the groups of the test catalog by their keys, and each finding gives the
+  evidence of its group.
 - A finding of `change-weakens-test` in a test file states the number of assertions or skips before and after the
   change.
 - The advice of the Stop hook offers the exemption comment only for a rule that accepts one, and tells the agent to
@@ -21,6 +28,10 @@ in the README. Every release is also a Git tag.
 
 - `check-markdown`, `check-comments`, `check-messages`, `scan-tests`, and `writing` check the files below a folder that
   a path argument names, as the review skills pass it. Before, they checked nothing for a folder and passed.
+- `review-tests`, `review-tests-diff`, and the report template named the groups of the test catalog by the letters of
+  the old rule IDs, which ADR 015 removed, and the template left out two groups.
+- `review-tests-diff` runs `git diff` with `core.quotePath=false`, as it says, so that a file name with a non-ASCII
+  character matches.
 
 ## [2026-11] - 2026-11-30
 
