@@ -306,10 +306,11 @@ repository, such as the constructor of a violation, whose simple or qualified na
 
 ## Writing report, glossary, and tropes
 
-`code-slop writing [--kinds <kinds>] [--range <range>] [--max-count <n>] [--candidates] [<file>...]` prints the
+`code-slop writing [--kinds <kinds>] [--range <range>] [--max-count <n>] [--candidates] [<path>...]` prints the
 findings of every writing rule in the comments and messages of every language, the Markdown files, and the commits of a
-range, whatever `[writing] kinds` names. A line that ends with `[candidate]` comes from a heuristic rule. The review
-skills and the measurements of `docs/measurements.md` use it.
+range, in the given files and the files of the given folders or in the whole repository, whatever `[writing] kinds`
+names. A line that ends with `[candidate]` comes from a heuristic rule. The review skills and the measurements of
+`docs/measurements.md` use it.
 
 `code-slop glossary [--check] [--glossary <file>] [--exclude <globs>] [--min-uses <n>]` reads the comments, the
 Markdown files, the string literals with prose, and the identifiers of a repository through the language adapters.

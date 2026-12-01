@@ -30,6 +30,7 @@ import de.seuhd.codeslop.cli.mutation.Summary
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.PathArguments
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.vendor.Vendor
 import de.seuhd.codeslop.cli.writing.CatalogInstructions
@@ -178,12 +179,12 @@ class Cli(
         private val USAGES =
             listOf(
                 Usage("check-commit", "[--range <range> | --message-file <file>]", "check commit messages"),
-                Usage("check-markdown", "[--fix] [--only rule-index] [<file>...]", "check Markdown files"),
-                Usage("check-comments", "[--drafts] [<file>...]", "check the comments of code files"),
-                Usage("check-messages", "[<file>...]", "check the messages of code files"),
+                Usage("check-markdown", "[--fix] [--only rule-index] [<path>...]", "check Markdown files"),
+                Usage("check-comments", "[--drafts] [<path>...]", "check the comments of code files"),
+                Usage("check-messages", "[<path>...]", "check the messages of code files"),
                 Usage(
                     "scan-tests",
-                    "[<file>...]\n[--candidates] [--create-baseline | --update-baseline | --check-baseline-against " +
+                    "[<path>...]\n[--candidates] [--create-baseline | --update-baseline | --check-baseline-against " +
                         "<rev>]\n[--update-follows] [--list]",
                     "scan test files against the test catalog"
                 ),
@@ -206,7 +207,7 @@ class Cli(
                 ),
                 Usage(
                     "writing",
-                    "[--kinds <kinds>] [--range <range>] [<file>...]\n[--max-count <n>] [--candidates] [--as <kind>]",
+                    "[--kinds <kinds>] [--range <range>] [<path>...]\n[--max-count <n>] [--candidates] [--as <kind>]",
                     "report the writing rules of a repository"
                 ),
                 Usage(
@@ -301,11 +302,12 @@ private object Commands {
         }
         val range = options.value("--range")
         val messageFile = options.value("--message-file")
+        val files = if (range == null && messageFile == null) PathArguments.files(root, options.positional) else null
         val target =
             when {
                 range != null -> CheckTarget.Commits(range)
                 messageFile != null -> CheckTarget.MessageFile(terminal.workingDir.resolve(messageFile))
-                else -> CheckTarget.Files(options.positional.map { Path.of(it) })
+                else -> CheckTarget.Files(files.orEmpty().map { Path.of(it) })
             }
         val request =
             CheckRequest(
@@ -316,7 +318,11 @@ private object Commands {
                 only = options.value("--only"),
                 drafts = options.flag("--drafts")
             )
-        return terminal.report(Checks.byName(name)!!.check(request))
+        return if (files?.isEmpty() == true) {
+            CheckResult.EXIT_CLEAN
+        } else {
+            terminal.report(Checks.byName(name)!!.check(request))
+        }
     }
 
     fun scanTests(
@@ -396,10 +402,13 @@ private object Commands {
                 ?.toSet() ?: TextKind.entries.toSet()
         val report = WritingReport(root, terminal.config(options, root))
         val paths =
-            options.positional.map { path ->
-                val absolute = terminal.workingDir.resolve(path).normalize()
-                root.relativize(absolute).invariantSeparatorsPathString
-            }
+            PathArguments.files(
+                root,
+                options.positional.map { path ->
+                    val absolute = terminal.workingDir.resolve(path).normalize()
+                    root.relativize(absolute).invariantSeparatorsPathString
+                }
+            )
         val maxCount =
             options.value("--max-count")?.let {
                 it.toIntOrNull()
@@ -410,7 +419,7 @@ private object Commands {
             if (kind == null) {
                 report.findings(kinds, paths, options.value("--range"), maxCount, options.flag("--candidates"))
             } else {
-                report.texts(kind, paths, options.flag("--candidates"))
+                report.texts(kind, paths.orEmpty(), options.flag("--candidates"))
             }
         report.exclusions.forEach { terminal.err.println("code-slop writing: leaves out ${it.path}: ${it.reason}") }
         findings.forEach {

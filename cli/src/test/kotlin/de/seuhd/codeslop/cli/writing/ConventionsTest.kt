@@ -50,7 +50,7 @@ class ConventionsTest {
 
         fun report(toml: String) =
             WritingReport(repository.root, config(toml))
-                .findings(setOf(TextKind.DOC), emptyList(), null, null, candidates = true)
+                .findings(setOf(TextKind.DOC), null, null, null, candidates = true)
                 .map { it.rule to it.candidate }
 
         assertThat(report("")).containsExactly("sentence-case-headings" to true)
