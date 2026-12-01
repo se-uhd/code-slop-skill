@@ -1,6 +1,6 @@
 ---
 name: review-comments
-description: Review the comments and doc comments of a repository, or of the files that a change touches, against the comment catalog of code-slop. Finds comments that narrate or restate the code, explanations that belong in a decision record, pointers to missing records, doc comments that are too long or document private code, missing contracts, filler phrases, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments of a repository or a change, or runs `/code-slop:review-comments`. Runs `check-comments` and the native tools that the language profiles name, judges the rest against the catalog, and writes `build/code-slop/review-comments.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, shell, Lua, Python, and AppleScript.
+description: Review the comments and doc comments of a repository, or of the files that a change touches, against the comment catalog of code-slop. Finds comments that narrate or restate the code, explanations that belong in a decision record, pointers to missing records, doc comments that are too long or document private code, missing contracts, filler phrases, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments or the doc comments of a repository or a change, or asks which comments belong in a name, a test, or a decision record. Runs `check-comments` and the native tools that the language profiles name, judges the rest against the catalog, and writes `build/code-slop/review-comments.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, shell, Lua, Python, and AppleScript. For the wording of all kinds of text, such as documents and commit messages, use review-writing.
 license: MIT
 metadata:
   version: "2026-11"
@@ -44,7 +44,7 @@ catalog, whose files step 2 checks by reading them.
 - Paths: only these files or folders.
 - `--tropes=<path>` (repeatable) replaces the download of the trope catalog with one or more files of the user, which
   step 2 passes to `tropes --file` in the order given. The command concatenates them and checks the result as it checks
-  a download. Without `--tropes`, the catalog is fetched live (step 2).
+  a download. Without `--tropes`, the command fetches the catalog live (step 2).
 
 ## Workflow
 
@@ -75,8 +75,8 @@ catalog, whose files step 2 checks by reading them.
    native tool, run that tool as the repository runs it, such as `gradle detekt` for Kotlin with the rule set
    `code-slop-comments`, and read its report. Every reported violation is a finding unless you show that the check is
    wrong. Report such a violation as a false positive with the reason.
-   The exemption comment `code-slop: allow <key> <reason>` exempts only the rules that it names and no comment rule.
-   Check that its reason holds.
+   The exemption comment `code-slop: allow <key> <reason>` exempts only the rules that it names. It exempts no finding
+   of `comment-is-a-pointer`, `short-pointer`, or `short-doc-comment`. Check that its reason holds.
 
 4. **Judgment.** Read each remaining comment with the code around it, and apply the rules with the detection class
    `judgment` and the rules that no tool of the repository checks:
@@ -89,8 +89,8 @@ catalog, whose files step 2 checks by reading them.
    - `no-filler-in-comments`, `typed-characters-in-comments`, `no-unfinished-work-marker`, and
      `name-target-not-position`, also where no tool checks them: filler phrases, inflated words, typographic characters,
      markers of unfinished work, and positions such as "see above".
-   - A doc comment that contradicts the code that it documents. This is the most important finding of a review: Read the
-     code and name the case in which the comment is wrong.
+   - A doc comment that contradicts the code that it documents (`documentation-matches-code` of `rules/review.toml`).
+     This is the most important finding of a review: Read the code and name the case in which the comment is wrong.
    - The rules of `rules/ai-slop/ste.md` and the tropes of the catalog in the text of the comment, with
      `tropes-in-code.md` as the guide to the tropes that show up in comments.
    Apply each rule as a diagnostic, not as a word match. Keep a comment that states what the code cannot, and say so

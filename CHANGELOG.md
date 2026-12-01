@@ -16,8 +16,11 @@ in the README. Every release is also a Git tag.
 - Gradle makes 6 attempts with pauses from 2 s to 32 s for a download that fails with a timeout, status 429, or 5xx,
   because a job of the release 2026-11 failed on status 429 of Maven Central.
 - The toolchain check makes 4 attempts to fetch the metadata of detekt and the tags of the actions.
+- The skills name another skill by its name, such as `review-tests`, instead of a slash command of one client. The
+  descriptions name more of the requests that a skill handles and the sibling skill for a change or a repository.
 - `review-tests` and `review-tests-diff` name the groups of the test catalog by their keys, and each finding gives the
   evidence of its group.
+- The plugin description names the skills `review-writing` and `glossary`.
 - A finding of `change-weakens-test` in a test file states the number of assertions or skips before and after the
   change.
 - The advice of the Stop hook offers the exemption comment only for a rule that accepts one, and tells the agent to
@@ -33,6 +36,8 @@ in the README. Every release is also a Git tag.
   brief, which refused three sentences of more than 35 words and the name `PATH` outside a code span.
 - `review-tests`, `review-tests-diff`, and the report template named the groups of the test catalog by the letters of
   the old rule IDs, which ADR 015 removed, and the template left out two groups.
+- `review-comments` stated that the exemption comment exempts no comment rule, but it exempts
+  `no-avoided-words-in-comments`.
 - `review-tests-diff` runs `git diff` with `core.quotePath=false`, as it says, so that a file name with a non-ASCII
   character matches.
 
