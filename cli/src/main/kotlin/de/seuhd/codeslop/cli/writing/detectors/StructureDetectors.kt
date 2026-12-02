@@ -141,6 +141,8 @@ class OpeningsDetector : WritingDetector {
 
 /**
  * Sentences of a passage, or items of a list, in a row that open with the same two words (rule `no-repeated-openings`).
+ * An item that opens with a label before a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels,
+ * which repeats its openings by design, so it ends a run of items.
  */
 class AnaphoraDetector : WritingDetector {
     override val name = "anaphora"
@@ -157,13 +159,21 @@ class AnaphoraDetector : WritingDetector {
                 }
             }
         val inLists =
-            lists(passages).flatMap { items ->
-                val firsts = items.mapNotNull { item -> item.sentences.firstOrNull()?.let { item to it } }
-                sameOpening(firsts.map { it.second }, rule.minRun).map { (run, opening) ->
-                    val item = firsts.first { it.second == run.first() }.first
-                    rule.finding(item, item.line, "opens ${run.size} items in a row with \"$opening\"")
+            lists(passages)
+                .flatMap { list ->
+                    runs(list) { item ->
+                        item.sentences
+                            .firstOrNull()
+                            ?.text
+                            ?.let(LABEL::containsMatchIn) != true
+                    }
+                }.flatMap { items ->
+                    val firsts = items.mapNotNull { item -> item.sentences.firstOrNull()?.let { item to it } }
+                    sameOpening(firsts.map { it.second }, rule.minRun).map { (run, opening) ->
+                        val item = firsts.first { it.second == run.first() }.first
+                        rule.finding(item, item.line, "opens ${run.size} items in a row with \"$opening\"")
+                    }
                 }
-            }
         return inPassages + inLists
     }
 
@@ -186,6 +196,10 @@ class AnaphoraDetector : WritingDetector {
             start = end
         }
         return runs
+    }
+
+    private companion object {
+        private val LABEL = Regex("""^[^:]*\S:(?:\s|$)""")
     }
 }
 

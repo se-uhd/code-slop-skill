@@ -634,7 +634,8 @@ Why: The repetition reads as rhetoric, and it hides the difference between the i
 
 Fix: Move the shared words into the sentence that introduces the list, and open each item with what sets it apart.
 
-Exemption: Parallel items of a specification, such as one sentence per exit code, stay.
+Exemption: Parallel items of a specification, such as one sentence per exit code, stay. An item that opens with a label
+before a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels and stays.
 
 References:
 

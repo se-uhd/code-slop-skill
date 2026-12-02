@@ -589,7 +589,9 @@ which only the review skills and the hooks of these texts read. They have three 
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
   declaration (`CommentCode`). A row of a table, with a gap of two spaces between words, is a paragraph of its own, and
   a `\n` of a message breaks its line. A Markdown block is the text of an HTML line or of a GitHub alert too, and a
-  table of vocabulary to avoid quotes the words of its first column only. `Sources` makes the passages from the comment
+  table of vocabulary to avoid quotes the words of its first column only. A list item that opens with a label before
+  a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels, whose openings `AnaphoraDetector` does
+  not compare. `Sources` makes the passages from the comment
   extractor, the lines of `MarkdownLines`, a commit message, and the string literals of the message calls of the
   comment profiles. `Instructions` makes one passage for each prose field of a catalog, at the line of its text, with
   each line of a string that spans lines as a line of the passage.

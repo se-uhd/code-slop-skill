@@ -20,6 +20,8 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- `no-repeated-openings` gives no candidate for a list item that opens with a label before a colon, such as
+  `Result for pi: Tags exist up to v1.6.0.`, and such an item ends a run of items.
 - One job of each CI run downloads the dependencies of Gradle, and the jobs of PIT read them offline from an artifact
   of the run. Six jobs that downloaded them at the same time got status 429 from Maven Central.
 - In `build.yml` and `release.yml`, the jobs of PIT start after the job `build`, which downloads the dependencies.
