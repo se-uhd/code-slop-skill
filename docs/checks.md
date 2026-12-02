@@ -194,10 +194,13 @@ comment rules and no prose for the writing rules: the first comment of a file wi
 an SPDX line or the text of a common license, such as "Permission is hereby granted" of the MIT license.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
-the markers of a doc comment, the keyword of a function, whose body `check-comments` finds by its brackets, and the
+the markers of a doc comment, the start of a function, whose body `check-comments` finds by its brackets, and the
 directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
-`// +build` of Go, and `biome-ignore` of TypeScript. A directive is no comment for the comment rules and no prose for
-the writing rules, also in `code-slop writing`. A shebang is a directive only on the first line. A file that a
+`// +build` of Go, and `biome-ignore` of TypeScript. A doc comment of a shell script is the comment after the shebang
+or directly above a function or an assignment at the start of a line, such as `NAME=value` or `readonly NAME`, as a
+comment above `var` is in Go, and a comment in the body of a function is none. A directive is no comment for the
+comment rules and no prose for the writing rules, also in `code-slop writing`. A shebang is a directive only on the
+first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
 (ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its

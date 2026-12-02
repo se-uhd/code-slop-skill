@@ -3,18 +3,16 @@ package de.seuhd.codeslop.cli.checks.comments
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The function bodies of a source file, found in the code that the lexer leaves after each [keyword]. After the
- * keyword come the brackets of the receiver, the type parameters, and the parameters, then the result type up to the
- * brace of the body. A result
- * type holds braces only after a keyword of [typeBraces], such as `struct{}`. A signature that ends at the end of its
- * line, or at a bracket or comma that closes around it, has no body.
+ * The function bodies of a source file, found in the code that the lexer leaves after each match of [start], such as
+ * the keyword `func`. After the match come the brackets of the receiver, the type parameters, and the parameters, then
+ * the result type up to the brace of the body. A result type holds braces only after a keyword of [typeBraces], such as
+ * `struct{}`. A signature that ends at the end of its line, or at a bracket or comma that closes around it, has no
+ * body.
  */
 class FunctionBodies(
-    keyword: String,
+    private val start: Regex,
     private val typeBraces: Set<String>
 ) {
-    private val start = Regex("""\b${Regex.escape(keyword)}\b""")
-
     /** The lines of each body, from the line after its opening brace to the line of its closing brace. */
     fun lines(file: SourceFile): List<IntRange> =
         start

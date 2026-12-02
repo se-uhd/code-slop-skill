@@ -97,7 +97,9 @@ The branches `checkers` and `models` are merged.
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
   an exemption comment, and the language of a script without an extension from `interpreters`. A convention of a
   language, such as the tags of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment
-  check needs has an adapter in `cli/.../lang/<language>/`.
+  check needs has an adapter in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment
+  above is a doc comment, such as a function or a variable, and `function-lead` the start of a function, whose body
+  `FunctionBodies` finds by its braces, so that a comment in a body is never a doc comment.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README

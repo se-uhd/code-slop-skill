@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.checks.comments
 
+import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
@@ -10,6 +11,13 @@ class CommentExtractorTest {
     private val typescript = checkNotNull(Languages.byId("typescript"))
     private val docMarker = CommentSyntax(listOf("/**"), null, null, false, null, emptySet(), false, null, emptyList())
     private val exemptionComment = ExemptionComment(emptyList(), emptySet())
+    private val shell = CommentExtractor(CommentSyntax.of("shell", emptyList()), exemptionComment)
+
+    private fun shellKinds(text: String): List<Pair<Int, CommentGroup.Kind>> =
+        shell
+            .groups(
+                SourceFile("lib/common.sh", checkNotNull(Languages.byId("shell")), text)
+            ).map { it.line to it.kind }
 
     @Test
     fun `without the conventions of a profile, a comment with a doc marker is a block comment`() {
@@ -49,5 +57,63 @@ class CommentExtractorTest {
 
         assertThat(plain.map { it.text.size }).containsExactly(2, 2)
         assertThat(prefixed.map { it.text.size }).containsExactly(4, 2)
+    }
+
+    @Test
+    fun `in a shell script, a comment above an assignment at the start of a line is a doc comment`() {
+        val script =
+            "# shellcheck shell=bash\n# Shared helpers for the commands in bin/.\n\n" +
+                "LOCK_DIR=${'$'}{LOCK_DIR:-/run/seuhd-infra}\n" +
+                "# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own\n" +
+                "# ends within its TimeoutStartSec of 10 minutes.\nLOCK_WAIT_SECONDS=${'$'}{LOCK_WAIT_SECONDS:-900}\n" +
+                "# Root-owned and outside the repository.\nALLOWED_SIGNERS=/etc/seuhd-infra/allowed_signers\n" +
+                "# The hosts.\nHOSTS[0]=a\n# More hosts.\nHOSTS+=(b)\n# The mode.\ndeclare -r MODE=dry\n" +
+                "# The id.\ntypeset ID=1\n# The key.\nreadonly KEY\n# The path.\nexport PATH=/bin\n" +
+                "# Not an assignment.\nLOCK_DIR == x\n"
+
+        assertThat(shellKinds(script)).containsExactly(
+            1 to CommentGroup.Kind.DOC,
+            5 to CommentGroup.Kind.DOC,
+            8 to CommentGroup.Kind.DOC,
+            10 to CommentGroup.Kind.DOC,
+            12 to CommentGroup.Kind.DOC,
+            14 to CommentGroup.Kind.DOC,
+            16 to CommentGroup.Kind.DOC,
+            18 to CommentGroup.Kind.DOC,
+            20 to CommentGroup.Kind.DOC,
+            22 to CommentGroup.Kind.LINE
+        )
+    }
+
+    @Test
+    fun `in a shell script, a comment above an assignment in the body of a function stays a comment`() {
+        val script =
+            "run() {\n    # The count.\n    count=1\n# The total.\ntotal=2\n}\n" +
+                "function work {\n# The mode.\nreadonly MODE=a\n    # Helper.\n    inner() { :; }\n}\n" +
+                "function other() {\n# The rest.\nREST=1\n}\n# After the functions.\nAFTER=1\n"
+
+        assertThat(shellKinds(script)).containsExactly(
+            2 to CommentGroup.Kind.LINE,
+            4 to CommentGroup.Kind.LINE,
+            8 to CommentGroup.Kind.LINE,
+            10 to CommentGroup.Kind.LINE,
+            14 to CommentGroup.Kind.LINE,
+            17 to CommentGroup.Kind.DOC
+        )
+    }
+
+    @Test
+    fun `the examples of short-doc-comment of the shell profile are doc comments above a variable`() {
+        val rule =
+            Profile.bundled.single { it.id == "shell/comments" }.config.tables("rule").single {
+                it.string("id") == "short-doc-comment"
+            }
+
+        listOf("bad", "good").forEach { key ->
+            val groups =
+                shell.groups(SourceFile("lib/common.sh", checkNotNull(Languages.byId("shell")), rule.string(key)!!))
+
+            assertThat(groups.map { it.kind }).describedAs(key).containsExactly(CommentGroup.Kind.DOC)
+        }
     }
 }
