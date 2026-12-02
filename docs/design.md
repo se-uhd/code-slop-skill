@@ -324,6 +324,26 @@ which a language adapter declares with `scanned`. No profile knows busted, the t
 function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
+A script without an extension in a directory of the tests, such as a stub in `tests/nas-acme/` that a test puts on the
+path, supports the tests when its shebang names an interpreter of a language that the scanner reads (`TestFiles`).
+Only the detectors that read support files run on it (`Detector.support`), with the profiles of its language whatever
+their markers. `double-reads-arguments-by-position` of Bats is such a detector, and `fixed-sleep` is none, because a
+stub sleeps to stand for a slow command or a hang that the test needs.
+
+The detectors of Bats know these forms of a status that a test does not check:
+
+- `ignored-check-status`: `! cmd` that does not end the test or the function, which bats ignores, and `local`,
+  `export`, `readonly`, `declare`, or `typeset` with a command substitution in a value, such as `local out=$(render)`,
+  which returns the status of the declaration. ShellCheck reports these forms as SC2314, SC2315, SC2251, and SC2155,
+  which the profile names as the native tool.
+- `swallowed-failure`: a check followed by `|| true`, `|| :`, or `|| return 0` in a test. A check is `[`, `[[`, `((`,
+  `test`, `grep -q`, or an assertion of bats-assert. A cleanup, such as `kill "$pid" || true`, and a guard of a
+  function, such as `[[ -n $x ]] || return 0` in `teardown`, stay allowed.
+- `broad-expected-failure`: `run ! grep` and `! grep` as the last command, which also pass when grep fails with the
+  status 2 of an error, where `run -1 grep` accepts only no match.
+- `proof-by-absent-log-line`, a candidate: `[[ $output != *"<text>"* ]]` where the production code spells out the text
+  with at least three words.
+
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
 for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages
@@ -383,9 +403,10 @@ gives one finding per line where the detectors of two profiles of a file find it
   dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`, `heuristics = "report"`,
   `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in `[tests.bats] bash` after an older one,
   a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and `[hook] tests` or `stop` turned off. A
-  first pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also
-  accepts the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in
-  the same way, so that a hook blocks on it.
+  glob of `[tests.bats.bash-files]` that named an older Bash loosens the check when its files then run with a Bash of
+  4.1 or later, because the change removes the glob or gives it such a Bash. A first pattern of `[exemptions] after`
+  changes the form of the exemption comment, and it counts only when it also accepts the plain form. The baseline guard
+  reports a configuration that cannot be read, such as one in two files, in the same way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
@@ -519,7 +540,9 @@ with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as no
 against the baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as
 errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
 `ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
-ignores such a failed check.
+ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that runs the files of the glob,
+such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob that matches a file decides,
+and the other files run with the Bash of `[tests.bats] bash`.
 
 ### Limits of the test scanner
 

@@ -81,6 +81,7 @@ class Scanner(
                 findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, it))
             }
         }
+        for (file in supportFiles(paths)) findings += scanFile(file, support = true)
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
         }
@@ -122,6 +123,15 @@ class Scanner(
         )
     }
 
+    private fun supportFiles(paths: List<String>?): List<SourceFile> =
+        (paths ?: context.repositoryFiles)
+            .filter { testFiles.mayBeSupport(it) && !context.link(it) }
+            .mapNotNull { path ->
+                context.read(path)?.takeIf { !generated(it) }?.let { text ->
+                    testFiles.supportOf(path, text.substringBefore('\n'))?.let { SourceFile(path, it, text) }
+                }
+            }
+
     private fun read(
         path: String,
         named: Boolean,
@@ -151,7 +161,10 @@ class Scanner(
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
-    private fun scanFile(file: SourceFile): List<ScanFinding> {
+    private fun scanFile(
+        file: SourceFile,
+        support: Boolean = false
+    ): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment, classBodies = false)
         val invalid =
             allowances.invalid.map {
@@ -167,7 +180,13 @@ class Scanner(
         val active =
             detectors
                 .filter { enabled(it.rule, file.path) }
-                .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
+                .filter {
+                    if (support) {
+                        it.support && context.applies(it.profile, file, support = true)
+                    } else {
+                        it.profile == Detector.ANY || context.applies(it.profile, file)
+                    }
+                }
         val findings =
             active
                 .flatMap { detector ->
