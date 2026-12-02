@@ -2,10 +2,10 @@ package de.seuhd.codeslop.cli.lang
 
 /**
  * The loops of a source file, found once per file. A polling loop waits for a condition. Such a loop is a `while` or
- * `until` loop, a loop with clauses whose condition is empty, negates, or calls a function, or a Go `for` without a
- * range and without clauses. Any loop whose body leaves it with `break` or `return` polls as well. A loop over a
- * collection or a count, such as the cases of a table-driven test, polls nothing. Neither does a loop that runs once,
- * such as a `do` loop with the condition `false` or a body that ends each pass with a `break` or `return`.
+ * `until` loop, a loop with clauses whose condition waits ([LoopClauses.polling]), or a Go `for` without a range and
+ * without clauses. Any loop whose body leaves it with `break` or `return` polls as well. A loop over a collection or a
+ * count, such as the cases of a table-driven test, polls nothing. Neither does a loop that runs once, such as a `do`
+ * loop with the condition `false` or a body that ends each pass with a `break` or `return`.
  */
 class Loops(
     private val tokens: Tokens
@@ -33,6 +33,7 @@ private class LoopFinder(
     )
 
     private val bodies = LoopBodies(tokens)
+    private val clauses = LoopClauses(tokens)
     private val language = tokens.file.language.id
 
     fun find(): List<Loop> =
@@ -83,7 +84,7 @@ private class LoopFinder(
         } else {
             Loop(
                 index..body.last,
-                (polling || bodies.clauses(open..headerEnd) || bodies.exits(body)) && !bodies.once(body)
+                (polling || clauses.polling(open..headerEnd) || bodies.exits(body)) && !bodies.once(body)
             )
         }
     }
@@ -102,8 +103,8 @@ private class LoopFinder(
         val header = (index + 1) until open
         val body = open..tokens.partner(open)
         val ranges = header.any { tokens.isWord(it, "range") }
-        val clauses = header.any { tokens.isSymbol(it, ";") }
-        val polls = (!ranges && !clauses) || bodies.clauses(header) || bodies.exits(body)
+        val separated = header.any { tokens.isSymbol(it, ";") }
+        val polls = (!ranges && !separated) || clauses.polling(header) || bodies.exits(body)
         return Loop(index..body.last, polls && !bodies.once(body))
     }
 
@@ -115,7 +116,7 @@ private class LoopFinder(
         while (loop == null && position < tokens.size) {
             if (command(position) && tokens.isWord(position, "do") && depth++ == 0) open = position
             if (command(position) && tokens.isWord(position, "done") && --depth == 0) {
-                val polls = !tokens.isWord(index, "for") || bodies.exits(open..position)
+                val polls = !tokens.isWord(index, "for") || clauses.arithmetic(index) || bodies.exits(open..position)
                 loop = Loop(index..position, polls && !bodies.shellOnce(open..position))
             }
             position++
@@ -183,18 +184,6 @@ private class LoopBodies(
         }
         return brace?.takeIf { it < tokens.size }
     }
-
-    fun clauses(header: IntRange): Boolean {
-        val separators = header.filter { tokens.isSymbol(it, ";") && depth(header.first, it) == 0 }
-        val condition = if (separators.size == 2) (separators[0] + 1) until separators[1] else null
-        return condition != null &&
-            (condition.isEmpty() || condition.any { tokens.isSymbol(it, "(") || tokens.isSymbol(it, "!") })
-    }
-
-    private fun depth(
-        from: Int,
-        index: Int
-    ): Int = (from + 1 until index).count { tokens.partner(it) > index && tokens[it].text in OPENING }
 
     fun exits(body: IntRange): Boolean {
         var index = body.first
@@ -266,7 +255,84 @@ private class LoopBodies(
     }
 
     private companion object {
-        private val OPENING = setOf("(", "[", "{")
         private val GUARDS = setOf("else", "->", "?:", "&&", "||", "=", "=>", "do", "?", ":")
+    }
+}
+
+private class LoopClauses(
+    private val tokens: Tokens
+) {
+    /**
+     * Whether the loop with the clauses in [header], in parentheses or without, polls. It polls when its condition is
+     * empty, negates, or calls a function, or when an operand of `&&` or `||` at its top level reads no variable of the
+     * first clause.
+     */
+    fun polling(header: IntRange): Boolean {
+        val inside = if (tokens.partner(header.first) == header.last) (header.first + 1) until header.last else header
+        val separators = inside.filter { tokens.isSymbol(it, ";") && top(inside, it) }
+        val condition = if (separators.size == 2) (separators[0] + 1) until separators[1] else null
+        return condition != null &&
+            (
+                condition.isEmpty() || condition.any { tokens.isSymbol(it, "(") || tokens.isSymbol(it, "!") } ||
+                    waits(declared(inside.first until separators[0]), condition)
+            )
+    }
+
+    /** Whether the shell `for` at [keyword] has arithmetic clauses, as in `for ((i = 0; i < n; i++))`, that poll. */
+    fun arithmetic(keyword: Int): Boolean =
+        tokens.isSymbol(keyword + 1, "(") && tokens.isSymbol(keyword + 2, "(") &&
+            polling((keyword + 2)..tokens.partner(keyword + 2))
+
+    private fun waits(
+        names: Set<String>,
+        condition: IntRange
+    ): Boolean {
+        val operators =
+            condition.filter { (tokens.isSymbol(it, "&&") || tokens.isSymbol(it, "||")) && top(condition, it) }
+        val bounds = listOf(condition.first - 1) + operators + (condition.last + 1)
+        val operands = bounds.zipWithNext { before, after -> (before + 1) until after }
+        return operators.isNotEmpty() && operands.any { operand -> operand.none { reads(it, names) } }
+    }
+
+    private fun declared(clause: IntRange): Set<String> {
+        val names = mutableSetOf<String>()
+        val targets = mutableListOf<String>()
+        var assigned = false
+        for (index in clause.filter { top(clause, it) }) {
+            val token = tokens[index]
+            when {
+                token.isSymbol("=") || token.isSymbol(":=") -> {
+                    names += targets
+                    assigned = true
+                }
+
+                token.isSymbol(",") -> {
+                    assigned = false
+                }
+
+                token.kind == Token.Kind.WORD && !assigned -> {
+                    targets += name(index)
+                }
+            }
+        }
+        return names
+    }
+
+    private fun reads(
+        index: Int,
+        names: Set<String>
+    ): Boolean =
+        tokens[index].kind == Token.Kind.WORD && name(index) in names &&
+            !tokens.isSymbol(index - 1, ".") && !tokens.isSymbol(index - 1, "?.")
+
+    private fun name(index: Int): String = tokens[index].text.removePrefix("$")
+
+    private fun top(
+        range: IntRange,
+        index: Int
+    ): Boolean = (range.first until index).none { tokens.partner(it) > index && tokens[it].text in OPENING }
+
+    private companion object {
+        private val OPENING = setOf("(", "[", "{")
     }
 }

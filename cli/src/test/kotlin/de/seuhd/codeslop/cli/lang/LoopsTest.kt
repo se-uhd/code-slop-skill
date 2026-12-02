@@ -118,7 +118,17 @@ class LoopsTest {
                     "for (const x of xs) {\n  function check(y) {\n    return y > 0\n  }\n  here()\n}",
                     false
                 ),
-                Arguments.of(typescript, "while (!ready()) {\n  items.forEach((item) => here(item))\n}", false)
+                Arguments.of(typescript, "while (!ready()) {\n  items.forEach((item) => here(item))\n}", false),
+                Arguments.of(typescript, "for (let i = 0; i < 100 && emitted.length === 0; i++) await here()", true),
+                Arguments.of(typescript, "for (let i = 0; ready || i < 3; i++) here()", true),
+                Arguments.of(typescript, "for (let i: number = 0; i < 3 && sent.i === 0; i++) here()", true),
+                Arguments.of(typescript, "for (let i = 0; i < 3 && sent?.i === 0; i++) here()", true),
+                Arguments.of(typescript, "for (; i < 3 && j < 3; i++) here()", true),
+                Arguments.of(typescript, "for (let i = 0; i < cases.length; i++) {\n  here()\n}", false),
+                Arguments.of(typescript, "for (let i = 0; i < n && cases[i].ok; i++) {\n  here()\n}", false),
+                Arguments.of(typescript, "for (let i = 0, n = 3; i < n && n > 1; i++) here()", false),
+                Arguments.of(typescript, "for (let i = 0; i < limits[a && b]; i++) here()", false),
+                Arguments.of(typescript, "for (let i = 0; i < \"a && b\".length; i++) here()", false)
             )
         }
 
@@ -147,7 +157,10 @@ class LoopsTest {
                 Arguments.of(go, "for {\n\there()", false),
                 Arguments.of(go, "for {\n\there(time.Second)\n\tbreak\n}", false),
                 Arguments.of(go, "for {\n\there()\n\tif done() {\n\t\tbreak\n\t}\n}", true),
-                Arguments.of(go, "for {\n\tselect {\n\tcase <-done:\n\t\treturn\n\tdefault:\n\t}\n\there()\n}", true)
+                Arguments.of(go, "for {\n\tselect {\n\tcase <-done:\n\t\treturn\n\tdefault:\n\t}\n\there()\n}", true),
+                Arguments.of(go, "for i := 0; i < 100 && count == 0; i++ {\n\there()\n}", true),
+                Arguments.of(go, "for i, j := 0, n; i < j && n > 0; i++ {\n\there()\n}", true),
+                Arguments.of(go, "for i, j := 0, n; i < j || j > 3; i, j = i+1, j-1 {\n\there()\n}", false)
             )
         }
 
@@ -170,7 +183,11 @@ class LoopsTest {
                 Arguments.of(shell, $$"while true; do\n  case $x in\n    a) break ;;\n  esac\n  here\ndone", true),
                 Arguments.of(shell, "while true; do\n  ( here; exit 0 )\ndone", true),
                 Arguments.of(shell, "while true; do\n  [ -f skip ] && continue\n  here\n  break\ndone", true),
-                Arguments.of(shell, "for f in a; do\n  here\n  break\ndone", false)
+                Arguments.of(shell, "for f in a; do\n  here\n  break\ndone", false),
+                Arguments.of(shell, "for ((i = 0; i < 100 && count == 0; i++)); do\n  here\ndone", true),
+                Arguments.of(shell, "for ((;;)); do\n  here\ndone", true),
+                Arguments.of(shell, "for ((i = 0; i < 3; i++)); do\n  here\ndone", false),
+                Arguments.of(shell, "for ((i = 0; \$i < 3 && \$i != 1; i++)); do here; done", false)
             )
         }
     }

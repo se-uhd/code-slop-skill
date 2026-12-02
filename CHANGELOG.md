@@ -25,6 +25,8 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- `fixed-sleep` leaves out a wait in a loop with clauses, in every language, when an operand of `&&` or `||` in its
+  condition reads no variable of the first clause, such as `emitted.length === 0` in `i < 100 && emitted.length === 0`.
 - One job of each CI run downloads the dependencies of Gradle, and the jobs of PIT read them offline from an artifact
   of the run. Six jobs that downloaded them at the same time got status 429 from Maven Central.
 - The baseline guard of the hooks and `scan-tests --check-baseline-against` pass the first baseline of a change that
