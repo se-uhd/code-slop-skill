@@ -70,6 +70,11 @@ class ScanContext(
     }
 
     private val production = mutableMapOf<String, List<SourceFile>>()
+    private val productionPaths: Map<String, List<String>> by lazy {
+        repositoryFiles
+            .mapNotNull { path -> testFiles.production(path)?.let { it.id to path } }
+            .groupBy({ it.first }, { it.second })
+    }
     private val phrases = mutableMapOf<String, Set<Phrase>>()
 
     private val declaredProfiles: Set<String> by lazy {
@@ -124,9 +129,7 @@ class ScanContext(
     fun production(language: String): List<SourceFile> =
         production.getOrPut(language) {
             val adapter = languages.firstOrNull { it.id == language } ?: return@getOrPut emptyList()
-            repositoryFiles
-                .filter { Languages.of(it, languages) == adapter && testFiles.isProduction(it) }
-                .mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
+            productionPaths[language].orEmpty().mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 
     /** The normalized phrases of the string literals of the production files of [language], without documentation. */

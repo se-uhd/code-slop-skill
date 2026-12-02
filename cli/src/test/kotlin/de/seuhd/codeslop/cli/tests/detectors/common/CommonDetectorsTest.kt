@@ -45,7 +45,7 @@ class CommonDetectorsTest {
     private fun source(path: String) = mapOf(path to "let empty = \"the cart is empty and closed\"\n")
 
     private fun context(files: List<String>) =
-        ScanContext(root, Config.EMPTY, TestFiles(Config.EMPTY), emptyList(), files)
+        ScanContext(root, Config.EMPTY, TestFiles(root, Config.EMPTY), emptyList(), files)
 
     private val asserted =
         """

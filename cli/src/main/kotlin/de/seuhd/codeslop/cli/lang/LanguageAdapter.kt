@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.lang
 
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.ServiceLoader
 
 /**
@@ -150,12 +152,37 @@ object Languages {
     fun byId(id: String): LanguageAdapter? = all.firstOrNull { it.id == id }
 
     /**
-     * The language among [languages] whose interpreter the shebang [line] names, such as `#!/usr/bin/env python3`, or
-     * null.
+     * The language among [languages] of the file at [path]: by its extension, and for a file without an extension by
+     * the interpreter that the shebang on its first line names, such as `#!/usr/bin/env bash`. [text] gives the text of
+     * the file or its start, and runs only for a file without an extension.
      */
-    fun ofShebang(
-        line: String,
+    fun of(
+        path: String,
+        languages: List<LanguageAdapter> = all,
+        text: () -> String?
+    ): LanguageAdapter? {
+        val name = path.substringAfterLast('/')
+        return if ('.' in name) {
+            val extension = name.substringAfterLast('.').lowercase()
+            languages.firstOrNull { extension in it.extensions }
+        } else {
+            text()?.let { ofShebang(it.lineSequence().first(), languages) }
+        }
+    }
+
+    /**
+     * The language among [languages] of the file at [path] relative to [root], as the other [of] decides. Of a file
+     * without an extension, it reads only the first line, and a file that it cannot read has no language.
+     */
+    fun of(
+        root: Path,
+        path: String,
         languages: List<LanguageAdapter> = all
+    ): LanguageAdapter? = of(path, languages) { head(root.resolve(path)) }
+
+    private fun ofShebang(
+        line: String,
+        languages: List<LanguageAdapter>
     ): LanguageAdapter? {
         val words =
             line
@@ -170,16 +197,14 @@ object Languages {
         return languages.firstOrNull { name.isNotEmpty() && name in it.interpreters }
     }
 
-    /** The language of [path] by its extension among [languages], or null. */
-    fun of(
-        path: String,
-        languages: List<LanguageAdapter> = all
-    ): LanguageAdapter? {
-        val extension = path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
-        return languages.firstOrNull { extension in it.extensions }
-    }
+    private fun head(file: Path): String? =
+        file.takeIf { Files.isRegularFile(it) }?.let {
+            runCatching { Files.newInputStream(it).use { input -> String(input.readNBytes(MAX_SHEBANG_BYTES)) } }
+                .getOrNull()
+        }
 
     private const val ENV = "env"
+    private const val MAX_SHEBANG_BYTES = 512
     private val SPACE = Regex("""\s+""")
     private val VERSION = Regex("""[\d.]+$""")
 }

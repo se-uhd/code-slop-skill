@@ -159,6 +159,22 @@ class GlossaryEdgesTest {
     }
 
     @Test
+    fun `the command reads a script without an extension by its shebang, and leaves out a generated one`() {
+        val repository = GitRepository.init(dir.resolve("scripts"))
+        repository.write("bin/notify", "#!/usr/bin/env bash\n# a cache entry\nCACHE_ENTRY=1\n# a cache entry\n")
+        repository.write(".venv/bin/pip", "#!/usr/bin/env python3\n# a stale entry\n# a stale entry\nSTALE_ENTRY = 1\n")
+        repository.write("bin/README", "a stale entry\n\na stale entry\n")
+
+        val table =
+            GlossaryCommand(
+                repository.root,
+                Config.EMPTY
+            ).run(check = false, glossaryPath = null, exclude = emptyList(), minUses = 2)
+
+        assertThat(table.notes.drop(1)).anyMatch { "cache entry" in it }.noneMatch { "stale entry" in it }
+    }
+
+    @Test
     fun `an abbreviation ends no sentence, a term in a longer term is no use, and a lowercase article counts`() {
         val glossary =
             Glossary(

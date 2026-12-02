@@ -35,7 +35,7 @@ class ToolDirectoriesTest {
         assertThat(
             RepositoryScan(root).errors("repeats-production-text", "src/labels.test.ts", text, production)
         ).containsExactly(5)
-        assertThat(TestFiles(Config.EMPTY).isProduction(".github/scripts/release.ts"))
+        assertThat(TestFiles(root, Config.EMPTY).isProduction(".github/scripts/release.ts"))
             .isFalse()
     }
 }
