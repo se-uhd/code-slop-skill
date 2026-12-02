@@ -187,7 +187,7 @@ class LoopsTest {
                 Arguments.of(shell, "for ((i = 0; i < 100 && count == 0; i++)); do\n  here\ndone", true),
                 Arguments.of(shell, "for ((;;)); do\n  here\ndone", true),
                 Arguments.of(shell, "for ((i = 0; i < 3; i++)); do\n  here\ndone", false),
-                Arguments.of(shell, "for ((i = 0; \$i < 3 && \$i != 1; i++)); do here; done", false)
+                Arguments.of(shell, $$"for ((i = 0; $i < 3 && $i != 1; i++)); do here; done", false)
             )
         }
     }

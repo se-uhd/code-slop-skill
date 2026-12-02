@@ -289,7 +289,12 @@ private class LoopClauses(
     ): Boolean {
         val operators =
             condition.filter { (tokens.isSymbol(it, "&&") || tokens.isSymbol(it, "||")) && top(condition, it) }
-        val bounds = listOf(condition.first - 1) + operators + (condition.last + 1)
+        val bounds =
+            buildList {
+                add(condition.first - 1)
+                addAll(operators)
+                add(condition.last + 1)
+            }
         val operands = bounds.zipWithNext { before, after -> (before + 1) until after }
         return operators.isNotEmpty() && operands.any { operand -> operand.none { reads(it, names) } }
     }
