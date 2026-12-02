@@ -9,6 +9,7 @@ import java.util.ServiceLoader
  * and the syntax of comments and string literals. Each adapter is a service in `META-INF/services`, so that a new
  * language adds an adapter and changes no other code.
  */
+@JvmDefaultWithoutCompatibility
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
     val id: String
