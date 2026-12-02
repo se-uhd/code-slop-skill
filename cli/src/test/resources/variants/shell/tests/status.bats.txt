@@ -1,0 +1,37 @@
+#!/usr/bin/env bats
+
+# The forms of the status of a command and of a check, with the real cases of the tests of seuhd-infra at 180497a.
+
+@test "the install leaves a keys file without keys" {
+  run bin/tool.sh
+  [ "$status" -eq 0 ]
+  run ! grep -q '^[^#]' "$KEYS_FILE" # variant S01 broad-expected-failure: tests/mac-install.bats:139
+  run -1 grep -q '^[^#]' "$KEYS_FILE"
+}
+
+@test "a new certificate is reported once" {
+  local end=$(($(date '+%s') + 89 * 86400)) # variant S02 ignored-check-status: tests/nas-cert-check.bats:356
+  echo "$end" >end
+  run bin/tool.sh
+  [ "$status" -eq 0 ]
+}
+
+@test "the log has no error" {
+  run bin/tool.sh
+  ! grep -q error <<<"$output" # variant S03 ignored-check-status
+  [ "$status" -eq 0 ]
+}
+
+@test "the last negation decides the test" {
+  run bin/tool.sh
+  [ "$status" -eq 0 ]
+  ! grep -q error <<<"$output" # variant S04 broad-expected-failure
+}
+
+@test "the dump is not empty" {
+  run bin/tool.sh
+  [ "$status" -eq 0 ]
+  [ -s dump.sql ] || true # variant S05 swallowed-failure
+  grep -q done <<<"$output" || : # variant S06 swallowed-failure
+  kill "$pid" 2>/dev/null || true
+}

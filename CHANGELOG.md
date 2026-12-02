@@ -5,6 +5,19 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- The detectors of Bats report `! cmd` in the middle of a test and `local out=$(cmd)` as `ignored-check-status`, and a
+  check before `|| true`, `|| :`, or `|| return 0` in a test as `swallowed-failure`.
+- `run ! grep` and `! grep` at the end of a test are `broad-expected-failure`, since they also pass on the status 2 of
+  grep. The profile of Bats names ShellCheck as the native tool of `ignored-check-status`.
+- `proof-by-absent-log-line` of Bats finds `[[ $output != *"<text>"* ]]` for a text that the production code spells
+  out, and `uncontrolled-clock-or-locale` finds a check that reads `SECONDS`.
+- The scanner reads a script without an extension in a directory of the tests as a support file, with the detectors of
+  support files only, such as `double-reads-arguments-by-position` of Bats.
+- `[tests.bats.bash-files]` names the Bash of the files of a glob, and `change-weakens-test` reports a glob of an old
+  Bash that the change removes or gives a Bash of 4.1 or later.
+
 ### Changed
 
 - `repeats-production-text` and `compares-incidental-prose` read the text of a local value, such as `expected` in
@@ -17,6 +30,8 @@ in the README. Every release is also a Git tag.
   texts stay compared text. The searches of every profile of the language apply to this choice.
 - The profile of Playwright names its locators `getByText`, `getByLabel`, and the like as searches, and the profiles
   of Jest and Vitest name `querySelector` of the DOM.
+- `double-reads-arguments-by-position` of Bats also reads `${@: -N}` in a double-quoted string, and `fixed-sleep`
+  finds a sleep that `flock` runs with its lock, such as `flock "$LOCK" sleep 2 &`.
 
 ### Fixed
 

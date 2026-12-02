@@ -1,0 +1,44 @@
+package de.seuhd.codeslop.cli.tests
+
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.support.Repository
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/** A script without an extension in a directory of the tests supports them, and only some detectors read it. */
+class SupportFilesTest {
+    @TempDir
+    lateinit var work: Path
+
+    private fun repository(): Repository =
+        Repository(work).apply {
+            write("tests/nas-acme/iptables", $$"#!/usr/bin/env bash\ntarget=${*: -1}\nsleep 1\n")
+            write("tests/nas-acme/notes", $$"target=${*: -1}\n")
+            write("tests/nas-acme/helper.sh", $$"#!/usr/bin/env bash\ntarget=${*: -1}\n")
+            write("tests/nas-acme/fake.py", $$"#!/usr/bin/env python3\nprint('${*: -1}')\n")
+            write("bin/iptables", $$"#!/usr/bin/env bash\ntarget=${*: -1}\n")
+            write("tests/a.bats", $$"@test \"x\" {\n  run iptables\n  [ \"$status\" -eq 0 ]\n}\n")
+        }
+
+    @Test
+    fun `reads a stub script with a shebang in a directory of the tests only with the detectors of support files`() {
+        val result = Scanner(repository().root, Config.EMPTY).scan(null)
+
+        assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("tests/nas-acme/iptables:2 double-reads-arguments-by-position")
+        assertThat(result.errors).isEmpty()
+    }
+
+    @Test
+    fun `reads a support file that a caller names, and leaves out one that the configuration excludes`() {
+        val root = repository().root
+        val exclude = "[tests]\nexclude = [{ path = \"tests/nas-acme/**\", reason = \"the stubs of acme\" }]\n"
+        val excluded = Config(Toml.parse(exclude))
+
+        assertThat(Scanner(root, Config.EMPTY).scan(listOf("tests/nas-acme/iptables")).candidates).hasSize(1)
+        assertThat(Scanner(root, excluded).scan(null).candidates).isEmpty()
+    }
+}
