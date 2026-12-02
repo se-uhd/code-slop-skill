@@ -63,9 +63,9 @@ class CommentExtractorTest {
     fun `in a shell script, a comment above an assignment at the start of a line is a doc comment`() {
         val script =
             "# shellcheck shell=bash\n# Shared helpers for the commands in bin/.\n\n" +
-                "LOCK_DIR=${'$'}{LOCK_DIR:-/run/seuhd-infra}\n" +
+                $$"LOCK_DIR=${LOCK_DIR:-/run/seuhd-infra}\n" +
                 "# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own\n" +
-                "# ends within its TimeoutStartSec of 10 minutes.\nLOCK_WAIT_SECONDS=${'$'}{LOCK_WAIT_SECONDS:-900}\n" +
+                $$"# ends within its TimeoutStartSec of 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}\n" +
                 "# Root-owned and outside the repository.\nALLOWED_SIGNERS=/etc/seuhd-infra/allowed_signers\n" +
                 "# The hosts.\nHOSTS[0]=a\n# More hosts.\nHOSTS+=(b)\n# The mode.\ndeclare -r MODE=dry\n" +
                 "# The id.\ntypeset ID=1\n# The key.\nreadonly KEY\n# The path.\nexport PATH=/bin\n" +
