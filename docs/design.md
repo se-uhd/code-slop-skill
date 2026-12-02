@@ -645,10 +645,12 @@ which only the review skills and the hooks of these texts read. They have three 
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
-data, of the copies of `vendor`, or of the generated files of a language adapter. The words of a rule go through
-`AvoidedWords`, the mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of
-the repository, which names its replacement, only where a check of that entry runs on the same text and fails as the
-rule does: `no-avoided-words-in-comments` in the comments of a repository whose `[comments] rules` names it,
+data, of the copies of `vendor`, or of the generated files of a language adapter. `check/CheckedFiles.kt` is the one
+choice of these files, and `check-comments` and `check-messages` read the files that it chooses as well, so that the
+comment rules leave out the same files as the writing rules. The words of a rule go through `AvoidedWords`, the
+mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of the repository,
+which names its replacement, only where a check of that entry runs on the same text and fails as the rule does:
+`no-avoided-words-in-comments` in the comments of a repository whose `[comments] rules` names it,
 `no-avoided-words-in-markdown` in Markdown files, and `no-avoided-words-in-messages` in commit messages and messages. In
 the texts of a session, `no-avoided-words-in-messages` gives a note, so the rule keeps its finding and
 `no-avoided-words-in-messages` adds the note. An exemption comment with the key of a writing rule exempts the lines that

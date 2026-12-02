@@ -422,6 +422,23 @@ class DispatcherTest {
         assertThat(output.stderr.lines().filter { "(comment-is-a-pointer)" in it }).hasSize(1)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `leaves the comments of an edited copy that vendor manages to the plugin`(client: String) {
+        val copy = ".claude/hooks/code-slop-hook.sh"
+        val own = "scripts/a.sh"
+        repository.write(copy, "#!/bin/sh\ntrue\n# A narrative comment.\ntrue\n")
+        repository.write(own, "#!/bin/sh\ntrue\n# A narrative comment.\ntrue\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
+
+        val copied = dispatcher.handle(Events.edit(client, repository.root, copy))
+        val owned = dispatcher.handle(Events.edit(client, repository.root, own))
+
+        assertThat(copied).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(owned.stderr).contains("$own:3:").contains("(comment-is-a-pointer)")
+    }
+
     @Test
     fun `applies the writing rules to the comments of an edited file when the kinds of writing include comment`() {
         val script = "scripts/a.sh"
