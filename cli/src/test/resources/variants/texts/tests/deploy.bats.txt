@@ -18,6 +18,19 @@
   assert_output "${expected}"
 }
 
+@test "echoes the order of an argument" {
+  [ "$(bin/deploy.sh "Your order is on its way today")" = "Your order is on its way today" ]
+}
+
+@test "echoes the order of a local value" {
+  text="Your order is on its way today"
+  assert_equal "$(bin/deploy.sh "$text")" "$text"
+}
+
+@test "counts the order in the log" {
+  assert_equal "$(grep -c "Your order is on its way" log)" 1 # variant M7u repeats-production-text: the text of a search
+}
+
 @test "reports no order without one" {
   run bin/deploy.sh --empty
   [[ $output != *"Your order is on its way"* ]]

@@ -1124,8 +1124,8 @@ In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(
 `jest.config.*`.
 
 repeats-production-text reads a call whose name matches
-`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the texts of
-its arguments, and `toBeInTheDocument` as a check that it finds them.
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
+as a search for the texts of its arguments, and `toBeInTheDocument` as a check that it finds them.
 
 ### focused-test
 
@@ -1488,6 +1488,9 @@ Native tool `playwright.config` covers focused-test:
 In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]` and the skips that match
 `\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(`.
 
+repeats-production-text reads a call whose name matches `getBy(?:Text|Label|Placeholder|AltText|Title)` as a search for
+the texts of its arguments.
+
 ### assertion-not-awaited
 
 Bad:
@@ -1625,8 +1628,8 @@ skips that match `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or
 compares the thresholds in `vitest.config.*` and `vite.config.*`.
 
 repeats-production-text reads a call whose name matches
-`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the texts of
-its arguments, and `toBeInTheDocument` as a check that it finds them.
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
+as a search for the texts of its arguments, and `toBeInTheDocument` as a check that it finds them.
 
 ### focused-test
 

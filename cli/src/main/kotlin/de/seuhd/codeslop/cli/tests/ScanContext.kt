@@ -23,7 +23,7 @@ class ScanContext(
     val root: Path,
     val config: Config,
     val testFiles: TestFiles,
-    private val profiles: List<Profile>,
+    val profiles: List<Profile>,
     files: List<String>? = null,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
@@ -167,6 +167,17 @@ class ScanContext(
 fun ScanContext.searches(file: SourceFile): Profile.Searches =
     testProfiles(file).fold(shared(SearchSettings.TABLE) { SearchSettings.of(config) }) { all, profile ->
         all + profile.searches
+    }
+
+/**
+ * The searches of a text of every profile of [language] and of `[tests.searches]`. They hold the profiles that do not
+ * apply to a file as well, such as the queries of Testing Library in a test of `node:test`.
+ */
+fun ScanContext.searchesOf(language: String): Profile.Searches =
+    shared("searches:$language") {
+        profiles.filter { it.language == language }.fold(SearchSettings.of(config)) { all, profile ->
+            all + profile.searches
+        }
     }
 
 /** The expectations of the test doubles of the profiles that apply to [file], whose texts are no test inputs. */

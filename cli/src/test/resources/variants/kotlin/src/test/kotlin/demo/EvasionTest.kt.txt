@@ -152,6 +152,24 @@ class EvasionTest {
     }
 
     @org.junit.jupiter.api.Test
+    fun e30() {
+        assertThat(echo("The rating has too many stars for this coffee today")).isEqualTo("The rating has too many stars for this coffee today")
+        assertEquals("The rating has too many stars for this coffee", echo("The rating has too many stars for this coffee")) // variant E30 repeats-production-text: a copy of a whole production text
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e31() {
+        val note = "The rating has too many stars for this coffee today"
+        assertEquals(note, echo(text = note))
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e32() {
+        assertTrue(Rating(1).toString().contains("The rating has too many stars for this coffee")) // variant E32 repeats-production-text: the text of a search
+        assertEquals(listOf("The rating has too many stars for this coffee today"), notes()) // variant E33 repeats-production-text: a value that listOf builds
+    }
+
+    @org.junit.jupiter.api.Test
     fun m10() {
         assertThrows<IllegalArgumentException> { Rating(Rating.MAX_STARS + 1) } // variant test-model-assumptions boundary-from-production-constant
     }

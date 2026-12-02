@@ -11,6 +11,12 @@ in the README. Every release is also a Git tag.
   `isEqualTo(expected)`, in each language of the scanner. The finding names the line of the text.
 - The text of a local value is a test input when the test uses the value outside the checks before a check reads it,
   such as `send(prompt)` before `assertEquals(prompt, last())`.
+- A string literal or a local value in the arguments of a call inside a compared value is a test input, such as
+  `f("x")` in `assertEquals("x", f("x"))`, so a compared text with the same text is supplied.
+- A search, a builder of a value such as `fmt.Sprintf` or `listOf`, and a matcher of a chain give no input, so their
+  texts stay compared text. The searches of every profile of the language apply to this choice.
+- The profile of Playwright names its locators `getByText`, `getByLabel`, and the like as searches, and the profiles
+  of Jest and Vitest name `querySelector` of the DOM.
 
 ## [2026-12] - 2026-12-01
 

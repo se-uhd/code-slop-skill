@@ -8,7 +8,7 @@ import java.nio.file.Path
 
 /**
  * `repeats-production-text` reads a query of Testing Library under `.not.toBeInTheDocument()` as a check of absence, as
- * the profiles say.
+ * the profiles say. The text of a query stays compared text, and the text of another call is a test input.
  */
 class TestingLibraryTest {
     @TempDir
@@ -37,7 +37,7 @@ class TestingLibraryTest {
 
         assertThat(
             RepositoryScan(root).errors("repeats-production-text", "src/greet.test.ts", text, production)
-        ).containsExactly(7, 8)
+        ).containsExactly(7)
     }
 
     @Test

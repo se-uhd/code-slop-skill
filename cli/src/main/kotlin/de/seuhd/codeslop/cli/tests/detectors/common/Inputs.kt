@@ -11,16 +11,22 @@ import de.seuhd.codeslop.cli.tests.TestRanges
 internal class Inputs(
     file: SourceFile,
     checks: List<IntRange>,
-    private val tests: TestSpans
+    private val tests: TestSpans,
+    given: List<Span>
 ) {
     private val checked = Ranges(checks)
     private val texts = mutableMapOf<Int, MutableMap<String, Int>>()
+    private val given = mutableMapOf<Int, MutableSet<String>>()
 
     init {
         for (span in file.strings - file.documentation) {
             val test = if (span.start in checked) null else tests.of(span.start)
             val text = Phrases.normalize(file.text.substring(span.range))
             test?.let { texts.getOrPut(it, ::mutableMapOf).putIfAbsent(text, span.start) }
+        }
+        for (span in given) {
+            val text = Phrases.normalize(file.text.substring(span.range))
+            tests.of(span.start)?.let { this.given.getOrPut(it, ::mutableSetOf).add(text) }
         }
     }
 
@@ -31,7 +37,10 @@ internal class Inputs(
     fun supplies(
         span: Span,
         text: String
-    ): Boolean = tests.of(span.start)?.let { texts[it]?.get(text) }?.let { it < span.start } == true
+    ): Boolean =
+        tests.of(span.start)?.let { test ->
+            texts[test]?.get(text)?.let { it < span.start } == true || given[test]?.contains(text) == true
+        } == true
 
     /** Whether [offset] is outside every check, such as a local value in an argument of the code under test. */
     fun outside(offset: Int): Boolean = offset !in checked

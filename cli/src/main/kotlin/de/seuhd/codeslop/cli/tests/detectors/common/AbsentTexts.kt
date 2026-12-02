@@ -87,6 +87,12 @@ internal object AbsentTexts {
             .map { tokens[it.first].start until tokens[it.last].end }
     }
 
+    /** Whether [call] searches a text, such as `strings.Contains`, `contains(x)`, or a search of [library]. */
+    fun searches(
+        call: Call,
+        library: Profile.Searches
+    ): Boolean = call.name in CONTAINS || call.simpleName in METHODS || library.searches(call.simpleName)
+
     /** Whether the test command [command] of a shell, such as `[[ $output != *"x"* ]]`, passes without its text. */
     fun absent(command: ShellCommands.Command): Boolean {
         val operators = command.arguments.filter { it in SHELL }

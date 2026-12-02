@@ -23,6 +23,19 @@ func TestSummary(t *testing.T) {
 	_ = Find("the list of the changes is complete")
 }
 
+func TestCallInputs(t *testing.T) {
+	if Find("the user was not found today") != "the user was not found today" {
+		t.Fatal("the text changed")
+	}
+	query := "the user was not found today"
+	if query != Find(query) {
+		t.Fatal("the query changed")
+	}
+	if got := Find("x"); got != fmt.Sprintf("%s today", "the user was not found") { // variant M7q repeats-production-text: a value that fmt.Sprintf builds
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestLocalValue(t *testing.T) {
 	want := "the user was not found" // variant M7p repeats-production-text: a local value that a comparison reads
 	if got := Find("x"); got != want {
