@@ -128,17 +128,22 @@ object Sources {
     }
 
     /**
-     * The messages of a source file: the string literals in the arguments and the trailing lambda of a call whose name
-     * matches `calls` of `[messages]` of the comment profile of its language, or [extra]. The strings after a command
-     * of `commands`, such as `echo`, are messages up to its end, which in a substitution is the bracket that closes it.
+     * The string literals of a source file in a call or after a command of `[messages]` of the profile of its language
+     * or of [repository], whose commands join a profile with commands. A call takes its arguments and trailing lambda,
+     * and a command, such as `echo`, takes the strings up to its end or the bracket that closes its substitution.
      */
     fun messages(
         file: SourceFile,
-        extra: List<Regex> = emptyList()
+        repository: MessageSettings = MessageSettings.NONE
     ): List<Passage> {
         val table = profile(file.language.id)
-        val calls = table.strings("calls").orEmpty().map(::Regex) + extra
-        val commands = table.strings("commands").orEmpty().toSet()
+        val calls = table.strings("calls").orEmpty().map(::Regex) + repository.calls
+        val commands =
+            table
+                .strings("commands")
+                .orEmpty()
+                .toSet()
+                .let { if (it.isEmpty()) it else it + repository.commands }
         val tokens = file.tokens
         val literals = tokens.literals.among(callStrings(file, calls) + commandStrings(tokens, commands))
         return literals
