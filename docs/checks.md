@@ -158,7 +158,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
-| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
+| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules, also a file of the request |
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of `comment-is-a-pointer`: `adr`, `adr-draft`, `doc`, `external` |
 | `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
@@ -268,16 +268,17 @@ words is a problem of the configuration, and so is a key that the table does not
 as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
 comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
-their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
-quotation in straight, single, or typographic quotes are no prose of the writer, also when they span lines of a
-paragraph, but `no-typographic-characters` still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`,
-opens no quotation, and an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a
-passage is in another language when most of its letters are of another script than Latin, or when it holds two or more
-words of another language and more of them than function words of English. Such a word is a function word of German,
-French, Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as
-`ß` or `é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the
-text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a
-writing rule exempts the lines that `[exemptions]` describes.
+their wording, also in `code-slop writing` and in the comment rules of `check-comments`, which read the same files as
+the writing rules. A code span, a code block, a quoted passage of a Markdown file, and a quotation in straight, single,
+or typographic quotes are no prose of the writer, also when they span lines of a paragraph, but
+`no-typographic-characters` still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no
+quotation, and an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a passage is in
+another language when most of its letters are of another script than Latin, or when it holds two or more words of
+another language and more of them than function words of English. Such a word is a function word of German, French,
+Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as `ß` or
+`é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of
+an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a writing
+rule exempts the lines that `[exemptions]` describes.
 
 `sentence-case-headings`, the sentence case of headings, and `no-stock-phrases`, the plain forms of the phrases of
 ai-slop, state conventions, not marks of generated text: People who write title case or `need not` follow another style

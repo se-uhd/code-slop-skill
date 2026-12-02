@@ -38,7 +38,7 @@ class WritingChecksTest {
                         "[writing.rules.no-appeal-to-familiarity]\nenabled = false\n" +
                         "[writing.rules.W99]\nenabled = false\nreason = 'a reason'\n"
                 ),
-                null
+                dir
             )
 
         assertThat(checks.kinds).containsExactly(TextKind.COMMENT)
@@ -208,7 +208,7 @@ class WritingChecksTest {
 
     @Test
     fun `a setting of the wrong type, an unknown key, and a looser maximum without a reason are problems`() {
-        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), null).problems
+        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), dir).problems
 
         assertThat(problems("kinds = 'comment'\n")).hasSize(1)
         assertThat(problems("kind = ['comment']\n")).hasSize(1)
@@ -226,11 +226,11 @@ class WritingChecksTest {
         val loose =
             WritingChecks(
                 config("[writing]\nmax-sentence-words = { words = 50, reason = 'the logs quote tables' }\n"),
-                null
+                dir
             )
         val long = Passage(TextKind.COMMENT, "a.kt", 1, listOf((1..40).joinToString(" ") { "word" } + "."))
         assertThat(loose.violations(listOf(long))).isEmpty()
-        assertThat(WritingChecks(config("[writing]\n"), null).violations(listOf(long))).hasSize(1)
+        assertThat(WritingChecks(config("[writing]\n"), dir).violations(listOf(long))).hasSize(1)
     }
 
     @Test
