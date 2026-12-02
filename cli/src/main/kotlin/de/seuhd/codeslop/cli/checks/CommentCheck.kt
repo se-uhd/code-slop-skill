@@ -14,7 +14,6 @@ import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentRules
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
-import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Scanner
@@ -25,7 +24,6 @@ import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
-import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
@@ -79,7 +77,7 @@ class CommentCheck : Check {
         val violations =
             paths.sorted().flatMap { path ->
                 val file = request.root.resolve(path)
-                val language = if (file.isRegularFile()) language(path, file) else null
+                val language = if (file.isRegularFile()) Languages.of(request.root, path) else null
                 val source = language?.let { SourceFile(path, it, file.readText()) }
                 if (source == null || Scanner.generated(source.text)) emptyList() else run.check(source)
             }
@@ -151,18 +149,6 @@ class CommentCheck : Check {
                     )
                 }
             }
-
-    private fun language(
-        path: String,
-        file: Path
-    ): LanguageAdapter? {
-        val byExtension = Languages.of(path)
-        return when {
-            byExtension != null -> byExtension
-            path.substringAfterLast('/').contains('.') -> null
-            else -> Languages.ofShebang(file.toFile().useLines { it.firstOrNull() }.orEmpty())
-        }
-    }
 
     private companion object {
         const val AVOIDED_WORDS = "no-avoided-words-in-comments"

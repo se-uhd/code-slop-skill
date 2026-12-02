@@ -20,6 +20,10 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- A file without an extension has the language that its shebang names in every part of code-slop, as before only in
+  `check-comments`, so `repeats-production-text` reads the strings of a script such as `bin/notify` as production code.
+- `check-messages`, `code-slop writing`, and the glossary read the scripts without an extension, and the launcher
+  passes the edit of a file whose first line starts with `#!`, so the hook checks such a script after an edit.
 - One job of each CI run downloads the dependencies of Gradle, and the jobs of PIT read them offline from an artifact
   of the run. Six jobs that downloaded them at the same time got status 429 from Maven Central.
 - In `build.yml` and `release.yml`, the jobs of PIT start after the job `build`, which downloads the dependencies.

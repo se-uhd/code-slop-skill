@@ -120,7 +120,7 @@ class BaselineGuard(
             "The baseline only falls: The command scan-tests --update-baseline lowers a count and never raises it, " +
                 "and CI fails on a baseline that allows more than the base of the change. Restore ${before.path} " +
                 "as it was at $label$command$path, then fix each new error of the tests."
-        ) + ExemptionExample(config).lines(errors)
+        ) + ExemptionExample(config).lines(root, errors)
     }
 
     companion object {

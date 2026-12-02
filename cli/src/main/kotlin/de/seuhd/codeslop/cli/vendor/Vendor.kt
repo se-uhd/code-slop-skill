@@ -27,7 +27,7 @@ class Vendor(
 ) {
     private val root: Path = root.toRealPath()
     private val layout = Layout(config.table("vendor"), plugin, version)
-    private val contents = Contents(this.root, plugin, layout, TestFiles(config))
+    private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
     private val copies = Copies(this.root)
 
     /** The files that this version writes, by their path relative to the root. */

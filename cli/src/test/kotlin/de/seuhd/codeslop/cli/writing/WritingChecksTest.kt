@@ -357,6 +357,36 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `the checks and the report read a script without an extension by the interpreter of its shebang`() {
+        val repository = GitRepository.init(dir.resolve("scripts"))
+        val script = "#!/usr/bin/env bash\n# Utilizes the cache.\necho \"Seamlessly sent\"\n"
+        repository.write("bin/notify", script)
+        repository.write(
+            "tools/.venv/bin/pip",
+            "#!/usr/bin/env python3\n# Utilizes the cache.\nprint(\"Seamlessly\")\n"
+        )
+        repository.write("bin/README", "Utilizes the cache.\n")
+        val toml = "[messages]\nlanguages = ['shell', 'python']\n[writing]\nkinds = ['comment', 'message']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        val comments = CommentCheck().check(request).violations
+        val messages = MessageCheck().check(request).violations
+        val report =
+            WritingReport(repository.root, config(toml)).findings(
+                setOf(TextKind.COMMENT, TextKind.MESSAGE),
+                null,
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(rules(comments)).containsExactly("bin/notify:2 no-inflated-verbs")
+        assertThat(rules(messages)).containsExactly("bin/notify:3 no-magic-adverbs")
+        assertThat(report.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("bin/notify:2 no-inflated-verbs", "bin/notify:3 no-magic-adverbs")
+    }
+
+    @Test
     fun `the report leaves out the lines that an exemption comment exempts, as the checks do`() {
         val repository = GitRepository.init(dir.resolve("exempted"))
         repository.write(
