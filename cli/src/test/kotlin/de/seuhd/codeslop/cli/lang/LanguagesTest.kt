@@ -31,6 +31,22 @@ class LanguagesTest {
         assertThat(Minimal.exampleTestPath).isNull()
     }
 
+    @Test
+    fun `an adapter without its optional settings scans its tests and reads no shebang, generated file, or word`() {
+        assertThat(Minimal.scanned).isTrue()
+        assertThat(Languages.of("bin/run", listOf(Minimal)) { "#!/bin/sh" }).isNull()
+        assertThat(listOf(Minimal.interpreters, Minimal.generated, Minimal.reserved)).allMatch { it.isEmpty() }
+    }
+
+    @Test
+    fun `a string that is a statement of its own documents the code only in a language with docstrings`() {
+        val kotlin = SourceFile("A.kt", KotlinLanguage(), "fun f() {\n    \"text\"\n}\n")
+        val python = SourceFile("a.py", Languages.byId("python")!!, "def f():\n    \"text\"\n")
+
+        assertThat(kotlin.documentation).isEmpty()
+        assertThat(python.documentation).hasSize(1)
+    }
+
     @ParameterizedTest(name = "{0} is {1}")
     @CsvSource(
         "'#!/usr/bin/env -S VAR=1 python3.12 -u', python",
