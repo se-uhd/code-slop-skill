@@ -11,12 +11,10 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.tests.Scanner
-import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.writing.MessageSettings
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
-import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
@@ -52,23 +50,8 @@ class MessageCheck : Check {
         settings: MessageSettings,
         languages: List<LanguageAdapter>
     ): CheckResult {
-        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty()
-        val paths =
-            if (requested.isEmpty()) {
-                Git.paths(request.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-            } else {
-                requested.map {
-                    (
-                        if (it.isAbsolute) {
-                            request.root.relativize(
-                                it
-                            )
-                        } else {
-                            it
-                        }
-                    ).normalize().invariantSeparatorsPathString
-                }
-            }
+        val requested = (request.target as? CheckTarget.Files)?.paths?.ifEmpty { null }
+        val paths = writing.files.of(requested)
         val exemptionComment =
             ExemptionComment.from(
                 request.config,
@@ -77,11 +60,11 @@ class MessageCheck : Check {
                     .toSet()
             )
         val violations =
-            paths.sorted().flatMap { path ->
+            paths.flatMap { path ->
                 val language = Languages.of(path, languages)
                 val file = request.root.resolve(path)
                 val source =
-                    if (language != null && message(path, language, writing) && file.isRegularFile()) {
+                    if (language != null && message(path, language) && file.isRegularFile()) {
                         SourceFile(path, language, file.readText())
                     } else {
                         null
@@ -98,9 +81,8 @@ class MessageCheck : Check {
 
     private fun message(
         path: String,
-        language: LanguageAdapter,
-        writing: WritingChecks
-    ): Boolean = language.testPatterns.none { it.containsMatchIn(path) } && writing.applies(TextKind.MESSAGE, path)
+        language: LanguageAdapter
+    ): Boolean = language.testPatterns.none { it.containsMatchIn(path) }
 
     private companion object {
         const val NOTHING =
