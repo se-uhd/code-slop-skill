@@ -16,6 +16,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 
 private const val PROFILE = "kotlin/jvm"
 
@@ -241,13 +242,11 @@ class JvmSourceText : Detector {
 
 /** `uncontrolled-clock-or-locale`: the wall clock. */
 class JvmClock :
-    PatternDetector(
-        "uncontrolled-clock-or-locale",
+    ClockDetector(
         PROFILE,
         """\b(?:Instant|LocalDate|LocalDateTime|ZonedDateTime|OffsetDateTime|LocalTime)\.now\s*\(\s*\)|""" +
             """\bSystem\.currentTimeMillis\s*\(""",
-        "The test reads the wall clock. Pass a fixed clock if an assertion depends on the time.",
-        Severity.CANDIDATE
+        "The test reads the wall clock. Pass a fixed clock if an assertion depends on the time."
     )
 
 /** `swallowed-failure`: runCatching around the code under test can swallow a failure. */

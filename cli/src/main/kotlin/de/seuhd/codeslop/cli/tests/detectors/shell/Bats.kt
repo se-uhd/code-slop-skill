@@ -8,6 +8,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 
 private const val PROFILE = "shell/bats"
 
@@ -454,14 +455,22 @@ class BatsFocusedTest : Detector {
         }
 }
 
+/** `uncontrolled-clock-or-locale`: a substitution of a call of `date` that reads the clock or depends on the zone. */
 class BatsClock :
-    PatternDetector(
-        "uncontrolled-clock-or-locale",
+    ClockDetector(
         PROFILE,
         """\$\(\s*date\b""",
-        "The test reads the wall clock.",
-        Severity.CANDIDATE
-    )
+        "The test reads the wall clock or depends on the time zone."
+    ) {
+    override fun accept(
+        file: SourceFile,
+        match: MatchResult
+    ): Boolean {
+        val end = file.text.indexOf('\n', match.range.first).takeIf { it >= 0 } ?: file.text.length
+        val date = ShellCommands(file).substitutions(match.range.first until end).firstOrNull()
+        return (date == null || Dates.uncontrolled(date)) && super.accept(file, match)
+    }
+}
 
 class BatsPositionalArguments :
     PatternDetector(

@@ -2,8 +2,11 @@ package de.seuhd.codeslop.cli.lang
 
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.lang.python.PythonLanguage
+import de.seuhd.codeslop.cli.lang.shell.ShellLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 /** A statement ends at `;` or at a line break that no bracket and no operator continues. */
 class StatementsTest {
@@ -36,6 +39,36 @@ class StatementsTest {
         assertThat(tokens.render(0..tokens.statementEnd(0))).endsWith("else { c }")
         assertThat(tokens.statementEnd(0, 2)).isEqualTo(2)
         assertThat(tokens.continues(0, 1)).isTrue()
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "a = b\\nif (c(x)) d | if (",
+            "y = 1; z = f(x) | z = f (",
+            "{\\n  a = b +\\n    x\\n} | a = b + x",
+            "while (a) {\\n  b(x)\\n} | b (",
+            "f { g(x) } | g (",
+            "x | x"
+        ]
+    )
+    fun `finds the statement before a token from the brackets around it back to its start`(
+        text: String,
+        statement: String
+    ) {
+        val tokens = kotlin(text.replace("\\n", "\n"))
+        val before = tokens.statementBefore(tokens.indices.last { tokens.isWord(it, "x") }).toList()
+
+        assertThat(tokens.render(before.last()..before.first())).isEqualTo(statement)
+    }
+
+    @Test
+    fun `finds the test of a shell loop as the statement before a substitution in it`() {
+        val tokens = SourceFile("a.sh", ShellLanguage(), "while [ \"$(date +%s)\" -lt 3 ]; do\n  :\ndone").tokens
+        val before = tokens.statementBefore(tokens.indices.first { tokens.isWord(it, "date") }).toList()
+
+        assertThat(tokens.render(before.last()..before.first())).isEqualTo("while [")
     }
 
     @Test
