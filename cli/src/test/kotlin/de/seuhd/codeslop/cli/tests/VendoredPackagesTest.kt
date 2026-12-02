@@ -3,10 +3,15 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.config.Config
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 
 /** The scanner skips the packages of Python that a project vendors or installs, as it skips `node_modules`. */
 class VendoredPackagesTest {
-    private val files = TestFiles(Config.EMPTY)
+    @TempDir
+    lateinit var root: Path
+
+    private val files by lazy { TestFiles(root, Config.EMPTY) }
 
     @Test
     fun `skips the tests and the sources of vendored and installed packages of Python`() {

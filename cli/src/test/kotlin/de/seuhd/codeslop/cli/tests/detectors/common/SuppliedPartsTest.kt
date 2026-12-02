@@ -23,8 +23,9 @@ class SuppliedPartsTest {
         val path = "test/a.test.ts"
         Files.createDirectories(root.resolve("src"))
         Files.writeString(root.resolve("src/a.ts"), production)
-        val file = SourceFile(path, Languages.of(path)!!, test)
-        val context = ScanContext(root, Config.EMPTY, TestFiles(Config.EMPTY), emptyList(), listOf(path, "src/a.ts"))
+        val file = SourceFile(path, Languages.of(path) { test }!!, test)
+        val testFiles = TestFiles(root, Config.EMPTY)
+        val context = ScanContext(root, Config.EMPTY, testFiles, emptyList(), listOf(path, "src/a.ts"))
         return AssertedTexts.of(file, context, 1, spelled = false).map { it.second }
     }
 

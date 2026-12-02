@@ -130,7 +130,7 @@ class Writing(
  */
 class WritingChecks(
     config: Config,
-    root: Path?,
+    private val root: Path?,
     catalog: Catalog = Catalog.bundled,
     /** The kinds of text whose avoided words the check fails besides the writing rules, as in [WritingContext]. */
     vocabularyKinds: Set<TextKind> = emptySet()
@@ -219,7 +219,7 @@ class WritingChecks(
             !generated(path)
 
     private fun generated(path: String): Boolean {
-        val language = Languages.of(path) ?: return false
+        val language = root?.let { Languages.of(it, path) } ?: return false
         return generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
     }
 

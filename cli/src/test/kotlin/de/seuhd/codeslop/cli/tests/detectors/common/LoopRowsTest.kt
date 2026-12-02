@@ -11,7 +11,7 @@ class LoopRowsTest {
         text: String,
         compared: String
     ): List<String> {
-        val file = SourceFile("a.test.ts", Languages.of("a.test.ts")!!, text)
+        val file = SourceFile("a.test.ts", Languages.of("a.test.ts") { text }!!, text)
         val values = Regex(Regex.escape(compared)).findAll(text).map { it.range }.toList()
         return LoopRows.of(file, values).map { text.substring(it) }
     }

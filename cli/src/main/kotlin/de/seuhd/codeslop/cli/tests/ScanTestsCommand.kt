@@ -155,11 +155,12 @@ class ScanTestsCommand(
         }
 
     private fun updateFollows(paths: List<String>?): Int {
-        val context = ScanContext(root, config, TestFiles(config), emptyList())
+        val testFiles = TestFiles(root, config)
+        val context = ScanContext(root, config, testFiles, emptyList())
         var changed = 0
         for (path in scanner.testFiles(paths)) {
             val text = context.read(path) ?: continue
-            val file = SourceFile(path, TestFiles(config).languageOf(path)!!, text)
+            val file = SourceFile(path, testFiles.languageOf(path)!!, text)
             var updated = text
             for (reference in Follows.references(file).sortedByDescending { it.range.first }) {
                 val hash = Follows.hash(context, reference.path, reference.symbol) ?: continue

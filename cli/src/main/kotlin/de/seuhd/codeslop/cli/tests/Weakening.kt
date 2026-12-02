@@ -26,7 +26,7 @@ class Weakening(
     profiles: List<Profile> = Profile.bundled,
     languages: List<LanguageAdapter> = Languages.all
 ) {
-    private val testFiles = TestFiles(config, languages)
+    private val testFiles = TestFiles(root, config, languages)
     private val profiles = profiles.filter { it.kind == Profile.TESTS }
     private val context by lazy { ScanContext(root, config, testFiles, this.profiles, languages = languages) }
     private val buildFiles =
