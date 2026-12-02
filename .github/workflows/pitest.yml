@@ -9,6 +9,10 @@
 #   its own merge ref, which its later runs would restore first. Without such a report, or for a change that no class
 #   explains, such as a resource or a build file, the job runs PIT over every class of the job.
 # - The release (release.yml) runs every job in full and publishes only when all of them pass.
+# - One job of each run downloads the dependencies of Gradle, and the jobs of PIT read them from an artifact of the run
+#   and run Gradle offline. Maven Central answered 429 when all six jobs downloaded them at the same time (ADR 011). In
+#   build.yml and release.yml, the job build downloads them, and in a run of the night or a manual run, the job
+#   dependencies does.
 name: pitest
 
 on:
@@ -21,6 +25,10 @@ on:
         description: "changed, for the classes that a change affects, or full"
         type: string
         required: true
+      dependencies:
+        description: "true when a job of the caller uploaded the artifact gradle-dependencies of scripts/pit-job.sh"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,8 +44,38 @@ env:
   MAIN_REF: refs/heads/main
 
 jobs:
+  # ADR-011 the only job of a run of the night or of a manual run that sends requests to Maven Central
+  dependencies:
+    name: Download the dependencies
+    if: ${{ !inputs.dependencies }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A full run installs the tools afresh, as the jobs of PIT do.
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          cache: false
+
+      - name: Download the dependencies of Gradle
+        run: scripts/pit-job.sh dependencies "$RUNNER_TEMP/gradle-dependencies/modules-2.tar"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-dependencies
+          path: ${{ runner.temp }}/gradle-dependencies/
+          if-no-files-found: error
+          retention-days: 1
+
   pitest:
     name: PIT (${{ matrix.name }})
+    needs: dependencies
+    # The job dependencies is skipped when the caller passes the dependencies.
+    if: ${{ !cancelled() && needs.dependencies.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -76,6 +114,12 @@ jobs:
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           cache: ${{ inputs.mode == 'changed' && github.event_name == 'push' && github.ref == env.MAIN_REF }}
+
+      # ADR-011 the dependencies of Gradle from the job of this run that downloaded them, and from no other run
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gradle-dependencies
+          path: ${{ runner.temp }}/gradle-dependencies
 
       # The key of a report: the job, the settings of PIT, the jobs, and the toolchain, and the run that wrote it.
       - name: Name the report of PIT
@@ -123,6 +167,7 @@ jobs:
           EXCLUDED: ${{ matrix.excluded }}
           # The commit of a report has to be on the base branch of a pull request, or on the history of a push.
           PIT_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
+          PIT_DEPENDENCIES: ${{ runner.temp }}/gradle-dependencies/modules-2.tar
         run: scripts/pit-job.sh "$MODE" "$TASKS" "$PACKAGES" "$EXCLUDED"
 
       # Only a full run on main that passes keeps its report, under a new key, so that the newest one wins. A run of
