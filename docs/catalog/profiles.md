@@ -953,7 +953,7 @@ Good:
 
 ```shell
 @test "the cutoff holds" {
-    now=1764237600
+    now=$(date -d 2025-11-27T10:00:00Z +%s)
 }
 ```
 
@@ -1327,6 +1327,11 @@ Good:
 
 ```typescript
 const order = { createdAt: Date.parse('2026-11-27T10:00:00Z') }
+const end = Date.now() + 5_000
+while (!order.paid) {
+  if (Date.now() > end) throw new Error('The order is still unpaid.')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+}
 ```
 
 ### double-reads-arguments-by-position

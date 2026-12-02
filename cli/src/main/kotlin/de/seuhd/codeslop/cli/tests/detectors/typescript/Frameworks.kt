@@ -15,6 +15,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 
 private const val VITEST = "typescript/vitest"
 private const val JEST = "typescript/jest"
@@ -481,12 +482,10 @@ class NodeTestAsyncWithoutAwait :
 }
 
 class NodeClock :
-    PatternDetector(
-        "uncontrolled-clock-or-locale",
+    ClockDetector(
         NODE,
         """\bDate\.now\(\)|\bnew Date\(\s*\)""",
-        "The test reads the clock.",
-        Severity.CANDIDATE
+        "The test reads the clock."
     )
 
 class NodePositionalArguments :

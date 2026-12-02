@@ -34,6 +34,8 @@ in the README. Every release is also a Git tag.
 - In `build.yml` and `release.yml`, the jobs of PIT start after the job `build`, which downloads the dependencies.
 - Qodana writes its cache only on `main`. Before, the second push of a pull request restored the cache that the run
   of its first push wrote.
+- `uncontrolled-clock-or-locale` leaves out a read of the clock that only limits a polling loop, such as a deadline,
+  and a call of `date` that prints a fixed instant in UTC or as seconds, such as `date -d 2026-10-31T00:00:00Z +%s`.
 
 ## [2026-12] - 2026-12-01
 

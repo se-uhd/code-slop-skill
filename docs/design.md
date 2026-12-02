@@ -390,6 +390,13 @@ gives one finding per line where the detectors of two profiles of a file find it
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
   to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+- `uncontrolled-clock-or-locale` leaves out a read of the clock whose value only limits a polling loop
+  (`ClockDetector`). Such a read stands in the condition of the loop or of a branch inside it, such as
+  `if (Date.now() > end)`. It can also set a local variable that only such conditions read after the assignment, such
+  as `const end = Date.now() + ms`. A call of `date` in the shell reads no clock when `-d` or `--date` gives an instant:
+  `@<seconds>`, a time with an offset such as `2026-10-31T00:00:00Z`, or a date that `-u` or `TZ=UTC` reads in UTC.
+  The call depends on no time zone when a format without the names of the locale prints the instant in UTC or as
+  `+%s`, so `date -d 2026-03-01 +%s` stays a candidate.
 - `repeats-production-text` compares the string literals that an assertion compares, which are the values of
   `assertThat`, `expect`, the assertion functions, the assertions of testify that `always-passing-test` reads, also
   through `assert.New(t)`, `require.New(t)`, or a suite, and a string next to `==`, with the strings of the production

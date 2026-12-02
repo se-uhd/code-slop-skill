@@ -114,7 +114,7 @@ bad = '''
 '''
 good = '''
 @test "the cutoff holds" {
-    now=1764237600
+    now=$(date -d 2025-11-27T10:00:00Z +%s)
 }
 '''
 

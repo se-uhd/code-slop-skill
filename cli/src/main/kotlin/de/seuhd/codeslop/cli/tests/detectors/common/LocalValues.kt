@@ -60,7 +60,8 @@ internal object LocalValues {
         index: Int
     ): Boolean = tokens.getOrNull(index)?.takeIf { it.kind == Token.Kind.SYMBOL }?.text in ASSIGNMENTS
 
-    private fun uses(
+    /** The offsets of the reads of the variable [name] in [file]: its words, or its expansions in the shell. */
+    fun uses(
         file: SourceFile,
         name: String
     ): List<Int> {
