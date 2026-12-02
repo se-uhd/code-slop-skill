@@ -123,15 +123,18 @@ class ScanTestsCommand(
         // ADR-012 the baseline of the revision is at the path that the configuration of the revision names
         val path = Renames.baselinePathAt(root, commit)
         val text = Git.run(root, "show", "$commit:$path")
-        if (text == null) out.println("$revision has no $path, so its baseline allows no error.")
         val working = Baseline.read(baselineFile)
         working.problems(scanner.baselinePath).forEach(err::println)
-        val raised = working.raisesOver(Baseline.parse(text.orEmpty()), Renames.since(root, commit))
+        // ADR-012 the commit that adopts code-slop adds its first baseline, and at its parent no check of code-slop ran
+        val adopted = text != null || BaselineGuard.setUp(root, commit)
+        state(adopted, text, path)?.let { out.println("$revision $it") }
+        val before = Baseline.parse(text.orEmpty())
+        val raised = if (adopted) working.raisesOver(before, Renames.since(root, commit)) else emptyList()
         raised.forEach { raise ->
             val entry = "${raise.count} of ${raise.key.rule} in ${raise.key.path}"
             err.println("${scanner.baselinePath}: allows $entry, $revision ${raise.allowed}.")
         }
-        val loosened = Loosening.violations(root, commit, revision, config)
+        val loosened = if (adopted) Loosening.violations(root, commit, revision, config) else emptyList()
         loosened.forEach { err.println(it) }
         return when {
             raised.isNotEmpty() || loosened.isNotEmpty() -> CheckResult.EXIT_VIOLATIONS
@@ -139,6 +142,17 @@ class ScanTestsCommand(
             else -> CheckResult.EXIT_CLEAN
         }
     }
+
+    private fun state(
+        adopted: Boolean,
+        text: String?,
+        path: String
+    ): String? =
+        when {
+            !adopted -> "has no baseline, configuration, or vendored copy: The change adopts code-slop."
+            text == null -> "sets up code-slop without $path, so its baseline allows no error."
+            else -> null
+        }
 
     private fun updateFollows(paths: List<String>?): Int {
         val context = ScanContext(root, config, TestFiles(config), emptyList())

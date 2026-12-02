@@ -27,6 +27,8 @@ in the README. Every release is also a Git tag.
 
 - One job of each CI run downloads the dependencies of Gradle, and the jobs of PIT read them offline from an artifact
   of the run. Six jobs that downloaded them at the same time got status 429 from Maven Central.
+- The baseline guard of the hooks and `scan-tests --check-baseline-against` pass the first baseline of a change that
+  adopts code-slop, against a revision without a baseline, a configuration, and vendored copies of code-slop.
 - In `build.yml` and `release.yml`, the jobs of PIT start after the job `build`, which downloads the dependencies.
 - Qodana writes its cache only on `main`. Before, the second push of a pull request restored the cache that the run
   of its first push wrote.

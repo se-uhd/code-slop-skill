@@ -75,6 +75,42 @@ class BaselineGuardTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `passes the end of a turn that adopts code-slop with its first baseline`(client: String) {
+        repository.write("README.md", "x\n")
+        repository.commit()
+        dispatcher.handle(Events.parse(client, "user-prompt-submit", repository.root))
+        val config = "[tests]\nbaseline = \".claude/code-slop/baseline.tsv\"\n"
+        repository.write(".claude/code-slop/code-slop.toml", config)
+        repository.write(".claude/code-slop/baseline.tsv", entries("fixed-sleep $test 2"))
+        val sleeps = "        Thread.sleep(1)\n".repeat(2)
+        repository.write(test, "class CartTest {\n    fun a() {\n$sleeps    }\n}\n")
+        repository.commit()
+
+        val output = stop(client)
+
+        assertThat(output["decision"]).isNotEqualTo("block")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `blocks the end of a turn that removes the configuration and adds it again with a higher baseline`(
+        client: String
+    ) {
+        start(client, "[tests]\n")
+        repository.git("rm", "-q", "code-slop.toml", baseline)
+        repository.commit()
+        repository.write("code-slop.toml", "[tests]\n")
+        repository.write(baseline, entries("fixed-sleep $test 2"))
+        repository.commit()
+
+        val output = stop(client)
+
+        assertThat(output["decision"]).isEqualTo("block")
+        assertThat(output["reason"] as String).contains("$baseline: [change-weakens-test]", "fixed-sleep", test)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `blocks the end of a turn that raised the baseline in the first of two commits of one command`(client: String) {
         start(client)
         repository.write(baseline, entries("fixed-sleep $test 1", "always-passing-test $test 1"))

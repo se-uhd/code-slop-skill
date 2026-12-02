@@ -374,7 +374,9 @@ gives one finding per line where the detectors of two profiles of a file find it
   base of a pull request. This baseline guard reads the
   baseline of the revision at the path that the configuration of the revision names, so moving the baseline changes
   nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
-  did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
+  did not fetch, fails with exit code 1. A revision without a baseline, a configuration file, and the manifest of the
+  vendored copies of code-slop is the state before the adoption, where no check of code-slop ran, so the first baseline
+  of a change against it passes. The hooks run the same baseline guard in a turn (ADR 012).
 - The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
   with each configuration file of the revision, or with the defaults without one, and reports as `change-weakens-test` a
   rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix
@@ -673,7 +675,11 @@ definitions.
   it compares with HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the
   session record holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell
   or in a commit of the turn blocks the end of the turn. The message says that the baseline only falls and how to
-  restore it, and it shows the exemption comment in the form of `[exemptions] after`.
+  restore it, and it shows the exemption comment in the form of `[exemptions] after`. Against a state that set up
+  code-slop without a baseline, the message names that state and advises to delete the new baseline. A state before
+  the adoption, which the session record keeps in `adopted`, passes every baseline. A turn that removes the
+  configuration and adds it again with a higher baseline still fails, because the Stop hook compares with the start of
+  the turn and CI with the base of the pull request.
 -  `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop`
   set to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3,
   and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
