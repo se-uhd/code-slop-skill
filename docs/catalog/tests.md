@@ -41,7 +41,7 @@ files instead.
 | double-instead-of-real-value | A double where a real value or a fake fits | judgment |  |
 | production-code-only-for-tests | Production code that exists only for tests | judgment |  |
 | double-reads-arguments-by-position | A double that reads arguments by position | heuristic | shell/bats, typescript/node |
-| proof-by-absent-log-line | Nothing changed, proven only by the absence of a log line | heuristic |  |
+| proof-by-absent-log-line | Nothing changed, proven only by the absence of a log line | heuristic | shell/bats |
 | runner-skips-test-form | The runner skips a test because of its form | deterministic | kotlin/junit5 |
 | undiscovered-test | The runner does not discover the test | deterministic | go/testing |
 | assertion-not-awaited | An asynchronous assertion that nobody awaits | deterministic | typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
@@ -49,8 +49,8 @@ files instead.
 | skip-without-reason | A test that skips itself without a reason | deterministic | go/testing, kotlin/junit5, kotlin/testcontainers, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | focused-test | A focused test that turns off the others | deterministic | shell/bats, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | callback-assertion-never-runs | An assertion in a callback that never runs | judgment |  |
-| swallowed-failure | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm |
-| broad-expected-failure | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
+| swallowed-failure | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm, shell/bats |
+| broad-expected-failure | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, shell/bats, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | expected-failure-around-several-statements | An expected failure around several statements | judgment |  |
 | weak-assertion-of-known-value | A weak assertion where the exact value is known | heuristic | kotlin/assertj, kotlin/spring-boot-test, typescript/jest, typescript/vitest |
 | fixed-wait-to-settle | A fixed wait | judgment |  |
@@ -478,8 +478,6 @@ Fix: Catch only the error that the code throws, or use the assertion for an expe
 Exemption: `code-slop: allow swallowed-failure <reason>`
 
 - Not in `go`: A failed test stops its goroutine through runtime.Goexit, which recover does not catch.
-- Not in `shell/bats`: A check that || true swallows is a case of `ignored-check-status`, which the review judges beyond
-  the && form.
 - Not in `swift/xctest`: A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow
   it.
 - Not in `typescript`: An empty catch around an assertion is rare, and the review judges it.
@@ -500,7 +498,6 @@ Exemption: `code-slop: allow broad-expected-failure <reason>`
 - Not in `kotlin/spring-boot-test`: Spring Boot Test does not expect failures. The assertions of the runner and of
   AssertJ do.
 - Not in `kotlin/testcontainers`: Testcontainers does not expect failures.
-- Not in `shell/bats`: A test checks the status of run, and the review judges a check that accepts any nonzero status.
 - Not in `swift/xctest`: XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing
   one.
 

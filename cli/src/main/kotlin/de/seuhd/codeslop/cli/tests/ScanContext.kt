@@ -89,16 +89,20 @@ class ScanContext(
     /** The configuration of the rule [id], from the table `[tests.rules.<id>]`. */
     fun ruleConfig(id: String): Config = config.table("tests.rules.$id")
 
-    /** Whether the profile [id] applies to [file]: by a marker in the file, by a build file, or for the language. */
+    /**
+     * Whether the profile [id] applies to [file]: by a marker in the file, by a build file, or for the language. To a
+     * [support] file of the tests, which names no framework, each profile of its language applies.
+     */
     fun applies(
         id: String,
-        file: SourceFile
+        file: SourceFile,
+        support: Boolean = false
     ): Boolean {
         val profile =
             profiles.firstOrNull { it.id == id && it.kind == Profile.TESTS && it.language == file.language.id }
                 ?: return false
         val marked = profile.markers.any { it.containsMatchIn(file.text) }
-        return marked || profile.everyFile || profile.id in declaredProfiles
+        return support || marked || profile.everyFile || profile.id in declaredProfiles
     }
 
     /** The profiles of the tests that apply to [file], as [applies] decides. */

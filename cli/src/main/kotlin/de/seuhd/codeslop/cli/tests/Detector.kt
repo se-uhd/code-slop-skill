@@ -26,6 +26,9 @@ interface Detector {
     val profile: String
     val severity: Severity get() = Severity.ERROR
 
+    /** Whether the detector also reads the support files of the tests, such as a stub script that a test runs. */
+    val support: Boolean get() = false
+
     fun detect(
         file: SourceFile,
         context: ScanContext

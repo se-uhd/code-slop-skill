@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.tests.detectors.shell
 
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.ShellCommands
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.enclosings
@@ -9,6 +10,7 @@ import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
+import de.seuhd.codeslop.cli.util.Glob
 
 private const val PROFILE = "shell/bats"
 
@@ -144,7 +146,8 @@ internal object BatsTests {
             name.startsWith("assert") || name.startsWith("refute")
     }
 
-    fun readsRun(commands: List<ShellCommands.Command>): Boolean = commands.any { runVariable.containsMatchIn(it.text) }
+    /** Whether [text] reads a variable that `run` sets, such as `$output` or `${lines[0]}`. */
+    fun readsRun(text: String): Boolean = runVariable.containsMatchIn(text)
 
     fun printsOnly(commands: List<ShellCommands.Command>): Boolean =
         commands.size == 1 && commands.single().name in prints
@@ -162,7 +165,8 @@ internal object BatsTests {
 /**
  * `ignored-check-status`: bats ignores the status of a check in an `&&` list unless it is the last command of the test.
  * Bash before 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false`
- * follows it. The second case applies only when `[tests.bats] bash` names a Bash before 4.1 that runs the tests.
+ * follows it. The second case applies only to a file that a Bash before 4.1 runs, which the first glob of
+ * `[tests.bats.bash-files]` that matches the file names, or else `[tests.bats] bash`.
  */
 class BatsCheckBeforeAnd : Detector {
     override val rule = "ignored-check-status"
@@ -174,7 +178,7 @@ class BatsCheckBeforeAnd : Detector {
     ): List<Finding> {
         val commands = ShellCommands(file)
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
-        val oldBash = context.config.string("tests.bats.bash")?.let(::beforeFourOne) == true
+        val oldBash = bash(context.config, file.path)?.let(::beforeFourOne) == true
         return bodies
             .flatMap { body ->
                 body.lines.dropLast(1).mapNotNull { line ->
@@ -191,8 +195,20 @@ class BatsCheckBeforeAnd : Detector {
     private fun ignored(pipelines: List<List<ShellCommands.Command>>): Boolean =
         pipelines.zipWithNext().any { (left, right) ->
             val check = BatsTests.check(left.last())
-            left.last().operator == "&&" && check && (BatsTests.readsRun(left) || BatsTests.check(right.first()))
+            val reads = left.any { BatsTests.readsRun(it.text) }
+            left.last().operator == "&&" && check && (reads || BatsTests.check(right.first()))
         }
+
+    private fun bash(
+        config: Config,
+        path: String
+    ): String? =
+        config
+            .table(BASH_FILES)
+            .values.entries
+            .firstOrNull { Glob(it.key).matches(path) }
+            ?.value as? String
+            ?: config.string(BASH)
 
     private fun beforeFourOne(version: String): Boolean {
         val (major, minor) = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
@@ -217,6 +233,8 @@ class BatsCheckBeforeAnd : Detector {
         const val OLD_BASH =
             "Bash before 4.1 ignores a failed [[ ]] or (( )) unless it ends the test. Append || false, or use [ ]."
         const val FOUR = 4
+        const val BASH = "tests.bats.bash"
+        const val BASH_FILES = "tests.bats.bash-files"
     }
 }
 
@@ -276,7 +294,9 @@ class BatsUnreadRun : Detector {
         readers: Set<String>
     ): Boolean =
         commands.any { it.name.startsWith("assert") || it.name.startsWith("refute") || it.name in readers } ||
-            BatsTests.pipelines(commands).any { BatsTests.readsRun(it) && !BatsTests.printsOnly(it) }
+            BatsTests.pipelines(commands).any { pipeline ->
+                pipeline.any { BatsTests.readsRun(it.text) } && !BatsTests.printsOnly(pipeline)
+            }
 
     private companion object {
         const val MESSAGE = "The test never reads the status or the output of run, so the command cannot fail the test."
@@ -316,15 +336,27 @@ class BatsSkipWithoutReason : CommandDetector("skip-without-reason", "A skip wit
 
 internal object Sleeps {
     private val WRAPPERS = setOf("command", "builtin", "exec", "nohup", "env", "(", "{")
+    private val LOCK_VALUES = setOf("-w", "--wait", "--timeout", "-E", "--conflict-exit-code")
     private val SUBSTITUTION = Regex("""(?:\$\(|`)\s*(?:command\s+|builtin\s+)?(?:/(?:usr/)?bin/)?sleep\s+[^\s)`]""")
 
-    /** Whether [command] sleeps: `sleep` with a duration, by its path or through `command`, or in a substitution. */
+    /**
+     * Whether [command] sleeps: `sleep` with a duration, by its path, through `command`, as the command that `flock`
+     * runs with its lock, or in a substitution.
+     */
     fun sleeps(command: ShellCommands.Command): Boolean {
         val words = command.words.dropWhile { it == "!" || ASSIGNMENT.matches(it) }
-        val unwrapped = words.dropWhile { it in WRAPPERS || it.startsWith("-") || ASSIGNMENT.matches(it) }
+        val unwrapped = unwrap(words)
         val named = unwrapped.firstOrNull()?.substringAfterLast('/') == "sleep" && unwrapped.size > 1
         val substituted = command.words.filterNot { it.startsWith("'") }.joinToString(" ")
         return named || SUBSTITUTION.containsMatchIn(substituted)
+    }
+
+    private fun unwrap(words: List<String>): List<String> {
+        val unwrapped = words.dropWhile { it in WRAPPERS || it.startsWith("-") || ASSIGNMENT.matches(it) }
+        if (unwrapped.firstOrNull()?.substringAfterLast('/') != "flock") return unwrapped
+        var rest = unwrapped.drop(1)
+        while (rest.firstOrNull()?.startsWith("-") == true) rest = rest.drop(if (rest.first() in LOCK_VALUES) 2 else 1)
+        return unwrap(rest.drop(1))
     }
 
     /**
@@ -472,11 +504,40 @@ class BatsClock :
     }
 }
 
-class BatsPositionalArguments :
-    PatternDetector(
-        "double-reads-arguments-by-position",
-        PROFILE,
-        """\$\{[@*]:\s*-\d""",
-        "A stub reads arguments by position, so reordering the flags fails the test.",
-        Severity.CANDIDATE
-    )
+/**
+ * `double-reads-arguments-by-position`: a stub that reads an argument by its position from the end, such as
+ * `${@: -2:1}`, in code or in a double-quoted string. The detector also reads the support files of the tests, such as a
+ * stub script without an extension that a test puts on the path.
+ */
+class BatsPositionalArguments : Detector {
+    override val rule = "double-reads-arguments-by-position"
+    override val profile = PROFILE
+    override val severity = Severity.CANDIDATE
+    override val support = true
+
+    override fun detect(
+        file: SourceFile,
+        context: ScanContext
+    ): List<Finding> =
+        POSITION
+            .findAll(file.text)
+            .filter { expanded(file, it.range.first) }
+            .map { Finding(file.lineOf(it.range.first), MESSAGE) }
+            .distinct()
+            .toList()
+
+    private fun expanded(
+        file: SourceFile,
+        offset: Int
+    ): Boolean {
+        val string = file.strings.firstOrNull { offset in it.range }
+        val template = string?.let { content -> file.parts.firstOrNull { it.content == content }?.template }
+        val quote = string?.let { file.text.getOrNull((template ?: it).start - 1) }
+        return file.comments.none { offset in it.range } && (string == null || quote == '"')
+    }
+
+    private companion object {
+        private val POSITION = Regex("""\$\{[@*]:\s*-\d""")
+        const val MESSAGE = "A stub reads arguments by position, so reordering the flags fails the test."
+    }
+}

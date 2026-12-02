@@ -2,6 +2,15 @@ title = "Bats"
 markers = ['(?m)^\s*@test\s', '^#!.*\bbats\b']
 header = "#!/usr/bin/env bats"
 
+[[native]]
+tool = "ShellCheck"
+rules = [
+    "SC2314 and SC2315 for a negation that does not fail a test of bats",
+    "SC2251 for a negation that skips errexit",
+    "SC2155 for a declaration that hides the status of a command substitution",
+]
+covers = ["ignored-check-status"]
+
 [[reference]]
 id = "bats-gotchas"
 citation = "Bats-core documentation, Gotchas."
@@ -34,6 +43,8 @@ bad = '''
     run deploy v1.0.0
     [ "$status" -eq 1 ] && grep -q refused <<<"$output"
     [[ $output != *"E: "* ]]
+    local log=$(cat deploy.log)
+    ! grep -q unsigned <<<"$log"
     echo done
 }
 '''
@@ -42,6 +53,9 @@ good = '''
     run deploy v1.0.0
     [ "$status" -eq 1 ]
     [[ $output != *"E: "* && $output != *"W: "* ]] || false
+    local log
+    log=$(cat deploy.log)
+    run -1 grep -q unsigned <<<"$log"
     grep -q refused <<<"$output"
 }
 '''
@@ -91,6 +105,12 @@ bad = '''
     ( sleep 1; release_lock ) &
     start_service
 }
+
+@test "the renewal waits for the lock of the cleanup" {
+    flock "$LOCK" sleep 2 &
+    run renew
+    [ "$status" -eq 0 ]
+}
 '''
 good = '''
 @test "the service starts" {
@@ -108,6 +128,12 @@ good = '''
 [[rule]]
 id = "uncontrolled-clock-or-locale"
 bad = '''
+@test "the check ends in time" {
+    SECONDS=0
+    check_certificates
+    ((SECONDS < 10))
+}
+
 @test "the cutoff holds" {
     now=$(date +%s)
 }
@@ -123,6 +149,7 @@ id = "double-reads-arguments-by-position"
 bad = '''
 curl() {
     out=${@: -2:1}
+    cp release.tar.gz "${@: -2:1}"
 }
 '''
 good = '''
@@ -186,6 +213,62 @@ production = '''
 die 3 "an order needs at least one item"
 '''
 
+[[rule]]
+id = "swallowed-failure"
+bad = '''
+@test "the backup keeps its dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    [ -s dump.sql ] || true
+}
+'''
+good = '''
+@test "the backup keeps its dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    [ -s dump.sql ]
+    rm -f dump.sql.tmp || true
+}
+'''
+
+[[rule]]
+id = "broad-expected-failure"
+bad = '''
+@test "the install leaves no key in the keys file" {
+    run install_receiver
+    [ "$status" -eq 0 ]
+    run ! grep -q '^[^#]' keys
+}
+'''
+good = '''
+@test "the install leaves no key in the keys file" {
+    run install_receiver
+    [ "$status" -eq 0 ]
+    run -1 grep -q '^[^#]' keys
+}
+'''
+
+[[rule]]
+id = "proof-by-absent-log-line"
+bad = '''
+@test "a failed import keeps the old certificate" {
+    run install_cert new.crt
+    [ "$status" -eq 1 ]
+    [[ $output != *"the import stopped or restarted"* ]]
+}
+'''
+good = '''
+@test "a failed import keeps the old certificate" {
+    run install_cert new.crt
+    [ "$status" -eq 1 ]
+    cmp old.crt "$CERT_DIR/cert.pem"
+}
+'''
+production-path = "lib/import.sh"
+production = '''
+log "ERROR: the import stopped or restarted $unit"
+'''
+
 [[not-applicable]]
 id = "sets-unit-configuration"
 reason = "A script reads its settings from environment variables, which a test sets before it runs the script, and the review judges it."
@@ -234,15 +317,6 @@ reason = "Shell has no asynchronous assertions."
 id = "assertion-without-check"
 reason = "Bats has no assertion builders."
 
-[[not-applicable]]
-id = "swallowed-failure"
-reason = """
-A check that || true swallows is a case of `ignored-check-status`, which the review judges beyond the && form.\
-"""
-
-[[not-applicable]]
-id = "broad-expected-failure"
-reason = "A test checks the status of run, and the review judges a check that accepts any nonzero status."
 
 [diff]
 assertions = ['^[ \t]*\[\[?[ \t]', '^[ \t]*\(\(', '\b(?:assert|refute)(?:_\w+)?\b']
