@@ -9,7 +9,7 @@ class PhrasesFragmentsTest {
     private fun phrases(
         path: String,
         text: String
-    ): List<Phrase> = Phrases.of(SourceFile(path, Languages.of(path)!!, text))
+    ): List<Phrase> = Phrases.of(SourceFile(path, Languages.of(path) { text }!!, text))
 
     @Test
     fun `splits a literal at its placeholders and escapes, and opens each phrase on the side of a placeholder`() {

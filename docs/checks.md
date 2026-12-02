@@ -189,9 +189,11 @@ its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` 
 comment points to a decision record, a document, or an external constraint, and that doc comments are short. A
 repository without this convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the
 writing rules, to the comments of every language that code-slop reads. The comment rules apply only to the languages of
-`languages`. Without both tables, `check-comments` checks nothing and says so. A license notice is no comment for the
-comment rules and no prose for the writing rules: the first comment of a file with a copyright line, and a comment with
-an SPDX line or the text of a common license, such as "Permission is hereby granted" of the MIT license.
+`languages`. A file without an extension has the language whose interpreter its shebang names, such as `shell` for
+`#!/usr/bin/env bash`, in every check, in `code-slop writing`, and in the test scanner. Without both tables,
+`check-comments` checks nothing and says so. A license notice is no comment for the comment rules and no prose for the
+writing rules: the first comment of a file with a copyright line, and a comment with an SPDX line or the text of a
+common license, such as "Permission is hereby granted" of the MIT license.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment, the start of a function, whose body `check-comments` finds by its brackets, and the
@@ -304,15 +306,15 @@ findings of the rules that refuse a brief, and it prints the other findings as n
 
 ## `[messages]`
 
-`check-messages` reads the messages of the source files of `languages`, or of `[comments] languages`, outside the
-tests. A message is a string literal in the arguments or the trailing lambda of a call that the table `[messages]` of
-the comment profile of its language names, such as `println` or `error` in Kotlin, or a string after a command such as
-`echo` in a shell script, up to the end of the command, which in a substitution is the bracket that closes it. A
-template is one message as written, with the code of its interpolations. `calls` adds the patterns of the calls of a
-repository, such as the constructor of a violation, whose simple or qualified name a pattern matches in full, to the
-calls of every profile. `commands` adds the commands of a repository, such as the shell functions `log` and `die` that
-print its messages, to the commands of each profile that has commands, as the profiles of the shell and AppleScript
-have.
+`check-messages` reads the messages of the source files of `languages`, or of `[comments] languages`, outside the tests,
+also of a script without an extension in the language of its shebang. A message is a string literal in the arguments or
+the trailing lambda of a call that the table `[messages]` of the comment profile of its language names, such as
+`println` or `error` in Kotlin, or a string after a command such as `echo` in a shell script, up to the end of the
+command, which in a substitution is the bracket that closes it. A template is one message as written, with the code of
+its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
+whose simple or qualified name a pattern matches in full, to the calls of every profile. `commands` adds the commands of
+a repository, such as the shell functions `log` and `die` that print its messages, to the commands of each profile that
+has commands, as the profiles of the shell and AppleScript have.
 
 A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
 wording, names that place. `variables` names the variables whose values are messages: the string literals of the value

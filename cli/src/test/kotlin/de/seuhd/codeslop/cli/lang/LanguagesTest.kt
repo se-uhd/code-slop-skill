@@ -7,11 +7,17 @@ import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
 import de.seuhd.codeslop.cli.tests.TestFiles
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
+import java.nio.file.Path
 
 class LanguagesTest {
+    @TempDir
+    lateinit var root: Path
+
     private object Minimal : LanguageAdapter {
         override val id = "minimal"
         override val extensions = setOf("min")
@@ -32,17 +38,17 @@ class LanguagesTest {
         "'#!/usr/local/bin/lua5.4', lua",
         "'#!/usr/bin/osascript', applescript"
     )
-    fun `finds the language whose adapter names the interpreter of a shebang`(
+    fun `finds the language of a script without an extension by the interpreter of its shebang`(
         line: String,
         id: String
     ) {
-        assertThat(Languages.ofShebang(line)?.id).isEqualTo(id)
+        assertThat(Languages.of("bin/run") { "$line\necho done\n" }?.id).isEqualTo(id)
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["#!", "#!/usr/bin/env", "#!/usr/bin/env ruby", "# python3", "python3"])
-    fun `finds no language for a shebang of an unknown interpreter or a line that is no shebang`(line: String) {
-        assertThat(Languages.ofShebang(line)).isNull()
+    @ValueSource(strings = ["#!", "#!/usr/bin/env", "#!/usr/bin/env ruby", "# python3", "python3", "echo\n#!/bin/sh"])
+    fun `finds no language for a shebang of an unknown interpreter or a first line that is no shebang`(text: String) {
+        assertThat(Languages.of("bin/run") { text }).isNull()
     }
 
     @ParameterizedTest(name = "{0} is {1}")
@@ -59,17 +65,39 @@ class LanguagesTest {
         "src/a.mjs, typescript",
         "src/a.tsx, typescript"
     )
-    fun `finds the language of a path by its extension`(
+    fun `finds the language of a path with an extension by the extension alone, without its text`(
         path: String,
         id: String
     ) {
-        assertThat(Languages.of(path)?.id).isEqualTo(id)
+        assertThat(Languages.of(path) { error("read the text of $path") }?.id).isEqualTo(id)
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["Makefile", "src.kt/README", "src/A.java"])
-    fun `finds no language for a path without a known extension`(path: String) {
-        assertThat(Languages.of(path)).isNull()
+    @ValueSource(strings = ["src/A.java", "bin/run.py.orig", ".bashrc"])
+    fun `finds no language for an unknown extension, whatever the first line of the file`(path: String) {
+        assertThat(Languages.of(path) { "#!/bin/sh" }).isNull()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["Makefile", "src.kt/README"])
+    fun `finds no language for a file without an extension and without a shebang`(path: String) {
+        assertThat(Languages.of(path) { "all: build" }).isNull()
+        assertThat(Languages.of(path) { null }).isNull()
+    }
+
+    @Test
+    fun `reads the first line of a file of a repository only when the file has no extension`() {
+        Files.createDirectories(root.resolve("bin/tool"))
+        Files.writeString(root.resolve("bin/notify"), "#!/usr/bin/env bash\necho done\n")
+        Files.writeString(root.resolve("bin/run.txt"), "#!/usr/bin/env bash\n")
+        Files.writeString(root.resolve("bin/Run.SH"), "print('a')\n")
+
+        assertThat(Languages.of(root, "bin/notify")?.id).isEqualTo("shell")
+        assertThat(Languages.of(root, "bin/notify", listOf(LuaLanguage()))).isNull()
+        assertThat(Languages.of(root, "bin/Run.SH")?.id).isEqualTo("shell")
+        assertThat(Languages.of(root, "bin/run.txt")).isNull()
+        assertThat(Languages.of(root, "bin/tool")).isNull()
+        assertThat(Languages.of(root, "bin/missing")).isNull()
     }
 
     @ParameterizedTest
@@ -113,7 +141,7 @@ class LanguagesTest {
         path: String,
         test: Boolean
     ) {
-        val language = requireNotNull(Languages.of(path))
+        val language = requireNotNull(Languages.of(path) { null })
 
         assertThat(language.testPatterns.any { it.containsMatchIn(path) }).isEqualTo(test)
     }
@@ -127,7 +155,7 @@ class LanguagesTest {
         generated: String,
         source: String
     ) {
-        val files = TestFiles(Config.EMPTY)
+        val files = TestFiles(root, Config.EMPTY)
 
         assertThat(files.isTest(generated)).isFalse()
         assertThat(files.isTest(source)).isTrue()

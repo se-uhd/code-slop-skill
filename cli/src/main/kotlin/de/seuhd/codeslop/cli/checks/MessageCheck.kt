@@ -78,7 +78,7 @@ class MessageCheck : Check {
             )
         val violations =
             paths.sorted().flatMap { path ->
-                val language = Languages.of(path, languages)
+                val language = Languages.of(request.root, path, languages)
                 val file = request.root.resolve(path)
                 val source =
                     if (language != null && message(path, language, writing) && file.isRegularFile()) {

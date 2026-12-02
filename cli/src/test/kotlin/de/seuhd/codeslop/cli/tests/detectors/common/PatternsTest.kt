@@ -49,7 +49,7 @@ class PatternsTest {
     private fun source(
         path: String,
         text: String
-    ) = SourceFile(path, Languages.of(path)!!, text)
+    ) = SourceFile(path, Languages.of(path) { text }!!, text)
 
     private fun patterns(file: SourceFile): List<String> {
         val patterns = Patterns(file)

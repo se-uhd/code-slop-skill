@@ -21,6 +21,12 @@ places:
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. A `MutationMode` of the adapter adds a mode to `code-slop mutation`, such as `--targets` of PIT, which the command line runs without importing the adapter. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
+`Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the one lookup of the language of a file: by its extension, and
+for a file without an extension by the interpreter that the shebang on its first line names, such as
+`#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only of a file without an extension, and its lookup by
+the extension alone is private. The test scanner, the checks, the writing report, the glossary, and the hook use it,
+so that a script without an extension is code of its language everywhere.
+
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory, not at
 the root of the repository, because a client installs only that directory, and a skill reads them relative to its own
 directory. The maintainer accepted this place on 2026-11-27. Below, `rules/`, `profiles/`, and `mutation/` mean these
@@ -95,11 +101,11 @@ The branches `checkers` and `models` are merged.
   `CommitFormat` reads `[commit]`, whose subject is one of Conventional Commits by default and a plain subject
   without a type with `subject = "plain"`, and `CommitMessage` checks both with the same limits and body. The
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
-  an exemption comment, and the language of a script without an extension from `interpreters`. A convention of a
-  language, such as the tags of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment
-  check needs has an adapter in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment
-  above is a doc comment, such as a function or a variable, and `function-lead` the start of a function, whose body
-  `FunctionBodies` finds by its braces, so that a comment in a body is never a doc comment.
+  an exemption comment, and the language of a file from `Languages.of`. A convention of a language, such as the tags
+  of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment check needs has an adapter
+  in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as
+  a function or a variable, and `function-lead` the start of a function, whose body `FunctionBodies` finds by its
+  braces, so that a comment in a body is never a doc comment.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
@@ -452,7 +458,8 @@ gives one finding per line where the detectors of two profiles of a file find it
     - A call in a matcher of a chain, such as `json("x")` in `assertThat(out).isEqualTo(json("x"))`, or in the
       expectation of MockMvc, such as `jsonPath("$.m").value("x")` in `andExpect`.
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
-    code, so a test that shares a text with its driver gets a finding of `repeats-production-text`.
+    code, so a test that shares a text with its driver gets a finding of `repeats-production-text`. So do the strings
+    of a script without an extension, such as `bin/notify` with `#!/usr/bin/env bash`, in the language of its shebang.
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
     string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
@@ -697,8 +704,10 @@ definitions.
   error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
   it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
-  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`. A file
-  that Git ignores is skipped.
+  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`, also a
+  script without an extension. The launcher starts the JVM for an edit of a file without an extension only when its
+  first line starts with `#!`, and the CLI then finds the language by the interpreter. A file that Git ignores is
+  skipped.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.

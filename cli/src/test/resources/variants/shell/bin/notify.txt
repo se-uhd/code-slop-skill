@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+echo "the announcement reached every member of the channel"
