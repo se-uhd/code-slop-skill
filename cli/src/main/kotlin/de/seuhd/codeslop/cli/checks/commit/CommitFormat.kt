@@ -11,7 +11,7 @@ import kotlin.io.path.name
  * The format of a commit message, read from the table `[commit]` of `code-slop.toml`. The defaults are those of
  * Conventional Commits 1.0.0: a subject `type(scope): description`, an optional body of free text after a blank line,
  * and the trailers as the last paragraph. With [body] [BodyStyle.BULLETS], the body holds only bullets, after an
- * optional summary.
+ * optional summary. With [subjectStyle] [SubjectStyle.PLAIN], the subject is text without a type and a scope.
  *
  * @property maxSubject the characters of the subject, or null for no limit
  * @property maxLine the characters of a line of the body, or null for no limit
@@ -30,6 +30,7 @@ import kotlin.io.path.name
  * @property body whether the body is free text or holds only bullets
  * @property bodyRequired whether a body must follow the subject
  * @property summary whether a body of bullets may open with a summary
+ * @property subjectStyle whether the subject is `type(scope): description` or plain text
  */
 data class CommitFormat(
     val types: List<String> = DEFAULT_TYPES,
@@ -56,12 +57,19 @@ data class CommitFormat(
     val body: BodyStyle = BodyStyle.FREE,
     val bodyRequired: Boolean = false,
     val summary: Boolean = true,
-    val maxSummarySentences: Int = 1
+    val maxSummarySentences: Int = 1,
+    val subjectStyle: SubjectStyle = SubjectStyle.CONVENTIONAL
 ) {
     /** The style of the body of a message: `free` text, or `bullets` after an optional summary. */
     enum class BodyStyle {
         FREE,
         BULLETS
+    }
+
+    /** The style of the subject: `conventional`, as Conventional Commits 1.0.0 defines it, or `plain` text. */
+    enum class SubjectStyle {
+        CONVENTIONAL,
+        PLAIN
     }
 
     private val scope = scopes?.joinToString("|", "(", ")") { Regex.escape(it) } ?: "(?:$scopePattern)"
@@ -108,7 +116,7 @@ data class CommitFormat(
 
         /**
          * Reads the format from the table `[commit]` of [config], with the defaults for missing keys. Fails with an
-         * [IllegalArgumentException] for a value of `body` that is neither `free` nor `bullets`.
+         * [IllegalArgumentException] for an unknown style of `body` or `subject`, and for a plain subject with a scope.
          */
         fun from(config: Config): CommitFormat {
             val defaults = CommitFormat()
@@ -138,13 +146,37 @@ data class CommitFormat(
                 body = body,
                 bodyRequired = config.bool("body-required") ?: defaults.bodyRequired,
                 summary = config.bool("summary") ?: defaults.summary,
-                maxSummarySentences = config.int("max-summary-sentences", defaults.maxSummarySentences)
+                maxSummarySentences = config.int("max-summary-sentences", defaults.maxSummarySentences),
+                subjectStyle = subjectStyle(config)
             )
         }
 
-        private fun bodyStyle(value: String): BodyStyle =
-            BodyStyle.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
-                ?: throw IllegalArgumentException("[commit] body = \"$value\" is neither \"free\" nor \"bullets\".")
+        private fun bodyStyle(value: String): BodyStyle = style(value, "body", BodyStyle.entries)
+
+        private fun subjectStyle(config: Config): SubjectStyle {
+            val style =
+                config.string("subject")?.let { style(it, "subject", SubjectStyle.entries) }
+                    ?: SubjectStyle.CONVENTIONAL
+            val conventional = CONVENTIONAL_KEYS.filter { config.value(it) != null }
+            require(style == SubjectStyle.CONVENTIONAL || conventional.isEmpty()) {
+                "[commit] subject = \"plain\" has no type and no scope, so it takes no ${list(conventional)}."
+            }
+            return style
+        }
+
+        private val CONVENTIONAL_KEYS =
+            listOf("types", "scopes", "scope-pattern", "scope-directories", "scope-required")
+
+        private fun <T : Enum<T>> style(
+            value: String,
+            key: String,
+            styles: List<T>
+        ): T =
+            styles.firstOrNull { it.name.equals(value, ignoreCase = true) }
+                ?: throw IllegalArgumentException(
+                    "[commit] $key = \"$value\" is neither " +
+                        styles.joinToString(" nor ") { "\"${it.name.lowercase()}\"" } + "."
+                )
 
         private fun Config.int(
             key: String,

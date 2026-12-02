@@ -30,6 +30,10 @@ class CommitMessage(
     private fun subject(subject: String): List<String> {
         val violations = mutableListOf<String>()
         when {
+            format.subjectStyle == CommitFormat.SubjectStyle.PLAIN -> {
+                if (subject.isBlank()) violations += "the subject is empty"
+            }
+
             format.subject.containsMatchIn(subject) -> {}
 
             format.scopes == null && format.subjectWithAnyScope.containsMatchIn(subject) -> {

@@ -9,6 +9,8 @@ in the README. Every release is also a Git tag.
 
 - `[messages] commands` of `code-slop.toml` adds commands of a repository, such as the shell function `log`, to
   each profile with commands. `check-messages` fails on an unknown key of `[messages]` or a value of the wrong type.
+- `[commit] subject = "plain"` takes a subject without a type and a scope, such as the subjects of pi-mattermost. The
+  other keys of `[commit]` and the writing rules of commit messages still apply.
 
 ### Changed
 
