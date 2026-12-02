@@ -189,19 +189,27 @@ class NodeTestFocusedTest :
 
 /**
  * `skip-without-reason`: a test that is skipped or a todo by a method or an option, or that calls `t.skip()` without a
- * reason.
+ * reason. The option `skip` or `todo` has no reason when its value is `true`, a comparison, or a negation, such as
+ * `skip: process.platform !== "darwin"`, since only a string is a reason.
  */
 class NodeTestSkippedTest : Detector {
     override val rule = "skip-without-reason"
     override val profile = NODE_TEST
 
-    private val pattern = Regex("""\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(|\bskip\s*:\s*true""")
+    private val pattern = Regex("""\b(?:test|it|describe|suite)\.(?:skip|todo)\s*\(""")
+    private val option = Regex("""\b(?:skip|todo)\s*:\s*([^,}\n]+)""")
+    private val condition = Regex("""^(?:true\b|!(?!=)|[^?|&]*?(?:[=!]==?|[<>]=?))""")
 
     override fun detect(
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val marked = pattern.findAll(file.code).map { file.lineOf(it.range.first) }.toList()
+        val options =
+            option.findAll(file.code).filter { match ->
+                val value = match.groupValues[1].trim()
+                condition.containsMatchIn(value) && "&&" !in value && "||" !in value && "?" !in value
+            }
+        val marked = (pattern.findAll(file.code) + options).map { file.lineOf(it.range.first) }.toList()
         val skipped = Script.contextSkips(file, 0).map { file.tokens.line(it.start) }
         return (marked + skipped).distinct().sorted().map { Finding(it, "A skipped test. Fix it, or delete it.") }
     }
@@ -264,6 +272,11 @@ class NodeTestAnyError :
     }
 }
 
+/**
+ * `always-passing-test`: an assertion of node:assert that cannot fail, such as `assert.ok` of a constant or a
+ * comparison of a value with itself. An expected property that reads the same property of the actual value cannot
+ * fail either, also through a cast in parentheses, such as `{ host: (actual as T).host }`.
+ */
 class NodeTestTrivialAssertion :
     CallDetector(
         "always-passing-test",
@@ -277,10 +290,51 @@ class NodeTestTrivialAssertion :
         val tokens = file.tokens
         val arguments = call.arguments
         return when (NodeAssert.method(file, call)) {
-            "ok" -> arguments.firstOrNull()?.let { Expressions.constant(tokens, it) } == true
-            in COMPARISONS -> arguments.size >= 2 && Expressions.pair(tokens, arguments[0], arguments[1])
-            else -> false
+            "ok" -> {
+                arguments.firstOrNull()?.let { Expressions.constant(tokens, it) } == true
+            }
+
+            in COMPARISONS -> {
+                arguments.size >= 2 &&
+                    (Expressions.pair(tokens, arguments[0], arguments[1]) || reads(tokens, arguments[0], arguments[1]))
+            }
+
+            else -> {
+                false
+            }
         }
+    }
+
+    private fun reads(
+        tokens: Tokens,
+        actual: IntRange,
+        expected: IntRange
+    ): Boolean {
+        val literal = tokens.isSymbol(expected.first, "{") && tokens.partner(expected.first) == expected.last
+        return literal &&
+            tokens.arguments(expected.first).any { property ->
+                val name = tokens.getOrNull(property.first)?.takeIf { tokens.isSymbol(property.first + 1, ":") }?.text
+                val value = (property.first + 2)..property.last
+                name != null && !value.isEmpty() && reads(tokens, actual, value, name)
+            }
+    }
+
+    private fun reads(
+        tokens: Tokens,
+        actual: IntRange,
+        value: IntRange,
+        name: String
+    ): Boolean {
+        val member = tokens.isSymbol(value.last - 1, ".") && tokens.isWord(value.last, name)
+        val receiver = if (member) value.first..(value.last - 2) else IntRange.EMPTY
+        val inner =
+            if (tokens.isSymbol(receiver.first, "(") && tokens.partner(receiver.first) == receiver.last) {
+                val cast = (receiver.first + 1 until receiver.last).firstOrNull { tokens.isWord(it, "as") }
+                (receiver.first + 1) until (cast ?: receiver.last)
+            } else {
+                receiver
+            }
+        return member && !inner.isEmpty() && tokens.render(inner) == tokens.render(actual)
     }
 
     private companion object {
@@ -488,14 +542,20 @@ class NodeClock :
         "The test reads the clock."
     )
 
+/**
+ * `double-reads-arguments-by-position`: a fake that reads its arguments by position, as `args[3]` or `args.slice(4)`,
+ * in a test file or in a helper that a test file imports, such as a fake of a command.
+ */
 class NodePositionalArguments :
     PatternDetector(
         "double-reads-arguments-by-position",
         NODE,
-        """\bargs\[\d+\]""",
+        """\bargs(?:\[\d+\]|\.slice\(\d+)""",
         "A fake reads arguments by position, so reordering the flags fails the test.",
         Severity.CANDIDATE
-    )
+    ) {
+    override val helpers = true
+}
 
 class NodeFileWrite :
     PatternDetector(

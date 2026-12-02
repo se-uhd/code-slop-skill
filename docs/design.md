@@ -326,6 +326,13 @@ which a language adapter declares with `scanned`. No profile knows busted, the t
 function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
+A detector that declares `helpers` also reads the helpers of the tests: each file of the same language that a scanned
+test file imports by a relative path, such as the fake `test/launcher/fake-tmux.ts`, and that is neither a test nor
+production code. The other detectors leave a helper out, because a fake that sleeps or reads the clock stands for a
+service and does not wait in a test. Only TypeScript names the modules of its imports by path, so only its helpers are
+read: `double-reads-arguments-by-position`, also of `args.slice(4)`, and `double-discards-needed-data`, a parameter with
+a leading underscore in a member of a fake class that implements an interface of the production code.
+
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
 for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages

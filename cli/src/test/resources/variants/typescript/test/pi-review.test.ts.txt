@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { REASON_LIMIT } from "../src/limits.ts";
+
+test("L01 an expected property that reads the actual one, as runtime.test.ts:68 of pi-mattermost", () => {
+  const hello = handshake();
+  assert.deepEqual(hello["session"], { host: (hello["session"] as { host: string }).host, cwd: "/tmp/project" }); // variant L01 always-passing-test
+});
+
+test("L02 a skip without a reason, as install.test.ts:12 of pi-mattermost", { skip: process.platform !== "darwin" }, () => { // variant L02 skip-without-reason
+  assert.equal(plist(), 1);
+});
+
+test("L03 a private method through a double cast, as bound.test.ts:76 of pi-mattermost", async () => {
+  await (runtime as unknown as { control(c: { id: string }): Promise<void> }).control({ id: "1" }); // variant L03 reaches-into-internals
+});
+
+test("L04 the limit of the production code, as launcher.test.ts:131 of pi-mattermost", () => {
+  assert.equal(reason().length, REASON_LIMIT); // variant L04 boundary-from-production-constant
+});
+
+test("L05 a skip with its reason", { skip: process.platform !== "darwin" && "plutil exists only on macOS" }, () => {
+  assert.equal(plist(), 1);
+});

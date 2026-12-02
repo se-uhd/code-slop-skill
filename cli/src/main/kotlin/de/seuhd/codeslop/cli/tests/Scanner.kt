@@ -43,6 +43,7 @@ class Scanner(
             .map { it.id }
             .toSet()
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
+    private val helpers = TestHelpers(root, testFiles, context)
 
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
@@ -76,9 +77,17 @@ class Scanner(
         val baseline = given ?: readBaseline(failures)
         val listed = testFiles(paths)
         val links = listed.filter(context::link)
+        val scanned = mutableListOf<SourceFile>()
         for (path in listed - links.toSet()) {
             read(path, paths != null, failures)?.takeIf { !generated(it) }?.let {
-                findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, it))
+                val file = SourceFile(path, testFiles.languageOf(path)!!, it)
+                scanned += file
+                findings += scanFile(file)
+            }
+        }
+        for ((path, language) in helpers.of(scanned)) {
+            read(path, false, failures)?.takeIf { !generated(it) }?.let {
+                findings += scanFile(SourceFile(path, language, it), helper = true)
             }
         }
         if (heuristics != BASELINE && heuristics != REPORT) {
@@ -151,7 +160,10 @@ class Scanner(
     fun counts(paths: List<String>? = null): Map<Baseline.Key, Int> =
         scan(paths, Baseline(emptyMap())).errors.groupingBy { Baseline.Key(it.rule, it.path) }.eachCount()
 
-    private fun scanFile(file: SourceFile): List<ScanFinding> {
+    private fun scanFile(
+        file: SourceFile,
+        helper: Boolean = false
+    ): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment, classBodies = false)
         val invalid =
             allowances.invalid.map {
@@ -166,7 +178,7 @@ class Scanner(
         val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
         val active =
             detectors
-                .filter { enabled(it.rule, file.path) }
+                .filter { (!helper || it.helpers) && enabled(it.rule, file.path) }
                 .filter { it.profile == Detector.ANY || context.applies(it.profile, file) }
         val findings =
             active

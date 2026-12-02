@@ -26,6 +26,9 @@ interface Detector {
     val profile: String
     val severity: Severity get() = Severity.ERROR
 
+    /** Whether the detector also reads the helpers of the tests, the files that a test file imports, such as a fake. */
+    val helpers: Boolean get() = false
+
     fun detect(
         file: SourceFile,
         context: ScanContext
