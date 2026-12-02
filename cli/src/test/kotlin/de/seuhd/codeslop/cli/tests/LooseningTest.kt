@@ -99,6 +99,18 @@ class LooseningTest {
     }
 
     @Test
+    fun `finds a glob of an old Bash that is removed or set to a new one, unless the Bash of the files stays old`() {
+        val old = "[tests.bats.bash-files]\n\"tests/mac-*.bats\" = \"3.2\"\n"
+        val newer = "[tests.bats.bash-files]\n\"tests/mac-*.bats\" = \"5.2\"\n"
+
+        assertThat(changes(old, "")).singleElement().asString().contains("removes [tests.bats.bash-files]")
+        assertThat(changes(old, newer)).singleElement().asString().contains("mac-*.bats\" to 5.2")
+        assertThat(changes(old, "[tests.bats]\nbash = \"3.2\"\n")).isEmpty()
+        assertThat(changes(old, "[tests.bats.bash-files]\n\"tests/mac-*.bats\" = \"4.0\"\n")).isEmpty()
+        assertThat(changes(newer, "")).isEmpty()
+    }
+
+    @Test
     fun `finds each search that tests searches adds`() {
         val base = "[tests.searches]\ncalls = [\"postsOf\"]\npresent = [\"seen\"]\nreason = \"the e2e helpers\"\n"
         val current =

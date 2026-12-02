@@ -33,6 +33,23 @@ class TestFiles(
 
     fun isTest(path: String): Boolean = languageOf(path) != null
 
+    /** Whether [path] can be a support file of the tests: a file without an extension in a directory of the tests. */
+    fun mayBeSupport(path: String): Boolean =
+        '.' !in path.substringAfterLast('/') && path.split('/').dropLast(1).any { it in SUPPORT } &&
+            exclude.none { it.matches(path) }
+
+    /**
+     * The language of the support file [path] of the tests by the interpreter that its first line [shebang] names, or
+     * null. Such a file is a script without an extension in a directory of the tests, such as a stub on the path.
+     */
+    fun supportOf(
+        path: String,
+        shebang: String
+    ): LanguageAdapter? =
+        Languages
+            .ofShebang(shebang, languages)
+            ?.takeIf { it.scanned && mayBeSupport(path) && !isGenerated(it, path) }
+
     /**
      * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
      * support of the tests. A fixture or a helper in a directory `test`, `e2e`, or `testdata` supports the tests. A
