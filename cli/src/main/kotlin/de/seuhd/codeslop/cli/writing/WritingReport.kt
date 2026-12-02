@@ -37,7 +37,7 @@ class WritingReport(
 
     /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
     val exclusions: List<WritingExclusion> = files.exclusions
-    private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
+    private val messages = MessageSettings.of(config)
     private val directives by lazy { CommentPolicy.from(config.table("comments")).directivePatterns() }
     private val exemptionComment by lazy { ExemptionComment.from(config, catalog.rules.map { it.id }.toSet()) }
     private val writing by lazy { Writing(WritingRule.of(catalog), WritingContext.of(config, root)) }
@@ -157,7 +157,7 @@ class WritingReport(
                     }
                 val test = language.testPatterns.any { it.containsMatchIn(path) }
                 val messages =
-                    if (TextKind.MESSAGE in kinds && !test) Sources.messages(file, extraCalls) else emptyList()
+                    if (TextKind.MESSAGE in kinds && !test) Sources.messages(file, messages) else emptyList()
                 comments + Scope(messages)
             }
         }

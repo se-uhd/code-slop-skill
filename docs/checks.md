@@ -304,12 +304,18 @@ the trailing lambda of a call that the table `[messages]` of the comment profile
 `println` or `error` in Kotlin, or a string after a command such as `echo` in a shell script, up to the end of the
 command, which in a substitution is the bracket that closes it. A template is one message as written, with the code of
 its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
-whose simple or qualified name a pattern matches in full.
+whose simple or qualified name a pattern matches in full, to the calls of every profile. `commands` adds the commands of
+a repository, such as the shell functions `log` and `die` that print its messages, to the commands of each profile that
+has commands, as the profiles of the shell and AppleScript have.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `languages` | `[comments] languages` | the languages whose messages the check reads |
 | `calls` | none | patterns of further calls whose string literals are messages |
+| `commands` | none | further commands whose strings are messages, such as `log` in `log "Backing up the data"` |
+
+A key that the table does not know, a value that is no array of strings, and a pattern of `calls` that is no regular
+expression are failures of `check-messages`.
 
 ## Writing report, glossary, and tropes
 

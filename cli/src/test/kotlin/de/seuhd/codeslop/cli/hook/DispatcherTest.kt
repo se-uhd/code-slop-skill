@@ -399,6 +399,23 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the messages of the commands that the configuration adds after an edit of a script`(client: String) {
+        val script = "bin/backup-gitlab.sh"
+        repository.write(script, "#!/bin/sh\nlog \"The backup seamlessly finished\"\necho \"Done\"\n")
+        repository.write(
+            "code-slop.toml",
+            "[writing]\nkinds = [\"message\"]\n[messages]\nlanguages = [\"shell\"]\ncommands = [\"log\"]\n"
+        )
+        repository.commit()
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, script))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("$script:2:").contains("(no-magic-adverbs")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `checks the comments and messages of an edited script without an extension by its shebang`(client: String) {
         val script = "bin/notify"
         repository.write(

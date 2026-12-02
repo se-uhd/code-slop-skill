@@ -5,6 +5,11 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- `[messages] commands` of `code-slop.toml` adds commands of a repository, such as the shell function `log`, to
+  each profile with commands. `check-messages` fails on an unknown key of `[messages]` or a value of the wrong type.
+
 ### Changed
 
 - `repeats-production-text` and `compares-incidental-prose` read the text of a local value, such as `expected` in
