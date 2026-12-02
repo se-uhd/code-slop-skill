@@ -9,9 +9,18 @@ in the README. Every release is also a Git tag.
 
 - `[messages] commands` of `code-slop.toml` adds commands of a repository, such as the shell function `log`, to
   each profile with commands. `check-messages` fails on an unknown key of `[messages]` or a value of the wrong type.
+- The profile of Node.js has detectors of `reaches-into-internals`, a double cast `as unknown as { member() }` before a
+  call of that member, and of `boundary-from-production-constant`, a limit that a test imports from production code.
+- The scanner reads the helpers that a test file of TypeScript imports, such as a fake, with the detectors of
+  `double-reads-arguments-by-position`, also for `args.slice(4)`, and of `double-discards-needed-data`.
 
 ### Changed
 
+- `skip-without-reason` of node:test finds the option `skip` or `todo` with a comparison or a negation as its value,
+  such as `skip: process.platform !== "darwin"`, since only a string gives a reason.
+- `always-passing-test` of node:test finds an expected property that reads the same property of the actual value,
+  such as `{ host: (actual as T).host }`.
+- The reason of the profile of Node.js for `sets-unit-configuration` says why the review judges a wait of a unit.
 - `repeats-production-text` and `compares-incidental-prose` read the text of a local value, such as `expected` in
   `isEqualTo(expected)`, in each language of the scanner. The finding names the line of the text.
 - The text of a local value is a test input when the test uses the value outside the checks before a check reads it,

@@ -16,6 +16,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 
 private const val PROFILE = "kotlin/jvm"
 
@@ -548,8 +549,6 @@ internal object Constants {
     )
 
     private val DECLARATIONS = setOf("class", "object", "interface")
-    private val LIMITS = setOf("max", "min", "maximum", "minimum", "limit")
-    private val PARTS = Regex("_|(?<=[a-z0-9])(?=[A-Z])")
 
     /**
      * The constants of the production code whose names hold a word of a limit, such as `MAX_TITLE` or `TITLE_LIMIT`, or
@@ -563,13 +562,10 @@ internal object Constants {
             context
                 .production("kotlin")
                 .flatMap { constants(it) }
-                .filter { constant -> limit(constant.name) || prefixes.any { constant.name.startsWith(it) } }
+                .filter { constant -> Limits.limit(constant.name, prefixes) }
                 .distinct()
                 .groupBy { it.name }
         }
-
-    /** Whether a part of [name], split at `_` and at a capital after a small letter, is a word of a limit. */
-    fun limit(name: String): Boolean = name.split(PARTS).any { it.lowercase() in LIMITS }
 
     fun packageOf(file: SourceFile): String {
         val tokens = file.tokens

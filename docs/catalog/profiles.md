@@ -1335,6 +1335,7 @@ Bad:
 
 ```typescript
 const output = args[3]
+const [command, ...rest] = args.slice(4)
 ```
 
 Good:
@@ -1372,6 +1373,56 @@ Good:
 assert.equal(error.code, 'EMPTY_ORDER')
 ```
 
+### boundary-from-production-constant
+
+Bad:
+
+```typescript
+import { MAX_TITLE } from './src/order.ts'
+assert.equal(title('x'.repeat(MAX_TITLE + 1)), undefined)
+```
+
+Good:
+
+```typescript
+import { title } from './src/order.ts'
+assert.equal(title('x'.repeat(81)), undefined)
+```
+
+### double-discards-needed-data
+
+Bad:
+
+```typescript
+import type { Host } from './src/host.ts'
+class FakeHost implements Host {
+  compact = (_instructions: string, done: () => void) => { this.compactions.push(done) }
+}
+```
+
+Good:
+
+```typescript
+import type { Host } from './src/host.ts'
+class FakeHost implements Host {
+  compact = (instructions: string, done: () => void) => { this.compactions.push({ instructions, done }) }
+}
+```
+
+### reaches-into-internals
+
+Bad:
+
+```typescript
+await (runtime as unknown as { control(c: { action: string }): Promise<void> }).control({ action: 'status' })
+```
+
+Good:
+
+```typescript
+await runtime.handle({ action: 'status' })
+```
+
 ## typescript/node-test: The test runner and assert module of Node.js
 
 The profile applies to a test file that matches `node:test`, `node:assert`.
@@ -1400,12 +1451,14 @@ Bad:
 
 ```typescript
 test.skip('adds the prices', () => {})
+test('reads the plist', { skip: process.platform !== 'darwin' }, () => {})
 ```
 
 Good:
 
 ```typescript
 test('adds the prices', () => {})
+test('reads the plist', { skip: process.platform !== 'darwin' && 'plutil exists only on macOS' }, () => {})
 ```
 
 ### broad-expected-failure
@@ -1431,6 +1484,7 @@ Bad:
 ```typescript
 assert.ok(true)
 assert.equal(total, total)
+assert.deepEqual(hello.session, { host: (hello.session as { host: string }).host, cwd: '/tmp' })
 ```
 
 Good:
