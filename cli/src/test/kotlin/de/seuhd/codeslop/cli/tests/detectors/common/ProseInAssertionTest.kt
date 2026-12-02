@@ -50,11 +50,11 @@ class ProseInAssertionTest {
     }
 
     @Test
-    fun `takes the operand of a comparison only up to the bracket that opens before it`() {
+    fun `takes the operand of a comparison only up to the bracket that opens before it, so the local value counts`() {
         val text =
             "fun total() {\n    val label = \"the price of the cart in euro\"\n    assertTrue(label == \"x\")\n}\n"
 
-        assertThat(Detection(root).lines(ProseInAssertion(), "src/test/kotlin/CartTest.kt", text)).isEmpty()
+        assertThat(Detection(root).lines(ProseInAssertion(), "src/test/kotlin/CartTest.kt", text)).containsExactly(2)
     }
 
     @Test

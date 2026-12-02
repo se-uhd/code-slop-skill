@@ -375,11 +375,11 @@ class SuppliedTextsTest {
             """.trimIndent()
 
         assertThat(scan.errors("repeats-production-text", "blocker/choices_test.go", text, production))
-            .containsExactly(7, 7, 13, 24, 33)
+            .containsExactly(7, 7, 13, 20, 24, 33)
     }
 
     @Test
-    fun `takes a variable that the test passes on and a named argument as an input, and keeps an expected value`() {
+    fun `takes a variable that the test passes on and a named argument as an input, and finds an expected value`() {
         val production = mapOf("src/main/kotlin/Notice.kt" to "val notice = \"the channel is archived\"\n")
         val text =
             """
@@ -407,11 +407,11 @@ class SuppliedTextsTest {
             """.trimIndent()
 
         assertThat(scan.errors("repeats-production-text", "src/test/kotlin/ServiceTest.kt", text, production))
-            .containsExactly(6)
+            .containsExactly(4, 6)
     }
 
     @Test
-    fun `keeps an expected value in a variable that the last statement of a test of Python compares`() {
+    fun `finds an expected value in a variable that the last statement of a test of Python compares`() {
         val production = mapOf("shop/texts.py" to "ARCHIVED = \"the channel is archived\"\n")
         val text =
             """
@@ -421,7 +421,7 @@ class SuppliedTextsTest {
                 assert got == w
             """.trimIndent()
 
-        assertThat(scan.errors("repeats-production-text", "tests/test_log.py", text, production)).containsExactly(3)
+        assertThat(scan.errors("repeats-production-text", "tests/test_log.py", text, production)).containsExactly(2, 3)
     }
 
     @Test

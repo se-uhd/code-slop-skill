@@ -432,17 +432,25 @@ gives one finding per line where the detectors of two profiles of a file find it
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
     string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
-    wording of the production code cannot fail the assertion. The scanner does not follow a value from the literal to
-    the assertion, because the syntax does not show where a value comes from, so a literal with the same text before the
-    assertion counts as its input. A literal after the assertion cannot supply the asserted value.
+    wording of the production code cannot fail the assertion. Except for a local value, the scanner does not follow a
+    value from the literal to the assertion, because the syntax does not show where a value comes from, so a literal
+    with the same text before the assertion counts as its input. A literal after the assertion cannot supply the
+    asserted value.
   - A literal with a text that the production code spells out as a whole is a copy of the production text, such as
     the label of a button that the test clicks, and no input. The production code spells out a text when a production
     string contains it, or when a production string that a placeholder, an interpolation, or `+` continues builds it,
     such as `"Set my times to " + span` for `Set my times to 08:00-10:00`. `Phrases.of` marks such a production string
     as open on that side. A production string that only holds a part of the text, such as `the channel is archived` in
     `a prompt while the channel is archived`, does not make the text a copy.
-  - A literal in the value of a variable that the test compares as a whole, such as `want := "..."` before
-    `got != want`, is an expected value and no input. The value is one that starts with a string literal.
+  - A local value is an expected value when a check of the same test compares its name as a whole, such as
+    `val expected = "..."` before `isEqualTo(expected)` or `want := "..."` before `got != want`. Its value starts with
+    a string literal after `=` or `:=` outside the brackets of a call, and the shell reads an expansion of the name as
+    a whole, such as `"$expected"`. The literals of the value count as compared text up to the next assignment of the
+    name, and a finding names the line of the literal (`LocalValues`). A name that only a check of absence compares
+    gives no compared text.
+  - The literal of a local value is a test input when the test uses the name outside every check before a check reads
+    it, such as `send(prompt)` before `assertEquals(prompt, last())`. A copy of a text that the production code spells
+    out stays compared text, as for a literal in the assertion.
   - A test is a statement that an exemption comment above the test covers (`TestRanges`): an outermost statement that
     is no class and no group of tests, such as `describe`, with the lines of annotations above it. It is a function of
     Go with its subtests, a function inside a class of Kotlin, Swift, or Python, a call of `it` or `test`, or a test of
@@ -517,6 +525,9 @@ The profiles that exist miss these forms too:
 - `checks-calls-not-outcome` misses the counts of Sinon, such as `sinon.assert.callCount`.
 - `repeats-production-text` counts a string in the arguments of a call inside the actual value, such as
   `count("a b c")`, as compared text.
+- `repeats-production-text` reads a local value only where a check compares its name as a whole. It misses `expected`
+  in `assertTrue(out.contains(expected))` and in `assert expected in out` of Python, and a value that the test declares
+  with a type, such as `val expected: String = "..."`.
 - `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
   a long name in these scripts, such as the name of a font, counts as several words.
 

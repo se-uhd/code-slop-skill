@@ -5,6 +5,13 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Changed
+
+- `repeats-production-text` and `compares-incidental-prose` read the text of a local value, such as `expected` in
+  `isEqualTo(expected)`, in each language of the scanner. The finding names the line of the text.
+- The text of a local value is a test input when the test uses the value outside the checks before a check reads it,
+  such as `send(prompt)` before `assertEquals(prompt, last())`.
+
 ## [2026-12] - 2026-12-01
 
 ### Added

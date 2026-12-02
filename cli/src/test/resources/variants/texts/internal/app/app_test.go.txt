@@ -22,3 +22,12 @@ func TestSummary(t *testing.T) {
 	}
 	_ = Find("the list of the changes is complete")
 }
+
+func TestLocalValue(t *testing.T) {
+	want := "the user was not found" // variant M7p repeats-production-text: a local value that a comparison reads
+	if got := Find("x"); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	unread := "the list of the changes is complete"
+	_ = Find(unread)
+}
