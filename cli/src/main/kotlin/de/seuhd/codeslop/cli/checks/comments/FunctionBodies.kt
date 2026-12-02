@@ -18,23 +18,25 @@ class FunctionBodies(
         start
             .findAll(file.code)
             .mapNotNull { match ->
-                val open = body(file, match.range.last + 1)
-                val close = if (open < 0) -1 else file.closing(open)
-                if (close < 0) null else (file.lineOf(open) + 1)..file.lineOf(close)
+                body(file, match.range.last + 1)?.let { open ->
+                    val close = file.closing(open)
+                    if (close == -1) null else (file.lineOf(open) + 1)..file.lineOf(close)
+                }
             }.toList()
 
     private fun body(
         file: SourceFile,
         from: Int
-    ): Int {
+    ): Int? {
         val code = file.code
         var i = from
-        var open = NONE
-        while (open == NONE && i < code.length) {
+        var open: Int? = null
+        var ended = false
+        while (open == null && !ended && i < code.length) {
             val c = code[i]
             when {
                 c == '{' -> open = i
-                c in ENDS -> open = -1
+                c in ENDS -> ended = true
                 c == '(' || c == '[' -> i = after(file, i)
                 c.isLetter() || c == '_' -> i = word(file, i)
                 else -> i++
@@ -46,7 +48,7 @@ class FunctionBodies(
     private fun after(
         file: SourceFile,
         open: Int
-    ): Int = file.closing(open).let { if (it < 0) file.code.length else it + 1 }
+    ): Int = file.closing(open).let { close -> if (close == -1) file.code.length else close + 1 }
 
     private fun word(
         file: SourceFile,
@@ -62,7 +64,6 @@ class FunctionBodies(
     }
 
     private companion object {
-        const val NONE = -2
         const val ENDS = "\n;,)}="
     }
 }
