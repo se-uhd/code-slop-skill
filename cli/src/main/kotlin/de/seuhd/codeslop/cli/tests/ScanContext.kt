@@ -139,7 +139,7 @@ class ScanContext(
         minWords: Int
     ): PhraseIndex =
         shared("phrases:$language:$minWords") {
-            PhraseIndex(productionPhrases(language).filter { Phrases.words(it.text) >= minWords })
+            PhraseIndex(productionPhrases(language).filter { Phrases.words(it.text) >= minWords }, minWords)
         }
 
     /**

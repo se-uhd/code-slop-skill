@@ -13,6 +13,7 @@ import de.seuhd.codeslop.cli.lang.continues
 import de.seuhd.codeslop.cli.lang.forward
 import de.seuhd.codeslop.cli.lang.group
 import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.tests.PhraseIndex
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.doubles
@@ -29,6 +30,8 @@ internal object AssertedTexts {
     private val CLOSING = setOf(")", "]", "}")
     private val COMPARISONS = setOf("==", "!=", "===", "!==")
 
+    private val OPTION_OR_NAME = Regex("""(?:^|[\s"'(=])--?[A-Za-z]|(?<![$\w{])(?=\w*[A-Za-z])\w*_\w*""")
+
     private const val GO = "go"
     private const val SHELL = "shell"
     private const val ASSERT = "assert"
@@ -40,7 +43,7 @@ internal object AssertedTexts {
 
     /**
      * The asserted string literals of [file] with a text that the production code spells out as well. Without
-     * [spelled], the literals with a text of at least [minWords] words and none that it spells out. A template counts
+     * [spelled], the literals with prose of at least [minWords] words and none that it spells out. A template counts
      * once, at its start, with the first literal part that decides. A part that the test supplies does not count.
      */
     fun of(
@@ -55,12 +58,11 @@ internal object AssertedTexts {
         val production = context.phraseIndex(file.language.id, productionMinWords)
         val asserted =
             literals
-                .map { (span, parts) -> span to parts.filter { !it.supplied.value || production.spells(it.text) } }
-                .map { (span, parts) -> span to parts.map { it.text } }
+                .map { (span, parts) -> span to parts.flatMap { it.compared(production) } }
                 .filter { (_, texts) -> texts.any { Phrases.words(it) >= minWords } }
         return asserted.mapNotNull { (span, texts) ->
             val matched = texts.firstOrNull { Phrases.words(it) >= productionMinWords && production.matches(it) }
-            val long = texts.first { Phrases.words(it) >= minWords }
+            val long = texts.firstOrNull { Phrases.words(it) >= minWords && !OPTION_OR_NAME.containsMatchIn(it) }
             val text = if (spelled) matched else long.takeIf { matched == null }
             text?.let { span to it }
         }
@@ -80,7 +82,8 @@ internal object AssertedTexts {
         val given = Ranges(compared.inputs + LocalValues.of(file, compared.names, tests).map { it.range })
         val locals = LocalValues.of(file, compared.reads, tests)
         val expected = locals.filter { local -> local.reads.any { it !in excluded } }
-        val ranges = Ranges(compared.values + expected.map { it.range })
+        val ranges = Ranges(compared.values + expected.map { it.range } + LoopRows.of(file, compared.values))
+        val patterns = Patterns(file)
         val inputs by lazy {
             val checks =
                 buildList {
@@ -103,10 +106,16 @@ internal object AssertedTexts {
             }.flatMap { (template, spans) -> if (template == null) spans.map { listOf(it) } else listOf(spans) }
             .map { spans ->
                 spans.first() to
-                    spans.map { span ->
-                        val text = Phrases.normalize(file.text.substring(span.range))
+                    spans.flatMap { span ->
+                        val raw = file.text.substring(span.range)
+                        val texts = if (patterns.matches(span)) Patterns.parts(raw) else listOf(Phrases.normalize(raw))
                         val local = expected.firstOrNull { span.start in it.range }
-                        Part(text, lazy { inputs.supplies(span, text) || local?.uses?.any(inputs::outside) == true })
+                        val used = lazy { local?.uses?.any(inputs::outside) == true }
+                        texts.map { text ->
+                            Part(text) { production ->
+                                if (used.value) emptyList() else inputs.rest(span, text, production::matches)
+                            }
+                        }
                     }
             }
     }
@@ -286,8 +295,14 @@ internal object AssertedTexts {
 
 private class Part(
     val text: String,
-    val supplied: Lazy<Boolean>
-)
+    private val rest: (PhraseIndex) -> List<String>
+) {
+    /** The texts of [text] that the test does not supply, or all of it when the [production] code spells it out. */
+    fun compared(production: PhraseIndex): List<String> {
+        val rest = rest(production)
+        return if (rest == listOf(text) || !production.spells(text)) rest else listOf(text)
+    }
+}
 
 private class Compared(
     val values: List<IntRange>,

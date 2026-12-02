@@ -63,4 +63,43 @@ class ProseInAssertionTest {
 
         assertThat(Detection(root).lines(ProseInAssertion(), "src/test/kotlin/CartTest.kt", text)).containsExactly(2)
     }
+
+    @Test
+    fun `gives no candidate for a command line or a list of names, as the stubs of seuhd-infra record them`() {
+        val text =
+            """
+            #!/usr/bin/env bats
+
+            @test "records the calls" {
+              run deploy
+              [[ ${'$'}output == *"curl --max-filesize 200M --output the bundle of the plugin"* ]]
+              [[ ${'$'}output == *"stage_giphy then restart_server then notify_users of the team"* ]]
+              [[ ${'$'}output == *"the path ${'$'}BATS_TEST_TMPDIR is gone from the list of the run"* ]]
+              [[ ${'$'}output == *"the run - and only the run - checks every bundle"* ]]
+            }
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(ProseInAssertion(), "tests/deploy.bats", text)).containsExactly(7, 8)
+    }
+
+    @Test
+    fun `gives no candidate for the parts of a text that the test supplies before its check`() {
+        val text =
+            """
+            import { test } from "node:test";
+            import assert from "node:assert/strict";
+
+            test("a refusal reaches the tool with its reason without its period", () => {
+              const pane = "x".repeat(10) + "\nError: Model nosuch/model-x was not found\n";
+              const body = "The file has active content: a script element in line 3.";
+              const sent = run(pane, body, "Error: the key sk-abc123 is invalid");
+              assert.ok(sent.reason.endsWith("Error: Model nosuch/model-x was not found"));
+              assert.match(sent.refusal, /status 422: The file has active content: a script element in line 3$/);
+              assert.equal(sent.redacted, "Error: the key [redacted] is invalid");
+              assert.equal(sent.other, "the reason without its period reaches the tool");
+            });
+            """.trimIndent()
+
+        assertThat(Detection(root).lines(ProseInAssertion(), "test/send.test.ts", text)).containsExactly(11)
+    }
 }

@@ -1,12 +1,17 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Span
 
-/** A phrase of the production code, and whether the code adds a value [before] or [after] it, as a template does. */
+/**
+ * A phrase of the production code, and whether the code adds a value [before] or [after] it, as a template does. [next]
+ * is the phrase that follows the one value after it in the same template, such as `files` in `sent $n files`.
+ */
 data class Phrase(
     val text: String,
     val before: Boolean = false,
-    val after: Boolean = false
+    val after: Boolean = false,
+    val next: String? = null
 )
 
 /** Splits string literals into phrases of words, so that the rules can compare the texts of tests and production. */
@@ -23,16 +28,30 @@ object Phrases {
     fun of(file: SourceFile): List<Phrase> {
         val tokens = file.tokens
         val parts = file.parts.associateBy { it.content }
+        val following =
+            file.parts
+                .groupBy { it.template }
+                .values
+                .flatMap { template -> template.sortedBy { it.content.start }.zipWithNext() }
+                .associate { (part, next) -> part.content to next.content }
+        val pieces = { span: Span ->
+            file.text
+                .substring(span.range)
+                .split(placeholder)
+                .map(::normalize)
+        }
         return (file.strings - file.documentation).flatMap { span ->
             val part = parts[span]
             val literal = tokens.literals.of(maxOf(tokens.indexAt(span.start + 1) - 1, 0))
             val before =
                 part?.let { it.content.start > it.template.start } == true || tokens.isSymbol(literal.first - 1, "+")
             val after = part?.let { it.content.end < it.template.end } == true || tokens.isSymbol(literal.last + 1, "+")
-            val pieces = file.text.substring(span.range).split(placeholder)
-            pieces.mapIndexedNotNull { index, piece ->
-                normalize(piece).takeIf { it.isNotEmpty() }?.let {
-                    Phrase(it, before = before || index > 0, after = after || index < pieces.lastIndex)
+            val own = pieces(span)
+            val later = following[span]?.let { pieces(it).first() }
+            own.mapIndexedNotNull { index, piece ->
+                piece.takeIf { it.isNotEmpty() }?.let {
+                    val next = (if (index < own.lastIndex) own[index + 1] else later)?.takeIf { it.isNotEmpty() }
+                    Phrase(it, before = before || index > 0, after = after || index < own.lastIndex, next)
                 }
             }
         }
@@ -81,9 +100,11 @@ object Phrases {
  * The phrases of the production code by their runs of letters and digits, so that a text is compared only with the
  * phrases that may contain it or that it may contain. Each run of a phrase inside a text, at word boundaries as
  * [Phrases.contains] finds it, is a run of the text, so a phrase is a candidate for a text through its rarest run.
+ * A text that holds a value next to an open end of a phrase needs [minWords] words of the phrases.
  */
 class PhraseIndex(
-    phrases: Collection<Phrase>
+    phrases: Collection<Phrase>,
+    private val minWords: Int = 1
 ) {
     private val all = phrases.toList()
     private val byRun = HashMap<String, MutableList<Int>>()
@@ -97,11 +118,52 @@ class PhraseIndex(
         }
     }
 
-    /** Whether a phrase contains [text] or [text] contains a phrase, at word boundaries. */
+    /**
+     * Whether a phrase contains [text] or [text] contains a phrase, at word boundaries, or whether [text] holds a value
+     * where a phrase is open, as [crosses] decides.
+     */
     fun matches(text: String): Boolean {
         val runs = runs(text).toSet()
-        return inside(runs).any { Phrases.contains(text, all[it].text) } || around(text, runs)
+        return inside(runs).any { Phrases.contains(text, all[it].text) } || around(text, runs) || crosses(text)
     }
+
+    /**
+     * Whether [text] holds one word of a value where a phrase of at least [minWords] words in [text] is open, such as
+     * `v1.2.0 has no valid signature`. Two phrases of one template count together, as in `already sent 10 files`.
+     */
+    fun crosses(text: String): Boolean {
+        val words = Phrases.normalize(text).split(' ')
+        return words.indices.any { value ->
+            val left = words.take(value).joinToString(" ")
+            val right = words.drop(value + 1).joinToString(" ")
+            val ending = if (left.isEmpty()) emptyList() else ending(left)
+            val starting = if (right.isEmpty()) emptyList() else starting(right)
+            val joined = ending.any { phrase -> starting.any { it.text == phrase.next } }
+            (starting.isNotEmpty() && Phrases.words(right) >= minWords) ||
+                (ending.isNotEmpty() && Phrases.words(left) >= minWords) ||
+                (joined && Phrases.words(left) + Phrases.words(right) >= minWords)
+        }
+    }
+
+    private fun ending(text: String): List<Phrase> =
+        candidates(text).filter { phrase ->
+            val start = phrase.text.length - text.length
+            phrase.after && phrase.text.endsWith(text) &&
+                Phrases.contains(phrase.text.substring(maxOf(start - 1, 0)), text)
+        }
+
+    private fun starting(text: String): List<Phrase> =
+        candidates(text).filter { phrase ->
+            phrase.before && phrase.text.startsWith(text) &&
+                Phrases.contains(phrase.text.take(text.length + 1), text)
+        }
+
+    private fun candidates(text: String): List<Phrase> =
+        runs(text)
+            .minByOrNull { byRun[it]?.size ?: 0 }
+            ?.let { byRun[it] }
+            .orEmpty()
+            .map { all[it] }
 
     /**
      * Whether the production code spells out the whole [text]. A phrase contains it, or a phrase inside it spells it
