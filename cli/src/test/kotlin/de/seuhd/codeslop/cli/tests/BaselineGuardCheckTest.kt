@@ -80,6 +80,39 @@ class BaselineGuardCheckTest {
     }
 
     @Test
+    fun `passes every entry against a base before the adoption of code-slop`() {
+        write(Baseline.DEFAULT_PATH, "# baseline\nfixed-sleep\ta.kt\t3\n")
+        write("code-slop.toml", "[tests]\nbaseline = \"ci/baseline.tsv\"\n")
+
+        val result = guard().check(BaselineGuard.State("0123456789abcdef", "ci/baseline.tsv", null, false), "HEAD")
+
+        assertThat(result.violations).isEmpty()
+        assertThat(result.notes).isEmpty()
+    }
+
+    @Test
+    fun `names a base that set up code-slop without a baseline, and advises to delete the new baseline`() {
+        write(Baseline.DEFAULT_PATH, "# baseline\nfixed-sleep\ta.kt\t1\n")
+
+        val result = guard().check(BaselineGuard.State("0123456789abcdef", Baseline.DEFAULT_PATH, null), "HEAD")
+
+        assertThat(result.violations).singleElement().satisfies({
+            assertThat(it.message).contains("1 more than at HEAD, which set up code-slop without a baseline")
+        })
+        assertThat(result.notes.first()).contains("Delete ${Baseline.DEFAULT_PATH}").doesNotContain("Restore")
+    }
+
+    @Test
+    fun `counts a baseline, a configuration file, and a vendored manifest of the working tree as set up`() {
+        assertThat(guard().working().adopted).isFalse()
+        write(".claude/code-slop/vendor.tsv", "")
+        assertThat(guard().working().adopted).isTrue()
+        Files.delete(root.resolve(".claude/code-slop/vendor.tsv"))
+        write(Baseline.DEFAULT_PATH, "# baseline\n")
+        assertThat(guard().working().adopted).isTrue()
+    }
+
+    @Test
     fun `counts everything in the working tree as a raise without a base`() {
         write(Baseline.DEFAULT_PATH, "# baseline\nfixed-sleep\ta.kt\t1\n")
 

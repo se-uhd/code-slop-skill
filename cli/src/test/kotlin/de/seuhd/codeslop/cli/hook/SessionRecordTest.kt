@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.tests.BaselineGuard
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -83,6 +84,27 @@ class SessionRecordTest {
         assertThat(record.config(root).bool("session.replies")).isFalse()
         assertThat(
             Session.Record(starts = mapOf(root.toString() to first)).config(root).bool("session.replies")
+        ).isTrue()
+    }
+
+    @Test
+    fun `keeps whether code-slop was set up at the start, and takes a baseline without the field as set up`() {
+        val dir = Files.createDirectories(work.resolve("state"))
+        val session = Session(dir, "s")
+        val before = BaselineGuard.State("c-1", "baseline.tsv", null, adopted = false)
+        session.update { it.copy(baselines = mapOf("a" to before)) }
+        Files.writeString(
+            dir.resolve("session-t.json"),
+            """{"baselines": {"b": {"commit": "c-2", "path": "baseline.tsv", "text": "x"}}}"""
+        )
+
+        assertThat(session.read().baselines).isEqualTo(mapOf("a" to before))
+        assertThat(
+            Session(dir, "t")
+                .read()
+                .baselines
+                .getValue("b")
+                .adopted
         ).isTrue()
     }
 

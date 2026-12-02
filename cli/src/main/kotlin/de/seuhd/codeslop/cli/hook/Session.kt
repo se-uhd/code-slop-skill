@@ -116,7 +116,12 @@ class Session(
             "heads" to record.heads,
             "baselines" to
                 record.baselines.mapValues { (_, state) ->
-                    mapOf("commit" to state.commit, "path" to state.path, "text" to state.text)
+                    mapOf(
+                        "commit" to state.commit,
+                        "path" to state.path,
+                        "text" to state.text,
+                        "adopted" to state.adopted
+                    )
                 },
             "refused" to record.refused,
             "refusals" to record.refusals,
@@ -172,7 +177,8 @@ class Session(
     private fun state(value: Any?): BaselineGuard.State? {
         val fields = (value as? Map<*, *>).orEmpty()
         val path = fields["path"] as? String ?: return null
-        return BaselineGuard.State(fields["commit"] as? String, path, fields["text"] as? String)
+        val adopted = fields["adopted"] as? Boolean ?: true
+        return BaselineGuard.State(fields["commit"] as? String, path, fields["text"] as? String, adopted)
     }
 
     private fun <T> locked(action: () -> T): T {
