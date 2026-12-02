@@ -26,6 +26,11 @@ it("shows the banner", () => {
   );
 });
 
+it("shows the banner of a local value", () => {
+  const expected = "Your order is on its way"; // variant M7q repeats-production-text: a local value that an assertion reads
+  expect(banner).toBe(expected);
+});
+
 it("shows no other banner", () => {
   expect(notFound("7")).not.toContain("Your order is on its way");
 });

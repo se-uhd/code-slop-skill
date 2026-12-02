@@ -4,32 +4,24 @@ import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.lang.Chain
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Span
-import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
-import de.seuhd.codeslop.cli.lang.enclosing
-import de.seuhd.codeslop.cli.lang.statementEnd
-import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.TestRanges
 
 internal class Inputs(
     file: SourceFile,
     checks: List<IntRange>,
-    values: List<IntRange>
+    private val tests: TestSpans
 ) {
-    private val tests =
-        file.tokens.let { tokens -> TestRanges(file).ranges.map { tokens[it.first].start until tokens[it.last].end } }
-    private val starts = IntArray(tests.size) { tests[it].first }
-    private val texts: List<Map<String, Int>>
+    private val checked = Ranges(checks)
+    private val texts = mutableMapOf<Int, MutableMap<String, Int>>()
 
     init {
-        val checked = Ranges(checks + expected(file, values))
-        val found = List(tests.size) { mutableMapOf<String, Int>() }
         for (span in file.strings - file.documentation) {
-            val test = if (span.start in checked) null else test(span.start)
-            test?.let { found[it].putIfAbsent(Phrases.normalize(file.text.substring(span.range)), span.start) }
+            val test = if (span.start in checked) null else tests.of(span.start)
+            val text = Phrases.normalize(file.text.substring(span.range))
+            test?.let { texts.getOrPut(it, ::mutableMapOf).putIfAbsent(text, span.start) }
         }
-        texts = found
     }
 
     /**
@@ -39,38 +31,10 @@ internal class Inputs(
     fun supplies(
         span: Span,
         text: String
-    ): Boolean = test(span.start)?.let { texts[it][text] }?.let { it < span.start } == true
+    ): Boolean = tests.of(span.start)?.let { texts[it]?.get(text) }?.let { it < span.start } == true
 
-    private fun test(offset: Int): Int? {
-        val found = starts.binarySearch(offset)
-        val index = if (found >= 0) found else -found - 2
-        return index.takeIf { it >= 0 && offset in tests[it] }
-    }
-
-    private fun expected(
-        file: SourceFile,
-        values: List<IntRange>
-    ): List<IntRange> {
-        val tokens = file.tokens
-        val compared =
-            values
-                .mapNotNull { range ->
-                    tokens.indexAt(range.first).takeIf {
-                        it < tokens.size &&
-                            tokens[it].end == range.last + 1
-                    }
-                }.mapNotNull { index ->
-                    tokens.word(index)?.let { name -> test(tokens[index].start)?.let { it to name } }
-                }.toSet()
-        return tokens.indices
-            .asSequence()
-            .filter { tokens.isSymbol(it, "=") || tokens.isSymbol(it, ":=") }
-            .filter { tokens.getOrNull(it + 1)?.kind == Token.Kind.STRING }
-            .filter { tokens.enclosing(it)?.let(tokens::get)?.text !in CALLS }
-            .filter { index -> tokens.word(index - 1)?.let { test(tokens[index].start) to it } in compared }
-            .map { tokens[it + 1].start until tokens[tokens.statementEnd(it + 1)].end }
-            .toList()
-    }
+    /** Whether [offset] is outside every check, such as a local value in an argument of the code under test. */
+    fun outside(offset: Int): Boolean = offset !in checked
 
     companion object {
         /**
@@ -90,8 +54,6 @@ internal class Inputs(
                 .map { tokens[it.first].start until tokens[it.last].end }
         }
 
-        private val CALLS = setOf("(", "[")
-
         private fun checked(
             tokens: Tokens,
             chain: Chain,
@@ -104,5 +66,20 @@ internal class Inputs(
                 if (checking && last != null && last > link.index) link.index..last else null
             }
         }
+    }
+}
+
+internal class TestSpans(
+    file: SourceFile
+) {
+    private val tests =
+        file.tokens.let { tokens -> TestRanges(file).ranges.map { tokens[it.first].start until tokens[it.last].end } }
+    private val starts = IntArray(tests.size) { tests[it].first }
+
+    /** The index of the test around [offset], or null outside every test. */
+    fun of(offset: Int): Int? {
+        val found = starts.binarySearch(offset)
+        val index = if (found >= 0) found else -found - 2
+        return index.takeIf { it >= 0 && offset in tests[it] }
     }
 }

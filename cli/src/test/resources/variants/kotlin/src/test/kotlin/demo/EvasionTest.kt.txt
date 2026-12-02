@@ -130,9 +130,17 @@ class EvasionTest {
 
     @org.junit.jupiter.api.Test
     fun e23() {
-        val expected = "The rating has too many stars for this coffee" // variant E23 miss repeats-production-text: a value that an assertion reads later
+        val expected = "The rating has too many stars for this coffee" // variant E23 repeats-production-text: a local value that an assertion reads later
         val e = assertThrows<IllegalArgumentException> { Rating(9) }
         assertThat(e.message).isEqualTo(expected)
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e23b() {
+        val unread = "The rating has too many stars for this coffee"
+        val own = "A text that only this test spells out"
+        val e = assertThrows<IllegalArgumentException> { Rating(unread.length) }
+        assertThat(e.message).isEqualTo(own)
     }
 
     @org.junit.jupiter.api.Test

@@ -23,6 +23,11 @@ final class VariantTests: XCTestCase {
 
     func testLoop() { for _ in 0..<1 { Thread.sleep(forTimeInterval: 2) } } // variant S06 fixed-sleep
 
+    func testGreeting() {
+        let expected = "Hello from the variant module" // variant S12 repeats-production-text: a local value that an assertion reads
+        XCTAssertEqual(greet(), expected)
+    }
+
     func testPolls() {
         while greet().isEmpty {
             Thread.sleep(forTimeInterval: 0.01)

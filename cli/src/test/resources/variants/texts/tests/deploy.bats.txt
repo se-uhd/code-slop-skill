@@ -6,6 +6,18 @@
   [ "$output" = "Your order is on its way" ] # variant M7c repeats-production-text
 }
 
+@test "reports the order of a local value" {
+  run bin/deploy.sh
+  expected="Your order is on its way" # variant M7r repeats-production-text: a local value that a test command reads
+  [ "$output" = "$expected" ]
+}
+
+@test "reports the order of a local value to an assertion" {
+  run bin/deploy.sh
+  local expected='Your order is on its way' # variant M7s repeats-production-text: a local value that bats-assert reads
+  assert_output "${expected}"
+}
+
 @test "reports no order without one" {
   run bin/deploy.sh --empty
   [[ $output != *"Your order is on its way"* ]]
