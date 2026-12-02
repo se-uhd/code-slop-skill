@@ -91,7 +91,9 @@ that they pass the check and the test of the examples without a change to other 
 The branches `checkers` and `models` are merged.
 
 - The general rules of the checks of `checkers` are in `rules/commits.toml`, `rules/markdown.toml`, and
-  `rules/comments.toml`, in the format of `rules/tests.toml`, and their implementations in `cli/.../checks/`. The
+  `rules/comments.toml`, in the format of `rules/tests.toml`, and their implementations in `cli/.../checks/`.
+  `CommitFormat` reads `[commit]`, whose subject is one of Conventional Commits by default and a plain subject
+  without a type with `subject = "plain"`, and `CommitMessage` checks both with the same limits and body. The
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
   an exemption comment, and the language of a script without an extension from `interpreters`. A convention of a
   language, such as the tags of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment

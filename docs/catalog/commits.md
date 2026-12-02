@@ -28,7 +28,8 @@ Why: The type sorts the history and the changelog, and a release tool reads the 
 Fix: Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore.
 
 Exemption: A range leaves out merges and the commits of bots. A message file is not checked during a merge. A message
-that Git writes for a revert, a fixup, a squash, or an amend starts with the subject of another commit and passes.
+that Git writes for a revert, a fixup, a squash, or an amend starts with the subject of another commit and passes. A
+repository that keeps its own format of a plain subject without a type chooses it, and the rule does not apply there.
 
 References:
 

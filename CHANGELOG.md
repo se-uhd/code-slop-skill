@@ -5,6 +5,11 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- `[commit] subject = "plain"` takes a subject without a type and a scope, such as the subjects of pi-mattermost. The
+  other keys of `[commit]` and the writing rules of commit messages still apply.
+
 ### Changed
 
 - `repeats-production-text` and `compares-incidental-prose` read the text of a local value, such as `expected` in

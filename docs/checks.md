@@ -16,10 +16,15 @@ no commit. A table without keys checks what Conventional Commits 1.0.0 requires:
 - the trailers as the last paragraph, such as `Co-Authored-By: ...`, `BREAKING CHANGE: ...`, or `Refs #12`.
 
 A message that Git writes for a revert, a fixup, a squash, or an amend passes, such as `Revert "feat: add the cache"`.
-The keys below change each rule.
+The keys below change each rule. `subject = "plain"` takes the subject of a repository that keeps its own format, such
+as `Apply the sixty-fourth review, which ends gate B` of pi-mattermost: a subject without a type and a scope, which must
+hold text. The other keys, such as `max-subject`, `subject-period`, `body`, and the trailers, and the writing rules of
+commit messages still apply. A table with a plain subject and `types`, `scopes`, `scope-pattern`, `scope-directories`,
+or `scope-required` is a failure of the check.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `subject` | `conventional` | `plain` takes a subject without a type and a scope, which the keys of the type and the scope cannot then set |
 | `types` | `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, `revert` | the allowed types |
 | `scopes` | none | the allowed scopes, in place of `scope-pattern` |
 | `scope-pattern` | `[^()\s]+` | the pattern of a scope, any noun without parentheses and blanks |

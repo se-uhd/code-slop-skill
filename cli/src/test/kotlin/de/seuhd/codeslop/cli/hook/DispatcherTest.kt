@@ -155,6 +155,25 @@ class DispatcherTest {
         assertThat(results.last().stderr).contains("type(scope): description")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks a new commit with a plain subject in a repository that chooses one`(client: String) {
+        repository.write("code-slop.toml", "[commit]\nsubject = \"plain\"\nmax-subject = 72\nsubject-period = false\n")
+        repository.commit("Apply the sixty-fourth review, which ends gate B")
+
+        fun commit() =
+            dispatcher.handle(Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit -m x"))
+
+        val plain = commit()
+        repository.write("a.txt", "a\n")
+        repository.commit("Record the update of the Mac mini and the stop of mmpi.")
+        val period = commit()
+
+        assertThat(plain).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(period.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(period.stderr).contains("period").doesNotContain("type(scope)")
+    }
+
     @Test
     fun `answers a failed shell command with the name of its event`() {
         repository.write(".githooks/commit-msg", "#!/bin/sh\n")
