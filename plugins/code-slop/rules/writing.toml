@@ -944,11 +944,15 @@ with `It checks`.\
 """
 rationale = "The repetition reads as rhetoric, and it hides the difference between the items in their second half."
 fix = "Move the shared words into the sentence that introduces the list, and open each item with what sets it apart."
-exemption = "Parallel items of a specification, such as one sentence per exit code, stay."
+exemption = """
+Parallel items of a specification, such as one sentence per exit code, stay. An item that opens with a label before a \
+colon, such as `Result for pi: Tags exist.`, belongs to a list of labels and stays.\
+"""
 references = ["tropes.fyi, Anaphora abuse"]
 min-run = 3
 examples = [
   { kind = "doc", bad = "- It checks the tests.\n- It checks the comments.\n- It checks the commits.", good = "It checks:\n\n- the tests;\n- the comments;\n- the commits." },
+  { kind = "doc", bad = "- The result for Mattermost is the tag v12.1.0.\n- The result for pi is the tag v1.6.0.\n- The result for npm is the version 1.5.0.", good = "- Result for Mattermost: The newest tag is v12.1.0.\n- Result for pi: Tags exist up to v1.6.0.\n- Result for npm: The newest version is 1.5.0." },
   { kind = "post", bad = "It adds the scan. It adds the hook. It adds the check.", good = "Adds the scan, the hook, and the check." },
 ]
 
