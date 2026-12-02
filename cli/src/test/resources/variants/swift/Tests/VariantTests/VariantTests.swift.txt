@@ -28,6 +28,12 @@ final class VariantTests: XCTestCase {
         XCTAssertEqual(greet(), expected)
     }
 
+    func testEcho() {
+        XCTAssertEqual(echo(text: "Hello from the variant module today"), "Hello from the variant module today")
+        let note = "Hello from the variant module today"
+        XCTAssertEqual(echo(note), note)
+    }
+
     func testPolls() {
         while greet().isEmpty {
             Thread.sleep(forTimeInterval: 0.01)

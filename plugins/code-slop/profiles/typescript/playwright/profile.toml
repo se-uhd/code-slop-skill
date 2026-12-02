@@ -140,6 +140,11 @@ test('saves the order', async ({ page }) => {
 id = "checks-calls-not-outcome"
 reason = "Playwright Test has no doubles that count calls. A route handler that counts requests is code of the test, which the review judges."
 
+# The locators of Playwright search an element of the page by its text, its label, its placeholder, its alternative
+# text, or its title, so `repeats-production-text` reads no text in their arguments as a test input.
+[searches]
+calls = ['getBy(?:Text|Label|Placeholder|AltText|Title)']
+
 [diff]
 assertions = ['\bexpect\s*[(.]']
 skips = ['\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(']

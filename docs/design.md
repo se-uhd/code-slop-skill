@@ -424,9 +424,20 @@ gives one finding per line where the detectors of two profiles of a file find it
     `assertEquals(0, x.size)` or `toBe(0)`, reads 0 as false and another number as true, and so do `hasSize`,
     `toHaveLength`, `toHaveCount`, and `Len` of testify. `isEmpty()` of AssertJ, and `Empty` and `Zero` of testify,
     expect false. The shell has no count that the rule reads.
-  - A string inside a call within a compared value, such as `assert.equal(words("a b c"), 3)` or
-    `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
-    apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
+  - A string literal or a local value that is an argument of a call inside a compared value is a test input, such as
+    `"x"` in `assertThat(f("x")).isEqualTo("x")` or in `assertEquals("x", f("x"))`, and an argument after a label,
+    such as `f(text = "x")` or `f(text: "x")`, as well. In the shell, the call is a command of a command substitution
+    inside a compared value, such as `"$(bin/greet.sh "x")"`. A compared text with the same text as such an input of
+    the same test is supplied, wherever the input stands in the test. These calls give no input, so their texts stay
+    compared text:
+    - A search, such as `strings.Contains`, `contains`, `includes`, `grep`, or a search of `[searches]` of any profile
+      of the language or of `[tests.searches]`, and a call in the text that a search looks for, such as `[]byte("x")`
+      in `bytes.Contains(out, []byte("x"))`. Of `strings.Contains` and a search without a receiver with more than one
+      argument, such as `contains(out, "x")`, the first argument is the text that the search looks in.
+    - A call that builds the expected value, such as `fmt.Sprintf`, `errors.New`, a conversion such as `[]byte`,
+      `listOf`, `List.of`, `Regex`, `expect.stringContaining`, or `printf` and `echo` of the shell.
+    - A call in a matcher of a chain, such as `json("x")` in `assertThat(out).isEqualTo(json("x"))`, or in the
+      expectation of MockMvc, such as `jsonPath("$.m").value("x")` in `andExpect`.
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
     code, so a test that shares a text with its driver gets a finding of `repeats-production-text`.
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
@@ -434,8 +445,8 @@ gives one finding per line where the detectors of two profiles of a file find it
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
     wording of the production code cannot fail the assertion. Except for a local value, the scanner does not follow a
     value from the literal to the assertion, because the syntax does not show where a value comes from, so a literal
-    with the same text before the assertion counts as its input. A literal after the assertion cannot supply the
-    asserted value.
+    with the same text before the assertion counts as its input. A literal outside the checks after the assertion
+    cannot supply the asserted value.
   - A literal with a text that the production code spells out as a whole is a copy of the production text, such as
     the label of a button that the test clicks, and no input. The production code spells out a text when a production
     string contains it, or when a production string that a placeholder, an interpolation, or `+` continues builds it,
@@ -523,8 +534,11 @@ The profiles that exist miss these forms too:
 - `undiscovered-test` of Go does not report an example without `// Output:`, which `go test` compiles but does not run,
   because such an example often only documents the API, as two examples of cobra do.
 - `checks-calls-not-outcome` misses the counts of Sinon, such as `sinon.assert.callCount`.
-- `repeats-production-text` counts a string in the arguments of a call inside the actual value, such as
-  `count("a b c")`, as compared text.
+- `repeats-production-text` reads a string in the arguments of a call inside a compared value as a test input when the
+  call is no search, no builder of a value, and no matcher of a chain. A helper of the tests that searches the output,
+  such as `heading("Title")` in `expect(heading("Title")).toBeTruthy()`, thus gives an input, unless
+  `[tests.searches]` names it, and so does a constructor of an expected value in an assertion function, such as
+  `Problem("x")` in `assertEquals(Problem("x"), f())`.
 - `repeats-production-text` reads a local value only where a check compares its name as a whole. It misses `expected`
   in `assertTrue(out.contains(expected))` and in `assert expected in out` of Python, and a value that the test declares
   with a type, such as `val expected: String = "..."`.

@@ -31,6 +31,16 @@ it("shows the banner of a local value", () => {
   expect(banner).toBe(expected);
 });
 
+it("echoes the banner", () => {
+  expect(echo("Your order is on its way today")).toBe("Your order is on its way today");
+  expect(echo(banner).includes("Your order is on its way")).toBe(true); // variant M7t repeats-production-text: the text of a search
+});
+
+it("echoes the banner of a local value", () => {
+  const text = "Your order is on its way today";
+  expect(echo(text)).toBe(text);
+});
+
 it("shows no other banner", () => {
   expect(notFound("7")).not.toContain("Your order is on its way");
 });

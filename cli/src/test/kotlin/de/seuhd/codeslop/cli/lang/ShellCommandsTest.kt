@@ -44,4 +44,40 @@ class ShellCommandsTest {
 
         assertThat(texts).containsExactly("echo a", "grep -q b", "run x", "done")
     }
+
+    @Test
+    fun `gives the commands of the outermost substitutions in a range, but not of one in single quotes`() {
+        val text = """[ "$(greet "$(say "Let's go")" 'a (b' \" x)" = "$(id -u)" ] && echo '$(no)'""" + "\n"
+        val commands = ShellCommands(file(text))
+
+        val words = commands.substitutions(text.indices).map { it.words }
+
+        assertThat(words).containsExactly(
+            listOf("greet", "\"$(say \"Let's go\")\"", "'a (b'", "\\\" x"),
+            listOf("id", "-u")
+        )
+        assertThat(commands.substitutions(0..text.indexOf(" = ")).map { it.words }).hasSize(1)
+    }
+
+    @Test
+    fun `reads an escaped quote, a group in parentheses, and a backslash in single quotes in a substitution`() {
+        val text = """echo "$(greet "a \" ) b")" "$(count (a) b)" "$(say 'c\' d)" 'x $(no)'""" + "\n"
+        val commands = ShellCommands(file(text))
+
+        val words = commands.substitutions(text.indices).map { it.words }
+
+        assertThat(words).containsExactly(
+            listOf("greet", "\"a \\\" ) b\""),
+            listOf("count", "(a)", "b"),
+            listOf("say", "'c\\'", "d")
+        )
+    }
+
+    @Test
+    fun `ends an open substitution at the end of its range`() {
+        val text = "assert_equal \"$(greet x\" y\n"
+        val commands = ShellCommands(file(text))
+
+        assertThat(commands.substitutions(0 until text.indexOf(" y")).single().words).containsExactly("greet", "x\"")
+    }
 }

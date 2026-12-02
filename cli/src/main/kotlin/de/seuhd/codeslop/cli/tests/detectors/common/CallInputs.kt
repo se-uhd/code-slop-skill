@@ -1,0 +1,137 @@
+package de.seuhd.codeslop.cli.tests.detectors.common
+
+import de.seuhd.codeslop.cli.catalog.Profile
+import de.seuhd.codeslop.cli.lang.Call
+import de.seuhd.codeslop.cli.lang.ShellCommands
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.Tokens
+import de.seuhd.codeslop.cli.lang.word
+
+internal object CallInputs {
+    val EXPECTATIONS = setOf("andExpect", "andExpectAll")
+
+    private val EXPANSION = Regex("""^"?\$\{?(\w+)}?"?$""")
+    private val SHELL_VALUES = setOf("grep", "egrep", "fgrep", "rg", "printf", "echo")
+    private const val QUOTES = "\"'"
+    private val BUILDERS =
+        setOf(
+            "fmt.Sprintf",
+            "fmt.Sprint",
+            "fmt.Sprintln",
+            "fmt.Errorf",
+            "errors.New",
+            "byte",
+            "string",
+            "rune",
+            "bytes",
+            "str",
+            "Buffer.from",
+            "String.format",
+            "format",
+            "listOf",
+            "setOf",
+            "mapOf",
+            "arrayOf",
+            "mutableListOf",
+            "mutableSetOf",
+            "mutableMapOf",
+            "listOfNotNull",
+            "sequenceOf",
+            "Pair",
+            "Triple",
+            "List.of",
+            "Set.of",
+            "Map.of",
+            "Arrays.asList",
+            "Regex",
+            "Pattern.compile",
+            "regexp.MustCompile",
+            "regexp.Compile",
+            "re.compile",
+            "RegExp",
+            "expect.stringContaining",
+            "expect.stringMatching",
+            "expect.objectContaining",
+            "expect.arrayContaining"
+        )
+
+    /**
+     * The arguments of the calls inside [values] of [file] that give the code under test a value, without a label. A
+     * search of [library], a builder of a value, and a call in a matcher of a chain of [assertions] give none.
+     */
+    fun of(
+        file: SourceFile,
+        assertions: List<Pair<Call, List<IntRange>>>,
+        values: List<IntRange>,
+        library: Profile.Searches
+    ): List<IntRange> {
+        val within = Ranges(values)
+        val calls = file.calls.filter { it.link.index in within }
+        val searches = calls.filter { AbsentTexts.searches(it, library) }
+        val expected =
+            assertions.flatMap { (call, values) ->
+                when {
+                    call.simpleName in EXPECTATIONS -> values
+                    AssertionSignatures.entry(call) -> values - call.arguments.toSet()
+                    else -> emptyList()
+                }
+            } + searches.flatMap { needles(it, library) }
+        val matched = Ranges(expected)
+        return calls
+            .filter { call -> call.link.index !in matched && call !in searches && call.name !in BUILDERS }
+            .flatMap { call -> call.arguments.map { unlabeled(file.tokens, it) } }
+    }
+
+    /** The arguments of the commands of the command substitutions inside [values], without a search or a builder. */
+    fun shell(
+        commands: ShellCommands,
+        values: List<IntRange>
+    ): List<IntRange> =
+        values
+            .flatMap(commands::substitutions)
+            .filter { it.name !in SHELL_VALUES }
+            .flatMap { it.argumentSpans }
+
+    /** The arguments among [arguments] of a shell file [file] that start with a quote, such as `"x y"`. */
+    fun quoted(
+        file: SourceFile,
+        arguments: List<IntRange>
+    ): List<IntRange> = arguments.filter { file.text[it.first] in QUOTES }
+
+    /** The names of the arguments of a shell file [file] that expand one variable, such as `"$x"` or `${x}`. */
+    fun expansions(
+        file: SourceFile,
+        arguments: List<IntRange>
+    ): List<Read> =
+        arguments.mapNotNull { span ->
+            EXPANSION.matchEntire(file.text.substring(span))?.let { Read(it.groupValues[1], span.first) }
+        }
+
+    /** The names among [ranges] of tokens that are one word each. */
+    fun names(
+        tokens: Tokens,
+        ranges: List<IntRange>
+    ): List<Read> =
+        ranges
+            .filter { it.first == it.last }
+            .mapNotNull { range -> tokens.word(range.first)?.let { Read(it, tokens[range.first].start) } }
+
+    private fun needles(
+        search: Call,
+        library: Profile.Searches
+    ): List<IntRange> {
+        val haystack =
+            search.name in AbsentTexts.CONTAINS || (search.position == 0 && !library.searches(search.simpleName))
+        return if (haystack) search.arguments.drop(1) else search.arguments
+    }
+
+    private fun unlabeled(
+        tokens: Tokens,
+        argument: IntRange
+    ): IntRange {
+        val labeled =
+            tokens.word(argument.first) != null &&
+                (tokens.isSymbol(argument.first + 1, "=") || tokens.isSymbol(argument.first + 1, ":"))
+        return if (labeled) (argument.first + 2)..argument.last else argument
+    }
+}
