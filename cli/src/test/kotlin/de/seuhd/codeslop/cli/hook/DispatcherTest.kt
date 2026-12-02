@@ -383,6 +383,26 @@ class DispatcherTest {
         assertThat(named.stderr).contains("$script:3:").contains("(comment-is-a-pointer)")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `takes a comment above a variable of an edited script as a doc comment, and one in a function as none`(
+        client: String
+    ) {
+        val script = "deploy.sh"
+        repository.write(
+            script,
+            "#!/usr/bin/env bash\nset -e\n# Root-owned and outside the repository.\n" +
+                "ALLOWED_SIGNERS=/etc/seuhd-infra/allowed_signers\nverify() {\n    # Read the key.\n    key=1\n}\n"
+        )
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, script))
+
+        assertThat(output.stderr).contains("$script:6:").doesNotContain("$script:3:")
+        assertThat(output.stderr.lines().filter { "(comment-is-a-pointer)" in it }).hasSize(1)
+    }
+
     @Test
     fun `applies the writing rules to the comments of an edited file when the kinds of writing include comment`() {
         val script = "scripts/a.sh"
