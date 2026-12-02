@@ -482,6 +482,14 @@ gives one finding per line where the detectors of two profiles of a file find it
     document defines, and its rationale a rewording that breaks the test while the behavior stays the same. The test
     defines its own input, and no change of the production code rewords it, so the text is not incidental prose of the
     behavior.
+- `fixed-sleep` leaves out a wait in a polling loop, which waits for a condition (`Loops`). Such a loop is a `while`
+  or `until` loop, a Go `for` without a range and without clauses, or a loop whose body leaves it with `break` or
+  `return`, unless each pass ends with such an exit. A loop with clauses polls when its condition is empty, negates,
+  or calls a function. It also polls when an operand of `&&` or `||` at the top level of its condition reads no
+  variable that the first clause declares, such as `emitted.length === 0` in
+  `for (let i = 0; i < 100 && emitted.length === 0; i++)`. The clauses of Go and of the arithmetic `for ((...))` of
+  the shell follow the same rule, and a loop over a count, such as `for (let i = 0; i < cases.length; i++)`, polls
+  nothing.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
