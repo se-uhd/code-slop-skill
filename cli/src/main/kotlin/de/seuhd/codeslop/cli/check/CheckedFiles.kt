@@ -49,7 +49,7 @@ class CheckedFiles(
     }
 
     private fun generated(path: String): Boolean {
-        val language = Languages.of(path) ?: return false
+        val language = Languages.of(root, path) ?: return false
         return generated.getOrPut(language) { language.generated.map(::Glob) }.matches(path)
     }
 

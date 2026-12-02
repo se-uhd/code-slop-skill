@@ -72,16 +72,34 @@ if [ "${1:-}" = --session ]; then
     exit
 fi
 
+# Whether the event edits a file without an extension whose first line starts with #!, as a script does. The CLI finds
+# the language of such a file by the interpreter of its shebang. A relative path is relative to the cwd of the event.
+script() {
+    dir=$(printf '%s' "$event" | grep -o -E '"cwd" *: *"[^"\\]*"' | head -n 1 | sed -E 's/^"cwd" *: *"(.*)"$/\1/')
+    printf '%s' "$event" |
+        grep -o -E -e '"(file_path|path)" *: *"@?[^"\\]*"' -e '\*\*\* (Add File|Update File|Move to): [^"\\]*' |
+        sed -E -e 's/^"(file_path|path)" *: *"@?(.*)"$/\2/' -e 's/^\*\*\* [A-Za-z ]+: //' |
+        {
+            while IFS= read -r path; do
+                case ${path##*/} in *.* | '') continue ;; esac
+                case $path in /*) ;; *) path=${dir:-.}/$path ;; esac
+                [ "$(head -c 2 "$path" 2>/dev/null)" = '#!' ] && exit 0
+            done
+            exit 1
+        }
+}
+
 # The events that a check needs: the start and the end of a turn, and a shell command that names git and commit. An edit
 # counts for a file with an extension of a language adapter of code-slop, of Markdown, or of the baseline (tsv), and for
 # the configuration code-slop.toml, which names the path of the baseline. A patch of Codex that deletes such a file
-# counts too. Before a tool call, a shell command counts when it names a tool or an option that posts a text (gh, glab,
-# merge_request. or pushOption of git push, the API of GitHub or GitLab) or the verb of a post after any name, such as
-# $GH pr comment. Another tool counts where the turn switches [[hook.post-tools]] on. The command is read without
-# the quotes and backslashes of the shell and with a space for each tab and newline, so that "gh", g\h, and gh\<newline>
-# count as gh. The name of a shell tool matches in any case, as the CLI reads it in lowercase. grep reads the fields of
-# the event in linear time, and skips the content of a file in tool_response, because JSON escapes the quotes in it.
-# LauncherTest checks the list of extensions against the language adapters, and PostFormsTest the forms of the posts.
+# counts too. An edit of a script without an extension counts as well. Before a tool call, a shell command counts when
+# it names a tool or an option that posts a text (gh, glab, merge_request. or pushOption of git push, the API of GitHub
+# or GitLab) or the verb of a post after any name, such as $GH pr comment. Another tool counts where the turn switches
+# [[hook.post-tools]] on. The command is read without the quotes and backslashes of the shell and with a space for each
+# tab and newline, so that "gh", g\h, and gh\<newline> count as gh. The name of a shell tool matches in any case, as the
+# CLI reads it in lowercase. grep reads the fields of the event in linear time, and skips the content of a file in
+# tool_response, because JSON escapes the quotes in it. LauncherTest checks the list of extensions against the language
+# adapters, and PostFormsTest the forms of the posts.
 extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript'
 files='(\.('"$extensions"')|code-slop\.toml)'
 command='"command" *: *"([^"\\]|\\.)*'
@@ -113,6 +131,7 @@ else
         -e "$command"'git([^"\\]|\\.)*commit' \
         -e '"(file_path|path)" *: *"([^"\\]|\\.)*'"$files"'"' \
         -e '\*\*\* (Add File|Update File|Delete File|Move to): ([^"\\]|\\[^n])*'"$files"'(\\n|")' ||
+        script ||
         exit 0
 fi
 

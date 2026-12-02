@@ -74,7 +74,7 @@ class GlossaryCommand(
             .orEmpty()
             .filter { path ->
                 globs.none { it.matches(path) } && !layout.manages(path) &&
-                    Languages.of(path)?.generated?.none { Glob(it).matches(path) } != false
+                    Languages.of(root, path)?.generated?.none { Glob(it).matches(path) } != false
             }.sorted()
             .forEach { path ->
                 val file = root.resolve(path)

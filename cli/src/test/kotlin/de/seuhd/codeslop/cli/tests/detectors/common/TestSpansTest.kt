@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test
 /** `TestSpans` finds the test around an offset of a file, from the first character of a test to its last. */
 class TestSpansTest {
     private val text = "fun first() {\n    one()\n}\n\nfun second() {\n    two()\n}\n"
-    private val spans = TestSpans(SourceFile("src/test/kotlin/OrderTest.kt", Languages.of("OrderTest.kt")!!, text))
+    private val spans =
+        TestSpans(SourceFile("src/test/kotlin/OrderTest.kt", Languages.of("OrderTest.kt") { text }!!, text))
 
     @Test
     fun `finds the first test from its first character`() {

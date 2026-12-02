@@ -4,11 +4,17 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import java.nio.file.Files
+import java.nio.file.Path
 
 class TestFilesTest {
-    private val files = TestFiles(Config.EMPTY)
+    @TempDir
+    lateinit var root: Path
+
+    private val files by lazy { TestFiles(root, Config.EMPTY) }
 
     @ParameterizedTest(name = "{0} with {1}")
     @CsvSource(
@@ -31,7 +37,9 @@ class TestFilesTest {
     ) {
         val excluded = "[tests]\nexclude = [{ path = \"tests/excluded/**\", reason = \"the stubs of a test\" }]\n"
 
-        assertThat(TestFiles(Config(Toml.parse(excluded))).supportOf(path, shebang)?.id.orEmpty()).isEqualTo(language)
+        assertThat(
+            TestFiles(root, Config(Toml.parse(excluded))).supportOf(path, shebang)?.id.orEmpty()
+        ).isEqualTo(language)
     }
 
     @Test
@@ -60,7 +68,7 @@ class TestFilesTest {
     fun `adds tests with include and removes them with an entry of exclude that names a reason`() {
         val exclude = listOf(mapOf("path" to "src/test/kotlin/fixtures/**", "reason" to "copies of other tests"))
         val config = Config(mapOf("tests" to mapOf("include" to listOf("checks/*.kt"), "exclude" to exclude)))
-        val configured = TestFiles(config)
+        val configured = TestFiles(root, config)
 
         assertThat(configured.languageOf("checks/Rules.kt")?.id).isEqualTo("kotlin")
         assertThat(configured.isProduction("checks/Rules.kt")).isFalse()
@@ -84,7 +92,22 @@ class TestFilesTest {
 
         assertThat(exclusions.map { it.reason }).containsExactly(null, null, null, null, "copies of tests")
         assertThat(exclusions.map { it.path }).containsExactly("a/**", "b/**", "", "", "e/**")
-        assertThat(listOf("a", "b", "e").map { TestFiles(config).isTest("$it/ATest.kt") })
+        assertThat(listOf("a", "b", "e").map { TestFiles(root, config).isTest("$it/ATest.kt") })
             .containsExactly(true, true, false)
+    }
+
+    @Test
+    fun `finds the language of a script without an extension by its shebang`() {
+        Files.createDirectories(root.resolve("bin"))
+        Files.createDirectories(root.resolve("tests"))
+        Files.writeString(root.resolve("bin/notify"), "#!/usr/bin/env bash\necho sent\n")
+        Files.writeString(root.resolve("bin/README"), "The scripts of the server.\n")
+        Files.writeString(root.resolve("tests/fake-curl"), "#!/bin/sh\necho ok\n")
+        val config = Config(mapOf("tests" to mapOf("include" to listOf("tests/*"))))
+
+        assertThat(files.production("bin/notify")?.id).isEqualTo("shell")
+        assertThat(files.isProduction("bin/README")).isFalse()
+        assertThat(files.isProduction("tests/fake-curl")).isFalse()
+        assertThat(TestFiles(root, config).languageOf("tests/fake-curl")?.id).isEqualTo("shell")
     }
 }

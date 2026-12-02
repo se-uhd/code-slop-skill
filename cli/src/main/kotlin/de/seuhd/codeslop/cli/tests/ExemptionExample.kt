@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.Syntax
+import java.nio.file.Path
 
 /**
  * The example of an exemption comment that a scan with errors shows, in the comment form of the repository: after the
@@ -15,12 +16,15 @@ class ExemptionExample(
     private val exemptionComment = ExemptionComment.from(config, emptySet())
 
     /**
-     * The lines for the files of [errors], per comment marker. One shows an exemption comment for the rule of the
-     * first error that is no [Scanner.EXEMPTION_COMMENT], and one shows the form of an exemption comment after such an
-     * error.
+     * The lines for the files of [errors] relative to [root], per comment marker. One shows an exemption comment for
+     * the rule of the first error that is no [Scanner.EXEMPTION_COMMENT], and one the form of an exemption comment
+     * after such an error.
      */
-    fun lines(errors: List<ScanFinding>): List<String> =
-        errors.groupBy { marker(it.path) }.flatMap { (marker, findings) ->
+    fun lines(
+        root: Path,
+        errors: List<ScanFinding>
+    ): List<String> =
+        errors.groupBy { marker(root, it.path) }.flatMap { (marker, findings) ->
             val rule = findings.firstOrNull { it.rule != Scanner.EXEMPTION_COMMENT }?.rule
             listOfNotNull(
                 rule?.let {
@@ -41,6 +45,8 @@ class ExemptionExample(
      */
     fun directive(rule: String = "<key>"): String = exemptionComment.directive(rule)
 
-    private fun marker(path: String): String =
-        (Languages.of(path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"
+    private fun marker(
+        root: Path,
+        path: String
+    ): String = (Languages.of(root, path)?.syntax as? Syntax.CLike)?.lineComments?.firstOrNull() ?: "#"
 }
