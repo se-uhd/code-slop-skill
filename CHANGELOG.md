@@ -17,9 +17,13 @@ in the README. Every release is also a Git tag.
   texts stay compared text. The searches of every profile of the language apply to this choice.
 - The profile of Playwright names its locators `getByText`, `getByLabel`, and the like as searches, and the profiles
   of Jest and Vitest name `querySelector` of the DOM.
+- `function-lead` of a comment profile, a pattern, replaces `function-keyword`, so that the shell profile names the
+  start of a function without a keyword.
 
 ### Fixed
 
+- In a shell script, a comment directly above an assignment at the start of a line, such as `NAME=value` or
+  `readonly NAME`, is a doc comment, and a comment in the body of a function is none.
 - One job of each CI run downloads the dependencies of Gradle, and the jobs of PIT read them offline from an artifact
   of the run. Six jobs that downloaded them at the same time got status 429 from Maven Central.
 - In `build.yml` and `release.yml`, the jobs of PIT start after the job `build`, which downloads the dependencies.

@@ -5,11 +5,12 @@ import de.seuhd.codeslop.cli.config.Config
 
 /**
  * The comment conventions of a language from `profiles/<language>/comments/profile.toml`: the markers of a doc comment,
- * the patterns of a declaration that a lead comment documents, and the directives of tools.
+ * the patterns of a declaration that a lead comment documents, and the directives of tools. The pattern of the start
+ * of a function matches in the code of the whole file, with `^` at the start of each line.
  *
  * @property docLead the first line of a declaration, so that the comment group right above it is its doc comment
  * @property docHeader whether the comment group at the start of a file, after a shebang, is a doc comment
- * @property functionKeyword the keyword of a function, such as `func`, so that no comment in its body is a doc comment
+ * @property functionLead the start of a function, such as `\bfunc\b`, so that no comment in its body is a doc comment
  * @property typeBraces the keywords of a type with braces, such as `struct`, that a signature can hold before the body
  * @property trailingDoc whether a comment after code documents the code, unless the code matches [trailingDocExcept]
  */
@@ -18,7 +19,7 @@ data class CommentSyntax(
     val docLead: Regex?,
     val packageLead: Regex?,
     val docHeader: Boolean,
-    val functionKeyword: String?,
+    val functionLead: Regex?,
     val typeBraces: Set<String>,
     val trailingDoc: Boolean,
     val trailingDocExcept: Regex?,
@@ -46,7 +47,7 @@ data class CommentSyntax(
                 docLead = profile.string("doc-lead")?.let(::Regex),
                 packageLead = profile.string("package-lead")?.let(::Regex),
                 docHeader = profile.bool("doc-header") ?: false,
-                functionKeyword = profile.string("function-keyword"),
+                functionLead = profile.string("function-lead")?.let { Regex(it, RegexOption.MULTILINE) },
                 typeBraces = profile.strings("type-braces").orEmpty().toSet(),
                 trailingDoc = profile.bool("trailing-doc") ?: false,
                 trailingDocExcept = profile.string("trailing-doc-except")?.let(::Regex),

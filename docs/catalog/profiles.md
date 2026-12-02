@@ -2162,6 +2162,29 @@ Good:
 for f in *; do :; done
 ```
 
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```shell
+# How long a job waits for the lock of another job.
+# The value is in seconds.
+# The default is 900.
+# The config file can set another value.
+# The run of mattermost-plugin-update-own ends within 10 minutes.
+LOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}
+```
+
+Good:
+
+```shell
+# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own
+# ends within its TimeoutStartSec of 10 minutes.
+LOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}
+```
+
 ### swift/comments: Comments in Swift
 
 The profile states how the rules of comments appear in swift.
