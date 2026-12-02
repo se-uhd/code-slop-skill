@@ -1,0 +1,20 @@
+import { it, expect } from "vitest";
+import { limit, notice, refuse } from "../src/send";
+
+it("K01 refuses the eleventh file, as send.test.ts:133 of pi-mattermost", () => {
+  expect(/already sent 10 files/.test(limit(10))).toBe(true); // variant K01 repeats-production-text: a value between two parts of a template
+});
+
+it("K02 asks for the device, as runtime.test.ts:165 of pi-mattermost", () => {
+  expect(notice("ab")).toMatch(/refused the device token.*\/pi device add <name> [0-9a-f]{2}/); // variant K02 repeats-production-text: the parts of a regex literal
+});
+
+it("K03 refuses each path, as send.test.ts:90 of pi-mattermost", () => {
+  const cases: [string, RegExp][] = [
+    ["link.txt", /is outside the directories of the project/], // variant K03 repeats-production-text: a row of a destructuring loop
+    ["archive.zip", /\.zip is not in the list of the types/], // variant K04 repeats-production-text
+  ];
+  for (const [path, reason] of cases) {
+    expect(reason.test(refuse(path))).toBe(true);
+  }
+});

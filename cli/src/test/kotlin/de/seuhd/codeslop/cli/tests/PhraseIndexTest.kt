@@ -85,4 +85,37 @@ class PhraseIndexTest {
         assertThat(PhraseIndex(emptyList()).matches("the user does not exist")).isFalse()
         assertThat(index.matches("... --- ...")).isFalse()
     }
+
+    @Test
+    fun `finds a value of the test next to an open end of a phrase, with at least three words of the phrases`() {
+        val index =
+            PhraseIndex(
+                listOf(
+                    Phrase("this run already sent", after = true, next = "files, the limit of the server"),
+                    Phrase("files, the limit of the server", before = true),
+                    Phrase("has no valid SSH signature of a key in", before = true, after = true),
+                    Phrase("in Control Panel, make", after = true, next = "the default again"),
+                    Phrase("the default again", before = true),
+                    Phrase("the order is empty")
+                ),
+                minWords = 3
+            )
+        val texts =
+            listOf(
+                "already sent 10 files",
+                "v1.2.0 has no valid SSH signature",
+                "ERROR: v1.2.0 has no valid SSH signature",
+                "make godbzN the default again",
+                "Control Panel, make godbzN today",
+                "sent 10 files",
+                "v1.2.0 has no",
+                "already sent 10 bytes",
+                "make godbzN files, the",
+                "x the order is",
+                "has no valid SSH signature yet"
+            )
+
+        assertThat(texts.map(index::crosses))
+            .containsExactly(true, true, true, true, true, false, false, false, false, false, false)
+    }
 }

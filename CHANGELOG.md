@@ -14,6 +14,15 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- `repeats-production-text` compares the literal parts of a regular expression, split at its operators, and the rows
+  of a destructuring `for...of` at the positions that a check reads.
+- A compared text repeats a production phrase when it holds one word of a value where the phrase is open, such as
+  `v1.2.0 has no valid SSH signature` for `$tag has no valid SSH signature of a key in ...`.
+- A literal of a test supplies a compared text that it contains, and a run of three words of it that no production
+  phrase matches. The name of a test supplies nothing.
+- `compares-incidental-prose` gives no candidate for a text with an option, such as `--output`, or with a name that
+  holds an underscore, such as `stage_giphy`, since such a text is a command line or a list of names.
+
 - `repeats-production-text` and `compares-incidental-prose` read the text of a local value, such as `expected` in
   `isEqualTo(expected)`, in each language of the scanner. The finding names the line of the text.
 - The text of a local value is a test input when the test uses the value outside the checks before a check reads it,

@@ -460,6 +460,11 @@ gives one finding per line where the detectors of two profiles of a file find it
     value from the literal to the assertion, because the syntax does not show where a value comes from, so a literal
     with the same text before the assertion counts as its input. A literal outside the checks after the assertion
     cannot supply the asserted value.
+  - A literal supplies a compared text that it contains, after its escapes `\n`, `\r`, and `\t` become spaces, such as
+    the text of a pane that ends with the message that the test compares. It also supplies a run of at least three words
+    of the compared text that no production phrase matches, and the rest of the text decides, such as `status 422:` of
+    `status 422: The file has active content`, where the test gave the reason of the server. The name of a test, the
+    first string of `it("...")`, `test("...")`, or `@test "..."`, supplies nothing.
   - A literal with a text that the production code spells out as a whole is a copy of the production text, such as
     the label of a button that the test clicks, and no input. The production code spells out a text when a production
     string contains it, or when a production string that a placeholder, an interpolation, or `+` continues builds it,
@@ -486,11 +491,28 @@ gives one finding per line where the detectors of two profiles of a file find it
     A text in such a call, or in a later call of its chain, is part of the expectation, up to a call of `results`,
     which gives the double its result, such as `Return` or `thenReturn`, so the result is a test input. An expectation
     of a spy of Jest or Vitest, such as `toHaveBeenCalledWith`, is part of an assertion.
+  - A regular expression compares the literal parts between its operators, such as `.*`, `.+`, a group, a class, a
+    quantifier, or an anchor, without the escapes of its literal characters, such as `\/` and `\.` (`Patterns`). A
+    regular expression is a regex literal, such as `/refused the token.*\/pi device add/`, or the first argument of
+    `Regex`, `RegExp`, `re.compile`, `re.search`, `re.match`, `re.fullmatch`, or `regexp.MustCompile`.
+  - A compared text repeats a production phrase when it holds one word of a value where the phrase is open: the text
+    after the value is the start of a phrase that a value opens, as `v1.2.0 has no valid SSH signature` is of
+    `$tag has no valid SSH signature of a key in ...`, or the text before the value is the end of a phrase that a value
+    continues. The end of one part of a template, the value, and the start of the next part count together, as
+    `already sent 10 files` does for `this run already sent ${n} files, the limit ...`. The phrases need at least the
+    `min-words` of the rule in the text (`PhraseIndex.crosses`).
+  - The rows of an array literal that a destructuring `for...of` reads are compared at each position whose name a check
+    in the body of the loop reads, such as the second value of each row of `for (const [path, reason] of cases)` with
+    `assert.ok(reason.test(sent.refusal))` (`LoopRows`). The array is the iterable or a declaration before the loop.
   - Each literal part of a template counts on its own, as an input and as an asserted text, as it does for the
     production code. A part that the test supplies is left out, and the other parts of the template still decide. The
     interpolations are values that the test computes, so the scanner can tell where a text comes from only for the
     literal parts, and a part that the test supplies cannot change with the production code while another part of the
     same template can. The finding keeps the line where the template starts.
+  - `compares-incidental-prose` gives no candidate for a command line or a list of names: a text with an option, such
+    as `-x` or `--max-filesize`, or with a name that holds an underscore and is no variable of the shell, such as
+    `stage_giphy`. In the measurement of seuhd-infra, each of the 8 false candidates that are no prose has such a word,
+    and none of the 10 true candidates has one.
   - `compares-incidental-prose` leaves out a text that the test supplies as well. Its principle is a sentence that no
     document defines, and its rationale a rewording that breaks the test while the behavior stays the same. The test
     defines its own input, and no change of the production code rewords it, so the text is not incidental prose of the
@@ -560,6 +582,10 @@ The profiles that exist miss these forms too:
   such as `heading("Title")` in `expect(heading("Title")).toBeTruthy()`, thus gives an input, unless
   `[tests.searches]` names it, and so does a constructor of an expected value in an assertion function, such as
   `Problem("x")` in `assertEquals(Problem("x"), f())`.
+- `repeats-production-text` splits a regular expression into its parts only where a regex literal or a call that
+  builds a regular expression marks it, so a pattern in a string of an assertion, such as `toMatch("a.*b")` or
+  `assertRegex(out, "a.*b")`, counts as one text. It reads the rows of a destructuring loop of JavaScript and
+  TypeScript only, not a table of cases of Go, Kotlin, or Python.
 - `repeats-production-text` reads a local value only where a check compares its name as a whole. It misses `expected`
   in `assertTrue(out.contains(expected))` and in `assert expected in out` of Python, and a value that the test declares
   with a type, such as `val expected: String = "..."`.

@@ -191,7 +191,7 @@ class DispatcherTest {
 
         assertThat(specific["hookEventName"]).isEqualTo("PostToolUseFailure")
         assertThat(specific["additionalContext"].toString())
-            .contains("git config core.hooksPath .githooks")
+            .contains("core.hooksPath", ".githooks")
             .doesNotContain("mise")
     }
 
