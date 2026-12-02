@@ -20,6 +20,9 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- The comment rules of `check-comments` leave out the copies that `vendor` manages, test data, and the generated files,
+  as the writing rules do. One class chooses the files of `check-comments`, `check-messages`, and the writing rules.
+- `[comments] exclude` also leaves out a file of the request, such as the file of an edit that the hook checks.
 - One job of each CI run downloads the dependencies of Gradle, and the jobs of PIT read them offline from an artifact
   of the run. Six jobs that downloaded them at the same time got status 429 from Maven Central.
 - In `build.yml` and `release.yml`, the jobs of PIT start after the job `build`, which downloads the dependencies.
