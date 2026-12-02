@@ -19,7 +19,7 @@ class ClockReadsTest {
     lateinit var root: Path
 
     @ParameterizedTest(name = "{1}: {3}")
-    @MethodSource("typescript", "go", "kotlin", "shell")
+    @MethodSource("typescript", "deadlines", "go", "kotlin", "shell")
     fun `reports the reads of the clock that do more than limit a polling loop`(
         detector: Detector,
         path: String,
@@ -50,18 +50,6 @@ class ClockReadsTest {
                 ),
                 Arguments.of(
                     NodeClock(),
-                    "deadline.test.ts",
-                    """
-                    const end = Date.now() + 1000;
-                    while (!ready()) {
-                      if (Date.now() > end) break;
-                    }
-                    expect(end).toBeGreaterThan(0);
-                    """,
-                    listOf(1)
-                ),
-                Arguments.of(
-                    NodeClock(),
                     "loops.test.ts",
                     """
                     while (!ready()) {
@@ -86,6 +74,61 @@ class ClockReadsTest {
                       }
                     """,
                     emptyList<Int>()
+                )
+            )
+
+        @JvmStatic
+        fun deadlines(): List<Arguments> =
+            listOf(
+                Arguments.of(
+                    NodeClock(),
+                    "deadline.test.ts",
+                    """
+                    const end = Date.now() + 1000;
+                    while (!ready()) {
+                      if (Date.now() > end) break;
+                    }
+                    expect(end).toBeGreaterThan(0);
+                    """,
+                    listOf(1)
+                ),
+                Arguments.of(
+                    NodeClock(),
+                    "reassigned.test.ts",
+                    """
+                    let end = Date.now() + 1000;
+                    while (!ready()) {
+                      if (Date.now() > end) break;
+                    }
+                    end = 0;
+                    expect(end).toBe(0);
+                    """,
+                    emptyList<Int>()
+                ),
+                Arguments.of(
+                    NodeClock(),
+                    "scoped.test.ts",
+                    """
+                    function until(cond: () => boolean) {
+                      const end = Date.now() + 1000;
+                      while (!cond()) {
+                        if (Date.now() > end) break;
+                      }
+                    }
+                    test("ends", () => expect(end).toBe(1));
+                    """,
+                    emptyList<Int>()
+                ),
+                Arguments.of(
+                    NodeClock(),
+                    "property.test.ts",
+                    """
+                    const limits = { end: Date.now() + 1000 };
+                    while (!ready()) {
+                      if (Date.now() > end) break;
+                    }
+                    """,
+                    listOf(1)
                 )
             )
 
