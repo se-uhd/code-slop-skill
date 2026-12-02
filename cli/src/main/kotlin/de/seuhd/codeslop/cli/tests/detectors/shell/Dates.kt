@@ -18,8 +18,8 @@ internal object Dates {
      */
     fun uncontrolled(command: ShellCommands.Command): Boolean {
         val words = command.arguments.map { it.replace("\"", "").replace("'", "") }
-        val assignments = command.words.take(command.words.size - command.arguments.size - 1)
-        val utc = words.any { it in UTC_OPTIONS } || assignments.any { UTC_ZONE.matches(it.replace("\"", "")) }
+        val environment = command.words.takeWhile { it != command.name }
+        val utc = words.any { it in UTC_OPTIONS } || environment.any { UTC_ZONE.matches(it.replace("\"", "")) }
         val date = date(words)
         val format = words.lastOrNull { it.startsWith("+") }?.removePrefix("+")
         val instant =

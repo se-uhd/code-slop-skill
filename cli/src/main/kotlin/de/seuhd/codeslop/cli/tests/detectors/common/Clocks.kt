@@ -4,6 +4,8 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosings
+import de.seuhd.codeslop.cli.lang.firstAfter
+import de.seuhd.codeslop.cli.lang.pair
 import de.seuhd.codeslop.cli.lang.statementBefore
 import de.seuhd.codeslop.cli.lang.statementEnd
 import de.seuhd.codeslop.cli.lang.word
@@ -52,8 +54,9 @@ internal object Deadlines {
         tokens: Tokens,
         index: Int
     ): Boolean {
-        val keyword = tokens.statementBefore(index).firstOrNull { tokens.isWord(it, *CONDITIONS) }
-        return keyword != null && tokens.partner(keyword + 1) !in (keyword + 1) until index
+        val keyword = tokens.statementBefore(index).firstOrNull { tokens.isWord(it, *CONDITIONS) } ?: return false
+        val header = keyword + 1
+        return tokens.pair(header) == null || header in tokens.enclosings(index)
     }
 
     private fun deadline(
@@ -77,13 +80,11 @@ internal object Deadlines {
         val tokens = file.tokens
         val end = tokens.statementEnd(start)
         val brace = tokens.enclosings(start).firstOrNull { tokens.isSymbol(it, "{") }
-        val block = brace?.let(tokens::partner)?.takeIf { it > end }
-        val next =
-            ((end + 1) until (block ?: tokens.size)).firstOrNull {
-                tokens.isWord(it, name) && symbol(tokens, it + 1, ASSIGNMENTS)
-            }
-        val scope = tokens[end].end until ((next ?: block)?.let { tokens[it].start } ?: file.text.length)
-        return LocalValues.uses(file, name).filter { it in scope }
+        val block = brace?.let(tokens::pair)?.last
+        val next = tokens.firstAfter(end) { tokens.isWord(it, name) && symbol(tokens, it + 1, ASSIGNMENTS) }
+        val stop = listOfNotNull(next, block).minOrNull()
+        val scope = tokens[end].end until (stop?.let { tokens[it].start } ?: file.text.length)
+        return LocalValues.uses(file, name).filter(scope::contains)
     }
 
     private fun symbol(

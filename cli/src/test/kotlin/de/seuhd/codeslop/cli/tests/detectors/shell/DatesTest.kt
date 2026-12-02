@@ -26,6 +26,7 @@ class DatesTest {
             "TZ=UTC date -d 2026-03-01 '+%F %T' | false",
             "TZ=\"Etc/UTC0\" date -d 2026-03-01 +%F | false",
             "TZ=Europe/Berlin date -d 2026-03-01 +%F | true",
+            "date -d 2026-03-01 +%s TZ=UTC | true",
             "date --date=2026-03-24T19:52:03+01:00 +%s | false",
             "date -d2026-03-24T19:52:03Z +%s%% | false",
             "date -d '2026-03-24 19:52 UTC' +%s | false",
