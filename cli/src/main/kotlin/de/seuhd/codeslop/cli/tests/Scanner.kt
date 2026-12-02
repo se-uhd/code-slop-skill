@@ -29,7 +29,7 @@ class Scanner(
     /** The files of the repository relative to the root, or null for those that Git tracks or would track. */
     files: List<String>? = null
 ) {
-    private val testFiles = TestFiles(config, languages)
+    private val testFiles = TestFiles(root, config, languages)
     private val noTests =
         languages.map { it.names.first() }.let { names ->
             "The scan found no test file, so it checked no test. It reads the tests of " +
@@ -113,7 +113,7 @@ class Scanner(
             failures,
             reported.sortedWith(order),
             buildList {
-                addAll(ExemptionExample(config).lines(failing))
+                addAll(ExemptionExample(config).lines(root, failing))
                 addAll(listOfNotNull(DISK_NOTE.takeIf { full && context.fromDisk }))
                 addAll(listOfNotNull(noTests.takeIf { full && listed.isEmpty() }))
                 addAll(links.map { "$it is a symbolic link, which the scan skips." })
@@ -128,7 +128,7 @@ class Scanner(
             .filter { testFiles.mayBeSupport(it) && !context.link(it) }
             .mapNotNull { path ->
                 context.read(path)?.takeIf { !generated(it) }?.let { text ->
-                    testFiles.supportOf(path, text.substringBefore('\n'))?.let { SourceFile(path, it, text) }
+                    testFiles.supportOf(path, text)?.let { SourceFile(path, it, text) }
                 }
             }
 

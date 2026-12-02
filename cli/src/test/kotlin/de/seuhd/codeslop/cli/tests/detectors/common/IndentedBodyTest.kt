@@ -23,7 +23,7 @@ class IndentedBodyTest {
     ): String? {
         Files.createDirectories(root.resolve(file).parent)
         Files.writeString(root.resolve(file), text)
-        val context = ScanContext(root, Config.EMPTY, TestFiles(Config.EMPTY), emptyList(), listOf(file))
+        val context = ScanContext(root, Config.EMPTY, TestFiles(root, Config.EMPTY), emptyList(), listOf(file))
         return Follows.hash(context, file, "total")
     }
 

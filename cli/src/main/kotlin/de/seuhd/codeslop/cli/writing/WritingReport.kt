@@ -121,7 +121,7 @@ class WritingReport(
         text: String,
         kinds: Set<TextKind>
     ): List<Scope> {
-        val language = Languages.of(path)
+        val language = Languages.of(path) { text }
         val instructions =
             if (TextKind.INSTRUCTION in kinds && Instructions.covers(path)) Instructions.passages(path, text) else null
         return when {

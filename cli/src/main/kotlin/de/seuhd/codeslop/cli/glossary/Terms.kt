@@ -63,7 +63,7 @@ class Terms(
             Sources.markdown(path, lines).forEach { add(it) { line -> exempt.covers(AVOIDED_IN_MARKDOWN, line - 1) } }
             return
         }
-        val language = Languages.of(path) ?: return
+        val language = Languages.of(path) { text } ?: return
         val file = SourceFile(path, language, text)
         val syntax =
             Profile.bundled

@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.util.Glob
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 /** `CheckedFiles` chooses the files of the checks of comments, of messages, and of the writing rules. */
@@ -43,6 +44,19 @@ class CheckedFilesTest {
         assertThat(listOf("bin/deploy.sh", "web/dist/app.js", ".claude/hooks/own.sh", "README.md").all(files::reads))
             .isTrue()
         assertThat(files.exclusions.map { it.path }).containsExactly("copy/**")
+    }
+
+    @Test
+    fun `leaves out a generated script without an extension by the language that its shebang names`() {
+        val files = CheckedFiles(dir, Config.EMPTY)
+        for (path in listOf(".venv/bin/pip", "bin/pip", ".venv/bin/README")) {
+            Files.createDirectories(dir.resolve(path).parent)
+            Files.writeString(dir.resolve(path), if ("README" in path) "Read me.\n" else "#!/usr/bin/env python3\n")
+        }
+
+        assertThat(files.reads(".venv/bin/pip")).isFalse()
+        assertThat(files.reads("bin/pip")).isTrue()
+        assertThat(files.reads(".venv/bin/README")).isTrue()
     }
 
     @Test

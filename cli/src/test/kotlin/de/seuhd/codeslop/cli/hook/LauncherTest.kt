@@ -104,6 +104,24 @@ class LauncherTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `passes an edit of a script without an extension, and skips a file without an extension and a shebang`(
+        client: String
+    ) {
+        Files.createDirectories(work.resolve("bin"))
+        Files.writeString(work.resolve("bin/notify"), "#!/usr/bin/env bash\necho sent\n")
+        Files.writeString(work.resolve("Makefile"), "all:\n\techo built\n")
+        val name = if (client == "codex") "post-tool-use-apply-patch" else "post-tool-use-edit"
+
+        val script = run(Events.text(client, name, work, file = "bin/notify"))
+        val makefile = run(Events.text(client, name, work, file = "Makefile"))
+        val absent = run(Events.text(client, name, work, file = "bin/absent"))
+
+        assertThat(script.second).startsWith("code-slop:")
+        assertThat(listOf(makefile, absent)).containsOnly(0 to "")
+    }
+
+    @ParameterizedTest
     @ValueSource(
         strings = [
             """{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls -la"}}""",

@@ -11,7 +11,7 @@ class AssertStatementsTest {
         path: String,
         text: String
     ): List<String> {
-        val file = SourceFile(path, Languages.of(path)!!, text)
+        val file = SourceFile(path, Languages.of(path) { text }!!, text)
         return AssertStatements.conditions(file).map { file.tokens.render(it) }
     }
 

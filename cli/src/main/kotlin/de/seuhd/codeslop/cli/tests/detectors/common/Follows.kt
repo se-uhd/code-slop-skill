@@ -112,7 +112,7 @@ object Follows {
         symbol: String
     ): String? {
         val text = if (refusal(context, path) == null) context.read(path) else null
-        val language = Languages.of(path)
+        val language = Languages.of(path) { text }
         val source = if (text != null && language != null) SourceFile(path, language, text) else null
         return source?.let { body(it, symbol) }?.let { body ->
             val normalized = body.lines().joinToString("\n") { it.trimEnd() }

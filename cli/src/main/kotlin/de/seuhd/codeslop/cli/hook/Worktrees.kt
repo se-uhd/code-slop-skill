@@ -93,7 +93,7 @@ internal fun textChecks(
     fix: Boolean
 ): CheckResult {
     val markdown = relative.filter { it.lowercase().endsWith(".md") }
-    val code = relative.filter { Languages.of(it) != null }
+    val code = relative.filter { Languages.of(root, it) != null }
     return listOf(
         Triple("markdown", Checks.markdown, markdown),
         Triple("comments", Checks.comments, code),
