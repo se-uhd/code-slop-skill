@@ -126,6 +126,7 @@ class LoopsTest {
                 Arguments.of(typescript, "for (; i < 3 && j < 3; i++) here()", true),
                 Arguments.of(typescript, "for (let i = 0; i < cases.length; i++) {\n  here()\n}", false),
                 Arguments.of(typescript, "for (let i = 0; i < n && cases[i].ok; i++) {\n  here()\n}", false),
+                Arguments.of(typescript, "for (let i = 0; i < n && n > i; i++) here()", false),
                 Arguments.of(typescript, "for (let i = 0, n = 3; i < n && n > 1; i++) here()", false),
                 Arguments.of(typescript, "for (let i = 0; i < limits[a && b]; i++) here()", false),
                 Arguments.of(typescript, "for (let i = 0; i < \"a && b\".length; i++) here()", false)
@@ -184,6 +185,9 @@ class LoopsTest {
                 Arguments.of(shell, "while true; do\n  ( here; exit 0 )\ndone", true),
                 Arguments.of(shell, "while true; do\n  [ -f skip ] && continue\n  here\n  break\ndone", true),
                 Arguments.of(shell, "for f in a; do\n  here\n  break\ndone", false),
+                Arguments.of(shell, "while true; do\n  if ready; then\n    here\n  fi\n  break\ndone", false),
+                Arguments.of(shell, "while true; do\n  ( here )\n  break\ndone", false),
+                Arguments.of(shell, $$"while true; do\n  case $x in\n    a) here ;;\n  esac\n  break\ndone", false),
                 Arguments.of(shell, "for ((i = 0; i < 100 && count == 0; i++)); do\n  here\ndone", true),
                 Arguments.of(shell, "for ((;;)); do\n  here\ndone", true),
                 Arguments.of(shell, "for ((i = 0; i < 3; i++)); do\n  here\ndone", false),
