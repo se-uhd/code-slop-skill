@@ -19,9 +19,11 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   `checkMarkdown`, `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run
   it before every commit. `gradle ktlintFormat` applies the fixes of ktlint.
 - CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011). PIT runs each night over
-  every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). Further jobs of CI
-  run the check of the workflows, `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana.
-  Run `scripts/run-qodana.sh` before a push when Docker is available.
+  every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). The jobs of PIT run
+  Gradle offline from the dependencies that one job of the run downloads, so a dependency that only PIT reads has to be
+  on a classpath of the task `downloadPitDependencies`. Further jobs of CI run the check of the workflows,
+  `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh`
+  before a push when Docker is available.
 - `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
 - After a change of a dependency or a plugin, write `gradle/verification-metadata.xml` from an empty Gradle home:
   `GRADLE_USER_HOME=$(mktemp -d) gradle --write-verification-metadata pgp,sha256 --export-keys build`, and the same
