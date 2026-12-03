@@ -849,9 +849,11 @@ Native tool `ShellCheck` covers ignored-check-status:
 - SC2251 for a negation that skips errexit
 - SC2155 for a declaration that hides the status of a command substitution
 
-In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or
-`\b(?:assert|refute)(?:_\w+)?\b`, each call of a function of the tests as the assertions of its body, and the skips that
-match `^[ \t]*skip(?=[ \t;&|]|$)`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
+In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`,
+`\b(?:assert|refute)(?:_\w+)?\b`, `^[ \t]*run[ \t]+(?:-\d+|!)[ \t]`, or
+`^[ \t]*(?:grep|cmp|diff)[ \t](?![^\n]*(?:(?<!\|)\|(?!\|)|&&|\|\|[ \t]*(?:true|:|return[ \t]+0)(?![\w-])))`, each call
+of a function of the tests as the assertions of its body, and the skips that match `^[ \t]*skip(?=[ \t;&|]|$)`, and it
+compares the thresholds in `codecov.yml` and `codecov.yaml`.
 
 ### ignored-check-status
 

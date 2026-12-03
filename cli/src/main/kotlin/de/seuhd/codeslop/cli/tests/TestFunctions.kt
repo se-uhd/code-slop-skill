@@ -21,8 +21,12 @@ class TestFunctions(
 ) {
     private val paths by lazy(paths)
     private val sources = mutableMapOf<String, SourceFile?>()
+    private val loaders = mutableMapOf<String, Map<String, List<SourceFile>>>()
 
-    /** The paths of the files of the tests that [file] loads: no production file, no test, and not [file] itself. */
+    /**
+     * The paths of the files of the tests that [file] loads: no production file, no test, no stub script that a test
+     * puts on its path ([TestFiles.mayBeSupport]), and not [file] itself.
+     */
     fun loaded(file: SourceFile): List<String> {
         val patterns = file.language.loads(file)
         return if (patterns.isEmpty()) {
@@ -30,10 +34,28 @@ class TestFunctions(
         } else {
             paths.filter { path ->
                 path != file.path && patterns.any { it.matches(path) } && !testFiles.isProduction(path) &&
-                    !testFiles.isTest(path)
+                    !testFiles.isTest(path) && !testFiles.mayBeSupport(path)
             }
         }
     }
+
+    /**
+     * The test files among [paths] that load the file at [path] of [language], also through another loaded file, such
+     * as each test of bats with `load helper` for `tests/helper.bash`. The tests of a language are read once.
+     */
+    fun loaders(
+        path: String,
+        language: LanguageAdapter
+    ): List<SourceFile> =
+        loaders
+            .getOrPut(language.id) {
+                paths
+                    .filter { testFiles.languageOf(it) == language }
+                    .mapNotNull { test -> read(test)?.let { SourceFile(test, language, it) } }
+                    .flatMap { test -> files(test).drop(1).map { it.path to test } }
+                    .groupBy({ it.first }, { it.second })
+            }[path]
+            .orEmpty()
 
     /** [file] and the files of the tests of its language that it loads, also through another loaded file. */
     fun files(file: SourceFile): List<SourceFile> {

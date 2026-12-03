@@ -168,7 +168,8 @@ internal object BatsTests {
  * Bash before 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false`
  * follows it. The last command of a clause of a `case` statement that ends a body counts as its last command. The
  * second case applies only to a file that a Bash before 4.1 runs, which the first glob of `[tests.bats.bash-files]`
- * that matches the file names, or else `[tests.bats] bash`.
+ * that matches the file names, or else `[tests.bats] bash`. A file that tests load, such as `tests/helper.bash`, runs
+ * with the oldest Bash of these tests.
  */
 class BatsCheckBeforeAnd : Detector {
     override val rule = "ignored-check-status"
@@ -180,7 +181,9 @@ class BatsCheckBeforeAnd : Detector {
     ): List<Finding> {
         val commands = ShellCommands(file)
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
-        val oldBash = bash(context.config, file.path)?.let(::beforeFourOne) == true
+        val test = context.testFiles.isTest(file.path)
+        val loaders = if (test) emptyList() else context.functions.loaders(file.path, file.language)
+        val oldBash = (listOf(file) + loaders).any { bash(context.config, it.path)?.let(::beforeFourOne) == true }
         return bodies
             .flatMap { body ->
                 body.lines.dropLast(1).mapNotNull { line ->

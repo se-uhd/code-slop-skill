@@ -13,3 +13,13 @@ output_has() {
 log_output() {
     printf '%s\n' "$output" >>"$BATS_TEST_TMPDIR/log"
 }
+
+# The probes of the review of seuhd-infra on 2026-12-03: a helper of a loaded file gets the rules of the tests.
+same_output() {
+    [ "$output" = "$output" ] # variant H02 always-passing-test
+}
+
+skip_on_mac() {
+    [[ $(uname) == Darwin ]] || return 0
+    skip # variant H03 skip-without-reason
+}

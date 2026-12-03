@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.ExemptionExample
-import de.seuhd.codeslop.cli.tests.TestFiles
+import de.seuhd.codeslop.cli.tests.Scanner
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Path
@@ -161,7 +161,7 @@ class Dispatcher(
         named: List<String>
     ): CheckResult {
         val relative = worktrees.relative(root, files)
-        val tested = relative.filter(TestFiles(root, config)::isTest)
+        val tested = Scanner(root, config).scannedFiles(relative)
         val scan =
             if (tested.isNotEmpty() && config.hookEnabled("tests")) {
                 tests.runSafely(root, config, CheckTarget.Files(tested.map { Path.of(it) })).blocking()
