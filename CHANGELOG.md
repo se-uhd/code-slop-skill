@@ -11,6 +11,22 @@ in the README. Every release is also a Git tag.
   each profile with commands. `check-messages` fails on an unknown key of `[messages]` or a value of the wrong type.
 - `[commit] subject = "plain"` takes a subject without a type and a scope, such as the subjects of pi-mattermost. The
   other keys of `[commit]` and the writing rules of commit messages still apply.
+- `[messages] variables` names the variables whose values are messages, such as the table `MESSAGES` of seuhd-infra,
+  and `[messages] files` the files whose string literals are all messages, such as `src/*/texts.ts` of pi-mattermost.
+- The detectors of Bats report `! cmd` in the middle of a test and `local out=$(cmd)` as `ignored-check-status`, and a
+  check before `|| true`, `|| :`, or `|| return 0` in a test as `swallowed-failure`.
+- `run ! grep` and `! grep` at the end of a test are `broad-expected-failure`, since they also pass on the status 2 of
+  grep. The profile of Bats names ShellCheck as the native tool of `ignored-check-status`.
+- `proof-by-absent-log-line` of Bats finds `[[ $output != *"<text>"* ]]` for a text that the production code spells
+  out, and `uncontrolled-clock-or-locale` finds a check that reads `SECONDS` outside the limit of a polling loop.
+- The scanner reads a script without an extension in a directory of the tests as a support file, with the detectors of
+  support files only, such as `double-reads-arguments-by-position` of Bats.
+- `[tests.bats.bash-files]` names the Bash of the files of a glob, and `change-weakens-test` reports a glob of an old
+  Bash that the change removes or gives a Bash of 4.1 or later.
+- The profile of Node.js has detectors of `reaches-into-internals`, a double cast `as unknown as { member() }` before a
+  call of that member, and of `boundary-from-production-constant`, a limit that a test imports from production code.
+- A file that a test file of TypeScript imports, such as a fake, is a support file of the tests, which the detectors of
+  `double-reads-arguments-by-position`, also for `args.slice(4)`, and of `double-discards-needed-data` read.
 
 ### Changed
 
@@ -33,6 +49,15 @@ in the README. Every release is also a Git tag.
   texts stay compared text. The searches of every profile of the language apply to this choice.
 - The profile of Playwright names its locators `getByText`, `getByLabel`, and the like as searches, and the profiles
   of Jest and Vitest name `querySelector` of the DOM.
+- `double-reads-arguments-by-position` of Bats also reads `${@: -N}` in a double-quoted string, and `fixed-sleep`
+  finds a sleep that `flock` runs with its lock, such as `flock "$LOCK" sleep 2 &`.
+- `skip-without-reason` of node:test finds the option `skip` or `todo` with a comparison or a negation as its value,
+  such as `skip: process.platform !== "darwin"`, since only a string gives a reason.
+- `always-passing-test` of node:test finds an expected property that reads the same property of the actual value,
+  such as `{ host: (actual as T).host }`.
+- The reason of the profile of Node.js for `sets-unit-configuration` says why the review judges a wait of a unit.
+- `function-lead` of a comment profile, a pattern, replaces `function-keyword`, so that the shell profile names the
+  start of a function without a keyword.
 
 ### Fixed
 
@@ -47,6 +72,21 @@ in the README. Every release is also a Git tag.
   of its first push wrote.
 - `uncontrolled-clock-or-locale` leaves out a read of the clock that only limits a polling loop, such as a deadline,
   and a call of `date` that prints a fixed instant in UTC or as seconds, such as `date -d 2026-10-31T00:00:00Z +%s`.
+- In a shell script, a comment directly above an assignment at the start of a line, such as `NAME=value` or
+  `readonly NAME`, is a doc comment, and a comment in the body of a function is none.
+- `no-repeated-openings` gives no candidate for a list item that opens with a label before a colon, such as
+  `Result for pi: Tags exist up to v1.6.0.`, and such an item ends a run of items.
+- The comment rules of `check-comments` leave out the copies that `vendor` manages, test data, and the generated files,
+  as the writing rules do. One class chooses the files of `check-comments`, `check-messages`, and the writing rules.
+- `[comments] exclude` also leaves out a file of the request, such as the file of an edit that the hook checks.
+- A file without an extension has the language that its shebang names in every part of code-slop, as before only in
+  `check-comments`, so `repeats-production-text` reads the strings of a script such as `bin/notify` as production code.
+- `check-messages`, `code-slop writing`, and the glossary read the scripts without an extension, also a file of
+  `[messages] files` and the variables of `[messages] variables` in such a script.
+- The launcher passes the edit of a file whose first line starts with `#!`, so the hook checks such a script after an
+  edit.
+- `check-comments`, `check-messages`, and the writing rules leave out a generated script without an extension, such
+  as `.venv/bin/pip`, by the language that its shebang names.
 
 ## [2026-12] - 2026-12-01
 
