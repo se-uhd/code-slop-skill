@@ -14,7 +14,7 @@ places:
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, the syntax of comments and string literals, the head of a declaration of a named function, and the files that a file loads by a path. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
@@ -359,9 +359,9 @@ puts on its path or a file that a test imports. The scanner runs on a support fi
 support files (`SupportDetector`), with the profiles of its language whatever their markers. It takes a script without
 an extension in a directory of the tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names
 an interpreter of a language that the scanner reads (`TestFiles.supportOf`). It also takes each file of the language of
-a scanned test file that the test imports by a relative path and that is neither a test nor production code, such as
-the fake `test/launcher/fake-tmux.ts` (`SupportFiles`). Only TypeScript names the modules of its imports by path, so
-only its imported files are support files. `double-reads-arguments-by-position` of Bats and of Node.js, also of
+a scanned test file that the test loads and that is neither a test nor production code (`SupportFiles`), such as the
+fake `test/launcher/fake-tmux.ts` that a test of TypeScript imports by a relative path, or `tests/helper.bash` of
+`load helper` in bats. `double-reads-arguments-by-position` of Bats and of Node.js, also of
 `args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading underscore in a member of a
 fake class that implements an interface of the production code, read support files. `fixed-sleep` and
 `uncontrolled-clock-or-locale` do not, because a stub or a fake sleeps or reads the clock to stand for a slow command,
@@ -385,9 +385,10 @@ The detectors of Bats know these forms of a status that a test does not check:
   with at least three words.
 
 `boundary-from-production-constant` of Bats finds a read of a constant of a limit of a production script that the
-test sources (`BatsConstraintConstant`). The scripts are those whose path matches the word after `source` or `.` in
-the test file or in a file that it loads with `load`, such as `tests/helper.bash`, with each expansion as any name:
-`"$SOURCE_DIR/mac/$1"` matches each script in a directory `mac`, and `"$1"` every script. A constant is a name that
+test sources (`BatsConstraintConstant`). The scripts are the production scripts that the test file loads, or a file
+of the tests that it loads, such as `tests/helper.bash` ([Functions of the tests](#functions-of-the-tests)). The path
+after `source` or `.` holds each expansion as any name: `"$SOURCE_DIR/mac/$1"` matches each script in a directory
+`mac`, and `"$1"` every script. A constant is a name that
 such a script assigns a number at the start of a line, also after `readonly`, `export`, or `declare -r`, and a read
 is an expansion in the code or in double quotes, such as `"$BREW_SECONDS 501 "`, or a name in `$((...))` or
 `((...))`. A read after an assignment of the name in the same test or function reads the value of the test, such as
@@ -650,6 +651,45 @@ ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest
 such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob that matches a file decides,
 and the other files run with the Bash of `[tests.bats] bash`.
 
+### Functions of the tests
+
+A function of the tests is a named function that a test file declares, or that a file declares that the test file
+loads, also through another loaded file (`TestFunctions`). A call of such a function checks what the body of the
+function checks. `change-weakens-test` counts the call as the assertions of the body, and `always-passing-test` of Bats
+counts it as a read of the result of `run` when the body reads the status or the output. So a test that moves its
+checks into a helper, such as `output_has hello` in place of `[[ $output == *"$(say hello)"* ]]`, checks as much as
+before, and a test that drops the call checks less. The real case is the merge of main into `mac-commands` of
+seuhd-infra at 073d0e8, which `variants/shell/tests/helpers.bats.txt` shows. Each language adapter gives two parts of
+the syntax:
+
+- `functions`, the head of a declaration with the name of the function, such as `name()` and `function name` of the
+  shell or `fun name(` of Kotlin. `Functions` finds the body after the head: the next pair of braces, after the
+  parameters and a result type, or the expression after `=` or `=>`, such as `fun check(x: Int) = assertThat(x)...`.
+- `loads`, the files that a file names by a path: `load`, `source`, `.`, and `bats_load_library` of the shell, and the
+  modules that TypeScript imports by a relative path. `load` takes a path relative to the directory of the test, also
+  after `$BATS_TEST_DIRNAME`, and adds `.bash`. The path of `source` or `.` ends in any directory, and an expansion in
+  it matches any name, as for `boundary-from-production-constant`, so `source "$REPO_DIR/$1"` matches each file. Go,
+  Kotlin, and Swift name a package or a type instead of a file, so only the functions of the test file count there.
+  Python declares no functions yet, because no profile of Python counts assertions.
+
+A production file holds no function of the tests, because a test of the shell sources a library to test its functions,
+and the checks of the library, such as `[[ -n $1 ]]`, are no assertions of the test. A generated file, another test
+file, and a file of another language hold none either.
+A call is a command of the shell, or a call in another language without an object or on the current one, such as
+`check(x)` or `this.check(x)`. A call on another object, such as `response.requireStatus(201)`, is none, because a
+method of the production code can have the same name as a function of the test, such as `cart.total()` and the test
+method `total`. A call of a function in its own body, or in a cycle of calls, counts nothing.
+
+`change-weakens-test` counts a call as if the body of the function stood in place of the call
+(`TestFunctions.count`). The body of a function that the test file calls counts only through these calls, and the body
+of a function that it never calls, such as a test method or `setup`, counts where it stands. A call that matches an
+assertion of `[diff]` itself counts as the assertions of the body as well, but as one at least, such as
+`expectNoViolations(page)` of campus-coffee-consumption, which `expect\w*` of Vitest matches. So a function that moves
+from the test file into a loaded file, as `in_container` of seuhd-infra did, leaves the count as it is. A body
+of the test file counts with the syntax of the profiles that apply to the test file, and a body of a loaded file with
+the syntax of each profile of its language, as for a support file. The base of a change reads the loaded files and the
+list of files at its own revision.
+
 ### Limits of the test scanner
 
 The profiles cover the frameworks of the repositories that tuned the scanner. The frameworks below have no profile in
@@ -694,6 +734,12 @@ The profiles that exist miss these forms too:
   with a type, such as `val expected: String = "..."`.
 - `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
   a long name in these scripts, such as the name of a font, counts as several words.
+- `change-weakens-test` and `always-passing-test` read the functions of another file only where the test names the file
+  by a path. A helper in another test file of a package of Go, or in a file of production code, such as `e2ekit.Check`
+  of `internal/e2ekit` in mattermost-plugins, counts as no assertion. Reading the test files of the package would count
+  the helper `check` of the package and not `e2ekit.Check`, so the change from one to the other at bdc5473b of
+  mattermost-plugins would lower the count of six test files that it does not weaken. A change of a loaded file alone,
+  such as `tests/helper.bash`, compares no test file.
 
 ## Confirmation of the review skills
 
@@ -843,7 +889,8 @@ each hook its event from a file.
   braces as in JSON, and by the indentation of YAML, such as `coverageThreshold.global.lines`. `thresholds` of `[diff]`
   adds the paths of a tool, such as `lines` of nyc. An assertion or a skip is a match of a pattern in `[diff]` of a
   profile that applies to the old or the new version of the file, and a build file is a file that `[diff]` of a profile
-  names.
+  names. A call of a function of the tests counts as the assertions of its body ([Functions of the
+  tests](#functions-of-the-tests)).
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
   new entry, and another path are `change-weakens-test` errors. A deleted baseline passes, because the scan then reports

@@ -54,6 +54,26 @@ class ProfileDocsTest {
     }
 
     @Test
+    fun `names the syntax that change-weakens-test counts, with the calls of the functions of the tests`() {
+        write("profiles/kotlin/junit5/profile.toml", "[diff]\nassertions = ['assert']\nskips = ['skip']\n")
+        write("profiles/go/testing/profile.toml", "[diff]\nassertions = ['t.Error']\n")
+        write("profiles/kotlin/testcontainers/profile.toml", "[diff]\nskips = ['disabled']\n")
+
+        val document = render()
+        val line = { heading: String -> section(document, heading).replace("\n", " ") }
+
+        assertThat(line("## kotlin/junit5")).contains(
+            "counts the assertions that match `assert`, each call of a function of the tests as the assertions of " +
+                "its body, and the skips that match `skip`."
+        )
+        assertThat(line("## go/testing")).contains(
+            "counts the assertions that match `t.Error` and each call of a function of the tests as the assertions " +
+                "of its body."
+        )
+        assertThat(line("## kotlin/testcontainers")).contains("counts the skips that match `disabled`.")
+    }
+
+    @Test
     fun `names the markers and build markers that a profile applies to`() {
         write(
             "profiles/kotlin/junit5/profile.toml",

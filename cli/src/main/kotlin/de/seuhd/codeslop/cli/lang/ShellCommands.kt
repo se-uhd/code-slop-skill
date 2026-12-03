@@ -28,6 +28,9 @@ class ShellCommands(
 
         val arguments: List<String> get() = command.drop(1)
 
+        /** The offset of the [name] in the file. */
+        val nameOffset: Int get() = spans.getOrNull(words.size - command.size)?.first ?: offset
+
         /** The offsets of the [arguments] in the file, from the first character of each to the one after its last. */
         val argumentSpans: List<IntRange> get() = spans.drop(words.size - command.size + 1)
     }

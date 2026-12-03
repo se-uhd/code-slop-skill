@@ -48,6 +48,19 @@ interface LanguageAdapter {
      * as `assert` and `and` of Python.
      */
     val reserved: Set<String> get() = emptySet()
+
+    /**
+     * The pattern of the head of a declaration of a named function, with the name in the group `name`, such as
+     * `fun total` of Kotlin, or null when no rule reads the functions of the language. [Functions] finds the body after
+     * the head.
+     */
+    val functions: Regex? get() = null
+
+    /**
+     * The patterns of the paths, relative to the root, of the files that the code of [file] loads by a path, such as
+     * `load helper` in bats. Go, Kotlin, and Swift name a package or a type instead of a file, and load none.
+     */
+    fun loads(file: SourceFile): List<Regex> = emptyList()
 }
 
 /**
