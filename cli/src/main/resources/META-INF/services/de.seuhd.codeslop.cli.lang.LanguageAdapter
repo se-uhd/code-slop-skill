@@ -14,3 +14,6 @@ de.seuhd.codeslop.cli.lang.xml.XmlLanguage
 de.seuhd.codeslop.cli.lang.dockerfile.DockerfileLanguage
 de.seuhd.codeslop.cli.lang.shellcheckrc.ShellcheckrcLanguage
 de.seuhd.codeslop.cli.lang.newsyslog.NewsyslogLanguage
+de.seuhd.codeslop.cli.lang.awk.AwkLanguage
+de.seuhd.codeslop.cli.lang.perl.PerlLanguage
+de.seuhd.codeslop.cli.lang.sed.SedLanguage

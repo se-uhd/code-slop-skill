@@ -1,0 +1,35 @@
+# How the comment rules show in Perl, in a file and in a program in the argument -e of perl in a shell script. A comment
+# is a line that starts with #. A doc comment is the comment block before the first code of a file or directly above a
+# named subroutine, and a comment in the body of a subroutine is no doc comment. A comment in a program of a shell
+# script never documents the script.
+title = "Comments in Perl"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-lead = '^\s*sub\s+[A-Za-z_]'
+function-lead = '(?<![\w$@%&])sub\s+[A-Za-z_]\w*\s*'
+# The directives of Perl::Critic and perltidy.
+directives = ['^##\s?(?:no|use) critic\b', '^#(?:<<<|>>>)']
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = "use strict;\nfor my $pid (@ARGV) {\n    # Ask the kernel for the path of the process.\n    print \"$pid\\n\";\n}"
+good = "use strict;\nfor my $pid (@ARGV) {\n    # ADR-015 proc_pidpath of macOS through syscall 336\n    print \"$pid\\n\";\n}"
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = """
+use strict;
+# status: the status of the last child, as bash gives it.
+# A child that a signal ended has the status 128 plus the number of the signal.
+# Any other child has its exit code.
+# The value of $? holds both in its bits.
+# The low 7 bits hold the signal, and the high bits the exit code.
+sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }"""
+good = """
+use strict;
+# status: the status of the last child, as bash gives it: 128 plus the number of the signal
+# that ended it, or else its exit code.
+sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }"""
