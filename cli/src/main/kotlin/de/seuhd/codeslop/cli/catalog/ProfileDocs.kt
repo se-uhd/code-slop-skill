@@ -74,11 +74,12 @@ class ProfileDocs(
         val counted =
             listOfNotNull(
                 matching("the assertions", diff.assertions.map { it.pattern }),
+                CALLS.takeIf { diff.assertions.isNotEmpty() },
                 matching("the skips", diff.skips.map { it.pattern })
             )
         val parts =
             listOfNotNull(
-                counted.takeIf { it.isNotEmpty() }?.let { "counts ${it.joinToString(" and ")}" },
+                counted.takeIf { it.isNotEmpty() }?.let { "counts ${join(it, "and")}" },
                 diff.buildFiles.takeIf { it.isNotEmpty() }?.let { "compares the thresholds in ${series(it, "and")}" },
                 diff.thresholds.takeIf { it.isNotEmpty() }?.let { keys ->
                     "takes the keys that match ${series(keys.map { it.pattern }, "or")} for thresholds as well"
@@ -119,14 +120,17 @@ class ProfileDocs(
     private fun series(
         values: List<String>,
         conjunction: String
-    ): String {
-        val spans = values.map { "`$it`" }
-        return when (spans.size) {
-            1 -> spans.single()
-            2 -> spans.joinToString(" $conjunction ")
-            else -> spans.dropLast(1).joinToString(", ") + ", $conjunction " + spans.last()
+    ): String = join(values.map { "`$it`" }, conjunction)
+
+    private fun join(
+        items: List<String>,
+        conjunction: String
+    ): String =
+        when (items.size) {
+            1 -> items.single()
+            2 -> items.joinToString(" $conjunction ")
+            else -> items.dropLast(1).joinToString(", ") + ", $conjunction " + items.last()
         }
-    }
 
     private fun applies(profile: Profile): String =
         if (profile.kind != Profile.TESTS) {
@@ -138,4 +142,8 @@ class ProfileDocs(
                 profile.markers.map { "`$it`" } + profile.buildMarkers.map { "and to all when `${it.file}` matches" }
             "The profile applies to a test file that matches ${markers.joinToString(", ")}."
         }
+
+    private companion object {
+        const val CALLS = "each call of a function of the tests as the assertions of its body"
+    }
 }

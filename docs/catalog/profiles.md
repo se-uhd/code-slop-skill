@@ -14,7 +14,8 @@ matches `Return`, `Do`, `DoAndReturn`, or `SetArg`, as part of an expectation of
 The profile applies to a test file that matches `github\.com/stretchr/testify`.
 
 In a change, change-weakens-test counts the assertions that match `\b(?:assert|require)\.\w+\s*\(`,
-`\.(?:Assert|Require)\(\)\.\w+\s*\(`, or `\.Assert\w+\s*\(`.
+`\.(?:Assert|Require)\(\)\.\w+\s*\(`, or `\.Assert\w+\s*\(` and each call of a function of the tests as the assertions
+of its body.
 
 repeats-production-text reads a text in a call that matches `On` or `Assert\w*Called`, or in a later call of its chain,
 up to a call that matches `Return\w*`, `Run`, or `Panic`, as part of an expectation of a test double and not as a test
@@ -86,8 +87,9 @@ Native tool `go vet` covers undiscovered-test:
 
 - tests, which go test runs as well and which fails the package on a test with a wrong signature or name
 
-In a change, change-weakens-test counts the assertions that match `\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(`
-and the skips that match `\bt\.Skip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
+In a change, change-weakens-test counts the assertions that match
+`\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(`, each call of a function of the tests as the assertions of its
+body, and the skips that match `\bt\.Skip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
 
 ### undiscovered-test
 
@@ -292,7 +294,8 @@ func TestOrder(t *testing.T) {
 The profile applies to a test file that matches `org\.assertj\.`.
 
 In a change, change-weakens-test counts the assertions that match `\bassertThat\w*\s*(?:<[^>\n]*>)?\s*\(` or
-`\bassertSoftly\s*[({]` and the skips that match `\bassumeThat\w*\s*\(`.
+`\bassertSoftly\s*[({]`, each call of a function of the tests as the assertions of its body, and the skips that match
+`\bassumeThat\w*\s*\(`.
 
 ### assertion-without-check
 
@@ -366,8 +369,9 @@ assertThat(order.id).isEqualTo(OrderId(7))
 
 The profile applies to a test file that matches `org\.junit\.`, `kotlin\.test\.`.
 
-In a change, change-weakens-test counts the assertions that match `\bassert\w*\s*(?:<[^>\n]*>)?\s*[({]` or `\bfail\s*\(`
-and the skips that match `@(?:Disabled|Enabled)\w*`, `@Ignore\b`, or `\bassume\w*\s*\(`.
+In a change, change-weakens-test counts the assertions that match `\bassert\w*\s*(?:<[^>\n]*>)?\s*[({]` or
+`\bfail\s*\(`, each call of a function of the tests as the assertions of its body, and the skips that match
+`@(?:Disabled|Enabled)\w*`, `@Ignore\b`, or `\bassume\w*\s*\(`.
 
 ### runner-skips-test-form
 
@@ -506,8 +510,9 @@ Native tool `detekt` covers fixed-sleep, uncontrolled-clock-or-locale:
 
 - ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest
 
-In a change, change-weakens-test counts the assertions that match `\bassert\s*\(`, and it compares the thresholds in
-`gradle.properties`, `*.gradle`, `*.gradle.kts`, `pom.xml`, `codecov.yml`, and `codecov.yaml`.
+In a change, change-weakens-test counts the assertions that match `\bassert\s*\(` and each call of a function of the
+tests as the assertions of its body, and it compares the thresholds in `gradle.properties`, `*.gradle`, `*.gradle.kts`,
+`pom.xml`, `codecov.yml`, and `codecov.yaml`.
 
 ### fixed-sleep
 
@@ -672,7 +677,8 @@ Native tool `detekt` covers checks-calls-not-outcome:
 - ForbiddenImport of org.mockito.kotlin.inOrder, org.mockito.kotlin.times, org.mockito.kotlin.verifyNoMoreInteractions,
   and org.mockito.kotlin.verifyNoInteractions
 
-In a change, change-weakens-test counts the assertions that match `\bverify\w*\s*(?:<[^>\n]*>)?\s*\(`.
+In a change, change-weakens-test counts the assertions that match `\bverify\w*\s*(?:<[^>\n]*>)?\s*\(` and each call of a
+function of the tests as the assertions of its body.
 
 repeats-production-text reads a text in a call that matches `verify\w*`, `whenever`, `given`, or `should`, or in a later
 call of its chain, up to a call that matches `then[A-Z]\w*` or `will[A-Z]\w*`, as part of an expectation of a test
@@ -715,7 +721,7 @@ verify(repository).save(order)
 The profile applies to a test file that matches `io\.mockk\.`.
 
 In a change, change-weakens-test counts the assertions that match `\b(?:co)?[vV]erify\w*\s*[({]` or
-`\bconfirmVerified\s*\(`.
+`\bconfirmVerified\s*\(` and each call of a function of the tests as the assertions of its body.
 
 repeats-production-text reads a text in a call that matches `every`, `coEvery`, `verify\w*`, or `coVerify\w*`, or in a
 later call of its chain, up to a call that matches `returns\w*`, `answers`, `coAnswers`, `throws\w*`, or `just`, as part
@@ -750,7 +756,7 @@ Native tool `detekt` covers searches-console-for-log-level:
 - ForbiddenImport of org.springframework.boot.test.system.OutputCaptureExtension and CapturedOutput
 
 In a change, change-weakens-test counts the assertions that match `\.andExpect\w*\s*[({]` or
-`\.expect(?:Status|Body|Header|Cookie)\w*\s*\(`.
+`\.expect(?:Status|Body|Header|Cookie)\w*\s*\(` and each call of a function of the tests as the assertions of its body.
 
 ### searches-console-for-log-level
 
@@ -844,8 +850,8 @@ Native tool `ShellCheck` covers ignored-check-status:
 - SC2155 for a declaration that hides the status of a command substitution
 
 In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or
-`\b(?:assert|refute)(?:_\w+)?\b` and the skips that match `^[ \t]*skip\b`, and it compares the thresholds in
-`codecov.yml` and `codecov.yaml`.
+`\b(?:assert|refute)(?:_\w+)?\b`, each call of a function of the tests as the assertions of its body, and the skips that
+match `^[ \t]*skip\b`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
 
 ### ignored-check-status
 
@@ -1157,8 +1163,8 @@ Good:
 The profile applies to a test file that matches `import\s+XCTest`.
 
 In a change, change-weakens-test counts the assertions that match `\bXCTAssert\w*\s*\(`, `\bXCTFail\s*\(`, or
-`\bXCTUnwrap\s*\(` and the skips that match `\bXCTSkip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and
-`codecov.yaml`.
+`\bXCTUnwrap\s*\(`, each call of a function of the tests as the assertions of its body, and the skips that match
+`\bXCTSkip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
 
 ### skip-without-reason
 
@@ -1232,9 +1238,9 @@ XCTAssertEqual(error, .emptyOrder)
 
 The profile applies to a test file that matches `@jest/globals`, `\bjest\.`, and to all when `package.json` matches.
 
-In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]` and the skips that match
-`\b(?:it|test|describe)\.skip\s*\(` or `\bx(?:it|test|describe)\s*\(`, and it compares the thresholds in
-`jest.config.*`.
+In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]`, each call of a function of the
+tests as the assertions of its body, and the skips that match `\b(?:it|test|describe)\.skip\s*\(` or
+`\bx(?:it|test|describe)\s*\(`, and it compares the thresholds in `jest.config.*`.
 
 repeats-production-text reads a call whose name matches
 `(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
@@ -1400,9 +1406,10 @@ it('sends the mail', async () => {
 
 The profile applies to every test file of typescript.
 
-In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(`, and it compares the
-thresholds in `package.json`, `.nycrc*`, `stryker.config.*`, `codecov.yml`, and `codecov.yaml`, and it takes the keys
-that match `(?:nyc\.)?(?:lines|branches|functions|statements)` for thresholds as well.
+In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(` and each call of a function
+of the tests as the assertions of its body, and it compares the thresholds in `package.json`, `.nycrc*`,
+`stryker.config.*`, `codecov.yml`, and `codecov.yaml`, and it takes the keys that match
+`(?:nyc\.)?(?:lines|branches|functions|statements)` for thresholds as well.
 
 ### fixed-sleep
 
@@ -1545,9 +1552,9 @@ await runtime.handle({ action: 'status' })
 
 The profile applies to a test file that matches `node:test`, `node:assert`.
 
-In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(` and the skips that match
-`\b(?:it|test|describe|suite)\.(?:skip|todo)\s*\(`, `\bt\.(?:skip|todo)\s*\(`, or
-`\b(?:skip|todo)\s*:\s*(?:true\b|["'\x60])`.
+In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(`, each call of a function of
+the tests as the assertions of its body, and the skips that match `\b(?:it|test|describe|suite)\.(?:skip|todo)\s*\(`,
+`\bt\.(?:skip|todo)\s*\(`, or `\b(?:skip|todo)\s*:\s*(?:true\b|["'\x60])`.
 
 ### focused-test
 
@@ -1657,8 +1664,8 @@ Native tool `playwright.config` covers focused-test:
 
 - forbidOnly: !!process.env.CI
 
-In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]` and the skips that match
-`\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(`.
+In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]`, each call of a function of the
+tests as the assertions of its body, and the skips that match `\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(`.
 
 repeats-production-text reads a call whose name matches `getBy(?:Text|Label|Placeholder|AltText|Title)` as a search for
 the texts of its arguments.
@@ -1795,9 +1802,10 @@ test('saves the order', async ({ page }) => {
 The profile applies to a test file that matches `from\s+["']vitest["']`, `\bvi\.`, and to all when `package.json`
 matches.
 
-In a change, change-weakens-test counts the assertions that match `\bexpect\w*\s*[(.]` or `\bassert\w*\s*[(.]` and the
-skips that match `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or `\b(?:ctx|context)\.skip\s*\(`, and it
-compares the thresholds in `vitest.config.*` and `vite.config.*`.
+In a change, change-weakens-test counts the assertions that match `\bexpect\w*\s*[(.]` or `\bassert\w*\s*[(.]`, each
+call of a function of the tests as the assertions of its body, and the skips that match
+`\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or `\b(?:ctx|context)\.skip\s*\(`, and it compares the
+thresholds in `vitest.config.*` and `vite.config.*`.
 
 repeats-production-text reads a call whose name matches
 `(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`

@@ -33,6 +33,9 @@ class KotlinLanguage : LanguageAdapter {
                     StringForm("'")
                 )
         )
+
+    /** `fun name(`, also with type parameters or a receiver, such as `fun Response.check(`. */
+    override val functions = Regex("""\bfun[ \t]+(?:<[^>\n]*>[ \t]*)?(?:[\w.?*<>, ]+\.)?(?<name>\w+)(?=[ \t]*[<(])""")
 }
 
 private val KOTLIN_INTERPOLATION = $$"${" to "}"

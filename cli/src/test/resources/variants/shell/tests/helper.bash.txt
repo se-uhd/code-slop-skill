@@ -1,0 +1,15 @@
+# shellcheck shell=bash
+# The helper of the tests of seuhd-infra at e36e076, which a test loads with `load helper`.
+
+# output_has NAME [ARGUMENT...]: succeeds if the output of run holds the message NAME of say with
+# these arguments. It fails when say fails, such as for a NAME that the table of messages lacks.
+output_has() {
+    local text
+    text=$(say "$@") || return 1
+    [[ $output == *"$text"* ]] || return 1
+}
+
+# log_output: writes the output of run to the log of the test, which reads nothing.
+log_output() {
+    printf '%s\n' "$output" >>"$BATS_TEST_TMPDIR/log"
+}
