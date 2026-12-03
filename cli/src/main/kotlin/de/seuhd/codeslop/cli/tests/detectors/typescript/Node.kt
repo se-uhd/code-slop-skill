@@ -38,10 +38,10 @@ class NodeCastIntoInternals : Detector {
         type: Int
     ): Boolean {
         val close = tokens.partner(type)
-        val called = tokens.isSymbol(close + 2, ".") && tokens.isSymbol(close + 4, "(")
-        val member = tokens.getOrNull(close + 3)?.takeIf { called }?.text
-        return tokens.isSymbol(type, "{") && close > type && tokens.isSymbol(close + 1, ")") && member != null &&
-            (type + 1 until close).any { index ->
+        val member = tokens.getOrNull(close + 3)?.text.orEmpty()
+        val call = tokens.isSymbol(close + 1, ")") && tokens.isSymbol(close + 2, ".") && tokens.isSymbol(close + 4, "(")
+        return tokens.isSymbol(type, "{") && call &&
+            (type until close).any { index ->
                 tokens.isWord(index, member) && (tokens.isSymbol(index + 1, "(") || tokens.isSymbol(index + 1, ":"))
             }
     }
@@ -73,9 +73,8 @@ class NodeFakeDiscards : Detector {
         return tokens.indices
             .filter { tokens.isWord(it, "implements") && production(file, context, tokens, it + 1) }
             .flatMap { implements ->
-                val body = (implements + 1 until tokens.size).firstOrNull { tokens.isSymbol(it, "{") }
-                val close = body?.let(tokens::partner) ?: -1
-                val members = if (body != null && close > body) (body + 1) until close else IntRange.EMPTY
+                val body = (implements until tokens.size).firstOrNull { tokens.isSymbol(it, "{") }
+                val members = body?.let { it until tokens.partner(it) } ?: IntRange.EMPTY
                 members.filter { discarded(tokens, it) }.map { Finding(tokens.line(it), MESSAGE) }
             }.distinct()
     }

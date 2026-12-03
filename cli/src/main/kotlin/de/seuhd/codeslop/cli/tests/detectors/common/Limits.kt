@@ -11,5 +11,10 @@ internal object Limits {
     fun limit(
         name: String,
         prefixes: List<String>
-    ): Boolean = name.split(PARTS).any { it.lowercase() in WORDS } || prefixes.any { name.startsWith(it) }
+    ): Boolean {
+        val candidates =
+            prefixes.asSequence().map { name.startsWith(it) } +
+                name.splitToSequence(PARTS).map { it.lowercase() in WORDS }
+        return true in candidates
+    }
 }

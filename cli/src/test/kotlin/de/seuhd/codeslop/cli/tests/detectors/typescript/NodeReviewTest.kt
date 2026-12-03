@@ -114,6 +114,60 @@ class NodeReviewTest {
             .containsExactly("test/fake-tmux.ts:2 double-reads-arguments-by-position")
     }
 
+    @Test
+    fun `takes a constant only as a name of its own that a test imports by a relative path from production code`() {
+        val text =
+            """
+            import { MAX_FIELD_BYTES } from '../src/build.ts'
+            import { MAX_ROWS } from 'src/build.ts'
+            const MAX_LOCAL = 3
+            assert.equal(limits.MAX_FIELD_BYTES, 1)
+            assert.equal(MAX_FIELD_BYTES.valueOf(), size(MAX_ROWS, MAX_LOCAL))
+            """.trimIndent()
+        val production = mapOf("src/build.ts" to "export const MAX_FIELD_BYTES = 65536\n")
+        val library = mapOf("src/build.ts" to "export const MAX_ROWS = 10\n")
+
+        val findings = Detection(root).findings(NodeConstraintConstant(), "test/a.test.ts", text, production)
+        val absolute = "import { MAX_ROWS } from 'src/build.ts'\nf(MAX_ROWS)\n"
+        val top = Detection(root).lines(NodeConstraintConstant(), "a.test.ts", absolute, library)
+
+        assertThat(findings.map { it.line }).containsExactly(5)
+        assertThat(findings.single().message).contains("MAX_FIELD_BYTES")
+        assertThat(top).isEmpty()
+    }
+
+    @Test
+    fun `reads a fake in a helper, the parameter after a comma, and no call named implements`() {
+        val text =
+            """
+            import type { Host } from '../src/host.ts'
+            checker.implements(Host)
+            function f(_a: string) {}
+            class FakeHost implements Host {
+              send(text: string, _done: () => void) {}
+            }
+            """.trimIndent()
+        val production = mapOf("src/host.ts" to "export interface Host {}\n")
+
+        assertThat(Detection(root).lines(NodeFakeDiscards(), "test/a.test.ts", text, production)).containsExactly(5)
+        write("test/b.test.ts", "import { FakeHost } from './fake-host.ts'\ntest('b', () => {})\n")
+        write(
+            "test/fake-host.ts",
+            "import type { Host } from '../src/host.ts'\nclass FakeHost implements Host { send(_a: string) {} }\n"
+        )
+        write("src/host.ts", "export interface Host {}\n")
+        val files = listOf("test/b.test.ts", "test/fake-host.ts", "src/host.ts")
+        val result =
+            Scanner(
+                root,
+                Config.EMPTY,
+                profiles = Profile.bundled,
+                files = files
+            ).scan(null, Baseline(emptyMap()))
+        assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("test/fake-host.ts:2 double-discards-needed-data")
+    }
+
     private fun write(
         path: String,
         text: String
