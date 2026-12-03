@@ -387,6 +387,39 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `the checks and the report read the comments and messages of jq and the comments of the units of systemd`() {
+        val repository = GitRepository.init(dir.resolve("jq"))
+        repository.write("lib/mac-report.jq", LINES + "def report: error(\"The report seamlessly failed\");\n")
+        repository.write("systemd/poll.timer", "# Utilizes the queue.\n[Timer]\nOnCalendar=minutely ; utilizes it\n")
+        val toml = "[messages]\nlanguages = ['jq']\n[writing]\nkinds = ['comment', 'message']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        val comments = CommentCheck().check(request).violations
+        val messages = MessageCheck().check(request).violations
+        val report =
+            WritingReport(repository.root, config(toml)).findings(
+                setOf(TextKind.COMMENT, TextKind.MESSAGE),
+                null,
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(rules(comments)).containsExactly(
+            "lib/mac-report.jq:1 sentence-within-word-limit",
+            "lib/mac-report.jq:4 sentence-within-word-limit",
+            "systemd/poll.timer:1 no-inflated-verbs"
+        )
+        assertThat(rules(messages)).containsExactly("lib/mac-report.jq:8 no-magic-adverbs")
+        assertThat(report.map { "${it.path}:${it.line} ${it.rule}" }).containsExactly(
+            "lib/mac-report.jq:1 sentence-within-word-limit",
+            "lib/mac-report.jq:4 sentence-within-word-limit",
+            "lib/mac-report.jq:8 no-magic-adverbs",
+            "systemd/poll.timer:1 no-inflated-verbs"
+        )
+    }
+
+    @Test
     fun `the report leaves out the lines that an exemption comment exempts, as the checks do`() {
         val repository = GitRepository.init(dir.resolve("exempted"))
         repository.write(
@@ -417,5 +450,15 @@ class WritingChecksTest {
 
     private companion object {
         val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+):""")
+
+        /** The doc comment of `lines` in `lib/mac-report.jq` of seuhd-infra, with sentences of 48 and 40 words. */
+        const val LINES =
+            "# The lines that mac-check reads from the report in the input: \"section KIND STATUS TIME\" for\n" +
+                "# each section, and \"item KIND ID INSTALLED CURRENT NAME\" for each pending update that is not\n" +
+                "# one of macOS itself, each outdated package of Homebrew, and each outdated app, sorted by\n" +
+                "# name. Two updates with the same title give one line. Only NAME can have a space, and no ID\n" +
+                "# starts with a slash or has a backtick, so that mac-check can keep a line of its own under\n" +
+                "# such an ID and can put each field in a code span.\n" +
+                "def lines: \"section brew \\(.brew.status) \\(.brew.checked_at)\";\n"
     }
 }

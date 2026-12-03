@@ -200,9 +200,13 @@ the markers of a doc comment, the start of a function, whose body `check-comment
 directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
 `// +build` of Go, and `biome-ignore` of TypeScript. A doc comment of a shell script is the comment after the shebang
 or directly above a function or an assignment at the start of a line, such as `NAME=value` or `readonly NAME`, as a
-comment above `var` is in Go, and a comment in the body of a function is none. A directive is no comment for the
-comment rules and no prose for the writing rules, also in `code-slop writing`. A shebang is a directive only on the
-first line. A file that a
+comment above `var` is in Go, and a comment in the body of a function is none. A doc comment of jq is the comment at
+the start of a file or directly above a definition with `def`, and a comment in the body of a definition, from its `:`
+to the `;` that closes it, is none. A comment of jq goes on in the next line after an odd number of backslashes, as the
+manual of jq says. A unit file of systemd has the suffix of a unit type, such as `.service` or `.timer`, and only a line
+that starts with `#` or `;` is a comment. Its doc comment is the comment before the first section, and a drop-in file
+`.conf` has no language. A directive is no comment for the comment rules and no prose for the writing rules, also in
+`code-slop writing`. A shebang is a directive only on the first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
 (ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its
@@ -315,7 +319,8 @@ command, which in a substitution is the bracket that closes it. A template is on
 its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
 whose simple or qualified name a pattern matches in full, to the calls of every profile. `commands` adds the commands of
 a repository, such as the shell functions `log` and `die` that print its messages, to the commands of each profile that
-has commands, as the profiles of the shell and AppleScript have.
+has commands, as the profiles of the shell and AppleScript have. The messages of jq are the strings in the calls of
+`error` and `debug`, and a unit of systemd has none.
 
 A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
 wording, names that place. `variables` names the variables whose values are messages: the string literals of the value

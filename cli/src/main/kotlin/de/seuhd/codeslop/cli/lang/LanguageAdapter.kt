@@ -52,8 +52,8 @@ interface LanguageAdapter {
 }
 
 /**
- * The comments and string literals of a language. A [Syntax.CLike] language has `//` or `#` line comments and block
- * comments, and a [Syntax.Shell] language has `#` comments and heredocs.
+ * The comments and string literals of a language. A [Syntax.CLike] language has line comments, such as `//` or `#`,
+ * and block comments, and a [Syntax.Shell] language has `#` comments and heredocs.
  */
 sealed interface Syntax {
     data class CLike(
@@ -78,7 +78,11 @@ sealed interface Syntax {
         /** Whether a string literal that is a statement of its own documents the code, as a docstring of Python. */
         val docstrings: Boolean = false,
         /** Whether a statement that ends with `:` opens a block of the lines that are indented deeper, as in Python. */
-        val indentedBlocks: Boolean = false
+        val indentedBlocks: Boolean = false,
+        /** Whether a line comment opens only at the start of a line, after white space, as in a unit of systemd. */
+        val lineStartComments: Boolean = false,
+        /** Whether a line comment that ends with an odd number of backslashes goes on in the next line, as in jq. */
+        val continuedComments: Boolean = false
     ) : Syntax {
         /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
         fun blockDelimiters(raw: String): Pair<String, String>? {

@@ -424,6 +424,25 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the comments of an edited module of jq and an edited unit of systemd beside their doc comments`(
+        client: String
+    ) {
+        val module = "lib/mac-report.jq"
+        val unit = "systemd/seuhd-infra-notify-failure@.service"
+        repository.write(module, "# The reports of the Macs.\ndef report:\n    # Keep the fields.\n    {schema};\n")
+        repository.write(unit, "# Started through OnFailure=.\n[Service]\n# Send the DM.\nType=oneshot\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"jq\", \"systemd\"]\n")
+        repository.commit()
+
+        val jq = dispatcher.handle(Events.edit(client, repository.root, module))
+        val systemd = dispatcher.handle(Events.edit(client, repository.root, unit))
+
+        assertThat(jq.stderr).contains("$module:3:").contains("(comment-is-a-pointer)").doesNotContain("$module:1:")
+        assertThat(systemd.stderr).contains("$unit:3:").contains("(comment-is-a-pointer)").doesNotContain("$unit:1:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `leaves the comments of an edited copy that vendor manages to the plugin`(client: String) {
         val copy = ".claude/hooks/code-slop-hook.sh"
         val own = "scripts/a.sh"

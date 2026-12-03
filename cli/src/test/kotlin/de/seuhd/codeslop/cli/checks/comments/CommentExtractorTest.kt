@@ -13,6 +13,15 @@ class CommentExtractorTest {
     private val exemptionComment = ExemptionComment(emptyList(), emptySet())
     private val shell = CommentExtractor(CommentSyntax.of("shell", emptyList()), exemptionComment)
 
+    private fun groups(
+        language: String,
+        path: String,
+        text: String
+    ): List<CommentGroup> =
+        CommentExtractor(CommentSyntax.of(language, emptyList()), exemptionComment).groups(
+            SourceFile(path, checkNotNull(Languages.byId(language)), text)
+        )
+
     private fun shellKinds(text: String): List<Pair<Int, CommentGroup.Kind>> =
         shell
             .groups(
@@ -115,5 +124,49 @@ class CommentExtractorTest {
 
             assertThat(groups.map { it.kind }).describedAs(key).containsExactly(CommentGroup.Kind.DOC)
         }
+    }
+
+    @Test
+    fun `in jq, the header and a comment above a definition are doc comments, and a comment in a body is none`() {
+        val module =
+            "# The reports.\n\n# The schema.\ndef SCHEMA: 2;\n# kept(f): the entries.\ndef kept(f):\n" +
+                "    # The first.\n    def first: .[0];\n    # Each.\n    [.[] | f];\n# After.\n.a\n"
+
+        assertThat(groups("jq", "lib/mac-report.jq", module).map { it.line to it.kind }).containsExactly(
+            1 to CommentGroup.Kind.DOC,
+            3 to CommentGroup.Kind.DOC,
+            5 to CommentGroup.Kind.DOC,
+            7 to CommentGroup.Kind.LINE,
+            9 to CommentGroup.Kind.LINE,
+            11 to CommentGroup.Kind.LINE
+        )
+    }
+
+    @Test
+    fun `a comment of jq that goes on after a backslash has a line of text for each of its lines`() {
+        val module = "# The sum of the arguments. \\\nexec jq --args -n\n# usage: total [numbers...]\ndef total: add;\n"
+
+        val group = groups("jq", "bin/total.jq", module).single()
+
+        assertThat(listOf(group.line, group.endLine)).containsExactly(1, 3)
+        assertThat(
+            group.lines
+        ).containsExactly("The sum of the arguments. ", "exec jq --args -n", "usage: total [numbers...]")
+        assertThat(group.kind).isEqualTo(CommentGroup.Kind.DOC)
+    }
+
+    @Test
+    fun `in a unit of systemd, the comments before the first section are the doc comment, and any other is none`() {
+        val unit =
+            "# Reports the commands.\n; Started every minute.\n[Unit]\nDescription=Poll\n\n[Service]\n" +
+                "# The socket.\nRuntimeDirectory=mattermost\n"
+
+        val groups = groups("systemd", "systemd/mac-update-poll.service", unit)
+
+        assertThat(groups.map { it.line to it.kind }).containsExactly(
+            1 to CommentGroup.Kind.DOC,
+            7 to CommentGroup.Kind.LINE
+        )
+        assertThat(groups.first().lines).containsExactly("Reports the commands.", "Started every minute.")
     }
 }

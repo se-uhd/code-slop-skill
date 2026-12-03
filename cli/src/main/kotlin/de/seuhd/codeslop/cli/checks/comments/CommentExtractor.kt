@@ -14,7 +14,11 @@ class CommentExtractor(
     private val exemptionComment: ExemptionComment
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
-        val bodies = syntax.functionLead?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
+        val bodies =
+            syntax.functionLead
+                ?.let {
+                    FunctionBodies(it, syntax.typeBraces, syntax.bodyDelimiters).lines(file)
+                }.orEmpty()
         val exempt = exempt(file)
         val single =
             file.comments.map { span ->
@@ -79,17 +83,20 @@ class CommentExtractor(
                 }.dropWhile { it.first.isEmpty() }
                 .dropLastWhile { it.first.isEmpty() }
         }
-        val marker =
+        val markers =
             buildList {
                 addAll(syntax.docMarkers)
                 addAll(clike?.lineComments.orEmpty())
                 addAll(listOf("#"))
-            }.filter { raw.startsWith(it) }
-                .maxByOrNull { it.length }
-                .orEmpty()
-        val rest = raw.removePrefix(marker)
-        val text = if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest
-        return listOf(text to rest.takeWhile(Char::isWhitespace))
+            }
+        val lines = raw.split('\n')
+        return lines.mapIndexed { index, line ->
+            val own = if (index == 0) line else line.trimStart()
+            val marker = markers.filter { own.startsWith(it) }.maxByOrNull { it.length }.orEmpty()
+            val rest = own.removePrefix(marker).let { if (index < lines.lastIndex) it.removeSuffix("\\") else it }
+            val text = if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest
+            text to rest.takeWhile(Char::isWhitespace)
+        }
     }
 
     private fun leading(

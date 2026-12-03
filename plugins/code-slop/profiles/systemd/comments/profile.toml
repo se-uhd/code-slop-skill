@@ -1,0 +1,38 @@
+# How the comment rules show in the unit files of systemd. A doc comment is the comment block before the first section,
+# which states what the unit does. A comment above a section or a setting is no doc comment, because the manual of
+# systemd documents each setting.
+title = "Comments in systemd units"
+kind = "comments"
+doc-markers = []
+doc-header = true
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = """
+[Service]
+# /run/mattermost holds the local-mode socket (ServiceSettings.LocalModeSocketLocation), where
+# only the Mattermost user can create files.
+RuntimeDirectory=mattermost"""
+good = """
+[Service]
+# ADR-009 the socket of the local mode
+RuntimeDirectory=mattermost"""
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = """
+# Mattermost server, installed from the release tarball. install.sh renders the @...@
+# placeholders from /etc/seuhd-infra/config and installs the result to /etc/systemd/system.
+# Based on the unit in the Mattermost docs for tarball installs. The docs also suggest
+# BindsTo=postgresql.service, which this unit leaves out: a restart of PostgreSQL by
+# unattended-upgrades would stop Mattermost without starting it again.
+[Unit]
+Description=Mattermost"""
+good = """
+# Mattermost server, installed from the release tarball. install.sh renders the @...@
+# placeholders from /etc/seuhd-infra/config and installs the result to /etc/systemd/system.
+[Unit]
+Description=Mattermost"""

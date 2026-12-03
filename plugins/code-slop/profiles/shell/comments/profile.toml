@@ -13,8 +13,8 @@ directives = ['^#\s?shellcheck ', '^#\s?bats (?:test_tags|file_tags)=', '^#\s?vi
 [[rule]]
 id = "comment-is-a-pointer"
 tool = "check-comments"
-bad = "# Loop over the files.\nfor f in *; do :; done"
-good = "# ADR-003 every file, also the hidden ones\nfor f in *; do :; done"
+bad = "set -e\n# Loop over the files.\nfor f in *; do :; done"
+good = "set -e\n# ADR-003 every file, also the hidden ones\nfor f in *; do :; done"
 
 [[rule]]
 id = "short-doc-comment"

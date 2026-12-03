@@ -6,3 +6,5 @@ de.seuhd.codeslop.cli.lang.shell.ShellLanguage
 de.seuhd.codeslop.cli.lang.lua.LuaLanguage
 de.seuhd.codeslop.cli.lang.python.PythonLanguage
 de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
+de.seuhd.codeslop.cli.lang.jq.JqLanguage
+de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
