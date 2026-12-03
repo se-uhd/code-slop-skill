@@ -15,6 +15,7 @@ import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentRules
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
+import de.seuhd.codeslop.cli.checks.comments.Contracts
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Scanner
@@ -97,14 +98,15 @@ class CommentCheck : Check {
         fun check(file: SourceFile): List<Violation> {
             val commented = file.language.id in policy.languages.orEmpty()
             val prose = if (commented && AVOIDED_WORDS in policy.rules) writingBesideAvoidedWords else writing
-            val groups = CommentExtractor(CommentSyntax.of(file.language.id, directives), exemptionComment).groups(file)
+            val syntax = CommentSyntax.of(file.language.id, directives)
+            val groups = CommentExtractor(syntax, exemptionComment).groups(file)
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
             val own =
                 if (commented) {
                     groups.filterNot { it.license }.flatMap { group ->
                         listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
                             if (words.isEmpty) emptyList() else vocabulary(file, group, words, allowances)
-                    }
+                    } + contracts(file, syntax, groups, allowances)
                 } else {
                     emptyList()
                 }
@@ -116,6 +118,27 @@ class CommentCheck : Check {
                 }
             return (own + written).sortedBy { it.line ?: 0 }
         }
+
+        private fun contracts(
+            file: SourceFile,
+            syntax: CommentSyntax,
+            groups: List<CommentGroup>,
+            allowances: CommentExemptions
+        ): List<Violation> =
+            if (CONTRACT in policy.rules) {
+                Contracts(syntax).undocumented(file, groups).filterNot { (line, _) ->
+                    allowances.covers(CONTRACT, line)
+                }
+            } else {
+                emptyList()
+            }.map { (line, declaration) ->
+                Violation(
+                    file.path,
+                    line,
+                    "$declaration is a contract of a library, a file without a shebang that scripts source, and it " +
+                        "has no doc comment. Write what it expects, prints, and returns ($CONTRACT)."
+                )
+            }
     }
 
     private fun vocabulary(
@@ -141,6 +164,7 @@ class CommentCheck : Check {
 
     private companion object {
         const val AVOIDED_WORDS = "no-avoided-words-in-comments"
+        const val CONTRACT = "contract-has-doc-comment"
         const val NOTHING =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages and no " +
                 "comment in [writing] kinds."

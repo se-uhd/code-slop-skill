@@ -109,7 +109,9 @@ The branches `checkers` and `models` are merged.
   as in jq. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as a function or a
   variable, and `function-lead` the start of a function. `FunctionBodies` finds its body by its braces, or by the two
   characters of `body-delimiters`, such as `:` and `;` of a definition of jq, after the bodies of the definitions in
-  it, so that a comment in a body is never a doc comment.
+  it, so that a comment in a body is never a doc comment. `contract-lead` names the declarations that are a contract
+  in a library, a file without a shebang outside the tests, and `Contracts` reports each one outside a function body
+  without a doc comment right above it (`contract-has-doc-comment`).
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README

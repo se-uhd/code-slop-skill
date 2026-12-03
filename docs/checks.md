@@ -171,7 +171,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
 | `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
-| `rules` | `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, `no-avoided-words-in-comments` | the rules to apply, such as only `no-avoided-words-in-comments` where detekt or a review checks the others |
+| `rules` | `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, `contract-has-doc-comment`, `no-avoided-words-in-comments` | the rules to apply, such as only `no-avoided-words-in-comments` where detekt or a review checks the others |
 
 A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names the record of `adr-directory` with that
 number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
@@ -184,10 +184,15 @@ with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#c
 distribution of its own doc comments, and a table that names `short-doc-comment` in `rules` without a limit is a failure
 of the check.
 
-The table turns on the comment rules `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, and
-`no-avoided-words-in-comments`, and `[writing] kinds` turns on the writing rules of comments. Each table turns on only
-its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` require that a comment outside a doc
-comment points to a decision record, a document, or an external constraint, and that doc comments are short. A
+The table turns on the comment rules `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`,
+`contract-has-doc-comment`, and `no-avoided-words-in-comments`, and `[writing] kinds` turns on the writing rules of
+comments. Each table turns on only its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment`
+require that a comment outside a doc comment points to a decision record, a document, or an external constraint, and
+that doc comments are short. `contract-has-doc-comment` requires a doc comment above each contract of a library in a
+language whose comment profile names one, which only the profile of the shell does: A library is a shell file without a
+shebang outside the tests, which runs only in a script that sources it, such as `lib/common.sh` with
+`# shellcheck shell=bash`. Each function outside the function bodies of a library is a contract, and an exemption
+comment `code-slop: allow contract-has-doc-comment <reason>` above a function exempts it. A
 repository without this convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the
 writing rules, to the comments of every language that code-slop reads. The comment rules apply only to the languages of
 `languages`. A file without an extension has the language whose interpreter its shebang names, such as `shell` for

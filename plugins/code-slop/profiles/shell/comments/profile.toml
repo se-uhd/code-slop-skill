@@ -7,6 +7,10 @@ doc-markers = []
 doc-header = true
 doc-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))|^(?:[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=|(?:declare|typeset|readonly|export)\s)'
 function-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
+# A library is a shell file without a shebang outside the tests, which runs only in a script that sources it, such as
+# lib/common.sh with `# shellcheck shell=bash`. Its functions outside the function bodies are the contract of the
+# scripts that call them (contract-has-doc-comment).
+contract-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
 # The directives of ShellCheck and of the tags of bats, and a modeline of Vim.
 directives = ['^#\s?shellcheck ', '^#\s?bats (?:test_tags|file_tags)=', '^#\s?vim?:']
 
@@ -21,6 +25,24 @@ id = "short-doc-comment"
 tool = "check-comments"
 bad = "# How long a job waits for the lock of another job.\n# The value is in seconds.\n# The default is 900.\n# The config file can set another value.\n# The run of mattermost-plugin-update-own ends within 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}"
 good = "# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own\n# ends within its TimeoutStartSec of 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}"
+
+[[rule]]
+id = "contract-has-doc-comment"
+tool = "check-comments"
+bad = "# shellcheck shell=bash\n\nwarn() { log \"WARNING: $*\"; }"
+good = "# shellcheck shell=bash\n\n# warn MESSAGE...: logs MESSAGE with the prefix WARNING.\nwarn() { log \"WARNING: $*\"; }"
+
+[[not-applicable]]
+id = "no-private-doc-comment"
+reason = "The shell has no private declaration: a function or a variable of a file is global in every script that sources the file, and a comment in the body of a function, also above a local variable, is no doc comment."
+
+[[not-applicable]]
+id = "document-each-parameter"
+reason = "A shell function has no named parameter and its doc comment no tag: the function reads its arguments as `$1`, `$2`, or `$@`, so no check can tell which argument a doc comment leaves out."
+
+[[not-applicable]]
+id = "short-generated-documentation"
+reason = "A shell script has no annotation of an API, such as an operation of OpenAPI, from which a tool generates documentation."
 
 # The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
 # name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them
