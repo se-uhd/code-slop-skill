@@ -338,9 +338,14 @@ A support file of the tests is a file that the tests use and that holds no test,
 puts on its path or a file that a test imports. The scanner runs on a support file only the detectors that read
 support files (`SupportDetector`), with the profiles of its language whatever their markers. It takes a script without
 an extension in a directory of the tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names
-an interpreter of a language that the scanner reads (`TestFiles.supportOf`). `double-reads-arguments-by-position` of
-Bats reads support files, and `fixed-sleep` does not, because a stub sleeps to stand for a slow command or a hang that
-the test needs.
+an interpreter of a language that the scanner reads (`TestFiles.supportOf`). It also takes each file of the language of
+a scanned test file that the test imports by a relative path and that is neither a test nor production code, such as
+the fake `test/launcher/fake-tmux.ts` (`SupportFiles`). Only TypeScript names the modules of its imports by path, so
+only its imported files are support files. `double-reads-arguments-by-position` of Bats and of Node.js, also of
+`args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading underscore in a member of a
+fake class that implements an interface of the production code, read support files. `fixed-sleep` and
+`uncontrolled-clock-or-locale` do not, because a stub or a fake sleeps or reads the clock to stand for a slow command,
+a hang, or a service that the test needs.
 
 The detectors of Bats know these forms of a status that a test does not check:
 

@@ -43,6 +43,7 @@ class Scanner(
             .map { it.id }
             .toSet()
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
+    private val support = SupportFiles(root, testFiles, context)
 
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
@@ -76,12 +77,15 @@ class Scanner(
         val baseline = given ?: readBaseline(failures)
         val listed = testFiles(paths)
         val links = listed.filter(context::link)
+        val scanned = mutableListOf<SourceFile>()
         for (path in listed - links.toSet()) {
             read(path, paths != null, failures)?.takeIf { !generated(it) }?.let {
-                findings += scanFile(SourceFile(path, testFiles.languageOf(path)!!, it))
+                val file = SourceFile(path, testFiles.languageOf(path)!!, it)
+                scanned += file
+                findings += scanFile(file)
             }
         }
-        for (file in supportFiles(paths)) findings += scanFile(file, support = true)
+        for (file in support.of(paths, scanned)) findings += scanFile(file, support = true)
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
         }
@@ -122,15 +126,6 @@ class Scanner(
             decisions.violations
         )
     }
-
-    private fun supportFiles(paths: List<String>?): List<SourceFile> =
-        (paths ?: context.repositoryFiles)
-            .filter { testFiles.mayBeSupport(it) && !context.link(it) }
-            .mapNotNull { path ->
-                context.read(path)?.takeIf { !generated(it) }?.let { text ->
-                    testFiles.supportOf(path, text)?.let { SourceFile(path, it, text) }
-                }
-            }
 
     private fun read(
         path: String,

@@ -70,7 +70,10 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.JestSnapshot
 de.seuhd.codeslop.cli.tests.detectors.typescript.JestThrowWithoutType
 de.seuhd.codeslop.cli.tests.detectors.typescript.JestTrivialExpect
 de.seuhd.codeslop.cli.tests.detectors.typescript.JestWeakExpect
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeCastIntoInternals
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeClock
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeConstraintConstant
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeFakeDiscards
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeFileWrite
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodePositionalArguments
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeSleep
