@@ -1,12 +1,8 @@
 package de.seuhd.codeslop.cli.writing
 
-import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.markdown.MarkdownLines
-import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
-import de.seuhd.codeslop.cli.lang.Token
-import de.seuhd.codeslop.cli.lang.Tokens
 
 /** The passages of the kinds of text: comment groups, Markdown files, commit messages, and messages of a program. */
 object Sources {
@@ -127,72 +123,17 @@ object Sources {
         return end
     }
 
-    /**
-     * The string literals of a source file in a call or after a command of `[messages]` of the profile of its language
-     * or of [repository], whose commands join a profile with commands. A call takes its arguments and trailing lambda,
-     * and a command, such as `echo`, takes the strings up to its end or the bracket that closes its substitution.
-     */
+    /** The messages of a source file, each a string literal of [MessageStrings] as written, with its interpolations. */
     fun messages(
         file: SourceFile,
         repository: MessageSettings = MessageSettings.NONE
     ): List<Passage> {
-        val table = profile(file.language.id)
-        val calls = table.strings("calls").orEmpty().map(::Regex) + repository.calls
-        val commands =
-            table
-                .strings("commands")
-                .orEmpty()
-                .toSet()
-                .let { if (it.isEmpty()) it else it + repository.commands }
         val tokens = file.tokens
-        val literals = tokens.literals.among(callStrings(file, calls) + commandStrings(tokens, commands))
-        return literals
+        return tokens.literals
+            .among(MessageStrings.of(file, repository))
             .map { Passage(TextKind.MESSAGE, file.path, tokens.line(it.first), tokens.literals.text(it).split('\n')) }
             .filter { passage -> passage.prose.any { line -> WORD.containsMatchIn(line) } }
     }
-
-    private fun callStrings(
-        file: SourceFile,
-        calls: List<Regex>
-    ): List<Int> {
-        if (calls.isEmpty()) return emptyList()
-        val tokens = file.tokens
-        return file.calls
-            .filter { call -> calls.any { it.matches(call.simpleName) || it.matches(call.name) } }
-            .flatMap { call ->
-                val lambda = call.link.lambda
-                val body =
-                    if (lambda == null) IntRange.EMPTY else lambda + 1 until maxOf(lambda + 1, tokens.partner(lambda))
-                (call.arguments.flatten() + body.toList()).filter { tokens[it].kind == Token.Kind.STRING }
-            }
-    }
-
-    private fun commandStrings(
-        tokens: Tokens,
-        commands: Set<String>
-    ): List<Int> =
-        tokens.indices
-            .filter { index ->
-                val token = tokens[index]
-                token.kind == Token.Kind.WORD && token.text in commands && startsCommand(tokens, index)
-            }.flatMap { index ->
-                (index + 1 until tokens.size)
-                    .takeWhile {
-                        tokens.line(it) == tokens.line(index) && tokens[it].text !in SEPARATORS &&
-                            tokens.partner(it) !in 0 until index
-                    }.filter { tokens[it].kind == Token.Kind.STRING }
-            }
-
-    private fun startsCommand(
-        tokens: Tokens,
-        index: Int
-    ): Boolean = index == 0 || tokens.line(index - 1) != tokens.line(index) || tokens[index - 1].text in SEPARATORS
-
-    private fun profile(language: String): Config =
-        Profile.bundled
-            .firstOrNull { it.id == "$language/comments" }
-            ?.config
-            ?.table("messages") ?: Config.EMPTY
 
     private class Blocks(
         private val kind: TextKind,
@@ -302,5 +243,4 @@ object Sources {
                 """^[A-Za-z]+: (?:\S+ )*?(?:<[^>\s]+>|#\d+|https?://\S+|[0-9a-f]{7,40})$"""
         )
     private const val SCISSORS = "# ------------------------ >8"
-    private val SEPARATORS = setOf(";", "&&", "||", "|", "then", "do", "else", "(", "{")
 }

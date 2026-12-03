@@ -9,6 +9,8 @@ in the README. Every release is also a Git tag.
 
 - `[messages] commands` of `code-slop.toml` adds commands of a repository, such as the shell function `log`, to
   each profile with commands. `check-messages` fails on an unknown key of `[messages]` or a value of the wrong type.
+- `[messages] variables` names the variables whose values are messages, such as the table `MESSAGES` of seuhd-infra,
+  and `[messages] files` the files whose string literals are all messages, such as `src/*/texts.ts` of pi-mattermost.
 
 ### Changed
 

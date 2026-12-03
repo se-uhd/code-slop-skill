@@ -591,9 +591,9 @@ which only the review skills and the hooks of these texts read. They have three 
   a `\n` of a message breaks its line. A Markdown block is the text of an HTML line or of a GitHub alert too, and a
   table of vocabulary to avoid quotes the words of its first column only. `Sources` makes the passages from the comment
   extractor, the lines of `MarkdownLines`, a commit message, and the string literals of the message calls and commands
-  of the comment profiles and of `[messages]` of the repository (`MessageSettings`). `Instructions` makes one passage
-  for each prose field of a catalog, at the line of its text, with each line of a string that spans lines as a line of
-  the passage.
+  of the comment profiles and of `[messages]` of the repository (`MessageSettings`), which also names the variables and
+  the files that hold messages. `Instructions` makes one passage for each prose field of a catalog, at the line of its
+  text, with each line of a string that spans lines as a line of the passage.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
