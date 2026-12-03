@@ -14,6 +14,7 @@ import de.seuhd.codeslop.cli.config.Config
  * @property typeBraces the keywords of a type with braces, such as `struct`, that a signature can hold before the body
  * @property trailingDoc whether a comment after code documents the code, unless the code matches [trailingDocExcept]
  * @property bodyDelimiters the characters that open and close a function body instead of braces, such as `:` and `;`
+ * @property contractLead the start of a declaration that is a contract in a library, such as a function ([Contracts])
  */
 data class CommentSyntax(
     val docMarkers: List<String>,
@@ -25,7 +26,8 @@ data class CommentSyntax(
     val trailingDoc: Boolean,
     val trailingDocExcept: Regex?,
     val directives: List<Regex>,
-    val bodyDelimiters: Pair<Char, Char>? = null
+    val bodyDelimiters: Pair<Char, Char>? = null,
+    val contractLead: Regex? = null
 ) {
     companion object {
         val NONE = CommentSyntax(emptyList(), null, null, false, null, emptySet(), false, null, emptyList())
@@ -55,7 +57,8 @@ data class CommentSyntax(
                 trailingDocExcept = profile.string("trailing-doc-except")?.let(::Regex),
                 directives = profile.strings("directives").orEmpty().map(::Regex),
                 bodyDelimiters =
-                    profile.strings("body-delimiters")?.let { (open, close) -> open.single() to close.single() }
+                    profile.strings("body-delimiters")?.let { (open, close) -> open.single() to close.single() },
+                contractLead = profile.string("contract-lead")?.let { Regex(it, RegexOption.MULTILINE) }
             )
     }
 }

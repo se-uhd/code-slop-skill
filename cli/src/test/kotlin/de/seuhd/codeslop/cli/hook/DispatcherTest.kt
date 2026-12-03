@@ -443,6 +443,23 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `reports a function without a doc comment in an edited library and not in an edited command`(client: String) {
+        val library = "lib/common.sh"
+        val command = "bin/notify"
+        repository.write(library, "# shellcheck shell=bash\n\n# Logs the message.\nlog() { :; }\nwarn() { :; }\n")
+        repository.write(command, "#!/usr/bin/env bash\nmain() { :; }\nmain\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
+
+        val edited = dispatcher.handle(Events.edit(client, repository.root, library))
+        val script = dispatcher.handle(Events.edit(client, repository.root, command))
+
+        assertThat(edited.stderr).contains("$library:5:").contains("(contract-has-doc-comment)").doesNotContain(":4:")
+        assertThat(script).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `leaves the comments of an edited copy that vendor manages to the plugin`(client: String) {
         val copy = ".claude/hooks/code-slop-hook.sh"
         val own = "scripts/a.sh"
