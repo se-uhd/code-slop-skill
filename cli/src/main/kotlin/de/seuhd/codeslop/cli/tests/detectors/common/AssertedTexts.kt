@@ -82,7 +82,14 @@ internal object AssertedTexts {
         val given = Ranges(compared.inputs + LocalValues.of(file, compared.names, tests).map { it.range })
         val locals = LocalValues.of(file, compared.reads, tests)
         val expected = locals.filter { local -> local.reads.any { it !in excluded } }
-        val ranges = Ranges(compared.values + expected.map { it.range } + LoopRows.of(file, compared.values))
+        val ranges =
+            Ranges(
+                buildList {
+                    addAll(compared.values)
+                    addAll(expected.map { it.range })
+                    addAll(LoopRows.of(file, compared.values))
+                }
+            )
         val patterns = Patterns(file)
         val inputs by lazy {
             val checks =
@@ -110,10 +117,10 @@ internal object AssertedTexts {
                         val raw = file.text.substring(span.range)
                         val texts = if (patterns.matches(span)) Patterns.parts(raw) else listOf(Phrases.normalize(raw))
                         val local = expected.firstOrNull { span.start in it.range }
-                        val used = lazy { local?.uses?.any(inputs::outside) == true }
+                        val used by lazy { local?.uses?.any(inputs::outside) == true }
                         texts.map { text ->
                             Part(text) { production ->
-                                if (used.value) emptyList() else inputs.rest(span, text, production::matches)
+                                if (used) emptyList() else inputs.rest(span, text, production::matches)
                             }
                         }
                     }

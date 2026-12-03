@@ -49,9 +49,9 @@ object Phrases {
             val own = pieces(span)
             val later = following[span]?.let { pieces(it).first() }
             own.mapIndexedNotNull { index, piece ->
-                piece.takeIf { it.isNotEmpty() }?.let {
+                piece.takeIf { it.isNotEmpty() }?.let { text ->
                     val next = (if (index < own.lastIndex) own[index + 1] else later)?.takeIf { it.isNotEmpty() }
-                    Phrase(it, before = before || index > 0, after = after || index < own.lastIndex, next)
+                    Phrase(text, before = before || index > 0, after = after || index < own.lastIndex, next)
                 }
             }
         }

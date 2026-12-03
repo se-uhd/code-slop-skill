@@ -63,34 +63,13 @@ internal class Patterns(
             }
 
             fun step() {
-                val char = source[index]
-                when {
-                    char == '\\' && index + 1 < source.length -> {
-                        escape(source[++index])
-                    }
-
-                    char == '[' -> {
-                        cut().also { index = classEnd(source, index) }
-                    }
-
-                    char == '(' && source.getOrNull(index + 1) == '?' -> {
-                        cut().also {
-                            index =
-                                groupStart(source, index + 2)
-                        }
-                    }
-
-                    char == '.' || char in SEPARATORS -> {
-                        cut()
-                    }
-
-                    char in QUANTIFIERS -> {
-                        quantifier(char)
-                    }
-
-                    else -> {
-                        part.append(char)
-                    }
+                when (val char = source[index]) {
+                    '\\' -> if (index + 1 < source.length) escape(source[++index]) else part.append(char)
+                    '[' -> cut().also { index = classEnd(source, index) }
+                    '(' -> cut().also { if (source.getOrNull(index + 1) == '?') index = groupStart(source, index + 2) }
+                    '.', in SEPARATORS -> cut()
+                    in QUANTIFIERS -> quantifier(char)
+                    else -> part.append(char)
                 }
             }
 
