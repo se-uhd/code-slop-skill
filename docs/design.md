@@ -965,7 +965,7 @@ each hook its event from a file.
   adds the paths of a tool, such as `lines` of nyc. An assertion or a skip is a match of a pattern in `[diff]` of a
   profile that applies to the old or the new version of the file, and a build file is a file that `[diff]` of a profile
   names. A call of a function of the tests counts as the assertions of its body ([Functions of the
-  tests](#functions-of-the-tests)).
+  tests](#functions-of-the-tests)). A skip of Bats is the command `skip`, so a variable `skip=$(say skipped)` is none.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
   new entry, and another path are `change-weakens-test` errors. A deleted baseline passes, because the scan then reports
