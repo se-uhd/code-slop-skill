@@ -13,10 +13,11 @@ import kotlin.io.path.invariantSeparatorsPathString
 private const val PROFILE = "shell/bats"
 
 /**
- * `boundary-from-production-constant`: the test reads a constant of a limit of a production script that it sources,
- * such as `$((CACHE_SECONDS + 1))` after `source "$ROOT/mac/agent.sh"`. A constant is a number that the script assigns
- * to a name of a limit at the start of a line. A read is an expansion in the code or in double quotes, or a name in an
- * arithmetic expansion, unless the test or the function sets the name before. `prefixes` adds names of limits.
+ * `boundary-from-production-constant`: the test reads a constant of a limit of a production script that it sources as
+ * a boundary value (`ShellBoundaries`), such as `$((CACHE_SECONDS + 1))` after `source "$ROOT/mac/agent.sh"`. A
+ * constant is a number that the script assigns to a name of a limit at the start of a line. A read is an expansion in
+ * the code or in double quotes, or a name in an arithmetic expansion, unless the test or the function sets the name
+ * before. `prefixes` adds names of limits.
  */
 class BatsConstraintConstant : Detector {
     override val rule = "boundary-from-production-constant"
@@ -27,14 +28,13 @@ class BatsConstraintConstant : Detector {
         context: ScanContext
     ): List<Finding> {
         val constants = constants(file, context)
-        if (constants.isEmpty()) return emptyList()
         val bodies = BatsTests.tests(file) + BatsTests.functions(file).values
-        return ConstantReads
-            .of(file, constants.keys)
-            .filterNot { set(file, bodies, it) }
+        val reads = ConstantReads.of(file, constants.keys).filterNot { set(file, bodies, it) }
+        val boundaries = ShellBoundaries(file, bodies, reads)
+        return reads
+            .filter(boundaries::boundary)
             .groupBy({ it.line }, { it.name })
             .map { (line, names) -> Finding(line, message(names.distinct(), constants)) }
-            .sortedBy { it.line }
     }
 
     private fun constants(
@@ -56,7 +56,11 @@ class BatsConstraintConstant : Detector {
     ): Boolean {
         val body = bodies.firstOrNull { read.line in it.lines } ?: return false
         val assignment = Regex(SETTER + Regex.escape(read.name) + """\+?=""")
-        return body.lines.any { it < read.line && assignment.containsMatchIn(file.codeLines[it - 1]) }
+        return body.lines.asSequence().filter { it < read.line }.any {
+            assignment.containsMatchIn(
+                file.codeLines[it - 1]
+            )
+        }
     }
 
     private fun message(
@@ -86,7 +90,6 @@ internal object SourcedScripts {
         context: ScanContext
     ): Set<String> {
         val globs = sources(file, context, mutableSetOf(file.path)).map(::glob)
-        if (globs.isEmpty()) return emptySet()
         return context
             .production("shell")
             .map { it.path }
@@ -121,7 +124,7 @@ internal object SourcedScripts {
         val path =
             listOf("$name.bash", name)
                 .map { dir.resolve(it).normalize().invariantSeparatorsPathString }
-                .firstOrNull { !EXPANSION.containsMatchIn(name) && context.read(it) != null }
+                .firstOrNull { context.read(it) != null }
         val text = path?.takeIf { seen.add(it) }?.let(context::read)
         return if (path == null ||
             text == null
@@ -154,48 +157,126 @@ internal object ScriptConstants {
 
     private fun names(file: SourceFile): Set<String> =
         file.lines
-            .withIndex()
-            .mapNotNull { (index, line) ->
-                val start = file.startOf(index + 1)
-                val outside = file.comments.none { start in it.range } && file.strings.none { start in it.range }
+            .zip(file.codeLines)
+            .mapNotNull { (line, code) ->
                 ASSIGNMENT
                     .matchEntire(line)
                     ?.groupValues
                     ?.get(1)
-                    ?.takeIf { outside }
+                    ?.takeIf { code.startsWith(line.substringBefore('=')) }
             }.toSet()
 }
 
 internal object ConstantReads {
-    /** A read of the constant [name] at [line]. */
+    /** A read of the constant [name] at [line] and [offset], in an arithmetic expansion when [arithmetic] is set. */
     data class Read(
         val name: String,
-        val line: Int
+        val line: Int,
+        val offset: Int,
+        val arithmetic: Boolean
     )
 
     private val EXPANSION = Regex("""\$\{?([A-Za-z_][A-Za-z0-9_]*)""")
     private val ARITHMETIC = Regex("""(?<!\()\(\(""")
-    private val NAME = Regex("""(?<![\w$])([A-Za-z_][A-Za-z0-9_]*)(?!\w)(?!\s*(?:[-+*/%&|^]|<<|>>)?=(?!=))""")
+    private val NAME = Regex("""(?<!\w)([A-Za-z_][A-Za-z0-9_]*)(?!\w)(?!\s*(?:[-+*/%&|^]|<<|>>)?=(?!=))""")
 
     /** The reads of [names] in [file]: each expansion in the code or in double quotes, and each name in `((...))`. */
     fun of(
         file: SourceFile,
         names: Set<String>
     ): List<Read> {
+        val spans =
+            ARITHMETIC
+                .findAll(file.code)
+                .map { it.range.first..file.closing(it.range.first) }
+                .filter { !it.isEmpty() }
+                .toList()
         val expansions =
             EXPANSION
                 .findAll(file.text)
                 .filter { it.groupValues[1] in names && ShellExpansions.expanded(file, it.range.first) }
-                .map { Read(it.groupValues[1], file.lineOf(it.range.first)) }
-        val arithmetic =
-            ARITHMETIC.findAll(file.code).flatMap { match ->
-                val open = match.range.first
-                val close = file.closing(open)
-                val inside = if (close < 0) emptySequence() else NAME.findAll(file.code.substring(open, close))
-                inside
+                .map { Read(it.groupValues[1], file.lineOf(it.range.first), it.range.first, false) }
+        val bare =
+            spans.asSequence().flatMap { span ->
+                NAME
+                    .findAll(file.code.substring(span.first, span.last))
                     .filter { it.groupValues[1] in names }
-                    .map { Read(it.groupValues[1], file.lineOf(open + it.range.first)) }
+                    .map { span.first + it.range.first to it.groupValues[1] }
+                    .map { (offset, name) -> Read(name, file.lineOf(offset), offset, true) }
             }
-        return (expansions + arithmetic).toList()
+        return (expansions + bare).toList()
+    }
+}
+
+internal class ShellBoundaries(
+    file: SourceFile,
+    private val bodies: List<BatsTests.Test>,
+    private val reads: List<ConstantReads.Read>
+) {
+    private val commands = ShellCommands(file)
+
+    fun boundary(read: ConstantReads.Read): Boolean {
+        val command = commands.commands(read.line).lastOrNull { it.offset <= read.offset }
+        val span = command?.let { it.offset until it.end } ?: IntRange.EMPTY
+        val inner = commands.substitutions(span).any { read.offset in it.offset until it.end }
+        val check = command != null && BatsTests.check(command)
+        return when {
+            read.arithmetic || command == null -> true
+            inner -> !check || !expected(command, read.offset)
+            check -> true
+            action(command, read.offset) -> checked(read)
+            else -> true
+        }
+    }
+
+    private fun argument(
+        command: ShellCommands.Command,
+        offset: Int
+    ): Int = command.argumentSpans.indexOfLast { it.first <= offset }
+
+    private fun expected(
+        command: ShellCommands.Command,
+        offset: Int
+    ): Boolean {
+        val index = argument(command, offset)
+        return when (command.name) {
+            in TESTS -> {
+                command.arguments
+                    .asSequence()
+                    .take(maxOf(index, 0))
+                    .any { it in OPERATORS }
+            }
+
+            "assert_equal" -> {
+                index == 1
+            }
+
+            else -> {
+                true
+            }
+        }
+    }
+
+    private fun action(
+        command: ShellCommands.Command,
+        offset: Int
+    ): Boolean {
+        val whole = command.arguments.getOrNull(argument(command, offset))?.let(WHOLE::matches) == true
+        return whole && command.operator != "|" && !REDIRECT.containsMatchIn(command.text)
+    }
+
+    private fun checked(read: ConstantReads.Read): Boolean {
+        val body = bodies.firstOrNull { read.line in it.lines } ?: return false
+        val next = reads.map { it.line }.filter { it > read.line }.minOrNull() ?: Int.MAX_VALUE
+        return body.lines.asSequence().filter { it > read.line && it <= next }.any { line ->
+            commands.commands(line).any(BatsTests::check)
+        }
+    }
+
+    private companion object {
+        private val OPERATORS = setOf("==", "=", "!=", "=~", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge")
+        private val TESTS = setOf("[", "[[", "test")
+        private val WHOLE = Regex("""^"?\$\{?[A-Za-z_][A-Za-z0-9_]*}?"?$""")
+        private val REDIRECT = Regex("""(?:^| )[0-9&]*>""")
     }
 }

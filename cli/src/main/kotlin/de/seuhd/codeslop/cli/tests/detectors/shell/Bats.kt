@@ -514,7 +514,7 @@ internal object ShellExpansions {
         val string = file.strings.firstOrNull { offset in it.range }
         val template = string?.let { content -> file.parts.firstOrNull { it.content == content }?.template }
         val quote = string?.let { file.text.getOrNull((template ?: it).start - 1) }
-        return file.comments.none { offset in it.range } && (string == null || quote == '"')
+        return file.code.getOrNull(offset) == '$' || quote == '"'
     }
 }
 

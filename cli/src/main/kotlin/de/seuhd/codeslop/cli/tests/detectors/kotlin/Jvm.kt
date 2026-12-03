@@ -16,6 +16,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.BoundaryValues
 import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 
@@ -330,12 +331,12 @@ class JvmFileWrite :
     )
 
 /**
- * `boundary-from-production-constant`: the test takes its boundary values from the constant that the production check
- * uses. The detector finds a reference to a `const val` of the production code whose name holds a word of a limit, such
- * as `MAX` or `LIMIT`. The reference is qualified by its class or object, imported under any alias, or in the scope of
- * `with(Owner)`, `Owner.run`, `Owner.apply`, or `it` of `Owner.let`. An extension of `Owner`, a function with the
- * context `Owner`, and a bare name in the package of a top-level constant count too. `prefixes` adds the prefixes of
- * other constants.
+ * `boundary-from-production-constant`: the test takes its boundary values (`BoundaryValues`) from the constant that the
+ * production check uses. The detector finds a reference to a `const val` of the production code whose name holds a word
+ * of a limit, such as `MAX`. The reference is qualified by its class or object, imported under any alias, or in the
+ * scope of `with(Owner)`, `Owner.run`, `Owner.apply`, or `it` of `Owner.let`. An extension of `Owner`, a function with
+ * the context `Owner`, and a bare name in the package of a top-level constant count too. `prefixes` adds other
+ * prefixes.
  */
 class JvmConstraintConstant : Detector {
     override val rule = "boundary-from-production-constant"
@@ -350,19 +351,23 @@ class JvmConstraintConstant : Detector {
         if (constants.isEmpty()) return emptyList()
         val tokens = file.tokens
         val scope = Scope(file, scopes(file), Constants.packageOf(file))
-        return tokens.indices
-            .filter { tokens[it].kind == Token.Kind.WORD && it !in file.imports.statements && Chain.starts(tokens, it) }
-            .mapNotNull { start ->
-                tokens.qualified(start).firstNotNullOfOrNull { end ->
-                    scope
-                        .reference(start, end)
-                        .takeIf { reference ->
-                            constants[reference.name].orEmpty().any { reference.matches(it) }
-                        }?.let {
-                            Finding(tokens.line(end), message(it.name))
-                        }
+        val reads =
+            tokens.indices
+                .filter { tokens[it].kind == Token.Kind.WORD && it !in file.imports.statements }
+                .filter { Chain.starts(tokens, it) }
+                .mapNotNull { start ->
+                    tokens.qualified(start).firstNotNullOfOrNull { end ->
+                        scope
+                            .reference(start, end)
+                            .takeIf { reference -> constants[reference.name].orEmpty().any { reference.matches(it) } }
+                            ?.let { Triple(start, end, it.name) }
+                    }
                 }
-            }.distinct()
+        val starts = reads.map { it.first }
+        return reads
+            .filter { (start, end) -> BoundaryValues.boundary(file, start, end, starts, expectedFirst = true) }
+            .map { (_, end, name) -> Finding(tokens.line(end), message(name)) }
+            .distinct()
     }
 
     private data class Receiver(
