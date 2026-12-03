@@ -8,7 +8,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** A script without an extension in a directory of the tests supports them, and only some detectors read it. */
+/**
+ * A script without an extension in a directory of the tests and a file that a test imports support the tests, and only
+ * some detectors read them.
+ */
 class SupportFilesTest {
     @TempDir
     lateinit var work: Path
@@ -29,6 +32,24 @@ class SupportFilesTest {
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
             .containsExactly("tests/nas-acme/iptables:2 double-reads-arguments-by-position")
+        assertThat(result.errors).isEmpty()
+    }
+
+    @Test
+    fun `reads a file that two tests import once as a support file, and leaves out a generated one`() {
+        val root =
+            Repository(work)
+                .apply {
+                    write("test/a.test.ts", "import { fake } from './fake.ts'\nimport { gen } from './gen.ts'\n")
+                    write("test/b.test.ts", "import { fake } from './fake'\n")
+                    write("test/fake.ts", "export const fake = (args: string[]) => args[3]\nawait sleep(10)\n")
+                    write("test/gen.ts", "// @generated\nexport const gen = (args: string[]) => args[3]\n")
+                }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(null)
+
+        assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("test/fake.ts:1 double-reads-arguments-by-position")
         assertThat(result.errors).isEmpty()
     }
 
