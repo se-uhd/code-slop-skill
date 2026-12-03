@@ -20,27 +20,26 @@ object Functions {
     private const val NAME = "name"
 
     /** The functions of [file] with a body, in the order of the code. */
-    fun of(file: SourceFile): List<DeclaredFunction> {
-        val pattern = file.language.functions ?: return emptyList()
-        val tokens = file.tokens
-        return pattern
-            .findAll(file.code)
-            .mapNotNull { match ->
-                val name = match.groups[NAME] ?: return@mapNotNull null
-                body(tokens, tokens.indexAt(match.range.last + 1))?.let {
-                    DeclaredFunction(name.value, name.range.first, it)
+    fun of(file: SourceFile): List<DeclaredFunction> =
+        file.language.functions
+            ?.findAll(file.code)
+            ?.mapNotNull { match ->
+                match.groups[NAME]?.let { name ->
+                    body(file.tokens, file.tokens.indexAt(name.range.first))?.let {
+                        DeclaredFunction(name.value, name.range.first, it)
+                    }
                 }
-            }.toList()
-    }
+            }?.toList()
+            .orEmpty()
 
     private fun body(
         tokens: Tokens,
-        from: Int
+        name: Int
     ): IntRange? {
-        var line = tokens.line(from - 1)
+        var line = tokens.line(name)
         var gap = false
         val stop =
-            tokens.forward(from).firstOrNull { index ->
+            tokens.forward(name).drop(1).firstOrNull { index ->
                 val opens = tokens.isSymbol(index, "{")
                 gap = tokens.line(index) > line && !(opens && tokens.line(index) == line + 1)
                 line = tokens.line(tokens.group(index).last)
@@ -75,7 +74,6 @@ object Functions {
         file: SourceFile,
         names: Set<String>
     ): List<Pair<String, Int>> {
-        if (names.isEmpty()) return emptyList()
         val declared = file.functions.map { it.offset }.toSet()
         val calls =
             if (file.language.syntax == Syntax.Shell) {

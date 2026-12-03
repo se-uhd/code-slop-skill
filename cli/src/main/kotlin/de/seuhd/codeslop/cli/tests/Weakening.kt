@@ -38,7 +38,7 @@ class Weakening(
     private val thresholds = this.profiles.flatMap { it.diff.thresholds }
     private val baseFunctions by lazy {
         val paths = { Git.paths(root, "ls-tree", "-r", "--name-only", "-z", base).orEmpty() }
-        TestFunctions(testFiles, paths, ::old, languages)
+        TestFunctions(testFiles, paths, ::old)
     }
 
     fun violations(paths: List<String>): List<Violation> =
