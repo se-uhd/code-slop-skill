@@ -1,13 +1,15 @@
 package de.seuhd.codeslop.cli.lang
 
+import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.ServiceLoader
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * What the core needs from a programming language: the file extensions and interpreters, the patterns of test files,
- * and the syntax of comments and string literals. Each adapter is a service in `META-INF/services`, so that a new
- * language adds an adapter and changes no other code.
+ * What the core needs from a programming language or a format of configuration files: the file names, extensions, and
+ * interpreters, the patterns of test files, and the syntax of comments and string literals. Each adapter is a service
+ * in `META-INF/services`, so that a new language adds an adapter and changes no other code.
  */
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
@@ -16,6 +18,12 @@ interface LanguageAdapter {
     /** The names of the language and its commands, such as `Go` and `go test`, which no general rule may use. */
     val names: List<String> get() = listOf(id)
     val extensions: Set<String>
+
+    /**
+     * The globs of the files of the language whatever their extension, such as `Dockerfile`. A glob without `/` matches
+     * the name of a file in any directory.
+     */
+    val fileNames: List<String> get() = emptyList()
 
     /** The patterns of the paths of test files, relative to the root of a repository, or none without a convention. */
     val testPatterns: List<Regex> get() = emptyList()
@@ -52,7 +60,8 @@ interface LanguageAdapter {
 
 /**
  * The comments and string literals of a language. A [Syntax.CLike] language has line comments, such as `//` or `#`,
- * and block comments, and a [Syntax.Shell] language has `#` comments and heredocs.
+ * and block comments, a [Syntax.Shell] language has `#` comments and heredocs, and [Syntax.Yaml] has `#` comments and
+ * the scalars of YAML.
  */
 sealed interface Syntax {
     data class CLike(
@@ -81,7 +90,14 @@ sealed interface Syntax {
         /** Whether a line comment opens only at the start of a line, after white space, as in a unit of systemd. */
         val lineStartComments: Boolean = false,
         /** Whether a line comment that ends with an odd number of backslashes goes on in the next line, as in jq. */
-        val continuedComments: Boolean = false
+        val continuedComments: Boolean = false,
+        /** Whether a backslash right before a line comment marker makes it text, as in newsyslog.conf. */
+        val escapedComments: Boolean = false,
+        /**
+         * Whether `<<WORD` opens a heredoc whose body, from the next line up to the line that is `WORD`, is a string,
+         * as in a Dockerfile. `<<-WORD` allows tabs before `WORD`, and quotes around `WORD` change nothing.
+         */
+        val heredocs: Boolean = false
     ) : Syntax {
         /** The delimiters of the comment [raw] when it is a block comment, or null for a line comment. */
         fun blockDelimiters(raw: String): Pair<String, String>? {
@@ -105,6 +121,13 @@ sealed interface Syntax {
      * The patterns of the clauses of a `case` statement are no code that runs, and a command starts after each.
      */
     data object Shell : Syntax
+
+    /**
+     * YAML: a `#` at the start of a line or after white space opens a comment. A quote opens a scalar only where a
+     * value starts, so the apostrophe of `don't` is text, and `''` in single quotes is one quote. The scalar of a block
+     * after `|` or `>` holds the lines below that are indented deeper than its key or its `-`.
+     */
+    data object Yaml : Syntax
 }
 
 /** A form of string literal, such as `"..."` with escapes or a raw string in backticks. */
@@ -157,9 +180,9 @@ object Languages {
     fun byId(id: String): LanguageAdapter? = all.firstOrNull { it.id == id }
 
     /**
-     * The language among [languages] of the file at [path]: by its extension, and for a file without an extension by
-     * the interpreter that the shebang on its first line names, such as `#!/usr/bin/env bash`. [text] gives the text of
-     * the file or its start, and runs only for a file without an extension.
+     * The language among [languages] of the file at [path], by the globs of its [LanguageAdapter.fileNames] or else its
+     * extension. A file with neither has the language of the interpreter that its shebang names, such as `#!/bin/bash`.
+     * [text] gives the text of the file or its start, and runs only for a file with neither.
      */
     fun of(
         path: String,
@@ -167,13 +190,24 @@ object Languages {
         text: () -> String?
     ): LanguageAdapter? {
         val name = path.substringAfterLast('/')
-        return if ('.' in name) {
-            val extension = name.substringAfterLast('.').lowercase()
-            languages.firstOrNull { extension in it.extensions }
-        } else {
-            text()?.let { ofShebang(it.lineSequence().first(), languages) }
+        val named = languages.firstOrNull { language -> language.fileNames.any { glob(it).matches(path) } }
+        return when {
+            named != null -> {
+                named
+            }
+
+            '.' in name -> {
+                val extension = name.substringAfterLast('.').lowercase()
+                languages.firstOrNull { extension in it.extensions }
+            }
+
+            else -> {
+                text()?.let { ofShebang(it.lineSequence().first(), languages) }
+            }
         }
     }
+
+    private fun glob(pattern: String): Glob = GLOBS.getOrPut(pattern) { Glob(pattern) }
 
     /**
      * The language among [languages] of the file at [path] relative to [root], as the other [of] decides. Of a file
@@ -212,4 +246,5 @@ object Languages {
     private const val MAX_SHEBANG_BYTES = 512
     private val SPACE = Regex("""\s+""")
     private val VERSION = Regex("""[\d.]+$""")
+    private val GLOBS = ConcurrentHashMap<String, Glob>()
 }

@@ -8,3 +8,9 @@ de.seuhd.codeslop.cli.lang.python.PythonLanguage
 de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
 de.seuhd.codeslop.cli.lang.jq.JqLanguage
 de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
+de.seuhd.codeslop.cli.lang.toml.TomlLanguage
+de.seuhd.codeslop.cli.lang.yaml.YamlLanguage
+de.seuhd.codeslop.cli.lang.xml.XmlLanguage
+de.seuhd.codeslop.cli.lang.dockerfile.DockerfileLanguage
+de.seuhd.codeslop.cli.lang.shellcheckrc.ShellcheckrcLanguage
+de.seuhd.codeslop.cli.lang.newsyslog.NewsyslogLanguage

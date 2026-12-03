@@ -420,6 +420,35 @@ class WritingChecksTest {
     }
 
     @Test
+    fun `the checks and the report read the comments of configuration files and none of their strings`() {
+        val repository = GitRepository.init(dir.resolve("config"))
+        repository.write("mise.toml", "[tools]\njava = \"utilizes # x\" # The hook utilizes the jar.\n")
+        repository.write("limits.yml", "run: |\n  # The script utilizes it.\n# It utilizes the limits.\nmax: 1\n")
+        repository.write("a.plist", "<plist>\n<![CDATA[<!-- utilizes -->]]>\n<!-- The job utilizes it. -->\n</plist>\n")
+        repository.write("tests/Dockerfile", "FROM a\nRUN echo # utilizes\n# The image utilizes a cache.\nRUN true\n")
+        repository.write(".shellcheckrc", "source-path=\"a # utilizes\" # The path utilizes the script.\n")
+        repository.write("mac/newsyslog.conf", "/var/log/a\\#utilizes.log 640 3 1000 * J # The entry utilizes it.\n")
+        val toml = "[writing]\nkinds = ['comment']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        val comments = CommentCheck().check(request).violations
+        val report =
+            WritingReport(repository.root, config(toml)).findings(setOf(TextKind.COMMENT), null, null, null, false)
+        val expected =
+            listOf(
+                ".shellcheckrc:1 no-inflated-verbs",
+                "a.plist:3 no-inflated-verbs",
+                "limits.yml:3 no-inflated-verbs",
+                "mac/newsyslog.conf:1 no-inflated-verbs",
+                "mise.toml:2 no-inflated-verbs",
+                "tests/Dockerfile:3 no-inflated-verbs"
+            )
+
+        assertThat(rules(comments)).containsExactlyInAnyOrderElementsOf(expected)
+        assertThat(report.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrderElementsOf(expected)
+    }
+
+    @Test
     fun `the report leaves out the lines that an exemption comment exempts, as the checks do`() {
         val repository = GitRepository.init(dir.resolve("exempted"))
         repository.write(

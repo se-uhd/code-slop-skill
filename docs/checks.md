@@ -213,7 +213,17 @@ the start of a file or directly above a definition with `def`, and a comment in 
 to the `;` that closes it, is none. A comment of jq goes on in the next line after an odd number of backslashes, as the
 manual of jq says. A unit file of systemd has the suffix of a unit type, such as `.service` or `.timer`, and only a line
 that starts with `#` or `;` is a comment. Its doc comment is the comment before the first section, and a drop-in file
-`.conf` has no language. A directive is no comment for the comment rules and no prose for the writing rules, also in
+`.conf` has no language. The formats of configuration files are languages as well: `toml`, `yaml` for `.yml` and
+`.yaml`, `xml` for `.xml`, `.plist`, `.xsd`, `.xsl`, and `.xslt`, `dockerfile` for `Dockerfile`, `Containerfile`, and
+the extensions `.dockerfile` and `.containerfile`, `shellcheckrc` for `.shellcheckrc` and `shellcheckrc`, and
+`newsyslog` for `newsyslog.conf` and the files of a directory `newsyslog.d`. A doc comment of TOML, YAML, and XML is the
+comment at the start of a file or directly above a table, a key, or an element, and one of a Dockerfile the comment at
+the start of a file or directly above `FROM`. A file of shellcheckrc or newsyslog.conf has only its first comment as a
+doc comment, as a unit of systemd has. Any other comment of these formats, such as one after a value, is a pointer, and
+[design.md](design.md#formats-of-configuration-files) gives the reasons. A comment of YAML opens only at the start of a
+line or after white space, and a `#` in a block scalar after `|` or `>` or in a quoted value is text. A comment of a
+Dockerfile is a line that starts with `#`, and a line in the body of a heredoc is none. A directive is no comment for
+the comment rules and no prose for the writing rules, also in
 `code-slop writing`. A shebang is a directive only on the first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
