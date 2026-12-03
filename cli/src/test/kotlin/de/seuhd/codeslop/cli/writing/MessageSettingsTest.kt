@@ -148,6 +148,7 @@ class MessageSettingsTest {
             9 to "Added later on"
         )
         assertThat(Sources.messages(script)).isEmpty()
+        assertThat(Sources.messages(file("lib/common.sh", "shell", "MESSAGES+="), settings)).isEmpty()
     }
 
     @Test
