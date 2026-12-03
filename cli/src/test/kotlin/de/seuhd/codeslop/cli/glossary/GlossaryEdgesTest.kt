@@ -162,12 +162,12 @@ class GlossaryEdgesTest {
     fun `reads each line of a comment at its line, without the lines that an exemption comment exempts`() {
         val terms = Terms(Config.EMPTY)
         val text =
-            "// code-slop: allow no-avoided-words-in-comments the comment quotes an old name\n// a stale entry\n" +
-                "val a = 1\n\n// a cache entry\n// a cache key\nval b = 2\n"
+            "// code-slop: allow no-avoided-words-in-comments the comment quotes an old name\n/* a stale entry\n" +
+                " * a stale key */\nval a = 1\n\n// a cache entry\n// a cache key\nval b = 2\n"
 
         terms.add("A.kt", text)
 
-        assertThat(terms.lines.map { it.line to it.text }).containsExactly(5 to "a cache entry", 6 to "a cache key")
+        assertThat(terms.lines.map { it.line to it.text }).containsExactly(6 to "a cache entry", 7 to "a cache key")
     }
 
     @Test
