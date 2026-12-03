@@ -43,6 +43,33 @@ class ScanTestsCommandTest {
         assertThat(out.toString().lines().filter { it.isNotBlank() }).containsExactly(path)
     }
 
+    @Test
+    fun `lists the data files of the production code, and compares a test with their values`() {
+        val test = "tests/products.bats"
+        repository.write("mac/agent.sh", $$"#!/bin/bash\nPRODUCTS_FILE=\"$REPO_DIR/mac/products.tsv\"\n")
+        repository.write("mac/products.tsv", "postgres\t--version\tthe database server of the agent\n")
+        repository.write("docs/messages.json", "{\"sent\": \"The message of the agent is on its way\"}\n")
+        repository.write(
+            test,
+            "@test \"a\" {\n  run mac/agent.sh\n  [ \"\$output\" = \"the database server of the agent\" ]\n" +
+                "  [ \"\$output\" = \"The message of the agent is on its way\" ]\n}\n"
+        )
+        repository.commit()
+        val config = Config(mapOf("tests" to mapOf("data" to listOf("docs/messages.json"))))
+
+        val listed = run(config, "--list-data")
+        val data = out.toString().lines().filter { it.isNotBlank() }
+        val plain = run(test)
+        val configured = run(config, test)
+
+        assertThat(listed).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(data).containsExactly("docs/messages.json", "mac/products.tsv")
+        assertThat(plain).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(configured).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        val lines = err.toString().lines().filter { "[repeats-production-text]" in it }
+        assertThat(lines.map { it.substringBefore(" [") }).containsExactly("$test:3:", "$test:3:", "$test:4:")
+    }
+
     private fun sleeps(count: Int) = "fun a() {\n" + "    Thread.sleep(1)\n".repeat(count) + "}\n"
 
     private fun baseline() =

@@ -64,6 +64,14 @@ apply the deterministic rules by reading the code, with the examples of the prof
    test and the production code take a contract text from one source. Report a pattern once with all its locations and
    the count.
 
+   Then judge the data files of the production code, which `scan-tests --list-data` prints. A data file is a file of
+   tab-separated values, comma-separated values, or JSON that the production code names by its path, or that
+   `[tests] data` of the configuration names. For each row of a table, find the test or the fixture that exercises it.
+   Find the stubs and the fixtures that hold a value of the table instead of reading it, such as a stub of a program
+   that answers only the option of the first row. Report each case as `data-row-without-test`. The scanner counts a
+   value of a data file as production text only with the `min-words` of `repeats-production-text`, so it does not
+   report a stub that holds a value of one word.
+
 5. **Confirmation.** Confirm the strongest findings by running them, at least one of each group whose evidence a run
    can show. A run changes only a copy of the repository in a scratch directory, never the checkout of the user, which
    can hold work that is not committed. Make the copy with a Git directory of its own, so that a container that gets

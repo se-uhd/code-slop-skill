@@ -469,18 +469,20 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   of a change against it passes. The hooks run the same baseline guard in a turn (ADR 012).
 - The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
   with each configuration file of the revision, or with the defaults without one, and reports as `change-weakens-test` a
-  rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix
-  dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`, `heuristics = "report"`,
-  `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in `[tests.bats] bash` after an older one,
-  a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and `[hook] tests` or `stop` turned off. A
-  glob of `[tests.bats.bash-files]` that named an older Bash loosens the check when its files then run with a Bash of
-  4.1 or later, because the change removes the glob or gives it such a Bash. A first pattern of `[exemptions] after`
-  changes the form of the exemption comment, and it counts only when it also accepts the plain form. The baseline guard
-  reports a configuration that cannot be read, such as one in two files, in the same way, so that a hook blocks on it.
+  rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include` or
+  `[tests] data`, a prefix dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`,
+  `heuristics = "report"`, `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in
+  `[tests.bats] bash` after an older one, a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and
+  `[hook] tests` or `stop` turned off. A glob of `[tests.bats.bash-files]` that named an older Bash loosens the check
+  when its files then run with a Bash of 4.1 or later, because the change removes the glob or gives it such a Bash. A
+  first pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also
+  accepts the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in
+  the same way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
-  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead, and
+  `--list-data` the data files of the production code.
 - `uncontrolled-clock-or-locale` leaves out a read of the clock whose value only limits a polling loop
   (`ClockDetector`). Such a read stands in the condition of the loop or of a branch inside it, such as
   `if (Date.now() > end)`. It can also set a local variable that only such conditions read after the assignment, such
@@ -541,6 +543,18 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
     code, so a test that shares a text with its driver gets a finding of `repeats-production-text`. So do the strings
     of a script without an extension, such as `bin/notify` with `#!/usr/bin/env bash`, in the language of its shebang.
+  - The values of a data file of the production code count as production text as well (`DataFiles`). A data file is a
+    file of tab-separated values, comma-separated values, or JSON outside the directories of the tests and of the
+    tools, as for a production file. A string literal of a production file names it by its path relative to the
+    directory of that file or to the root, as the end of a longer path, such as `"$REPO_DIR/mac/products.tsv"`, or as a
+    path of at least two parts at the end of its path. Its values are the fields of each line of a table and the
+    strings of a JSON document without the names of its members, and a placeholder splits a value as it splits a
+    string literal. The values count for the tests of the language of each production file that names the data file,
+    and for every language when the globs of `[tests] data` name it. A value needs the `min-words` of the rule, as a
+    string literal does. In six repositories, a compared text equal to a value of fewer words matched 394 test lines,
+    and 3 of them repeat a value of a table, such as the option `--version` of `mac/products.tsv` in seuhd-infra. The
+    others are names of a protocol, keys of JSON, and invented examples
+    ([measurements.md](measurements.md#data-files-of-the-production-code)).
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
     string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
@@ -617,7 +631,9 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
-`{ path = "<glob>", reason = "<reason>" }`. `[tests.searches]` names the searches of the helpers of the tests with
+`{ path = "<glob>", reason = "<reason>" }`. Its `data` globs name the data files of the production code that no string
+literal names, such as a file that a directive of Go embeds or a path that the code builds from parts, and a scan fails
+on a glob that names no such file. `[tests.searches]` names the searches of the helpers of the tests with
 `calls`, `present`, and a `reason`, and a scan fails on another key, on a value of the wrong type, and on a pattern that
 is no regular expression, as `SearchSettings` checks. `[tests.rules.<key>]` sets `enabled`, `exclude`, and the options
 of a detector, such as `min-words` of `repeats-production-text` or `prefixes` of `boundary-from-production-constant`,
@@ -683,6 +699,10 @@ The profiles that exist miss these forms too:
   with a type, such as `val expected: String = "..."`.
 - `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
   a long name in these scripts, such as the name of a font, counts as several words.
+- `repeats-production-text` finds a data file of the production code only by a path in a string literal, so an
+  unquoted word of the shell, such as `cat data/x.tsv`, names none. It does not judge the rows of a table: whether each
+  row has a test, and whether a stub or a fixture holds a value of one row instead of reading the table, is the rule
+  `data-row-without-test`, which only the review skills judge (step 4 of `review-tests`).
 
 ## Confirmation of the review skills
 

@@ -1,0 +1,10 @@
+package protocol
+
+import "testing"
+
+func TestDescribe(t *testing.T) {
+	got, err := Describe("fromLauncher")
+	if err != nil || got != "A protocol message that the launcher sends." { // variant D06 repeats-production-text: a value of pi/server/protocol/schema.json of mattermost-plugins
+		t.Fatalf("got %q, %v", got, err)
+	}
+}

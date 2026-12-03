@@ -1,0 +1,12 @@
+#!/bin/bash
+# The table of the programs that the agent asks for their version, as mac/agent.sh of seuhd-infra reads it.
+PRODUCTS_FILE="$REPO_DIR/mac/products.tsv"
+
+product_version() {
+    local program option product
+    while IFS=$'\t' read -r program option product; do
+        [[ ${1##*/} == "$program" ]] || continue
+        "$1" "$option"
+        echo "$product"
+    done <"$PRODUCTS_FILE"
+}

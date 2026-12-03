@@ -25,6 +25,7 @@ files instead.
 | ignored-check-status | A check whose status the runner ignores | deterministic | shell/bats |
 | caught-assertion-in-double | An assertion inside a double whose error the production code catches | heuristic |  |
 | derivation-without-golden-test | A derivation that stored data depends on has no golden test | judgment |  |
+| data-row-without-test | A row of a data file of the production code has no test | judgment |  |
 | repeats-production-text | The test spells out a text that the production code spells out as well | heuristic, baseline | all languages |
 | compares-incidental-prose | The test compares incidental prose | heuristic | all languages |
 | compares-error-by-text | The test compares an error by its text instead of its identity | deterministic | go/testify, go/testing |
@@ -1027,6 +1028,22 @@ Why: Changing the derivation passes every test while the stored data breaks.
 Fix: Add a test that pins the derived value for a fixed input.
 
 Exemption: `code-slop: allow derivation-without-golden-test <reason>`
+
+### data-row-without-test: A row of a data file of the production code has no test
+
+A row of a table that the production code reads has no test that exercises it, such as a program with the option that
+prints its version. A stub or a fixture that holds the values of one row instead of reading the table hides such a row.
+
+Why: A new or changed row passes every test while the code fails on it, such as a program with an option that the stub
+does not answer.
+
+Fix: Let the stubs and the fixtures read the table, or add a test or a fixture for each row.
+
+Detection: judgment. A scanner cannot tell which value of a row names the row, or what a test of the row needs, such as
+a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in six
+repositories. None of them was a row of a table without a test.
+
+Exemption: `code-slop: allow data-row-without-test <reason>`
 
 ## patterns-behind-custom-annotations: Patterns behind custom annotations
 

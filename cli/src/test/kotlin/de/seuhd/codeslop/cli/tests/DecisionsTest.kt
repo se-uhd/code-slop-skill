@@ -118,6 +118,14 @@ class DecisionsTest {
     }
 
     @Test
+    fun `refuses each glob of tests data that names no data file`() {
+        val decisions = Decisions(work, Config.EMPTY, RULES, listOf("mac/*.tsv"))
+
+        assertThat(decisions.violations).singleElement().asString().contains("[tests] data", "mac/*.tsv")
+        assertThat(Decisions(work, Config.EMPTY, RULES).violations).isEmpty()
+    }
+
+    @Test
     fun `names the searches of tests searches with their reason, and refuses them without a reason`() {
         val reasoned =
             mapOf("calls" to listOf("withText"), "present" to listOf("seen"), "reason" to "the e2e helpers")

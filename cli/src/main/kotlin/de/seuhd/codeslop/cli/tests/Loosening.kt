@@ -9,8 +9,9 @@ import java.nio.file.Path
 
 /**
  * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
- * [base], the configuration of a base revision. Each change is a rule, a file, or a form of the exemption comment that
- * the scan no longer checks, a search of `[tests.searches]` that removes findings, or a hook that no longer runs.
+ * [base], the configuration of a base revision. Each change is a rule, a test file, a data file, or a form of the
+ * exemption comment that the scan no longer checks. It can also be a search of `[tests.searches]` that removes
+ * findings, or a hook that no longer runs.
  * `scan-tests --check-baseline-against` and the hooks report it.
  */
 class Loosening(
@@ -35,6 +36,7 @@ class Loosening(
     private fun files(): List<String> {
         val excluded = TestFiles.exclusions(base).map { it.path }.toSet()
         val included = current.strings(INCLUDE).orEmpty().toSet()
+        val data = current.strings(DataFiles.KEY).orEmpty().toSet()
         return TestFiles.exclusions(current).map { it.path }.filter { it !in excluded }.map {
             "adds $it to [tests] exclude"
         } +
@@ -42,7 +44,12 @@ class Loosening(
                 .strings(INCLUDE)
                 .orEmpty()
                 .filter { it !in included }
-                .map { "drops $it from [tests] include" }
+                .map { "drops $it from [tests] include" } +
+            base
+                .strings(DataFiles.KEY)
+                .orEmpty()
+                .filter { it !in data }
+                .map { "drops $it from [tests] data" }
     }
 
     private fun heuristics(): List<String> =
