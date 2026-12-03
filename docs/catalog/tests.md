@@ -7,7 +7,7 @@ files instead.
 | --- | --- | --- | --- |
 | asserts-only-own-setup | The assertion checks only what the test set up | judgment |  |
 | sets-unit-configuration | The test sets a configuration value of the unit under test | deterministic | go/testing |
-| expected-from-code-under-test | The expected value comes from the code under test | judgment |  |
+| expected-from-code-under-test | The expected value comes from the code under test | heuristic | shell/bats |
 | boundary-from-production-constant | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm, shell/bats, typescript/node |
 | always-passing-test | The test cannot fail | deterministic | go/testify, go/testing, kotlin/assertj, kotlin/junit5, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | ignores-input-request-status | The test ignores the status of the request that loads its input | judgment |  |
@@ -121,6 +121,9 @@ The test computes its expected value with the code under test, or with a copy of
 Why: A bug in the logic appears on both sides of the comparison, so the test passes.
 
 Fix: Write the expected value as a literal that a person derived from the requirement.
+
+Detection: heuristic. A detector finds an expected value that runs a function of the production code, but whether that
+function is the code under test needs a review, so the detectors report candidates.
 
 Exemption: `code-slop: allow expected-from-code-under-test <reason>`
 

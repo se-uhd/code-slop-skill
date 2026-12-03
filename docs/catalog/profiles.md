@@ -889,6 +889,12 @@ Bad:
     run backup
     [ "$output" = "$output" ]
 }
+
+@test "backup writes the size of the dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    jq -e --argjson size 1024 '.size as $size | $size == $size' backup.json
+}
 ```
 
 Good:
@@ -898,6 +904,7 @@ Good:
     run backup
     [ "$status" -eq 0 ]
     [ "$output" = "dump.sql" ]
+    jq -e '.size == 1024' backup.json
 }
 ```
 
@@ -1127,6 +1134,26 @@ Good:
     run install_cert new.crt
     [ "$status" -eq 1 ]
     cmp old.crt "$CERT_DIR/cert.pem"
+}
+```
+
+### expected-from-code-under-test
+
+Bad:
+
+```shell
+@test "the summary names the outdated packages" {
+    run bin/summary report.json
+    [ "$output" = "$(jq -r -L lib 'include "report"; summary' report.json)" ]
+}
+```
+
+Good:
+
+```shell
+@test "the summary names the outdated packages" {
+    run bin/summary report.json
+    [ "$output" = "aom 3.9.1 < 3.10.0" ]
 }
 ```
 

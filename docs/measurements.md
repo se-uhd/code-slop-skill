@@ -151,6 +151,33 @@ no time, and `say timed_out "$RECEIVER" "$SEND_SECONDS"` at line 459 of `tests/m
 expected message. The 15 findings of the rule before the change stay. The constants of a unit in the tests of the
 Kotlin consumers, such as `TIMEOUT_SECONDS`, belong to the tests and give no finding.
 
+## Modules of jq in the tests of the shell
+
+The review of the tests of seuhd-infra on 2026-12-03 found that the scanner did not read the modules of jq
+`lib/mac-report.jq` and `lib/mac-versions.jq`, which only tests of Bats run. The change takes their strings as
+production text of a test of the shell, finds `jq -e` with a filter that compares a value with itself, and reports an
+expected value that runs a function of a module as a candidate of `expected-from-code-under-test`
+([design.md](design.md#test-scanner)). `scan-tests --candidates` with `main` (2541a958) and with the change, without the
+baselines, gave the same findings by rule in each repository:
+
+| Repository | Errors | Candidates |
+| --- | --- | --- |
+| seuhd-infra `main` 43c4eca | 14 `boundary-from-production-constant`, 8 `repeats-production-text` | 11 `compares-incidental-prose`, 7 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 1 `proof-by-absent-log-line`, 24 `uncontrolled-clock-or-locale` |
+| seuhd-infra `mac-commands` 1181d5c | the same | 10 `compares-incidental-prose`, the others the same |
+| pi-mattermost 27b00b9 | 13 `boundary-from-production-constant` | 1 `double-discards-needed-data`, 9 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 6 `uncontrolled-clock-or-locale` |
+| pi-mail 91dfacc | 1 `boundary-from-production-constant`, 2 `fixed-sleep`, 371 `repeats-production-text` | 92 `compares-incidental-prose`, 12 `double-reads-arguments-by-position`, 5 `fixed-sleep`, 10 `uncontrolled-clock-or-locale` |
+| campus-coffee-consumption 02fd3d99 | 194 `repeats-production-text` | 10 `compares-incidental-prose`, 13 `swallowed-failure`, 19 `uncontrolled-clock-or-locale`, 41 `weak-assertion-of-known-value` |
+| mattermost-plugins 20a0eab | 5 `fixed-sleep`, 172 `repeats-production-text`, 5 `sets-unit-configuration` | 114 `compares-incidental-prose`, 5 `double-discards-needed-data`, 110 `uncontrolled-clock-or-locale` |
+| coffee-kitty d7849d0 | 4 `searches-console-for-log-level` | 2 `compares-incidental-prose`, 13 `weak-assertion-of-known-value` |
+
+Only seuhd-infra has modules of jq. Its tests compare no text that only a module spells out, have no `jq -e`, and
+run a module only for the actual value of a check, in the five calls of `tests/mac-agent.bats`. A copy of seuhd-infra
+at 1181d5c with the probes of the review gave the three findings that the review expected: a sentence of
+`lib/mac-report.jq` in a check of a test is `repeats-production-text` instead of `compares-incidental-prose`,
+`jq -e -n '"x" as $x | $x == $x'` is `always-passing-test`, and a check whose expected value runs `report` or `command`
+of the module, as lines 1189 and 1407 of `tests/mac-agent.bats` with their sides swapped, is a candidate of
+`expected-from-code-under-test`.
+
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the

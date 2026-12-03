@@ -14,7 +14,7 @@ places:
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, the languages whose tests run its code (`testedThrough`), and the syntax of comments and string literals. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
@@ -378,6 +378,28 @@ The detectors of Bats know these forms of a status that a test does not check:
 - `proof-by-absent-log-line`, a candidate: `[[ $output != *"<text>"* ]]` where the production code spells out the text
   with at least three words.
 
+`JqCalls` reads the calls of jq in a shell file from `ShellCommands.all`, which reads a command over its continuation
+lines and over the quotes and the command substitutions that span lines, and then the commands of its substitutions. The
+filter of a call is its first argument that is no option, no value of an option, such as `--argjson` or `-L`, and no
+redirection, and the options after the filter count as well, as jq reads them. A filter in single quotes, in double
+quotes without an expansion, or without quotes is a program of jq (`JqProgram`) at its offset in the shell file. A
+filter of `-f` and a filter with an expansion are none. `JqModules` links a test to the functions of the production
+modules of jq that its calls run: a module that a filter loads with `include` or `import` is `NAME.jq` or `NAME/NAME.jq`
+in a directory of `-L`, with each expansion as any name, as for a sourced script, or in any directory without `-L`. A
+name of the filter that the module defines is a call of the module, and so is `alias::name` after `import`. Two rules
+read the calls of jq:
+
+- `always-passing-test`: a call with `-e` or `--exit-status` and without `!` before it, whose last output compares an
+  expression with itself by `==`, `<=`, or `>=`, such as `jq -e -n '"x" as $x | $x == $x'`. The last output is the last
+  stage of the filter after `|` and `,` outside brackets, `if ... end`, and definitions. A comparison in an operand of
+  `and`, `or`, `//`, or an assignment does not count, and neither does an expression with `input`, `inputs`, or `now`.
+- `expected-from-code-under-test`, a candidate: the expected value of a check runs a function of a production module,
+  such as `[ "$output" = "$(jq -L lib 'include "report"; summary' in.json)" ]`. The expected value is the right operand
+  of a comparison in `[`, `[[`, or `test`, the second argument of `assert_equal`, and each argument of another check,
+  such as `assert_output` or the pattern of `grep`, as for the boundary values below (`CheckOperands`). Whether the
+  module is the code under test needs a review. In seuhd-infra at 1181d5c, the five calls of `lib/mac-report.jq` in
+  `tests/mac-agent.bats` compute the actual value, and the scanner reports none of them.
+
 `boundary-from-production-constant` of Bats finds a read of a constant of a limit of a production script that the
 test sources (`BatsConstraintConstant`). The scripts are those whose path matches the word after `source` or `.` in
 the test file or in a file that it loads with `load`, such as `tests/helper.bash`, with each expansion as any name:
@@ -541,6 +563,11 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
     code, so a test that shares a text with its driver gets a finding of `repeats-production-text`. So do the strings
     of a script without an extension, such as `bin/notify` with `#!/usr/bin/env bash`, in the language of its shebang.
+  - A test compares its texts with the production code of its language and of each language whose adapter names it in
+    `testedThrough` (`ScanContext.productionPhrases`). The adapter of jq names the shell, because a module of jq has no
+    tests of its own and a test of the shell runs it through `jq`, so a test of Bats that repeats a string of
+    `lib/mac-report.jq` gets a finding of `repeats-production-text`, as it does for a string of `lib/mac.sh`. A test of
+    Kotlin does not compare with a module of jq.
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
     string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
