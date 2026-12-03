@@ -1,11 +1,38 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 
 class TestFilesTest {
     private val files = TestFiles(Config.EMPTY)
+
+    @ParameterizedTest(name = "{0} with {1}")
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "tests/nas-acme/iptables | #!/usr/bin/env bash | shell",
+            "test/stub | #!/bin/sh | shell",
+            "tests/nas-acme/helper.sh | #!/usr/bin/env bash | ''",
+            "bin/iptables | #!/usr/bin/env bash | ''",
+            "testsuite/iptables | #!/usr/bin/env bash | ''",
+            "tests/notes | plain text | ''",
+            "tests/fake | #!/usr/bin/env lua | ''",
+            "tests/excluded/stub | #!/usr/bin/env bash | ''"
+        ]
+    )
+    fun `takes a script without an extension in a directory of the tests by its shebang as a support file`(
+        path: String,
+        shebang: String,
+        language: String
+    ) {
+        val excluded = "[tests]\nexclude = [{ path = \"tests/excluded/**\", reason = \"the stubs of a test\" }]\n"
+
+        assertThat(TestFiles(Config(Toml.parse(excluded))).supportOf(path, shebang)?.id.orEmpty()).isEqualTo(language)
+    }
 
     @Test
     fun `tells tests from production files by the patterns of the languages`() {

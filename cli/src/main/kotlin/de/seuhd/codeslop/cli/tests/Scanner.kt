@@ -182,7 +182,7 @@ class Scanner(
                 .filter { enabled(it.rule, file.path) }
                 .filter {
                     if (support) {
-                        it.support && context.applies(it.profile, file, support = true)
+                        it is SupportDetector && context.applies(it.profile, file, support = true)
                     } else {
                         it.profile == Detector.ANY || context.applies(it.profile, file)
                     }

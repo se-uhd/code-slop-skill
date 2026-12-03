@@ -170,7 +170,8 @@ class BatsNegatedGrep : Detector {
 
 /**
  * `uncontrolled-clock-or-locale`: a check that reads `SECONDS`, the seconds since the start of the shell, such as
- * `((SECONDS < 10))`, so the time of the run decides it. A read that only limits a polling loop passes ([Deadlines]).
+ * `((SECONDS < 10))`, also as the condition of `if` or `while`, so the time of the run decides it. A read that only
+ * limits a polling loop passes ([Deadlines]).
  */
 class BatsElapsedSeconds :
     CommandDetector(
@@ -183,7 +184,7 @@ class BatsElapsedSeconds :
         file: SourceFile,
         command: ShellCommands.Command
     ): Boolean {
-        val name = command.name
+        val name = command.words.firstOrNull { it !in KEYWORDS }.orEmpty()
         val check = name in setOf("[", "test") || name.startsWith("[[") || name.startsWith("((")
         val read = SECONDS.find(file.text.substring(command.offset, command.end))?.range?.first
         return check && read != null && !Deadlines.limits(file, command.offset + read)
@@ -191,6 +192,7 @@ class BatsElapsedSeconds :
 
     private companion object {
         private val SECONDS = Regex("""\bSECONDS\b""")
+        private val KEYWORDS = setOf("if", "elif", "while", "until", "!")
     }
 }
 
