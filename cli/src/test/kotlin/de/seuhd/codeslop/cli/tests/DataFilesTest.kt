@@ -76,7 +76,7 @@ class DataFilesTest {
 
     @Test
     fun `finds no data file by the name of a file elsewhere, by a path out of the root, or in a comment`() {
-        val script = "# reads mac/products.tsv\ncat \"\$DIR/schema.json\" \"../../../markdown-limits.json\"\n"
+        val script = $$"# reads mac/products.tsv\ncat \"$DIR/schema.json\" \"../../../markdown-limits.json\"\n"
 
         assertThat(named("bin/a.sh", script)).isEmpty()
         assertThat(named("tools/a.py", "x = \"markdown-limits.json\"\ny = \"repo/schema.json\"\n")).isEmpty()
