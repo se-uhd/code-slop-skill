@@ -123,11 +123,11 @@ class NodeConstraintConstant : Detector {
         val prefixes = context.ruleConfig(rule).strings("prefixes").orEmpty()
         val tokens = file.tokens
         return tokens.indices
-            .filter { tokens[it].kind == Token.Kind.WORD && it !in file.imports.statements }
-            .filter { !tokens.isSymbol(it - 1, ".") && CONSTANT.matches(tokens[it].text) }
-            .filter {
-                Limits.limit(tokens[it].text, prefixes) &&
-                    productionModule(file, context, tokens[it].text) != null
+            .filter { index ->
+                val token = tokens[index]
+                val reference = token.kind == Token.Kind.WORD && !tokens.isSymbol(index - 1, ".")
+                reference && index !in file.imports.statements && CONSTANT.matches(token.text) &&
+                    Limits.limit(token.text, prefixes) && productionModule(file, context, token.text) != null
             }.map { Finding(tokens.line(it), message(tokens[it].text)) }
             .distinct()
     }
