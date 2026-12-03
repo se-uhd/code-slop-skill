@@ -143,12 +143,14 @@ class ScanContext(
         }
 
     /**
-     * The normalized phrases of the string literals of the production files of [language], without documentation, and
-     * of the values of the data files that they name.
+     * The normalized phrases of the string literals of the production files that a test of [language] runs, without
+     * documentation, and of the values of the data files that they name. These are the files of [language] and of each
+     * language that names it in `testedThrough`, such as the modules of jq for a test of the shell.
      */
     fun productionPhrases(language: String): Set<Phrase> =
         phrases.getOrPut(language) {
-            val files = production(language)
+            val tested = languages.filter { language in it.testedThrough }.map { it.id }
+            val files = (listOf(language) + tested).flatMap { production(it) }
             (files.flatMap(Phrases::of) + data.of(files).flatMap(data::phrases)).toSet()
         }
 

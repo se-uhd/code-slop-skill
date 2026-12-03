@@ -35,7 +35,7 @@ class ShellLanguage : LanguageAdapter {
                 command.arguments.firstOrNull()?.filterNot { it == '"' || it == '\'' }?.let { word ->
                     when (command.name) {
                         "load" -> load(directory, word)
-                        "source", "." -> LoadPaths.anywhere(word.split('/').map { EXPANSION.replace(it, "*") })
+                        "source", "." -> anywhere(word)
                         "bats_load_library" -> word.takeIf { PLAIN.matches(it) }?.let(::library)
                         else -> null
                     }
@@ -55,8 +55,14 @@ class ShellLanguage : LanguageAdapter {
 
     private fun library(name: String): Regex = Regex(LoadPaths.ending(name).pattern + "(?:\\.bash|/load\\.bash|/load)?")
 
-    private companion object {
-        const val NAME = """[A-Za-z_][\w:-]*"""
+    companion object {
+        /**
+         * The pattern of the paths that the unquoted shell [word] names in any directory, with each expansion as any
+         * name, such as `"$ROOT/mac/$1"`.
+         */
+        fun anywhere(word: String): Regex = LoadPaths.anywhere(word.split('/').map { EXPANSION.replace(it, "*") })
+
+        private const val NAME = """[A-Za-z_][\w:-]*"""
         private val TEST_DIRECTORY = Regex("""^\$\{?BATS_TEST_DIRNAME}?/""")
         private val EXPANSION = Regex("""\$\{[^}]*}|\$\([^)]*\)|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9@*#?$!-]|`[^`]*`""")
         private val PLAIN = Regex("""[\w./@+-]+""")

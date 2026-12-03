@@ -1,0 +1,40 @@
+#!/usr/bin/env bats
+
+# The calls of jq in tests/mac-agent.bats of seuhd-infra at 1181d5c, which run the module lib/mac-report.jq, and the
+# probes of the review of 2026-12-03.
+
+# The filter of the VM stores the section in SECTION as the agent made it.
+vm_keeps_section() {
+    [ "$(jq -cS -L "$SOURCE_DIR/lib" --argjson services "$SECTION" \
+        'include "mac-report"; .services = $services | report | .services' \
+        "$SOURCE_DIR/tests/fixtures/mac-report.json")" = "$(sorted "$SECTION")" ]
+}
+
+@test "J01 the agent builds a report that the filter of the VM accepts unchanged" {
+    build_report no
+    [ "$(sorted "$(jq -c -L "$SOURCE_DIR/lib" 'include "mac-report"; report' <<<"$REPORT")")" = "$(sorted "$(jq -c '.dropped = 0' <<<"$REPORT")")" ]
+}
+
+@test "J02 the VM keeps each field of the four commands" {
+    run main
+    [ "$status" -eq 0 ]
+    [ "$(jq -cS -L "$SOURCE_DIR/lib" 'include "mac-report"; report | .commands' "$BATS_TEST_TMPDIR/ssh-stdin")" = \
+        "$(jq -cS .commands "$BATS_TEST_TMPDIR/ssh-stdin")" ]
+}
+
+@test "J03 the VM keeps what the command brew reports" {
+    brew_command
+    [ "$(jq -cnS -L "$SOURCE_DIR/lib" --argjson detail "$DETAIL" 'include "mac-report";
+        {verb: "brew", id: 1799999001, state: "done", started_at: 1, ended_at: 2} + $detail | command | del(.verb, .id, .state, .started_at, .ended_at)')" = \
+        "$(sorted "$DETAIL")" ]
+}
+
+@test "J04 a probe repeats the sentence of the module" {
+    run jq -nr -L "$SOURCE_DIR/lib" 'include "mac-report"; missing'
+    [ "$status" -eq 0 ]
+    [ "$output" = "the receiver keeps no report of an unknown schema" ] # variant J04 repeats-production-text
+}
+
+@test "J05 a probe compares a value with itself in the filter of jq -e" {
+    jq -e -n '"x" as $x | $x == $x' # variant J05 always-passing-test
+}

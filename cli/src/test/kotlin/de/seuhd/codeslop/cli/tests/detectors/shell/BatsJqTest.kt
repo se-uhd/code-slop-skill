@@ -1,0 +1,135 @@
+package de.seuhd.codeslop.cli.tests.detectors.shell
+
+import de.seuhd.codeslop.cli.tests.detectors.RepositoryScan
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/**
+ * The tests of Bats and the modules of jq that they run, as `tests/mac-agent.bats` of seuhd-infra runs
+ * `lib/mac-report.jq` with `jq -L "$SOURCE_DIR/lib" 'include "mac-report"; ...'` on 2026-12-03.
+ */
+class BatsJqTest {
+    @TempDir
+    lateinit var root: Path
+
+    private val module =
+        """
+        # The reports of the Macs.
+        def SCHEMA: 3;
+        def report: {schema: SCHEMA, sections: [.sections[] | select(. != "")]};
+        def missing: "the report of the Mac has no section of services";
+        """.trimIndent()
+
+    private val production =
+        mapOf("lib/mac-report.jq" to module, "mac/agent.sh" to "echo 'the agent sent the report'\n")
+
+    private fun errors(
+        rule: String,
+        test: String,
+        files: Map<String, String> = production
+    ): List<Int> = RepositoryScan(root).errors(rule, "tests/mac-agent.bats", test, files)
+
+    private fun candidates(
+        rule: String,
+        test: String,
+        files: Map<String, String> = production
+    ): List<Int> = RepositoryScan(root).candidates(rule, "tests/mac-agent.bats", test, files)
+
+    @Test
+    fun `takes the strings of a module of jq as production text of a test of the shell`() {
+        val test =
+            $$"""
+            @test "the VM names a report without services" {
+                run jq -nr -L "$SOURCE_DIR/lib" 'include "mac-report"; missing'
+                [ "$output" = "the report of the Mac has no section of services" ]
+                [ "$(cat sent)" = "the agent sent the report" ]
+            }
+            """.trimIndent()
+
+        assertThat(errors("repeats-production-text", test)).containsExactly(3, 4)
+        assertThat(candidates("compares-incidental-prose", test)).isEmpty()
+    }
+
+    @Test
+    fun `finds a call of jq with -e whose filter compares a value with itself`() {
+        val test =
+            $$"""
+            @test "the report holds its schema" {
+                jq -e -n '"x" as $x | $x == $x'
+                run jq --exit-status '.schema as $s | ($s == $s)' report.json
+                [ "$status" -eq 0 ]
+                jq -e \
+                    '.a == .a' report.json
+                ! jq -e '. == .' report.json
+                jq -n '. == .'
+                jq -e '.schema == 3' report.json
+                jq -e '.a == .a and .ok' report.json
+            }
+            """.trimIndent()
+
+        assertThat(errors("always-passing-test", test)).containsExactly(2, 3, 5)
+    }
+
+    @Test
+    fun `finds an expected value that a function of a production module computes, as a candidate`() {
+        val test =
+            $$"""
+            @test "the summary names the report" {
+                run bin/mac-check
+                [ "$output" = "$(jq -c -L "$SOURCE_DIR/lib" 'include "mac-report"; report' in.json)" ]
+                [[ $output == *"$(jq -c -L lib 'import "mac-report" as m; m::report' in.json)"* ]] || false
+                assert_equal "$output" "$(jq -n -L lib 'include "mac-report"; SCHEMA')"
+                assert_output --partial "$(jq -c -L lib 'include "mac-report"; report' in.json)"
+                [ "$output" = \
+                    "$(jq -c -L "$SOURCE_DIR/lib" 'include "mac-report"; report' in.json)" ]
+            }
+            """.trimIndent()
+
+        assertThat(candidates("expected-from-code-under-test", test)).containsExactly(3, 4, 5, 6, 7)
+    }
+
+    @Test
+    fun `takes no actual value, no other module, and no unknown function of a module as an expected value`() {
+        val test =
+            $$"""
+            @test "the VM accepts the report of the agent unchanged" {
+                [ "$(jq -c -L lib 'include "mac-report"; report' <<<"$REPORT")" = "$(jq -c . <<<"$REPORT")" ]
+                [ "$(jq -cS -L "$SOURCE_DIR/lib" 'include "mac-report"; report | .commands' stdin)" = \
+                    "$(jq -cS .commands stdin)" ]
+                [ "$output" = "$(jq -c -L lib 'include "mac-report"; versions' in.json)" ]
+                [ "$output" = "$(jq -c -L lib 'include "other"; report' in.json)" ]
+                [ "$output" = "$(jq -c -L tests 'include "mac-report"; report' in.json)" ]
+                [ "$output" = "$(jq -c -L lib 'import "mac-report" as m; report' in.json)" ]
+                [ "$output" = "$(jq -c -L lib -f lib/mac-report.jq in.json)" ]
+                run jq -c -L lib 'include "mac-report"; report' in.json
+                cmp out.json <(jq -c -L lib 'include "mac-report"; report' in.json)
+                [ -n "$(jq -c -L lib 'include "mac-report"; report' in.json)" ]
+            }
+            """.trimIndent()
+
+        assertThat(candidates("expected-from-code-under-test", test)).isEmpty()
+    }
+
+    @Test
+    fun `finds a module of a directory with its name and without -L, and none among the fixtures of the tests`() {
+        val files =
+            mapOf(
+                "lib/versions/versions.jq" to "def cycles: .cycles;\n",
+                "share/feeds.jq" to "def feed: .feed;\n",
+                "tests/fixtures/fake.jq" to "def fake: .fake;\n"
+            )
+        val test =
+            $$"""
+            @test "the module reads the feeds" {
+                [ "$output" = "$(jq -L lib 'include "versions"; cycles' in.json)" ]
+                [ "$output" = "$(jq 'include "feeds"; feed' in.json)" ]
+                [ "$output" = "$(jq -L tests/fixtures 'include "fake"; fake' in.json)" ]
+            }
+            """.trimIndent()
+
+        assertThat(candidates("expected-from-code-under-test", test, files)).containsExactly(2, 3)
+        assertThat(candidates("expected-from-code-under-test", test, emptyMap())).isEmpty()
+    }
+}
