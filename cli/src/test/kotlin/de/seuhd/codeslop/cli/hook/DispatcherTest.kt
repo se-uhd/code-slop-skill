@@ -53,6 +53,18 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `scans a helper that a test loads after an edit, with the rules of the test`(client: String) {
+        repository.write("tests/greet.bats", "setup() {\n  load helper\n}\n@test \"x\" {\n  same_output\n}\n")
+        repository.write("tests/helper.bash", $$"same_output() {\n  [ \"$output\" = \"$output\" ]\n}\n")
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, "tests/helper.bash"))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("tests/helper.bash:2: [always-passing-test]")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `scans the test files of a new commit`(client: String) {
         repository.write(sleepyTest, sleepy)
         repository.commit()
