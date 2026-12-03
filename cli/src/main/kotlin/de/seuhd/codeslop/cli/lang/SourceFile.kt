@@ -24,6 +24,21 @@ class SourceFile(
 
     /** The patterns of the clauses of the `case` statements of a shell script, each with its `)`. */
     val patterns: List<Span> = lexed.patterns
+
+    /** The programs of other languages in the file, such as the awk program of `awk '{ print $1 }'` in a script. */
+    val embedded: List<EmbeddedProgram> = lexed.programs
+
+    /**
+     * The [embedded] programs, each as a source file of its language with the text of this file outside the program
+     * blanked, so that its offsets and lines are those of this file.
+     */
+    val programs: List<SourceFile> by lazy {
+        embedded.map { program ->
+            val blanked = CharArray(text.length) { if (text[it] == '\n') '\n' else ' ' }
+            text.toCharArray(blanked, program.span.start, program.span.start, program.span.end)
+            SourceFile(path, program.language, String(blanked))
+        }
+    }
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 

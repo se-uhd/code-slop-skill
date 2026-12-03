@@ -184,6 +184,53 @@ class CommentExtractorTest {
         assertThat(groups.first().lines).containsExactly("Reports the commands.", "Started every minute.")
     }
 
+    @Test
+    fun `reads the comments of a program in a shell script with the conventions of its language`() {
+        val script =
+            $$"#!/usr/bin/env bash\n# ADR-001 the agent\nlisten() {\n    awk '/^p/ { pid = 1 }\n" +
+                $$"        # Skip the loopback addresses.\n        { print pid }' \"$1\"\n" +
+                "    jq -n '# Not the header of a module.\n        .[0]'\n" +
+                $$"    perl -e 'my $n = $#ARGV; # no comment\n        # A comment of perl.\n        print $n'\n}\n"
+
+        val groups = groups("shell", "mac/agent.sh", script)
+
+        assertThat(groups.map { it.line to it.kind }).containsExactly(1 to DOC, 5 to LINE, 7 to LINE, 10 to LINE)
+        assertThat(groups.map { it.lines.last() }).containsExactly(
+            "ADR-001 the agent",
+            "Skip the loopback addresses.",
+            "Not the header of a module.",
+            "A comment of perl."
+        )
+        assertThat(groups.filter { it.license }).isEmpty()
+    }
+
+    @Test
+    fun `a comment of a program above a definition of its language is a doc comment of the program`() {
+        val script =
+            "f() {\n    jq -n '\n        # entry: one entry.\n        def entry: {name};\n" +
+                "        [entry]'\n}\n"
+
+        val groups = groups("shell", "lib/report.sh", script)
+
+        assertThat(groups.map { it.line to it.kind }).containsExactly(3 to DOC)
+    }
+
+    @Test
+    fun `an exemption comment of a program exempts the code of the program below it, and no line after it`() {
+        val rule = "no-avoided-words-in-comments"
+        val exemption = ExemptionComment(emptyList(), setOf(rule))
+        val script =
+            "awk '\n    # code-slop: allow $rule the name of a field\n    { print \"quietly\" }' f\n" +
+                "# quietly\n"
+        val file = SourceFile("a.sh", checkNotNull(Languages.byId("shell")), script)
+        val groups = CommentExtractor(CommentSyntax.of("shell", emptyList()), exemption).groups(file)
+
+        val exempt = CommentExemptions(file, groups, exemption)
+
+        assertThat(exempt.covers(rule, 3)).isTrue()
+        assertThat(exempt.covers(rule, 4)).isFalse()
+    }
+
     companion object {
         private val DOC = CommentGroup.Kind.DOC
         private val LINE = CommentGroup.Kind.LINE

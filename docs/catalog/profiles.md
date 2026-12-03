@@ -1987,6 +1987,62 @@ use scripting additions
 tell application "Mail" to activate
 ```
 
+### awk/comments: Comments in awk
+
+The profile states how the rules of comments appear in awk.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```awk
+BEGIN { FS = "\t" }
+# Skip the second line of each port.
+seen[$1, $2]++ { next }
+{ print $1 }
+```
+
+Good:
+
+```awk
+BEGIN { FS = "\t" }
+# ADR-012 lsof lists a port once for each address
+seen[$1, $2]++ { next }
+{ print $1 }
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```awk
+BEGIN { FS = "\t" }
+# seconds ELAPSED: the seconds of the time that ps prints for a process, such as 01:02:03.
+# ps prints [[DD-]HH:]MM:SS, so the fields come from the end.
+# The days come first when the process ran for more than a day.
+# The hours come next when it ran for more than an hour.
+# The minutes and the seconds always come last.
+function seconds(elapsed, parts, count) {
+    count = split(elapsed, parts, /[-:]/)
+    return parts[count] + 60 * parts[count - 1]
+}
+```
+
+Good:
+
+```awk
+BEGIN { FS = "\t" }
+# seconds ELAPSED: the seconds of the time that ps prints for a process, such as 01:02:03.
+function seconds(elapsed, parts, count) {
+    count = split(elapsed, parts, /[-:]/)
+    return parts[count] + 60 * parts[count - 1]
+}
+```
+
 ### go/comments: Comments in Go
 
 The profile states how the rules of comments appear in go.
@@ -2345,6 +2401,59 @@ Good:
 hs.hotkey.bind(mods, key, fn)
 ```
 
+### perl/comments: Comments in Perl
+
+The profile states how the rules of comments appear in perl.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```perl
+use strict;
+for my $pid (@ARGV) {
+    # Ask the kernel for the path of the process.
+    print "$pid\n";
+}
+```
+
+Good:
+
+```perl
+use strict;
+for my $pid (@ARGV) {
+    # ADR-015 proc_pidpath of macOS through syscall 336
+    print "$pid\n";
+}
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```perl
+use strict;
+# status: the status of the last child, as bash gives it.
+# A child that a signal ended has the status 128 plus the number of the signal.
+# Any other child has its exit code.
+# The value of $? holds both in its bits.
+# The low 7 bits hold the signal, and the high bits the exit code.
+sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }
+```
+
+Good:
+
+```perl
+use strict;
+# status: the status of the last child, as bash gives it: 128 plus the number of the signal
+# that ended it, or else its exit code.
+sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }
+```
+
 ### python/comments: Comments in Python
 
 The profile states how the rules of comments appear in python.
@@ -2365,6 +2474,55 @@ Good:
 ```python
 # ADR-002 the export is UTF-8
 text = open(path).read()
+```
+
+### sed/comments: Comments in sed
+
+The profile states how the rules of comments appear in sed.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```sed
+s/[[:space:]]*$//
+# Delete the empty lines.
+/^$/d
+```
+
+Good:
+
+```sed
+s/[[:space:]]*$//
+# ADR-007 a blank line ends a record
+/^$/d
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```sed
+# Removes the spaces at the end of each line.
+# Then it deletes the empty lines.
+# A blank line ends a record, so the records follow each other.
+# The script reads the file of the records.
+# It prints the result to stdout.
+s/[[:space:]]*$//
+/^$/d
+```
+
+Good:
+
+```sed
+# Removes the spaces at the end of each line and the empty lines, so that the records follow
+# each other.
+s/[[:space:]]*$//
+/^$/d
 ```
 
 ### shell/comments: Comments in shell scripts

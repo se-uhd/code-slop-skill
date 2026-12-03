@@ -36,6 +36,7 @@ class LanguagesTest {
         assertThat(Minimal.scanned).isTrue()
         assertThat(Languages.of("bin/run", listOf(Minimal)) { "#!/bin/sh" }).isNull()
         assertThat(listOf(Minimal.interpreters, Minimal.generated, Minimal.reserved)).allMatch { it.isEmpty() }
+        assertThat(Minimal.programs).isNull()
     }
 
     @Test
@@ -53,7 +54,10 @@ class LanguagesTest {
         "'#! /bin/bash -e', shell",
         "'#!/usr/local/bin/lua5.4', lua",
         "'#!/usr/bin/osascript', applescript",
-        "'#!/usr/bin/env -S jq -f', jq"
+        "'#!/usr/bin/env -S jq -f', jq",
+        "'#!/usr/bin/awk -f', awk",
+        "'#!/usr/bin/env perl -w', perl",
+        "'#!/bin/sed -f', sed"
     )
     fun `finds the language of a script without an extension by the interpreter of its shebang`(
         line: String,
@@ -80,6 +84,10 @@ class LanguagesTest {
         "lua/a.lua, lua",
         "scripts/a.applescript, applescript",
         "lib/mac-report.jq, jq",
+        "scripts/ports.awk, awk",
+        "lib/Report.pm, perl",
+        "bin/clean.pl, perl",
+        "scripts/trim.sed, sed",
         "systemd/mac-update-poll.service, systemd",
         "systemd/seuhd-infra-notify-failure@.service, systemd",
         "systemd/mac-update-poll.timer, systemd",
@@ -123,7 +131,9 @@ class LanguagesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["kotlin", "swift", "go", "python", "shell", "lua", "applescript", "typescript"])
+    @ValueSource(
+        strings = ["kotlin", "swift", "go", "python", "shell", "lua", "applescript", "typescript", "awk", "perl", "sed"]
+    )
     fun `finds an adapter by its id`(id: String) {
         assertThat(Languages.byId(id)?.id).isEqualTo(id)
     }

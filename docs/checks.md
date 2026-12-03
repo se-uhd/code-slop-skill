@@ -213,8 +213,13 @@ the start of a file or directly above a definition with `def`, and a comment in 
 to the `;` that closes it, is none. A comment of jq goes on in the next line after an odd number of backslashes, as the
 manual of jq says. A unit file of systemd has the suffix of a unit type, such as `.service` or `.timer`, and only a line
 that starts with `#` or `;` is a comment. Its doc comment is the comment before the first section, and a drop-in file
-`.conf` has no language. A directive is no comment for the comment rules and no prose for the writing rules, also in
-`code-slop writing`. A shebang is a directive only on the first line. A file that a
+`.conf` has no language. awk, Perl, and sed have profiles too, for their files (`.awk`, `.pl`, `.pm`, `.sed`) and for
+their programs in a shell script: the string argument of `awk`, `perl -e`, `sed -e`, `sed` with one script, and `jq`,
+and the heredoc from which such a command reads its program. A comment of a program follows the conventions of the
+language of the program, such as a doc comment above a function of awk or a `def` of jq, and the rules of the
+language of the file, and it never documents the file. A comment of Perl and of sed is a line that starts with `#`,
+because `$#array` and a pattern such as `s#a#b#` hold a `#` too. A directive is no comment for the comment rules and no
+prose for the writing rules, also in `code-slop writing`. A shebang is a directive only on the first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
 (ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its

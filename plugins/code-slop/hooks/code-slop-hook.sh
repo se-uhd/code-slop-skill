@@ -100,7 +100,7 @@ script() {
 # CLI reads it in lowercase. grep reads the fields of the event in linear time, and skips the content of a file in
 # tool_response, because JSON escapes the quotes in it. LauncherTest checks the list of extensions against the language
 # adapters, and PostFormsTest the forms of the posts.
-extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript|jq|service|socket|device|mount|automount|swap|target|path|timer|slice|scope'
+extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript|jq|awk|pl|pm|sed|service|socket|device|mount|automount|swap|target|path|timer|slice|scope'
 files='(\.('"$extensions"')|code-slop\.toml)'
 command='"command" *: *"([^"\\]|\\.)*'
 if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then

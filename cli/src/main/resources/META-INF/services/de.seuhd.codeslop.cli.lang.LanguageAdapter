@@ -8,3 +8,6 @@ de.seuhd.codeslop.cli.lang.python.PythonLanguage
 de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
 de.seuhd.codeslop.cli.lang.jq.JqLanguage
 de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
+de.seuhd.codeslop.cli.lang.awk.AwkLanguage
+de.seuhd.codeslop.cli.lang.perl.PerlLanguage
+de.seuhd.codeslop.cli.lang.sed.SedLanguage

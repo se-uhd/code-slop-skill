@@ -1,11 +1,14 @@
 package de.seuhd.codeslop.cli.lang
 
 import de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
+import de.seuhd.codeslop.cli.lang.awk.AwkLanguage
 import de.seuhd.codeslop.cli.lang.go.GoLanguage
 import de.seuhd.codeslop.cli.lang.jq.JqLanguage
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.lang.lua.LuaLanguage
+import de.seuhd.codeslop.cli.lang.perl.PerlLanguage
 import de.seuhd.codeslop.cli.lang.python.PythonLanguage
+import de.seuhd.codeslop.cli.lang.sed.SedLanguage
 import de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
 import de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
 import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
@@ -120,6 +123,34 @@ class LexerCasesTest {
         assertThat(parts.comments).containsExactly("# a", "; b", "# c")
         assertThat(parts.strings).isEmpty()
         assertThat(parts.code.lines()[4]).isEqualTo("ExecStart=/bin/sh -c 'echo # d; true' ; e")
+    }
+
+    @Test
+    fun `reads a comment of awk after code, but no hash in a string or a regular expression`() {
+        val text = $$"/^#/ { next } # a\n$0 ~ /x#y/ && n = \"#\" / 2 # b\n"
+
+        val parts = lex(text, AwkLanguage())
+
+        assertThat(parts.comments).containsExactly("# a", "# b")
+        assertThat(parts.strings).containsExactly("^#", "x#y", "#")
+    }
+
+    @Test
+    fun `reads a comment of perl only where a line starts, so that the hash of an array or a pattern is code`() {
+        val text = $$"# a\nmy $n = $#ARGV; s#x#y#; # b\n    # c\nprint \"\n# d\n\";\n"
+
+        val parts = lex(text, PerlLanguage())
+
+        assertThat(parts.comments).containsExactly("# a", "# c")
+        assertThat(parts.strings).containsExactly("\n# d\n")
+    }
+
+    @Test
+    fun `reads a comment of sed only where a line starts, so that a hash in a pattern is code`() {
+        val parts = lex("# a\ns/#.*//\n  # b\n", SedLanguage())
+
+        assertThat(parts.comments).containsExactly("# a", "# b")
+        assertThat(parts.code.lines()[1]).isEqualTo("s/#.*//")
     }
 
     @Test

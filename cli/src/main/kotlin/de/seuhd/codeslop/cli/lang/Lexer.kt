@@ -13,7 +13,8 @@ object Lexer {
      * The output of the lexer. [unquoted] holds the string literals that no quote opens, such as the bodies of the
      * heredocs of a shell script, each a string token of its whole text. [patterns] holds the patterns of the clauses
      * of the `case` statements of a shell script, each with its `)`, after which a command starts. A bracket of a
-     * pattern is no bracket of the code, so [code] blanks it.
+     * pattern is no bracket of the code, so [code] blanks it. [programs] holds the programs of other languages in the
+     * strings and heredocs of a shell script.
      */
     class Result(
         val code: String,
@@ -21,7 +22,8 @@ object Lexer {
         val strings: List<Span>,
         val parts: List<TemplatePart> = emptyList(),
         val unquoted: List<Span> = emptyList(),
-        val patterns: List<Span> = emptyList()
+        val patterns: List<Span> = emptyList(),
+        val programs: List<EmbeddedProgram> = emptyList()
     )
 
     fun lex(
@@ -165,7 +167,8 @@ private abstract class BaseLexer(
 
     fun result(
         unquoted: List<Span> = emptyList(),
-        patterns: List<Span> = emptyList()
+        patterns: List<Span> = emptyList(),
+        programs: List<EmbeddedProgram> = emptyList()
     ): Lexer.Result =
         Lexer.Result(
             code.toString(),
@@ -173,7 +176,8 @@ private abstract class BaseLexer(
             strings.sortedBy { it.start },
             parts,
             unquoted,
-            patterns.sortedBy { it.start }
+            patterns.sortedBy { it.start },
+            programs.sortedBy { it.span.start }
         )
 }
 
@@ -717,11 +721,13 @@ private const val REGEX_AFTER = "(,=:[!&|?{};+-*%<>~^"
 private val REGEX_KEYWORDS =
     setOf("return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await")
 
-private class Heredoc(
+internal class Heredoc(
     private val delimiter: String,
     private val tabs: Boolean,
     val expands: Boolean
 ) {
+    var program: LanguageAdapter? = null
+
     fun closes(line: String): Boolean = (if (tabs) line.trimStart('\t') else line) == delimiter
 }
 
@@ -732,10 +738,10 @@ private class Heredocs(
     private val pending = ArrayDeque<Heredoc>()
     val bodies = mutableListOf<Span>()
 
-    fun open(match: MatchResult) {
+    fun open(match: MatchResult): Heredoc {
         val delimiter = match.groups["delimiter"]?.value.orEmpty()
         val expands = match.groups["escape"]?.value == "" && match.groups["quote"]?.value == ""
-        pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", expands))
+        return Heredoc(delimiter, match.groups["tabs"]?.value == "-", expands).also { pending.addLast(it) }
     }
 
     fun read() {
@@ -749,6 +755,7 @@ private class Heredocs(
             val end = minOf(lexer.pos, lexer.limit)
             if (heredoc.expands) body(start, end) else lexer.string(start, end)
             bodies += Span(start, end)
+            heredoc.program?.let { lexer.programs += EmbeddedProgram(it, Span(start, end)) }
             lexer.pos = minOf(lexer.lineEnd(end) + 1, lexer.limit)
         }
     }
@@ -879,40 +886,76 @@ private class ShellLexer(
     private val ansiC = StringForm("'", multiLine = true)
     private val heredocs = Heredocs(this)
     val patterns = mutableListOf<Span>()
+    val programs = mutableListOf<EmbeddedProgram>()
 
     fun run(): Lexer.Result {
         code(null)
-        return result(heredocs.bodies, patterns)
+        return result(heredocs.bodies, patterns, programs)
     }
 
     private fun code(stop: Char?) {
         val cases = CaseStatements(this)
+        val words = ProgramWords(text, programs)
         var depth = 0
-        while (pos < limit) {
-            if (cases.read()) continue
-            if (text[pos] == stop && depth == 0) return
-            depth += token(stop)
+        var open = true
+        while (open && pos < limit) {
+            when {
+                cases.read() -> words.end()
+                text[pos] == stop && depth == 0 -> open = false
+                else -> depth += token(stop, words)
+            }
         }
+        words.end()
     }
 
-    private fun token(stop: Char?): Int {
+    private fun token(
+        stop: Char?,
+        words: ProgramWords
+    ): Int {
         val c = text[pos]
+        val start = pos
         when {
-            c == '\n' -> heredocs.read()
-            c == '#' && commentStarts(text, pos) -> lineComment()
-            c == '$' || c == '\'' || c == '"' -> quote(c)
-            c == '\\' -> pos += 2
-            text.startsWith("((", pos) -> arithmetic()
-            c == '<' -> redirection()
-            else -> return step(c, stop)
+            c == '\n' -> {
+                words.end()
+                heredocs.read()
+            }
+
+            c == '#' && commentStarts(text, pos) -> {
+                words.space()
+                lineComment()
+            }
+
+            c == '$' || c == '\'' || c == '"' -> {
+                words.quoted(start, quote(c), pos)
+            }
+
+            c == '\\' -> {
+                words.escape(pos)
+                pos += 2
+            }
+
+            text.startsWith("((", pos) -> {
+                arithmetic()
+                words.char(start, pos)
+            }
+
+            c == '<' -> {
+                redirection(words)
+            }
+
+            else -> {
+                return step(c, stop, words)
+            }
         }
         return 0
     }
 
     private fun step(
         c: Char,
-        stop: Char?
+        stop: Char?,
+        words: ProgramWords
     ): Int {
+        words.symbol(pos)
         pos++
         return when {
             stop != ')' -> 0
@@ -928,28 +971,33 @@ private class ShellLexer(
         pos = end
     }
 
-    private fun quote(c: Char) {
-        when {
+    private fun quote(c: Char): Span? {
+        val start = pos
+        val open =
+            when {
+                c == '\'' -> 1
+                c == '$' && text.startsWith("'", pos + 1) -> 2
+                else -> 0
+            }
+        return when {
             c == '"' -> {
                 doubleQuoted()
             }
 
-            c == '\'' -> {
-                quoted(single)
-            }
-
-            text.startsWith("'", pos + 1) -> {
+            open == 0 -> {
                 pos++
-                quoted(ansiC)
+                null
             }
 
             else -> {
-                pos++
+                pos += open - 1
+                quoted(if (open == 1) single else ansiC)
+                Span(start + open, if (pos > start + open && text[pos - 1] == '\'') pos - 1 else pos)
             }
         }
     }
 
-    private fun doubleQuoted() {
+    private fun doubleQuoted(): Span? {
         val open = pos
         val contentStart = pos + 1
         pos = contentStart
@@ -958,6 +1006,7 @@ private class ShellLexer(
         val tokenEnd = minOf(end + 1, limit)
         literal(open, contentStart, end, tokenEnd, interpolations)
         pos = tokenEnd
+        return Span(contentStart, end).takeIf { interpolations.isEmpty() }
     }
 
     fun substitutions(ends: () -> Boolean): List<Interpolation> {
@@ -996,12 +1045,24 @@ private class ShellLexer(
         }
     }
 
-    private fun redirection() {
+    private fun redirection(words: ProgramWords) {
         val match = heredoc.matchAt(text, pos)
+        val start = pos
         when {
-            text.startsWith("<<<", pos) -> pos += HERE_STRING.length
-            match != null -> heredocs.open(match).also { pos = match.range.last + 1 }
-            else -> pos++
+            text.startsWith(HERE_STRING, pos) -> {
+                pos += HERE_STRING.length
+                words.redirection(start, pos)
+            }
+
+            match != null -> {
+                pos = match.range.last + 1
+                words.heredoc(start, pos, heredocs.open(match))
+            }
+
+            else -> {
+                words.redirection(pos)
+                pos++
+            }
         }
     }
 

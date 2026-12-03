@@ -1,0 +1,30 @@
+#!/usr/bin/env bats
+
+# The programs of perl, awk, and jq in the commands of the tests, with the real cases of seuhd-infra at 1181d5c: the
+# lock of take_lock in mac/agent.sh, which perl polls up to a deadline, gives no fixed-sleep, and neither do the lines
+# of the awk program of listeners_now. A sleep of the shell after a program on the same line stays a finding.
+
+@test "the lock waits for the other run" {
+    exec 9>>"$BATS_TEST_TMPDIR/lock"
+    run perl -e 'use Fcntl ":flock"; open my $lock, ">&=", 9 or exit 1; my $wait = shift;
+             until (flock $lock, LOCK_EX | LOCK_NB) { exit 75 if $wait-- <= 0; sleep 1 }' 3
+    [ "$status" -eq 0 ]
+}
+
+@test "the agent lists the ports of the processes" {
+    run awk '/^p/ { pid = substr($0, 2); user = "?"; uid = "?" }
+        /^n/ {
+            port = $0
+            sub(/^.*:/, "", port)
+            if (host ~ /^127\./ || host == "[::1]" || port !~ /^[1-9][0-9]*$/ || seen[pid, port]++) next
+            print pid "\t" port "\t" user "\t" uid
+        }' "$BATS_TEST_TMPDIR/lsof"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$(printf '%s\t%s\t%s\t%s' 1 22 root 0)" ]
+}
+
+@test "the report waits for the next run" {
+    run jq -n '{sent_at: 1}'
+    [ "$status" -eq 0 ]
+    jq -n '{a: 1}' >"$BATS_TEST_TMPDIR/out"; sleep 2 # variant P01 fixed-sleep
+}
