@@ -1987,6 +1987,54 @@ use scripting additions
 tell application "Mail" to activate
 ```
 
+### dockerfile/comments: Comments in Dockerfiles
+
+The profile states how the rules of comments appear in dockerfile.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```dockerfile
+FROM bash:3.2.57
+# Link bash to /bin/bash as on a Mac.
+RUN ln -s /usr/local/bin/bash /bin/bash
+```
+
+Good:
+
+```dockerfile
+FROM bash:3.2.57
+# ADR-014 the bash of macOS in the place of macOS
+RUN ln -s /usr/local/bin/bash /bin/bash
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```dockerfile
+# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
+# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
+# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl. bats comes from the
+# image of bats-core. The image has no network access when the tests run, so every tool comes
+# from the image and none from a download.
+FROM bash:3.2.57
+```
+
+Good:
+
+```dockerfile
+# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
+# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
+# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl.
+FROM bash:3.2.57
+```
+
 ### go/comments: Comments in Go
 
 The profile states how the rules of comments appear in go.
@@ -2345,6 +2393,50 @@ Good:
 hs.hotkey.bind(mods, key, fn)
 ```
 
+### newsyslog/comments: Comments in newsyslog.conf
+
+The profile states how the rules of comments appear in newsyslog.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```newsyslog
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN # launchd opens the log for each run
+```
+
+Good:
+
+```newsyslog
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN # ADR-012 a log without a process to signal
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```newsyslog
+# Installed by mac/install.sh as /etc/newsyslog.d/de.se-uhd.mac-agent.conf. newsyslog of macOS
+# then rotates the log of the agent at 1000 kB and keeps 4 older files, compressed: with the
+# count 3, the files .0 to .3. The flag N is for a log without a process to signal: launchd
+# opens the log for each run of the agent.
+# logfilename                        mode  count  size  when  flags
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN
+```
+
+Good:
+
+```newsyslog
+# Installed by mac/install.sh as /etc/newsyslog.d/de.se-uhd.mac-agent.conf. newsyslog of macOS
+# then rotates the log of the agent at 1000 kB and keeps 4 older files, compressed.
+# logfilename                        mode  count  size  when  flags
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN
+```
+
 ### python/comments: Comments in Python
 
 The profile states how the rules of comments appear in python.
@@ -2435,6 +2527,52 @@ Good:
 warn() { log "WARNING: $*"; }
 ```
 
+### shellcheckrc/comments: Comments in shellcheckrc files
+
+The profile states how the rules of comments appear in shellcheckrc.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```shellcheckrc
+external-sources=true
+# Look for the sourced files relative to the checked script.
+source-path=SCRIPTDIR
+```
+
+Good:
+
+```shellcheckrc
+external-sources=true
+# ADR-003 the libraries that the scripts source by their own directory
+source-path=SCRIPTDIR
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```shellcheckrc
+# Follow the source lines between bin/, lib/, nas/acme/, and tests/. ShellCheck reads the
+# sourced file of each source line, also one outside the files that a run names, and looks
+# for it relative to the directory of the checked script. Each script names its libraries by
+# that directory, so the same rules hold in the container of the tests and on the VM. The
+# tests source the scripts of bin/ the same way.
+external-sources=true
+```
+
+Good:
+
+```shellcheckrc
+# Follow the source lines between bin/, lib/, nas/acme/, and tests/.
+external-sources=true
+```
+
 ### swift/comments: Comments in Swift
 
 The profile states how the rules of comments appear in swift.
@@ -2523,6 +2661,56 @@ Good:
 Description=Mattermost
 ```
 
+### toml/comments: Comments in TOML
+
+The profile states how the rules of comments appear in toml.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```toml
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS" # A prefix such as temurin-25 would take the newest version that a machine has.
+```
+
+Good:
+
+```toml
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS" # ADR-019 the same version on every machine
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```toml
+# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from
+# tests/Dockerfile (Ubuntu 26.04, the release on the VM). test-nas and the second step of check
+# run in a container built from tests/nas.Dockerfile instead, and test-mac and the third step
+# in one built from tests/mac.Dockerfile. The host needs Docker, and the tools
+# below for the Git hook and the hooks of the coding agents, which run on the host. The VM does
+# not use mise: its runtime dependencies come from apt, see README.md.
+
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS"
+```
+
+Good:
+
+```toml
+# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from a
+# Dockerfile of tests/. The host needs Docker, and the tools below for the hooks.
+
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS"
+```
+
 ### typescript/comments: Comments in TypeScript and JavaScript
 
 The profile states how the rules of comments appear in typescript.
@@ -2582,4 +2770,110 @@ Good:
 
 ```typescript
 const retries = 0;
+```
+
+### xml/comments: Comments in XML
+
+The profile states how the rules of comments appear in xml.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```xml
+<plist version="1.0">
+<dict>
+    <key>StartInterval</key>
+    <integer>300</integer> <!-- every 5 minutes -->
+</dict>
+</plist>
+```
+
+Good:
+
+```xml
+<plist version="1.0">
+<dict>
+    <key>StartInterval</key>
+    <integer>300</integer> <!-- ADR-012 the interval of the agent -->
+</dict>
+</plist>
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rendered by mac/install.sh into /Library/LaunchDaemons: starts mac/agent.sh as root at
+     boot and every 5 minutes. launchd never runs two copies of a job at a time, so a run that
+     takes longer than 5 minutes delays the next one. The agent writes its errors to the log
+     that StandardErrorPath names, and newsyslog rotates that log by the rules of
+     mac/newsyslog.conf. -->
+<plist version="1.0">
+</plist>
+```
+
+Good:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rendered by mac/install.sh into /Library/LaunchDaemons: starts mac/agent.sh as root at
+     boot and every 5 minutes. launchd never runs two copies of a job at a time. -->
+<plist version="1.0">
+</plist>
+```
+
+### yaml/comments: Comments in YAML
+
+The profile states how the rules of comments appear in yaml.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```yaml
+lineLength: 120
+files:
+  - path: CLAUDE.md
+    maxLines: 200 # The documentation of Claude Code advises less than 200 lines per CLAUDE.md file.
+```
+
+Good:
+
+```yaml
+lineLength: 120
+files:
+  - path: CLAUDE.md
+    maxLines: 200 # ADR-010 the limit of the documentation of Claude Code
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```yaml
+# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
+# mise run check (.claude/code-slop/code-slop.toml). Every Markdown file that Git tracks or would track needs an entry,
+# and the first entry that matches a file applies. Each entry names the source of its limits, which the message of a
+# violation repeats. In every file, a line of prose has at most lineLength characters, as in the other repositories
+# of se-uhd. When a file breaks a size limit, move text verbatim to another file. A limit is not raised to fit a file.
+lineLength: 120
+```
+
+Good:
+
+```yaml
+# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
+# mise run check. Every Markdown file that Git tracks needs an entry, and the first entry that matches a file applies.
+lineLength: 120
 ```

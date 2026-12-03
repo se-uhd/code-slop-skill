@@ -1,0 +1,44 @@
+# How the comment rules show in YAML. A doc comment is the comment block at the start of a file or directly above a
+# key, which can start an entry of a sequence, such as a step of a workflow. YAML defines no doc comment, but helm-docs
+# reads a comment with `# --` above a key of values.yaml as the description of the key. The workflows, the Compose
+# files, and the settings of Spring of the consumers describe a key in a comment above it. A comment after a value,
+# above an entry without a key, or above a blank line is no doc comment.
+title = "Comments in YAML"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-lead = '''^\s*(?:-\s+)*(?:"[^"]*"|'[^']*'|[^\s#'"\[\]{}|>&!*%@`,?:-][^#]*?)\s*:(?:\s|$)'''
+# The schema of the language server of YAML, the switches of yamllint, the exemptions of zizmor, and the version after
+# the commit of a pinned action, such as `# v7.0.1`, which Dependabot updates with the commit.
+directives = [
+  '^#\s?yaml-language-server:', '^#\s?yamllint (?:disable|enable)', '^#\s?zizmor:', '^#\s?v?\d+(?:\.\d+)+\s*$',
+]
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = '''
+lineLength: 120
+files:
+  - path: CLAUDE.md
+    maxLines: 200 # The documentation of Claude Code advises less than 200 lines per CLAUDE.md file.'''
+good = '''
+lineLength: 120
+files:
+  - path: CLAUDE.md
+    maxLines: 200 # ADR-010 the limit of the documentation of Claude Code'''
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = '''
+# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
+# mise run check (.claude/code-slop/code-slop.toml). Every Markdown file that Git tracks or would track needs an entry,
+# and the first entry that matches a file applies. Each entry names the source of its limits, which the message of a
+# violation repeats. In every file, a line of prose has at most lineLength characters, as in the other repositories
+# of se-uhd. When a file breaks a size limit, move text verbatim to another file. A limit is not raised to fit a file.
+lineLength: 120'''
+good = '''
+# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
+# mise run check. Every Markdown file that Git tracks needs an entry, and the first entry that matches a file applies.
+lineLength: 120'''

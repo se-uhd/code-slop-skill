@@ -29,6 +29,7 @@ object Lexer {
         when (syntax) {
             is Syntax.CLike -> CLexer(text, syntax, path.substringAfterLast('.', "").lowercase() in syntax.jsx).run()
             Syntax.Shell -> ShellLexer(text).run()
+            Syntax.Yaml -> YamlLexer(text).run()
         }
 }
 
@@ -171,10 +172,11 @@ private class CLexer(
 ) : BaseLexer(text) {
     private val elements = if (jsx) JsxElements(this) else null
     private val templates = Templates(this)
+    private val heredocs = Heredocs(this).takeIf { syntax.heredocs }
 
     fun run(): Lexer.Result {
         code(null)
-        return result()
+        return result(heredocs?.bodies.orEmpty())
     }
 
     fun code(stop: Char?) {
@@ -197,6 +199,7 @@ private class CLexer(
         when {
             block != null && text.startsWith(block.first, pos) -> blockComment(block)
             lineComment() -> commentAt()
+            heredocs?.token() == true -> Unit
             expressionLiteral() -> Unit
             level != null -> longString(level)
             hashes != null -> rawString(hashes)
@@ -249,7 +252,8 @@ private class CLexer(
 
     private fun lineComment(): Boolean =
         syntax.lineComments.any { text.startsWith(it, pos) } &&
-            (!syntax.lineStartComments || text.substring(text.lastIndexOf('\n', pos - 1) + 1, pos).isBlank())
+            (!syntax.lineStartComments || text.substring(text.lastIndexOf('\n', pos - 1) + 1, pos).isBlank()) &&
+            !(syntax.escapedComments && text.getOrNull(pos - 1) == '\\')
 
     private fun longString(level: Int) {
         val start = pos + level + 2
@@ -713,18 +717,52 @@ private class Heredoc(
 }
 
 private class Heredocs(
-    private val lexer: ShellLexer
+    private val lexer: BaseLexer,
+    private val substitutions: (() -> List<Interpolation>)? = null
 ) {
     private val text = lexer.text
     private val pending = ArrayDeque<Heredoc>()
     val bodies = mutableListOf<Span>()
 
-    fun open(match: MatchResult) {
-        val delimiter = match.groups["delimiter"]?.value.orEmpty()
-        val expands = match.groups["escape"]?.value == "" && match.groups["quote"]?.value == ""
-        pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", expands))
+    /**
+     * Opens the heredoc of `<<WORD` at [at], and gives the position after it, or after a here-string `<<<`. Gives null
+     * where neither starts. Without [substitutions], each body is a string, as in a Dockerfile.
+     */
+    fun open(at: Int): Int? {
+        val match = HEREDOC.matchAt(text, at)
+        return when {
+            text.startsWith(HERE_STRING, at) -> {
+                at + HERE_STRING.length
+            }
+
+            match != null -> {
+                val delimiter = match.groups["delimiter"]?.value.orEmpty()
+                val expands = match.groups["escape"]?.value == "" && match.groups["quote"]?.value == ""
+                pending.addLast(Heredoc(delimiter, match.groups["tabs"]?.value == "-", expands))
+                match.range.last + 1
+            }
+
+            else -> {
+                null
+            }
+        }
     }
 
+    /**
+     * Reads a heredoc operator, or the bodies of the heredocs that its line opened at the line break, where the lexer
+     * of a language with C-like comments stands, and gives whether it read one.
+     */
+    fun token(): Boolean {
+        val at = lexer.pos
+        when {
+            text.startsWith("<<", at) -> lexer.pos = open(at) ?: (at + 1)
+            text[at] == '\n' -> read()
+            else -> return false
+        }
+        return true
+    }
+
+    /** Reads the bodies of the heredocs that the line before opened, from the line break at the position. */
     fun read() {
         lexer.pos++
         while (pending.isNotEmpty()) {
@@ -734,7 +772,8 @@ private class Heredocs(
                 lexer.pos = lexer.lineEnd(lexer.pos) + 1
             }
             val end = minOf(lexer.pos, lexer.limit)
-            if (heredoc.expands) body(start, end) else lexer.string(start, end)
+            val expand = substitutions
+            if (heredoc.expands && expand != null) body(start, end, expand) else lexer.string(start, end)
             bodies += Span(start, end)
             lexer.pos = minOf(lexer.lineEnd(end) + 1, lexer.limit)
         }
@@ -742,29 +781,34 @@ private class Heredocs(
 
     private fun body(
         start: Int,
-        end: Int
+        end: Int,
+        expand: () -> List<Interpolation>
     ) {
         val later = pending.toList()
         val outer = lexer.limit
         pending.clear()
         lexer.limit = end
         lexer.pos = start
-        val interpolations = lexer.substitutions { false }
+        val interpolations = expand()
         pending.clear()
         pending.addAll(later)
         lexer.limit = outer
         lexer.literal(start, start, end, end, interpolations)
+    }
+
+    private companion object {
+        const val HERE_STRING = "<<<"
+        private val HEREDOC =
+            Regex("""<<(?<tabs>-?)[ \t]*(?<escape>\\?)(?<quote>['"]?)(?<delimiter>[A-Za-z_]\w*)\k<quote>""")
     }
 }
 
 private class ShellLexer(
     text: String
 ) : BaseLexer(text) {
-    private val heredoc =
-        Regex("""<<(?<tabs>-?)[ \t]*(?<escape>\\?)(?<quote>['"]?)(?<delimiter>[A-Za-z_]\w*)\k<quote>""")
     private val single = StringForm("'", escapes = false, multiLine = true)
     private val ansiC = StringForm("'", multiLine = true)
-    private val heredocs = Heredocs(this)
+    private val heredocs = Heredocs(this) { substitutions { false } }
 
     fun run(): Lexer.Result {
         code(null)
@@ -878,15 +922,112 @@ private class ShellLexer(
     }
 
     private fun redirection() {
-        val match = heredoc.matchAt(text, pos)
+        pos = heredocs.open(pos) ?: (pos + 1)
+    }
+}
+
+private class YamlLexer(
+    text: String
+) : BaseLexer(text) {
+    fun run(): Lexer.Result {
+        while (pos < text.length) token()
+        return result()
+    }
+
+    private fun token() {
+        val c = text[pos]
         when {
-            text.startsWith("<<<", pos) -> pos += HERE_STRING.length
-            match != null -> heredocs.open(match).also { pos = match.range.last + 1 }
-            else -> pos++
+            c == '#' && (pos == 0 || text[pos - 1].isWhitespace()) -> {
+                comment(pos, lineEnd(pos))
+                pos = lineEnd(pos)
+            }
+
+            c == '"' && valueStarts(pos) -> {
+                quoted(DOUBLE)
+            }
+
+            c == '\'' && valueStarts(pos) -> {
+                single()
+            }
+
+            (c == '|' || c == '>') && valueStarts(pos) && BLOCK.matchAt(text, pos)?.range?.last == lineEnd(pos) - 1 -> {
+                block()
+            }
+
+            else -> {
+                pos++
+            }
         }
     }
 
+    private fun valueStarts(at: Int): Boolean {
+        var i = at - 1
+        while (i >= 0 && text[i] in BLANKS) i--
+        return when {
+            i < 0 || text[i] == '\n' || text[i] in FLOW -> true
+            i == at - 1 -> false
+            else -> afterIndicator(i)
+        }
+    }
+
+    private fun afterIndicator(i: Int): Boolean {
+        var word = i
+        while (word > 0 && !text[word - 1].isWhitespace()) word--
+        return when {
+            text[word] in PROPERTIES -> valueStarts(word)
+            text[i] == ':' -> true
+            else -> text[i] in INDICATORS && (i == 0 || text[i - 1].isWhitespace())
+        }
+    }
+
+    private fun single() {
+        val start = pos + 1
+        var i = start
+        while (i < text.length && !(text[i] == '\'' && text.getOrNull(i + 1) != '\'')) {
+            i += if (text[i] == '\'') 2 else 1
+        }
+        string(start, i)
+        pos = minOf(i + 1, text.length)
+    }
+
+    private fun block() {
+        val header = lineEnd(pos)
+        val hash = text.indexOf('#', pos)
+        if (hash in pos until header) comment(hash, header)
+        val parent = parentIndent(pos)
+        val start = minOf(header + 1, text.length)
+        var end = start
+        var line = start
+        while (line < text.length) {
+            val next = lineEnd(line)
+            val content = text.substring(line, next)
+            if (content.isNotBlank() && content.takeWhile { it == ' ' }.length <= parent) break
+            if (content.isNotBlank()) end = next
+            line = next + 1
+        }
+        string(start, end)
+        pos = maxOf(end, header)
+    }
+
+    private fun parentIndent(at: Int): Int {
+        val lineStart = text.lastIndexOf('\n', at - 1) + 1
+        var i = lineStart
+        while (text[i] == ' ') i++
+        var node = i - lineStart
+        while (text[i] == '-' && text[i + 1].let { it == ' ' || it == '\t' }) {
+            node = i - lineStart
+            i++
+            while (text[i] == ' ' || text[i] == '\t') i++
+        }
+        return if (i == at) node else i - lineStart
+    }
+
     private companion object {
-        const val HERE_STRING = "<<<"
+        const val BLANKS = " \t"
+        const val FLOW = "[{,"
+        const val PROPERTIES = "!&"
+        const val INDICATORS = "-?"
+        private val DOUBLE = StringForm("\"", multiLine = true)
+        private val BLOCK = Regex("""[|>](?:[1-9][-+]?|[-+][1-9]?)?(?:[ \t]+(?:#[^\r\n]*)?)?\r?""")
     }
 }

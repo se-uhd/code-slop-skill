@@ -90,18 +90,20 @@ script() {
 }
 
 # The events that a check needs: the start and the end of a turn, and a shell command that names git and commit. An edit
-# counts for a file with an extension of a language adapter of code-slop, of Markdown, or of the baseline (tsv), and for
-# the configuration code-slop.toml, which names the path of the baseline. A patch of Codex that deletes such a file
-# counts too. An edit of a script without an extension counts as well. Before a tool call, a shell command counts when
-# it names a tool or an option that posts a text (gh, glab, merge_request. or pushOption of git push, the API of GitHub
-# or GitLab) or the verb of a post after any name, such as $GH pr comment. Another tool counts where the turn switches
-# [[hook.post-tools]] on. The command is read without the quotes and backslashes of the shell and with a space for each
-# tab and newline, so that "gh", g\h, and gh\<newline> count as gh. The name of a shell tool matches in any case, as the
-# CLI reads it in lowercase. grep reads the fields of the event in linear time, and skips the content of a file in
-# tool_response, because JSON escapes the quotes in it. LauncherTest checks the list of extensions against the language
-# adapters, and PostFormsTest the forms of the posts.
-extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript|jq|service|socket|device|mount|automount|swap|target|path|timer|slice|scope'
-files='(\.('"$extensions"')|code-slop\.toml)'
+# counts for a file with an extension or a file name of a language adapter of code-slop, of Markdown, or of the baseline
+# (tsv). The configuration code-slop.toml, which names the path of the baseline, has the extension of TOML. A file name
+# matches at the end of the path, so a longer name, such as xDockerfile, passes too. A patch of Codex that deletes such
+# a file counts too. An edit of a script without an extension counts as well. Before a tool call, a shell command counts
+# when it names a tool or an option that posts a text (gh, glab, merge_request. or pushOption of git push, the API of
+# GitHub or GitLab) or the verb of a post after any name, such as $GH pr comment. Another tool counts where the turn
+# switches [[hook.post-tools]] on. The command is read without the quotes and backslashes of the shell and with a space
+# for each tab and newline, so that "gh", g\h, and gh\<newline> count as gh. The name of a shell tool matches in any
+# case, as the CLI reads it in lowercase. grep reads the fields of the event in linear time, and skips the content of a
+# file in tool_response, because JSON escapes the quotes in it. LauncherTest checks the lists of extensions and file
+# names against the language adapters, and PostFormsTest the forms of the posts.
+extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py|lua|applescript|jq|service|socket|device|mount|automount|swap|target|path|timer|slice|scope|toml|yaml|yml|xml|plist|xsd|xsl|xslt|dockerfile|containerfile'
+names='Dockerfile|Containerfile|shellcheckrc|newsyslog\.conf|newsyslog\.d/[^/"\\]*\.conf'
+files='(\.('"$extensions"')|'"$names"')'
 command='"command" *: *"([^"\\]|\\.)*'
 if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
     if printf '%s' "$event" | grep -E -i -q '"tool_name" *: *"(bash|powershell)"'; then

@@ -10,12 +10,14 @@ import de.seuhd.codeslop.cli.lang.SourceFile
  * of a function matches in the code of the whole file, with `^` at the start of each line.
  *
  * @property docLead the first line of a declaration, so that the comment group right above it is its doc comment
- * @property docHeader whether the comment group at the start of a file, after a shebang, is a doc comment
+ * @property docHeader whether the comment group at the start of a file, after a shebang and [prolog], is a doc comment
  * @property functionLead the start of a function, such as `\bfunc\b`, so that no comment in its body is a doc comment
  * @property typeBraces the keywords of a type with braces, such as `struct`, that a signature can hold before the body
  * @property trailingDoc whether a comment after code documents the code, unless the code matches [trailingDocExcept]
  * @property bodyDelimiters the characters that open and close a function body instead of braces, such as `:` and `;`
  * @property contractLead the start of a declaration that is a contract in a library, such as a function ([Contracts])
+ * @property prolog the lines before the doc comment at the start of a file, such as the declaration of an XML document
+ * @property docBlocks whether a block comment is a doc comment where a line comment is one, as in XML
  */
 data class CommentSyntax(
     val docMarkers: List<String>,
@@ -28,7 +30,9 @@ data class CommentSyntax(
     val trailingDocExcept: Regex?,
     val directives: List<Regex>,
     val bodyDelimiters: Pair<Char, Char>? = null,
-    val contractLead: Regex? = null
+    val contractLead: Regex? = null,
+    val prolog: Regex? = null,
+    val docBlocks: Boolean = false
 ) {
     /** The lines of the function bodies of [file], or none without [functionLead]. */
     fun bodies(file: SourceFile): List<IntRange> =
@@ -63,7 +67,9 @@ data class CommentSyntax(
                 directives = profile.strings("directives").orEmpty().map(::Regex),
                 bodyDelimiters =
                     profile.strings("body-delimiters")?.let { (open, close) -> open.single() to close.single() },
-                contractLead = profile.string("contract-lead")?.let { Regex(it, RegexOption.MULTILINE) }
+                contractLead = profile.string("contract-lead")?.let { Regex(it, RegexOption.MULTILINE) },
+                prolog = profile.string("prolog")?.let(::Regex),
+                docBlocks = profile.bool("doc-blocks") ?: false
             )
     }
 }

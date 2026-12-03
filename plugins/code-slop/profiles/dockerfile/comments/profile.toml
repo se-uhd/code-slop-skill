@@ -1,0 +1,40 @@
+# How the comment rules show in a Dockerfile. A doc comment is the comment block at the start of a file, after the
+# parser directives, or directly above FROM, which starts a stage that COPY --from and --target name. Docker defines no
+# doc comment, and the Dockerfiles of the consumers state in their first comment what the image holds. A comment above
+# another instruction is in the body of a stage, as a comment in a function body is, so it is no doc comment.
+title = "Comments in Dockerfiles"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-lead = '(?i)^\s*FROM\s'
+prolog = '(?i)^#\s*(?:syntax|escape|check)\s*='
+# The parser directives of Docker, which only the first lines of a file hold, and the exemptions of hadolint.
+directives = ['(?i)^#\s*(?:syntax|escape|check)\s*=', '^#\s?hadolint\s']
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = '''
+FROM bash:3.2.57
+# Link bash to /bin/bash as on a Mac.
+RUN ln -s /usr/local/bin/bash /bin/bash'''
+good = '''
+FROM bash:3.2.57
+# ADR-014 the bash of macOS in the place of macOS
+RUN ln -s /usr/local/bin/bash /bin/bash'''
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = '''
+# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
+# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
+# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl. bats comes from the
+# image of bats-core. The image has no network access when the tests run, so every tool comes
+# from the image and none from a download.
+FROM bash:3.2.57'''
+good = '''
+# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
+# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
+# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl.
+FROM bash:3.2.57'''
