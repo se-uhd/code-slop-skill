@@ -12,7 +12,6 @@ class JqLanguage : LanguageAdapter {
     override val id = "jq"
     override val extensions = setOf("jq")
     override val interpreters = listOf("jq")
-    override val testPatterns = emptyList<Regex>()
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("#"),

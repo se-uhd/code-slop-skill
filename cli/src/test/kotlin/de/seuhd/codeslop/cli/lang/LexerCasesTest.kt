@@ -107,6 +107,11 @@ class LexerCasesTest {
     }
 
     @Test
+    fun `ends a comment after a backslash at the line break in a language without continued comments`() {
+        assertThat(lex("# a \\\nb = 1", PythonLanguage()).comments).containsExactly("# a \\")
+    }
+
+    @Test
     fun `reads a comment of a unit of systemd only where a line starts after white space`() {
         val text = "# a\n  ; b\n\t# c\n[Service]\nExecStart=/bin/sh -c 'echo # d; true' ; e\n"
 
