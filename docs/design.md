@@ -629,6 +629,20 @@ The profiles that exist miss these forms too:
 - `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
   a long name in these scripts, such as the name of a font, counts as several words.
 
+## Confirmation of the review skills
+
+`review-tests` and `review-tests-diff` confirm a finding with a change of the production code and a run of the test
+(step 5). The run changes only a copy of the repository in a scratch directory, never the checkout of the user. It
+runs where the repository runs its tests, which the skill reads in `AGENTS.md`, `CLAUDE.md`, and the files that they
+import, such as a test container. The copy is a clone at HEAD of the checkout, with a Git directory of its own, so that
+a container that gets only the copy can run Git in it. A linked worktree would name the Git directory of the checkout
+by a path outside the copy. `review-tests-diff` then applies the diff of the working tree and copies its untracked
+files into the copy. seuhd-infra runs its tests only in containers (its ADR-014): its tasks mount the checkout
+read-only at `/src` of a test image, and the confirmation mounts the copy there instead. On 2026-12-03, the copy of
+seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55 tests of `tests/mac-agent.bats` in
+the image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest`
+runs the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
+
 ## Writing rules
 
 The writing rules check the prose of a repository by its kind of text: comments, the messages of the code, commit
