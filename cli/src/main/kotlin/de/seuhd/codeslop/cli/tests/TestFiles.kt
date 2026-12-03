@@ -29,8 +29,10 @@ class TestFiles(
     /** The language of [path] if it is a test file that the scanner reads, also by `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
         val language = Languages.of(root, path, languages)?.takeIf { it.scanned } ?: return null
-        val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(language, path) }
+        return language.takeIf {
+            test(language, path) && exclude.none { it.matches(path) } &&
+                !isGenerated(language, path)
+        }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
@@ -45,10 +47,14 @@ class TestFiles(
     /** The language of [path] if it is a production file, as [isProduction] decides, or null. */
     fun production(path: String): LanguageAdapter? {
         val language = Languages.of(root, path, languages) ?: return null
-        val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
         val support = path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }
-        return language.takeIf { !test && !support && !isGenerated(language, path) }
+        return language.takeIf { !test(language, path) && !support && !isGenerated(language, path) }
     }
+
+    private fun test(
+        language: LanguageAdapter,
+        path: String
+    ): Boolean = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
 
     private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
 
