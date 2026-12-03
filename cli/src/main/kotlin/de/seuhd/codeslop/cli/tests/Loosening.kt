@@ -35,21 +35,13 @@ class Loosening(
 
     private fun files(): List<String> {
         val excluded = TestFiles.exclusions(base).map { it.path }.toSet()
-        val included = current.strings(INCLUDE).orEmpty().toSet()
-        val data = current.strings(DataFiles.KEY).orEmpty().toSet()
-        return TestFiles.exclusions(current).map { it.path }.filter { it !in excluded }.map {
-            "adds $it to [tests] exclude"
-        } +
-            base
-                .strings(INCLUDE)
-                .orEmpty()
-                .filter { it !in included }
-                .map { "drops $it from [tests] include" } +
-            base
-                .strings(DataFiles.KEY)
-                .orEmpty()
-                .filter { it !in data }
-                .map { "drops $it from [tests] data" }
+        val added = TestFiles.exclusions(current).map { it.path }.filter { it !in excluded }
+        val dropped = { key: String -> base.strings(key).orEmpty() - current.strings(key).orEmpty().toSet() }
+        return buildList {
+            addAll(added.map { "adds $it to [tests] exclude" })
+            addAll(dropped(INCLUDE).map { "drops $it from [tests] include" })
+            addAll(dropped(DataFiles.KEY).map { "drops $it from [tests] data" })
+        }
     }
 
     private fun heuristics(): List<String> =

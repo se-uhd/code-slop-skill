@@ -51,8 +51,8 @@ class ScanTestsCommandTest {
         repository.write("docs/messages.json", "{\"sent\": \"The message of the agent is on its way\"}\n")
         repository.write(
             test,
-            "@test \"a\" {\n  run mac/agent.sh\n  [ \"\$output\" = \"the database server of the agent\" ]\n" +
-                "  [ \"\$output\" = \"The message of the agent is on its way\" ]\n}\n"
+            $$"@test \"a\" {\n  run mac/agent.sh\n  [ \"$output\" = \"the database server of the agent\" ]\n" +
+                $$"  [ \"$output\" = \"The message of the agent is on its way\" ]\n}\n"
         )
         repository.commit()
         val config = Config(mapOf("tests" to mapOf("data" to listOf("docs/messages.json"))))
