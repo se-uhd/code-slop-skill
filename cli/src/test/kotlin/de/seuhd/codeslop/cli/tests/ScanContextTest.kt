@@ -135,6 +135,20 @@ class ScanContextTest {
     }
 
     @Test
+    fun `adds the phrases of the modules of jq to those of the shell, whose tests run them, only`() {
+        write("lib/report.jq", "def missing: \"the report has no section of services\";\n")
+        write("lib/report.sh", "echo 'the report reached the server'\n")
+        write("src/Report.kt", "val text = \"the report reached the client\"\n")
+        val context = context(listOf("lib/report.jq", "lib/report.sh", "src/Report.kt"))
+
+        assertThat(context.productionPhrases("shell").map { it.text })
+            .containsExactlyInAnyOrder("the report reached the server", "the report has no section of services")
+        assertThat(context.productionPhrases("kotlin").map { it.text }).containsExactly("the report reached the client")
+        assertThat(context.productionPhrases("jq").map { it.text })
+            .containsExactly("the report has no section of services")
+    }
+
+    @Test
     fun `applies a profile by a marker in the file, without markers, or by a build file`() {
         val junit = source("src/test/kotlin/ATest.kt", "import org.junit.jupiter.api.Test\n")
         val plain = source("src/test/kotlin/BTest.kt", "val a = 1\n")

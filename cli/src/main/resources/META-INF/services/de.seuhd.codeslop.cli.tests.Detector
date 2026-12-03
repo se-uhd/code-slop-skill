@@ -46,8 +46,10 @@ de.seuhd.codeslop.cli.tests.detectors.shell.BatsClock
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsConstraintConstant
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsDelayedAction
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsElapsedSeconds
+de.seuhd.codeslop.cli.tests.detectors.shell.BatsExpectedFromModule
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsFocusedTest
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsIgnoredNegation
+de.seuhd.codeslop.cli.tests.detectors.shell.BatsJqSelfComparison
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsMaskedStatus
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsNegatedGrep
 de.seuhd.codeslop.cli.tests.detectors.shell.BatsPositionalArguments

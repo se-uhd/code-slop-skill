@@ -71,12 +71,19 @@ bad = '''
     run backup
     [ "$output" = "$output" ]
 }
+
+@test "backup writes the size of the dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    jq -e --argjson size 1024 '.size as $size | $size == $size' backup.json
+}
 '''
 good = '''
 @test "backup writes a dump" {
     run backup
     [ "$status" -eq 0 ]
     [ "$output" = "dump.sql" ]
+    jq -e '.size == 1024' backup.json
 }
 '''
 
@@ -267,6 +274,25 @@ good = '''
 production-path = "lib/import.sh"
 production = '''
 log "ERROR: the import stopped or restarted $unit"
+'''
+
+[[rule]]
+id = "expected-from-code-under-test"
+bad = '''
+@test "the summary names the outdated packages" {
+    run bin/summary report.json
+    [ "$output" = "$(jq -r -L lib 'include "report"; summary' report.json)" ]
+}
+'''
+good = '''
+@test "the summary names the outdated packages" {
+    run bin/summary report.json
+    [ "$output" = "aom 3.9.1 < 3.10.0" ]
+}
+'''
+production-path = "lib/report.jq"
+production = '''
+def summary: .outdated[] | "\(.name) \(.installed) < \(.current)";
 '''
 
 [[rule]]
