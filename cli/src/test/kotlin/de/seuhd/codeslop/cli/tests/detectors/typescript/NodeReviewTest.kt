@@ -57,9 +57,10 @@ class NodeReviewTest {
             await (runtime as unknown as { state: string }).state
             await (runtime as unknown as { control(): void }).handle()
             await (runtime as Runtime).control('status')
+            await (runtime as unknown as { stop: () => void }).stop()
             """.trimIndent()
 
-        assertThat(Detection(root).lines(NodeCastIntoInternals(), "a.test.ts", text)).containsExactly(1)
+        assertThat(Detection(root).lines(NodeCastIntoInternals(), "a.test.ts", text)).containsExactly(1, 5)
     }
 
     @Test

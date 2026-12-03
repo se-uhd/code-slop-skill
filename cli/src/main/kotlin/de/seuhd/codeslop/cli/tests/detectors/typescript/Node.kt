@@ -41,7 +41,7 @@ class NodeCastIntoInternals : Detector {
         val member = tokens.getOrNull(close + 3)?.text.orEmpty()
         val call = tokens.isSymbol(close + 1, ")") && tokens.isSymbol(close + 2, ".") && tokens.isSymbol(close + 4, "(")
         return tokens.isSymbol(type, "{") && call &&
-            (type until close).asSequence().any { index ->
+            (type until close).any { index ->
                 tokens.isWord(index, member) && (tokens.isSymbol(index + 1, "(") || tokens.isSymbol(index + 1, ":"))
             }
     }
