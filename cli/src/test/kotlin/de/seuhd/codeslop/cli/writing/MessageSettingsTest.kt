@@ -84,6 +84,35 @@ class MessageSettingsTest {
     }
 
     @Test
+    fun `a call through this has its simple and its qualified name, and super of a constructor is no call`() {
+        val script =
+            file(
+                "src/extension/runtime.ts",
+                "typescript",
+                "export class Runtime extends Base {\n  constructor() {\n    super(\"Not a message\");\n  }\n" +
+                    "  connect(): void {\n    this.host.notify(\"Mattermost: connected.\", \"info\");\n" +
+                    "    this.deps.log(\"Ended the session.\");\n" +
+                    "    host.notify(\"A plain call.\", \"info\");\n  }\n}\n"
+            )
+
+        fun messages(calls: String) =
+            Sources
+                .messages(script, MessageSettings.of(config("[messages]\ncalls = [$calls]\n")))
+                .map { it.line to it.lines.single() }
+
+        assertThat(messages("'notify', 'log', 'super', 'this'"))
+            .containsExactly(
+                6 to "Mattermost: connected.",
+                6 to "info",
+                7 to "Ended the session.",
+                8 to "A plain call.",
+                8 to "info"
+            )
+        assertThat(messages("'this\\.host\\.notify'")).containsExactly(6 to "Mattermost: connected.", 6 to "info")
+        assertThat(messages("'host\\.notify'")).containsExactly(8 to "A plain call.", 8 to "info")
+    }
+
+    @Test
     fun `check-messages reads the messages of the commands of the repository and fails on a problem of the table`() {
         val repository = GitRepository.init(dir.resolve("repo"))
         repository.write(

@@ -384,6 +384,14 @@ file that is a symbolic link with a note, and a full scan skips a test file that
 longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
 
+The detectors and `check-messages` read the calls of a file as chains of names (`Call.of`), such as
+`assertThat(x).isEqualTo(y)`, and the imports resolve the first name of a chain. A reserved word of the language starts
+no chain. A chain can start at `this` or `super`, such as `this.notices.includes(text)` in a method of a fake, and the
+name of its call keeps the word, so that an import of the same name, such as `sleep`, does not resolve a method of the
+object. `this(...)` and `super(...)` call a constructor and are no calls of the detectors and of messages. The scope
+function of Kotlin on the object, such as `this.run { }`, keeps the scope of the code around it for
+`boundary-from-production-constant`.
+
 - A comment `code-slop: allow <key>[,<key>...] <reason>` covers its own line, or, on a line of its own, the statement
   after its comment with the blocks that the statement opens, such as an `if` with its whole condition, its block, and
   an `else` after its closing brace. The statement ends at `;`, at a bracket without a partner, or at a line break

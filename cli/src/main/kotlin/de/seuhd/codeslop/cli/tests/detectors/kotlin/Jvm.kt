@@ -441,7 +441,7 @@ class JvmConstraintConstant : Detector {
     private fun scopes(file: SourceFile): List<Receiver> {
         val tokens = file.tokens
         val lambdas =
-            file.calls.mapNotNull { call ->
+            file.calls.filter { !it.chain.currentObject }.mapNotNull { call ->
                 val lambda = call.link.lambda ?: return@mapNotNull null
                 val range = tokens.inside(lambda)
                 when {

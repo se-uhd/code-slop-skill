@@ -1,0 +1,15 @@
+export interface Host {
+  notify(text: string, level: string): void;
+}
+
+export class Runtime {
+  constructor(private readonly host: Host, private readonly url?: string) {}
+
+  connect(): void {
+    if (!this.url) {
+      this.host.notify("Mattermost: set mattermost.url in the settings of pi to connect.", "error");
+      return;
+    }
+    this.host.notify("Mattermost: this session is connected to the channel.", "info");
+  }
+}

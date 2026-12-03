@@ -313,9 +313,11 @@ the trailing lambda of a call that the table `[messages]` of the comment profile
 `println` or `error` in Kotlin, or a string after a command such as `echo` in a shell script, up to the end of the
 command, which in a substitution is the bracket that closes it. A template is one message as written, with the code of
 its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
-whose simple or qualified name a pattern matches in full, to the calls of every profile. `commands` adds the commands of
-a repository, such as the shell functions `log` and `die` that print its messages, to the commands of each profile that
-has commands, as the profiles of the shell and AppleScript have.
+whose simple or qualified name a pattern matches in full, to the calls of every profile. The qualified name of a call
+through `this` or `super` starts with the word, so `notify` and `this\.host\.notify` match `this.host.notify(...)`, and
+`host\.notify` matches only `host.notify(...)`. `this(...)` and `super(...)` of a constructor are no calls. `commands`
+adds the commands of a repository, such as the shell functions `log` and `die` that print its messages, to the commands
+of each profile that has commands, as the profiles of the shell and AppleScript have.
 
 A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
 wording, names that place. `variables` names the variables whose values are messages: the string literals of the value

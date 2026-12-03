@@ -97,6 +97,34 @@ class ChainsTest {
     }
 
     @Test
+    fun `reads a call through this or super with the word in its name, which no import binds`() {
+        val text =
+            "import { notify } from \"./host\";\nexport class Runtime extends Base {\n  connect(): void {\n" +
+                "    this.host.notify(\"x\", \"info\");\n    super.connect();\n    this.stop();\n  }\n}\n"
+        val calls = file("typescript", text).calls.filter { it.line > 3 }
+
+        assertThat(calls.map { it.name }).containsExactly("this.host.notify", "super.connect", "this.stop")
+        assertThat(calls.map { it.simpleName }).containsExactly("notify", "connect", "stop")
+        assertThat(calls.first().arguments).hasSize(2)
+    }
+
+    @Test
+    fun `takes this and super of a constructor for no call, but the calls after them`() {
+        val kotlin =
+            calls(
+                "kotlin",
+                "class A(val x: Int) : B() {\n    constructor() : this(0)\n    constructor(s: String) : super(s)\n" +
+                    "    fun f() = this.apply { run() }\n}\n"
+            )
+        val typescript = calls("typescript", "class E extends Error {\n  constructor() {\n    super(\"x\");\n  }\n}\n")
+        val python = calls("python", "class E(Exception):\n    def __init__(self):\n        super().__init__(\"x\")\n")
+
+        assertThat(kotlin).contains("this.apply", "run").doesNotContain("this", "super")
+        assertThat(typescript).doesNotContain("super")
+        assertThat(python).containsExactly("super.__init__")
+    }
+
+    @Test
     fun `reads a comparison as no type arguments, also at the end of a file`() {
         val comparison = calls("kotlin", "if (retries < max && elapsed > (timeout * 2)) fail()")
         val last = calls("kotlin", "val ok = count < limit")
