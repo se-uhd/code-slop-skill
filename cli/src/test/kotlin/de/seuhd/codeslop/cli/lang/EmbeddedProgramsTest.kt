@@ -47,6 +47,15 @@ class EmbeddedProgramsTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @MethodSource("redirections")
+    fun `reads no redirection and no target of one as an argument, and a quoted number as no descriptor`(
+        text: String,
+        expected: String
+    ) {
+        assertThat(programs(text)).containsExactly("awk" to expected)
+    }
+
+    @ParameterizedTest(name = "{0}")
     @MethodSource("heredocs")
     fun `takes a heredoc as a program only where the interpreter reads its program on stdin`(
         text: String,
@@ -146,13 +155,34 @@ class EmbeddedProgramsTest {
                 Arguments.of("LC_ALL=C \\\n    awk '{ print }' 2>/dev/null\n", listOf("awk" to "{ print }")),
                 Arguments.of($$"jq '.a | '\"$b\"' | .c' f\n", none),
                 Arguments.of("jq \"$(cat filter.jq)\" f\n", none),
-                Arguments.of("\"jq\" '.a' f\nprintf '%s' jq\n'.x'\n", none)
+                Arguments.of("\"jq\" '.a' f\nprintf '%s' jq\n'.x'\n", none),
+                Arguments.of("jq -n \\\n'.x'\n", listOf("jq" to ".x")),
+                Arguments.of("awk '{ print }'\\; f\n", none),
+                Arguments.of("awk x'{ print }' f\nawk '{ print }'x f\n", none),
+                Arguments.of("\\awk '{ print }' f\n", listOf("awk" to "{ print }")),
+                Arguments.of($$"\"$BIN/jq\" -n '.x'\nsay \"jq\" \"a message or not\"\n", listOf("jq" to ".x")),
+                Arguments.of("jq>out -n '.x'\n", listOf("jq" to ".x"))
+            )
+
+        @JvmStatic
+        fun redirections(): List<Arguments> =
+            listOf(
+                Arguments.of("awk >&2 '{ print }' f\n", "{ print }"),
+                Arguments.of("awk &>/dev/null '{ print }' f\n", "{ print }"),
+                Arguments.of("awk <&3 '{ print }' f\n", "{ print }"),
+                Arguments.of("awk >|out '{ print }' f\n", "{ print }"),
+                Arguments.of("awk 2>/dev/null '{ print }' f\n", "{ print }"),
+                Arguments.of("awk > out '{ print }' f\n", "{ print }"),
+                Arguments.of($$"awk <<< \"$x\" '{ print }'\n", "{ print }"),
+                Arguments.of("awk 3<<'EOF' '{ print }'\ndata\nEOF\n", "{ print }"),
+                Arguments.of("awk \"2\">/dev/null '{ print }' f\n", "2")
             )
 
         @JvmStatic
         fun heredocs(): List<Arguments> =
             listOf(
                 Arguments.of("perl <<'EOF'\nprint 1;\nEOF\n", listOf("perl" to "print 1;\n")),
+                Arguments.of("perl<<'EOF'\nprint 2;\nEOF\n", listOf("perl" to "print 2;\n")),
                 Arguments.of($$"x=$(perl - a <<EOF | sort\nprint $x;\nEOF\n)\n", listOf("perl" to $$"print $x;\n")),
                 Arguments.of("awk -f /dev/stdin data <<'EOF'\n{ print }\nEOF\n", listOf("awk" to "{ print }\n")),
                 Arguments.of("jq '.a' <<'EOF'\n{\"a\": 1}\nEOF\n", listOf("jq" to ".a")),

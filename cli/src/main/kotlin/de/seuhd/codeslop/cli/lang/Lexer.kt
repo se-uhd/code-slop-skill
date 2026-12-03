@@ -1028,9 +1028,9 @@ private class ShellLexer(
     private fun quote(c: Char): Span? {
         val start = pos
         val open =
-            when {
-                c == '\'' -> 1
-                c == '$' && text.startsWith("'", pos + 1) -> 2
+            when (c) {
+                '\'' -> 1
+                '$' -> if (text.startsWith("'", pos + 1)) 2 else 0
                 else -> 0
             }
         return when {
