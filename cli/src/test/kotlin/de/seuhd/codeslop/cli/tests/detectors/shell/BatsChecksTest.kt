@@ -125,6 +125,11 @@ class BatsChecksTest {
                 [[ ${SECONDS} -lt 10 ]]
                 [ "$LOCK_WAIT_SECONDS" -eq 5 ]
                 echo "$SECONDS"
+                until ((SECONDS > 30)); do sleep 1; done
+                while [ "$SECONDS" -lt 30 ]; do
+                    [ -f ready ] && break
+                    sleep 1
+                done
             }
             """
 

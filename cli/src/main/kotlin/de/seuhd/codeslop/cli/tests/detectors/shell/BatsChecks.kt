@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.Deadlines
 
 private const val PROFILE = "shell/bats"
 
@@ -169,7 +170,7 @@ class BatsNegatedGrep : Detector {
 
 /**
  * `uncontrolled-clock-or-locale`: a check that reads `SECONDS`, the seconds since the start of the shell, such as
- * `((SECONDS < 10))`, so the time of the run decides it.
+ * `((SECONDS < 10))`, so the time of the run decides it. A read that only limits a polling loop passes ([Deadlines]).
  */
 class BatsElapsedSeconds :
     CommandDetector(
@@ -184,7 +185,8 @@ class BatsElapsedSeconds :
     ): Boolean {
         val name = command.name
         val check = name in setOf("[", "test") || name.startsWith("[[") || name.startsWith("((")
-        return check && command.words.any { SECONDS.containsMatchIn(it) }
+        val read = SECONDS.find(file.text.substring(command.offset, command.end))?.range?.first
+        return check && read != null && !Deadlines.limits(file, command.offset + read)
     }
 
     private companion object {
