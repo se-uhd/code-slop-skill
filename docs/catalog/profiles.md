@@ -2335,6 +2335,27 @@ Good:
 LOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}
 ```
 
+#### contract-has-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```shell
+# shellcheck shell=bash
+
+warn() { log "WARNING: $*"; }
+```
+
+Good:
+
+```shell
+# shellcheck shell=bash
+
+# warn MESSAGE...: logs MESSAGE with the prefix WARNING.
+warn() { log "WARNING: $*"; }
+```
+
 ### swift/comments: Comments in Swift
 
 The profile states how the rules of comments appear in swift.

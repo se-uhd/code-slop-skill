@@ -105,7 +105,9 @@ The branches `checkers` and `models` are merged.
   of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment check needs has an adapter
   in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as
   a function or a variable, and `function-lead` the start of a function, whose body `FunctionBodies` finds by its
-  braces, so that a comment in a body is never a doc comment.
+  braces, so that a comment in a body is never a doc comment. `contract-lead` names the declarations that are a
+  contract in a library, a file without a shebang outside the tests, and `Contracts` reports each one outside a
+  function body without a doc comment right above it (`contract-has-doc-comment`).
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
