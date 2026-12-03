@@ -63,21 +63,23 @@ class NodeReviewTest {
     }
 
     @Test
-    fun `finds a limit that a test imports by name from production code, and no constant of a helper`() {
+    fun `finds a limit that a test imports from production code, and no constant of a helper or a missing file`() {
         val config = Config(mapOf("tests" to mapOf("rules" to mapOf(RULE to mapOf("prefixes" to listOf("WATCH"))))))
         val text =
             """
             import { MAX_FIELD_BYTES, WATCH_FOR_MS, NAME } from '../src/build.ts'
             import { MAX_CASES } from './cases.ts'
+            import { MAX_ROWS } from '../src/gone.ts'
             assert.equal(size(payload), MAX_FIELD_BYTES)
             assert.equal(slept(), WATCH_FOR_MS)
             assert.equal(name(), NAME)
             assert.equal(cases().length, MAX_CASES)
+            assert.equal(rows().length, MAX_ROWS)
             """.trimIndent()
         val production = mapOf("src/build.ts" to "export const MAX_FIELD_BYTES = 65536\n", "test/cases.ts" to "")
 
         assertThat(Detection(root, config).lines(NodeConstraintConstant(), "test/a.test.ts", text, production))
-            .containsExactly(3, 4)
+            .containsExactly(4, 5)
     }
 
     @Test
@@ -141,7 +143,7 @@ class NodeReviewTest {
         val text =
             """
             import type { Host } from '../src/host.ts'
-            checker.implements(Host)
+            checker.implements({ send(_text: string) {} })
             function f(_a: string) {}
             class FakeHost implements Host {
               send(text: string, _done: () => void) {}

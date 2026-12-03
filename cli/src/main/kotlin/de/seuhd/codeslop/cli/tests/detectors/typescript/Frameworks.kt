@@ -554,7 +554,7 @@ class NodePositionalArguments :
         "A fake reads arguments by position, so reordering the flags fails the test.",
         Severity.CANDIDATE
     ) {
-    override val helpers = true
+    override val helpers get() = true
 }
 
 class NodeFileWrite :

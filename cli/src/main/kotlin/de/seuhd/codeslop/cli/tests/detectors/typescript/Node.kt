@@ -41,7 +41,7 @@ class NodeCastIntoInternals : Detector {
         val member = tokens.getOrNull(close + 3)?.text.orEmpty()
         val call = tokens.isSymbol(close + 1, ")") && tokens.isSymbol(close + 2, ".") && tokens.isSymbol(close + 4, "(")
         return tokens.isSymbol(type, "{") && call &&
-            (type until close).any { index ->
+            (type until close).asSequence().any { index ->
                 tokens.isWord(index, member) && (tokens.isSymbol(index + 1, "(") || tokens.isSymbol(index + 1, ":"))
             }
     }
@@ -63,7 +63,7 @@ class NodeFakeDiscards : Detector {
     override val rule = "double-discards-needed-data"
     override val profile = NODE
     override val severity = Severity.CANDIDATE
-    override val helpers = true
+    override val helpers get() = true
 
     override fun detect(
         file: SourceFile,

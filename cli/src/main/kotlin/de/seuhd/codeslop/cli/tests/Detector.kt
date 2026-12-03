@@ -21,7 +21,6 @@ data class Finding(
  * detector is a service in `META-INF/services`, so that a new detector changes no other code. The profile [ANY] applies
  * to test files of every language.
  */
-@JvmDefaultWithoutCompatibility
 interface Detector {
     val rule: String
     val profile: String

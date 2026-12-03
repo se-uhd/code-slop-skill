@@ -2,6 +2,7 @@ package de.seuhd.codeslop
 
 import dev.detekt.gradle.Detekt
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
@@ -29,6 +30,9 @@ kotlin {
     jvmToolchain(javaVersion.toInt())
     compilerOptions {
         jvmTarget.set(JvmTarget.fromTarget(javaTarget))
+        // No Java code calls the Kotlin code, so an interface has its default methods without the copies in
+        // DefaultImpls and in each class that implements it, which no test reaches.
+        jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
         allWarningsAsErrors.set(true)
     }
 }
