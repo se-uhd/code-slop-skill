@@ -6,9 +6,6 @@ import de.seuhd.codeslop.cli.tests.Detector
 import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.detectors.common.Limits
-import de.seuhd.codeslop.cli.util.Glob
-import java.nio.file.Path
-import kotlin.io.path.invariantSeparatorsPathString
 
 private const val PROFILE = "shell/bats"
 
@@ -78,70 +75,21 @@ class BatsConstraintConstant : Detector {
 }
 
 internal object SourcedScripts {
-    private val EXPANSION = Regex("""\$\{[^}]*}|\$\([^)]*\)|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9@*#?$!-]|`[^`]*`""")
-    private val TEST_DIR = Regex("""^\$\{?BATS_TEST_DIRNAME}?/""")
-
     /**
-     * The production scripts that [file] can source. A path matches the word after a `source` or `.` command of [file],
-     * or of a file that it loads with `load`, with each expansion as any name, such as `"$ROOT/mac/$1"`.
+     * The production scripts that [file] can source: the scripts that [file], or a file of the tests that it loads,
+     * names with `source`, `.`, or `load` ([de.seuhd.codeslop.cli.lang.LanguageAdapter.loads]).
      */
     fun of(
         file: SourceFile,
         context: ScanContext
     ): Set<String> {
-        val globs = sources(file, context, mutableSetOf(file.path)).map(::glob)
+        val patterns = context.functions.files(file).flatMap { it.language.loads(it) }
         return context
             .production("shell")
             .map { it.path }
-            .filter { path -> globs.any { it.matches(path) } }
+            .filter { path -> patterns.any { it.matches(path) } }
             .toSet()
     }
-
-    private fun sources(
-        file: SourceFile,
-        context: ScanContext,
-        seen: MutableSet<String>
-    ): List<String> {
-        val commands = ShellCommands(file)
-        val all = commands.lines.indices.flatMap { commands.commands(it + 1) }
-        val sourced = all.filter { it.name == "source" || it.name == "." }.mapNotNull { it.arguments.firstOrNull() }
-        val loaded =
-            all
-                .filter { it.name == "load" }
-                .mapNotNull { it.arguments.firstOrNull() }
-                .flatMap { loaded(file, context, it, seen) }
-        return sourced + loaded
-    }
-
-    private fun loaded(
-        file: SourceFile,
-        context: ScanContext,
-        word: String,
-        seen: MutableSet<String>
-    ): List<String> {
-        val name = TEST_DIR.replace(unquote(word), "")
-        val dir = Path.of(file.path).parent ?: Path.of("")
-        val path =
-            listOf("$name.bash", name)
-                .map { dir.resolve(it).normalize().invariantSeparatorsPathString }
-                .firstOrNull { context.read(it) != null }
-        val text = path?.takeIf { seen.add(it) }?.let(context::read)
-        return if (path == null ||
-            text == null
-        ) {
-            emptyList()
-        } else {
-            sources(SourceFile(path, file.language, text), context, seen)
-        }
-    }
-
-    private fun glob(word: String): Glob {
-        val segments = unquote(word).split('/').map { EXPANSION.replace(it, "*") }
-        val kept = segments.dropWhile { it in setOf("", ".", "..", "*") }.filter { it != "." }
-        return Glob("**/" + kept.joinToString("/").ifEmpty { "*" })
-    }
-
-    private fun unquote(word: String): String = word.filterNot { it == '"' || it == '\'' }
 }
 
 internal object ScriptConstants {

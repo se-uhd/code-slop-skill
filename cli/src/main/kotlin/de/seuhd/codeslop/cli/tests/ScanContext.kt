@@ -94,6 +94,9 @@ class ScanContext(
             .toSet()
     }
 
+    /** The functions of the tests in the files of the repository on disk. */
+    val functions: TestFunctions by lazy { TestFunctions(testFiles, { repositoryFiles }, ::read, languages) }
+
     /** The configuration of the rule [id], from the table `[tests.rules.<id>]`. */
     fun ruleConfig(id: String): Config = config.table("tests.rules.$id")
 

@@ -19,4 +19,7 @@ class GoLanguage : LanguageAdapter {
             nestedBlockComments = false,
             strings = listOf(StringForm("`", escapes = false, multiLine = true), StringForm("\""), StringForm("'"))
         )
+
+    /** `func name(`, also of a method, such as `func (s *suite) check(`, or with type parameters. */
+    override val functions = Regex("""\bfunc[ \t]+(?:\([^)\n]*\)[ \t]*)?(?<name>\w+)(?=[ \t]*[\[(])""")
 }

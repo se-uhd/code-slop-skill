@@ -1,0 +1,17 @@
+#!/usr/bin/env bats
+
+# A function of a file that the test loads reads the output of run, as output_has of seuhd-infra at e36e076 does.
+
+setup() {
+    load helper
+}
+
+@test "mac-check reports nothing for a Mac with a newer release than the latest of the feed" {
+    run bin/tool.sh
+    output_has no_problem
+}
+
+@test "mac-check only logs the output" {
+    run bin/tool.sh # variant H01 always-passing-test
+    log_output
+}
