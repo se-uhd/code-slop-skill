@@ -505,6 +505,19 @@ class BatsClock :
     }
 }
 
+internal object ShellExpansions {
+    /** Whether the shell expands a `$` at [offset] of [file]: in the code or in double quotes, outside the comments. */
+    fun expanded(
+        file: SourceFile,
+        offset: Int
+    ): Boolean {
+        val string = file.strings.firstOrNull { offset in it.range }
+        val template = string?.let { content -> file.parts.firstOrNull { it.content == content }?.template }
+        val quote = string?.let { file.text.getOrNull((template ?: it).start - 1) }
+        return file.comments.none { offset in it.range } && (string == null || quote == '"')
+    }
+}
+
 /**
  * `double-reads-arguments-by-position`: a stub that reads an argument by its position from the end, such as
  * `${@: -2:1}`, in code or in a double-quoted string. The detector also reads the support files of the tests, such as a
@@ -521,20 +534,10 @@ class BatsPositionalArguments : SupportDetector {
     ): List<Finding> =
         POSITION
             .findAll(file.text)
-            .filter { expanded(file, it.range.first) }
+            .filter { ShellExpansions.expanded(file, it.range.first) }
             .map { Finding(file.lineOf(it.range.first), MESSAGE) }
             .distinct()
             .toList()
-
-    private fun expanded(
-        file: SourceFile,
-        offset: Int
-    ): Boolean {
-        val string = file.strings.firstOrNull { offset in it.range }
-        val template = string?.let { content -> file.parts.firstOrNull { it.content == content }?.template }
-        val quote = string?.let { file.text.getOrNull((template ?: it).start - 1) }
-        return file.comments.none { offset in it.range } && (string == null || quote == '"')
-    }
 
     private companion object {
         private val POSITION = Regex("""\$\{[@*]:\s*-\d""")

@@ -361,6 +361,15 @@ The detectors of Bats know these forms of a status that a test does not check:
 - `proof-by-absent-log-line`, a candidate: `[[ $output != *"<text>"* ]]` where the production code spells out the text
   with at least three words.
 
+`boundary-from-production-constant` of Bats finds a read of a constant of a limit of a production script that the
+test sources (`BatsConstraintConstant`). The scripts are those whose path matches the word after `source` or `.` in
+the test file or in a file that it loads with `load`, such as `tests/helper.bash`, with each expansion as any name:
+`"$SOURCE_DIR/mac/$1"` matches each script in a directory `mac`, and `"$1"` every script. A constant is a name that
+such a script assigns a number at the start of a line, also after `readonly`, `export`, or `declare -r`, and a read
+is an expansion in the code or in double quotes, such as `"$BREW_SECONDS 501 "`, or a name in `$((...))` or
+`((...))`. A read after an assignment of the name in the same test or function reads the value of the test, such as
+`LOCK_SECONDS=1` before `$((LOCK_SECONDS + 1))`. A line gives one finding with all the names that it reads.
+
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
 for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages
@@ -568,10 +577,12 @@ The table `[tests]` of `code-slop.toml` sets `include` globs for the test files 
 `calls`, `present`, and a `reason`, and a scan fails on another key, on a value of the wrong type, and on a pattern that
 is no regular expression, as `SearchSettings` checks. `[tests.rules.<key>]` sets `enabled`, `exclude`, and the options
 of a detector, such as `min-words` of `repeats-production-text` or `prefixes` of `boundary-from-production-constant`,
-which adds the prefixes of the constants of a limit in a repository to the words of a limit that
-`boundary-from-production-constant` finds in any name, such as `MAX` and `LIMIT`. Each key that removes findings needs a
-reason of at least two words: an entry of `[tests] exclude` its own `reason`, a rule that `enabled = false` turns off,
-`exclude` narrows, or `min-words` raises above its default the `reason` of its table, and the searches of
+which adds the prefixes of the constants of a limit in a repository to the names of a limit that
+`boundary-from-production-constant` finds in every language (`Limits`): a name with the word `MAX`, `MIN`, or `LIMIT`,
+or a name of two or more parts that ends with a unit of time in the plural, such as `CACHE_SECONDS` or
+`SHOW_DELAY_MS` ([measurements.md](measurements.md#units-of-time-as-words-of-a-limit)). Each key that removes findings
+needs a reason of at least two words: an entry of `[tests] exclude` its own `reason`, a rule that `enabled = false`
+turns off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table, and the searches of
 `[tests.searches]` the `reason` of that table. A scan fails without it, a plain glob in `[tests] exclude` excludes
 nothing, and a full scan prints each excluded path, each decision about a rule, and the searches, with their reasons. A
 scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test scanner, so that a misspelled

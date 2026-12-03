@@ -1130,6 +1130,28 @@ Good:
 }
 ```
 
+### boundary-from-production-constant
+
+Bad:
+
+```shell
+@test "the agent asks Homebrew again after six hours" {
+    source lib/cache.sh
+    run fresh brew $((1000 + CACHE_SECONDS))
+    [ "$status" -eq 1 ]
+}
+```
+
+Good:
+
+```shell
+@test "the agent asks Homebrew again after six hours" {
+    source lib/cache.sh
+    run fresh brew $((1000 + 21600))
+    [ "$status" -eq 1 ]
+}
+```
+
 ## swift/xctest: XCTest
 
 The profile applies to a test file that matches `import\s+XCTest`.

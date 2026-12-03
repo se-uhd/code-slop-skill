@@ -1,0 +1,37 @@
+#!/usr/bin/env bats
+
+# The lines of tests/mac-agent.bats of seuhd-infra at 4cbe332 that read the constants of mac/agent.sh, which the
+# function load_mac sources, and the lines that set or name a constant without reading it.
+load_mac() {
+  source "$SOURCE_DIR/mac/$1"
+}
+
+@test "L01 the agent runs brew as the owner of Homebrew with BREW_SECONDS" {
+  load_mac agent.sh
+  brew_section
+  [[ $(cat "$BATS_TEST_TMPDIR/run-as") == "$BREW_SECONDS 501 "*" $BREW_HOME/bin/brew" ]] || false # variant L01 boundary-from-production-constant
+  [[ $(tail -n 1 "$BATS_TEST_TMPDIR/run-as") == "$MAS_SECONDS 501 "*" outdated --json" ]] || false # variant L02 boundary-from-production-constant
+}
+
+@test "L03 the agent asks Homebrew again after CACHE_SECONDS, and after RETRY_SECONDS" {
+  load_mac agent.sh
+  section brew $((1000 + CACHE_SECONDS - 1)) yes # variant L03 boundary-from-production-constant
+  section brew $((1000 + CACHE_SECONDS + 2 * RETRY_SECONDS)) yes # variant L04 boundary-from-production-constant
+  [ "$SECTION" = "{\"checked_at\":$((1000 + CACHE_SECONDS))}" ] # variant L05 boundary-from-production-constant
+}
+
+@test "L06 the agent waits SEND_SECONDS for the VM" {
+  load_mac agent.sh
+  run send_report
+  [ "$(cat "$BATS_TEST_TMPDIR/seconds")" = "$SEND_SECONDS" ] # variant L06 boundary-from-production-constant
+  [[ $output == *"$(say rejected "$SCHEMA")"* ]] || false
+}
+
+@test "L07 a test that sets the constant reads its own value" {
+  load_mac agent.sh
+  LOCK_SECONDS=1
+  RESPONSE_BYTES=16
+  run lock $((LOCK_SECONDS + 1))
+  [ "$status" -eq 0 ]
+  echo '$CACHE_SECONDS' RETRY_SECONDS
+}
