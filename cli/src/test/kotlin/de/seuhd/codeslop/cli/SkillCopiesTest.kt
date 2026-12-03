@@ -64,7 +64,7 @@ class SkillCopiesTest {
         git(root, "commit", "-q", "--no-verify", "-a", "-m", "feat: retry")
         Files.writeString(
             root.resolve("tests/mac-agent.bats"),
-            "@test \"cache\" {\n    [ \"\$CACHE_SECONDS\" -eq 21600 ]\n}\n"
+            $$"@test \"cache\" {\n    [ \"$CACHE_SECONDS\" -eq 21600 ]\n}\n"
         )
         Files.createDirectories(root.resolve("tests/fixtures"))
         Files.writeString(root.resolve("tests/fixtures/brew-outdated.json"), "{}\n")
