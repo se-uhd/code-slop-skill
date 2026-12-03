@@ -52,7 +52,8 @@ class LanguagesTest {
         "'#!/usr/bin/env -S VAR=1 python3.12 -u', python",
         "'#! /bin/bash -e', shell",
         "'#!/usr/local/bin/lua5.4', lua",
-        "'#!/usr/bin/osascript', applescript"
+        "'#!/usr/bin/osascript', applescript",
+        "'#!/usr/bin/env -S jq -f', jq"
     )
     fun `finds the language of a script without an extension by the interpreter of its shebang`(
         line: String,
@@ -78,6 +79,11 @@ class LanguagesTest {
         "bin/run.sh, shell",
         "lua/a.lua, lua",
         "scripts/a.applescript, applescript",
+        "lib/mac-report.jq, jq",
+        "systemd/mac-update-poll.service, systemd",
+        "systemd/seuhd-infra-notify-failure@.service, systemd",
+        "systemd/mac-update-poll.timer, systemd",
+        "units/backup.mount, systemd",
         "src/a.mjs, typescript",
         "src/a.tsx, typescript"
     )
@@ -89,7 +95,7 @@ class LanguagesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["src/A.java", "bin/run.py.orig", ".bashrc"])
+    @ValueSource(strings = ["src/A.java", "bin/run.py.orig", ".bashrc", "systemd/a.service.d/override.conf"])
     fun `finds no language for an unknown extension, whatever the first line of the file`(path: String) {
         assertThat(Languages.of(path) { "#!/bin/sh" }).isNull()
     }
