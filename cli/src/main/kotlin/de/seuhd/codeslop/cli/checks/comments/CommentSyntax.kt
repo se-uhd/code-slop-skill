@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.catalog.Profile
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
  * The comment conventions of a language from `profiles/<language>/comments/profile.toml`: the markers of a doc comment,
@@ -29,6 +30,10 @@ data class CommentSyntax(
     val bodyDelimiters: Pair<Char, Char>? = null,
     val contractLead: Regex? = null
 ) {
+    /** The lines of the function bodies of [file], or none without [functionLead]. */
+    fun bodies(file: SourceFile): List<IntRange> =
+        functionLead?.let { FunctionBodies(it, typeBraces, bodyDelimiters).lines(file) }.orEmpty()
+
     companion object {
         val NONE = CommentSyntax(emptyList(), null, null, false, null, emptySet(), false, null, emptyList())
 

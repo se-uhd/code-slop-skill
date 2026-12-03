@@ -59,6 +59,13 @@ class ContractsTest {
         assertThat(undocumented("lib/common.sh", library)).containsExactly(6, 9, 13)
     }
 
+    @Test
+    fun `a function on the first or the last line of a body is in the body`() {
+        val library = "# shellcheck shell=bash\n\n# Runs.\nrun() {\n    inner() { :; }; }\n"
+
+        assertThat(undocumented("lib/run.sh", library)).isEmpty()
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["bin/notify.sh", "tests/notify.bats", "tests/test_notify.sh", "lib/notify_test.sh"])
     fun `a script with a shebang and a test are no libraries`(path: String) {

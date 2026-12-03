@@ -15,14 +15,17 @@ class Contracts(
         file: SourceFile,
         groups: List<CommentGroup>
     ): List<Pair<Int, String>> {
-        val lead = syntax.contractLead
-        if (lead == null || !library(file)) return emptyList()
-        val bodies = syntax.functionLead?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
-        val documented = groups.filter { it.isDoc && it.text.any(String::isNotBlank) }.map { it.endLine + 1 }.toSet()
+        val lead = syntax.contractLead?.takeIf { library(file) }
+        val skipped by lazy {
+            val bodies = syntax.bodies(file)
+            val documented = groups.filter { it.isDoc && it.text.joinToString("").isNotBlank() }.map { it.endLine + 1 }
+            bodies.flatten().toSet() + documented
+        }
         return lead
-            .findAll(file.code)
+            ?.findAll(file.code)
+            .orEmpty()
             .map { file.lineOf(it.range.last) to it.value.trim() }
-            .filter { (line, _) -> line !in documented && bodies.none { line in it } }
+            .filter { (line, _) -> line !in skipped }
             .toList()
     }
 
