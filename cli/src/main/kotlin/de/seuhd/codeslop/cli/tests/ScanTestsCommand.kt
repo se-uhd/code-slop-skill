@@ -34,8 +34,8 @@ class ScanTestsCommand(
         return when {
             create || update || revision != null -> baseline(create, update, revision)
             options.flag("--update-follows") -> updateFollows(paths)
-            options.flag("--list") -> CheckResult.EXIT_CLEAN.also { scanner.scannedFiles(paths).forEach(out::println) }
-            options.flag("--list-data") -> CheckResult.EXIT_CLEAN.also { scanner.dataFiles().forEach(out::println) }
+            options.flag("--list") -> CheckResult.EXIT_CLEAN.also { scanner.files.scanned(paths).forEach(out::println) }
+            options.flag("--list-data") -> CheckResult.EXIT_CLEAN.also { scanner.files.data().forEach(out::println) }
             else -> scan(paths, options.flag("--candidates"))
         }
     }
@@ -159,7 +159,7 @@ class ScanTestsCommand(
         val testFiles = TestFiles(root, config)
         val context = ScanContext(root, config, testFiles, emptyList())
         var changed = 0
-        for (path in scanner.testFiles(paths)) {
+        for (path in scanner.files.tests(paths)) {
             val text = context.read(path) ?: continue
             val file = SourceFile(path, testFiles.languageOf(path)!!, text)
             var updated = text

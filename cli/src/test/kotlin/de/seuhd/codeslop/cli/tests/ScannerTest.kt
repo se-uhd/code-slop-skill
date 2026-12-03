@@ -268,7 +268,7 @@ class ScannerTest {
             )
         paths.forEach { repository.write(it, sleep) }
 
-        val scanned = Scanner(repository.root, Config.EMPTY).testFiles(paths)
+        val scanned = Scanner(repository.root, Config.EMPTY).files.tests(paths)
 
         assertThat(scanned).containsExactly(paths[0], paths[1])
     }
