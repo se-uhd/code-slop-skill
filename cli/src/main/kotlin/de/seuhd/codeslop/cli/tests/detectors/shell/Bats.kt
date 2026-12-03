@@ -241,7 +241,8 @@ class BatsCheckBeforeAnd : Detector {
 
 /**
  * `always-passing-test`: a `run` with a status and output that the test never reads. Printing them does not count as
- * reading.
+ * reading. A call of a function of the tests whose body reads them counts as reading, also of a function of a file
+ * that the test loads, such as `output_has` of `load helper` ([de.seuhd.codeslop.cli.tests.TestFunctions]).
  */
 class BatsUnreadRun : Detector {
     override val rule = "always-passing-test"
@@ -252,9 +253,14 @@ class BatsUnreadRun : Detector {
         context: ScanContext
     ): List<Finding> {
         val commands = ShellCommands(file)
-        val functions = BatsTests.functions(file)
+        val shells = mutableMapOf(file.path to commands)
         val readers =
-            functions.filterValues { body -> body.lines.any { reads(commands.commands(it), emptySet()) } }.keys
+            context.functions.checking(file) { source, function ->
+                val lines = shells.getOrPut(source.path) { ShellCommands(source) }
+                (source.lineOf(function.body.first)..source.lineOf(function.body.last)).any {
+                    reads(lines.commands(it), emptySet())
+                }
+            }
         return BatsTests.tests(file).flatMap { test -> unread(commands, test, readers) }
     }
 

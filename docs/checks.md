@@ -204,7 +204,10 @@ common license, such as "Permission is hereby granted" of the MIT license.
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment, the start of a function, whose body `check-comments` finds by its brackets, and the
 directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
-`// +build` of Go, and `biome-ignore` of TypeScript. A doc comment of a shell script is the comment after the shebang
+`// +build` of Go, and `biome-ignore` of TypeScript. The start of a function there also matches a function without a
+name, such as `func(` of Go. The test scanner reads the named functions of the tests from the language adapters instead,
+with the files that a test loads, such as `load helper` of bats ([design.md](design.md#functions-of-the-tests)). A doc
+comment of a shell script is the comment after the shebang
 or directly above a function or an assignment at the start of a line, such as `NAME=value` or `readonly NAME`, as a
 comment above `var` is in Go, and a comment in the body of a function is none. A doc comment of jq is the comment at
 the start of a file or directly above a definition with `def`, and a comment in the body of a definition, from its `:`

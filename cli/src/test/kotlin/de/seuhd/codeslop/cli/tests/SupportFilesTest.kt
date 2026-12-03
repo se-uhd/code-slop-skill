@@ -54,6 +54,23 @@ class SupportFilesTest {
     }
 
     @Test
+    fun `reads a helper that a bats test loads as a support file, and not a production library that it sources`() {
+        val root =
+            Repository(work)
+                .apply {
+                    val setup = "setup() {\n  load helper\n  source lib/common.sh\n}\n"
+                    write("tests/a.bats", "$setup@test \"x\" {\n  true\n}\n")
+                    write("tests/helper.bash", $$"stub() {\n  target=${*: -1}\n}\n")
+                    write("lib/common.sh", $$"last() {\n  target=${*: -1}\n}\n")
+                }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(listOf("tests/a.bats"))
+
+        assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("tests/helper.bash:2 double-reads-arguments-by-position")
+    }
+
+    @Test
     fun `reads a support file that a caller names, and leaves out one that the configuration excludes`() {
         val root = repository().root
         val exclude = "[tests]\nexclude = [{ path = \"tests/nas-acme/**\", reason = \"the stubs of acme\" }]\n"

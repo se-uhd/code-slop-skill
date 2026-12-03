@@ -16,7 +16,8 @@ import java.nio.file.Path
  * `change-weakens-test` in diff mode: what a change since [base] weakens in the paths of [violations], relative to
  * [root]. A test file with fewer assertions or more skips and a build file with a lower threshold each give a
  * violation. The syntax of the assertions, the skips, and the build files is that of the `[diff]` tables of the
- * [profiles] that apply. A threshold is a number whose path of keys holds threshold, minimum, or coverage, or matches
+ * [profiles] that apply. A call of a function of the tests whose body holds an assertion counts as an assertion
+ * ([TestFunctions]). A threshold is a number whose path of keys holds threshold, minimum, or coverage, or matches
  * `thresholds` of a profile. [BaselineGuard] checks the baseline.
  */
 class Weakening(
@@ -35,6 +36,10 @@ class Weakening(
             .distinct()
             .map(::Glob)
     private val thresholds = this.profiles.flatMap { it.diff.thresholds }
+    private val baseFunctions by lazy {
+        val paths = { Git.paths(root, "ls-tree", "-r", "--name-only", "-z", base).orEmpty() }
+        TestFunctions(testFiles, paths, ::old, languages)
+    }
 
     fun violations(paths: List<String>): List<Violation> =
         paths.distinct().sorted().flatMap { path ->
@@ -56,7 +61,8 @@ class Weakening(
         val syntax = profiles.filter { context.applies(it.id, before) || context.applies(it.id, after) }.map { it.diff }
         val assertion = union(syntax.flatMap { it.assertions })
         val skip = union(syntax.flatMap { it.skips })
-        val (assertionsBefore, assertionsAfter) = count(assertion, before) to count(assertion, after)
+        val assertionsBefore = assertions(assertion, before, baseFunctions)
+        val assertionsAfter = assertions(assertion, after, context.functions)
         val (skipsBefore, skipsAfter) = count(skip, before) to count(skip, after)
         return listOfNotNull(
             Violation(
@@ -85,6 +91,31 @@ class Weakening(
         pattern: Regex?,
         file: SourceFile
     ): Int = pattern?.findAll(file.code)?.count() ?: 0
+
+    private fun assertions(
+        pattern: Regex?,
+        file: SourceFile,
+        functions: TestFunctions
+    ): Int =
+        if (pattern == null) {
+            0
+        } else {
+            functions.count(file) { source ->
+                val syntax = if (source === file) pattern else syntax(source)
+                syntax
+                    ?.findAll(source.code)
+                    ?.map { it.range.first }
+                    ?.toList()
+                    .orEmpty()
+            }
+        }
+
+    private fun syntax(file: SourceFile): Regex? =
+        union(
+            profiles
+                .filter { context.applies(it.id, file, support = !testFiles.isTest(file.path)) }
+                .flatMap { it.diff.assertions }
+        )
 
     private fun thresholds(path: String): List<Violation> {
         val old = old(path)

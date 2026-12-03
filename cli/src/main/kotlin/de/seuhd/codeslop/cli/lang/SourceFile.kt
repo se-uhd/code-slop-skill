@@ -36,6 +36,9 @@ class SourceFile(
     /** The loops, each with its header and body. */
     val loops: Loops by lazy { Loops(tokens) }
 
+    /** The named functions with a body, by the pattern of the functions of the language. */
+    val functions: List<DeclaredFunction> by lazy { Functions.of(this) }
+
     /**
      * The string literals among [strings] that document the code, such as the docstrings of Python, in a language whose
      * syntax has them: Each is a statement of its own.

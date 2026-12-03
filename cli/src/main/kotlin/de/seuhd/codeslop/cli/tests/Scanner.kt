@@ -43,7 +43,7 @@ class Scanner(
             .map { it.id }
             .toSet()
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
-    private val support = SupportFiles(root, testFiles, context)
+    private val support = SupportFiles(testFiles, context)
 
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
