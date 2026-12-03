@@ -45,8 +45,9 @@ or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slo
 A subagent knows only its brief, so every brief repeats these rules.
 
 1. **Read-only.** Do not edit, commit, check out, stash, fetch, or add a worktree in the repository, and do not run its
-   build there, because a build writes its output. Outside the repository, write only the report, the files of the
-   scratch directory, and the caches of the build tools, and set `TMPDIR` to a folder of the scratch directory.
+   build there, because a build writes its output. Outside the repository, write only the report with the `.gitignore`
+   of its folder, the files of the scratch directory, and the caches of the build tools. Set `TMPDIR` to a folder of
+   the scratch directory.
 2. **No effect outside the machine.** Do not push, post, comment, approve, deploy, or send a message, do not change
    anything on another system, and do not call a production system. A network access only reads, such as a pull
    request, its commits, or the dependencies of a build. A reproduction runs in a scratch copy, with local fakes in
@@ -104,7 +105,15 @@ A subagent knows only its brief, so every brief repeats these rules.
 
    Write `<scratch>/run.txt` with the repository, the commit, and the time. Write the report at once with its scope,
    the status `running`, and the path of the scratch directory, so that a stopped run leaves a trace (see "A run that
-   stops early").
+   stops early"). The report goes to the path of step 7. Before you write it to `build/code-slop/`, create that folder
+   at the root, with a `.gitignore` that ignores every file in the folder:
+
+   ```sh
+   mkdir -p build/code-slop && printf '*\n' >build/code-slop/.gitignore
+   ```
+
+   Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
+   reads it.
 
 3. **Deterministic checks.** Run these commands with the copy as the working directory and with
    `--root "$scratch/base"`, and write each command, its exit code, and its output to `<scratch>/checks.txt`. Some
@@ -141,9 +150,8 @@ A subagent knows only its brief, so every brief repeats these rules.
    and the part that the disprover confirmed.
 
 7. **Report.** Write the report with `references/report-template.md` to `build/code-slop/adversarial-review.md` below
-   the root, or to the path that the user names, and create its directory. Quote the commands and the output of each
-   reproduction, because step 8 removes the scratch directory. Replace the status `running` with `complete`. Do not
-   commit the report. If Git does not ignore the path, tell the user that the report is an untracked file.
+   the root, or to the path that the user names. Quote the commands and the output of each reproduction, because step 8
+   removes the scratch directory. Replace the status `running` with `complete`. Do not commit the report.
 
 8. **Answer.** Remove what rule 6 names. Tell the user the path of the report, the count of findings per severity
    and area, each critical and major finding in one line, the run time, and the number of reviewers and disprovers.

@@ -73,9 +73,15 @@ apply the deterministic rules by reading the code, with the examples of the prof
    pattern needs judgment.
 
 7. **Report.** Write `build/code-slop/review-tests.md` below the root of the repository with the template of
-   `references/report-template.md`. Before you write, run `git check-ignore -q` on the path. If Git does not ignore it,
-   as in a repository that tracks a folder `build/`, tell the user that the report is an untracked file, or write it to
-   a path that the user names. Do not commit the report.
+   `references/report-template.md`, or write it to a path that the user names. Before you write, create the folder of
+   the reports at the root, with a `.gitignore` that ignores every file in the folder:
+
+   ```sh
+   mkdir -p build/code-slop && printf '*\n' >build/code-slop/.gitignore
+   ```
+
+   Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
+   reads it. Do not commit the report.
 
 8. **Stop.** Do not fix the tests. Give the user the path of the report, the counts per group, the five most
    important findings, and the two most promising checks.
