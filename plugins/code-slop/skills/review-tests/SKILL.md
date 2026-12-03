@@ -1,6 +1,6 @@
 ---
 name: review-tests
-description: Review the tests of a whole repository for tests that cannot fail when the behavior breaks (tautological tests), tests that fail when only the implementation changes, tests that never run, and flaky tests. Use when the user asks to review, audit, or check the tests or the test quality of a repository, asks whether the tests really test anything, reports that the tests pass while bugs get through, or wants the report of a mutation testing tool used to find tests that kill no mutant. Runs the deterministic scanner first, then judges the candidates and the patterns that need judgment against the test catalog, confirms the strongest findings by changing the code in a scratch worktree, and writes `build/code-slop/review-tests.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, and shell tests through the profiles of their frameworks. For the tests of one change, use review-tests-diff.
+description: Review the tests of a whole repository for tests that cannot fail when the behavior breaks (tautological tests), tests that fail when only the implementation changes, tests that never run, and flaky tests. Use when the user asks to review, audit, or check the tests or the test quality of a repository, asks whether the tests really test anything, reports that the tests pass while bugs get through, or wants the report of a mutation testing tool used to find tests that kill no mutant. Runs the deterministic scanner first, then judges the candidates and the patterns that need judgment against the test catalog, confirms the strongest findings by changing the code in a scratch copy where the repository runs its tests, and writes `build/code-slop/review-tests.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, and shell tests through the profiles of their frameworks. For the tests of one change, use review-tests-diff.
 license: MIT
 metadata:
   version: "2026-12_rev1"
@@ -11,7 +11,7 @@ metadata:
 
 This skill finds tests that cannot fail when the behavior breaks and tests that fail when only the implementation
 changes, and it proposes the checks that keep such tests out of the build. The review is read-only: It changes the
-code only in a scratch worktree, to confirm a finding, and removes the worktree afterwards.
+code only in a scratch copy, to confirm a finding, and removes the copy afterwards.
 
 ## Client and paths
 
@@ -36,7 +36,11 @@ apply the deterministic rules by reading the code, with the examples of the prof
 1. **Scope.** Record the repository, `git rev-parse HEAD`, the parts that you review, and the test files and test
    functions per language. Find the profiles that apply. A profile applies to a test file that contains one of its
    `markers`, and to every test file of its language when it has none. It applies to all test files when a build file
-   matches its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those.
+   matches its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those. Read `AGENTS.md`,
+   `CLAUDE.md`, and the files that they import, and find where the repository runs its tests: the command, such as a
+   task of mise or make, and the place, such as a test container. Record each constraint on the place word for word,
+   such as "Run the tests only in the container". Every run of a test or of a tool in this review obeys these
+   constraints, the runs of the scanner included.
 
 2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on stdout,
    both as `path:line: [key] message`. Every error is a finding unless a test proves the scanner wrong. Report such an
@@ -46,9 +50,9 @@ apply the deterministic rules by reading the code, with the examples of the prof
 
 3. **Mutation data.** If the repository has a mutation testing tool with an adapter in `mutation/`, read its last report
    or run it as the adapter describes, and run `code-slop mutation --tool <tool> <report>`. A test that kills no mutant
-   is a candidate of `tests-that-cannot-fail`, and a surviving mutant next to a test is a hint, not a finding. Do not
-   add a tool or a dependency to the repository. When the summary reports the tests that kill no mutant as unknown, do
-   not infer them from the report.
+   is a candidate of `tests-that-cannot-fail`, and a surviving mutant next to a test is a hint, not a finding. Run the
+   tool where the repository runs its tests (step 1). Do not add a tool or a dependency to the repository. When the
+   summary reports the tests that kill no mutant as unknown, do not infer them from the report.
 
 4. **Judgment.** Go through the test files, all of them in a small repository and the files with the most production
    code behind them in a large one, and say which files you read. Apply the rules with the detection class `judgment` or
@@ -61,10 +65,21 @@ apply the deterministic rules by reading the code, with the examples of the prof
    the count.
 
 5. **Confirmation.** Confirm the strongest findings by running them, at least one of each group whose evidence a run
-   can show. Create a detached worktree in a scratch directory (`git worktree add --detach <dir> HEAD`), apply the
-   change of the finding there, run only the affected test, record whether it passed, and remove the worktree with
-   `git worktree remove --force <dir>`. Never change the checkout of the user, which can hold work that is not
-   committed.
+   can show. A run changes only a copy of the repository in a scratch directory, never the checkout of the user, which
+   can hold work that is not committed. Make the copy with a Git directory of its own, so that a container that gets
+   only the copy can run Git in it. `$root` is the root of the repository, and `$scratch` the scratch directory:
+
+   ```sh
+   git clone --quiet --no-checkout "$root" "$scratch/copy"
+   git -C "$scratch/copy" fetch --quiet "$root" HEAD && git -C "$scratch/copy" checkout --quiet --detach FETCH_HEAD
+   ```
+
+   Run each test where the repository runs its tests (step 1). When it runs them in a container, such as a task that
+   mounts the checkout into a test image, run that container with the copy in place of the checkout. Keep the other
+   options of the task, such as no network. A tool manager can refuse the configuration of the copy, such as mise for
+   an untrusted `mise.toml`. Then run the commands of the task as the task runs them, instead of trusting the copy.
+   Apply the change of the finding in the copy, run only the affected test, record whether it passed, and remove the
+   copy.
 
 6. **Deterministic checks.** For each pattern that you found, and for the patterns that a later change could easily add,
    propose a check. The check is a detector of `scan-tests`, or the native tool that the profile names, such as a rule
