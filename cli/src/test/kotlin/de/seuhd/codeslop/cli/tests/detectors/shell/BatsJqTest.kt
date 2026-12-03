@@ -93,7 +93,7 @@ class BatsJqTest {
     @Test
     fun `names the functions of the module that the expected value runs and the path of the module`() {
         val test =
-            $$"""
+            """
             @test "the VM names a report without services" {
                 [ "$(jq -r .text out.json)" = "$(jq -nr -L lib 'include "mac-report"; missing, SCHEMA')" ]
             }
