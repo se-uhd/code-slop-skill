@@ -13,7 +13,7 @@ class JqCallsTest {
 
     private fun calls(text: String): List<JqCall> = JqCalls.of(file(text))
 
-    private fun filter(call: JqCall): String? = call.program?.file?.text
+    private fun filter(call: JqCall): String = call.program.file.text
 
     @Test
     fun `reads the filter, the options, and the directories of the calls of seuhd-infra, also over several lines`() {
@@ -39,8 +39,8 @@ class JqCallsTest {
         )
         assertThat(calls.map { it.options })
             .containsExactly(setOf("c", "S", "argjson"), setOf("c", "n", "S", "argjson"), setOf("c"))
-        assertThat(calls.flatMap { it.libraries }.distinct()).containsExactly("\"\$SOURCE_DIR/lib\"")
-        val program = calls.first().program!!
+        assertThat(calls.flatMap { it.libraries }.distinct()).containsExactly($$"\"$SOURCE_DIR/lib\"")
+        val program = calls.first().program
         assertThat(text.substring(program.offset)).startsWith("include \"mac-report\"; .services")
         assertThat(calls.map { file.lineOf(it.command.offset) }).containsExactly(2, 5, 7)
     }
@@ -48,7 +48,7 @@ class JqCallsTest {
     @Test
     fun `skips the values of options and redirections, and reads options after the filter`() {
         val text =
-            "jq --arg a '.x' --argjson b 1 --slurpfile c f.json --rawfile d f.txt --indent 2 <<<\"\$x\" < in.json " +
+            $$"jq --arg a '.x' --argjson b 1 --slurpfile c f.json --rawfile d f.txt --indent 2 <<<\"$x\" < in.json " +
                 "2>/dev/null '.a == 1' f.json -e\n"
 
         val call = calls(text).single()
@@ -76,8 +76,8 @@ class JqCallsTest {
 
         val calls = calls(text)
 
-        assertThat(calls.map { filter(it) }).containsExactly(".a", ".b", ".c", ".d", ".e", null, ".f")
-        assertThat(calls.map { it.negated }).containsExactly(false, true, true, false, false, false, false)
+        assertThat(calls.map { filter(it) }).containsExactly(".a", ".b", ".c", ".d", ".e", ".f")
+        assertThat(calls.map { it.negated }).containsExactly(false, true, true, false, false, false)
     }
 
     @ParameterizedTest
@@ -85,13 +85,13 @@ class JqCallsTest {
         strings = [
             "jq -f lib/report.jq in.json",
             "jq --from-file lib/report.jq in.json",
-            "jq \".[\\\"\$key\\\"]\" f",
-            "jq '.a'\"\$b\" f",
-            "jq \$FILTER f"
+            $$"jq \".[\\\"$key\\\"]\" f",
+            $$"jq '.a'\"$b\" f",
+            $$"jq $FILTER f"
         ]
     )
-    fun `reads no filter from a file or from a word with an expansion`(line: String) {
-        assertThat(calls(line + "\n").single().program).isNull()
+    fun `reads no call with a filter from a file or from a word with an expansion`(line: String) {
+        assertThat(calls(line + "\n")).isEmpty()
     }
 
     @Test
@@ -99,6 +99,6 @@ class JqCallsTest {
         val calls = calls("jq \".a == 1\" f\njq .commands f\n")
 
         assertThat(calls.map { filter(it) }).containsExactly(".a == 1", ".commands")
-        assertThat(calls.map { it.program!!.offset }).containsExactly(4, "jq \".a == 1\" f\njq ".length)
+        assertThat(calls.map { it.program.offset }).containsExactly(4, "jq \".a == 1\" f\njq ".length)
     }
 }

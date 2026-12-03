@@ -36,7 +36,7 @@ object JqModules {
         call: JqCall,
         modules: Map<String, Set<String>>
     ): List<ModuleCall> {
-        val program = call.program ?: return emptyList()
+        val program = call.program
         val loaded =
             program.loads.mapNotNull { load ->
                 path(load.path, call.libraries, modules.keys)?.let { load to it }
