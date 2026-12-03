@@ -129,8 +129,8 @@ object Sources {
         repository: MessageSettings = MessageSettings.NONE
     ): List<Passage> {
         val tokens = file.tokens
-        return tokens.literals
-            .among(MessageStrings.of(file, repository))
+        return MessageStrings
+            .of(file, repository)
             .map { Passage(TextKind.MESSAGE, file.path, tokens.line(it.first), tokens.literals.text(it).split('\n')) }
             .filter { passage -> passage.prose.any { line -> WORD.containsMatchIn(line) } }
     }

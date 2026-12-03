@@ -7,18 +7,21 @@ import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 
 /**
- * The tokens that hold the messages of a source file, whose strings `Literals.among` takes. A message is a string in a
- * call, after a command, or in the value of a variable that `[messages]` of the comment profile or of the repository
- * names. Every string of a file of its `files` is one too. A call takes its arguments and its trailing lambda, and a
- * command its strings up to its end or the bracket that closes its substitution. A variable takes the bracket or the
- * line that `=` or `+=` assigns.
+ * The string literals of the messages of a source file. A message is a string in a call, after a command, or in the
+ * value of a variable that `[messages]` of the comment profile or of the repository names. Every string of a file of
+ * its `files` is one too. A call takes its arguments and its trailing lambda, and a command its strings up to its end
+ * or the bracket that closes its substitution. A variable takes the bracket or the line that `=` or `+=` assigns. Each
+ * gives its own literals, so a message in a substitution of another one counts too, as in `log "$(printf 'x')"`.
  */
 object MessageStrings {
-    /** The indices of the tokens that hold the messages of [file] with the settings of the [repository]. */
+    /**
+     * The token ranges of the literals of the messages of [file] with the settings of the [repository], in order. In
+     * the shell, a command also starts after the pattern of a clause of a `case` statement, and none in the pattern.
+     */
     fun of(
         file: SourceFile,
         repository: MessageSettings
-    ): List<Int> {
+    ): List<IntRange> {
         val table = profile(file.language.id)
         val calls = table.strings("calls").orEmpty().map(::Regex) + repository.calls
         val commands =
@@ -28,56 +31,59 @@ object MessageStrings {
                 .toSet()
                 .let { if (it.isEmpty()) it else it + repository.commands }
         val tokens = file.tokens
-        return if (repository.files.any { it.matches(file.path) }) {
-            tokens.indices.toList()
-        } else {
-            buildList {
-                addAll(callStrings(file, calls))
-                addAll(commandStrings(tokens, commands))
-                addAll(variableStrings(tokens, repository.variables))
+        val sources =
+            if (repository.files.any { it.matches(file.path) }) {
+                listOf(tokens.indices.toList())
+            } else {
+                callStrings(file, calls) + commandStrings(file, commands) +
+                    variableStrings(tokens, repository.variables)
             }
-        }
+        return sources.flatMap { tokens.literals.among(it) }.distinct().sortedBy { it.first }
     }
 
     private fun callStrings(
         file: SourceFile,
         calls: List<Regex>
-    ): List<Int> {
+    ): List<List<Int>> {
         val tokens = file.tokens
         return file.calls
             .takeIf { calls.isNotEmpty() }
             .orEmpty()
             .filter { call -> calls.any { it.matches(call.simpleName) || it.matches(call.name) } }
-            .flatMap { call ->
+            .map { call ->
                 val body = call.link.lambda?.let { lambda -> (lambda until tokens.partner(lambda)).drop(1) }
                 call.arguments.flatten() + body.orEmpty()
             }
     }
 
     private fun commandStrings(
-        tokens: Tokens,
+        file: SourceFile,
         commands: Set<String>
-    ): List<Int> =
-        tokens.indices
+    ): List<List<Int>> {
+        val tokens = file.tokens
+        val afterPatterns = file.patterns.mapTo(HashSet()) { tokens.indexAt(it.end) }
+        val inPatterns = file.patterns.flatMapTo(HashSet()) { tokens.indexAt(it.start) until tokens.indexAt(it.end) }
+        return tokens.indices
             .filter { index ->
                 val token = tokens[index]
-                token.kind == Token.Kind.WORD && token.text in commands && startsCommand(tokens, index)
-            }.flatMap { index ->
-                (index + 1 until tokens.size)
-                    .takeWhile {
-                        tokens.line(it) == tokens.line(index) && tokens[it].text !in SEPARATORS &&
-                            tokens.partner(it) !in 0 until index
-                    }
+                val command = index !in inPatterns && (index in afterPatterns || startsCommand(tokens, index))
+                token.kind == Token.Kind.WORD && token.text in commands && command
+            }.map { index ->
+                (index + 1 until tokens.size).takeWhile {
+                    tokens.line(it) == tokens.line(index) && tokens[it].text !in SEPARATORS &&
+                        tokens.partner(it) !in 0 until index
+                }
             }
+    }
 
     private fun variableStrings(
         tokens: Tokens,
         variables: List<Regex>
-    ): List<Int> =
+    ): List<List<Int>> =
         tokens.indices
             .filter { index ->
                 tokens[index].kind == Token.Kind.WORD && variables.any { it.matches(tokens[index].text) }
-            }.flatMap { index -> value(tokens, index) }
+            }.map { index -> value(tokens, index).toList() }
 
     private fun value(
         tokens: Tokens,

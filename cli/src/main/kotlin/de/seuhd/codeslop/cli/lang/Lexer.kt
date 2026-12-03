@@ -11,14 +11,17 @@ package de.seuhd.codeslop.cli.lang
 object Lexer {
     /**
      * The output of the lexer. [unquoted] holds the string literals that no quote opens, such as the bodies of the
-     * heredocs of a shell script, each a string token of its whole text.
+     * heredocs of a shell script, each a string token of its whole text. [patterns] holds the patterns of the clauses
+     * of the `case` statements of a shell script, each with its `)`, after which a command starts. A bracket of a
+     * pattern is no bracket of the code, so [code] blanks it.
      */
     class Result(
         val code: String,
         val comments: List<Span>,
         val strings: List<Span>,
         val parts: List<TemplatePart> = emptyList(),
-        val unquoted: List<Span> = emptyList()
+        val unquoted: List<Span> = emptyList(),
+        val patterns: List<Span> = emptyList()
     )
 
     fun lex(
@@ -160,8 +163,18 @@ private abstract class BaseLexer(
         pos = minOf(end + form.close.length, limit)
     }
 
-    fun result(unquoted: List<Span> = emptyList()): Lexer.Result =
-        Lexer.Result(code.toString(), comments, strings.sortedBy { it.start }, parts, unquoted)
+    fun result(
+        unquoted: List<Span> = emptyList(),
+        patterns: List<Span> = emptyList()
+    ): Lexer.Result =
+        Lexer.Result(
+            code.toString(),
+            comments,
+            strings.sortedBy { it.start },
+            parts,
+            unquoted,
+            patterns.sortedBy { it.start }
+        )
 }
 
 private class CLexer(
@@ -757,6 +770,108 @@ private class Heredocs(
     }
 }
 
+private class CaseStatements(
+    private val lexer: ShellLexer
+) {
+    private enum class Place { SUBJECT, PATTERN, IN_PATTERN, CLAUSE }
+
+    private val text = lexer.text
+    private val open = ArrayDeque<Place>()
+    private var start = 0
+    private var depth = 0
+
+    /**
+     * Reads `case` where a command starts, `in`, `esac`, or the `;;`, `;&`, or `;;&` after a clause, and gives whether
+     * it read one. It also reads and blanks the `(` and `)` of a pattern, which ends at a `)` outside brackets.
+     */
+    fun read(): Boolean =
+        when (open.lastOrNull()) {
+            null -> word("case", ::command).also { if (it) open += Place.SUBJECT }
+            Place.SUBJECT -> word("in") { text[lexer.pos - 1].isWhitespace() }.also { if (it) next() }
+            Place.PATTERN -> pattern()
+            Place.IN_PATTERN -> inPattern()
+            Place.CLAUSE -> clause()
+        }
+
+    private fun pattern(): Boolean {
+        val c = text[lexer.pos]
+        val comment = c == '#' && commentStarts(text, lexer.pos)
+        return when {
+            c.isWhitespace() || comment || c == ')' -> false
+            word("esac") { true } -> true.also { open.removeLast() }
+            else -> opening(c)
+        }
+    }
+
+    private fun opening(c: Char): Boolean {
+        start = lexer.pos
+        depth = 0
+        open[open.lastIndex] = Place.IN_PATTERN
+        if (c == '(') lexer.hide(lexer.pos, ++lexer.pos)
+        return c == '('
+    }
+
+    private fun inPattern(): Boolean {
+        val c = text[lexer.pos]
+        when {
+            c == '\n' -> open.removeLast()
+            c == '(' && !text.startsWith("((", lexer.pos) -> depth++
+            c == ')' && depth > 0 -> depth--
+            c == ')' -> return closing()
+        }
+        return false
+    }
+
+    private fun closing(): Boolean {
+        lexer.hide(lexer.pos, ++lexer.pos)
+        lexer.patterns += Span(start, lexer.pos)
+        open[open.lastIndex] = Place.CLAUSE
+        return true
+    }
+
+    private fun clause(): Boolean {
+        val end = TERMINATORS.firstOrNull { text.startsWith(it, lexer.pos) }
+        return when {
+            end != null -> true.also { lexer.pos += end.length }.also { next() }
+            word("case", ::command) -> true.also { open += Place.SUBJECT }
+            word("esac", ::command) -> true.also { open.removeLast() }
+            else -> false
+        }
+    }
+
+    private fun next() {
+        open[open.lastIndex] = Place.PATTERN
+    }
+
+    private fun word(
+        keyword: String,
+        allowed: () -> Boolean
+    ): Boolean {
+        val after = text.getOrNull(lexer.pos + keyword.length)
+        val ends = after == null || after.isWhitespace() || after in WORD_END
+        val found = text.startsWith(keyword, lexer.pos) && ends && allowed()
+        if (found) lexer.pos += keyword.length
+        return found
+    }
+
+    private fun command(): Boolean {
+        var before = lexer.pos - 1
+        while (before >= 0 && (text[before] == ' ' || text[before] == '\t')) before--
+        var first = before
+        while (first >= 0 && text[first].isLetter()) first--
+        val word = text.substring(first + 1, before + 1)
+        val alone = first < 0 || !(text[first].isLetterOrDigit() || text[first] == '_')
+        return before < 0 || text[before] in COMMAND_AFTER || (alone && word in KEYWORDS)
+    }
+
+    private companion object {
+        private val TERMINATORS = listOf(";;&", ";;", ";&")
+        const val WORD_END = ";)|&"
+        const val COMMAND_AFTER = "\n;&|(){!"
+        private val KEYWORDS = setOf("then", "do", "else", "if", "elif", "while", "until", "time")
+    }
+}
+
 private class ShellLexer(
     text: String
 ) : BaseLexer(text) {
@@ -765,15 +880,21 @@ private class ShellLexer(
     private val single = StringForm("'", escapes = false, multiLine = true)
     private val ansiC = StringForm("'", multiLine = true)
     private val heredocs = Heredocs(this)
+    val patterns = mutableListOf<Span>()
 
     fun run(): Lexer.Result {
         code(null)
-        return result(heredocs.bodies)
+        return result(heredocs.bodies, patterns)
     }
 
     private fun code(stop: Char?) {
+        val cases = CaseStatements(this)
         var depth = 0
-        while (pos < limit && !(text[pos] == stop && depth == 0)) depth += token(stop)
+        while (pos < limit) {
+            if (cases.read()) continue
+            if (text[pos] == stop && depth == 0) return
+            depth += token(stop)
+        }
     }
 
     private fun token(stop: Char?): Int {

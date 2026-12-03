@@ -369,7 +369,10 @@ The detectors of Bats know these forms of a status that a test does not check:
 - `ignored-check-status`: `! cmd` that does not end the test or the function, which bats ignores, and `local`,
   `export`, `readonly`, `declare`, or `typeset` with a command substitution in a value, such as `local out=$(render)`,
   which returns the status of the declaration. ShellCheck reports these forms as SC2314, SC2315, SC2251, and SC2155,
-  which the profile names as the native tool.
+  which the profile names as the native tool. A command that ends a clause of a `case` statement, before `;;`, `;&`,
+  `;;&`, or `esac`, ends the test or the function when only the later clauses of the statement follow it, as
+  `print) [[ -e $BATS_TEST_TMPDIR/loaded ]] ;;` in the stand-in `launchctl` of seuhd-infra, which the Bash 3.2 of
+  macOS runs and which gives its status to the code that calls it.
 - `swallowed-failure`: a check followed by `|| true`, `|| :`, or `|| return 0` in a test. A check is `[`, `[[`, `((`,
   `test`, `grep -q`, or an assertion of bats-assert. A cleanup, such as `kill "$pid" || true`, and a guard of a
   function, such as `[[ -n $x ]] || return 0` in `teardown`, stay allowed.
@@ -424,10 +427,15 @@ literal part of the template is a string literal. In a Kotlin string with an int
 `"${x:-y}"`, stays text. In a field of Python, the code ends at a conversion such as `!r`, at the `=` of the debug form,
 or at the `:` of a format spec, which is text except for its fields, and `{{` and `}}` are text. A prefix of a Python
 string, such as `rf`, opens it only where a word starts. The body of a heredoc ends at the line that is its delimiter,
-after the tabs at its start for `<<-`, and it is a string token also without substitutions. The scan skips a test
-file that is a symbolic link with a note, and a full scan skips a test file that Git lists but the working tree no
-longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
-gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
+after the tabs at its start for `<<-`, and it is a string token also without substitutions. A pattern of a clause of a
+`case` statement of the shell starts after `in` or after the `;;`, `;&`, or `;;&` that ends a clause, with an optional
+`(`, and ends at the `)` outside brackets on its line, such as `'print system' | -x)`. The lexer keeps the patterns and
+blanks their brackets, which are no brackets of the code. It reads `case` and `esac` only where a command starts. A
+command starts after each pattern, for `ShellCommands` of the detectors and for `check-messages`, and none starts in a
+pattern. The scan skips a test file that is a symbolic link with a note, and a full scan skips a test file that Git
+lists but the working tree no longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure,
+on which the hooks block. A rule gives one finding per line where the detectors of two profiles of a file find it, such
+as Vitest and `node:test`.
 
 The detectors and `check-messages` read the calls of a file as chains of names (`Call.of`), such as
 `assertThat(x).isEqualTo(y)`, and the imports resolve the first name of a chain. A reserved word of the language starts
@@ -746,9 +754,11 @@ which only the review skills and the hooks of these texts read. They have three 
   a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels, whose openings `AnaphoraDetector` does
   not compare. `Sources` makes the passages from the comment extractor, the lines of `MarkdownLines`, a commit
   message, and the string literals of the message calls and commands of the comment profiles and of `[messages]` of
-  the repository (`MessageSettings`), which also names the variables and the files that hold messages. `Instructions`
-  makes one passage for each prose field of a catalog, at the line of its text, with each line of a string that spans
-  lines as a line of the passage.
+  the repository (`MessageSettings`), which also names the variables and the files that hold messages. Each call,
+  command, and variable gives its own literals (`MessageStrings`), so the string of a command in a substitution of
+  another message is a message of its own, such as `'Done'` in `log "$(printf 'Done')"`. `Instructions` makes one
+  passage for each prose field of a catalog, at the line of its text, with each line of a string that spans lines as a
+  line of the passage.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test

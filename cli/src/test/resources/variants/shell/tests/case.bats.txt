@@ -1,0 +1,50 @@
+#!/usr/bin/env bats
+
+# The commands after the pattern of a clause of a case statement, with the real cases of tests/mac-agent.bats of
+# seuhd-infra at 6260e1b: the stand-ins of setup, lines 25 and 40, give no error, and neither does launchctl, which
+# joins the clauses of lines 2066 and 224. A check or a negation that ends a clause of the case statement that ends a
+# function gives the status of the function.
+
+setup() {
+    sw_vers() {
+        case $1 in
+            -productVersion) echo 27.0.1 ;;
+            -buildVersion) echo 26A434 ;;
+            *) return 1 ;;
+        esac
+    }
+    plutil() {
+        case "$1 $2 $3" in
+            '-extract LastSuccessfulDate raw') [[ -n $SCANNED ]] && echo "$SCANNED" ;;
+            '-type RecommendedUpdates '*) [[ $PENDING != absent ]] ;;
+            '-extract RecommendedUpdates json') [[ -f $PENDING ]] && cat "$PENDING" ;;
+            *) return 1 ;;
+        esac
+    }
+}
+
+launchctl() {
+    printf 'launchctl %s\n' "$*" >>"$CALLS"
+    case $1 in
+        print) [[ -e $BATS_TEST_TMPDIR/loaded ]] ;;
+        bootstrap) : >"$BATS_TEST_TMPDIR/loaded" ;;
+        kickstart) ! grep -qxF "$3" "$BATS_TEST_TMPDIR/kickstart-fails" 2>/dev/null ;;
+        bootout)
+            [[ -z ${KEEPS_LOADED-} ]] || return 36
+            rm -f "$BATS_TEST_TMPDIR/loaded"
+            return "${BOOTOUT_STATUS:-0}"
+            ;;
+    esac
+}
+
+@test "each mode of the tool passes" {
+    run bin/tool.sh
+    case $MODE in
+        fast) [ "$status" -eq 0 ] && [ "$output" = "x" ] ;; # variant K01 ignored-check-status
+        slow) sleep 2 ;; # variant K02 fixed-sleep
+        (*x* | *y*) [[ $output == *x* ]] || true ;; # variant K03 swallowed-failure
+        quiet) ! grep -q error <<<"$output" ;& # variant K04 ignored-check-status
+        *) skip ;; # variant K05 skip-without-reason
+    esac
+    [ "$status" -eq 0 ]
+}

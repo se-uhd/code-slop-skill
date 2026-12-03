@@ -61,7 +61,57 @@ class ShellLexerTest {
         assertThat(comments(text)).containsExactly("# yes")
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("patterns")
+    fun `reads the patterns of the clauses of a case statement`(
+        text: String,
+        expected: List<String>
+    ) {
+        assertThat(patterns(text)).isEqualTo(expected)
+    }
+
+    @Test
+    fun `blanks the brackets of a pattern, which are no brackets of the code`() {
+        val text = $$"case $1 in\n    (a | 'b c') echo d ;;\nesac\n"
+
+        assertThat(Lexer.lex(text, Syntax.Shell).code).isEqualTo($$"case $1 in\n     a | '   '  echo d ;;\nesac\n")
+    }
+
+    @Test
+    fun `ends a substitution at its bracket after the patterns of a case statement in it`() {
+        val text = $$"echo \"$(case $1 in a) echo b ;; esac) and the rest\"\n"
+
+        assertThat(strings(text)).containsExactly("", " and the rest")
+        assertThat(patterns(text)).containsExactly("a)")
+    }
+
+    private fun patterns(text: String): List<String> =
+        Lexer.lex(text, Syntax.Shell).patterns.map { text.substring(it.range) }
+
     companion object {
+        @JvmStatic
+        fun patterns(): List<Arguments> =
+            listOf(
+                Arguments.of(
+                    $$"case $1 in\n  a) printf '%s' 'x' ;;\n  b | c) echo y ;;\nesac\n",
+                    listOf("a)", "b | c)")
+                ),
+                Arguments.of(
+                    $$"case $x in h) echo a ;; i) echo b ;;& *) echo c ;& j) : ;; esac\n",
+                    listOf("h)", "i)", "*)", "j)")
+                ),
+                Arguments.of(
+                    $$"case \"$*\" in\n  'print system') : ;;\n  *\"$URL\"*) :\nesac\n",
+                    listOf("'print system')", $$"*\"$URL\"*)")
+                ),
+                Arguments.of($$"case $a in x) case $b in y) : ;; esac ;; z) : ;; esac\n", listOf("x)", "y)", "z)")),
+                Arguments.of($$"case $a in\n  # The first.\n  @(x|y)) : ;;\nesac\n", listOf("@(x|y))")),
+                Arguments.of($$"if true; then case $a in x) :; esac; fi\n", listOf("x)")),
+                Arguments.of($$"case $a in\n  x) : ;;\nesac\ny) :\n", listOf("x)")),
+                Arguments.of("echo case in a)\nx=case\nfor i in a) b; do :; done\n", emptyList<String>()),
+                Arguments.of($$"case $a in\n  x\n  y) :\nesac\n", emptyList<String>())
+            )
+
         @JvmStatic
         fun comments(): List<Arguments> =
             listOf(
