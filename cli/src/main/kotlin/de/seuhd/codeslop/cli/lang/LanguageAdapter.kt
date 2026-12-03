@@ -135,13 +135,13 @@ data class ProgramArguments(
             value: String
         ) {
             val next = arguments.getOrNull(index + 1)
-            when {
-                name in program -> {
+            when (name) {
+                in program -> {
                     programOption = true
                     if (value.isEmpty() && next != null) programs += ++index
                 }
 
-                name in file -> {
+                in file -> {
                     files += value.ifEmpty { next.orEmpty().also { index++ } }
                 }
 

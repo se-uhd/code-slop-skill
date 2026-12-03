@@ -187,7 +187,7 @@ class CommentExtractorTest {
     @Test
     fun `reads the comments of a program in a shell script with the conventions of its language`() {
         val script =
-            $$"#!/usr/bin/env bash\n# ADR-001 the agent\nlisten() {\n    awk '/^p/ { pid = 1 }\n" +
+            "#!/usr/bin/env bash\n# ADR-001 the agent\nlisten() {\n    awk '/^p/ { pid = 1 }\n" +
                 $$"        # Skip the loopback addresses.\n        { print pid }' \"$1\"\n" +
                 "    jq -n '# Not the header of a module.\n        .[0]'\n" +
                 $$"    perl -e 'my $n = $#ARGV; # no comment\n        # A comment of perl.\n        print $n'\n}\n"
