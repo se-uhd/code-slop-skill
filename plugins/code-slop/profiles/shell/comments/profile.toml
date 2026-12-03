@@ -1,12 +1,16 @@
 # How the comment rules show in shell scripts. A doc comment is the comment block after the shebang, directly above a
 # function, or directly above an assignment at the start of a line, such as NAME=value, declare, readonly, export, or
-# typeset. check-comments finds the body of a function by its braces, and a comment in a body is no doc comment.
+# typeset. check-comments finds the body of a function or of a test of Bats by its braces, or by the parentheses of a
+# subshell, also on a later line. A comment in a body is no doc comment, also above a function that the body defines.
 title = "Comments in shell scripts"
 kind = "comments"
 doc-markers = []
 doc-header = true
 doc-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))|^(?:[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=|(?:declare|typeset|readonly|export)\s)'
-function-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
+# The start of a function up to its body, which can follow on a later line: the name with its parentheses, or a test of
+# Bats with its name.
+function-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*(?:\s*\(\s*\))?|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\)|@test\s)\s*'
+body-brackets = ["{", "("]
 # A library is a shell file without a shebang outside the tests, which runs only in a script that sources it, such as
 # lib/common.sh with `# shellcheck shell=bash`. Its functions outside the function bodies are the contract of the
 # scripts that call them (contract-has-doc-comment).
