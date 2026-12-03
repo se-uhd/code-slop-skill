@@ -161,6 +161,14 @@ class LexerCasesTest {
     }
 
     @Test
+    fun `reads a shift of Kotlin as code, since only a language with heredocs opens one at two angle brackets`() {
+        val parts = lex("val a = b << c\n// d\nc\n", kotlin)
+
+        assertThat(parts.comments).containsExactly("// d")
+        assertThat(parts.strings).isEmpty()
+    }
+
+    @Test
     fun `reads a comment of newsyslog conf unless a backslash comes right before its hash`() {
         val parts = lex("# a\n/var/log/x\\#1.log 640 3 1000 * J # b\n", NewsyslogLanguage())
 
@@ -169,11 +177,11 @@ class LexerCasesTest {
 
     @Test
     fun `reads a comment of a shellcheckrc file also right after a value, and none in a quoted value`() {
-        val text = "# a\ndisable=SC2086#b\nsource-path=\"x # y\" # c\nsource-path='z # w'\n"
+        val text = "# a\ndisable=SC2086#b\nsource-path=\"x # y\" # c\nsource-path='z # w'\nenable=all\\#d\n"
 
         val parts = lex(text, ShellcheckrcLanguage())
 
-        assertThat(parts.comments).containsExactly("# a", "#b", "# c")
+        assertThat(parts.comments).containsExactly("# a", "#b", "# c", "#d")
         assertThat(parts.strings).containsExactly("x # y", "z # w")
     }
 

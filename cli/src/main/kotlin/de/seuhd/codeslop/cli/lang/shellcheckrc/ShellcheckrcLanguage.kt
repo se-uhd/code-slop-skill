@@ -10,7 +10,6 @@ import de.seuhd.codeslop.cli.lang.Syntax
  */
 class ShellcheckrcLanguage : LanguageAdapter {
     override val id = "shellcheckrc"
-    override val extensions = emptySet<String>()
     override val fileNames = listOf(".shellcheckrc", "shellcheckrc")
     override val syntax =
         Syntax.CLike(
