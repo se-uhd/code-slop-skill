@@ -110,6 +110,7 @@ class WeakeningTest {
 
         repository.write(bats, helpers)
         val switched = weakened(bats)
+        repository.commit()
         repository.write(bats, helpers.replace("    output_has outdated brew\n", ""))
         val dropped = weakened(bats)
 

@@ -3,7 +3,6 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.lang.DeclaredFunction
 import de.seuhd.codeslop.cli.lang.Functions
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
-import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
@@ -16,26 +15,21 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 class TestFunctions(
     private val testFiles: TestFiles,
     paths: () -> List<String>,
-    private val read: (String) -> String?,
-    private val languages: List<LanguageAdapter> = Languages.all
+    private val read: (String) -> String?
 ) {
     private val paths by lazy(paths)
     private val sources = mutableMapOf<String, SourceFile?>()
     private val loaders = mutableMapOf<String, Map<String, List<SourceFile>>>()
 
     /**
-     * The paths of the files of the tests that [file] loads: no production file, no test, no stub script that a test
-     * puts on its path ([TestFiles.mayBeSupport]), and not [file] itself.
+     * The paths of the files of the tests that [file] loads, with an extension of its language: no production file, no
+     * test, and no stub script that a test puts on its path ([TestFiles.mayBeSupport]).
      */
     fun loaded(file: SourceFile): List<String> {
         val patterns = file.language.loads(file)
-        return if (patterns.isEmpty()) {
-            emptyList()
-        } else {
-            paths.filter { path ->
-                path != file.path && patterns.any { it.matches(path) } && !testFiles.isProduction(path) &&
-                    !testFiles.isTest(path) && !testFiles.mayBeSupport(path)
-            }
+        return paths.filter { path ->
+            patterns.any { it.matches(path) } && path.substringAfterLast('.') in file.language.extensions &&
+                !testFiles.isProduction(path) && !testFiles.isTest(path) && !testFiles.mayBeSupport(path)
         }
     }
 
@@ -63,7 +57,7 @@ class TestFunctions(
         val queue = ArrayDeque(listOf(file))
         while (queue.isNotEmpty()) {
             for (path in loaded(queue.removeFirst()).filter { it !in found }) {
-                source(path)?.takeIf { it.language.id == file.language.id }?.let {
+                source(path, file.language)?.let {
                     found[path] = it
                     queue += it
                 }
@@ -88,10 +82,9 @@ class TestFunctions(
             val callees = added
             added =
                 graph.declared
-                    .filter { (source, function) ->
-                        function.name !in checking && graph.callsIn(source, function.body).any { it.first in callees }
-                    }.map { it.second.name }
-                    .toSet()
+                    .filter { (source, function) -> graph.callsIn(source, function.body).any { it.first in callees } }
+                    .map { it.second.name }
+                    .toSet() - checking
             checking += added
         }
         return checking
@@ -125,7 +118,7 @@ class TestFunctions(
             fun counted(offset: Int): Boolean = offset in range && inner.none { offset in it }
             val calls = graph.callsIn(source, range).filter { counted(it.second) }
             val called = calls.map { it.second }.toSet()
-            return checked.count { counted(it) && it !in called } +
+            return checked.filter { counted(it) && it !in called }.size +
                 calls.sumOf { (name, offset) ->
                     weight(name, stack).let { if (offset in checked) maxOf(it, 1) else it }
                 }
@@ -173,10 +166,11 @@ class TestFunctions(
         }
     }
 
-    private fun source(path: String): SourceFile? =
+    private fun source(
+        path: String,
+        language: LanguageAdapter
+    ): SourceFile? =
         sources.getOrPut(path) {
-            read(path)?.takeIf { !Scanner.generated(it) }?.let { text ->
-                Languages.of(path, languages) { text }?.let { SourceFile(path, it, text) }
-            }
+            read(path)?.takeIf { !Scanner.generated(it) }?.let { SourceFile(path, language, it) }
         }
 }

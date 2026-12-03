@@ -121,6 +121,39 @@ class TestFunctionsTest {
     }
 
     @Test
+    fun `counts a body of an expression from its start, and a recursive call nothing, as in a test of Kotlin`() {
+        val text =
+            """
+            class CartTest {
+                fun check(total: Int) = assertThat(total).isEqualTo(3)
+                fun both() = check(1)
+                fun total() {
+                    both()
+                    check(2)
+                }
+                fun recursive() {
+                    assertThat(recursive()).isEqualTo(1)
+                }
+            }
+            """.trimIndent()
+        val file = SourceFile("src/test/kotlin/CartTest.kt", Languages.byId("kotlin")!!, text)
+        val asserts = Regex("""\bassertThat\(""")
+
+        val count = functions().count(file) { source -> asserts.findAll(source.code).map { it.range.first }.toList() }
+
+        assertThat(count).isEqualTo(3)
+    }
+
+    @Test
+    fun `loads no test file, no stub script, and no file of another extension, also for a source of any file`() {
+        val more = mapOf("tests/other.bats" to "@test \"x\" {\n  true\n}\n", "tests/notes.txt" to "x\n")
+
+        val loaded = functions(more).loaded(test($$"source \"$1\"\n"))
+
+        assertThat(loaded).containsExactly("tests/helper.bash", "tests/stubs.bash", "tests/generated.bash")
+    }
+
+    @Test
     fun `counts nothing for a call in a cycle, and a call that is a check itself as its body, at least once`() {
         val cycle = "ping() {\n    pong\n    [[ -n x ]]\n}\npong() {\n    ping\n}\n@test \"a\" {\n    ping\n}\n"
         val ok = "assert_ok() {\n    [[ -n x ]]\n    [[ -n y ]]\n}\n"
