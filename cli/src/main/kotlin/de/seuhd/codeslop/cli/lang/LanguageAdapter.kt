@@ -9,7 +9,6 @@ import java.util.ServiceLoader
  * and the syntax of comments and string literals. Each adapter is a service in `META-INF/services`, so that a new
  * language adds an adapter and changes no other code.
  */
-@JvmDefaultWithoutCompatibility
 interface LanguageAdapter {
     /** The name of the language in the profiles, such as `kotlin`. */
     val id: String
@@ -18,8 +17,8 @@ interface LanguageAdapter {
     val names: List<String> get() = listOf(id)
     val extensions: Set<String>
 
-    /** The patterns of the paths of test files, relative to the root of a repository. */
-    val testPatterns: List<Regex>
+    /** The patterns of the paths of test files, relative to the root of a repository, or none without a convention. */
+    val testPatterns: List<Regex> get() = emptyList()
 
     /**
      * Whether the test scanner reads the test files of the language. The other checks use the [testPatterns] in either

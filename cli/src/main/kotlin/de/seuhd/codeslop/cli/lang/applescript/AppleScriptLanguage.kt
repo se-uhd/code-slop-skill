@@ -10,7 +10,6 @@ class AppleScriptLanguage : LanguageAdapter {
     override val names = listOf("AppleScript")
     override val extensions = setOf("applescript")
     override val interpreters = listOf("osascript")
-    override val testPatterns = emptyList<Regex>()
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("--", "#"),

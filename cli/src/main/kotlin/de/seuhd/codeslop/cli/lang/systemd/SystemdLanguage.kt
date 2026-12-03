@@ -11,7 +11,6 @@ class SystemdLanguage : LanguageAdapter {
     override val id = "systemd"
     override val extensions =
         setOf("service", "socket", "device", "mount", "automount", "swap", "target", "path", "timer", "slice", "scope")
-    override val testPatterns = emptyList<Regex>()
     override val syntax =
         Syntax.CLike(
             lineComments = listOf("#", ";"),
