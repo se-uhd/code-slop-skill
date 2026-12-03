@@ -103,9 +103,9 @@ class SupportFilesTest {
             .containsExactly("tests/helper.bash:2 ignored-check-status")
         assertThat(full.map { it.path }).containsExactly("tests/helper.bash")
         assertThat(newer).isEmpty()
-        assertThat(Scanner(root, bash).scannedFiles(null))
+        assertThat(Scanner(root, bash).files.scanned(null))
             .containsExactlyInAnyOrder(agent, "tests/other.bats", "tests/helper.bash")
-        assertThat(Scanner(root, bash).scannedFiles(listOf("tests/helper.bash", "README.md")))
+        assertThat(Scanner(root, bash).files.scanned(listOf("tests/helper.bash", "README.md")))
             .containsExactly("tests/helper.bash")
     }
 

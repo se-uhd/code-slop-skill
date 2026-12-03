@@ -45,6 +45,9 @@ class Scanner(
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
     private val support = SupportFiles(testFiles, context)
 
+    /** The files that the scan reads, which `scan-tests --list` and the hooks name. */
+    val files = ScanFiles(context, testFiles, support, languages)
+
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
     /** The path of the baseline, relative to the root. */
@@ -52,25 +55,6 @@ class Scanner(
 
     /** The file of the baseline. Throws [UnsafePathException] when [baselinePath] leads out of the root. */
     fun baselineFile(): Path = RepositoryPaths.resolve(root, baselinePath, "[tests] baseline")
-
-    /** The data files of the production code, whose values count as production text of the tests of a language. */
-    fun dataFiles(): List<String> = languages.flatMap { context.data.of(context.production(it.id)) }.distinct().sorted()
-
-    /** The test files among [paths], or all test files of the repository when [paths] is null. */
-    fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
-
-    /**
-     * The files among [paths] that the scanner reads with the rules of the tests: the test files, and the files that a
-     * test loads, such as `tests/helper.bash`. Without [paths], those of the repository.
-     */
-    fun scannedFiles(paths: List<String>?): List<String> {
-        val tests = testFiles(paths)
-        val read =
-            tests.filter { paths == null && !context.link(it) }.mapNotNull { path ->
-                context.read(path)?.let { SourceFile(path, testFiles.languageOf(path)!!, it) }
-            }
-        return (tests + support.loaded(paths, read).map { it.file.path }).distinct()
-    }
 
     /** The baseline at [file], with each file renamed since the baseline changed under its new path. */
     fun baseline(file: Path = baselineFile()): Baseline {
@@ -91,7 +75,7 @@ class Scanner(
         val findings = mutableListOf<ScanFinding>()
         val failures = mutableListOf<String>()
         val baseline = given ?: readBaseline(failures)
-        val listed = testFiles(paths)
+        val listed = files.tests(paths)
         val links = listed.filter(context::link)
         val scanned = mutableListOf<SourceFile>()
         for (path in listed - links.toSet()) {

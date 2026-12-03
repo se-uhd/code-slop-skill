@@ -951,7 +951,7 @@ each hook its event from a file.
   A directory that the main worktree does not have, as on a branch without the hooks, counts as off as well.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
   it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file, or a file
-  that a test loads, goes to `scan-tests` (`Scanner.scannedFiles`), and an edited file of a language with an adapter to
+  that a test loads, goes to `scan-tests` (`ScanFiles.scanned`), and an edited file of a language with an adapter to
   `check-comments` and `check-messages`, also a script without an extension. The launcher starts the JVM for an edit
   of a file without an extension only when its first line starts with `#!`, and the CLI then finds the language by the
   interpreter. A file that Git ignores is skipped.

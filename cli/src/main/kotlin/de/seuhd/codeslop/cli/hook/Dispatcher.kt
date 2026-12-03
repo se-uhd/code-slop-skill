@@ -161,7 +161,7 @@ class Dispatcher(
         named: List<String>
     ): CheckResult {
         val relative = worktrees.relative(root, files)
-        val tested = Scanner(root, config).scannedFiles(relative)
+        val tested = Scanner(root, config).files.scanned(relative)
         val scan =
             if (tested.isNotEmpty() && config.hookEnabled("tests")) {
                 tests.runSafely(root, config, CheckTarget.Files(tested.map { Path.of(it) })).blocking()
