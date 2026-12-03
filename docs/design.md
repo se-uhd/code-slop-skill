@@ -736,6 +736,12 @@ definitions.
 | `session_id` | the session | the session | set by the extension |
 | client | (neither `turn_id` nor `client`) | `turn_id` | `client` is `pi` |
 
+Codex and the pi extension write the event into a pipe to the standard input of the hook and ignore a failed write:
+Codex 0.172 ignores a broken pipe (`codex-rs/hooks/src/engine/command_runner.rs`), and the extension ignores every
+error of the pipe. A hook may therefore exit before it reads the event, as the command of `codex-hooks.json` does
+outside a repository. In the JVM, a write into the pipe of a process that has ended fails, so `ClientHooksTest` gives
+each hook its event from a file.
+
 - A shell command with `git commit`, also after `cd <dir>` or with `git -C <dir>`, runs `check-commit` on `HEAD^!` and
   `scan-tests` on the test files of that commit when HEAD of that worktree moved since the session saw it last. The
   hook notes HEAD of each worktree at the start of a turn and after each such check, so that a command that only names
