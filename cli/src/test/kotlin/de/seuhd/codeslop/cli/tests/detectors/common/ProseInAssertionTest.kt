@@ -67,15 +67,15 @@ class ProseInAssertionTest {
     @Test
     fun `gives no candidate for a command line or a list of names, as the stubs of seuhd-infra record them`() {
         val text =
-            """
+            $$"""
             #!/usr/bin/env bats
 
             @test "records the calls" {
               run deploy
-              [[ ${'$'}output == *"curl --max-filesize 200M --output the bundle of the plugin"* ]]
-              [[ ${'$'}output == *"stage_giphy then restart_server then notify_users of the team"* ]]
-              [[ ${'$'}output == *"the path ${'$'}BATS_TEST_TMPDIR is gone from the list of the run"* ]]
-              [[ ${'$'}output == *"the run - and only the run - checks every bundle"* ]]
+              [[ $output == *"curl --max-filesize 200M --output the bundle of the plugin"* ]]
+              [[ $output == *"stage_giphy then restart_server then notify_users of the team"* ]]
+              [[ $output == *"the path $BATS_TEST_TMPDIR is gone from the list of the run"* ]]
+              [[ $output == *"the run - and only the run - checks every bundle"* ]]
             }
             """.trimIndent()
 
