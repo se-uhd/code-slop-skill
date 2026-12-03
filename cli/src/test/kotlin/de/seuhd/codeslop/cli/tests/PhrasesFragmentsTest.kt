@@ -43,4 +43,16 @@ class PhrasesFragmentsTest {
         assertThat(Phrases.normalize("  a \t b\n c  ")).isEqualTo("a b c")
         assertThat(Phrases.words("3 items, and 42 % more")).isEqualTo(3)
     }
+
+    @Test
+    fun `links each phrase of a template to the phrase after its value, and closes the last one`() {
+        val kotlin = $$"val a = \"Hello $name, welcome to $place\"\nval b = \"sent %d files, the limit\"\n"
+
+        assertThat(phrases("src/main/kotlin/A.kt", kotlin)).containsExactly(
+            Phrase("Hello", after = true, next = ", welcome to"),
+            Phrase(", welcome to", before = true, after = true),
+            Phrase("sent", after = true, next = "files, the limit"),
+            Phrase("files, the limit", before = true)
+        )
+    }
 }

@@ -18,7 +18,13 @@ class PatternsTest {
             "\\.zip is not in the list; .zip is not in the list",
             "(?:one|two) colou?r of (?<x>the|a) cart\\b; one # two # colo # r of # the # a # cart",
             "a\\d+ b\\nc [^]x] d{2,3} e+; a # b c",
-            "[unterminated;"
+            "[unterminated;",
+            "one two[0-9]three four; one two # three four",
+            "a[\\]x]b c; a # b c",
+            "one two\\; one two\\",
+            "one two(?; one two",
+            "one word{2} more words; one wor # more words",
+            "one word{2 more; one wor"
         ]
     )
     fun `splits a regular expression at its operators and drops the escapes of literal characters`(

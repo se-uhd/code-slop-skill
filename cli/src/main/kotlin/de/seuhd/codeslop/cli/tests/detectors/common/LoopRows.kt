@@ -31,22 +31,20 @@ internal object LoopRows {
         val head = loop + 1
         val pattern = if (tokens.isWord(head + 1, *DECLARATIONS)) head + 2 else head + 1
         val close = tokens.partner(pattern)
-        val destructures = tokens.isSymbol(pattern, "[") && close >= 0 && tokens.isWord(close + 1, "of")
-        val rows = (if (destructures) rows(tokens, loop, close + 2) else null) ?: return emptyList()
+        val destructures = tokens.isSymbol(pattern, "[") && tokens.isWord(close + 1, "of")
+        val rows = if (destructures) rows(tokens, loop, close + 2) else null
         val names = tokens.arguments(pattern).map { if (it.first == it.last) tokens[it.first].text else "" }
-        val body = body(tokens, tokens.partner(head))
         val read =
-            body
+            body(tokens, tokens.partner(head))
                 .filter {
                     tokens[it].kind == Token.Kind.WORD && !tokens.isSymbol(it - 1, ".") &&
                         tokens[it].start in values
                 }.map { tokens[it].text }
                 .toSet()
-        val positions = names.indices.filter { names[it].isNotEmpty() && names[it] in read }
-        return rows.flatMap { row ->
+        val positions = names.indices.filter { names[it] in read }
+        return rows.orEmpty().flatMap { row ->
             positions.mapNotNull { position -> row.getOrNull(position) }.map {
-                tokens[it.first].start until
-                    tokens[it.last].end
+                tokens[it.first].start until tokens[it.last].end
             }
         }
     }
@@ -70,14 +68,9 @@ internal object LoopRows {
         loop: Int,
         name: String
     ): Int? {
-        val declared =
-            (loop - 1 downTo 1).firstOrNull { tokens.isWord(it, name) && tokens.isWord(it - 1, *DECLARATIONS) }
-                ?: return null
-        var index = declared + 1
-        while (index < loop && !tokens.isSymbol(index, "=")) {
-            index = if (tokens.partner(index) > index) tokens.partner(index) + 1 else index + 1
-        }
-        return (index + 1).takeIf { it < loop && tokens.isSymbol(it, "[") }
+        val declared = (0 until loop).lastOrNull { tokens.isWord(it, *DECLARATIONS) && tokens.isWord(it + 1, name) }
+        val assignment = declared?.let { (it + 2 until loop).firstOrNull { index -> tokens.isSymbol(index, "=") } }
+        return assignment?.plus(1)?.takeIf { tokens.isSymbol(it, "[") }
     }
 
     private fun body(
@@ -85,7 +78,10 @@ internal object LoopRows {
         close: Int
     ): IntRange {
         val start = close + 1
-        if (close < 0 || start >= tokens.size) return IntRange.EMPTY
-        return start..(if (tokens.isSymbol(start, "{")) tokens.partner(start) else tokens.statementEnd(start))
+        return when {
+            start >= tokens.size -> IntRange.EMPTY
+            tokens.isSymbol(start, "{") -> start..tokens.partner(start)
+            else -> start..tokens.statementEnd(start)
+        }
     }
 }

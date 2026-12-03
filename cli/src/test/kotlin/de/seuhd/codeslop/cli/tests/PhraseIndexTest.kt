@@ -109,6 +109,7 @@ class PhraseIndexTest {
                 "Control Panel, make godbzN today",
                 "sent 10 files",
                 "v1.2.0 has no",
+                "v1.2.0 has no valid",
                 "already sent 10 bytes",
                 "make godbzN files, the",
                 "x the order is",
@@ -116,6 +117,6 @@ class PhraseIndexTest {
             )
 
         assertThat(texts.map(index::crosses))
-            .containsExactly(true, true, true, true, true, false, false, false, false, false, false)
+            .containsExactly(true, true, true, true, true, false, false, true, false, false, false, false)
     }
 }
