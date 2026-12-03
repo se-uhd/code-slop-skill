@@ -22,8 +22,9 @@ class CheckedFiles(
 ) {
     /** The entries of `[writing] exclude`, which the checks leave out with a reason. */
     val exclusions: List<WritingExclusion> = WritingExclusion.of(config.table("writing"))
-    private val fixtures =
-        listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**").map(::Glob)
+    private val skipped =
+        exclusions.map { Glob(it.path) } +
+            listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**").map(::Glob)
     private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
     private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
 
@@ -31,9 +32,7 @@ class CheckedFiles(
      * Whether the checks read the file at [path] relative to the root: a file outside `[writing] exclude`, the test
      * data, the copies of `vendor`, and the generated files that the adapter of its language declares.
      */
-    fun reads(path: String): Boolean =
-        exclusions.none { it.matches(path) } && fixtures.none { it.matches(path) } && !layout.manages(path) &&
-            !generated(path)
+    fun reads(path: String): Boolean = !skipped.matches(path) && !layout.manages(path) && !generated(path)
 
     /**
      * The files among [requested], or among the files that Git tracks or would track when [requested] is null, that the
@@ -46,11 +45,13 @@ class CheckedFiles(
         val paths =
             requested?.map { RepositoryPaths.relative(root, it) }
                 ?: Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-        return paths.filter { path -> reads(path) && exclude.none { it.matches(path) } }.distinct().sorted()
+        return paths.filter { path -> reads(path) && !exclude.matches(path) }.distinct().sorted()
     }
 
     private fun generated(path: String): Boolean {
         val language = Languages.of(path) ?: return false
-        return generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
+        return generated.getOrPut(language) { language.generated.map(::Glob) }.matches(path)
     }
+
+    private fun List<Glob>.matches(path: String): Boolean = any { it.matches(path) }
 }
