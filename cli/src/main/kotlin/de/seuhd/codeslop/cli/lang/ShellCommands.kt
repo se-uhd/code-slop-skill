@@ -1,8 +1,9 @@
 package de.seuhd.codeslop.cli.lang
 
 /**
- * The simple commands of the lines of a shell file, with the quoted words kept. The comments, the text of the heredoc
- * bodies, and the text of the programs of other languages, such as an awk program in quotes, are removed. The command
+ * The simple commands of the lines of a shell file, with the quoted words kept. Before the split, the comments, the
+ * text of the heredoc bodies, and the text of the programs of other languages are removed, so that a line of an awk
+ * program is no command. A word that holds a program keeps its text, such as the filter of `jq`. The command
  * substitutions of a body stay, as words of its line. A line splits at `;`, `&&`, `||`, `|`, and `&` outside
  * quotes, `[[ ]]`, `(( ))`, and `$( )`, and at the `;;`, `;&`, and `;;&` after a clause of a `case` statement. It also
  * splits at each pattern of a clause, such as `a | b)`, which is no word of a command.
@@ -43,6 +44,8 @@ class ShellCommands(
     private val starts: IntArray
     private val text: String
     private val patterns = file.patterns.mapTo(HashSet()) { it.start }
+    private val source = file.text
+    private val programs = file.embedded.map { it.span }.filterNot { it in file.unquoted }
 
     init {
         val text = StringBuilder(file.text)
@@ -52,7 +55,7 @@ class ShellCommands(
                 addAll(file.comments)
                 file.unquoted.forEach { body -> addAll(parts[body]?.map { it.token } ?: listOf(body)) }
                 addAll(file.patterns)
-                addAll(file.embedded.map { it.span }.filterNot { it in file.unquoted })
+                addAll(programs)
             }
         for (span in blanked) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
@@ -62,7 +65,7 @@ class ShellCommands(
     }
 
     /** The commands of [line], counted from 1. */
-    fun commands(line: Int): List<Command> = Splitter(lines[line - 1], starts[line - 1], patterns).run()
+    fun commands(line: Int): List<Command> = split(lines[line - 1], starts[line - 1])
 
     /**
      * The commands of the whole file outside the substitutions. A command goes on after a backslash at the end of a
@@ -70,7 +73,7 @@ class ShellCommands(
      */
     val logical: List<Command> by lazy {
         generateSequence(logicalLine(0)) { logicalLine(it.last + 2) }
-            .flatMap { Splitter(text.substring(it), it.first, patterns).run() }
+            .flatMap { split(text.substring(it), it.first) }
             .toList()
     }
 
@@ -101,7 +104,7 @@ class ShellCommands(
             when {
                 quote != '\'' && text.startsWith("$(", index) -> {
                     val close = minOf(closing(text, index + 2), range.last + 1)
-                    found += Splitter(text.substring(index + 2, close), index + 2, patterns).run()
+                    found += split(text.substring(index + 2, close), index + 2)
                     index = close
                 }
 
@@ -116,6 +119,24 @@ class ShellCommands(
             index++
         }
         return found
+    }
+
+    private fun split(
+        text: String,
+        base: Int
+    ): List<Command> = Splitter(text, base, patterns).run().map(::withPrograms)
+
+    private fun withPrograms(command: Command): Command {
+        val words =
+            command.words.mapIndexed { index, word ->
+                val span = command.spans.getOrNull(index)
+                if (span != null && programs.any { it.start <= span.last && span.first < it.end }) {
+                    source.substring(span.first, span.last + 1)
+                } else {
+                    word
+                }
+            }
+        return command.copy(words = words)
     }
 
     private companion object {

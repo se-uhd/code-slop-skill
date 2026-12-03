@@ -360,10 +360,10 @@ reason = "Shell has no asynchronous assertions."
 id = "assertion-without-check"
 reason = "Bats has no assertion builders."
 
-# A command that fails the test when it fails is a check: a test command, `run` with an expected status, such as
-# `run -1 grep`, and `grep`, `cmp`, or `diff` at the start of a line, unless a pipe, `&&`, or `|| true` follows it. A
-# `grep` in a pipe or in a command substitution checks nothing. A skip is the command `skip`, not a variable of that
-# name, such as `skip=$(say skipped)`.
+# A command that fails the test when it fails is a check. The checks are a test command, `run` with an expected
+# status, such as `run -1 grep`, and `grep`, `cmp`, or `diff` at the start of a line, unless a pipe, `&&`, or `|| true`
+# follows it. A `grep` in a pipe or in a command substitution checks nothing. A skip is the command `skip`, not a
+# variable of that name, such as `skip=$(say skipped)`.
 [diff]
 assertions = [
     '^[ \t]*\[\[?[ \t]',
