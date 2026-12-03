@@ -334,8 +334,8 @@ reason = "Shell has no asynchronous assertions."
 id = "assertion-without-check"
 reason = "Bats has no assertion builders."
 
-
+# A skip is the command `skip`, not a variable of that name, such as `skip=$(say skipped)`.
 [diff]
 assertions = ['^[ \t]*\[\[?[ \t]', '^[ \t]*\(\(', '\b(?:assert|refute)(?:_\w+)?\b']
-skips = ['^[ \t]*skip\b']
+skips = ['^[ \t]*skip(?=[ \t;&|]|$)']
 build-files = ["codecov.yml", "codecov.yaml"]
