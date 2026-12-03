@@ -10,7 +10,6 @@ import de.seuhd.codeslop.cli.lang.Syntax
 class NewsyslogLanguage : LanguageAdapter {
     override val id = "newsyslog"
     override val names = listOf("newsyslog", "newsyslog.conf")
-    override val extensions = emptySet<String>()
     override val fileNames = listOf("newsyslog.conf", "**/newsyslog.d/*.conf")
     override val syntax =
         Syntax.CLike(
