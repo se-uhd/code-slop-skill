@@ -178,6 +178,23 @@ class WeakeningTest {
     }
 
     @Test
+    fun `counts the command skip of bats as a skip, and not a variable of that name`() {
+        val bats = "tests/notify.bats"
+        val check = $$"@test \"notifies\" {\n    run notify\n    [ \"$status\" -eq 0 ]\n}\n"
+        repository.write(bats, check)
+        repository.commit()
+
+        val assignment = $$"    skip=$(say skipped)\n    run notify \"$skip\"\n"
+        repository.write(bats, check.replace("    run notify\n", assignment))
+        val variable = weakened(bats)
+        repository.write(bats, check.replace("    run notify\n", "    skip \"no network\"\n    run notify\n"))
+        val skipped = weakened(bats)
+
+        assertThat(variable).isEmpty()
+        assertThat(skipped).containsExactly(bats)
+    }
+
+    @Test
     fun `counts by the profiles of either version, and an unchanged skip and a file of no tool pass`() {
         val dropped = "tests/a.spec.ts"
         val added = "tests/b.spec.ts"

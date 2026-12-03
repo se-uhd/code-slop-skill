@@ -851,7 +851,7 @@ Native tool `ShellCheck` covers ignored-check-status:
 
 In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or
 `\b(?:assert|refute)(?:_\w+)?\b`, each call of a function of the tests as the assertions of its body, and the skips that
-match `^[ \t]*skip\b`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
+match `^[ \t]*skip(?=[ \t;&|]|$)`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
 
 ### ignored-check-status
 
