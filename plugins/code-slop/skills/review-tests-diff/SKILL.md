@@ -49,7 +49,10 @@ Git repository, stop and suggest the skill `review-tests`.
 
 4. **Judgment.** For each changed test, apply the rules of `review-tests` step 4 to the changed lines and the lines
    that they depend on. For changed production code without a changed test, name the behavior that no test checks, with
-   the evidence of `missing-tests` (`derivation-without-golden-test` when stored data depends on it).
+   the evidence of `missing-tests` (`derivation-without-golden-test` when stored data depends on it). Judge each new or
+   changed row of a data file of the production code, which `scan-tests --list-data` prints, as `review-tests` step 4
+   describes (`data-row-without-test`). Find its test or its fixture, and the stubs and the fixtures that hold a value
+   of the row instead of reading the file.
 
 5. **Confirmation.** Find where the repository runs its tests as step 1 of `review-tests` does, and make the copy of its
    step 5 in a scratch directory. Then bring the changed and the untracked files of the working tree into the copy:

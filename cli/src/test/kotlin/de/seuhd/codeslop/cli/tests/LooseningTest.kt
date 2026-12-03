@@ -32,6 +32,15 @@ class LooseningTest {
     }
 
     @Test
+    fun `finds a glob dropped from the data files, and none added`() {
+        val base = "[tests]\ndata = [\"mac/*.tsv\", \"docs/*.json\"]\n"
+        val current = "[tests]\ndata = [\"docs/*.json\", \"data/*.csv\"]\n"
+
+        assertThat(changes(base, current)).singleElement().asString().contains("mac/*.tsv", "[tests] data")
+        assertThat(changes(current, "$current\n")).isEmpty()
+    }
+
+    @Test
     fun `finds each loosening of a rule and none of a rule that the base turned off`() {
         val base =
             "[tests.rules.boundary-from-production-constant]\nprefixes = [\"MAX_\", \"MIN_\", \"LIMIT_\"]\n" +

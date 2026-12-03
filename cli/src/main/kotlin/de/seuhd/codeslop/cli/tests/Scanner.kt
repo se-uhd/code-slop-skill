@@ -25,7 +25,7 @@ class Scanner(
     private val catalog: Catalog = Catalog.bundled,
     profiles: List<Profile> = Profile.bundled,
     private val detectors: List<Detector> = Detectors.all,
-    languages: List<LanguageAdapter> = Languages.all,
+    private val languages: List<LanguageAdapter> = Languages.all,
     /** The files of the repository relative to the root, or null for those that Git tracks or would track. */
     files: List<String>? = null
 ) {
@@ -52,6 +52,9 @@ class Scanner(
 
     /** The file of the baseline. Throws [UnsafePathException] when [baselinePath] leads out of the root. */
     fun baselineFile(): Path = RepositoryPaths.resolve(root, baselinePath, "[tests] baseline")
+
+    /** The data files of the production code, whose values count as production text of the tests of a language. */
+    fun dataFiles(): List<String> = languages.flatMap { context.data.of(context.production(it.id)) }.distinct().sorted()
 
     /** The test files among [paths], or all test files of the repository when [paths] is null. */
     fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
@@ -107,7 +110,7 @@ class Scanner(
             }
         val order = compareBy<ScanFinding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
-        val decisions = Decisions(root, config, testRules)
+        val decisions = Decisions(root, config, testRules, context.data.unmatched())
         val full = paths == null
         return ScanResult(
             failing,

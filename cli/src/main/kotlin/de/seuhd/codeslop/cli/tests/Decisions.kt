@@ -9,12 +9,14 @@ import java.nio.file.Path
  * off, `exclude` narrows, or `min-words` raises, and the searches of `[tests.searches]`. Each needs a reason of at
  * least two words, so that the decision shows in a review. The [notes] name it in a full scan, and [violations] fail a
  * scan for a decision without its reason. They also fail a scan for a table `[tests.rules.<key>]` with a key outside
- * [rules], the keys of the test scanner, and for another problem of `[tests.searches]`.
+ * [rules], the keys of the test scanner, and for another problem of `[tests.searches]`. Each glob of `[tests] data`
+ * among [unmatchedData] names no data file and fails a scan as well.
  */
 class Decisions(
     root: Path,
     config: Config,
-    rules: Set<String>
+    rules: Set<String>,
+    unmatchedData: List<String> = emptyList()
 ) {
     private val source = config.source?.let { root.relativize(it).toString() } ?: Config.FILE_NAMES.first()
 
@@ -37,6 +39,10 @@ class Decisions(
                 .sorted()
                 .partition { it in rules }
         unknown.forEach { violations += "$source: [tests.rules.$it] names no rule of the test scanner." }
+        unmatchedData.forEach {
+            violations += "$source: [tests] data lists \"$it\", which names no file of tab-separated values, " +
+                "comma-separated values, or JSON."
+        }
         SearchSettings.problems(config).forEach { violations += "$source: $it" }
         SearchSettings.decision(config)?.let { (decision, reason) -> notes += "$source $decision: $reason" }
         for (id in known) {

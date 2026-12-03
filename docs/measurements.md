@@ -151,6 +151,48 @@ no time, and `say timed_out "$RECEIVER" "$SEND_SECONDS"` at line 459 of `tests/m
 expected message. The 15 findings of the rule before the change stay. The constants of a unit in the tests of the
 Kotlin consumers, such as `TIMEOUT_SECONDS`, belong to the tests and give no finding.
 
+## Data files of the production code
+
+The review of the tests of seuhd-infra on 2026-12-03 found that `tests/mac-agent.bats` and `tests/mac-check.bats` read
+`mac/products.tsv`, a table of the programs that the agent asks for their version, and that the scanner did not read
+it. The scanner now reads the values of such a data file as production text of `repeats-production-text`
+([design.md](design.md#test-scanner)). The scans of `main` (2541a958) and of the change ran over clones of the six
+consumers without their baselines. `main` and `mac-commands` of seuhd-infra were the same commit.
+
+| Repository | Data files and the production files that name them | Errors | Candidates |
+| --- | --- | --- | --- |
+| seuhd-infra 1181d5c | `mac/products.tsv` (`mac/agent.sh`, `bin/mac-check`) | 22 | 43 |
+| pi-mattermost 27b00b9 | `protocol/schema.json` (`src/protocol/validate.ts`), `package.json` (`tools/check_refs.py`) | 13 | 17 |
+| pi-mail 91dfacc | `scripts/repo/markdown-limits.json` (`scripts/repo/check-markdown.mjs`), `local/config.example.json` (`scripts/install.mjs`) | 374 | 119 |
+| campus-coffee-consumption 02fd3d99 | `frontend/src-gen/api-docs.json`, `frontend/package.json`, and 9 files of the tools of the frontend (`application/build.gradle.kts`), `config/repository-advisories-allowlist.json` (`scripts/check-repository-advisories.py`) | 194 | 83 |
+| mattermost-plugins 50fc5a6 | `internal/lectureperiods/lecture-periods.json` (messages of `calendar/server/terms.go`), `pi/server/protocol/schema.json` (`schema.go`) | 182 | 229 |
+| coffee-kitty d7849d0 | none | 4 | 15 |
+
+Each rule gave the same findings before and after the change in each repository: No test of the six consumers compares
+a value of a data file with at least three words that no string literal of the production code spells out as well.
+With `[tests] data = ["*/plugin.json"]`, which the scripts of the build of mattermost-plugins read as
+`"$plugin/plugin.json"`, the scan of mattermost-plugins stayed the same too.
+
+A value needs the `min-words` of the rule, as a string literal does. A trial that reported each compared text equal to
+a value of the data files, whatever its words, found 394 test lines: 1 in seuhd-infra, 235 in pi-mattermost, 40 in
+pi-mail, 73 in campus, and 45 in mattermost-plugins. Three of them repeat a value of a table: `--version` of
+`mac/products.tsv` at `tests/mac-agent.bats:628`, and the last day `2030-07-27` and the label `2026/27` of
+`lecture-periods.json` in `internal/lectureperiods/lectureperiods_test.go`. The others are the types and fields of the
+protocol of pi-mattermost, which its schema defines as a contract, the keys of the JSON of the API of campus, and the
+invented examples of `local/config.example.json`, which the tests of pi-mail use as well. The stub of seuhd-infra that
+answers only `--version` (`tests/mac-agent.bats:446`) holds the option in an unquoted word, which is no string literal.
+
+A row of a data file without a test needs judgment as well. A trial rule took a row as tested when a test file or a
+file in a directory of the tests held a value of the row that no other row of the file has, at word boundaries, and a
+row was a line of a table or an object in an array of JSON. It reported 332 rows without a test in 8 of the 19 data
+files: 65 in each copy of `schema.json` (the definitions of the protocol), 109 in `package-lock.json`, 80 in
+`api-docs.json` (the tags and parameters that the build generates), 8 in `markdown-limits.json` and 1 in the allowlist
+of advisories (entries that a check of the build applies to the repository), and 4 in the configuration of Stylelint and
+Angular. None of them is a row of a table that a test should exercise. The one row of `mac/products.tsv` counted as
+tested, because many tests name `postgres`, also tests that do not read the table. The rule `data-row-without-test`
+thus has the class judgment, and step 4 of `review-tests` judges each row of the data files that
+`scan-tests --list-data` prints.
+
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the

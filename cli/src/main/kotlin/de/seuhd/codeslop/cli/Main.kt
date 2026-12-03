@@ -185,7 +185,7 @@ class Cli(
                 Usage(
                     "scan-tests",
                     "[<path>...]\n[--candidates] [--create-baseline | --update-baseline | --check-baseline-against " +
-                        "<rev>]\n[--update-follows] [--list]",
+                        "<rev>]\n[--update-follows] [--list] [--list-data]",
                     "scan test files against the test catalog"
                 ),
                 Usage("hook", "[--root <dir>] [--session]", "dispatch a hook event from stdin", options = false),
@@ -334,7 +334,14 @@ private object Commands {
                 args,
                 valued = setOf("--root", "--config", "--check-baseline-against"),
                 known =
-                    setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows", "--list")
+                    setOf(
+                        "--candidates",
+                        "--create-baseline",
+                        "--update-baseline",
+                        "--update-follows",
+                        "--list",
+                        "--list-data"
+                    )
             )
         val root = terminal.root(options)
         return ScanTestsCommand(root, terminal.config(options, root), terminal.out, terminal.err).run(options)

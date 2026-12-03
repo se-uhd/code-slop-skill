@@ -77,6 +77,9 @@ class ScanContext(
     }
     private val phrases = mutableMapOf<String, Set<Phrase>>()
 
+    /** The data files of the production code, whose values [productionPhrases] holds. */
+    val data: DataFiles by lazy { DataFiles(repositoryFiles, testFiles, config, ::read) }
+
     private val declaredProfiles: Set<String> by lazy {
         profiles
             .filter { profile ->
@@ -136,9 +139,15 @@ class ScanContext(
             productionPaths[language].orEmpty().mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 
-    /** The normalized phrases of the string literals of the production files of [language], without documentation. */
+    /**
+     * The normalized phrases of the string literals of the production files of [language], without documentation, and
+     * of the values of the data files that they name.
+     */
     fun productionPhrases(language: String): Set<Phrase> =
-        phrases.getOrPut(language) { production(language).flatMap(Phrases::of).toSet() }
+        phrases.getOrPut(language) {
+            val files = production(language)
+            (files.flatMap(Phrases::of) + data.of(files).flatMap(data::phrases)).toSet()
+        }
 
     /** The production phrases of [language] with at least [minWords] words, indexed once per scan. */
     fun phraseIndex(

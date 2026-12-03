@@ -62,8 +62,7 @@ class TestFiles(
     /** The language of [path] if it is a production file, as [isProduction] decides, or null. */
     fun production(path: String): LanguageAdapter? {
         val language = Languages.of(root, path, languages) ?: return null
-        val support = path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }
-        return language.takeIf { !test(language, path) && !support && !isGenerated(language, path) }
+        return language.takeIf { !test(language, path) && !inSupportDirectory(path) && !isGenerated(language, path) }
     }
 
     private fun test(
@@ -93,6 +92,13 @@ class TestFiles(
                 val reason = (table?.get("reason") as? String)?.trim()
                 Exclusion(path, reason?.takeIf { path.isNotEmpty() && Decisions.reasoned(it) })
             }
+
+        /**
+         * Whether a directory of [path] holds no production code: a directory of the tests, such as `test` or
+         * `fixtures`, or a directory of tools whose name starts with a dot, such as `.github`.
+         */
+        fun inSupportDirectory(path: String): Boolean =
+            path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }
 
         private val SUPPORT =
             setOf(

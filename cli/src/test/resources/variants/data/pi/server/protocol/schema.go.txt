@@ -1,0 +1,21 @@
+package protocol
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+)
+
+// schemaText is the copy of protocol/schema.json, as pi/server/protocol/schema.go of mattermost-plugins embeds it.
+//
+//go:embed schema.json
+var schemaText []byte
+
+// Describe returns the description of the definition name.
+func Describe(name string) (string, error) {
+	var schema map[string]map[string]map[string]string
+	if err := json.Unmarshal(schemaText, &schema); err != nil {
+		return "", fmt.Errorf("schema.json is not a JSON object: %w", err)
+	}
+	return schema["$defs"][name]["description"], nil
+}

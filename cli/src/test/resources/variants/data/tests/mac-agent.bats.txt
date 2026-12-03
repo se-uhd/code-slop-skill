@@ -1,0 +1,28 @@
+#!/usr/bin/env bats
+
+services_mac() {
+    run_as() {
+        if [[ ${4-} == --version ]]; then # variant D01 miss repeats-production-text: one word of the table in an unquoted word of a stub, which review-tests judges
+            "$3" "$4"
+        fi
+    }
+}
+
+@test "the agent asks a program of mac/products.tsv for its version" {
+    services_mac
+    [ "$(product_version /opt/pg/bin/postgres)" = "postgresql" ] # variant D02 miss repeats-production-text: a value of one word, as for a string literal of one word
+}
+
+@test "the agent names the product of a second line of the table" {
+    [ "$(product_version /opt/redis/bin/redis-server)" = "the in-memory store of the sessions" ] # variant D03 repeats-production-text: a value of the table of seuhd-infra
+}
+
+@test "the agent compares a text of a fixture of the tests" {
+    cp "$REPO_DIR/tests/fixtures/endoflife-postgresql.json" "$FEED_DIR/postgresql"
+    [ "$(jq -r .result.label "$FEED_DIR/postgresql")" = "the release cycles of PostgreSQL" ]
+}
+
+@test "the agent compares a text of a data file that no production code names" {
+    [ "$(jq -r .agent doc/glossary.json)" = "the program that reports the state of a Mac" ]
+}
+
