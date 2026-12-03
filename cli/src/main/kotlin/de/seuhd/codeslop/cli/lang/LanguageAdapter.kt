@@ -4,7 +4,6 @@ import de.seuhd.codeslop.cli.util.Glob
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.ServiceLoader
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What the core needs from a programming language or a format of configuration files: the file names, extensions, and
@@ -17,7 +16,9 @@ interface LanguageAdapter {
 
     /** The names of the language and its commands, such as `Go` and `go test`, which no general rule may use. */
     val names: List<String> get() = listOf(id)
-    val extensions: Set<String>
+
+    /** The file extensions of the language, or none for a format that only [fileNames] name, such as newsyslog.conf. */
+    val extensions: Set<String> get() = emptySet()
 
     /**
      * The globs of the files of the language whatever their extension, such as `Dockerfile`. A glob without `/` matches
@@ -190,7 +191,7 @@ object Languages {
         text: () -> String?
     ): LanguageAdapter? {
         val name = path.substringAfterLast('/')
-        val named = languages.firstOrNull { language -> language.fileNames.any { glob(it).matches(path) } }
+        val named = languages.firstOrNull { language -> language.fileNames.any { Glob(it).matches(path) } }
         return when {
             named != null -> {
                 named
@@ -206,8 +207,6 @@ object Languages {
             }
         }
     }
-
-    private fun glob(pattern: String): Glob = GLOBS.getOrPut(pattern) { Glob(pattern) }
 
     /**
      * The language among [languages] of the file at [path] relative to [root], as the other [of] decides. Of a file
@@ -246,5 +245,4 @@ object Languages {
     private const val MAX_SHEBANG_BYTES = 512
     private val SPACE = Regex("""\s+""")
     private val VERSION = Regex("""[\d.]+$""")
-    private val GLOBS = ConcurrentHashMap<String, Glob>()
 }

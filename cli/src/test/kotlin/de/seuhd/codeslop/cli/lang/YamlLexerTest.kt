@@ -21,7 +21,7 @@ class YamlLexerTest {
 
     @Test
     fun `opens a comment at the start of a line and after white space, but not inside a word`() {
-        val text = "# a\nkey: value#b # c\n  # d\nurl: http://x/#e\n- f\t# g"
+        val text = "# a\nkey: value#b # c\n  # d\nurl: http://x/#e\n- f\t# g\nkey: value# h"
 
         assertThat(comments(text)).containsExactly("# a", "# c", "# d", "# g")
         assertThat(Lexer.lex(text, Syntax.Yaml).code.lines()[1]).isEqualTo("key: value#b    ")
@@ -46,7 +46,9 @@ class YamlLexerTest {
             "run: echo \"a # c'",
             "key:'x # c'",
             "key: a-'x # c'",
-            "key: x 'y # c'"
+            "key: x 'y # c'",
+            "x 'y # c'",
+            "key: a- 'x # c'"
         ]
     )
     fun `keeps a quote inside a plain scalar as text, so a hash after white space opens a comment`(text: String) {
@@ -116,7 +118,9 @@ class YamlLexerTest {
                 Arguments.of("key: &base \"a # b\" # c", listOf("a # b"), "# c"),
                 Arguments.of("? 'a # b' # c", listOf("a # b"), "# c"),
                 Arguments.of("'a # b': c # d", listOf("a # b"), "# d"),
-                Arguments.of("key: 'it''s # here' # c", listOf("it''s # here"), "# c")
+                Arguments.of("key: 'it''s # here' # c", listOf("it''s # here"), "# c"),
+                Arguments.of("  'a # b' # c", listOf("a # b"), "# c"),
+                Arguments.of("key: '' # c", listOf(""), "# c")
             )
 
         @JvmStatic
@@ -128,7 +132,9 @@ class YamlLexerTest {
                 Arguments.of("key: |2+\n  # x\n# y", "  # x", listOf("# y")),
                 Arguments.of("key: !!str |\n  # x\n# y", "  # x", listOf("# y")),
                 Arguments.of("key: >\n\n# y", "", listOf("# y")),
-                Arguments.of("key: |\r\n  # x\r\n# y", "  # x\r", listOf("# y"))
+                Arguments.of("key: |\r\n  # x\r\n# y", "  # x\r", listOf("# y")),
+                Arguments.of("a:\n  |\n    # x\n# c", "    # x", listOf("# c")),
+                Arguments.of("list:\n  -\t|\n    # x\n  # z", "    # x", listOf("# z"))
             )
     }
 }
