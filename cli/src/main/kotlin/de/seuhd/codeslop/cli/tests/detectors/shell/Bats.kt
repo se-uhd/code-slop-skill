@@ -9,6 +9,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.SupportDetector
 import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 import de.seuhd.codeslop.cli.util.Glob
 
@@ -509,11 +510,10 @@ class BatsClock :
  * `${@: -2:1}`, in code or in a double-quoted string. The detector also reads the support files of the tests, such as a
  * stub script without an extension that a test puts on the path.
  */
-class BatsPositionalArguments : Detector {
+class BatsPositionalArguments : SupportDetector {
     override val rule = "double-reads-arguments-by-position"
     override val profile = PROFILE
     override val severity = Severity.CANDIDATE
-    override val support = true
 
     override fun detect(
         file: SourceFile,

@@ -28,19 +28,20 @@ class TestFiles(
     fun languageOf(path: String): LanguageAdapter? {
         val language = Languages.of(path, languages)?.takeIf { it.scanned } ?: return null
         val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(language, path) }
+        return language.takeIf { test && !excluded(path) && !isGenerated(language, path) }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
 
-    /** Whether [path] can be a support file of the tests: a file without an extension in a directory of the tests. */
+    /** Whether [path] can be a stub script among the support files: a file without an extension in a test directory. */
     fun mayBeSupport(path: String): Boolean =
-        '.' !in path.substringAfterLast('/') && path.split('/').dropLast(1).any { it in SUPPORT } &&
-            exclude.none { it.matches(path) }
+        '.' !in path.substringAfterLast('/') && SUPPORT_DIRECTORY.containsMatchIn(path) && !excluded(path)
+
+    private fun excluded(path: String): Boolean = exclude.firstOrNull { it.matches(path) } != null
 
     /**
-     * The language of the support file [path] of the tests by the interpreter that its first line [shebang] names, or
-     * null. Such a file is a script without an extension in a directory of the tests, such as a stub on the path.
+     * The language of [path] as a stub script among the support files of the tests, by the interpreter that its first
+     * line [shebang] names, or null. Such a script has no extension and lies in a directory of the tests.
      */
     fun supportOf(
         path: String,
@@ -102,5 +103,7 @@ class TestFiles(
                 "spec",
                 "specs"
             )
+
+        private val SUPPORT_DIRECTORY = Regex(SUPPORT.joinToString("|", "(?:^|/)(?:", ")/"))
     }
 }

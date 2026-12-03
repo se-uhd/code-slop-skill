@@ -328,11 +328,13 @@ which a language adapter declares with `scanned`. No profile knows busted, the t
 function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
-A script without an extension in a directory of the tests, such as a stub in `tests/nas-acme/` that a test puts on the
-path, supports the tests when its shebang names an interpreter of a language that the scanner reads (`TestFiles`).
-Only the detectors that read support files run on it (`Detector.support`), with the profiles of its language whatever
-their markers. `double-reads-arguments-by-position` of Bats is such a detector, and `fixed-sleep` is none, because a
-stub sleeps to stand for a slow command or a hang that the test needs.
+A support file of the tests is a file that the tests use and that holds no test, such as a stub script that a test
+puts on its path or a file that a test imports. The scanner runs on a support file only the detectors that read
+support files (`SupportDetector`), with the profiles of its language whatever their markers. It takes a script without
+an extension in a directory of the tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names
+an interpreter of a language that the scanner reads (`TestFiles.supportOf`). `double-reads-arguments-by-position` of
+Bats reads support files, and `fixed-sleep` does not, because a stub sleeps to stand for a slow command or a hang that
+the test needs.
 
 The detectors of Bats know these forms of a status that a test does not check:
 

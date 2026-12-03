@@ -130,10 +130,15 @@ class BatsChecksTest {
                     [ -f ready ] && break
                     sleep 1
                 done
+                while true; do
+                    if ((SECONDS > 30)); then break; fi
+                    sleep 1
+                done
+                if [ "$SECONDS" -gt 10 ]; then false; fi
             }
             """
 
-        assertThat(lines(BatsElapsedSeconds(), text)).containsExactly(4, 5, 6)
+        assertThat(lines(BatsElapsedSeconds(), text)).containsExactly(4, 5, 6, 18)
     }
 
     @Test
@@ -148,11 +153,13 @@ class BatsChecksTest {
                 [[ $output == *"the import stopped or restarted"* ]]
                 [[ $version != *"the import stopped or restarted"* ]]
                 [[ ${lines[0]} != *"ERROR: the import stopped"* ]]
+                [[ $output != *"the import stopped"* ]]
+                [[ $output != *"import stopped"* ]]
             }
             """
         val production = mapOf("lib/import.sh" to $$"log \"ERROR: the import stopped or restarted $unit\"\n")
 
-        assertThat(lines(BatsAbsentLogLine(), text, production)).containsExactly(3, 8)
+        assertThat(lines(BatsAbsentLogLine(), text, production)).containsExactly(3, 8, 9)
     }
 
     @Test
