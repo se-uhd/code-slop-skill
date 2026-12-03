@@ -56,6 +56,19 @@ class Scanner(
     /** The test files among [paths], or all test files of the repository when [paths] is null. */
     fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
 
+    /**
+     * The files among [paths] that the scanner reads with the rules of the tests: the test files, and the files that a
+     * test loads, such as `tests/helper.bash`. Without [paths], those of the repository.
+     */
+    fun scannedFiles(paths: List<String>?): List<String> {
+        val tests = testFiles(paths)
+        val read =
+            tests.filter { paths == null && !context.link(it) }.mapNotNull { path ->
+                context.read(path)?.let { SourceFile(path, testFiles.languageOf(path)!!, it) }
+            }
+        return (tests + support.loaded(paths, read).map { it.file.path }).distinct()
+    }
+
     /** The baseline at [file], with each file renamed since the baseline changed under its new path. */
     fun baseline(file: Path = baselineFile()): Baseline {
         val baseline = Baseline.read(file)
@@ -85,7 +98,8 @@ class Scanner(
                 findings += scanFile(file)
             }
         }
-        for (file in support.of(paths, scanned)) findings += scanFile(file, support = true)
+        for (file in support.stubs(paths)) findings += scanFile(file, support = true)
+        for (loaded in support.loaded(paths, scanned)) findings += scanFile(loaded.file, loaders = loaded.loaders)
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
         }
@@ -158,7 +172,8 @@ class Scanner(
 
     private fun scanFile(
         file: SourceFile,
-        support: Boolean = false
+        support: Boolean = false,
+        loaders: List<SourceFile> = emptyList()
     ): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment, classBodies = false)
         val invalid =
@@ -172,14 +187,17 @@ class Scanner(
                 )
             }
         val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
+        val applies = { detector: Detector, files: List<SourceFile> ->
+            detector.profile == Detector.ANY || files.any { context.applies(detector.profile, it) }
+        }
         val active =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter {
-                    if (support) {
-                        it is SupportDetector && context.applies(it.profile, file, support = true)
-                    } else {
-                        it.profile == Detector.ANY || context.applies(it.profile, file)
+                    when {
+                        support -> it is SupportDetector && context.applies(it.profile, file, support = true)
+                        loaders.isNotEmpty() -> it.rule !in STAND_INS && applies(it, loaders)
+                        else -> applies(it, listOf(file))
                     }
                 }
         val findings =
@@ -218,6 +236,7 @@ class Scanner(
         const val EXEMPTION_COMMENT = "exemption-comment"
 
         private const val TESTS_CATALOG = "tests"
+        private val STAND_INS = setOf("fixed-sleep", "uncontrolled-clock-or-locale")
 
         /**
          * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,
