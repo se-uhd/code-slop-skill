@@ -269,13 +269,30 @@ production = '''
 log "ERROR: the import stopped or restarted $unit"
 '''
 
+[[rule]]
+id = "boundary-from-production-constant"
+bad = '''
+@test "the agent asks Homebrew again after six hours" {
+    source lib/cache.sh
+    run fresh brew $((1000 + CACHE_SECONDS))
+    [ "$status" -eq 1 ]
+}
+'''
+good = '''
+@test "the agent asks Homebrew again after six hours" {
+    source lib/cache.sh
+    run fresh brew $((1000 + 21600))
+    [ "$status" -eq 1 ]
+}
+'''
+production-path = "lib/cache.sh"
+production = '''
+CACHE_SECONDS=21600
+'''
+
 [[not-applicable]]
 id = "sets-unit-configuration"
 reason = "A script reads its settings from environment variables, which a test sets before it runs the script, and the review judges it."
-
-[[not-applicable]]
-id = "boundary-from-production-constant"
-reason = "Shell has no constants of a production check that a test could reference."
 
 [[not-applicable]]
 id = "logs-instead-of-failing"

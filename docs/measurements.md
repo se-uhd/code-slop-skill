@@ -124,6 +124,32 @@ The same review changed the measurement in these ways:
   false positives in campus. It now reads the chain of calls and needs a `verify` of Mockito.
 - The scan of campus takes half the time, because a scan finds the loops of a file once.
 
+## Units of time as words of a limit
+
+`boundary-from-production-constant` of Bats came after the review of the tests of seuhd-infra on 2026-12-03:
+`tests/mac-agent.bats` sources `mac/agent.sh` and computes its times from `CACHE_SECONDS`, `RETRY_SECONDS`,
+`BREW_SECONDS`, and `MAS_SECONDS`, and a changed constant passed all 55 tests. None of these names holds `MAX`, `MIN`,
+or `LIMIT`, so a unit of time in the plural at the end of a name of two or more parts now marks a limit in every
+language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit in the singular names an instant or a
+factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
+The scans with `main` (0fbbea07) and with the change gave these errors of the rule:
+
+| Repository | Before | After | New findings | False positives |
+| --- | --- | --- | --- | --- |
+| seuhd-infra 4cbe332 | 0 | 13 | 12 in `tests/mac-agent.bats`, and `PLUGIN_MANIFEST_MAX_BYTES` in `tests/mattermost.bats` | 1 |
+| pi-mattermost 884d422 | 7 | 22 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` (13), `BATCH_MS` (2) | 2 |
+| campus-coffee-consumption 81822893 | 7 | 16 | `SHOW_DELAY_MS` of the loading bar (9) | 0 |
+| pi-mail a5f0f13 | 1 | 2 | `PENDING_MS` of the mailbox journal (1) | 0 |
+| coffee-kitty 8fc0cdb | 0 | 0 | | |
+| mattermost-plugins b39fe2b | 0 | 0 | | |
+
+The false positives are the two ticks of `BATCH_MS` in `test/extension/runtime.test.ts` of pi-mattermost, which end a
+batch in a test of the masking of secrets and check no time, and the expected message
+`say timed_out "$RECEIVER" "$SEND_SECONDS"` of seuhd-infra, whose text names the timeout. Every other new finding
+passes a wrong value of its constant, such as a `WATCH_FOR_MS` of 6 s in a test that a message calls "watched for
+60 s". The constants of a unit in the tests of the Kotlin consumers, such as `TIMEOUT_SECONDS`, belong to the tests and
+give no finding.
+
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the

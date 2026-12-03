@@ -8,7 +8,7 @@ files instead.
 | asserts-only-own-setup | The assertion checks only what the test set up | judgment |  |
 | sets-unit-configuration | The test sets a configuration value of the unit under test | deterministic | go/testing |
 | expected-from-code-under-test | The expected value comes from the code under test | judgment |  |
-| boundary-from-production-constant | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm, typescript/node |
+| boundary-from-production-constant | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm, shell/bats, typescript/node |
 | always-passing-test | The test cannot fail | deterministic | go/testify, go/testing, kotlin/assertj, kotlin/junit5, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | ignores-input-request-status | The test ignores the status of the request that loads its input | judgment |  |
 | logs-instead-of-failing | The test logs instead of failing | deterministic | go/testing |
@@ -144,7 +144,6 @@ Exemption: `code-slop: allow boundary-from-production-constant <reason>`
 
 - Not in `go`: A test of a package sees its constants without a qualifier, so a reference cannot be told from a local
   value, and the review judges it.
-- Not in `shell/bats`: Shell has no constants of a production check that a test could reference.
 - Not in `swift/xctest`: Static constants are referenced like any other member, so a reference cannot be told from a
   local value, and the review judges it.
 

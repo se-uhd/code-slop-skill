@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The constants of mac/agent.sh of seuhd-infra at 4cbe332, which tests/constants.bats reads.
+SEND_SECONDS=60
+SCHEMA=2
+LOCK_SECONDS=75
+BREW_SECONDS=600
+MAS_SECONDS=120
+CACHE_SECONDS=21600
+RETRY_SECONDS=3600
+RESPONSE_BYTES=200
