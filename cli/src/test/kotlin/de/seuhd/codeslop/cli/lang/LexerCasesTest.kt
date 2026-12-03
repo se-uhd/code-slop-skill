@@ -186,6 +186,7 @@ class LexerCasesTest {
 
         assertThat(parts.comments).containsExactly("# a", "#b", "# c", "#d")
         assertThat(parts.strings).containsExactly("x # y", "z # w")
+    }
 
     @Test
     fun `reads a comment of awk after code, but no hash in a string or a regular expression`() {

@@ -738,7 +738,6 @@ internal class Heredoc(
 private class Heredocs(
     private val lexer: BaseLexer,
     private val substitutions: (() -> List<Interpolation>)? = null,
-    /** Gets each heredoc with its body when the body ends, such as to record a program of another language in it. */
     private val closed: (Heredoc, Span) -> Unit = { _, _ -> }
 ) {
     private val text = lexer.text
@@ -940,7 +939,7 @@ private class ShellLexer(
             heredoc.program?.let { programs += EmbeddedProgram(it, body) }
         }
     val patterns = mutableListOf<Span>()
-    val programs = mutableListOf<EmbeddedProgram>()
+    private val programs = mutableListOf<EmbeddedProgram>()
 
     fun run(): Lexer.Result {
         code(null)

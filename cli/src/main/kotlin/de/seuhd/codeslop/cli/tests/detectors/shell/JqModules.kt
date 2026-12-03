@@ -55,8 +55,11 @@ object JqModules {
         paths: Set<String>
     ): String? {
         val files = listOf("$name.jq", "$name/${name.substringAfterLast('/')}.jq")
-        val globs = libraries.ifEmpty { listOf("") }.flatMap { dir -> files.map { ShellLanguage.anywhere("$dir/$it".filterNot { c -> c == '"' || c == '\'' }) } }
-        return paths.sorted().firstOrNull { path -> globs.any { it.matches(path) } }
+        val patterns =
+            libraries.ifEmpty { listOf("") }.flatMap { dir ->
+                files.map { ShellLanguage.anywhere("$dir/$it".filterNot { c -> c == '"' || c == '\'' }) }
+            }
+        return paths.sorted().firstOrNull { path -> patterns.any { it.matches(path) } }
     }
 
     private const val JQ = "jq"
