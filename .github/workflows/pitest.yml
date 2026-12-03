@@ -2,7 +2,7 @@
 # The last job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing
 # from a list runs twice instead of not at all. scripts/pit-job.sh runs a job, also on a laptop.
 #
-# - Each night, and on a manual run on main, every job runs PIT over all of its classes, and keeps the report and its
+# - Each night, and on a manual run on main, every job runs PIT over all of its classes. It keeps the report and its
 #   commit in the cache of main, under a key over the settings of PIT and the toolchain.
 # - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
 #   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches of

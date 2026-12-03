@@ -15,8 +15,9 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.nio.file.Path
 
 /**
- * The examples of the rules that `check-comments` checks in the comment profiles, each as a whole file of its language.
- * A doc comment has at most 4 lines, and each `ADR-<number>` of an example names a record.
+ * The examples of the rules that `check-comments` checks in the comment profiles, each as a whole file of its language,
+ * named by its extension or by its file name. A doc comment has at most 4 lines, and each `ADR-<number>` of an example
+ * names a record.
  */
 class CommentProfileExamplesTest {
     @TempDir
@@ -50,7 +51,8 @@ class CommentProfileExamplesTest {
     ): List<String> {
         val repository = GitRepository.init(dir.resolve(name))
         RECORD.findAll(text).forEach { repository.write("docs/adr/${it.groupValues[1]}-record.md", "# Record\n") }
-        val path = "example.${checkNotNull(Languages.byId(example.language)).extensions.first()}"
+        val language = checkNotNull(Languages.byId(example.language))
+        val path = language.extensions.firstOrNull()?.let { "example.$it" } ?: language.fileNames.first()
         repository.write(path, text + "\n")
         val toml = "[comments]\nlanguages = [\"${example.language}\"]\nmax-doc-lines = 4\n"
         val request = CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(listOf(Path.of(path))))

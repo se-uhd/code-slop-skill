@@ -146,9 +146,11 @@ class CommentExtractor(
         bodies: List<IntRange>
     ): CommentGroup {
         val next = file.lines.getOrNull(group.endLine).orEmpty()
+        val placed =
+            group.kind == CommentGroup.Kind.LINE || (group.kind == CommentGroup.Kind.BLOCK && syntax.docBlocks)
         val kind =
             when {
-                group.kind != CommentGroup.Kind.LINE || bodies.any { group.line in it } -> {
+                !placed || bodies.any { group.line in it } -> {
                     group.kind
                 }
 
@@ -180,7 +182,7 @@ class CommentExtractor(
         line: Int
     ): Boolean =
         file.lines.take(line - 1).withIndex().all { (index, text) ->
-            text.isBlank() || (index == 0 && text.startsWith("#!"))
+            text.isBlank() || (index == 0 && text.startsWith("#!")) || syntax.prolog?.containsMatchIn(text) == true
         }
 
     private fun documents(code: String): Boolean =

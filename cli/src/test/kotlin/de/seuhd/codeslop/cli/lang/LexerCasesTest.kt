@@ -1,14 +1,19 @@
 package de.seuhd.codeslop.cli.lang
 
 import de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
+import de.seuhd.codeslop.cli.lang.dockerfile.DockerfileLanguage
 import de.seuhd.codeslop.cli.lang.go.GoLanguage
 import de.seuhd.codeslop.cli.lang.jq.JqLanguage
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.lang.lua.LuaLanguage
+import de.seuhd.codeslop.cli.lang.newsyslog.NewsyslogLanguage
 import de.seuhd.codeslop.cli.lang.python.PythonLanguage
+import de.seuhd.codeslop.cli.lang.shellcheckrc.ShellcheckrcLanguage
 import de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
 import de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
+import de.seuhd.codeslop.cli.lang.toml.TomlLanguage
 import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
+import de.seuhd.codeslop.cli.lang.xml.XmlLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -120,6 +125,56 @@ class LexerCasesTest {
         assertThat(parts.comments).containsExactly("# a", "; b", "# c")
         assertThat(parts.strings).isEmpty()
         assertThat(parts.code.lines()[4]).isEqualTo("ExecStart=/bin/sh -c 'echo # d; true' ; e")
+    }
+
+    @Test
+    fun `reads a comment of TOML outside its four forms of string`() {
+        val text = "a = \"b # c\" # d\ne = 'C:\\x # f' # g\nh = \"\"\"i\n# j\"\"\"\" # k\nl = '''m\n# n''' # o\n"
+
+        val parts = lex(text, TomlLanguage())
+
+        assertThat(parts.comments).containsExactly("# d", "# g", "# k", "# o")
+        assertThat(parts.strings).containsExactly("b # c", "C:\\x # f", "i\n# j\"", "m\n# n")
+    }
+
+    @Test
+    fun `reads a comment of XML between its delimiters, and none in a CDATA section`() {
+        val text = "<?xml version=\"1.0\"?>\n<!-- a\n  b -->\n<x a=\"#\"><![CDATA[<!-- c -->]]></x> <!-- d -->"
+
+        val parts = lex(text, XmlLanguage())
+
+        assertThat(parts.comments).containsExactly("<!-- a\n  b -->", "<!-- d -->")
+        assertThat(parts.strings).containsExactly("<!-- c -->")
+    }
+
+    @Test
+    fun `reads a comment of a Dockerfile only where a line starts, and none in the body of a heredoc`() {
+        val text =
+            "# syntax=docker/dockerfile:1\nFROM debian\n  # a\nRUN echo # b \\\n# c\n  && true\n" +
+                "RUN <<EOF python3\n#!/usr/bin/env python3\n# d\nEOF\n# e\nCOPY <<-'A' <<B /x\n\t# f\n\tA\n# g\nB\n" +
+                "RUN cat <<< \"x\" && echo \$((1<<2))\n# h\n"
+
+        val parts = lex(text, DockerfileLanguage())
+
+        assertThat(parts.comments).containsExactly("# syntax=docker/dockerfile:1", "# a", "# c", "# e", "# h")
+        assertThat(parts.strings).containsExactly("#!/usr/bin/env python3\n# d\n", "\t# f\n", "# g\n")
+    }
+
+    @Test
+    fun `reads a comment of newsyslog conf unless a backslash comes right before its hash`() {
+        val parts = lex("# a\n/var/log/x\\#1.log 640 3 1000 * J # b\n", NewsyslogLanguage())
+
+        assertThat(parts.comments).containsExactly("# a", "# b")
+    }
+
+    @Test
+    fun `reads a comment of a shellcheckrc file also right after a value, and none in a quoted value`() {
+        val text = "# a\ndisable=SC2086#b\nsource-path=\"x # y\" # c\nsource-path='z # w'\n"
+
+        val parts = lex(text, ShellcheckrcLanguage())
+
+        assertThat(parts.comments).containsExactly("# a", "#b", "# c")
+        assertThat(parts.strings).containsExactly("x # y", "z # w")
     }
 
     @Test

@@ -1,0 +1,57 @@
+# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
+# mise run check (.claude/code-slop/code-slop.toml). Every Markdown file that Git tracks or would track needs an entry,
+# and the first entry that matches a file applies. Each entry names the source of its limits, which the message of a
+# violation repeats. In every file, a line of prose has at most lineLength characters, as in the other repositories
+# of se-uhd. When a file breaks a size limit, move text verbatim to another file. A limit is not raised to fit a file.
+lineLength: 120
+files:
+  - path: CLAUDE.md
+    maxLines: 200
+    source: "Claude Code documentation, How Claude remembers your project: target under 200 lines per CLAUDE.md file"
+  - path: README.md
+    maxLines: 560
+    maxSectionLines: 60
+    source: "measured on 2026-11-28 after wrapping the lines at 120 characters and adding the sections on code-slop and the security settings of the NAS: 551 lines and a longest section of 52, rounded up"
+  - path: doc/development.md
+    maxLines: 240
+    source: "the limit of nas/*.md and mac/*.md, which continue README.md in the same way"
+  - glob: "nas/*.md"
+    maxLines: 240
+    source: "measured on 2026-11-28 after wrapping the lines at 120 characters: the certificate plan of the NAS has 231 lines, rounded up"
+  - glob: "mac/*.md"
+    maxLines: 240
+    source: "the limit of nas/*.md, which continue README.md in the same way"
+  - path: doc/adr/template.md
+    source: "the template of the decision records, which code-slop check-markdown reads for the structure of a record"
+  - glob: "doc/adr/*.md"
+    maxLines: 80
+    maxSectionLines: 40
+    adr:
+      template: doc/adr/template.md
+    source: "measured on 2026-12-02 for the records 001 to 015: at most 71 lines and a longest section of 30, rounded up"
+  - path: doc/commands.md
+    maxLines: 240
+    source: "the limit of nas/*.md and mac/*.md, which continue README.md in the same way; 235 lines on 2026-12-02"
+  - path: CHANGELOG.md
+    changelog:
+      maxBulletLines: 3
+      lastReleaseBeforeCap: "7.1.1"
+    source: "Keep a Changelog 1.1.0, and the 90th percentile of the lines of the 180 bullets up to 7.1.1 at 120 characters"
+  - glob: ".claude/skills/*/SKILL.md"
+    maxLines: 500
+    source: "Anthropic, skill authoring best practices: keep SKILL.md under 500 lines"
+  - glob: ".claude/skills/*/references/*.md"
+    maxLines: 200
+    source: "a copy of code-slop vendor, which code-slop checks"
+  - glob: ".agents/skills/*/SKILL.md"
+    maxLines: 500
+    source: "Anthropic, skill authoring best practices: keep SKILL.md under 500 lines"
+  - glob: ".agents/skills/*/references/*.md"
+    maxLines: 200
+    source: "a copy of code-slop vendor, which code-slop checks"
+  - glob: ".claude/code-slop/catalog/rules/ai-slop/*.md"
+    maxLines: 800
+    source: "the copy of the writing rules of ai-slop-skill that code-slop vendor writes for review-writing"
+  - glob: ".claude/code-slop/catalog/**/*.md"
+    maxLines: 200
+    source: "a copy of code-slop vendor, which code-slop checks"

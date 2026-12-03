@@ -25,6 +25,23 @@ class LanguagesTest {
         override val syntax = Syntax.Shell
     }
 
+    private object Named : LanguageAdapter {
+        override val id = "named"
+        override val extensions = emptySet<String>()
+        override val fileNames = listOf("build/*.min", "Namefile")
+        override val syntax = Syntax.Shell
+    }
+
+    @Test
+    fun `finds the language of a file by a glob of its name before its extension and its shebang`() {
+        val languages = listOf(Minimal, Named)
+
+        assertThat(Languages.of("build/a.min", languages) { error("read the text") }).isEqualTo(Named)
+        assertThat(Languages.of("src/build/a.min", languages) { error("read the text") }).isEqualTo(Minimal)
+        assertThat(Languages.of("tools/Namefile", languages) { "#!/bin/sh" }).isEqualTo(Named)
+        assertThat(Minimal.fileNames).isEmpty()
+    }
+
     @Test
     fun `an adapter without its optional names is named by its id and has no example path`() {
         assertThat(Minimal.names).containsExactly("minimal")
@@ -85,9 +102,22 @@ class LanguagesTest {
         "systemd/mac-update-poll.timer, systemd",
         "units/backup.mount, systemd",
         "src/a.mjs, typescript",
-        "src/a.tsx, typescript"
+        "src/a.tsx, typescript",
+        "mise.toml, toml",
+        ".claude/code-slop/code-slop.toml, toml",
+        "config/markdown/limits.yml, yaml",
+        ".github/workflows/build.yaml, yaml",
+        "mac/de.se-uhd.mac-agent.plist, xml",
+        "gradle/verification-metadata.xml, xml",
+        "tests/mac.Dockerfile, dockerfile",
+        "build/Containerfile, dockerfile",
+        "tests/Dockerfile, dockerfile",
+        ".shellcheckrc, shellcheckrc",
+        "tools/shellcheckrc, shellcheckrc",
+        "mac/newsyslog.conf, newsyslog",
+        "etc/newsyslog.d/de.se-uhd.mac-agent.conf, newsyslog"
     )
-    fun `finds the language of a path with an extension by the extension alone, without its text`(
+    fun `finds the language of a path by its file name or its extension alone, without its text`(
         path: String,
         id: String
     ) {
@@ -95,7 +125,12 @@ class LanguagesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["src/A.java", "bin/run.py.orig", ".bashrc", "systemd/a.service.d/override.conf"])
+    @ValueSource(
+        strings = [
+            "src/A.java", "bin/run.py.orig", ".bashrc", "systemd/a.service.d/override.conf", "package.json",
+            "nginx/site.conf", "Dockerfile.md"
+        ]
+    )
     fun `finds no language for an unknown extension, whatever the first line of the file`(path: String) {
         assertThat(Languages.of(path) { "#!/bin/sh" }).isNull()
     }

@@ -424,6 +424,28 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the comments of an edited Dockerfile and an edited file of TOML beside their doc comments`(
+        client: String
+    ) {
+        val dockerfile = "tests/Dockerfile"
+        val toml = "mise.toml"
+        repository.write(dockerfile, "# The image of the tests.\nFROM ubuntu:26.04\n# Install jq.\nRUN apt-get -y jq\n")
+        repository.write(toml, "# The tools of the hooks.\n\n[tools]\njava = \"25\" # an exact version\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"dockerfile\", \"toml\"]\n")
+        repository.commit()
+
+        val docker = dispatcher.handle(Events.edit(client, repository.root, dockerfile))
+        val mise = dispatcher.handle(Events.edit(client, repository.root, toml))
+
+        assertThat(docker.stderr)
+            .contains("$dockerfile:3:")
+            .contains("(comment-is-a-pointer)")
+            .doesNotContain("$dockerfile:1:")
+        assertThat(mise.stderr).contains("$toml:4:").contains("(comment-is-a-pointer)").doesNotContain("$toml:1:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `checks the comments of an edited module of jq and an edited unit of systemd beside their doc comments`(
         client: String
     ) {

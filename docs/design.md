@@ -14,18 +14,19 @@ places:
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the globs of its file names, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. A format of configuration files, such as TOML, is a language too. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. A `MutationMode` of the adapter adds a mode to `code-slop mutation`, such as `--targets` of PIT, which the command line runs without importing the adapter. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
-`Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the one lookup of the language of a file: by its extension, and
-for a file without an extension by the interpreter that the shebang on its first line names, such as
-`#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only of a file without an extension, and its lookup by
-the extension alone is private. The test scanner, the checks, the writing report, the glossary, and the hook use it,
-so that a script without an extension is code of its language everywhere.
+`Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the one lookup of the language of a file: by the globs of its
+file names, such as `Dockerfile`, then by its extension, and for a file without an extension by the interpreter that
+the shebang on its first line names, such as `#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only of a
+file without an extension and without such a name, and its lookup by the extension alone is private. The test scanner,
+the checks, the writing report, the glossary, and the hook use it, so that a script without an extension is code of
+its language everywhere.
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory, not at
 the root of the repository, because a client installs only that directory, and a skill reads them relative to its own
@@ -114,11 +115,52 @@ The branches `checkers` and `models` are merged.
   shell takes the body also on a later line, and the body of a test of Bats is a function body as well.
   `contract-lead` names the declarations that are a contract in a library, a file without a shebang outside the tests,
   and `Contracts` reports each one outside a function body without a doc comment right above it
-  (`contract-has-doc-comment`).
+  (`contract-has-doc-comment`). The formats of configuration files have adapters and comment profiles as well (see
+  below).
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
   links.
+
+### Formats of configuration files
+
+The comment check reads six formats of configuration files, each with a language adapter and a comment profile: TOML
+(`toml`), YAML (`yaml`), XML (`xml`), Dockerfile (`dockerfile`), the rc file of ShellCheck (`shellcheckrc`), and
+newsyslog.conf (`newsyslog`). The ID is the name of the format, or of its tool where the file name holds the format, as
+for `systemd`. `[comments] languages` names a format as it names a programming language, and a format without comments,
+such as JSON, has no adapter. `LanguageAdapter.fileNames` holds the globs of the files of a format whatever their
+extension, such as `Dockerfile`, `.shellcheckrc`, and `newsyslog.d/*.conf`, and `Languages.of` tries them before the
+extensions.
+
+Each profile decides which comment is a doc comment, which `short-doc-comment` checks, and which comment is a pointer.
+None of the formats defines a doc comment, so each decision rests on the conventions of the tools of the format and on
+the comments of the consumers on 2026-12-03:
+
+| Format | Doc comment | Reason |
+| --- | --- | --- |
+| TOML | The comment at the start of a file, and a comment directly above a table or a key | A key is an assignment, and a comment above it describes the value, as above an assignment of a shell script. `mise.toml` and `code-slop.toml` of seuhd-infra, pi-mattermost, pi-mail, and mattermost-plugins describe each table and key in a comment above it, with a reference at the end. |
+| YAML | The comment at the start of a file, and a comment directly above a key, also of an entry of a sequence, such as a step of a workflow | helm-docs reads a comment with `# --` above a key of `values.yaml` as the description of the key. The workflows, the Compose files, the settings of Spring, and `config/markdown/limits.yml` of the consumers describe a key in a comment above it. |
+| XML | The comment after the XML declaration and the document type, and a comment directly above an element | An element is an entry of the data, as a key is in TOML and YAML. `logback-spring.xml` of campus-coffee-consumption describes each element in a comment above it, and the property list of the agent of seuhd-infra describes the job in its first comment. |
+| Dockerfile | The comment at the start of a file, after the parser directives, and a comment directly above `FROM` | An instruction is a step of the build, as a statement is a step of a script. A stage is the unit that `COPY --from` and `--target` name, so a comment above its `FROM` documents it, and a comment above another instruction is in the body of a stage. The Dockerfiles of seuhd-infra, mattermost-plugins, and campus-coffee-consumption state in their first comment what the image holds. |
+| shellcheckrc, newsyslog.conf | The comment at the start of a file | The manual of the tool documents each key and each field, as the manual of systemd documents each setting of a unit, so a comment above a key or an entry repeats the manual or gives a reason. The first comment of `.shellcheckrc` and `mac/newsyslog.conf` of seuhd-infra states what the file sets, and the last line of the second one names the fields of the entry, as the files of macOS do. |
+
+Every other comment is a pointer, such as a comment after a value, a comment in an array of TOML that spans lines, a
+comment above an entry of a YAML sequence without a key, and a comment above a blank line. A version after the commit of
+a pinned action, such as `# v7.0.1`, is a directive of the YAML profile, because Dependabot updates it with the commit,
+as in the workflows of campus-coffee-consumption.
+
+YAML has a lexer of its own (`Syntax.Yaml`), as the shell has, because a quote opens a scalar only where a value
+starts, so that the apostrophe of `don't` stays text, and a block scalar after `|` or `>` ends at the first line that is
+not indented deeper than its key or its `-`, so that a `#` in a script of a workflow is no comment. The other formats
+use `Syntax.CLike` with two more flags: `escapedComments` keeps `\#` of newsyslog.conf as text, and `heredocs` makes the
+body of a heredoc of a Dockerfile a string, as Docker reads it. `doc-blocks` of a profile lets a block comment be a doc
+comment by its place, which XML needs, because its only comment is a block, and `prolog` names the lines that can come
+before the comment at the start of a file, such as the XML declaration and the parser directives of a Dockerfile.
+
+With `[writing] kinds = ["comment"]`, the writing rules read the comments of these formats in every repository, as they
+read the comments of every language that code-slop reads, and the comment rules apply only to the formats that
+`[comments] languages` names. The copies of `.claude/code-slop/catalog/` stay out as copies of `vendor`, and the
+configuration `.claude/code-slop/code-slop.toml` is a file of TOML of the repository.
 
 ## Version of code-slop in a repository
 

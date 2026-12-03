@@ -64,7 +64,7 @@ class LauncherTest {
             """{"tool_name":"Bash","tool_input":{"command":"ls -la"}}""",
             """{"tool_name":"Edit","tool_input":{"file_path":"/x/image.png"}}""",
             """{"tool_name":"Edit","transcript_path":"/x/t.jsonl","tool_input":{"file_path":"/x/notes.txt"}}""",
-            """{"tool_name":"Edit","tool_input":{"file_path":"/x/Cargo.toml"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/package.json"}}""",
             """{"tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":"git commit"}}"""
         ]
     )
@@ -99,7 +99,15 @@ class LauncherTest {
             """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Delete File: b.tsv\n"}}""",
             """{"tool_name":"Edit","tool_input":{"file_path":"lib/mac-report.jq"}}""",
             """{"tool_name":"edit","tool_input":{"path":"systemd/seuhd-infra-notify-failure@.service"}}""",
-            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.timer\n+x\n"}}"""
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.timer\n+x\n"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/mise.toml"}}""",
+            """{"tool_name":"edit","tool_input":{"path":"config/markdown/limits.yml"}}""",
+            """{"tool_name":"Write","tool_input":{"file_path":"/x/mac/de.se-uhd.mac-agent.plist"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/tests/Dockerfile"}}""",
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.Dockerfile\n"}}""",
+            """{"tool_name":"edit","tool_input":{"path":".shellcheckrc"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"/x/mac/newsyslog.conf"}}""",
+            """{"tool_name":"Write","tool_input":{"file_path":"/etc/newsyslog.d/agent.conf"}}"""
         ]
     )
     fun `passes an edit of every file type that a check reads`(event: String) {
@@ -310,6 +318,18 @@ class LauncherTest {
                 add("tsv")
             }
         )
+    }
+
+    @Test
+    fun `lists a pattern for the file names of every language adapter`() {
+        val names = Regex("""names='([^']*)'""").find(launcher.toFile().readText())?.groupValues?.get(1)
+        val listed = Regex("($names)$")
+        val examples =
+            Languages.all.flatMap { language ->
+                language.fileNames.map { it.replace("**/", "a/").replace("*", "x") }
+            }
+
+        assertThat(examples).isNotEmpty().allMatch { listed.containsMatchIn("/x/$it") }
     }
 
     @Test
