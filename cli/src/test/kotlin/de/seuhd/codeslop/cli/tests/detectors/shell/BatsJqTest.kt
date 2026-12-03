@@ -91,6 +91,22 @@ class BatsJqTest {
     }
 
     @Test
+    fun `names the functions of the module that the expected value runs and the path of the module`() {
+        val test =
+            $$"""
+            @test "the VM names a report without services" {
+                [ "$(jq -r .text out.json)" = "$(jq -nr -L lib 'include "mac-report"; missing, SCHEMA')" ]
+            }
+            """.trimIndent()
+        val files = production + ("tests/mac-agent.bats" to test)
+
+        val found = RepositoryScan(root).scan(files, listOf("tests/mac-agent.bats")).candidates.single()
+
+        assertThat(found.rule).isEqualTo("expected-from-code-under-test")
+        assertThat(found.message).contains("missing", "SCHEMA", "lib/mac-report.jq")
+    }
+
+    @Test
     fun `takes no actual value, no other module, and no unknown function of a module as an expected value`() {
         val test =
             $$"""

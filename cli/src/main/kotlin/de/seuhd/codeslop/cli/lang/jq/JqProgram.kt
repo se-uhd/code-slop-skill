@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosing
+import de.seuhd.codeslop.cli.lang.group
 
 /**
  * A program of jq, a module or the filter of a call: the directives `module`, `import`, and `include`, the definitions
@@ -56,8 +57,9 @@ class JqProgram(
     val calls: List<Call> by lazy { (start until tokens.size).filter(::called).map(::call) }
 
     /**
-     * The tokens of the expression that gives the last output: the last stage of the main expression after each pipe
-     * and comma outside brackets, `if ... end`, and definitions, without its own definitions and outer parentheses.
+     * The tokens of the expression that gives the last output: the last stage of the main expression, without its
+     * definitions and outer parentheses. A stage ends at each pipe, also of `|=`, and comma outside brackets, `if ...
+     * end`, and definitions.
      */
     val result: IntRange by lazy {
         val main = (definitions.lastOrNull()?.last ?: (start - 1)) + 1
@@ -162,15 +164,12 @@ internal class JqSyntax(
     fun groupEnd(
         index: Int,
         limit: Int
-    ): Int {
-        val partner = tokens.partner(index)
-        return when {
-            tokens[index].text in OPENING && partner > index -> minOf(partner, limit)
+    ): Int =
+        when {
             tokens.isWord(index, IF) -> ifEnd(index, limit)
             tokens.isWord(index, DEF) -> definitionEnd(index, limit)
-            else -> index
+            else -> minOf(tokens.group(index).last, limit)
         }
-    }
 
     private fun ifEnd(
         start: Int,
@@ -184,10 +183,7 @@ internal class JqSyntax(
     fun definitionEnd(
         def: Int,
         limit: Int
-    ): Int {
-        val colon = (def + 1..limit).firstOrNull { tokens.isSymbol(it, ":") } ?: return limit
-        return end(colon + 1, limit)
-    }
+    ): Int = end(def + 1, limit)
 
     fun end(
         from: Int,
@@ -208,22 +204,19 @@ internal class JqSyntax(
         return found
     }
 
-    fun lastStage(range: IntRange): IntRange {
-        val stage = last(range) { tokens.isSymbol(it, "|") && !followedBy(it, "=") }
-        return last(stage) { tokens.isSymbol(it, ",") }
-    }
+    fun lastStage(range: IntRange): IntRange = last(last(range, "|"), ",")
 
     private fun last(
         range: IntRange,
-        separator: (Int) -> Boolean
+        separator: String
     ): IntRange {
-        val split = topLevel(range).lastOrNull(separator) ?: return range
+        val split = topLevel(range).lastOrNull { tokens.isSymbol(it, separator) } ?: return range
         return (split + 1)..range.last
     }
 
     fun inner(range: IntRange): IntRange {
         var inner = range
-        while (inner.first <= inner.last && tokens.isWord(inner.first, DEF)) {
+        while (!inner.isEmpty() && tokens.isWord(inner.first, DEF)) {
             inner = (definitionEnd(inner.first, inner.last) + 1)..inner.last
         }
         while (!inner.isEmpty() && tokens.isSymbol(inner.first, "(") && tokens.partner(inner.first) == inner.last) {
@@ -244,6 +237,5 @@ internal class JqSyntax(
         const val DEF = "def"
         private const val IF = "if"
         private const val END = "end"
-        private val OPENING = setOf("(", "[", "{")
     }
 }

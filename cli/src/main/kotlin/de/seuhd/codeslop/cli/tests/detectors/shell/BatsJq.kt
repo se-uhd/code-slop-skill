@@ -24,7 +24,7 @@ class BatsJqSelfComparison : Detector {
     ): List<Finding> =
         JqCalls
             .of(file)
-            .filter { it.checks && !it.negated && it.program?.comparesWithItself == true }
+            .filter { it.checks && !it.negated && it.program.comparesWithItself }
             .map { Finding(file.lineOf(it.command.offset), MESSAGE) }
             .distinct()
 

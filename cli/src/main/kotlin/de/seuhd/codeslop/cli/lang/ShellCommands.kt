@@ -69,14 +69,9 @@ class ShellCommands(
      * line and in a quote or a substitution that spans lines, unless the quote or the substitution does not close.
      */
     val logical: List<Command> by lazy {
-        buildList {
-            var start = 0
-            while (start < text.length) {
-                val end = logicalEnd(start)
-                addAll(Splitter(text.substring(start, end), start, patterns).run())
-                start = end + 1
-            }
-        }
+        generateSequence(logicalLine(0)) { logicalLine(it.last + 2) }
+            .flatMap { Splitter(text.substring(it), it.first, patterns).run() }
+            .toList()
     }
 
     /** The commands of [logical], each before the commands of its command substitutions at any depth. */
@@ -90,9 +85,10 @@ class ShellCommands(
         substitutions(command.offset until command.end).forEach { nested(it, found) }
     }
 
-    private fun logicalEnd(start: Int): Int {
+    private fun logicalLine(start: Int): IntRange? {
         val end = closing(text, start, '\n', emptyMap())
-        return if (end < text.length) end else text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
+        val lineEnd = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
+        return if (start < text.length) start until (if (end < text.length) end else lineEnd) else null
     }
 
     /** The commands of the outermost command substitutions `$(...)` that start in the characters [range]. */

@@ -17,11 +17,11 @@ class JqProgramTest {
     fun `reads the modules that include and import load, but not the data of an import`() {
         val program =
             program(
-                """
+                $$"""
                 module {name: "x"};
                 include "mac-report";
                 import "lib/versions" as v {search: "./"};
-                import "feeds" as ${'$'}feeds;
+                import "feeds" as $feeds;
                 v::cycles
                 """.trimIndent()
             )
@@ -36,11 +36,11 @@ class JqProgramTest {
     fun `names the definitions before the main expression, also with parameters and inner definitions`() {
         val module =
             program(
-                """
+                $$"""
                 # The schema.
                 def SCHEMA: 3;
-                def text(${'$'}pattern; ${'$'}max): def inner: 1; select(length <= ${'$'}max) | inner;
-                def kept(f; ${'$'}max): [.[] | [f] | select(length == 1) | .[0]] | .[0:${'$'}max];
+                def text($pattern; $max): def inner: 1; select(length <= $max) | inner;
+                def kept(f; $max): [.[] | [f] | select(length == 1) | .[0]] | .[0:$max];
                 """.trimIndent()
             )
 
@@ -49,10 +49,16 @@ class JqProgramTest {
     }
 
     @Test
+    fun `reads a directive and a definition up to the end of a program without a semicolon`() {
+        assertThat(program("include \"mac-report\"").loads).containsExactly(JqProgram.Load("mac-report", null))
+        assertThat(program("include \"m\"; def f(g): g | . == .").names).containsExactly("f")
+    }
+
+    @Test
     fun `calls the names of the filter, not a field, a key, a format, a variable, a keyword, or a definition`() {
         val text =
             "include \"m\"; import \"n\" as n; def own: 1; .report | {verb: report, sections} | @csv | " +
-                "\$x | n::versions | if summary then own else empty end"
+                $$"$x | n::versions | if summary then own else empty end"
         val program = program(text, offset = 100)
 
         assertThat(program.calls.map { it.name to it.alias }).containsExactly(
@@ -68,13 +74,15 @@ class JqProgramTest {
     @ParameterizedTest
     @ValueSource(
         strings = [
-            "\"x\" as \$x | \$x == \$x",
+            $$"\"x\" as $x | $x == $x",
             ". == .",
             "include \"m\"; (.a + 1 <= .a + 1)",
             ".items[] | .id >= .id",
             "def f: . | 1; f == f",
             ".a | def g: . | .; g == g",
             "if .a then 1 else 2 end == if .a then 1 else 2 end",
+            "if .a then 1 | 2 else 3 end == if .a then 1 | 2 else 3 end",
+            ".a / 2 == .a / 2",
             "1, \"a \\(.x)\" == \"a \\(.x)\""
         ]
     )
@@ -86,14 +94,17 @@ class JqProgramTest {
     @ValueSource(
         strings = [
             ".a == .b",
-            "\$x == \$x and .ok",
-            "\$x == \$x or .ok",
-            "\$x == \$x // false",
+            $$"$x == $x and .ok",
+            $$"$x == $x or .ok",
+            $$"$x == $x // false",
+            $$"$x // 1 == $x // 1",
+            ".a and .b == .a and .b",
+            ".a or .b == .a or .b",
             ".a |= . == .",
             ".a = (. == .)",
-            "\$x == \$x, false",
-            "\$x == \$x | not",
-            "\$x != \$x",
+            $$"$x == $x, false",
+            $$"$x == $x | not",
+            $$"$x != $x",
             ". == . == .",
             "input == input",
             "now >= now",
