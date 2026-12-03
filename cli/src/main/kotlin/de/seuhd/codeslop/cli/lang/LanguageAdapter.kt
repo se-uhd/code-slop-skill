@@ -70,6 +70,113 @@ interface LanguageAdapter {
      * `load helper` in bats. Go, Kotlin, and Swift name a package or a type instead of a file, and load none.
      */
     fun loads(file: SourceFile): List<Regex> = emptyList()
+
+    /**
+     * How a command of one of the [interpreters] takes a program in its arguments, such as `awk '{ print $1 }'`. The
+     * lexer of the shell reads it to find such a program in a shell script. A language without such a command has none.
+     */
+    val programs: ProgramArguments? get() = null
+}
+
+/**
+ * The options of the command of an interpreter that the lexer of the shell reads to find the program in the
+ * arguments. A word with one dash can hold several options of one letter, such as `-ne` of perl, and its last letter
+ * can take a value from the next word. A value of an option with two dashes can follow a `=`. `--` ends the options.
+ */
+data class ProgramArguments(
+    /** The options whose value is a program, such as `-e` of perl. */
+    val program: Set<String> = emptySet(),
+    /** The options whose value is the file of the program, such as `-f` of awk: `-` and `/dev/stdin` are stdin. */
+    val file: Set<String> = emptySet(),
+    /** The other options with values, and the number of values of each, such as 2 of `--arg` of jq. */
+    val values: Map<String, Int> = emptyMap(),
+    /** The options that take a value only in their own word, such as `-i.bak` of perl, and none after a space. */
+    val attached: Set<String> = emptySet(),
+    /** Whether the first argument that is no option is the program, as in awk, or the file of it, as in perl. */
+    val first: Boolean = true
+) {
+    /** The programs among the arguments of a command: the indices of the words, and whether stdin is a program. */
+    data class Found(
+        val words: List<Int>,
+        val stdin: Boolean
+    )
+
+    /**
+     * The programs among [arguments], the words of the source after the name of the interpreter. Without a program in
+     * an option or a file, the first argument that is no option is the program, or with [first] off the file of it.
+     */
+    fun find(arguments: List<String>): Found {
+        val reader = Reader(arguments)
+        reader.read()
+        val given = reader.programOption || reader.files.isNotEmpty()
+        val head = reader.positional.firstOrNull()
+        val stdin =
+            reader.files.any { it in STDIN } ||
+                (!first && !given && (head == null || arguments[head] == "-"))
+        val programs = if (!given && first && head != null) listOf(head) else reader.programs
+        return Found(programs, stdin)
+    }
+
+    private inner class Reader(
+        private val arguments: List<String>
+    ) {
+        val programs = mutableListOf<Int>()
+        val files = mutableListOf<String>()
+        val positional = mutableListOf<Int>()
+        var programOption = false
+            private set
+        private var index = 0
+
+        fun read() {
+            var options = true
+            while (index < arguments.size) {
+                val word = arguments[index]
+                when {
+                    !options || !word.startsWith("-") || word == "-" -> positional += index
+                    word == "--" -> options = false
+                    word.startsWith("--") -> option(word.substringBefore('='), word.substringAfter('=', ""))
+                    else -> letters(word)
+                }
+                index++
+            }
+        }
+
+        private fun letters(word: String) {
+            for (at in 1 until word.length) {
+                val name = "-${word[at]}"
+                val known = name in program || name in file || name in values
+                if (!word[at].isLetterOrDigit() || name in attached || known) {
+                    if (known) option(name, word.substring(at + 1))
+                    return
+                }
+            }
+        }
+
+        private fun option(
+            name: String,
+            value: String
+        ) {
+            val next = arguments.getOrNull(index + 1)
+            when {
+                name in program -> {
+                    programOption = true
+                    if (value.isEmpty() && next != null) programs += ++index
+                }
+
+                name in file -> {
+                    files += value.ifEmpty { next.orEmpty().also { index++ } }
+                }
+
+                else -> {
+                    index += values[name]?.let { if (value.isEmpty()) it else it - 1 } ?: 0
+                }
+            }
+        }
+    }
+
+    private companion object {
+        private val STDIN = setOf("-", "/dev/stdin")
+    }
 }
 
 /**
@@ -132,7 +239,8 @@ sealed interface Syntax {
      * The shell: `#` comments, quotes, and heredocs. The command substitutions of a double-quoted string and of the
      * body of a heredoc whose delimiter has no quote, such as `<<EOF`, are code. The body ends at the line that is the
      * delimiter, after the tabs at its start for `<<-`, and the bodies of the heredocs of one line follow each other.
-     * The patterns of the clauses of a `case` statement are no code that runs, and a command starts after each.
+     * The patterns of the clauses of a `case` statement are no code that runs, and a command starts after each. A
+     * string or a heredoc can hold the program of another language ([LanguageAdapter.programs]).
      */
     data object Shell : Syntax
 

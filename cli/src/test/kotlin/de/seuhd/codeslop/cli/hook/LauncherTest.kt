@@ -107,7 +107,10 @@ class LauncherTest {
             """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.Dockerfile\n"}}""",
             """{"tool_name":"edit","tool_input":{"path":".shellcheckrc"}}""",
             """{"tool_name":"Edit","tool_input":{"file_path":"/x/mac/newsyslog.conf"}}""",
-            """{"tool_name":"Write","tool_input":{"file_path":"/etc/newsyslog.d/agent.conf"}}"""
+            """{"tool_name":"Write","tool_input":{"file_path":"/etc/newsyslog.d/agent.conf"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"scripts/ports.awk"}}""",
+            """{"tool_name":"Write","tool_input":{"file_path":"lib/Report.pm"}}""",
+            """{"tool_name":"edit","tool_input":{"path":"scripts/trim.sed"}}"""
         ]
     )
     fun `passes an edit of every file type that a check reads`(event: String) {

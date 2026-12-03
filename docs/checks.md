@@ -225,9 +225,14 @@ the start of a file or directly above `FROM`. A file of shellcheckrc or newsyslo
 doc comment, as a unit of systemd has. Any other comment of these formats, such as one after a value, is a pointer, and
 [design.md](design.md#formats-of-configuration-files) gives the reasons. A comment of YAML opens only at the start of a
 line or after white space, and a `#` in a block scalar after `|` or `>` or in a quoted value is text. A comment of a
-Dockerfile is a line that starts with `#`, and a line in the body of a heredoc is none. A directive is no comment for
-the comment rules and no prose for the writing rules, also in
-`code-slop writing`. A shebang is a directive only on the first line. A file that a
+Dockerfile is a line that starts with `#`, and a line in the body of a heredoc is none. awk, Perl, and sed have profiles
+too, for their files (`.awk`, `.pl`, `.pm`, `.sed`) and for their programs in a shell script: the string argument of
+`awk`, `perl -e`, `sed -e`, `sed` with one script, and `jq`, and the heredoc from which such a command reads its
+program. A comment of a program follows the conventions of the language of the program, such as a doc comment above a
+function of awk or a `def` of jq, and the rules of the language of the file, and it never documents the file. A comment
+of Perl and of sed is a line that starts with `#`, because `$#array` and a pattern such as `s#a#b#` hold a `#` too. A
+directive is no comment for the comment rules and no prose for the writing rules, also in `code-slop writing`. A shebang
+is a directive only on the first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
 (ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its

@@ -30,10 +30,10 @@ import kotlin.io.path.readText
 /**
  * Checks the comments of the files that [CheckedFiles] chooses among the files of the request or of the repository.
  * The comment rules of `[comments] rules`, by default those of `CommentPolicy.RULES`, apply in the languages of
- * `[comments] languages`, with the conventions of `profiles/<language>/comments`. The writing rules apply in every
- * language when `[writing] kinds` names `comment`. `[comments] exclude`, a generated file, and a license notice stay
- * out of both. An exemption comment exempts the lines of `CommentExemptions` from the rules that it names, except
- * those of `CommentRules`.
+ * `[comments] languages`, with the conventions of `profiles/<language>/comments`, also to the programs of other
+ * languages in such a file. The writing rules apply in every language when `[writing] kinds` names `comment`.
+ * `[comments] exclude`, a generated file, and a license notice stay out of both. An exemption comment exempts the lines
+ * of `CommentExemptions` from the rules that it names, except those of `CommentRules`.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -99,7 +99,8 @@ class CommentCheck : Check {
             val commented = file.language.id in policy.languages.orEmpty()
             val prose = if (commented && AVOIDED_WORDS in policy.rules) writingBesideAvoidedWords else writing
             val syntax = CommentSyntax.of(file.language.id, directives)
-            val groups = CommentExtractor(syntax, exemptionComment).groups(file)
+            val groups =
+                CommentExtractor(syntax, exemptionComment) { CommentSyntax.of(it.id, directives) }.groups(file)
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
             val own =
                 if (commented) {

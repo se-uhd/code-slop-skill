@@ -117,6 +117,20 @@ The branches `checkers` and `models` are merged.
   and `Contracts` reports each one outside a function body without a doc comment right above it
   (`contract-has-doc-comment`). The formats of configuration files have adapters and comment profiles as well (see
   below).
+- A shell script can hold a program of another language: awk, perl, sed, or jq. `LanguageAdapter.programs` names the
+  options by which a command of an interpreter of the language takes its program (`ProgramArguments`), and the lexer of
+  the shell finds the program in the arguments of the first word of a command that names such an interpreter, also
+  after another command, such as `with_timeout 5 perl -e '...'`. The program is a word of one string without a command
+  substitution, `'...'`, `"..."`, or `$'...'`, or the heredoc on the stdin of the command when the program comes from
+  stdin, as for `perl <<'EOF'` or `awk -f -`. A redirection and its target are no argument. `SourceFile.programs` gives
+  each program as a source file of its language, with the text of the script outside the program blanked, so that its
+  offsets and lines are those of the script. `CommentExtractor` reads the comments of each program with the comment
+  profile of its language, and a comment of a program never documents the script: The header of a program is no doc
+  comment, and `Contracts` reads only the script. The comment rules apply to the programs of a file whose language
+  `[comments] languages` names, and the writing rules to every comment. A `#` of perl and sed is a comment only at the
+  start of a line, because `$#array` and a pattern such as `s#a#b#` hold one too, and awk reads a regular expression
+  between slashes as a string literal. `ShellCommands` leaves out the text of a program, so that a line of an awk or
+  perl program is no command of the shell.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
@@ -484,7 +498,9 @@ after the tabs at its start for `<<-`, and it is a string token also without sub
 `(`, and ends at the `)` outside brackets on its line, such as `'print system' | -x)`. The lexer keeps the patterns and
 blanks their brackets, which are no brackets of the code. It reads `case` and `esac` only where a command starts. A
 command starts after each pattern, for `ShellCommands` of the detectors and for `check-messages`, and none starts in a
-pattern. The scan skips a test file that is a symbolic link with a note, and a full scan skips a test file that Git
+pattern. The text of a program of another language in a string or a heredoc, such as the program of `awk '...'`, is a
+string literal, and no line of it is a command of the shell. The scan skips a test file that is a symbolic link with a
+note, and a full scan skips a test file that Git
 lists but the working tree no longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure,
 on which the hooks block. A rule gives one finding per line where the detectors of two profiles of a file find it, such
 as Vitest and `node:test`.

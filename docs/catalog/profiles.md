@@ -14,8 +14,7 @@ matches `Return`, `Do`, `DoAndReturn`, or `SetArg`, as part of an expectation of
 The profile applies to a test file that matches `github\.com/stretchr/testify`.
 
 In a change, change-weakens-test counts the assertions that match `\b(?:assert|require)\.\w+\s*\(`,
-`\.(?:Assert|Require)\(\)\.\w+\s*\(`, or `\.Assert\w+\s*\(` and each call of a function of the tests as the assertions
-of its body.
+`\.(?:Assert|Require)\(\)\.\w+\s*\(`, or `\.Assert\w+\s*\(`.
 
 repeats-production-text reads a text in a call that matches `On` or `Assert\w*Called`, or in a later call of its chain,
 up to a call that matches `Return\w*`, `Run`, or `Panic`, as part of an expectation of a test double and not as a test
@@ -87,9 +86,8 @@ Native tool `go vet` covers undiscovered-test:
 
 - tests, which go test runs as well and which fails the package on a test with a wrong signature or name
 
-In a change, change-weakens-test counts the assertions that match
-`\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(`, each call of a function of the tests as the assertions of its
-body, and the skips that match `\bt\.Skip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
+In a change, change-weakens-test counts the assertions that match `\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(`
+and the skips that match `\bt\.Skip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
 
 ### undiscovered-test
 
@@ -294,8 +292,7 @@ func TestOrder(t *testing.T) {
 The profile applies to a test file that matches `org\.assertj\.`.
 
 In a change, change-weakens-test counts the assertions that match `\bassertThat\w*\s*(?:<[^>\n]*>)?\s*\(` or
-`\bassertSoftly\s*[({]`, each call of a function of the tests as the assertions of its body, and the skips that match
-`\bassumeThat\w*\s*\(`.
+`\bassertSoftly\s*[({]` and the skips that match `\bassumeThat\w*\s*\(`.
 
 ### assertion-without-check
 
@@ -369,9 +366,8 @@ assertThat(order.id).isEqualTo(OrderId(7))
 
 The profile applies to a test file that matches `org\.junit\.`, `kotlin\.test\.`.
 
-In a change, change-weakens-test counts the assertions that match `\bassert\w*\s*(?:<[^>\n]*>)?\s*[({]` or
-`\bfail\s*\(`, each call of a function of the tests as the assertions of its body, and the skips that match
-`@(?:Disabled|Enabled)\w*`, `@Ignore\b`, or `\bassume\w*\s*\(`.
+In a change, change-weakens-test counts the assertions that match `\bassert\w*\s*(?:<[^>\n]*>)?\s*[({]` or `\bfail\s*\(`
+and the skips that match `@(?:Disabled|Enabled)\w*`, `@Ignore\b`, or `\bassume\w*\s*\(`.
 
 ### runner-skips-test-form
 
@@ -510,9 +506,8 @@ Native tool `detekt` covers fixed-sleep, uncontrolled-clock-or-locale:
 
 - ForbiddenMethodCall with java.lang.Thread.sleep and java.time.Instant.now, with type resolution in detektTest
 
-In a change, change-weakens-test counts the assertions that match `\bassert\s*\(` and each call of a function of the
-tests as the assertions of its body, and it compares the thresholds in `gradle.properties`, `*.gradle`, `*.gradle.kts`,
-`pom.xml`, `codecov.yml`, and `codecov.yaml`.
+In a change, change-weakens-test counts the assertions that match `\bassert\s*\(`, and it compares the thresholds in
+`gradle.properties`, `*.gradle`, `*.gradle.kts`, `pom.xml`, `codecov.yml`, and `codecov.yaml`.
 
 ### fixed-sleep
 
@@ -677,8 +672,7 @@ Native tool `detekt` covers checks-calls-not-outcome:
 - ForbiddenImport of org.mockito.kotlin.inOrder, org.mockito.kotlin.times, org.mockito.kotlin.verifyNoMoreInteractions,
   and org.mockito.kotlin.verifyNoInteractions
 
-In a change, change-weakens-test counts the assertions that match `\bverify\w*\s*(?:<[^>\n]*>)?\s*\(` and each call of a
-function of the tests as the assertions of its body.
+In a change, change-weakens-test counts the assertions that match `\bverify\w*\s*(?:<[^>\n]*>)?\s*\(`.
 
 repeats-production-text reads a text in a call that matches `verify\w*`, `whenever`, `given`, or `should`, or in a later
 call of its chain, up to a call that matches `then[A-Z]\w*` or `will[A-Z]\w*`, as part of an expectation of a test
@@ -721,7 +715,7 @@ verify(repository).save(order)
 The profile applies to a test file that matches `io\.mockk\.`.
 
 In a change, change-weakens-test counts the assertions that match `\b(?:co)?[vV]erify\w*\s*[({]` or
-`\bconfirmVerified\s*\(` and each call of a function of the tests as the assertions of its body.
+`\bconfirmVerified\s*\(`.
 
 repeats-production-text reads a text in a call that matches `every`, `coEvery`, `verify\w*`, or `coVerify\w*`, or in a
 later call of its chain, up to a call that matches `returns\w*`, `answers`, `coAnswers`, `throws\w*`, or `just`, as part
@@ -756,7 +750,7 @@ Native tool `detekt` covers searches-console-for-log-level:
 - ForbiddenImport of org.springframework.boot.test.system.OutputCaptureExtension and CapturedOutput
 
 In a change, change-weakens-test counts the assertions that match `\.andExpect\w*\s*[({]` or
-`\.expect(?:Status|Body|Header|Cookie)\w*\s*\(` and each call of a function of the tests as the assertions of its body.
+`\.expect(?:Status|Body|Header|Cookie)\w*\s*\(`.
 
 ### searches-console-for-log-level
 
@@ -849,11 +843,9 @@ Native tool `ShellCheck` covers ignored-check-status:
 - SC2251 for a negation that skips errexit
 - SC2155 for a declaration that hides the status of a command substitution
 
-In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`,
-`\b(?:assert|refute)(?:_\w+)?\b`, `^[ \t]*run[ \t]+(?:-\d+|!)[ \t]`, or
-`^[ \t]*(?:grep|cmp|diff)[ \t](?![^\n]*(?:(?<!\|)\|(?!\|)|&&|\|\|[ \t]*(?:true|:|return[ \t]+0)(?![\w-])))`, each call
-of a function of the tests as the assertions of its body, and the skips that match `^[ \t]*skip(?=[ \t;&|]|$)`, and it
-compares the thresholds in `codecov.yml` and `codecov.yaml`.
+In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or
+`\b(?:assert|refute)(?:_\w+)?\b` and the skips that match `^[ \t]*skip\b`, and it compares the thresholds in
+`codecov.yml` and `codecov.yaml`.
 
 ### ignored-check-status
 
@@ -1165,8 +1157,8 @@ Good:
 The profile applies to a test file that matches `import\s+XCTest`.
 
 In a change, change-weakens-test counts the assertions that match `\bXCTAssert\w*\s*\(`, `\bXCTFail\s*\(`, or
-`\bXCTUnwrap\s*\(`, each call of a function of the tests as the assertions of its body, and the skips that match
-`\bXCTSkip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and `codecov.yaml`.
+`\bXCTUnwrap\s*\(` and the skips that match `\bXCTSkip\w*\s*\(`, and it compares the thresholds in `codecov.yml` and
+`codecov.yaml`.
 
 ### skip-without-reason
 
@@ -1240,9 +1232,9 @@ XCTAssertEqual(error, .emptyOrder)
 
 The profile applies to a test file that matches `@jest/globals`, `\bjest\.`, and to all when `package.json` matches.
 
-In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]`, each call of a function of the
-tests as the assertions of its body, and the skips that match `\b(?:it|test|describe)\.skip\s*\(` or
-`\bx(?:it|test|describe)\s*\(`, and it compares the thresholds in `jest.config.*`.
+In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]` and the skips that match
+`\b(?:it|test|describe)\.skip\s*\(` or `\bx(?:it|test|describe)\s*\(`, and it compares the thresholds in
+`jest.config.*`.
 
 repeats-production-text reads a call whose name matches
 `(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
@@ -1408,10 +1400,9 @@ it('sends the mail', async () => {
 
 The profile applies to every test file of typescript.
 
-In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(` and each call of a function
-of the tests as the assertions of its body, and it compares the thresholds in `package.json`, `.nycrc*`,
-`stryker.config.*`, `codecov.yml`, and `codecov.yaml`, and it takes the keys that match
-`(?:nyc\.)?(?:lines|branches|functions|statements)` for thresholds as well.
+In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(`, and it compares the
+thresholds in `package.json`, `.nycrc*`, `stryker.config.*`, `codecov.yml`, and `codecov.yaml`, and it takes the keys
+that match `(?:nyc\.)?(?:lines|branches|functions|statements)` for thresholds as well.
 
 ### fixed-sleep
 
@@ -1554,9 +1545,9 @@ await runtime.handle({ action: 'status' })
 
 The profile applies to a test file that matches `node:test`, `node:assert`.
 
-In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(`, each call of a function of
-the tests as the assertions of its body, and the skips that match `\b(?:it|test|describe|suite)\.(?:skip|todo)\s*\(`,
-`\bt\.(?:skip|todo)\s*\(`, or `\b(?:skip|todo)\s*:\s*(?:true\b|["'\x60])`.
+In a change, change-weakens-test counts the assertions that match `\bassert(?:\.\w+)*\s*\(` and the skips that match
+`\b(?:it|test|describe|suite)\.(?:skip|todo)\s*\(`, `\bt\.(?:skip|todo)\s*\(`, or
+`\b(?:skip|todo)\s*:\s*(?:true\b|["'\x60])`.
 
 ### focused-test
 
@@ -1666,8 +1657,8 @@ Native tool `playwright.config` covers focused-test:
 
 - forbidOnly: !!process.env.CI
 
-In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]`, each call of a function of the
-tests as the assertions of its body, and the skips that match `\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(`.
+In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]` and the skips that match
+`\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(`.
 
 repeats-production-text reads a call whose name matches `getBy(?:Text|Label|Placeholder|AltText|Title)` as a search for
 the texts of its arguments.
@@ -1804,10 +1795,9 @@ test('saves the order', async ({ page }) => {
 The profile applies to a test file that matches `from\s+["']vitest["']`, `\bvi\.`, and to all when `package.json`
 matches.
 
-In a change, change-weakens-test counts the assertions that match `\bexpect\w*\s*[(.]` or `\bassert\w*\s*[(.]`, each
-call of a function of the tests as the assertions of its body, and the skips that match
-`\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or `\b(?:ctx|context)\.skip\s*\(`, and it compares the
-thresholds in `vitest.config.*` and `vite.config.*`.
+In a change, change-weakens-test counts the assertions that match `\bexpect\w*\s*[(.]` or `\bassert\w*\s*[(.]` and the
+skips that match `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or `\b(?:ctx|context)\.skip\s*\(`, and it
+compares the thresholds in `vitest.config.*` and `vite.config.*`.
 
 repeats-production-text reads a call whose name matches
 `(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
@@ -1997,9 +1987,9 @@ use scripting additions
 tell application "Mail" to activate
 ```
 
-### dockerfile/comments: Comments in Dockerfiles
+### awk/comments: Comments in awk
 
-The profile states how the rules of comments appear in dockerfile.
+The profile states how the rules of comments appear in awk.
 
 #### comment-is-a-pointer
 
@@ -2007,18 +1997,20 @@ Checked by `check-comments`.
 
 Bad:
 
-```dockerfile
-FROM bash:3.2.57
-# Link bash to /bin/bash as on a Mac.
-RUN ln -s /usr/local/bin/bash /bin/bash
+```awk
+BEGIN { FS = "\t" }
+# Skip the second line of each port.
+seen[$1, $2]++ { next }
+{ print $1 }
 ```
 
 Good:
 
-```dockerfile
-FROM bash:3.2.57
-# ADR-014 the bash of macOS in the place of macOS
-RUN ln -s /usr/local/bin/bash /bin/bash
+```awk
+BEGIN { FS = "\t" }
+# ADR-012 lsof lists a port once for each address
+seen[$1, $2]++ { next }
+{ print $1 }
 ```
 
 #### short-doc-comment
@@ -2027,22 +2019,28 @@ Checked by `check-comments`.
 
 Bad:
 
-```dockerfile
-# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
-# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
-# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl. bats comes from the
-# image of bats-core. The image has no network access when the tests run, so every tool comes
-# from the image and none from a download.
-FROM bash:3.2.57
+```awk
+BEGIN { FS = "\t" }
+# seconds ELAPSED: the seconds of the time that ps prints for a process, such as 01:02:03.
+# ps prints [[DD-]HH:]MM:SS, so the fields come from the end.
+# The days come first when the process ran for more than a day.
+# The hours come next when it ran for more than an hour.
+# The minutes and the seconds always come last.
+function seconds(elapsed, parts, count) {
+    count = split(elapsed, parts, /[-:]/)
+    return parts[count] + 60 * parts[count - 1]
+}
 ```
 
 Good:
 
-```dockerfile
-# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
-# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
-# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl.
-FROM bash:3.2.57
+```awk
+BEGIN { FS = "\t" }
+# seconds ELAPSED: the seconds of the time that ps prints for a process, such as 01:02:03.
+function seconds(elapsed, parts, count) {
+    count = split(elapsed, parts, /[-:]/)
+    return parts[count] + 60 * parts[count - 1]
+}
 ```
 
 ### go/comments: Comments in Go
@@ -2403,9 +2401,9 @@ Good:
 hs.hotkey.bind(mods, key, fn)
 ```
 
-### newsyslog/comments: Comments in newsyslog.conf
+### perl/comments: Comments in Perl
 
-The profile states how the rules of comments appear in newsyslog.
+The profile states how the rules of comments appear in perl.
 
 #### comment-is-a-pointer
 
@@ -2413,14 +2411,22 @@ Checked by `check-comments`.
 
 Bad:
 
-```newsyslog
-/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN # launchd opens the log for each run
+```perl
+use strict;
+for my $pid (@ARGV) {
+    # Ask the kernel for the path of the process.
+    print "$pid\n";
+}
 ```
 
 Good:
 
-```newsyslog
-/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN # ADR-012 a log without a process to signal
+```perl
+use strict;
+for my $pid (@ARGV) {
+    # ADR-015 proc_pidpath of macOS through syscall 336
+    print "$pid\n";
+}
 ```
 
 #### short-doc-comment
@@ -2429,22 +2435,23 @@ Checked by `check-comments`.
 
 Bad:
 
-```newsyslog
-# Installed by mac/install.sh as /etc/newsyslog.d/de.se-uhd.mac-agent.conf. newsyslog of macOS
-# then rotates the log of the agent at 1000 kB and keeps 4 older files, compressed: with the
-# count 3, the files .0 to .3. The flag N is for a log without a process to signal: launchd
-# opens the log for each run of the agent.
-# logfilename                        mode  count  size  when  flags
-/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN
+```perl
+use strict;
+# status: the status of the last child, as bash gives it.
+# A child that a signal ended has the status 128 plus the number of the signal.
+# Any other child has its exit code.
+# The value of $? holds both in its bits.
+# The low 7 bits hold the signal, and the high bits the exit code.
+sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }
 ```
 
 Good:
 
-```newsyslog
-# Installed by mac/install.sh as /etc/newsyslog.d/de.se-uhd.mac-agent.conf. newsyslog of macOS
-# then rotates the log of the agent at 1000 kB and keeps 4 older files, compressed.
-# logfilename                        mode  count  size  when  flags
-/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN
+```perl
+use strict;
+# status: the status of the last child, as bash gives it: 128 plus the number of the signal
+# that ended it, or else its exit code.
+sub status { $? & 127 ? 128 + ($? & 127) : $? >> 8 }
 ```
 
 ### python/comments: Comments in Python
@@ -2467,6 +2474,55 @@ Good:
 ```python
 # ADR-002 the export is UTF-8
 text = open(path).read()
+```
+
+### sed/comments: Comments in sed
+
+The profile states how the rules of comments appear in sed.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```sed
+s/[[:space:]]*$//
+# Delete the empty lines.
+/^$/d
+```
+
+Good:
+
+```sed
+s/[[:space:]]*$//
+# ADR-007 a blank line ends a record
+/^$/d
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```sed
+# Removes the spaces at the end of each line.
+# Then it deletes the empty lines.
+# A blank line ends a record, so the records follow each other.
+# The script reads the file of the records.
+# It prints the result to stdout.
+s/[[:space:]]*$//
+/^$/d
+```
+
+Good:
+
+```sed
+# Removes the spaces at the end of each line and the empty lines, so that the records follow
+# each other.
+s/[[:space:]]*$//
+/^$/d
 ```
 
 ### shell/comments: Comments in shell scripts
@@ -2535,52 +2591,6 @@ Good:
 
 # warn MESSAGE...: logs MESSAGE with the prefix WARNING.
 warn() { log "WARNING: $*"; }
-```
-
-### shellcheckrc/comments: Comments in shellcheckrc files
-
-The profile states how the rules of comments appear in shellcheckrc.
-
-#### comment-is-a-pointer
-
-Checked by `check-comments`.
-
-Bad:
-
-```shellcheckrc
-external-sources=true
-# Look for the sourced files relative to the checked script.
-source-path=SCRIPTDIR
-```
-
-Good:
-
-```shellcheckrc
-external-sources=true
-# ADR-003 the libraries that the scripts source by their own directory
-source-path=SCRIPTDIR
-```
-
-#### short-doc-comment
-
-Checked by `check-comments`.
-
-Bad:
-
-```shellcheckrc
-# Follow the source lines between bin/, lib/, nas/acme/, and tests/. ShellCheck reads the
-# sourced file of each source line, also one outside the files that a run names, and looks
-# for it relative to the directory of the checked script. Each script names its libraries by
-# that directory, so the same rules hold in the container of the tests and on the VM. The
-# tests source the scripts of bin/ the same way.
-external-sources=true
-```
-
-Good:
-
-```shellcheckrc
-# Follow the source lines between bin/, lib/, nas/acme/, and tests/.
-external-sources=true
 ```
 
 ### swift/comments: Comments in Swift
@@ -2671,56 +2681,6 @@ Good:
 Description=Mattermost
 ```
 
-### toml/comments: Comments in TOML
-
-The profile states how the rules of comments appear in toml.
-
-#### comment-is-a-pointer
-
-Checked by `check-comments`.
-
-Bad:
-
-```toml
-[tools]
-java = "temurin-25.0.5.1+2.0.LTS" # A prefix such as temurin-25 would take the newest version that a machine has.
-```
-
-Good:
-
-```toml
-[tools]
-java = "temurin-25.0.5.1+2.0.LTS" # ADR-019 the same version on every machine
-```
-
-#### short-doc-comment
-
-Checked by `check-comments`.
-
-Bad:
-
-```toml
-# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from
-# tests/Dockerfile (Ubuntu 26.04, the release on the VM). test-nas and the second step of check
-# run in a container built from tests/nas.Dockerfile instead, and test-mac and the third step
-# in one built from tests/mac.Dockerfile. The host needs Docker, and the tools
-# below for the Git hook and the hooks of the coding agents, which run on the host. The VM does
-# not use mise: its runtime dependencies come from apt, see README.md.
-
-[tools]
-java = "temurin-25.0.5.1+2.0.LTS"
-```
-
-Good:
-
-```toml
-# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from a
-# Dockerfile of tests/. The host needs Docker, and the tools below for the hooks.
-
-[tools]
-java = "temurin-25.0.5.1+2.0.LTS"
-```
-
 ### typescript/comments: Comments in TypeScript and JavaScript
 
 The profile states how the rules of comments appear in typescript.
@@ -2780,110 +2740,4 @@ Good:
 
 ```typescript
 const retries = 0;
-```
-
-### xml/comments: Comments in XML
-
-The profile states how the rules of comments appear in xml.
-
-#### comment-is-a-pointer
-
-Checked by `check-comments`.
-
-Bad:
-
-```xml
-<plist version="1.0">
-<dict>
-    <key>StartInterval</key>
-    <integer>300</integer> <!-- every 5 minutes -->
-</dict>
-</plist>
-```
-
-Good:
-
-```xml
-<plist version="1.0">
-<dict>
-    <key>StartInterval</key>
-    <integer>300</integer> <!-- ADR-012 the interval of the agent -->
-</dict>
-</plist>
-```
-
-#### short-doc-comment
-
-Checked by `check-comments`.
-
-Bad:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Rendered by mac/install.sh into /Library/LaunchDaemons: starts mac/agent.sh as root at
-     boot and every 5 minutes. launchd never runs two copies of a job at a time, so a run that
-     takes longer than 5 minutes delays the next one. The agent writes its errors to the log
-     that StandardErrorPath names, and newsyslog rotates that log by the rules of
-     mac/newsyslog.conf. -->
-<plist version="1.0">
-</plist>
-```
-
-Good:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Rendered by mac/install.sh into /Library/LaunchDaemons: starts mac/agent.sh as root at
-     boot and every 5 minutes. launchd never runs two copies of a job at a time. -->
-<plist version="1.0">
-</plist>
-```
-
-### yaml/comments: Comments in YAML
-
-The profile states how the rules of comments appear in yaml.
-
-#### comment-is-a-pointer
-
-Checked by `check-comments`.
-
-Bad:
-
-```yaml
-lineLength: 120
-files:
-  - path: CLAUDE.md
-    maxLines: 200 # The documentation of Claude Code advises less than 200 lines per CLAUDE.md file.
-```
-
-Good:
-
-```yaml
-lineLength: 120
-files:
-  - path: CLAUDE.md
-    maxLines: 200 # ADR-010 the limit of the documentation of Claude Code
-```
-
-#### short-doc-comment
-
-Checked by `check-comments`.
-
-Bad:
-
-```yaml
-# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
-# mise run check (.claude/code-slop/code-slop.toml). Every Markdown file that Git tracks or would track needs an entry,
-# and the first entry that matches a file applies. Each entry names the source of its limits, which the message of a
-# violation repeats. In every file, a line of prose has at most lineLength characters, as in the other repositories
-# of se-uhd. When a file breaks a size limit, move text verbatim to another file. A limit is not raised to fit a file.
-lineLength: 120
-```
-
-Good:
-
-```yaml
-# The limits of the Markdown files, which code-slop check-markdown checks after an edit of a coding agent and in
-# mise run check. Every Markdown file that Git tracks needs an entry, and the first entry that matches a file applies.
-lineLength: 120
 ```

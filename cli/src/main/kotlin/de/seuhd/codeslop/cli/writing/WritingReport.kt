@@ -161,7 +161,9 @@ class WritingReport(
     }
 
     private fun extractor(language: LanguageAdapter): CommentExtractor =
-        CommentExtractor(CommentSyntax.of(language.id, directives), exemptionComment)
+        CommentExtractor(CommentSyntax.of(language.id, directives), exemptionComment) {
+            CommentSyntax.of(it.id, directives)
+        }
 
     private fun commits(
         range: String,

@@ -1,10 +1,11 @@
 package de.seuhd.codeslop.cli.lang
 
 /**
- * The simple commands of the lines of a shell file, with the quoted words kept and the comments and the text of the
- * heredoc bodies removed. The command substitutions of a body stay, as words of its line. A line splits at `;`, `&&`,
- * `||`, `|`, and `&` outside quotes, `[[ ]]`, `(( ))`, and `$( )`, and at the `;;`, `;&`, and `;;&` after a clause of a
- * `case` statement. It also splits at each pattern of a clause, such as `a | b)`, which is no word of a command.
+ * The simple commands of the lines of a shell file, with the quoted words kept. The comments, the text of the heredoc
+ * bodies, and the text of the programs of other languages, such as an awk program in quotes, are removed. The command
+ * substitutions of a body stay, as words of its line. A line splits at `;`, `&&`, `||`, `|`, and `&` outside
+ * quotes, `[[ ]]`, `(( ))`, and `$( )`, and at the `;;`, `;&`, and `;;&` after a clause of a `case` statement. It also
+ * splits at each pattern of a clause, such as `a | b)`, which is no word of a command.
  */
 class ShellCommands(
     file: SourceFile
@@ -50,6 +51,7 @@ class ShellCommands(
                 addAll(file.comments)
                 file.unquoted.forEach { body -> addAll(parts[body]?.map { it.token } ?: listOf(body)) }
                 addAll(file.patterns)
+                addAll(file.embedded.map { it.span }.filterNot { it in file.unquoted })
             }
         for (span in blanked) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
