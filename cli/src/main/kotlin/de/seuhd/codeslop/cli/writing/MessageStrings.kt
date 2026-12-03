@@ -7,13 +7,14 @@ import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 
 /**
- * The string tokens of the messages of a source file. A message is a string in a call, after a command, or in the
- * value of a variable that `[messages]` of the comment profile or of the repository names. Every string of a file of
- * its `files` is one too. A call takes its arguments and its trailing lambda, and a command its strings up to its end
- * or the bracket that closes its substitution. A variable takes the bracket or the line that `=` or `+=` assigns.
+ * The tokens that hold the messages of a source file, whose strings `Literals.among` takes. A message is a string in a
+ * call, after a command, or in the value of a variable that `[messages]` of the comment profile or of the repository
+ * names. Every string of a file of its `files` is one too. A call takes its arguments and its trailing lambda, and a
+ * command its strings up to its end or the bracket that closes its substitution. A variable takes the bracket or the
+ * line that `=` or `+=` assigns.
  */
 object MessageStrings {
-    /** The indices of the string tokens of the messages of [file] with the settings of the [repository]. */
+    /** The indices of the tokens that hold the messages of [file] with the settings of the [repository]. */
     fun of(
         file: SourceFile,
         repository: MessageSettings
@@ -28,7 +29,7 @@ object MessageStrings {
                 .let { if (it.isEmpty()) it else it + repository.commands }
         val tokens = file.tokens
         return if (repository.files.any { it.matches(file.path) }) {
-            tokens.indices.filter { tokens[it].kind == Token.Kind.STRING }
+            tokens.indices.toList()
         } else {
             buildList {
                 addAll(callStrings(file, calls))
@@ -42,15 +43,14 @@ object MessageStrings {
         file: SourceFile,
         calls: List<Regex>
     ): List<Int> {
-        if (calls.isEmpty()) return emptyList()
         val tokens = file.tokens
         return file.calls
+            .takeIf { calls.isNotEmpty() }
+            .orEmpty()
             .filter { call -> calls.any { it.matches(call.simpleName) || it.matches(call.name) } }
             .flatMap { call ->
-                val lambda = call.link.lambda
-                val body =
-                    if (lambda == null) IntRange.EMPTY else lambda + 1 until maxOf(lambda + 1, tokens.partner(lambda))
-                (call.arguments.flatten() + body.toList()).filter { tokens[it].kind == Token.Kind.STRING }
+                val body = call.link.lambda?.let { lambda -> (lambda until tokens.partner(lambda)).drop(1) }
+                call.arguments.flatten() + body.orEmpty()
             }
     }
 
@@ -67,7 +67,7 @@ object MessageStrings {
                     .takeWhile {
                         tokens.line(it) == tokens.line(index) && tokens[it].text !in SEPARATORS &&
                             tokens.partner(it) !in 0 until index
-                    }.filter { tokens[it].kind == Token.Kind.STRING }
+                    }
             }
 
     private fun variableStrings(
@@ -77,7 +77,7 @@ object MessageStrings {
         tokens.indices
             .filter { index ->
                 tokens[index].kind == Token.Kind.WORD && variables.any { it.matches(tokens[index].text) }
-            }.flatMap { index -> value(tokens, index).filter { tokens[it].kind == Token.Kind.STRING } }
+            }.flatMap { index -> value(tokens, index) }
 
     private fun value(
         tokens: Tokens,
@@ -86,7 +86,7 @@ object MessageStrings {
         val key = tokens.getOrNull(name + 1)?.takeIf { it.text == "[" }?.let { tokens.partner(name + 1) }
         val operator = if (key == null) name + 1 else key + 1
         val first = operator + 1
-        val assigns = key != -1 && tokens.getOrNull(operator)?.text in ASSIGNMENTS && first < tokens.size
+        val assigns = key != -1 && tokens.getOrNull(operator)?.text in ASSIGNMENTS && tokens.getOrNull(first) != null
         return if (assigns) first..end(tokens, first) else IntRange.EMPTY
     }
 
