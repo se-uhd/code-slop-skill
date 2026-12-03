@@ -352,17 +352,23 @@ function of Lua. A scan of the tests of Lua would apply `repeats-production-text
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
 A support file of the tests is a file that the tests use and that holds no test, such as a stub script that a test
-puts on its path or a file that a test imports. The scanner runs on a support file only the detectors that read
-support files (`SupportDetector`), with the profiles of its language whatever their markers. It takes a script without
-an extension in a directory of the tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names
-an interpreter of a language that the scanner reads (`TestFiles.supportOf`). It also takes each file of the language of
-a scanned test file that the test loads and that is neither a test nor production code (`SupportFiles`), such as the
-fake `test/launcher/fake-tmux.ts` that a test of TypeScript imports by a relative path, or `tests/helper.bash` of
-`load helper` in bats. `double-reads-arguments-by-position` of Bats and of Node.js, also of
-`args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading underscore in a member of a
-fake class that implements an interface of the production code, read support files. `fixed-sleep` and
-`uncontrolled-clock-or-locale` do not, because a stub or a fake sleeps or reads the clock to stand for a slow command,
-a hang, or a service that the test needs.
+puts on its path or a file that a test loads. The scanner takes a script without an extension in a directory of the
+tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names an interpreter of a language that
+the scanner reads (`TestFiles.supportOf`). It runs on such a stub only the detectors that read stubs
+(`SupportDetector`), with the profiles of its language whatever their markers: `double-reads-arguments-by-position` of
+Bats and of Node.js, also of `args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading
+underscore in a member of a fake class that implements an interface of the production code.
+
+The scanner also takes each file of the language of a test file that the test loads, also through another loaded
+file, and that is neither a test nor production code (`SupportFiles`), such as the fake `test/launcher/fake-tmux.ts`
+that a test of TypeScript imports by a relative path, or `tests/helper.bash` of `load helper` in bats ([Functions of
+the tests](#functions-of-the-tests)). Its code runs in the tests, so the scanner reads it with the detectors and the
+settings of the test files that load it (`TestFunctions.loaders`), such as `[tests.bats.bash-files]` of each of these
+tests for `ignored-check-status`, where the oldest Bash decides. A helper that compares the output with itself or a
+bare `skip` in it gives a finding, as in a test file. `fixed-sleep` and `uncontrolled-clock-or-locale` read neither a
+stub nor a loaded file, because a stub or a fake sleeps or reads the clock to stand for a slow command, a hang, or a
+service that the test needs. A command that names a loaded file, such as `scan-tests tests/helper.bash`, scans it, the
+hooks scan it after an edit, and `--list` prints it.
 
 The detectors of Bats know these forms of a status that a test does not check:
 
@@ -481,7 +487,8 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
-  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead, and the files
+  that a test loads.
 - `uncontrolled-clock-or-locale` leaves out a read of the clock whose value only limits a polling loop
   (`ClockDetector`). Such a read stands in the condition of the loop or of a branch inside it, such as
   `if (Date.now() > end)`. It can also set a local variable that only such conditions read after the assignment, such
@@ -856,11 +863,11 @@ each hook its event from a file.
   client that sends no `UserPromptSubmit`, HEAD counts as moved. Claude Code sends a shell command that exits with an
   error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
-  it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
-  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`, also a
-  script without an extension. The launcher starts the JVM for an edit of a file without an extension only when its
-  first line starts with `#!`, and the CLI then finds the language by the interpreter. A file that Git ignores is
-  skipped.
+  it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file, or a file
+  that a test loads, goes to `scan-tests` (`Scanner.scannedFiles`), and an edited file of a language with an adapter to
+  `check-comments` and `check-messages`, also a script without an extension. The launcher starts the JVM for an edit
+  of a file without an extension only when its first line starts with `#!`, and the CLI then finds the language by the
+  interpreter. A file that Git ignores is skipped.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.

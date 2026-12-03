@@ -34,7 +34,7 @@ class ScanTestsCommand(
         return when {
             create || update || revision != null -> baseline(create, update, revision)
             options.flag("--update-follows") -> updateFollows(paths)
-            options.flag("--list") -> CheckResult.EXIT_CLEAN.also { scanner.testFiles(paths).forEach(out::println) }
+            options.flag("--list") -> CheckResult.EXIT_CLEAN.also { scanner.scannedFiles(paths).forEach(out::println) }
             else -> scan(paths, options.flag("--candidates"))
         }
     }

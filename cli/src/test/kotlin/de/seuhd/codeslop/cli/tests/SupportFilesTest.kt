@@ -36,6 +36,19 @@ class SupportFilesTest {
     }
 
     @Test
+    fun `reads a stub script once and a sourced script as a loaded file, as for load_script of seuhd-infra`() {
+        val loader = $$"load_script() {\n  source \"$REPO_DIR/$1\"\n}\n@test \"y\" {\n  load_script x\n}\n"
+        val root = repository().apply { write("tests/b.bats", loader) }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(null)
+
+        assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrder(
+            "tests/nas-acme/helper.sh:2 double-reads-arguments-by-position",
+            "tests/nas-acme/iptables:2 double-reads-arguments-by-position"
+        )
+    }
+
+    @Test
     fun `reads a file that two tests import once as a support file, and leaves out a generated one`() {
         val root =
             Repository(work)
@@ -68,6 +81,32 @@ class SupportFilesTest {
 
         assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
             .containsExactly("tests/helper.bash:2 double-reads-arguments-by-position")
+    }
+
+    @Test
+    fun `reads a loaded helper with the Bash of the tests that load it, also when a command names only the helper`() {
+        val agent = "tests/mac-agent.bats"
+        val root =
+            Repository(work)
+                .apply {
+                    write(agent, "setup() {\n  load helper\n}\n@test \"x\" {\n  in_test_container\n}\n")
+                    write("tests/other.bats", "@test \"y\" {\n  true\n}\n")
+                    write("tests/helper.bash", "in_test_container() {\n  [[ -f /.dockerenv ]]\n  true\n}\n")
+                }.root
+        val bash = Config(Toml.parse("[tests.bats.bash-files]\n\"$agent\" = \"3.2\"\n"))
+
+        val named = Scanner(root, bash).scan(listOf("tests/helper.bash")).errors
+        val full = Scanner(root, bash).scan(null).errors
+        val newer = Scanner(root, Config.EMPTY).scan(null).errors
+
+        assertThat(named.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("tests/helper.bash:2 ignored-check-status")
+        assertThat(full.map { it.path }).containsExactly("tests/helper.bash")
+        assertThat(newer).isEmpty()
+        assertThat(Scanner(root, bash).scannedFiles(null))
+            .containsExactlyInAnyOrder(agent, "tests/other.bats", "tests/helper.bash")
+        assertThat(Scanner(root, bash).scannedFiles(listOf("tests/helper.bash", "README.md")))
+            .containsExactly("tests/helper.bash")
     }
 
     @Test

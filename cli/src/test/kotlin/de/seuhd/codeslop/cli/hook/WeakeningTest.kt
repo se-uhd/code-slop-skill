@@ -178,6 +178,35 @@ class WeakeningTest {
     }
 
     @Test
+    fun `counts a command of bats that fails the test as a check, and not one in a pipe or a substitution`() {
+        val bats = "tests/mac-check.bats"
+        val lines =
+            listOf(
+                $$"    run -1 grep -q '^notify' \"$CALLS\"\n",
+                $$"    run ! grep -q '^update_to' \"$CALLS\"\n",
+                $$"    grep -q 'studio-1' \"$CALLS\"\n",
+                $$"    cmp \"$OUT\" expected.json\n",
+                $$"    diff -u expected.txt \"$OUT\"\n",
+                $$"    grep -q 'studio-2' \"$CALLS\" || true\n"
+            )
+        val none = $$"    grep -c notify \"$CALLS\" | sort\n    count=$(grep -c notify \"$CALLS\")\n"
+        val check = "@test \"mac-check reports\" {\n    run check_macs\n${lines.joinToString("")}$none}\n"
+        repository.write(bats, check)
+        repository.commit()
+
+        val weakened =
+            lines.map { line ->
+                repository.write(bats, check.replace(line, ""))
+                weakened(bats).isNotEmpty()
+            }
+        repository.write(bats, check.replace(none, ""))
+        val unchecked = weakened(bats)
+
+        assertThat(weakened).containsExactly(true, true, true, true, true, false)
+        assertThat(unchecked).isEmpty()
+    }
+
+    @Test
     fun `counts the command skip of bats as a skip, and not a variable of that name`() {
         val bats = "tests/notify.bats"
         val check = $$"@test \"notifies\" {\n    run notify\n    [ \"$status\" -eq 0 ]\n}\n"

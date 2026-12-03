@@ -7,7 +7,7 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.ExemptionExample
-import de.seuhd.codeslop.cli.tests.TestFiles
+import de.seuhd.codeslop.cli.tests.Scanner
 import java.nio.file.Path
 
 /**
@@ -111,7 +111,7 @@ class StopHook(
         touched: Map<Path, List<String>>
     ): CheckResult =
         each(record, touched) { root, config, relative ->
-            val tested = relative.filter(TestFiles(root, config)::isTest)
+            val tested = Scanner(root, config).scannedFiles(relative)
             val target = CheckTarget.Files(tested.map(Path::of))
             if (tested.isEmpty()) CheckResult() else tests.runSafely(root, config, target).blocking()
         }
