@@ -5,15 +5,16 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 /**
  * The function bodies of a source file, found in the code that the lexer leaves after each match of [start], such as
  * the keyword `func`. After the match come the brackets of the receiver, the type parameters, and the parameters, then
- * the result type up to the brace of the body. A result type holds braces only after a keyword of [typeBraces], such as
- * `struct{}`. A signature that ends at the end of its line, or at a bracket or comma that closes around it, has no
- * body. With [delimiters], such as `:` and `;` of jq, a body opens at the first delimiter and closes at the second
- * outside brackets, after the bodies of the functions that start in it.
+ * the result type up to a bracket of [brackets], such as `{`. A result type holds braces only after a keyword of
+ * [typeBraces], such as `struct{}`. A signature that ends at the end of its line, or at a bracket or comma that closes
+ * around it, has no body. With [delimiters], such as `:` and `;` of jq, a body opens at the first delimiter and closes
+ * at the second outside brackets, after the bodies of the functions that start in it.
  */
 class FunctionBodies(
     private val start: Regex,
     private val typeBraces: Set<String>,
-    private val delimiters: Pair<Char, Char>? = null
+    private val delimiters: Pair<Char, Char>? = null,
+    private val brackets: Set<Char> = setOf('{')
 ) {
     /** The lines of each body, from the line after its opening delimiter to the line of its closing delimiter. */
     fun lines(file: SourceFile): List<IntRange> {
@@ -37,7 +38,7 @@ class FunctionBodies(
         while (open == null && !ended && i < code.length) {
             val c = code[i]
             when {
-                c == (delimiters?.first ?: '{') -> open = i
+                delimiters?.let { c == it.first } ?: (c in brackets) -> open = i
                 c in ENDS -> ended = true
                 c == '(' || c == '[' -> i = after(file, i)
                 c.isLetter() || c == '_' -> i = word(file, i)

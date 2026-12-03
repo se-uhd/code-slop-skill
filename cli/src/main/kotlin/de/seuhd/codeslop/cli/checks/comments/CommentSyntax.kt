@@ -15,6 +15,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
  * @property typeBraces the keywords of a type with braces, such as `struct`, that a signature can hold before the body
  * @property trailingDoc whether a comment after code documents the code, unless the code matches [trailingDocExcept]
  * @property bodyDelimiters the characters that open and close a function body instead of braces, such as `:` and `;`
+ * @property bodyBrackets the brackets that open a function body, `{` by default, such as `(` of a subshell
  * @property contractLead the start of a declaration that is a contract in a library, such as a function ([Contracts])
  */
 data class CommentSyntax(
@@ -28,11 +29,12 @@ data class CommentSyntax(
     val trailingDocExcept: Regex?,
     val directives: List<Regex>,
     val bodyDelimiters: Pair<Char, Char>? = null,
-    val contractLead: Regex? = null
+    val contractLead: Regex? = null,
+    val bodyBrackets: Set<Char> = setOf('{')
 ) {
     /** The lines of the function bodies of [file], or none without [functionLead]. */
     fun bodies(file: SourceFile): List<IntRange> =
-        functionLead?.let { FunctionBodies(it, typeBraces, bodyDelimiters).lines(file) }.orEmpty()
+        functionLead?.let { FunctionBodies(it, typeBraces, bodyDelimiters, bodyBrackets).lines(file) }.orEmpty()
 
     companion object {
         val NONE = CommentSyntax(emptyList(), null, null, false, null, emptySet(), false, null, emptyList())
@@ -63,7 +65,8 @@ data class CommentSyntax(
                 directives = profile.strings("directives").orEmpty().map(::Regex),
                 bodyDelimiters =
                     profile.strings("body-delimiters")?.let { (open, close) -> open.single() to close.single() },
-                contractLead = profile.string("contract-lead")?.let { Regex(it, RegexOption.MULTILINE) }
+                contractLead = profile.string("contract-lead")?.let { Regex(it, RegexOption.MULTILINE) },
+                bodyBrackets = profile.strings("body-brackets")?.mapTo(HashSet()) { it.single() } ?: setOf('{')
             )
     }
 }

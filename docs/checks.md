@@ -206,7 +206,9 @@ the markers of a doc comment, the start of a function, whose body `check-comment
 directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
 `// +build` of Go, and `biome-ignore` of TypeScript. A doc comment of a shell script is the comment after the shebang
 or directly above a function or an assignment at the start of a line, such as `NAME=value` or `readonly NAME`, as a
-comment above `var` is in Go, and a comment in the body of a function is none. A doc comment of jq is the comment at
+comment above `var` is in Go, and a comment in the body of a function is none, also above a function that the body
+defines, such as a stand-in of a command in a test. The body of a function can be a subshell, `name() ( ... )`, or
+start on a later line, and a test of Bats has a body as well. A doc comment of jq is the comment at
 the start of a file or directly above a definition with `def`, and a comment in the body of a definition, from its `:`
 to the `;` that closes it, is none. A comment of jq goes on in the next line after an odd number of backslashes, as the
 manual of jq says. A unit file of systemd has the suffix of a unit type, such as `.service` or `.timer`, and only a line

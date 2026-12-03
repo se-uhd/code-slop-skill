@@ -6,6 +6,9 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 
 class CommentExtractorTest {
     private val typescript = checkNotNull(Languages.byId("typescript"))
@@ -111,6 +114,17 @@ class CommentExtractorTest {
         )
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("nested")
+    fun `a line comment above a definition in a body is no doc comment, as in the body of a function of Go`(
+        language: String,
+        path: String,
+        text: String,
+        kinds: List<Pair<Int, CommentGroup.Kind>>
+    ) {
+        assertThat(groups(language, path, text).map { it.line to it.kind }).isEqualTo(kinds)
+    }
+
     @Test
     fun `the examples of short-doc-comment of the shell profile are doc comments above a variable`() {
         val rule =
@@ -168,5 +182,54 @@ class CommentExtractorTest {
             7 to CommentGroup.Kind.LINE
         )
         assertThat(groups.first().lines).containsExactly("Reports the commands.", "Started every minute.")
+    }
+
+    companion object {
+        private val DOC = CommentGroup.Kind.DOC
+        private val LINE = CommentGroup.Kind.LINE
+
+        @JvmStatic
+        fun nested(): List<Arguments> =
+            listOf(
+                Arguments.of(
+                    "go",
+                    "run.go",
+                    "package p\n\n// Run runs.\nfunc Run() {\n\t// A first list.\n\tlist := func() {}\n\tlist()\n}\n",
+                    listOf(3 to DOC, 5 to LINE)
+                ),
+                Arguments.of(
+                    "jq",
+                    "a.jq",
+                    "# run: runs.\ndef run:\n    # A first list.\n    def list: 1;\n    list;\n",
+                    listOf(1 to DOC, 3 to LINE)
+                ),
+                Arguments.of(
+                    "python",
+                    "run.py",
+                    "def run():\n    # A first list.\n    def listed():\n        pass\n",
+                    listOf(2 to LINE)
+                ),
+                Arguments.of(
+                    "kotlin",
+                    "Run.kt",
+                    "// Runs.\nfun run() {\n    // A first list.\n    fun list() {}\n}\n",
+                    listOf(1 to LINE, 3 to LINE)
+                ),
+                Arguments.of(
+                    "typescript",
+                    "run.ts",
+                    "// Runs.\nfunction run() {\n  // A first list.\n  function list() {}\n}\n",
+                    listOf(1 to LINE, 3 to LINE)
+                ),
+                Arguments.of(
+                    "shell",
+                    "tests/mac-agent.bats",
+                    "# run: runs.\nrun() {\n    # A first list.\n    run_as() { return 142; }\n}\n" +
+                        "@test \"the agent waits\" {\n    # A first list that does not end in time.\n" +
+                        "    run_as() { return 142; }\n}\nwork()\n{\n    # A label.\n    list() { :; }\n}\n" +
+                        "sub() (\n    # A label.\n    list() { :; }\n)\n",
+                    listOf(1 to DOC, 3 to LINE, 7 to LINE, 12 to LINE, 16 to LINE)
+                )
+            )
     }
 }
