@@ -133,7 +133,8 @@ its template:
 A part that the template does not have is not checked.
 
 The check reads the Markdown files that Git tracks or would track, without the files of `exclude`, so a file that Git
-ignores, such as a local `ai-slop-report.md`, never fails it. Outside a Git repository, it reads the Markdown files on
+ignores, such as a local `ai-slop-report.md` or the report of a skill in `build/code-slop/`, whose `.gitignore` ignores
+every file in the folder, never fails it. Outside a Git repository, it reads the Markdown files on
 disk without those in `.git`, `build`, `.gradle`, and `node_modules`, and without the files of `exclude`. The keys
 `files` and `tree-exclude` no longer exist, and a table that sets one of them is a failure of the check that names
 `exclude`. The keys `changelog-blank-line-ends-bullet`, `adr-bullets`, and `adr-status-message` restore the old check

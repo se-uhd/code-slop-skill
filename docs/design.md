@@ -197,6 +197,17 @@ profiles and the mutation tools of these languages, so that its result does not 
 the configuration, it also names each language of the test files that has neither profiles nor mutation tools in the
 copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
 
+## Reports of the skills
+
+Each review skill writes its report to `build/code-slop/<name>.md` below the root, or to a path that the user names.
+Before the first write, it creates the folder with a `.gitignore` that holds `*`. Git then ignores every file in the
+folder, the `.gitignore` included, also in a repository that does not ignore `build/`, such as seuhd-infra,
+mattermost-plugins, and pi-mail on 2026-12-03. The checks of code-slop read only the files that Git lists or would
+list, so neither `check-markdown` nor the hook after the edit checks a report, and the `.gitignore` of the consumer
+stays as it is. In seuhd-infra, `check-markdown` gave one violation of `markdown-file-has-limits` for each report
+before, and none after. `SkillReportsTest` runs the command of the skills, which is the same in each of them, in such a
+repository, and passes the edit of a report to the hook with the events of Claude Code, Codex, and pi.
+
 ## Paths from a configuration or a manifest
 
 Every path that a configuration or a manifest names goes through `RepositoryPaths` before code-slop reads, writes, or

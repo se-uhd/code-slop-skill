@@ -56,10 +56,16 @@ Git repository, stop and suggest the skill `review-tests`.
    break each changed production line that a new test claims to check, run the new test, and record whether it fails.
    A test that still passes is a finding of `tests-that-cannot-fail`.
 
-6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section.
-   Before you write, run `git check-ignore -q` on the path. If Git does not ignore it, as in a repository that tracks a
-   folder `build/`, tell the user that the report is an untracked file, or write it to a path that the user names. Do
-   not commit the report.
+6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section, or
+   write it to a path that the user names. Before you write, create the folder of the reports at the root, with a
+   `.gitignore` that ignores every file in the folder:
+
+   ```sh
+   mkdir -p build/code-slop && printf '*\n' >build/code-slop/.gitignore
+   ```
+
+   Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
+   reads it. Do not commit the report.
 
 7. **Stop.** Do not change the tests. Give the user the path of the report, the counts, and the most important
    findings.
