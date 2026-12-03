@@ -30,7 +30,11 @@ object MessageStrings {
         return if (repository.files.any { it.matches(file.path) }) {
             tokens.indices.filter { tokens[it].kind == Token.Kind.STRING }
         } else {
-            callStrings(file, calls) + commandStrings(tokens, commands) + variableStrings(tokens, repository.variables)
+            buildList {
+                addAll(callStrings(file, calls))
+                addAll(commandStrings(tokens, commands))
+                addAll(variableStrings(tokens, repository.variables))
+            }
         }
     }
 
