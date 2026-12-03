@@ -1952,6 +1952,7 @@ Checked by `check-comments`.
 Bad:
 
 ```applescript
+use scripting additions
 -- Activate Mail.
 tell application "Mail" to activate
 ```
@@ -1959,6 +1960,7 @@ tell application "Mail" to activate
 Good:
 
 ```applescript
+use scripting additions
 -- ADR-006 Mail must be in front for the paste
 tell application "Mail" to activate
 ```
@@ -2025,6 +2027,59 @@ Good:
 
 ```go
 retries := 0
+```
+
+### jq/comments: Comments in jq
+
+The profile states how the rules of comments appear in jq.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```jq
+def report:
+    # The entries that the sections leave out.
+    entries as $sent
+    | sections as $sections
+    | {dropped: ($sent - ($sections | entries))};
+```
+
+Good:
+
+```jq
+def report:
+    # ADR-016 the VM stores a limited number of entries
+    entries as $sent
+    | sections as $sections
+    | {dropped: ($sent - ($sections | entries))};
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```jq
+# The lines that mac-check reads from the report in the input: "section KIND STATUS TIME" for
+# each section, and "item KIND ID INSTALLED CURRENT NAME" for each pending update that is not
+# one of macOS itself, each outdated package of Homebrew, and each outdated app, sorted by
+# name. Two updates with the same title give one line. Only NAME can have a space, and no ID
+# starts with a slash or has a backtick, so that mac-check can keep a line of its own under
+# such an ID and can put each field in a code span.
+def lines: "section brew \(.brew.status) \(.brew.checked_at)";
+```
+
+Good:
+
+```jq
+# The lines that mac-check reads from the report in the input: "section KIND STATUS TIME" for
+# each section, and "item KIND ID INSTALLED CURRENT NAME" for each item. The items are the
+# pending updates other than macOS, the outdated packages of Homebrew, and the outdated apps.
+def lines: "section brew \(.brew.status) \(.brew.checked_at)";
 ```
 
 ### kotlin/comments: Comments in Kotlin
@@ -2301,6 +2356,7 @@ Checked by `check-comments`.
 Bad:
 
 ```shell
+set -e
 # Loop over the files.
 for f in *; do :; done
 ```
@@ -2308,6 +2364,7 @@ for f in *; do :; done
 Good:
 
 ```shell
+set -e
 # ADR-003 every file, also the hidden ones
 for f in *; do :; done
 ```
@@ -2371,6 +2428,56 @@ Good:
 
 ```swift
 wait()
+```
+
+### systemd/comments: Comments in systemd units
+
+The profile states how the rules of comments appear in systemd.
+
+#### comment-is-a-pointer
+
+Checked by `check-comments`.
+
+Bad:
+
+```systemd
+[Service]
+# /run/mattermost holds the local-mode socket (ServiceSettings.LocalModeSocketLocation), where
+# only the Mattermost user can create files.
+RuntimeDirectory=mattermost
+```
+
+Good:
+
+```systemd
+[Service]
+# ADR-009 the socket of the local mode
+RuntimeDirectory=mattermost
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```systemd
+# Mattermost server, installed from the release tarball. install.sh renders the @...@
+# placeholders from /etc/seuhd-infra/config and installs the result to /etc/systemd/system.
+# Based on the unit in the Mattermost docs for tarball installs. The docs also suggest
+# BindsTo=postgresql.service, which this unit leaves out: a restart of PostgreSQL by
+# unattended-upgrades would stop Mattermost without starting it again.
+[Unit]
+Description=Mattermost
+```
+
+Good:
+
+```systemd
+# Mattermost server, installed from the release tarball. install.sh renders the @...@
+# placeholders from /etc/seuhd-infra/config and installs the result to /etc/systemd/system.
+[Unit]
+Description=Mattermost
 ```
 
 ### typescript/comments: Comments in TypeScript and JavaScript

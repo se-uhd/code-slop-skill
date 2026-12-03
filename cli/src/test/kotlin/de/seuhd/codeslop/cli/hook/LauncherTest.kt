@@ -96,7 +96,10 @@ class LauncherTest {
             """{"tool_name":"write","tool_input":{"path":"scripts/run.bash"}}""",
             """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.cjs\n+x\n"}}""",
             """{"tool_name":"Write","tool_input":{"file_path":"/x/.claude/code-slop/code-slop.toml"}}""",
-            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Delete File: b.tsv\n"}}"""
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Delete File: b.tsv\n"}}""",
+            """{"tool_name":"Edit","tool_input":{"file_path":"lib/mac-report.jq"}}""",
+            """{"tool_name":"edit","tool_input":{"path":"systemd/seuhd-infra-notify-failure@.service"}}""",
+            """{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a.timer\n+x\n"}}"""
         ]
     )
     fun `passes an edit of every file type that a check reads`(event: String) {

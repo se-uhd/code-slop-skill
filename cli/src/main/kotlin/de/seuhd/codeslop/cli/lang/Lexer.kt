@@ -196,7 +196,7 @@ private class CLexer(
         val hashes = if (syntax.rawHashes) rawHashes(text, pos) else null
         when {
             block != null && text.startsWith(block.first, pos) -> blockComment(block)
-            syntax.lineComments.any { text.startsWith(it, pos) } -> commentAt()
+            lineComment() -> commentAt()
             expressionLiteral() -> Unit
             level != null -> longString(level)
             hashes != null -> rawString(hashes)
@@ -232,15 +232,24 @@ private class CLexer(
         val marker = syntax.lineComments.first { text.startsWith(it, pos) }
         val level = if (syntax.longBrackets) longBracket(text, pos + marker.length) else null
         val start = pos
-        val end =
+        var end =
             if (level == null) {
                 lineEnd(pos)
             } else {
                 minOf(closeLongBracket(text, pos + marker.length + level + 2, level) + level + 2, text.length)
             }
+        val continued = {
+            syntax.continuedComments &&
+                text.substring(start, end).takeLastWhile { it == '\\' }.length % 2 == 1
+        }
+        while (end < text.length && continued()) end = lineEnd(end + 1)
         comment(start, end)
         pos = end
     }
+
+    private fun lineComment(): Boolean =
+        syntax.lineComments.any { text.startsWith(it, pos) } &&
+            (!syntax.lineStartComments || text.substring(text.lastIndexOf('\n', pos - 1) + 1, pos).isBlank())
 
     private fun longString(level: Int) {
         val start = pos + level + 2

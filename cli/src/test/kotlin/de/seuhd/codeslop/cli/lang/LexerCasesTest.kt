@@ -2,10 +2,12 @@ package de.seuhd.codeslop.cli.lang
 
 import de.seuhd.codeslop.cli.lang.applescript.AppleScriptLanguage
 import de.seuhd.codeslop.cli.lang.go.GoLanguage
+import de.seuhd.codeslop.cli.lang.jq.JqLanguage
 import de.seuhd.codeslop.cli.lang.kotlin.KotlinLanguage
 import de.seuhd.codeslop.cli.lang.lua.LuaLanguage
 import de.seuhd.codeslop.cli.lang.python.PythonLanguage
 import de.seuhd.codeslop.cli.lang.swift.SwiftLanguage
+import de.seuhd.codeslop.cli.lang.systemd.SystemdLanguage
 import de.seuhd.codeslop.cli.lang.typescript.TypeScriptLanguage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -80,6 +82,39 @@ class LexerCasesTest {
 
         assertThat(parts.comments).containsExactly("# a")
         assertThat(parts.strings).containsExactly("/* b */")
+    }
+
+    @Test
+    fun `goes on with a comment of jq after a line that ends with an odd number of backslashes, as its manual shows`() {
+        val text =
+            "[\n  1,\n  # foo \\\n  2,\n  # bar \\\\\n  3,\n  4, # baz \\\\\\\n  5, \\\n  6,\n  7\n" +
+                "  # comment \\\n    comment \\\n    comment\n]"
+
+        val parts = lex(text, JqLanguage())
+
+        assertThat(parts.comments).containsExactly(
+            "# foo \\\n  2,",
+            "# bar \\\\",
+            "# baz \\\\\\\n  5, \\\n  6,",
+            "# comment \\\n    comment \\\n    comment"
+        )
+        assertThat(parts.code.filter(Char::isDigit)).isEqualTo("1347")
+    }
+
+    @Test
+    fun `ends a comment of jq at the end of the text after a backslash`() {
+        assertThat(lex("1 # a \\", JqLanguage()).comments).containsExactly("# a \\")
+    }
+
+    @Test
+    fun `reads a comment of a unit of systemd only where a line starts after white space`() {
+        val text = "# a\n  ; b\n\t# c\n[Service]\nExecStart=/bin/sh -c 'echo # d; true' ; e\n"
+
+        val parts = lex(text, SystemdLanguage())
+
+        assertThat(parts.comments).containsExactly("# a", "; b", "# c")
+        assertThat(parts.strings).isEmpty()
+        assertThat(parts.code.lines()[4]).isEqualTo("ExecStart=/bin/sh -c 'echo # d; true' ; e")
     }
 
     @Test
@@ -183,7 +218,10 @@ class LexerCasesTest {
                 Arguments.of(SwiftLanguage(), "f(#\"x \\#(g(\"y\")) z\"#)", listOf("x ", "y", " z")),
                 Arguments.of(SwiftLanguage(), "f(#\"a\nb\"#)", listOf("a", "#)")),
                 Arguments.of(SwiftLanguage(), "#if DEBUG\nf(\"a\")\n#endif", listOf("a")),
-                Arguments.of(AppleScriptLanguage(), "set a to \"b -- c\" -- d", listOf("b -- c"))
+                Arguments.of(AppleScriptLanguage(), "set a to \"b -- c\" -- d", listOf("b -- c")),
+                Arguments.of(JqLanguage(), "\"a # b\" # c", listOf("a # b")),
+                Arguments.of(JqLanguage(), "\"x \\(.a | \"y\") z\"", listOf("x ", "y", " z")),
+                Arguments.of(JqLanguage(), "\"a\nb\\\"\" | .", listOf("a\nb\\\""))
             )
 
         @JvmStatic

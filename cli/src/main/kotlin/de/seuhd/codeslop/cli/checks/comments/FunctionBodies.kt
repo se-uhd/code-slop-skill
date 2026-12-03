@@ -7,22 +7,24 @@ import de.seuhd.codeslop.cli.lang.SourceFile
  * the keyword `func`. After the match come the brackets of the receiver, the type parameters, and the parameters, then
  * the result type up to the brace of the body. A result type holds braces only after a keyword of [typeBraces], such as
  * `struct{}`. A signature that ends at the end of its line, or at a bracket or comma that closes around it, has no
- * body.
+ * body. With [delimiters], such as `:` and `;` of jq, a body opens at the first delimiter and closes at the second
+ * outside brackets, after the bodies of the functions that start in it.
  */
 class FunctionBodies(
     private val start: Regex,
-    private val typeBraces: Set<String>
+    private val typeBraces: Set<String>,
+    private val delimiters: Pair<Char, Char>? = null
 ) {
-    /** The lines of each body, from the line after its opening brace to the line of its closing brace. */
-    fun lines(file: SourceFile): List<IntRange> =
-        start
-            .findAll(file.code)
-            .mapNotNull { match ->
-                body(file, match.range.last + 1)?.let { open ->
-                    val close = file.closing(open)
-                    if (close == -1) null else (file.lineOf(open) + 1)..file.lineOf(close)
-                }
-            }.toList()
+    /** The lines of each body, from the line after its opening delimiter to the line of its closing delimiter. */
+    fun lines(file: SourceFile): List<IntRange> {
+        val leads = start.findAll(file.code).associate { it.range.first to it.range.last + 1 }
+        return leads.values.mapNotNull { end ->
+            body(file, end)?.let { open ->
+                val close = if (delimiters == null) file.closing(open) else close(file, open + 1, leads)
+                if (close == -1) null else (file.lineOf(open) + 1)..file.lineOf(close)
+            }
+        }
+    }
 
     private fun body(
         file: SourceFile,
@@ -35,7 +37,7 @@ class FunctionBodies(
         while (open == null && !ended && i < code.length) {
             val c = code[i]
             when {
-                c == '{' -> open = i
+                c == (delimiters?.first ?: '{') -> open = i
                 c in ENDS -> ended = true
                 c == '(' || c == '[' -> i = after(file, i)
                 c.isLetter() || c == '_' -> i = word(file, i)
@@ -43,6 +45,40 @@ class FunctionBodies(
             }
         }
         return open
+    }
+
+    private fun close(
+        file: SourceFile,
+        from: Int,
+        leads: Map<Int, Int>
+    ): Int {
+        val code = file.code
+        val end = delimiters?.second
+        var i = from
+        var inner = 0
+        while (i < code.length && !(code[i] == end && inner == 0)) {
+            val lead = leads[i]
+            when {
+                code[i] in OPENING -> {
+                    i = after(file, i)
+                }
+
+                code[i] == end -> {
+                    inner--
+                    i++
+                }
+
+                lead != null -> {
+                    inner++
+                    i = lead
+                }
+
+                else -> {
+                    i++
+                }
+            }
+        }
+        return if (i < code.length) i else -1
     }
 
     private fun after(
@@ -65,5 +101,6 @@ class FunctionBodies(
 
     private companion object {
         const val ENDS = "\n;,)}="
+        const val OPENING = "([{"
     }
 }

@@ -103,9 +103,13 @@ The branches `checkers` and `models` are merged.
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
   an exemption comment, and the language of a file from `Languages.of`. A convention of a language, such as the tags
   of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment check needs has an adapter
-  in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as
-  a function or a variable, and `function-lead` the start of a function, whose body `FunctionBodies` finds by its
-  braces, so that a comment in a body is never a doc comment.
+  in `cli/.../lang/<language>/`, also a language without tests, such as jq and the unit files of systemd. Two flags of
+  `Syntax.CLike` change where a line comment opens and ends: `lineStartComments` opens it only at the start of a line,
+  as in a unit of systemd, and `continuedComments` lets it go on in the next line after an odd number of backslashes,
+  as in jq. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as a function or a
+  variable, and `function-lead` the start of a function. `FunctionBodies` finds its body by its braces, or by the two
+  characters of `body-delimiters`, such as `:` and `;` of a definition of jq, after the bodies of the definitions in
+  it, so that a comment in a body is never a doc comment.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
