@@ -311,14 +311,23 @@ calls of every profile. `commands` adds the commands of a repository, such as th
 print its messages, to the commands of each profile that has commands, as the profiles of the shell and AppleScript
 have.
 
+A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
+wording, names that place. `variables` names the variables whose values are messages: the string literals of the value
+that `=` or `+=` assigns, also to an element such as `MESSAGES[key]=`, up to the bracket that closes the value or else
+up to the end of its line. seuhd-infra keeps the messages of a script in the table `MESSAGES+=([usage]='Usage: ...')`.
+`files` names the files whose string literals are all messages, such as `src/extension/texts.ts` of pi-mattermost,
+which holds its texts as constants and as functions that return a template.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `languages` | `[comments] languages` | the languages whose messages the check reads |
 | `calls` | none | patterns of further calls whose string literals are messages |
 | `commands` | none | further commands whose strings are messages, such as `log` in `log "Backing up the data"` |
+| `variables` | none | patterns of the names of the variables whose values are messages, such as `MESSAGES` |
+| `files` | none | globs of the files of `languages` whose string literals are all messages, such as `src/*/texts.ts` |
 
-A key that the table does not know, a value that is no array of strings, and a pattern of `calls` that is no regular
-expression are failures of `check-messages`.
+A key that the table does not know, a value that is no array of strings, and a pattern of `calls` or `variables` that is
+no regular expression are failures of `check-messages`.
 
 ## Writing report, glossary, and tropes
 
