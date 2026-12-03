@@ -135,7 +135,11 @@ internal object SourcedScripts {
         }
     }
 
-    private fun glob(word: String): Glob {
+    /**
+     * The glob of the paths that the shell [word] names, with each expansion as any name and the leading segments that
+     * are empty, `.`, `..`, or an expansion as any directories.
+     */
+    fun glob(word: String): Glob {
         val segments = unquote(word).split('/').map { EXPANSION.replace(it, "*") }
         val kept = segments.dropWhile { it in setOf("", ".", "..", "*") }.filter { it != "." }
         return Glob("**/" + kept.joinToString("/").ifEmpty { "*" })
@@ -222,19 +226,51 @@ internal class ShellBoundaries(
         val check = command != null && BatsTests.check(command)
         return when {
             read.arithmetic || command == null -> true
-            inner -> !check || !expected(command, read.offset)
+            inner -> !check || !CheckOperands.expected(command, read.offset)
             check -> true
             action(command, read.offset) -> checked(read)
             else -> true
         }
     }
 
-    private fun argument(
+    private fun action(
+        command: ShellCommands.Command,
+        offset: Int
+    ): Boolean {
+        val index = CheckOperands.argument(command, offset)
+        val whole = command.arguments.getOrNull(index)?.let(WHOLE::matches) == true
+        return whole && command.operator != "|" && !REDIRECT.containsMatchIn(command.text)
+    }
+
+    private fun checked(read: ConstantReads.Read): Boolean {
+        val body = bodies.firstOrNull { read.line in it.lines } ?: return false
+        val next = reads.map { it.line }.filter { it > read.line }.minOrNull() ?: Int.MAX_VALUE
+        return body.lines.asSequence().filter { it > read.line && it <= next }.any { line ->
+            commands.commands(line).any(BatsTests::check)
+        }
+    }
+
+    private companion object {
+        private val WHOLE = Regex("""^"?\$\{?[A-Za-z_][A-Za-z0-9_]*}?"?$""")
+        private val REDIRECT = Regex("""(?:^| )[0-9&]*>""")
+    }
+}
+
+internal object CheckOperands {
+    private val OPERATORS = setOf("==", "=", "!=", "=~", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge")
+    private val TESTS = setOf("[", "[[", "test")
+
+    /** The index of the argument of [command] that holds [offset], or -1 before the first argument. */
+    fun argument(
         command: ShellCommands.Command,
         offset: Int
     ): Int = command.argumentSpans.indexOfLast { it.first <= offset }
 
-    private fun expected(
+    /**
+     * Whether [offset] is in the expected value of the check [command]. That is the part after a comparison in `[`,
+     * `[[`, or `test`, the second argument of `assert_equal`, and each argument of another check, such as `grep`.
+     */
+    fun expected(
         command: ShellCommands.Command,
         offset: Int
     ): Boolean {
@@ -255,28 +291,5 @@ internal class ShellBoundaries(
                 true
             }
         }
-    }
-
-    private fun action(
-        command: ShellCommands.Command,
-        offset: Int
-    ): Boolean {
-        val whole = command.arguments.getOrNull(argument(command, offset))?.let(WHOLE::matches) == true
-        return whole && command.operator != "|" && !REDIRECT.containsMatchIn(command.text)
-    }
-
-    private fun checked(read: ConstantReads.Read): Boolean {
-        val body = bodies.firstOrNull { read.line in it.lines } ?: return false
-        val next = reads.map { it.line }.filter { it > read.line }.minOrNull() ?: Int.MAX_VALUE
-        return body.lines.asSequence().filter { it > read.line && it <= next }.any { line ->
-            commands.commands(line).any(BatsTests::check)
-        }
-    }
-
-    private companion object {
-        private val OPERATORS = setOf("==", "=", "!=", "=~", "<", ">", "-eq", "-ne", "-lt", "-le", "-gt", "-ge")
-        private val TESTS = setOf("[", "[[", "test")
-        private val WHOLE = Regex("""^"?\$\{?[A-Za-z_][A-Za-z0-9_]*}?"?$""")
-        private val REDIRECT = Regex("""(?:^| )[0-9&]*>""")
     }
 }

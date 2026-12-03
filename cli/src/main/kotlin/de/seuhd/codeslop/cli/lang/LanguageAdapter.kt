@@ -37,6 +37,12 @@ interface LanguageAdapter {
     val interpreters: List<String> get() = emptyList()
 
     /**
+     * The languages whose tests run the code of this language, such as the shell for jq, whose modules a script runs
+     * through `jq`. The test scanner compares the texts of such a test with the production code of both languages.
+     */
+    val testedThrough: Set<String> get() = emptySet()
+
+    /**
      * The globs of the generated files and of the code of other projects relative to the root of a repository. The
      * scanner skips them, such as the files under `build` in the root or a vendored package. A directory of the same
      * name deeper in the tree holds sources, such as a package.

@@ -17,7 +17,8 @@ class ShellCommands(
         val offset: Int,
         /** The offset after the last word in the file. */
         val end: Int,
-        private val spans: List<IntRange> = emptyList()
+        /** The offsets of the [words] in the file, from the first character of each to the one after its last. */
+        val spans: List<IntRange> = emptyList()
     ) {
         private val command: List<String> get() = words.dropWhile { it == "!" || ASSIGNMENT.matches(it) }
 
@@ -58,6 +59,37 @@ class ShellCommands(
     /** The commands of [line], counted from 1. */
     fun commands(line: Int): List<Command> = Splitter(lines[line - 1], starts[line - 1], patterns).run()
 
+    /**
+     * The commands of the whole file outside the substitutions. A command goes on after a backslash at the end of a
+     * line and in a quote or a substitution that spans lines, unless the quote or the substitution does not close.
+     */
+    val logical: List<Command> by lazy {
+        buildList {
+            var start = 0
+            while (start < text.length) {
+                val end = logicalEnd(start)
+                addAll(Splitter(text.substring(start, end), start, patterns).run())
+                start = end + 1
+            }
+        }
+    }
+
+    /** The commands of [logical], each before the commands of its command substitutions at any depth. */
+    val all: List<Command> by lazy { buildList { logical.forEach { nested(it, this) } } }
+
+    private fun nested(
+        command: Command,
+        found: MutableList<Command>
+    ) {
+        found += command
+        substitutions(command.offset until command.end).forEach { nested(it, found) }
+    }
+
+    private fun logicalEnd(start: Int): Int {
+        val end = closing(text, start, '\n', emptyMap())
+        return if (end < text.length) end else text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
+    }
+
     /** The commands of the outermost command substitutions `$(...)` that start in the characters [range]. */
     fun substitutions(range: IntRange): List<Command> {
         val found = mutableListOf<Command>()
@@ -90,9 +122,13 @@ class ShellCommands(
     }
 }
 
+private val PARENTHESES = mapOf('(' to 1, ')' to -1)
+
 private fun closing(
     text: String,
-    from: Int
+    from: Int,
+    stop: Char = ')',
+    levels: Map<Char, Int> = PARENTHESES
 ): Int {
     var depth = 1
     var quote: Char? = null
@@ -104,8 +140,8 @@ private fun closing(
             quote != '\'' && c == '\\' -> index++
             quote != null -> if (c == quote) quote = null
             c == '"' || c == '\'' -> quote = c
-            c == '(' -> depth++
-            c == ')' && --depth == 0 -> return index
+            c == stop && depth == 1 -> return index
+            else -> depth += levels[c] ?: 0
         }
         index++
     }
@@ -134,8 +170,7 @@ private class Splitter(
             when {
                 quote != null -> quoted(c)
                 depth == 0 && base + index in patterns -> endCommand(null)
-                c == '\'' || c == '"' -> append(c.toString()).also { quote = c }
-                OPENERS.any { line.startsWith(it, index) } -> append(line.substring(index, index + 2)).also { depth++ }
+                opens(c) -> Unit
                 depth > 0 -> nested(c)
                 operator() != null -> split(operator()!!)
                 c.isWhitespace() -> endWord()
@@ -145,6 +180,17 @@ private class Splitter(
         }
         endCommand(null)
         return commands
+    }
+
+    private fun opens(c: Char): Boolean {
+        val opener = OPENERS.firstOrNull { line.startsWith(it, index) }
+        when {
+            c == '\'' || c == '"' -> append(c.toString()).also { quote = c }
+            c == '\\' && line.getOrNull(index + 1) == '\n' -> endWord().also { index++ }
+            opener != null -> append(opener).also { depth++ }
+            else -> return false
+        }
+        return true
     }
 
     private fun quoted(c: Char) {

@@ -136,9 +136,16 @@ class ScanContext(
             productionPaths[language].orEmpty().mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 
-    /** The normalized phrases of the string literals of the production files of [language], without documentation. */
+    /**
+     * The normalized phrases of the string literals of the production files that a test of [language] runs, without
+     * documentation. These are the files of [language] and of each language that names it in `testedThrough`, such as
+     * the modules of jq for a test of the shell.
+     */
     fun productionPhrases(language: String): Set<Phrase> =
-        phrases.getOrPut(language) { production(language).flatMap(Phrases::of).toSet() }
+        phrases.getOrPut(language) {
+            val tested = languages.filter { language in it.testedThrough }.map { it.id }
+            (listOf(language) + tested).flatMap { production(it) }.flatMap(Phrases::of).toSet()
+        }
 
     /** The production phrases of [language] with at least [minWords] words, indexed once per scan. */
     fun phraseIndex(
