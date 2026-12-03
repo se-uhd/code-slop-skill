@@ -101,6 +101,7 @@ class FunctionsTest {
     fun `finds the calls of the shell commands of the names, not their declarations or a run of them`() {
         val text =
             $$"""
+            load helper
             output_has () {
                 [[ $output == *x* ]]
             }
@@ -117,8 +118,8 @@ class FunctionsTest {
         val calls = Functions.calls(file, setOf("output_has"))
 
         assertThat(calls.map { it.first to file.lineOf(it.second) }).containsExactly(
-            "output_has" to 6,
-            "output_has" to 7
+            "output_has" to 7,
+            "output_has" to 8
         )
         assertThat(calls.map { file.text.substring(it.second).take("output_has".length) }).containsOnly("output_has")
         assertThat(Functions.calls(file, emptySet())).isEmpty()
