@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev1] - 2026-12-03
+
 ### Added
 
 - `[messages] commands` of `code-slop.toml` adds commands of a repository, such as the shell function `log`, to
@@ -87,6 +89,8 @@ in the README. Every release is also a Git tag.
   edit.
 - `check-comments`, `check-messages`, and the writing rules leave out a generated script without an extension, such
   as `.venv/bin/pip`, by the language that its shebang names.
+- A chain of calls that starts at `this` or `super`, such as `this.host.notify(...)` of pi-mattermost, gives its calls
+  to `check-messages` and the detectors, with the word in the name. `this(...)` and `super(...)` stay no calls.
 
 ## [2026-12] - 2026-12-01
 
