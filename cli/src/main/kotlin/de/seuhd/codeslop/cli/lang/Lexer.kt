@@ -812,12 +812,10 @@ private class CaseStatements(
     }
 
     private fun inPattern(): Boolean {
-        val c = text[lexer.pos]
-        when {
-            c == '\n' -> open.removeLast()
-            c == '(' && !text.startsWith("((", lexer.pos) -> depth++
-            c == ')' && depth > 0 -> depth--
-            c == ')' -> return closing()
+        when (text[lexer.pos]) {
+            '\n' -> open.removeLast()
+            '(' -> if (!text.startsWith("((", lexer.pos)) depth++
+            ')' -> if (depth > 0) depth-- else return closing()
         }
         return false
     }

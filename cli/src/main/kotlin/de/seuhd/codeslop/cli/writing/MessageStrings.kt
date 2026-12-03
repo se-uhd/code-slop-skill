@@ -35,8 +35,11 @@ object MessageStrings {
             if (repository.files.any { it.matches(file.path) }) {
                 listOf(tokens.indices.toList())
             } else {
-                callStrings(file, calls) + commandStrings(file, commands) +
-                    variableStrings(tokens, repository.variables)
+                buildList {
+                    addAll(callStrings(file, calls))
+                    addAll(commandStrings(file, commands))
+                    addAll(variableStrings(tokens, repository.variables))
+                }
             }
         return sources.flatMap { tokens.literals.among(it) }.distinct().sortedBy { it.first }
     }
