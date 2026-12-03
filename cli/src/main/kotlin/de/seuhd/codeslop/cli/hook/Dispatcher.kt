@@ -10,7 +10,6 @@ import de.seuhd.codeslop.cli.tests.ExemptionExample
 import de.seuhd.codeslop.cli.tests.TestFiles
 import de.seuhd.codeslop.cli.tests.TestScanCheck
 import de.seuhd.codeslop.cli.util.Git
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -138,7 +137,7 @@ class Dispatcher(
     ): CheckResult {
         // ADR-012 the configuration that HEAD held at the start of the turn
         val config = worktrees.session(root, sessionId).read().config(root)
-        val notes = gitHooksNote(root, config)
+        val notes = GitHooks.notes(root, config)
         val target = CheckTarget.Commits("HEAD^!")
         val message = if (config.hookEnabled("commit")) Checks.commit.runSafely(root, config, target) else CheckResult()
         val files = Git.commitFiles(root, "HEAD")
@@ -182,22 +181,6 @@ class Dispatcher(
         val guard = BaselineGuard(root, config)
         val base = guard.at(revision)
         return if (guard.concerns(paths, base)) guarded(root, config, base, revision) else CheckResult()
-    }
-
-    private fun gitHooksNote(
-        root: Path,
-        config: Config
-    ): List<String> {
-        val expected = config.string("hook.git-hooks-path") ?: ".githooks"
-        if (expected.isEmpty() || !Files.isDirectory(root.resolve(expected))) return emptyList()
-        return if (Git.run(root, "config", "core.hooksPath") == expected) {
-            emptyList()
-        } else {
-            listOf(
-                "The Git hooks of this repository are off in this clone, so git does not check a message before the " +
-                    "commit. Enable them with git config core.hooksPath $expected."
-            )
-        }
     }
 
     private fun CheckResult.withAdvice(advice: String): CheckResult =

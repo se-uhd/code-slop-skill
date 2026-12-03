@@ -591,32 +591,6 @@ class DispatcherTest {
     }
 
     @Test
-    fun `names the Git hooks that the clone has not enabled after a commit`() {
-        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
-        repository.commit()
-
-        val output =
-            dispatcher.handle(
-                Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit")
-            )
-        val note = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
-
-        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(note["additionalContext"].toString()).contains("core.hooksPath .githooks")
-    }
-
-    @Test
-    fun `stays silent after a commit when the clone has enabled the Git hooks`() {
-        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
-        repository.commit()
-        repository.git("config", "core.hooksPath", ".githooks")
-
-        assertThat(
-            dispatcher.handle(Events.parse("codex", "post-tool-use-bash", repository.root, command = "git commit"))
-        ).isEqualTo(HookOutput(0))
-    }
-
-    @Test
     fun `keeps a test file that a parallel tool call touched while the Stop hook scanned`() {
         repository.write("README.md", "x\n")
         repository.commit()

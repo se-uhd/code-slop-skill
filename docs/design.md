@@ -822,6 +822,19 @@ each hook its event from a file.
   `git commit`, or a commit that failed, never makes the agent amend a commit of the user. Without a note, as with a
   client that sends no `UserPromptSubmit`, HEAD counts as moved. Claude Code sends a shell command that exits with an
   error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
+- After such a commit, `GitHooks` adds a note when the worktree has the directory of the Git hooks
+  (`git-hooks-path`, below) and Git does not run them. Git names the directory in which it looks for hooks with
+  `git rev-parse --path-format=absolute --git-path hooks`: `core.hooksPath` with `~` expanded, a relative path
+  resolved against the root of the worktree, or `hooks` in the common Git directory. git-config(1) takes a relative
+  `core.hooksPath` as relative to the directory in which a hook runs, which githooks(5) names as the root of the
+  worktree. The hook compares the directories in the file system, so `.githooks`, `./.githooks/`, an absolute path, a
+  path with `~`, and a symbolic link all name the same directory.
+- In a linked worktree, the hooks are on when `core.hooksPath` names the directory of that worktree or of the main
+  worktree. A relative path such as `.githooks` names the directory of the worktree in which Git runs the hook, with
+  the hooks of its branch. An absolute path in the configuration that the worktrees share names one directory for all
+  of them, such as that of the main worktree, which exists as long as the repository. The directory of another linked
+  worktree counts as off, because `git worktree remove` deletes it, after which Git runs no hook and reports no error.
+  A directory that the main worktree does not have, as on a branch without the hooks, counts as off as well.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
   it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
   `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`, also a
@@ -858,15 +871,15 @@ each hook its event from a file.
   the turn and CI with the base of the pull request.
 -  `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop`
   set to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3,
-  and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
-  `.githooks`, and an empty string turns the note off). At each prompt of the user, the hook records the configuration
-  file of HEAD in the session record, and every hook of the turn reads that record until the next prompt, `[session]`
-  included. A change takes effect in the turn after its commit, which a reviewer sees, also when it makes the checks
-  stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a check off, or break it, in
-  the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook names a change of the file
-  since the prompt in its message. Codex 0.172 keeps the continuation prompt of a blocked Stop hook as an item of the
-  kind `HookPrompt`, apart from the messages of the user, as its binary shows, so it most likely sends no
-  `UserPromptSubmit` for it and keeps the record of the turn. No live run has confirmed this yet.
+  and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path`, relative to
+  the root of a worktree (default `.githooks`, and an empty string turns the note off). At each prompt of the user, the
+  hook records the configuration file of HEAD in the session record, and every hook of the turn reads that record until
+  the next prompt, `[session]` included. A change takes effect in the turn after its commit, which a reviewer sees, also
+  when it makes the checks stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a
+  check off, or break it, in the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook
+  names a change of the file since the prompt in its message. Codex 0.172 keeps the continuation prompt of a blocked
+  Stop hook as an item of the kind `HookPrompt`, apart from the messages of the user, as its binary shows, so it most
+  likely sends no `UserPromptSubmit` for it and keeps the record of the turn. No live run has confirmed this yet.
 
 ### End of a turn without a loop
 
