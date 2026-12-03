@@ -23,7 +23,7 @@ class ScanContext(
     val root: Path,
     val config: Config,
     val testFiles: TestFiles,
-    private val profiles: List<Profile>,
+    val profiles: List<Profile>,
     files: List<String>? = null,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
@@ -70,6 +70,11 @@ class ScanContext(
     }
 
     private val production = mutableMapOf<String, List<SourceFile>>()
+    private val productionPaths: Map<String, List<String>> by lazy {
+        repositoryFiles
+            .mapNotNull { path -> testFiles.production(path)?.let { it.id to path } }
+            .groupBy({ it.first }, { it.second })
+    }
     private val phrases = mutableMapOf<String, Set<Phrase>>()
 
     private val declaredProfiles: Set<String> by lazy {
@@ -89,16 +94,20 @@ class ScanContext(
     /** The configuration of the rule [id], from the table `[tests.rules.<id>]`. */
     fun ruleConfig(id: String): Config = config.table("tests.rules.$id")
 
-    /** Whether the profile [id] applies to [file]: by a marker in the file, by a build file, or for the language. */
+    /**
+     * Whether the profile [id] applies to [file]: by a marker in the file, by a build file, or for the language. To a
+     * [support] file of the tests, which names no framework, each profile of its language applies.
+     */
     fun applies(
         id: String,
-        file: SourceFile
+        file: SourceFile,
+        support: Boolean = false
     ): Boolean {
         val profile =
             profiles.firstOrNull { it.id == id && it.kind == Profile.TESTS && it.language == file.language.id }
                 ?: return false
         val marked = profile.markers.any { it.containsMatchIn(file.text) }
-        return marked || profile.everyFile || profile.id in declaredProfiles
+        return support || marked || profile.everyFile || profile.id in declaredProfiles
     }
 
     /** The profiles of the tests that apply to [file], as [applies] decides. */
@@ -124,9 +133,7 @@ class ScanContext(
     fun production(language: String): List<SourceFile> =
         production.getOrPut(language) {
             val adapter = languages.firstOrNull { it.id == language } ?: return@getOrPut emptyList()
-            repositoryFiles
-                .filter { Languages.of(it, languages) == adapter && testFiles.isProduction(it) }
-                .mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
+            productionPaths[language].orEmpty().mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 
     /** The normalized phrases of the string literals of the production files of [language], without documentation. */
@@ -139,7 +146,7 @@ class ScanContext(
         minWords: Int
     ): PhraseIndex =
         shared("phrases:$language:$minWords") {
-            PhraseIndex(productionPhrases(language).filter { Phrases.words(it.text) >= minWords })
+            PhraseIndex(productionPhrases(language).filter { Phrases.words(it.text) >= minWords }, minWords)
         }
 
     /**
@@ -167,6 +174,17 @@ class ScanContext(
 fun ScanContext.searches(file: SourceFile): Profile.Searches =
     testProfiles(file).fold(shared(SearchSettings.TABLE) { SearchSettings.of(config) }) { all, profile ->
         all + profile.searches
+    }
+
+/**
+ * The searches of a text of every profile of [language] and of `[tests.searches]`. They hold the profiles that do not
+ * apply to a file as well, such as the queries of Testing Library in a test of `node:test`.
+ */
+fun ScanContext.searchesOf(language: String): Profile.Searches =
+    shared("searches:$language") {
+        profiles.filter { it.language == language }.fold(SearchSettings.of(config)) { all, profile ->
+            all + profile.searches
+        }
     }
 
 /** The expectations of the test doubles of the profiles that apply to [file], whose texts are no test inputs. */

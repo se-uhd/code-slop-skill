@@ -837,6 +837,12 @@ class RepositoryTest
 
 The profile applies to a test file that matches `(?m)^\s*@test\s`, `^#!.*\bbats\b`.
 
+Native tool `ShellCheck` covers ignored-check-status:
+
+- SC2314 and SC2315 for a negation that does not fail a test of bats
+- SC2251 for a negation that skips errexit
+- SC2155 for a declaration that hides the status of a command substitution
+
 In a change, change-weakens-test counts the assertions that match `^[ \t]*\[\[?[ \t]`, `^[ \t]*\(\(`, or
 `\b(?:assert|refute)(?:_\w+)?\b` and the skips that match `^[ \t]*skip\b`, and it compares the thresholds in
 `codecov.yml` and `codecov.yaml`.
@@ -850,6 +856,8 @@ Bad:
     run deploy v1.0.0
     [ "$status" -eq 1 ] && grep -q refused <<<"$output"
     [[ $output != *"E: "* ]]
+    local log=$(cat deploy.log)
+    ! grep -q unsigned <<<"$log"
     echo done
 }
 ```
@@ -861,6 +869,9 @@ Good:
     run deploy v1.0.0
     [ "$status" -eq 1 ]
     [[ $output != *"E: "* && $output != *"W: "* ]] || false
+    local log
+    log=$(cat deploy.log)
+    run -1 grep -q unsigned <<<"$log"
     grep -q refused <<<"$output"
 }
 ```
@@ -922,6 +933,12 @@ Bad:
     ( sleep 1; release_lock ) &
     start_service
 }
+
+@test "the renewal waits for the lock of the cleanup" {
+    flock "$LOCK" sleep 2 &
+    run renew
+    [ "$status" -eq 0 ]
+}
 ```
 
 Good:
@@ -944,6 +961,12 @@ Good:
 Bad:
 
 ```shell
+@test "the check ends in time" {
+    SECONDS=0
+    check_certificates
+    ((SECONDS < 10))
+}
+
 @test "the cutoff holds" {
     now=$(date +%s)
 }
@@ -953,7 +976,7 @@ Good:
 
 ```shell
 @test "the cutoff holds" {
-    now=1764237600
+    now=$(date -d 2025-11-27T10:00:00Z +%s)
 }
 ```
 
@@ -964,6 +987,7 @@ Bad:
 ```shell
 curl() {
     out=${@: -2:1}
+    cp release.tar.gz "${@: -2:1}"
 }
 ```
 
@@ -1036,6 +1060,73 @@ Good:
 @test "order refuses an empty order" {
     run order
     [ "$status" -eq 3 ]
+}
+```
+
+### swallowed-failure
+
+Bad:
+
+```shell
+@test "the backup keeps its dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    [ -s dump.sql ] || true
+}
+```
+
+Good:
+
+```shell
+@test "the backup keeps its dump" {
+    run backup
+    [ "$status" -eq 0 ]
+    [ -s dump.sql ]
+    rm -f dump.sql.tmp || true
+}
+```
+
+### broad-expected-failure
+
+Bad:
+
+```shell
+@test "the install leaves no key in the keys file" {
+    run install_receiver
+    [ "$status" -eq 0 ]
+    run ! grep -q '^[^#]' keys
+}
+```
+
+Good:
+
+```shell
+@test "the install leaves no key in the keys file" {
+    run install_receiver
+    [ "$status" -eq 0 ]
+    run -1 grep -q '^[^#]' keys
+}
+```
+
+### proof-by-absent-log-line
+
+Bad:
+
+```shell
+@test "a failed import keeps the old certificate" {
+    run install_cert new.crt
+    [ "$status" -eq 1 ]
+    [[ $output != *"the import stopped or restarted"* ]]
+}
+```
+
+Good:
+
+```shell
+@test "a failed import keeps the old certificate" {
+    run install_cert new.crt
+    [ "$status" -eq 1 ]
+    cmp old.crt "$CERT_DIR/cert.pem"
 }
 ```
 
@@ -1124,8 +1215,8 @@ In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(
 `jest.config.*`.
 
 repeats-production-text reads a call whose name matches
-`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the texts of
-its arguments, and `toBeInTheDocument` as a check that it finds them.
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
+as a search for the texts of its arguments, and `toBeInTheDocument` as a check that it finds them.
 
 ### focused-test
 
@@ -1327,6 +1418,11 @@ Good:
 
 ```typescript
 const order = { createdAt: Date.parse('2026-11-27T10:00:00Z') }
+const end = Date.now() + 5_000
+while (!order.paid) {
+  if (Date.now() > end) throw new Error('The order is still unpaid.')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+}
 ```
 
 ### double-reads-arguments-by-position
@@ -1335,6 +1431,7 @@ Bad:
 
 ```typescript
 const output = args[3]
+const [command, ...rest] = args.slice(4)
 ```
 
 Good:
@@ -1372,6 +1469,56 @@ Good:
 assert.equal(error.code, 'EMPTY_ORDER')
 ```
 
+### boundary-from-production-constant
+
+Bad:
+
+```typescript
+import { MAX_TITLE } from './src/order.ts'
+assert.equal(title('x'.repeat(MAX_TITLE + 1)), undefined)
+```
+
+Good:
+
+```typescript
+import { title } from './src/order.ts'
+assert.equal(title('x'.repeat(81)), undefined)
+```
+
+### double-discards-needed-data
+
+Bad:
+
+```typescript
+import type { Host } from './src/host.ts'
+class FakeHost implements Host {
+  compact = (_instructions: string, done: () => void) => { this.compactions.push(done) }
+}
+```
+
+Good:
+
+```typescript
+import type { Host } from './src/host.ts'
+class FakeHost implements Host {
+  compact = (instructions: string, done: () => void) => { this.compactions.push({ instructions, done }) }
+}
+```
+
+### reaches-into-internals
+
+Bad:
+
+```typescript
+await (runtime as unknown as { control(c: { action: string }): Promise<void> }).control({ action: 'status' })
+```
+
+Good:
+
+```typescript
+await runtime.handle({ action: 'status' })
+```
+
 ## typescript/node-test: The test runner and assert module of Node.js
 
 The profile applies to a test file that matches `node:test`, `node:assert`.
@@ -1400,12 +1547,14 @@ Bad:
 
 ```typescript
 test.skip('adds the prices', () => {})
+test('reads the plist', { skip: process.platform !== 'darwin' }, () => {})
 ```
 
 Good:
 
 ```typescript
 test('adds the prices', () => {})
+test('reads the plist', { skip: process.platform !== 'darwin' && 'plutil exists only on macOS' }, () => {})
 ```
 
 ### broad-expected-failure
@@ -1431,6 +1580,7 @@ Bad:
 ```typescript
 assert.ok(true)
 assert.equal(total, total)
+assert.deepEqual(hello.session, { host: (hello.session as { host: string }).host, cwd: '/tmp' })
 ```
 
 Good:
@@ -1487,6 +1637,9 @@ Native tool `playwright.config` covers focused-test:
 
 In a change, change-weakens-test counts the assertions that match `\bexpect\s*[(.]` and the skips that match
 `\btest(?:\.describe)?\.(?:skip|fixme|fail)\s*\(`.
+
+repeats-production-text reads a call whose name matches `getBy(?:Text|Label|Placeholder|AltText|Title)` as a search for
+the texts of its arguments.
 
 ### assertion-not-awaited
 
@@ -1625,8 +1778,8 @@ skips that match `\b(?:it|test|describe|suite|bench)\.(?:skip\w*|runIf)\s*\(` or
 compares the thresholds in `vitest.config.*` and `vite.config.*`.
 
 repeats-production-text reads a call whose name matches
-`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` as a search for the texts of
-its arguments, and `toBeInTheDocument` as a check that it finds them.
+`(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)` or `querySelector(?:All)?`
+as a search for the texts of its arguments, and `toBeInTheDocument` as a check that it finds them.
 
 ### focused-test
 
@@ -2157,6 +2310,29 @@ Good:
 ```shell
 # ADR-003 every file, also the hidden ones
 for f in *; do :; done
+```
+
+#### short-doc-comment
+
+Checked by `check-comments`.
+
+Bad:
+
+```shell
+# How long a job waits for the lock of another job.
+# The value is in seconds.
+# The default is 900.
+# The config file can set another value.
+# The run of mattermost-plugin-update-own ends within 10 minutes.
+LOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}
+```
+
+Good:
+
+```shell
+# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own
+# ends within its TimeoutStartSec of 10 minutes.
+LOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}
 ```
 
 ### swift/comments: Comments in Swift

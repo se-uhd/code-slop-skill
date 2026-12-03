@@ -27,7 +27,7 @@ class Vendor(
 ) {
     private val root: Path = root.toRealPath()
     private val layout = Layout(config.table("vendor"), plugin, version)
-    private val contents = Contents(this.root, plugin, layout, TestFiles(config))
+    private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
     private val copies = Copies(this.root)
 
     /** The files that this version writes, by their path relative to the root. */
@@ -185,6 +185,9 @@ class Vendor(
          * copy of a skill names the path of the catalog relative to its directory ([Layout.skillText]).
          */
         const val DATA_DIR = ".claude/code-slop"
+
+        /** The manifest of the vendored copies, unless `[vendor] manifest` names another path. */
+        const val MANIFEST = "$DATA_DIR/vendor.tsv"
         internal const val RUN = "Run code-slop vendor."
         internal const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
         private const val FOREIGN =

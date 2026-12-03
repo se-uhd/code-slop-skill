@@ -6,73 +6,79 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Span
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
-import de.seuhd.codeslop.cli.lang.enclosing
-import de.seuhd.codeslop.cli.lang.statementEnd
-import de.seuhd.codeslop.cli.lang.word
 import de.seuhd.codeslop.cli.tests.Phrases
 import de.seuhd.codeslop.cli.tests.TestRanges
 
 internal class Inputs(
     file: SourceFile,
     checks: List<IntRange>,
-    values: List<IntRange>
+    private val tests: TestSpans,
+    given: List<Span>
 ) {
-    private val tests =
-        file.tokens.let { tokens -> TestRanges(file).ranges.map { tokens[it.first].start until tokens[it.last].end } }
-    private val starts = IntArray(tests.size) { tests[it].first }
-    private val texts: List<Map<String, Int>>
+    private val checked = Ranges(checks)
+    private val texts = mutableMapOf<Int, MutableMap<String, Int>>()
+    private val given = mutableMapOf<Int, MutableSet<String>>()
 
     init {
-        val checked = Ranges(checks + expected(file, values))
-        val found = List(tests.size) { mutableMapOf<String, Int>() }
         for (span in file.strings - file.documentation) {
-            val test = if (span.start in checked) null else test(span.start)
-            test?.let { found[it].putIfAbsent(Phrases.normalize(file.text.substring(span.range)), span.start) }
+            val test = if (span.start in checked || tests.names(span)) null else tests.of(span.start)
+            val text = decoded(file.text.substring(span.range))
+            test?.let { texts.getOrPut(it, ::mutableMapOf).putIfAbsent(text, span.start) }
         }
-        texts = found
+        for (span in given) {
+            val text = decoded(file.text.substring(span.range))
+            tests.of(span.start)?.let { this.given.getOrPut(it, ::mutableSetOf).add(text) }
+        }
     }
 
     /**
-     * Whether the test around [span] supplies the normalized [text] itself before it, in a string literal outside every
-     * check, such as the input of the code under test or the result of a stub.
+     * The parts of [text] at [span] that the test does not supply in a literal before it outside every check. Such a
+     * literal supplies a text that it contains, and a run of [MIN_RUN] words of it that no [production] phrase matches.
      */
-    fun supplies(
+    fun rest(
         span: Span,
-        text: String
-    ): Boolean = test(span.start)?.let { texts[it][text] }?.let { it < span.start } == true
-
-    private fun test(offset: Int): Int? {
-        val found = starts.binarySearch(offset)
-        val index = if (found >= 0) found else -found - 2
-        return index.takeIf { it >= 0 && offset in tests[it] }
+        text: String,
+        production: (String) -> Boolean
+    ): List<String> {
+        val words = decoded(text).split(' ').filter { it.isNotEmpty() }
+        val supplied =
+            tests
+                .of(span.start)
+                ?.let { test ->
+                    texts[test].orEmpty().filterValues { it < span.start }.keys + given[test].orEmpty()
+                }.orEmpty()
+        val rest = mutableListOf<String>()
+        var start = 0
+        var index = 0
+        while (index < words.size) {
+            val end =
+                (words.size downTo index + 1).firstOrNull { end ->
+                    val run = words.subList(index, end).joinToString(" ")
+                    val whole = end - index == words.size
+                    (whole || (end - index >= MIN_RUN && !production(run))) &&
+                        supplied.any { Phrases.contains(it, run) }
+                }
+            if (end == null) {
+                index++
+            } else {
+                rest += words.subList(start, index).joinToString(" ")
+                start = end
+                index = end
+            }
+        }
+        rest += words.subList(start, words.size).joinToString(" ")
+        return if (start == 0) listOf(text) else rest.filter { it.isNotEmpty() }
     }
 
-    private fun expected(
-        file: SourceFile,
-        values: List<IntRange>
-    ): List<IntRange> {
-        val tokens = file.tokens
-        val compared =
-            values
-                .mapNotNull { range ->
-                    tokens.indexAt(range.first).takeIf {
-                        it < tokens.size &&
-                            tokens[it].end == range.last + 1
-                    }
-                }.mapNotNull { index ->
-                    tokens.word(index)?.let { name -> test(tokens[index].start)?.let { it to name } }
-                }.toSet()
-        return tokens.indices
-            .asSequence()
-            .filter { tokens.isSymbol(it, "=") || tokens.isSymbol(it, ":=") }
-            .filter { tokens.getOrNull(it + 1)?.kind == Token.Kind.STRING }
-            .filter { tokens.enclosing(it)?.let(tokens::get)?.text !in CALLS }
-            .filter { index -> tokens.word(index - 1)?.let { test(tokens[index].start) to it } in compared }
-            .map { tokens[it + 1].start until tokens[tokens.statementEnd(it + 1)].end }
-            .toList()
-    }
+    /** Whether [offset] is outside every check, such as a local value in an argument of the code under test. */
+    fun outside(offset: Int): Boolean = offset !in checked
 
     companion object {
+        private const val MIN_RUN = 3
+        private val ESCAPES = Regex("""\\[nrt]""")
+
+        private fun decoded(text: String): String = Phrases.normalize(text.replace(ESCAPES, " "))
+
         /**
          * The characters of [file] in the expectations of its test doubles: the calls of [doubles] with the later calls
          * of their chains, up to a call that gives the double its result.
@@ -90,8 +96,6 @@ internal class Inputs(
                 .map { tokens[it.first].start until tokens[it.last].end }
         }
 
-        private val CALLS = setOf("(", "[")
-
         private fun checked(
             tokens: Tokens,
             chain: Chain,
@@ -104,5 +108,41 @@ internal class Inputs(
                 if (checking && last != null && last > link.index) link.index..last else null
             }
         }
+    }
+}
+
+internal class TestSpans(
+    file: SourceFile
+) {
+    private val tokens = file.tokens
+    private val ranges = TestRanges(file).ranges
+    private val tests = ranges.map { tokens[it.first].start until tokens[it.last].end }
+    private val starts = IntArray(tests.size) { tests[it].first }
+    private val names: Set<Int> by lazy {
+        ranges
+            .mapNotNull { range ->
+                range
+                    .firstOrNull { index ->
+                        val token = tokens[index]
+                        token.kind != Token.Kind.WORD && !(token.kind == Token.Kind.SYMBOL && token.text in NAMED)
+                    }?.takeIf { tokens[it].kind == Token.Kind.STRING }
+            }.toSet()
+    }
+
+    /**
+     * Whether the string literal at [span] names its test, as the first argument of `it` or `test` or after `@test`
+     * does. A name is no input of the test.
+     */
+    fun names(span: Span): Boolean = maxOf(tokens.indexAt(span.start + 1) - 1, 0) in names
+
+    /** The index of the test around [offset], or null outside every test. */
+    fun of(offset: Int): Int? {
+        val found = starts.binarySearch(offset)
+        val index = if (found >= 0) found else -found - 2
+        return index.takeIf { it >= 0 && offset in tests[it] }
+    }
+
+    private companion object {
+        private val NAMED = setOf(".", "(", "@")
     }
 }

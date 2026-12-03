@@ -1,3 +1,6 @@
 #!/bin/sh
 echo "Your order is on its way"
 echo "Your order needs a signature"
+echo "$tag has no valid SSH signature of a key in $SIGNERS, nothing was installed"
+printf '%s\n' "in Control Panel > Security > Certificate, make %s the default again, and then delete the old one"
+echo "$SIGNERS is missing or can be changed by others than root, see the README"

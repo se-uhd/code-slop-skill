@@ -51,7 +51,12 @@ between two turns never blocks the agent.
 * The Stop hook and the commit check read the configuration that HEAD held at the start of the turn, so that a
   configuration that the turn commits takes effect in the next turn.
 * The message says that the baseline only falls and how to restore it, and it shows the exemption comment in the form
-  of `[exemptions] after`, such as `// ADR-NNN code-slop: allow fixed-sleep <reason>`.
+  of `[exemptions] after`, such as `// ADR-NNN code-slop: allow fixed-sleep <reason>`. Against a state without a
+  baseline, it names what the state had and advises to delete the new baseline instead.
+* A state without a baseline, a configuration file, and the manifest of the vendored copies is the state before the
+  adoption of code-slop. No check of code-slop ran there, so the first baseline of a change against it passes. A state
+  with a configuration but without a baseline stays strict, and so does the comparison with the start of the turn
+  when the turn removes the configuration and adds it again with a higher baseline.
 
 ## Consequences
 

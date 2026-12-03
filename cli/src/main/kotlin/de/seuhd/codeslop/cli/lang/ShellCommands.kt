@@ -35,6 +35,7 @@ class ShellCommands(
     val lines: List<String>
 
     private val starts: IntArray
+    private val text: String
 
     init {
         val text = StringBuilder(file.text)
@@ -42,6 +43,7 @@ class ShellCommands(
         val spans = file.comments + file.unquoted.flatMap { body -> parts[body]?.map { it.token } ?: listOf(body) }
         for (span in spans) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
+        this.text = text.toString()
         starts = IntArray(lines.size)
         for (index in 1 until lines.size) starts[index] = starts[index - 1] + lines[index - 1].length + 1
     }
@@ -49,9 +51,58 @@ class ShellCommands(
     /** The commands of [line], counted from 1. */
     fun commands(line: Int): List<Command> = Splitter(lines[line - 1], starts[line - 1]).run()
 
+    /** The commands of the outermost command substitutions `$(...)` that start in the characters [range]. */
+    fun substitutions(range: IntRange): List<Command> {
+        val found = mutableListOf<Command>()
+        var quote: Char? = null
+        var index = range.first
+        while (index < range.last) {
+            val c = text[index]
+            when {
+                quote != '\'' && text.startsWith("$(", index) -> {
+                    val close = minOf(closing(text, index + 2), range.last + 1)
+                    found += Splitter(text.substring(index + 2, close), index + 2).run()
+                    index = close
+                }
+
+                quote != null -> {
+                    if (c == quote) quote = null
+                }
+
+                c == '"' || c == '\'' -> {
+                    quote = c
+                }
+            }
+            index++
+        }
+        return found
+    }
+
     private companion object {
         val ASSIGNMENT = Regex("""^[A-Za-z_][A-Za-z0-9_]*=.*""")
     }
+}
+
+private fun closing(
+    text: String,
+    from: Int
+): Int {
+    var depth = 1
+    var quote: Char? = null
+    var index = from
+    while (index < text.length) {
+        val c = text[index]
+        when {
+            quote != '\'' && text.startsWith("$(", index) -> index = closing(text, index + 2)
+            quote != '\'' && c == '\\' -> index++
+            quote != null -> if (c == quote) quote = null
+            c == '"' || c == '\'' -> quote = c
+            c == '(' -> depth++
+            c == ')' && --depth == 0 -> return index
+        }
+        index++
+    }
+    return text.length
 }
 
 private class Splitter(
@@ -88,6 +139,12 @@ private class Splitter(
     }
 
     private fun quoted(c: Char) {
+        if (quote == '"' && line.startsWith("$(", index)) {
+            val end = minOf(closing(line, index + 2) + 1, line.length)
+            word.append(line, index, end)
+            index = end - 1
+            return
+        }
         word.append(c)
         if (c == quote) {
             quote = null

@@ -35,7 +35,7 @@ class Detection(
             Files.createDirectories(target.parent)
             Files.writeString(target, content)
         }
-        val context = ScanContext(root, config, TestFiles(config), emptyList(), production.keys.toList() + path)
-        return detector.detect(SourceFile(path, Languages.of(path)!!, text), context)
+        val context = ScanContext(root, config, TestFiles(root, config), emptyList(), production.keys.toList() + path)
+        return detector.detect(SourceFile(path, Languages.of(path) { text }!!, text), context)
     }
 }

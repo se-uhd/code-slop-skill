@@ -108,7 +108,8 @@ class CatalogDocsTest {
 
         val document = render().getValue("docs/catalog/review.md")
 
-        assertThat(document).contains("## area: Area\n\nEvidence of a finding: A failing run\n\n### third-rule: Third")
+        val evidence = document.substringAfter("## area: Area\n\n").substringBefore("\n\n### third-rule: Third")
+        assertThat(evidence).endsWith(": A failing run").doesNotContain("\n")
         assertThat(document).contains("## cannot-fail: Cannot fail\n\n### asserts-only-own-setup: First")
     }
 

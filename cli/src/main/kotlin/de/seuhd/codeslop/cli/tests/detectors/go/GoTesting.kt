@@ -20,6 +20,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
 
 private const val PROFILE = "go/testing"
 
@@ -529,12 +530,10 @@ class GoTrivialComparison : Detector {
 
 /** `uncontrolled-clock-or-locale`: the wall clock. */
 class GoClock :
-    PatternDetector(
-        "uncontrolled-clock-or-locale",
+    ClockDetector(
         PROFILE,
         """\btime\.Now\(\)""",
-        "The test reads the wall clock.",
-        Severity.CANDIDATE
+        "The test reads the wall clock."
     )
 
 /** `double-discards-needed-data`: a fake logger that drops the fields of a log call. */

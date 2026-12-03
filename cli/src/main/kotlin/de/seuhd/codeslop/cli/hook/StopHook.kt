@@ -111,7 +111,7 @@ class StopHook(
         touched: Map<Path, List<String>>
     ): CheckResult =
         each(record, touched) { root, config, relative ->
-            val tested = relative.filter(TestFiles(config)::isTest)
+            val tested = relative.filter(TestFiles(root, config)::isTest)
             val target = CheckTarget.Files(tested.map(Path::of))
             if (tested.isEmpty()) CheckResult() else tests.runSafely(root, config, target).blocking()
         }

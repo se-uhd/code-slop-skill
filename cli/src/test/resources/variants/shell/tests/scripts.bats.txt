@@ -1,0 +1,19 @@
+#!/usr/bin/env bats
+
+@test "S01 a script without an extension is production code of its shebang, as bin/notify of seuhd-infra" {
+  run bin/notify
+  [ "$status" -eq 0 ]
+  [ "$output" = "the announcement reached every member of the channel" ] # variant S01 repeats-production-text
+}
+
+@test "S02 a script of sh without an extension" {
+  run bin/report
+  [ "$status" -eq 0 ]
+  [ "$output" = "the report of the night reached the maintainers" ] # variant S02 repeats-production-text
+}
+
+@test "S03 a file without an extension and without a shebang has no language" {
+  run bin/archive
+  [ "$status" -eq 0 ]
+  [ "$output" = "the copy of the night reached the archive" ]
+}

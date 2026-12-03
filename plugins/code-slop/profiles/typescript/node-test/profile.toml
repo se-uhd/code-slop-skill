@@ -16,9 +16,11 @@ test('adds the prices', () => {})
 id = "skip-without-reason"
 bad = '''
 test.skip('adds the prices', () => {})
+test('reads the plist', { skip: process.platform !== 'darwin' }, () => {})
 '''
 good = '''
 test('adds the prices', () => {})
+test('reads the plist', { skip: process.platform !== 'darwin' && 'plutil exists only on macOS' }, () => {})
 '''
 
 [[rule]]
@@ -37,6 +39,7 @@ id = "always-passing-test"
 bad = '''
 assert.ok(true)
 assert.equal(total, total)
+assert.deepEqual(hello.session, { host: (hello.session as { host: string }).host, cwd: '/tmp' })
 '''
 good = '''
 assert.equal(total([1, 2]), 3)

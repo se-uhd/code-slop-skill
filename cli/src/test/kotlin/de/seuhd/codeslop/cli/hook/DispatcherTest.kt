@@ -155,6 +155,25 @@ class DispatcherTest {
         assertThat(results.last().stderr).contains("type(scope): description")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks a new commit with a plain subject in a repository that chooses one`(client: String) {
+        repository.write("code-slop.toml", "[commit]\nsubject = \"plain\"\nmax-subject = 72\nsubject-period = false\n")
+        repository.commit("Apply the sixty-fourth review, which ends gate B")
+
+        fun commit() =
+            dispatcher.handle(Events.parse(client, "post-tool-use-bash", repository.root, command = "git commit -m x"))
+
+        val plain = commit()
+        repository.write("a.txt", "a\n")
+        repository.commit("Record the update of the Mac mini and the stop of mmpi.")
+        val period = commit()
+
+        assertThat(plain).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(period.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(period.stderr).contains("period").doesNotContain("type(scope)")
+    }
+
     @Test
     fun `answers a failed shell command with the name of its event`() {
         repository.write(".githooks/commit-msg", "#!/bin/sh\n")
@@ -172,7 +191,7 @@ class DispatcherTest {
 
         assertThat(specific["hookEventName"]).isEqualTo("PostToolUseFailure")
         assertThat(specific["additionalContext"].toString())
-            .contains("git config core.hooksPath .githooks")
+            .contains("core.hooksPath", ".githooks")
             .doesNotContain("mise")
     }
 
@@ -383,6 +402,43 @@ class DispatcherTest {
         assertThat(named.stderr).contains("$script:3:").contains("(comment-is-a-pointer)")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `takes a comment above a variable of an edited script as a doc comment, and one in a function as none`(
+        client: String
+    ) {
+        val script = "deploy.sh"
+        repository.write(
+            script,
+            "#!/usr/bin/env bash\nset -e\n# Root-owned and outside the repository.\n" +
+                "ALLOWED_SIGNERS=/etc/seuhd-infra/allowed_signers\nverify() {\n    # Read the key.\n    key=1\n}\n"
+        )
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, script))
+
+        assertThat(output.stderr).contains("$script:6:").doesNotContain("$script:3:")
+        assertThat(output.stderr.lines().filter { "(comment-is-a-pointer)" in it }).hasSize(1)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `leaves the comments of an edited copy that vendor manages to the plugin`(client: String) {
+        val copy = ".claude/hooks/code-slop-hook.sh"
+        val own = "scripts/a.sh"
+        repository.write(copy, "#!/bin/sh\ntrue\n# A narrative comment.\ntrue\n")
+        repository.write(own, "#!/bin/sh\ntrue\n# A narrative comment.\ntrue\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
+
+        val copied = dispatcher.handle(Events.edit(client, repository.root, copy))
+        val owned = dispatcher.handle(Events.edit(client, repository.root, own))
+
+        assertThat(copied).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(owned.stderr).contains("$own:3:").contains("(comment-is-a-pointer)")
+    }
+
     @Test
     fun `applies the writing rules to the comments of an edited file when the kinds of writing include comment`() {
         val script = "scripts/a.sh"
@@ -395,6 +451,88 @@ class DispatcherTest {
         assertThat(
             output.stderr
         ).contains("$script:3:").contains("(no-inflated-verbs").doesNotContain("(comment-is-a-pointer)")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the messages of the commands that the configuration adds after an edit of a script`(client: String) {
+        val script = "bin/backup-gitlab.sh"
+        repository.write(script, "#!/bin/sh\nlog \"The backup seamlessly finished\"\necho \"Done\"\n")
+        repository.write(
+            "code-slop.toml",
+            "[writing]\nkinds = [\"message\"]\n[messages]\nlanguages = [\"shell\"]\ncommands = [\"log\"]\n"
+        )
+        repository.commit()
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, script))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("$script:2:").contains("(no-magic-adverbs")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the strings of a file of messages that the configuration names after an edit`(client: String) {
+        val texts = "src/extension/texts.ts"
+        repository.write(texts, "export const REPLACED = \"Mattermost: another process seamlessly connected.\";\n")
+        repository.write(
+            "code-slop.toml",
+            "[writing]\nkinds = [\"message\"]\n[messages]\nlanguages = [\"typescript\"]\nfiles = [\"src/*/texts.ts\"]\n"
+        )
+        repository.commit()
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, texts))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("$texts:1:").contains("(no-magic-adverbs")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the comments and messages of an edited script without an extension by its shebang`(client: String) {
+        val script = "bin/notify"
+        repository.write(
+            script,
+            "#!/usr/bin/env bash\ntrue\n# The step utilizes the cache.\necho \"Seamlessly sent\"\n"
+        )
+        repository.write("Makefile", "# The target utilizes the cache.\nall:\n\techo \"Seamlessly built\"\n")
+        repository.write(
+            "code-slop.toml",
+            "[messages]\nlanguages = [\"shell\"]\n[writing]\nkinds = [\"comment\", \"message\"]\n"
+        )
+        repository.commit()
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, script))
+        val makefile = dispatcher.handle(Events.edit(client, repository.root, "Makefile"))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr)
+            .contains("$script:3:")
+            .contains("(no-inflated-verbs")
+            .contains("$script:4:")
+            .contains("(no-magic-adverbs")
+        assertThat(makefile).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks a file of messages and a variable of messages in scripts without an extension`(client: String) {
+        val texts = "bin/texts"
+        val notify = "bin/notify"
+        repository.write(texts, "#!/bin/sh\nREADY=\"Seamlessly ready\"\n")
+        repository.write(notify, "#!/usr/bin/env bash\nNOTICE=\"The step utilizes the cache\"\nOTHER=\"Seamlessly\"\n")
+        repository.write(
+            "code-slop.toml",
+            "[writing]\nkinds = [\"message\"]\n[messages]\nlanguages = [\"shell\"]\nfiles = [\"bin/texts\"]\n" +
+                "variables = [\"NOTICE\"]\n"
+        )
+        repository.commit()
+
+        val file = dispatcher.handle(Events.edit(client, repository.root, texts))
+        val variable = dispatcher.handle(Events.edit(client, repository.root, notify))
+
+        assertThat(file.stderr).contains("$texts:2:").contains("(no-magic-adverbs")
+        assertThat(variable.stderr).contains("$notify:2:").contains("(no-inflated-verbs").doesNotContain("$notify:3:")
     }
 
     @Test

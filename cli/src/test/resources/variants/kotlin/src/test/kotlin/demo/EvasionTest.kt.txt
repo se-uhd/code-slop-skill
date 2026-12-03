@@ -130,9 +130,17 @@ class EvasionTest {
 
     @org.junit.jupiter.api.Test
     fun e23() {
-        val expected = "The rating has too many stars for this coffee" // variant E23 miss repeats-production-text: a value that an assertion reads later
+        val expected = "The rating has too many stars for this coffee" // variant E23 repeats-production-text: a local value that an assertion reads later
         val e = assertThrows<IllegalArgumentException> { Rating(9) }
         assertThat(e.message).isEqualTo(expected)
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e23b() {
+        val unread = "The rating has too many stars for this coffee"
+        val own = "A text that only this test spells out"
+        val e = assertThrows<IllegalArgumentException> { Rating(unread.length) }
+        assertThat(e.message).isEqualTo(own)
     }
 
     @org.junit.jupiter.api.Test
@@ -141,6 +149,24 @@ class EvasionTest {
         assertThat(e.message).describedAs("the rating has too many stars for this coffee").isEqualTo(
             "The rating has too many stars for this coffee" // variant E24 repeats-production-text
         )
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e30() {
+        assertThat(echo("The rating has too many stars for this coffee today")).isEqualTo("The rating has too many stars for this coffee today")
+        assertEquals("The rating has too many stars for this coffee", echo("The rating has too many stars for this coffee")) // variant E30 repeats-production-text: a copy of a whole production text
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e31() {
+        val note = "The rating has too many stars for this coffee today"
+        assertEquals(note, echo(text = note))
+    }
+
+    @org.junit.jupiter.api.Test
+    fun e32() {
+        assertTrue(Rating(1).toString().contains("The rating has too many stars for this coffee")) // variant E32 repeats-production-text: the text of a search
+        assertEquals(listOf("The rating has too many stars for this coffee today"), notes()) // variant E33 repeats-production-text: a value that listOf builds
     }
 
     @org.junit.jupiter.api.Test

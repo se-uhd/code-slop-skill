@@ -2,6 +2,7 @@
 # Runs one job of PIT as .github/workflows/pitest.yml does (ADR 011):
 #
 #   scripts/pit-job.sh <full|changed> "<tasks>" ["<packages>"] ["<excluded packages>"]
+#   scripts/pit-job.sh dependencies <archive>
 #
 # <tasks> are the PIT tasks of the job, such as ":cli:pitest" or ":detekt:pitest :models:pitest". The packages of cli
 # that the job takes or leaves out are names such as "checks" or "catalog hook". PIT_GRADLE_ARGS holds more arguments
@@ -14,6 +15,10 @@
 # - changed runs PIT over the classes that the change since the commit in build/pit-reports/ can affect, as
 #   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
 #   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job.
+# - dependencies downloads the dependencies that the Gradle runs of the other modes read, without a run of PIT, and
+#   packs the dependency cache of Gradle into <archive>. One job of a CI run does this for its jobs of PIT. These jobs
+#   read the archive that PIT_DEPENDENCIES names and run Gradle offline, so that they send no request to Maven Central
+#   (ADR 011).
 #
 # PIT counts the mutant of a minion that died as detected. When a run passes and PIT lost a minion, the script runs it
 # once more, and fails when PIT loses a minion again. Each run passes --rerun after each PIT task, because the check
@@ -29,6 +34,31 @@ subprojects=(cli detekt models)
 unread='docs/**,.github/**,scripts/**,README.md,CHANGELOG.md,GLOSSARY.md,AGENTS.md,CLAUDE.md,LICENSE,qodana.yaml'
 read -r -a gradleArgs <<< "${PIT_GRADLE_ARGS:-}"
 [ -z "${CI:-}" ] || gradleArgs+=(--dependency-verification strict)
+
+if [ "$mode" = dependencies ]; then
+    archive=$tasks
+    # The tasks of full and changed before PIT, and the classpaths of the PIT tasks
+    buildTasks=(:cli:shadowJar testClasses downloadPitDependencies)
+    gradle "${buildTasks[@]}" ${gradleArgs[@]+"${gradleArgs[@]}"}
+    # After this build, a build offline fails to verify the signatures of some POM and module files, and a build online
+    # requests about 200 signature files again. A second build, in a new daemon and with a new cache of the project,
+    # keeps the answers in the dependency cache.
+    projectCache=$(mktemp -d)
+    gradle --no-daemon --project-cache-dir "$projectCache" "${buildTasks[@]}" ${gradleArgs[@]+"${gradleArgs[@]}"}
+    rm -rf "$projectCache"
+    mkdir -p "$(dirname "$archive")"
+    # The documentation of Gradle on the read-only dependency cache leaves out the lock files and gc.properties.
+    caches=${GRADLE_USER_HOME:-$HOME/.gradle}/caches
+    tar -C "$caches" --exclude='*.lock' --exclude=gc.properties -cf "$archive" modules-2
+    exit 0
+fi
+# The archive of the mode dependencies, which Gradle reads as its read-only dependency cache
+if [ -n "${PIT_DEPENDENCIES:-}" ]; then
+    readOnlyCache=$(mktemp -d)
+    tar -C "$readOnlyCache" -xf "$PIT_DEPENDENCIES"
+    export GRADLE_RO_DEP_CACHE=$readOnlyCache
+    gradleArgs+=(--offline)
+fi
 read -r -a taskList <<< "$tasks"
 projects=()
 for task in "${taskList[@]}"; do
@@ -92,7 +122,7 @@ if [ "$mode" = full ]; then
 fi
 
 if [ "$mode" != changed ]; then
-    echo "pit-job.sh: the mode is full or changed, not $mode" >&2
+    echo "pit-job.sh: the mode is full, changed, or dependencies, not $mode" >&2
     exit 64
 fi
 

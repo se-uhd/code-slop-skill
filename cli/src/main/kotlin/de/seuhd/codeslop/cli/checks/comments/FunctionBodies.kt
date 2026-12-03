@@ -3,40 +3,40 @@ package de.seuhd.codeslop.cli.checks.comments
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The function bodies of a source file, found in the code that the lexer leaves after each [keyword]. After the
- * keyword come the brackets of the receiver, the type parameters, and the parameters, then the result type up to the
- * brace of the body. A result
- * type holds braces only after a keyword of [typeBraces], such as `struct{}`. A signature that ends at the end of its
- * line, or at a bracket or comma that closes around it, has no body.
+ * The function bodies of a source file, found in the code that the lexer leaves after each match of [start], such as
+ * the keyword `func`. After the match come the brackets of the receiver, the type parameters, and the parameters, then
+ * the result type up to the brace of the body. A result type holds braces only after a keyword of [typeBraces], such as
+ * `struct{}`. A signature that ends at the end of its line, or at a bracket or comma that closes around it, has no
+ * body.
  */
 class FunctionBodies(
-    keyword: String,
+    private val start: Regex,
     private val typeBraces: Set<String>
 ) {
-    private val start = Regex("""\b${Regex.escape(keyword)}\b""")
-
     /** The lines of each body, from the line after its opening brace to the line of its closing brace. */
     fun lines(file: SourceFile): List<IntRange> =
         start
             .findAll(file.code)
             .mapNotNull { match ->
-                val open = body(file, match.range.last + 1)
-                val close = if (open < 0) -1 else file.closing(open)
-                if (close < 0) null else (file.lineOf(open) + 1)..file.lineOf(close)
+                body(file, match.range.last + 1)?.let { open ->
+                    val close = file.closing(open)
+                    if (close == -1) null else (file.lineOf(open) + 1)..file.lineOf(close)
+                }
             }.toList()
 
     private fun body(
         file: SourceFile,
         from: Int
-    ): Int {
+    ): Int? {
         val code = file.code
         var i = from
-        var open = NONE
-        while (open == NONE && i < code.length) {
+        var open: Int? = null
+        var ended = false
+        while (open == null && !ended && i < code.length) {
             val c = code[i]
             when {
                 c == '{' -> open = i
-                c in ENDS -> open = -1
+                c in ENDS -> ended = true
                 c == '(' || c == '[' -> i = after(file, i)
                 c.isLetter() || c == '_' -> i = word(file, i)
                 else -> i++
@@ -48,7 +48,7 @@ class FunctionBodies(
     private fun after(
         file: SourceFile,
         open: Int
-    ): Int = file.closing(open).let { if (it < 0) file.code.length else it + 1 }
+    ): Int = file.closing(open).let { close -> if (close == -1) file.code.length else close + 1 }
 
     private fun word(
         file: SourceFile,
@@ -64,7 +64,6 @@ class FunctionBodies(
     }
 
     private companion object {
-        const val NONE = -2
         const val ENDS = "\n;,)}="
     }
 }

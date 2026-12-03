@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.support.Repository
 import de.seuhd.codeslop.cli.tests.Scanner
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -12,7 +13,7 @@ import java.nio.file.Path
 
 /**
  * `ignored-check-status` flags a `[[ ]]` in the middle of a Bats test only for the Bash before 4.1 that
- * `[tests.bats] bash` names.
+ * `[tests.bats] bash` or a glob of `[tests.bats.bash-files]` names.
  */
 class BatsBashTest {
     @TempDir
@@ -37,5 +38,21 @@ class BatsBashTest {
 
         assertThat(result.errors.filter { it.rule == "ignored-check-status" }.map { it.line })
             .isEqualTo(listOfNotNull(line.toIntOrNull()))
+    }
+
+    @Test
+    fun `takes the Bash of the first glob that matches a file, or else the Bash of all files`() {
+        val repository = Repository(work)
+        val text = $$"@test \"works\" {\n    run deploy\n    [[ $output == *done* ]]\n    echo ok\n}\n"
+        val paths = listOf("tests/mac-agent.bats", "tests/linux.bats", "tests/mac-check.bats")
+        paths.forEach { repository.write(it, text) }
+        val toml =
+            "[tests.bats]\nbash = \"5.2\"\n[tests.bats.bash-files]\n\"tests/mac-check.bats\" = \"5.2\"\n" +
+                "\"tests/mac-*.bats\" = \"3.2\"\n"
+
+        val result = Scanner(repository.root, Config(Toml.parse(toml))).scan(paths)
+
+        assertThat(result.errors.filter { it.rule == "ignored-check-status" }.map { "${it.path}:${it.line}" })
+            .containsExactly("tests/mac-agent.bats:3")
     }
 }

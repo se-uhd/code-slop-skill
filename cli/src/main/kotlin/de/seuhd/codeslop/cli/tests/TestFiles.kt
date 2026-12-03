@@ -4,13 +4,15 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.util.Glob
+import java.nio.file.Path
 
 /**
- * Decides which files of a repository are tests, by the patterns of the language adapters, and skips the files that an
- * adapter declares as generated. The table `[tests]` of the configuration adds globs with `include` and removes files
- * with the entries of `exclude` that name a reason.
+ * Decides which files of the repository at [root] are tests, by the patterns of the language adapters, and skips the
+ * files that an adapter declares as generated. The table `[tests]` of the configuration adds globs with `include` and
+ * removes files with the entries of `exclude` that name a reason.
  */
 class TestFiles(
+    private val root: Path,
     config: Config,
     private val languages: List<LanguageAdapter> = Languages.all
 ) {
@@ -26,24 +28,48 @@ class TestFiles(
 
     /** The language of [path] if it is a test file that the scanner reads, also by `include`, or null. */
     fun languageOf(path: String): LanguageAdapter? {
-        val language = Languages.of(path, languages)?.takeIf { it.scanned } ?: return null
-        val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
-        return language.takeIf { test && exclude.none { it.matches(path) } && !isGenerated(language, path) }
+        val language = Languages.of(root, path, languages)?.takeIf { it.scanned } ?: return null
+        return language.takeIf { test(language, path) && !excluded(path) && !isGenerated(language, path) }
     }
 
     fun isTest(path: String): Boolean = languageOf(path) != null
+
+    /** Whether [path] can be a stub script among the support files: a file without an extension in a test directory. */
+    fun mayBeSupport(path: String): Boolean =
+        '.' !in path.substringAfterLast('/') && SUPPORT_DIRECTORY.containsMatchIn(path) && !excluded(path)
+
+    private fun excluded(path: String): Boolean = exclude.firstOrNull { it.matches(path) } != null
+
+    /**
+     * The language of [path] as a stub script among the support files of the tests, by the interpreter that the first
+     * line of its [text] names, or null. Such a script has no extension and lies in a directory of the tests.
+     */
+    fun supportOf(
+        path: String,
+        text: String
+    ): LanguageAdapter? =
+        Languages
+            .of(path, languages) { text }
+            ?.takeIf { it.scanned && mayBeSupport(path) && !isGenerated(it, path) }
 
     /**
      * Whether [path] is a production file of a language that the scanner reads: a source that is no test and no
      * support of the tests. A fixture or a helper in a directory `test`, `e2e`, or `testdata` supports the tests. A
      * directory whose name starts with a dot, such as `.github` or `.cursor`, holds tools and no production code.
      */
-    fun isProduction(path: String): Boolean {
-        val language = Languages.of(path, languages) ?: return false
-        val test = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
+    fun isProduction(path: String): Boolean = production(path) != null
+
+    /** The language of [path] if it is a production file, as [isProduction] decides, or null. */
+    fun production(path: String): LanguageAdapter? {
+        val language = Languages.of(root, path, languages) ?: return null
         val support = path.split('/').dropLast(1).any { it in SUPPORT || it.startsWith(".") }
-        return !test && !support && !isGenerated(language, path)
+        return language.takeIf { !test(language, path) && !support && !isGenerated(language, path) }
     }
+
+    private fun test(
+        language: LanguageAdapter,
+        path: String
+    ): Boolean = language.testPatterns.any { it.containsMatchIn(path) } || include.any { it.matches(path) }
 
     private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
 
@@ -85,5 +111,7 @@ class TestFiles(
                 "spec",
                 "specs"
             )
+
+        private val SUPPORT_DIRECTORY = Regex(SUPPORT.joinToString("|", "(?:^|/)(?:", ")/"))
     }
 }

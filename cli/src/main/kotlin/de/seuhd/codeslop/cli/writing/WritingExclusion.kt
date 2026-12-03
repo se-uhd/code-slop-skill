@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.writing
 
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.util.Glob
 
 /**
  * An entry of `[writing] exclude`: the glob [path] of vendored or generated text, which keeps its wording, and the
@@ -11,12 +10,9 @@ data class WritingExclusion(
     val path: String,
     val reason: String
 ) {
-    private val glob = Glob(path)
-
-    fun matches(file: String): Boolean = glob.matches(file)
-
     companion object {
         private const val MIN_REASON_WORDS = 2
+        private val WORD = Regex("""\S+""")
 
         /** The entries of `[writing] exclude` in [table] with a path and a reason of at least two words. */
         fun of(table: Config): List<WritingExclusion> = entries(table).mapNotNull(::exclusion)
@@ -34,7 +30,7 @@ data class WritingExclusion(
             val map = entry as? Map<*, *>
             val path = (map?.get("path") as? String)?.trim().orEmpty()
             val reason = (map?.get("reason") as? String)?.trim().orEmpty()
-            val words = reason.split(Regex("""\s+""")).count { it.isNotEmpty() }
+            val words = WORD.findAll(reason).count()
             return if (path.isNotEmpty() && words >= MIN_REASON_WORDS) WritingExclusion(path, reason) else null
         }
     }

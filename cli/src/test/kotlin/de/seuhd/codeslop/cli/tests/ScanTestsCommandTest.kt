@@ -107,6 +107,44 @@ class ScanTestsCommandTest {
     }
 
     @Test
+    fun `passes the first baseline against a revision without code-slop, and names a revision without a baseline`() {
+        repository.write(path, sleeps(1))
+        repository.commit()
+        val before = repository.git("rev-parse", "HEAD").trim()
+        repository.write("code-slop.toml", "[tests]\nbaseline = \"ci/baseline.tsv\"\n")
+        repository.commit()
+        repository.write("ci/baseline.tsv", "fixed-sleep\t$path\t1\n")
+        val config = Config.load(repository.root)
+
+        val adoption = run(config, "--check-baseline-against", before)
+        val adopted = run(config, "--check-baseline-against", "HEAD")
+
+        assertThat(listOf(adoption, adopted)).containsExactly(CheckResult.EXIT_CLEAN, CheckResult.EXIT_VIOLATIONS)
+        assertThat(out.toString().lines().filter { it.isNotBlank() }).satisfiesExactly(
+            { assertThat(it).startsWith(before).contains("no baseline, configuration, or vendored copy", "adopts") },
+            { assertThat(it).startsWith("HEAD sets up code-slop without ci/baseline.tsv") }
+        )
+    }
+
+    @Test
+    fun `fails a configuration removed and added again with a higher baseline against the base before both`() {
+        repository.write(path, sleeps(1))
+        repository.write("code-slop.toml", "[tests]\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$path\t1\n")
+        repository.commit()
+        val base = repository.git("rev-parse", "HEAD").trim()
+        repository.git("rm", "-q", "code-slop.toml", Baseline.DEFAULT_PATH)
+        repository.commit()
+        repository.write("code-slop.toml", "[tests]\n")
+        repository.write(Baseline.DEFAULT_PATH, "fixed-sleep\t$path\t2\n")
+        val config = Config.load(repository.root)
+
+        assertThat(run(config, "--check-baseline-against", "HEAD")).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(run(config, "--check-baseline-against", base)).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(err.toString()).contains("allows 2 of fixed-sleep in $path, $base 1")
+    }
+
+    @Test
     fun `fails when the configuration checks less than in the base revision, and passes the same one`() {
         repository.write(path, sleeps(1))
         repository.write("code-slop.toml", "[exemptions]\nafter = ['ADR-\\d{3} ']\n")
@@ -312,8 +350,9 @@ class ScanTestsCommandTest {
     }
 
     @Test
-    fun `counts a baseline that the revision does not have as a raise`() {
+    fun `counts a baseline that a revision with a configuration does not have as a raise`() {
         repository.write(path, sleeps(1))
+        repository.write("code-slop.toml", "[tests]\n")
         repository.commit()
         run("--create-baseline")
         out.reset()

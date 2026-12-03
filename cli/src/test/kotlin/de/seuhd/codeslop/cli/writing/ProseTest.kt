@@ -303,7 +303,9 @@ class ProseTest {
         assertThat(Sources.messages(kotlin).map { it.line to it.lines.single() })
             .containsExactly(2 to "Read the file", 3 to "The value is missing")
         assertThat(
-            Sources.messages(kotlin, listOf(Regex("Violation"))).map { it.lines.single() }
+            Sources.messages(kotlin, MessageSettings.NONE.copy(calls = listOf(Regex("Violation")))).map {
+                it.lines.single()
+            }
         ).contains("The extra call")
         assertThat(Sources.messages(shell).map { it.lines.single() }).containsExactly("Built the jar", "Done now")
     }

@@ -16,10 +16,15 @@ no commit. A table without keys checks what Conventional Commits 1.0.0 requires:
 - the trailers as the last paragraph, such as `Co-Authored-By: ...`, `BREAKING CHANGE: ...`, or `Refs #12`.
 
 A message that Git writes for a revert, a fixup, a squash, or an amend passes, such as `Revert "feat: add the cache"`.
-The keys below change each rule.
+The keys below change each rule. `subject = "plain"` takes the subject of a repository that keeps its own format, such
+as `Apply the sixty-fourth review, which ends gate B` of pi-mattermost: a subject without a type and a scope, which must
+hold text. The other keys, such as `max-subject`, `subject-period`, `body`, and the trailers, and the writing rules of
+commit messages still apply. A table with a plain subject and `types`, `scopes`, `scope-pattern`, `scope-directories`,
+or `scope-required` is a failure of the check.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `subject` | `conventional` | `plain` takes a subject without a type and a scope, which the keys of the type and the scope cannot then set |
 | `types` | `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, `revert` | the allowed types |
 | `scopes` | none | the allowed scopes, in place of `scope-pattern` |
 | `scope-pattern` | `[^()\s]+` | the pattern of a scope, any noun without parentheses and blanks |
@@ -153,7 +158,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `languages` | none | the languages of the comment rules; without them, only the writing rules of `[writing]` apply |
-| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules |
+| `exclude` | none | globs of files that `check-comments` leaves out, for the comment rules and the writing rules, also a file of the request |
 | `adr-directory` | the first of `docs/adr`, `doc/adr`, `docs/decisions`, `doc/decisions` | the folder of the records |
 | `pointers` | `adr`, `external` | the forms of `comment-is-a-pointer`: `adr`, `adr-draft`, `doc`, `external` |
 | `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
@@ -184,15 +189,20 @@ its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` 
 comment points to a decision record, a document, or an external constraint, and that doc comments are short. A
 repository without this convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the
 writing rules, to the comments of every language that code-slop reads. The comment rules apply only to the languages of
-`languages`. Without both tables, `check-comments` checks nothing and says so. A license notice is no comment for the
-comment rules and no prose for the writing rules: the first comment of a file with a copyright line, and a comment with
-an SPDX line or the text of a common license, such as "Permission is hereby granted" of the MIT license.
+`languages`. A file without an extension has the language whose interpreter its shebang names, such as `shell` for
+`#!/usr/bin/env bash`, in every check, in `code-slop writing`, and in the test scanner. Without both tables,
+`check-comments` checks nothing and says so. A license notice is no comment for the comment rules and no prose for the
+writing rules: the first comment of a file with a copyright line, and a comment with an SPDX line or the text of a
+common license, such as "Permission is hereby granted" of the MIT license.
 
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
-the markers of a doc comment, the keyword of a function, whose body `check-comments` finds by its brackets, and the
+the markers of a doc comment, the start of a function, whose body `check-comments` finds by its brackets, and the
 directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
-`// +build` of Go, and `biome-ignore` of TypeScript. A directive is no comment for the comment rules and no prose for
-the writing rules, also in `code-slop writing`. A shebang is a directive only on the first line. A file that a
+`// +build` of Go, and `biome-ignore` of TypeScript. A doc comment of a shell script is the comment after the shebang
+or directly above a function or an assignment at the start of a line, such as `NAME=value` or `readonly NAME`, as a
+comment above `var` is in Go, and a comment in the body of a function is none. A directive is no comment for the
+comment rules and no prose for the writing rules, also in `code-slop writing`. A shebang is a directive only on the
+first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
 (ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its
@@ -260,16 +270,17 @@ words is a problem of the configuration, and so is a key that the table does not
 as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
 comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
-their wording, also in `code-slop writing`. A code span, a code block, a quoted passage of a Markdown file, and a
-quotation in straight, single, or typographic quotes are no prose of the writer, also when they span lines of a
-paragraph, but `no-typographic-characters` still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`,
-opens no quotation, and an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a
-passage is in another language when most of its letters are of another script than Latin, or when it holds two or more
-words of another language and more of them than function words of English. Such a word is a function word of German,
-French, Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as
-`ß` or `é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the
-text of an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a
-writing rule exempts the lines that `[exemptions]` describes.
+their wording, also in `code-slop writing` and in the comment rules of `check-comments`, which read the same files as
+the writing rules. A code span, a code block, a quoted passage of a Markdown file, and a quotation in straight, single,
+or typographic quotes are no prose of the writer, also when they span lines of a paragraph, but
+`no-typographic-characters` still finds the typographic quotes. An apostrophe, as in `it's` or `'90s`, opens no
+quotation, and an HTML element of code, such as `<kbd>`, is code. The rules read only English: A line or a passage is in
+another language when most of its letters are of another script than Latin, or when it holds two or more words of
+another language and more of them than function words of English. Such a word is a function word of German, French,
+Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, or a word with a letter such as `ß` or
+`é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of
+an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a writing
+rule exempts the lines that `[exemptions]` describes.
 
 `sentence-case-headings`, the sentence case of headings, and `no-stock-phrases`, the plain forms of the phrases of
 ai-slop, state conventions, not marks of generated text: People who write title case or `need not` follow another style
@@ -296,17 +307,35 @@ findings of the rules that refuse a brief, and it prints the other findings as n
 
 ## `[messages]`
 
-`check-messages` reads the messages of the source files of `languages`, or of `[comments] languages`, outside the
-tests. A message is a string literal in the arguments or the trailing lambda of a call that the table `[messages]` of
-the comment profile of its language names, such as `println` or `error` in Kotlin, or a string after a command such as
-`echo` in a shell script, up to the end of the command, which in a substitution is the bracket that closes it. A
-template is one message as written, with the code of its interpolations. `calls` adds the patterns of the calls of a
-repository, such as the constructor of a violation, whose simple or qualified name a pattern matches in full.
+`check-messages` reads the messages of the source files of `languages`, or of `[comments] languages`, outside the tests,
+also of a script without an extension in the language of its shebang. A message is a string literal in the arguments or
+the trailing lambda of a call that the table `[messages]` of the comment profile of its language names, such as
+`println` or `error` in Kotlin, or a string after a command such as `echo` in a shell script, up to the end of the
+command, which in a substitution is the bracket that closes it. A template is one message as written, with the code of
+its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
+whose simple or qualified name a pattern matches in full, to the calls of every profile. The qualified name of a call
+through `this` or `super` starts with the word, so `notify` and `this\.host\.notify` match `this.host.notify(...)`, and
+`host\.notify` matches only `host.notify(...)`. `this(...)` and `super(...)` of a constructor are no calls. `commands`
+adds the commands of a repository, such as the shell functions `log` and `die` that print its messages, to the commands
+of each profile that has commands, as the profiles of the shell and AppleScript have.
+
+A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
+wording, names that place. `variables` names the variables whose values are messages: the string literals of the value
+that `=` or `+=` assigns, also to an element such as `MESSAGES[key]=`, up to the bracket that closes the value or else
+up to the end of its line. seuhd-infra keeps the messages of a script in the table `MESSAGES+=([usage]='Usage: ...')`.
+`files` names the files whose string literals are all messages, such as `src/extension/texts.ts` of pi-mattermost,
+which holds its texts as constants and as functions that return a template.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `languages` | `[comments] languages` | the languages whose messages the check reads |
 | `calls` | none | patterns of further calls whose string literals are messages |
+| `commands` | none | further commands whose strings are messages, such as `log` in `log "Backing up the data"` |
+| `variables` | none | patterns of the names of the variables whose values are messages, such as `MESSAGES` |
+| `files` | none | globs of the files of `languages` whose string literals are all messages, such as `src/*/texts.ts` |
+
+A key that the table does not know, a value that is no array of strings, and a pattern of `calls` or `variables` that is
+no regular expression are failures of `check-messages`.
 
 ## Writing report, glossary, and tropes
 

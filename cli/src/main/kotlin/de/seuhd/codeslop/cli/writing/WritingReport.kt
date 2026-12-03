@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.writing
 
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
+import de.seuhd.codeslop.cli.check.CheckedFiles
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.checks.comments.CommentExtractor
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
@@ -25,7 +26,7 @@ import kotlin.io.path.readText
  * text is the comments and the messages of every language, the Markdown files, the instructions ([Instructions]), and
  * the commit messages of a range.
  * Unlike the checks, it ignores `[writing] kinds`, and it reports the candidates of the heuristic rules on request.
- * It reads the files that the checks read ([WritingChecks.reads]), without a source file that a generator marks. As in
+ * It reads the files that the checks read ([CheckedFiles]), without a source file that a generator marks. As in
  * the checks, an exemption comment with the key of a rule exempts its lines of a comment or a Markdown file.
  */
 class WritingReport(
@@ -33,11 +34,11 @@ class WritingReport(
     private val config: Config,
     private val catalog: Catalog = Catalog.bundled
 ) {
-    private val files = WritingChecks(config, root, catalog)
+    private val checked = CheckedFiles(root, config)
 
     /** The entries of `[writing] exclude`, which the report leaves out and the command line names. */
-    val exclusions: List<WritingExclusion> = files.exclusions
-    private val extraCalls = config.strings("messages.calls").orEmpty().map(::Regex)
+    val exclusions: List<WritingExclusion> = checked.exclusions
+    private val messages = MessageSettings.of(config)
     private val directives by lazy { CommentPolicy.from(config.table("comments")).directivePatterns() }
     private val exemptionComment by lazy { ExemptionComment.from(config, catalog.rules.map { it.id }.toSet()) }
     private val writing by lazy { Writing(WritingRule.of(catalog), WritingContext.of(config, root)) }
@@ -54,11 +55,7 @@ class WritingReport(
         candidates: Boolean
     ): List<WritingFinding> {
         val detections = detections(candidates)
-        val files =
-            (
-                paths
-                    ?: Git.paths(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-            ).filter(files::reads)
+        val files = checked.of(paths?.map { Path.of(it) })
         val scopes =
             files.sorted().flatMap { path ->
                 val file = root.resolve(path)
@@ -124,7 +121,7 @@ class WritingReport(
         text: String,
         kinds: Set<TextKind>
     ): List<Scope> {
-        val language = Languages.of(path)
+        val language = Languages.of(path) { text }
         val instructions =
             if (TextKind.INSTRUCTION in kinds && Instructions.covers(path)) Instructions.passages(path, text) else null
         return when {
@@ -157,7 +154,7 @@ class WritingReport(
                     }
                 val test = language.testPatterns.any { it.containsMatchIn(path) }
                 val messages =
-                    if (TextKind.MESSAGE in kinds && !test) Sources.messages(file, extraCalls) else emptyList()
+                    if (TextKind.MESSAGE in kinds && !test) Sources.messages(file, messages) else emptyList()
                 comments + Scope(messages)
             }
         }

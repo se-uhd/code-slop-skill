@@ -9,7 +9,7 @@ class PhrasesFragmentsTest {
     private fun phrases(
         path: String,
         text: String
-    ): List<Phrase> = Phrases.of(SourceFile(path, Languages.of(path)!!, text))
+    ): List<Phrase> = Phrases.of(SourceFile(path, Languages.of(path) { text }!!, text))
 
     @Test
     fun `splits a literal at its placeholders and escapes, and opens each phrase on the side of a placeholder`() {
@@ -42,5 +42,17 @@ class PhrasesFragmentsTest {
     fun `collapses whitespace and counts the words with a letter`() {
         assertThat(Phrases.normalize("  a \t b\n c  ")).isEqualTo("a b c")
         assertThat(Phrases.words("3 items, and 42 % more")).isEqualTo(3)
+    }
+
+    @Test
+    fun `links each phrase of a template to the phrase after its value, and closes the last one`() {
+        val kotlin = $$"val a = \"Hello $name, welcome to $place\"\nval b = \"sent %d files, the limit\"\n"
+
+        assertThat(phrases("src/main/kotlin/A.kt", kotlin)).containsExactly(
+            Phrase("Hello", after = true, next = ", welcome to"),
+            Phrase(", welcome to", before = true, after = true),
+            Phrase("sent", after = true, next = "files, the limit"),
+            Phrase("files, the limit", before = true)
+        )
     }
 }

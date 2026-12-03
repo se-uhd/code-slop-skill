@@ -1,7 +1,8 @@
 # Builds, tests, and checks every change. gradle build runs the compiler, ktlint, detekt, the tests, the check of the
 # coverage minimums, CPD, the test scanner over the tests of this repository, the checks of the Markdown files and the
 # comments, the catalog check, and TLC. The other steps check the pins of the toolchain, the workflows, the commit
-# messages, and the baseline of the test scanner. The job pitest runs PIT of pitest.yml over the classes of a change.
+# messages, and the baseline of the test scanner. The job pitest runs PIT of pitest.yml over the classes of a change,
+# after the job build, from the dependencies of Gradle that the job build downloaded.
 name: build
 
 on:
@@ -53,6 +54,17 @@ jobs:
       - name: Build, test, and check
         run: gradle build --dependency-verification strict
 
+      # ADR-011 the dependencies of Gradle for the jobs of PIT, so that this job alone sends requests to Maven Central
+      - name: Pack the dependencies for the jobs of PIT
+        run: scripts/pit-job.sh dependencies "$RUNNER_TEMP/gradle-dependencies/modules-2.tar"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gradle-dependencies
+          path: ${{ runner.temp }}/gradle-dependencies/
+          if-no-files-found: error
+          retention-days: 1
+
       # A pull request checks its own commits, and a push to main checks the pushed commits. When the old head is
       # unknown, such as after a force push, the check covers the last commit.
       - name: Check the commit messages
@@ -79,6 +91,7 @@ jobs:
   # class without the report of that run.
   pitest:
     name: PIT
+    needs: build
     permissions:
       contents: read
       actions: read # pitest.yml lists the caches, to check the scope of a report
@@ -86,3 +99,4 @@ jobs:
     uses: ./.github/workflows/pitest.yml # zizmor: ignore[self-repository]
     with:
       mode: changed
+      dependencies: true

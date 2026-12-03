@@ -14,6 +14,9 @@ class Imports(
     /** The indexes of the tokens that belong to import statements. */
     val statements = mutableSetOf<Int>()
 
+    /** The modules that the file imports by a path relative to its directory, such as `./fake-tmux.ts`. */
+    val relative = mutableListOf<String>()
+
     init {
         when (tokens.file.language.id) {
             "kotlin" -> kotlin(tokens)
@@ -87,6 +90,7 @@ class Imports(
             val module = if (tokens.isWord(from, "from")) tokens.getOrNull(from + 1) else null
             if (module?.kind == Token.Kind.STRING) {
                 statements += index..(from + 1)
+                if (module.text.startsWith("./") || module.text.startsWith("../")) relative += module.text
                 bindTypeScript(tokens, index + 1 until from, module.text.removePrefix("node:"))
             }
         }

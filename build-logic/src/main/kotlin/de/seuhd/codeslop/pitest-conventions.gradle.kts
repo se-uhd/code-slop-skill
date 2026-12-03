@@ -53,3 +53,13 @@ configure<PitestPluginExtension> {
     // first killing test of each mutant (docs/mutation-testing.md)
     fullMutationMatrix.set(providers.gradleProperty("pitFullMatrix").map { it.toBoolean() }.orElse(false))
 }
+
+// ADR-011 the two classpaths of the task pitest, PIT and the runtime of the tests. One job of a CI run downloads them,
+// and its jobs of PIT run offline
+tasks.register("downloadPitDependencies") {
+    group = "verification"
+    description = "Downloads the classpaths of PIT and of the tests that PIT runs, without a run of PIT."
+    val classpaths = files(configurations.named("pitest"), configurations.named("testRuntimeClasspath"))
+    inputs.files(classpaths).withPropertyName("classpaths")
+    doLast { logger.lifecycle("{} files on the classpaths of PIT", classpaths.files.size) }
+}

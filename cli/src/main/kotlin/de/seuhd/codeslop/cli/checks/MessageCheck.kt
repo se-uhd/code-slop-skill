@@ -11,63 +11,47 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Allowances
 import de.seuhd.codeslop.cli.tests.Scanner
-import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.writing.MessageSettings
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
-import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
  * Checks the messages that the code prints or logs against the deterministic writing rules, in a repository whose
- * `[writing] kinds` names `message`. A message is a string literal in a call that the comment profile of its language
- * names in `[messages] calls`, or that `[messages] calls` of `code-slop.toml` adds, such as the constructor of a
- * violation. The languages are those of `[messages] languages`, or of `[comments] languages`, and test files and the
- * files that a generator marks have no messages. An exemption comment with the key of a rule covers its line, or the
- * next statement and its block.
+ * `[writing] kinds` names `message`. A message is a string literal in a call or after a command that the comment
+ * profile of its language or `[messages]` of `code-slop.toml` names ([MessageSettings]). The languages are those of
+ * `[messages] languages`, or of `[comments] languages`, and test files and the files that a generator marks have no
+ * messages. An exemption comment with the key of a rule covers its line, or the next statement and its block.
  */
 class MessageCheck : Check {
     override val name = "check-messages"
 
     override fun check(request: CheckRequest): CheckResult {
         val writing = WritingChecks(request.config, request.root)
-        val table = request.config.table("messages")
+        val settings = MessageSettings.of(request.config)
         val languages =
-            (table.strings("languages") ?: request.config.strings("comments.languages")).orEmpty().mapNotNull {
+            (settings.languages ?: request.config.strings("comments.languages")).orEmpty().mapNotNull {
                 Languages.byId(it)
             }
         return when {
             writing.problems.isNotEmpty() -> CheckResult(failures = writing.problems)
+            settings.problems.isNotEmpty() -> CheckResult(failures = settings.problems)
             TextKind.MESSAGE !in writing.kinds -> CheckResult()
             languages.isEmpty() -> CheckResult(notes = listOf(NOTHING))
-            else -> check(request, writing, table.strings("calls").orEmpty().map(::Regex), languages)
+            else -> check(request, writing, settings, languages)
         }
     }
 
     private fun check(
         request: CheckRequest,
         writing: WritingChecks,
-        calls: List<Regex>,
+        settings: MessageSettings,
         languages: List<LanguageAdapter>
     ): CheckResult {
-        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty()
-        val paths =
-            if (requested.isEmpty()) {
-                Git.paths(request.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").orEmpty()
-            } else {
-                requested.map {
-                    (
-                        if (it.isAbsolute) {
-                            request.root.relativize(
-                                it
-                            )
-                        } else {
-                            it
-                        }
-                    ).normalize().invariantSeparatorsPathString
-                }
-            }
+        val requested = (request.target as? CheckTarget.Files)?.paths?.ifEmpty { null }
+        val paths = writing.files.of(requested)
         val exemptionComment =
             ExemptionComment.from(
                 request.config,
@@ -76,11 +60,11 @@ class MessageCheck : Check {
                     .toSet()
             )
         val violations =
-            paths.sorted().flatMap { path ->
-                val language = Languages.of(path, languages)
+            paths.flatMap { path ->
+                val language = Languages.of(request.root, path, languages)
                 val file = request.root.resolve(path)
                 val source =
-                    if (language != null && message(path, language, writing) && file.isRegularFile()) {
+                    if (language != null && message(path, language) && file.isRegularFile()) {
                         SourceFile(path, language, file.readText())
                     } else {
                         null
@@ -89,7 +73,7 @@ class MessageCheck : Check {
                     emptyList()
                 } else {
                     val allowances = Allowances(source, exemptionComment)
-                    writing.violations(Sources.messages(source, calls), exempt = allowances::covers)
+                    writing.violations(Sources.messages(source, settings), exempt = allowances::covers)
                 }
             }
         return CheckResult(violations)
@@ -97,9 +81,8 @@ class MessageCheck : Check {
 
     private fun message(
         path: String,
-        language: LanguageAdapter,
-        writing: WritingChecks
-    ): Boolean = language.testPatterns.none { it.containsMatchIn(path) } && writing.applies(TextKind.MESSAGE, path)
+        language: LanguageAdapter
+    ): Boolean = language.testPatterns.none { it.containsMatchIn(path) }
 
     private companion object {
         const val NOTHING =

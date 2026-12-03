@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.check.Check
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.check.CheckedFiles
 import de.seuhd.codeslop.cli.check.ExemptionComment
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.checks.comments.CommentExemptions
@@ -14,28 +15,24 @@ import de.seuhd.codeslop.cli.checks.comments.CommentGroup
 import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentRules
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
-import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Scanner
-import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.util.Glob
-import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.util.UnsafePathException
 import de.seuhd.codeslop.cli.writing.Sources
 import de.seuhd.codeslop.cli.writing.TextKind
 import de.seuhd.codeslop.cli.writing.WritingChecks
-import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
 
 /**
- * Checks the comments of the code files that Git tracks or would track, or of the files of the request. The comment
- * rules of `[comments] rules`, by default those of `CommentPolicy.RULES`, apply in the languages of
+ * Checks the comments of the files that [CheckedFiles] chooses among the files of the request or of the repository.
+ * The comment rules of `[comments] rules`, by default those of `CommentPolicy.RULES`, apply in the languages of
  * `[comments] languages`, with the conventions of `profiles/<language>/comments`. The writing rules apply in every
  * language when `[writing] kinds` names `comment`. `[comments] exclude`, a generated file, and a license notice stay
- * out of both. An exemption comment exempts the lines of `CommentExemptions` from the rules that it names, except those
- * of `CommentRules`.
+ * out of both. An exemption comment exempts the lines of `CommentExemptions` from the rules that it names, except
+ * those of `CommentRules`.
  */
 class CommentCheck : Check {
     override val name = "check-comments"
@@ -64,22 +61,12 @@ class CommentCheck : Check {
                 return CheckResult(failures = listOf(e.message.orEmpty()))
             }
         val run = Run(request, policy, rules)
-        val excluded = policy.exclude.map(::Glob)
-        val requested = (request.target as? CheckTarget.Files)?.paths.orEmpty()
-        val paths =
-            if (requested.isEmpty()) {
-                Git
-                    .run(request.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
-                    ?.split('\u0000')
-                    ?.filter { it.isNotEmpty() && excluded.none { glob -> glob.matches(it) } }
-                    .orEmpty()
-            } else {
-                requested.map { RepositoryPaths.relative(request.root, it) }
-            }
+        val requested = (request.target as? CheckTarget.Files)?.paths?.ifEmpty { null }
+        val paths = CheckedFiles(request.root, request.config).of(requested, policy.exclude.map(::Glob))
         val violations =
-            paths.sorted().flatMap { path ->
+            paths.flatMap { path ->
                 val file = request.root.resolve(path)
-                val language = if (file.isRegularFile()) language(path, file) else null
+                val language = if (file.isRegularFile()) Languages.of(request.root, path) else null
                 val source = language?.let { SourceFile(path, it, file.readText()) }
                 if (source == null || Scanner.generated(source.text)) emptyList() else run.check(source)
             }
@@ -122,7 +109,7 @@ class CommentCheck : Check {
                     emptyList()
                 }
             val written =
-                if (prose.applies(TextKind.COMMENT, file.path)) {
+                if (TextKind.COMMENT in prose.kinds) {
                     prose.violations(Sources.comments(file.path, groups), exempt = allowances::covers)
                 } else {
                     emptyList()
@@ -151,18 +138,6 @@ class CommentCheck : Check {
                     )
                 }
             }
-
-    private fun language(
-        path: String,
-        file: Path
-    ): LanguageAdapter? {
-        val byExtension = Languages.of(path)
-        return when {
-            byExtension != null -> byExtension
-            path.substringAfterLast('/').contains('.') -> null
-            else -> Languages.ofShebang(file.toFile().useLines { it.firstOrNull() }.orEmpty())
-        }
-    }
 
     private companion object {
         const val AVOIDED_WORDS = "no-avoided-words-in-comments"

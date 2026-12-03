@@ -122,6 +122,35 @@ class WritingDetectorsTest {
     }
 
     @Test
+    fun `an item that opens with a label before a colon belongs to a list of labels and ends a run of openings`() {
+        val labels =
+            listOf(
+                "- Result for Mattermost: The newest tag is v12.1.0.\n- Result for pi: Tags exist up to v1.6.0.\n" +
+                    "- Result for `npm`: The newest version is 1.5.0.",
+                "- Result for `!` commands (ADR-001): `!echo` fired `user_bash`.\n" +
+                    "- Result for a fork (ADR-010): The file holds the entries.\n- Result for images (ADR-005): A PNG.",
+                "- **Result for Go**: The module is 1.2.\n- **Result for Rust**: The crate is 0.3.\n" +
+                    "- **Result for Java**: The jar is 2.0."
+            )
+        val plain = "- The function reads a.\n- The function parses b.\n- The function writes c."
+
+        assertThat(labels.flatMap { found("no-repeated-openings", doc(it)) }).isEmpty()
+        assertThat(found("no-repeated-openings", doc(plain))).containsExactly("a.md" to 1)
+        assertThat(
+            found("no-repeated-openings", doc("- The function reads a.\n- Note: The function is new.\n$plain"))
+        ).containsExactly("a.md" to 3)
+        assertThat(
+            found("no-repeated-openings", doc("- The function reads a.\n- The function: b.\n- The function writes c."))
+        ).isEmpty()
+        assertThat(
+            found(
+                "no-repeated-openings",
+                doc("- The function reads a:b.\n- The function reads c. Note: d\n- The function reads e.")
+            )
+        ).containsExactly("a.md" to 1)
+    }
+
+    @Test
     fun `a list bolds the first words of most of its items to count`() {
         assertThat(found("no-bold-item-openings", doc("- **a**: x\n- **b**: y\n- c"))).containsExactly("a.md" to 1)
         assertThat(found("no-bold-item-openings", doc("- **a**: x\n- b\n- c"))).isEmpty()

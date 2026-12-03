@@ -36,3 +36,7 @@ jobs:
           # Scan the whole project on a pull request too, so that a change cannot hide a problem that it causes
           # elsewhere.
           pr-mode: false
+          # A pull request writes no cache, so that a later push of it cannot restore a cache that an earlier run of its
+          # merge ref wrote (ADR 011). The keys of the action name the ref, so a pull request does not restore the
+          # cache of main either. A run on main restores and writes the cache of main.
+          cache-default-branch-only: true

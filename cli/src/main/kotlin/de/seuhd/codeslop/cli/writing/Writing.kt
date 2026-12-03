@@ -2,16 +2,12 @@ package de.seuhd.codeslop.cli.writing
 
 import de.seuhd.codeslop.cli.catalog.Catalog
 import de.seuhd.codeslop.cli.catalog.Detection
-import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.AvoidedWords
+import de.seuhd.codeslop.cli.check.CheckedFiles
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.glossary.Glossary
-import de.seuhd.codeslop.cli.lang.LanguageAdapter
-import de.seuhd.codeslop.cli.lang.Languages
-import de.seuhd.codeslop.cli.util.Glob
 import de.seuhd.codeslop.cli.util.RepositoryPaths
-import de.seuhd.codeslop.cli.vendor.Layout
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readText
@@ -125,12 +121,11 @@ class Writing(
  * `kinds` per kind of text, `exclude` with a reason, `max-sentence-words` above the maximum of
  * `sentence-within-word-limit` with a reason, and `conventions` for the rules of a convention that the repository
  * follows. `[writing.rules.<key>]` turns a rule off with `enabled = false` and a `reason` of at least two words. The
- * files that `vendor` manages are copies, test data is data, and nobody writes a generated file, so all of them keep
- * their wording, in the checks as in [WritingReport].
+ * rules read the files that [CheckedFiles] chooses, in the checks as in [WritingReport].
  */
 class WritingChecks(
     config: Config,
-    root: Path?,
+    root: Path,
     catalog: Catalog = Catalog.bundled,
     /** The kinds of text whose avoided words the check fails besides the writing rules, as in [WritingContext]. */
     vocabularyKinds: Set<TextKind> = emptySet()
@@ -143,12 +138,8 @@ class WritingChecks(
             .mapNotNull(TextKind::of)
             .toSet()
 
-    /** The entries of `[writing] exclude`, which the rules leave out with a reason. */
-    val exclusions: List<WritingExclusion> = WritingExclusion.of(table)
-    private val fixtures =
-        listOf("**/fixtures/**", "**/__fixtures__/**", "**/testdata/**", "**/test/resources/**").map(::Glob)
-    private val generated = mutableMapOf<LanguageAdapter, List<Glob>>()
-    private val layout = Layout(config.table("vendor"), Resources.bundled(), "")
+    /** The files that the writing rules read, as the checks of comments and messages read them. */
+    val files = CheckedFiles(root, config)
     private val rules = WritingRule.of(catalog)
     private val disabled: Map<String, Config> =
         table.table("rules").values.keys.associateWith { table.table("rules").table(it) }.filterValues {
@@ -204,24 +195,11 @@ class WritingChecks(
 
     private val writing = Writing(rules.filter { it.id !in disabled }, context)
 
-    /** Whether the check of [kind] applies the writing rules to the file at [path]. */
+    /** Whether the check of [kind] applies the writing rules to the file at [path], which [files] reads. */
     fun applies(
         kind: TextKind,
         path: String
-    ): Boolean = kind in kinds && reads(path)
-
-    /**
-     * Whether the writing rules read the file at [path] at all: a file outside `[writing] exclude`, the test data, the
-     * copies of `vendor`, and the generated files that the adapter of its language declares.
-     */
-    fun reads(path: String): Boolean =
-        exclusions.none { it.matches(path) } && fixtures.none { it.matches(path) } && !layout.manages(path) &&
-            !generated(path)
-
-    private fun generated(path: String): Boolean {
-        val language = Languages.of(path) ?: return false
-        return generated.getOrPut(language) { language.generated.map(::Glob) }.any { it.matches(path) }
-    }
+    ): Boolean = kind in kinds && files.reads(path)
 
     /** The findings of the deterministic writing rules in [passages], each with the key of its rule. */
     fun findings(passages: List<Passage>): List<WritingFinding> = writing.findings(passages)

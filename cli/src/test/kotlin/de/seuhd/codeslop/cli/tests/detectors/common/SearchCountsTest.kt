@@ -58,7 +58,7 @@ class SearchCountsTest {
             """.trimIndent()
 
         assertThat(errors("server/posts_test.go", text)).containsExactly(14)
-        assertThat(errors("server/posts_test.go", text, Config.EMPTY)).containsExactly(5)
+        assertThat(errors("server/posts_test.go", text, Config.EMPTY)).isEmpty()
     }
 
     @Test

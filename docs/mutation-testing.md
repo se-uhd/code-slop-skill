@@ -1,8 +1,8 @@
 # Mutation testing in CI
 
 ADR 011 sets the minimums of PIT and splits its classes into the jobs of `.github/workflows/pitest.yml`. This document
-describes how the build of a change chooses the classes of a job, which report of a full run it may use, and how PIT
-counts a test that runs out of time.
+describes how the build of a change chooses the classes of a job, which report of a full run it may use, where the
+jobs get the dependencies of Gradle, and how PIT counts a test that runs out of time.
 
 ## The classes of a change
 
@@ -61,6 +61,35 @@ so the scope of the cache is what keeps it out. A pull request that changes a wo
 code of the choice in `cli` runs its own code with the token of its run, and its diff shows that change to a reviewer,
 so this decision leaves it out.
 
+## The dependencies of Gradle
+
+A full run, a release, and a pull request install the tools afresh, so each job of PIT started with an empty Gradle home
+and downloaded every dependency of its build. On 2026-12-02, the tasks of a job of PIT sent 923 requests from an empty
+Gradle home. Of these, 688 went to Maven Central and 235 to the Gradle Plugin Portal, which redirects a request for a
+library of Maven Central there. Strict dependency verification also fetches the signature of each file, so 328 of the
+712 files were signatures. The six jobs of a run started at the same time. On 2026-12-02, one job each of the run of the
+night and of a manual run failed within 3 minutes, because Gradle could not resolve the classpath of the plugins. In the
+manual run, Maven Central still answered 429 after the 6 attempts of `gradle.properties`, and Gradle then disabled the
+repository for the rest of the build. Sonatype [explains](https://central.sonatype.org/faq/429-error/) such an answer
+with the aggregate traffic of an organization, a network, or a provider. It names repeated downloads from clean or
+ephemeral environments as a cause and states that more retries usually make the problem worse.
+
+One job of each run downloads the dependencies, and the jobs of PIT read them from an artifact of the same run:
+
+* `scripts/pit-job.sh dependencies` runs the tasks that a job of PIT runs before PIT, resolves both classpaths of the
+  task `pitest` (`downloadPitDependencies`), and packs the folder `modules-2` of the Gradle home without its lock files.
+* In `build.yml` and `release.yml`, the job `build` runs it after the build and uploads the archive, and the jobs of PIT
+  start after the job `build`. A run of the night or a manual run of `pitest.yml` has the job `dependencies` for it.
+* Each job of PIT unpacks the archive as the read-only dependency cache of Gradle (`GRADLE_RO_DEP_CACHE`) and runs
+  Gradle offline. It sends no request to Maven Central, and a dependency that the archive lacks fails the job at once.
+
+Maven Central then gets the requests of one job per run, and no job reads a cache that another run wrote (ADR 011). A
+single build did not fill the cache for a build offline. After one build, a build offline could not verify the
+signatures of 28 POM and module files of the classpath of build-logic. Gradle reported that their checksums were
+missing from the verification metadata, and a build online from the same cache requested about 200 signature files
+again. After a second build, in a new daemon and with a new cache of the project, a build offline from a copy of the
+cache passed, and a build online sent no request. So the mode `dependencies` runs the build twice.
+
 ## Timeouts on a busy machine
 
 PIT counts a mutant whose test runs out of time as detected, and also one whose minion dies (`RUN_ERROR`). A test that a
@@ -107,6 +136,8 @@ The checks of a change miss these cases, and the run of the night finds the chan
 ## Costs
 
 * A pull request downloads the tools of mise in each job, and each job of PIT makes two calls of the REST API.
+* The jobs of PIT start only after the job that downloads the dependencies, in `build.yml` and `release.yml` after the
+  job `build`, and do not run when it fails. Each of them downloads the archive of the dependencies.
 * A mutant that makes a fast test loop forever takes about 4 seconds instead of 2 before it counts as timed out. The
   122 timed-out mutants of the job `cli lang` in the measurement of ADR 011 add about 250 seconds of the time of the
   minions, about 40 seconds with 6 threads, to a run of 10329 seconds.

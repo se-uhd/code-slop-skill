@@ -25,11 +25,11 @@ class ConventionsTest {
 
     @Test
     fun `a convention gives candidates by default and fails in a repository that follows it`() {
-        val plain = WritingChecks(config("[writing]\nkinds = ['doc']\n"), null)
+        val plain = WritingChecks(config("[writing]\nkinds = ['doc']\n"), dir)
         val following =
             WritingChecks(
                 config("[writing]\nkinds = ['doc']\nconventions = ['sentence-case-headings', 'no-stock-phrases']\n"),
-                null
+                dir
             )
         val catalog = WritingRule.of(Catalog.bundled).filter { it.convention != null }
 
@@ -61,7 +61,7 @@ class ConventionsTest {
 
     @Test
     fun `a convention that names no convention rule, an unknown rule, or no list is a problem`() {
-        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), null).problems
+        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), dir).problems
 
         assertThat(problems("conventions = ['no-typographic-characters']\n")).singleElement().matches {
             "no-typographic-characters" in

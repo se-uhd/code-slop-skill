@@ -251,7 +251,7 @@ class WritingEdgesTest {
 
     @Test
     fun `the checks leave out test data and the files that the configuration excludes`() {
-        val checks = WritingChecks(Config(Toml.parse("[writing]\nkinds = ['doc']\n")), null)
+        val checks = WritingChecks(Config(Toml.parse("[writing]\nkinds = ['doc']\n")), dir)
 
         assertThat(
             listOf("a/fixtures/b.md", "x/__fixtures__/b.md", "go/testdata/b.md", "src/test/resources/b.md").map {
@@ -370,7 +370,7 @@ class WritingEdgesTest {
                 it.rule
             }
         ).containsExactly("no-magic-adverbs", "no-inflated-verbs")
-        assertThat(WritingChecks(Config(Toml.parse("[writing]\nkinds = ['x']\n")), null).problems.single())
+        assertThat(WritingChecks(Config(Toml.parse("[writing]\nkinds = ['x']\n")), dir).problems.single())
             .contains(TextKind.COMMENT.key, TextKind.MESSAGE.key)
         assertThat(rules.getValue("no-typographic-characters").title).startsWith("The text")
     }

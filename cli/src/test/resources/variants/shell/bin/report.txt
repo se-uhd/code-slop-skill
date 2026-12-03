@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "the report of the night reached the maintainers"

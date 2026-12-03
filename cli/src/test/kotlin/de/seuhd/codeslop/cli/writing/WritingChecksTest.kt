@@ -38,7 +38,7 @@ class WritingChecksTest {
                         "[writing.rules.no-appeal-to-familiarity]\nenabled = false\n" +
                         "[writing.rules.W99]\nenabled = false\nreason = 'a reason'\n"
                 ),
-                null
+                dir
             )
 
         assertThat(checks.kinds).containsExactly(TextKind.COMMENT)
@@ -208,7 +208,7 @@ class WritingChecksTest {
 
     @Test
     fun `a setting of the wrong type, an unknown key, and a looser maximum without a reason are problems`() {
-        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), null).problems
+        fun problems(toml: String) = WritingChecks(config("[writing]\n$toml"), dir).problems
 
         assertThat(problems("kinds = 'comment'\n")).hasSize(1)
         assertThat(problems("kind = ['comment']\n")).hasSize(1)
@@ -226,11 +226,11 @@ class WritingChecksTest {
         val loose =
             WritingChecks(
                 config("[writing]\nmax-sentence-words = { words = 50, reason = 'the logs quote tables' }\n"),
-                null
+                dir
             )
         val long = Passage(TextKind.COMMENT, "a.kt", 1, listOf((1..40).joinToString(" ") { "word" } + "."))
         assertThat(loose.violations(listOf(long))).isEmpty()
-        assertThat(WritingChecks(config("[writing]\n"), null).violations(listOf(long))).hasSize(1)
+        assertThat(WritingChecks(config("[writing]\n"), dir).violations(listOf(long))).hasSize(1)
     }
 
     @Test
@@ -354,6 +354,36 @@ class WritingChecksTest {
         assertThat(report.map { "${it.path}:${it.line} ${it.rule}" })
             .contains("src/app.ts:1 no-typographic-characters")
             .noneMatch { it.startsWith("dist/") }
+    }
+
+    @Test
+    fun `the checks and the report read a script without an extension by the interpreter of its shebang`() {
+        val repository = GitRepository.init(dir.resolve("scripts"))
+        val script = "#!/usr/bin/env bash\n# Utilizes the cache.\necho \"Seamlessly sent\"\n"
+        repository.write("bin/notify", script)
+        repository.write(
+            "tools/.venv/bin/pip",
+            "#!/usr/bin/env python3\n# Utilizes the cache.\nprint(\"Seamlessly\")\n"
+        )
+        repository.write("bin/README", "Utilizes the cache.\n")
+        val toml = "[messages]\nlanguages = ['shell', 'python']\n[writing]\nkinds = ['comment', 'message']\n"
+        val request = CheckRequest(repository.root, config(toml), CheckTarget.Files(emptyList()))
+
+        val comments = CommentCheck().check(request).violations
+        val messages = MessageCheck().check(request).violations
+        val report =
+            WritingReport(repository.root, config(toml)).findings(
+                setOf(TextKind.COMMENT, TextKind.MESSAGE),
+                null,
+                null,
+                null,
+                candidates = false
+            )
+
+        assertThat(rules(comments)).containsExactly("bin/notify:2 no-inflated-verbs")
+        assertThat(rules(messages)).containsExactly("bin/notify:3 no-magic-adverbs")
+        assertThat(report.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly("bin/notify:2 no-inflated-verbs", "bin/notify:3 no-magic-adverbs")
     }
 
     @Test

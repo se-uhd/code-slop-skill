@@ -1,10 +1,12 @@
-# How the comment rules show in shell scripts. A doc comment is the comment block after the shebang or directly above
-# a function.
+# How the comment rules show in shell scripts. A doc comment is the comment block after the shebang, directly above a
+# function, or directly above an assignment at the start of a line, such as NAME=value, declare, readonly, export, or
+# typeset. check-comments finds the body of a function by its braces, and a comment in a body is no doc comment.
 title = "Comments in shell scripts"
 kind = "comments"
 doc-markers = []
 doc-header = true
-doc-lead = '^\s*(function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
+doc-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))|^(?:[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=|(?:declare|typeset|readonly|export)\s)'
+function-lead = '^\s*(?:function\s+[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*\s*\(\s*\))'
 # The directives of ShellCheck and of the tags of bats, and a modeline of Vim.
 directives = ['^#\s?shellcheck ', '^#\s?bats (?:test_tags|file_tags)=', '^#\s?vim?:']
 
@@ -13,6 +15,12 @@ id = "comment-is-a-pointer"
 tool = "check-comments"
 bad = "# Loop over the files.\nfor f in *; do :; done"
 good = "# ADR-003 every file, also the hidden ones\nfor f in *; do :; done"
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = "# How long a job waits for the lock of another job.\n# The value is in seconds.\n# The default is 900.\n# The config file can set another value.\n# The run of mattermost-plugin-update-own ends within 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}"
+good = "# How long a job waits for the lock of another job. The run of mattermost-plugin-update-own\n# ends within its TimeoutStartSec of 10 minutes.\nLOCK_WAIT_SECONDS=${LOCK_WAIT_SECONDS:-900}"
 
 # The messages that the program prints or logs: the string literals in the calls of `calls`, whose simple or qualified
 # name a pattern matches, and after the commands of `commands`. check-messages applies the writing rules to them

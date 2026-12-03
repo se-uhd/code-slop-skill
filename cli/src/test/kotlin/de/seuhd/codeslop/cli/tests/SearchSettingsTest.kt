@@ -63,7 +63,7 @@ class SearchSettingsTest {
     }
 
     @Test
-    fun `fails a scan on a problem of the table and finds the text of the check that it cannot read`() {
+    fun `fails a scan on a problem of the table and reads the text of the call that it cannot read as an input`() {
         val production =
             mapOf("server/posts.go" to "package server\n\nvar empty = \"the order of the shop is empty\"\n")
         val text =
@@ -81,6 +81,6 @@ class SearchSettingsTest {
         val result = scan.scan(production + ("server/posts_test.go" to text), listOf("server/posts_test.go"))
 
         assertThat(result.configViolations).singleElement().asString().contains("[tests.searches]", "withText(")
-        assertThat(result.errors.map { it.rule to it.line }).containsExactly("repeats-production-text" to 4)
+        assertThat(result.errors).isEmpty()
     }
 }

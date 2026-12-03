@@ -21,6 +21,12 @@ places:
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. A `MutationMode` of the adapter adds a mode to `code-slop mutation`, such as `--targets` of PIT, which the command line runs without importing the adapter. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
+`Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the one lookup of the language of a file: by its extension, and
+for a file without an extension by the interpreter that the shebang on its first line names, such as
+`#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only of a file without an extension, and its lookup by
+the extension alone is private. The test scanner, the checks, the writing report, the glossary, and the hook use it,
+so that a script without an extension is code of its language everywhere.
+
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory, not at
 the root of the repository, because a client installs only that directory, and a skill reads them relative to its own
 directory. The maintainer accepted this place on 2026-11-27. Below, `rules/`, `profiles/`, and `mutation/` mean these
@@ -91,11 +97,15 @@ that they pass the check and the test of the examples without a change to other 
 The branches `checkers` and `models` are merged.
 
 - The general rules of the checks of `checkers` are in `rules/commits.toml`, `rules/markdown.toml`, and
-  `rules/comments.toml`, in the format of `rules/tests.toml`, and their implementations in `cli/.../checks/`. The
+  `rules/comments.toml`, in the format of `rules/tests.toml`, and their implementations in `cli/.../checks/`.
+  `CommitFormat` reads `[commit]`, whose subject is one of Conventional Commits by default and a plain subject
+  without a type with `subject = "plain"`, and `CommitMessage` checks both with the same limits and body. The
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
-  an exemption comment, and the language of a script without an extension from `interpreters`. A convention of a
-  language, such as the tags of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment
-  check needs has an adapter in `cli/.../lang/<language>/`.
+  an exemption comment, and the language of a file from `Languages.of`. A convention of a language, such as the tags
+  of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment check needs has an adapter
+  in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as
+  a function or a variable, and `function-lead` the start of a function, whose body `FunctionBodies` finds by its
+  braces, so that a comment in a body is never a doc comment.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
@@ -324,6 +334,33 @@ which a language adapter declares with `scanned`. No profile knows busted, the t
 function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
+A support file of the tests is a file that the tests use and that holds no test, such as a stub script that a test
+puts on its path or a file that a test imports. The scanner runs on a support file only the detectors that read
+support files (`SupportDetector`), with the profiles of its language whatever their markers. It takes a script without
+an extension in a directory of the tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names
+an interpreter of a language that the scanner reads (`TestFiles.supportOf`). It also takes each file of the language of
+a scanned test file that the test imports by a relative path and that is neither a test nor production code, such as
+the fake `test/launcher/fake-tmux.ts` (`SupportFiles`). Only TypeScript names the modules of its imports by path, so
+only its imported files are support files. `double-reads-arguments-by-position` of Bats and of Node.js, also of
+`args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading underscore in a member of a
+fake class that implements an interface of the production code, read support files. `fixed-sleep` and
+`uncontrolled-clock-or-locale` do not, because a stub or a fake sleeps or reads the clock to stand for a slow command,
+a hang, or a service that the test needs.
+
+The detectors of Bats know these forms of a status that a test does not check:
+
+- `ignored-check-status`: `! cmd` that does not end the test or the function, which bats ignores, and `local`,
+  `export`, `readonly`, `declare`, or `typeset` with a command substitution in a value, such as `local out=$(render)`,
+  which returns the status of the declaration. ShellCheck reports these forms as SC2314, SC2315, SC2251, and SC2155,
+  which the profile names as the native tool.
+- `swallowed-failure`: a check followed by `|| true`, `|| :`, or `|| return 0` in a test. A check is `[`, `[[`, `((`,
+  `test`, `grep -q`, or an assertion of bats-assert. A cleanup, such as `kill "$pid" || true`, and a guard of a
+  function, such as `[[ -n $x ]] || return 0` in `teardown`, stay allowed.
+- `broad-expected-failure`: `run ! grep` and `! grep` as the last command, which also pass when grep fails with the
+  status 2 of an error, where `run -1 grep` accepts only no match.
+- `proof-by-absent-log-line`, a candidate: `[[ $output != *"<text>"* ]]` where the production code spells out the text
+  with at least three words.
+
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
 for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages
@@ -346,6 +383,14 @@ after the tabs at its start for `<<-`, and it is a string token also without sub
 file that is a symbolic link with a note, and a full scan skips a test file that Git lists but the working tree no
 longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
 gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
+
+The detectors and `check-messages` read the calls of a file as chains of names (`Call.of`), such as
+`assertThat(x).isEqualTo(y)`, and the imports resolve the first name of a chain. A reserved word of the language starts
+no chain. A chain can start at `this` or `super`, such as `this.notices.includes(text)` in a method of a fake, and the
+name of its call keeps the word, so that an import of the same name, such as `sleep`, does not resolve a method of the
+object. `this(...)` and `super(...)` call a constructor and are no calls of the detectors and of messages. The scope
+function of Kotlin on the object, such as `this.run { }`, keeps the scope of the code around it for
+`boundary-from-production-constant`.
 
 - A comment `code-slop: allow <key>[,<key>...] <reason>` covers its own line, or, on a line of its own, the statement
   after its comment with the blocks that the statement opens, such as an `if` with its whole condition, its block, and
@@ -374,20 +419,30 @@ gives one finding per line where the detectors of two profiles of a file find it
   base of a pull request. This baseline guard reads the
   baseline of the revision at the path that the configuration of the revision names, so moving the baseline changes
   nothing. A revision without a baseline allows no error, and a revision that does not resolve, such as a base that CI
-  did not fetch, fails with exit code 1. The hooks run the same baseline guard in a turn (ADR 012).
+  did not fetch, fails with exit code 1. A revision without a baseline, a configuration file, and the manifest of the
+  vendored copies of code-slop is the state before the adoption, where no check of code-slop ran, so the first baseline
+  of a change against it passes. The hooks run the same baseline guard in a turn (ADR 012).
 - The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
   with each configuration file of the revision, or with the defaults without one, and reports as `change-weakens-test` a
   rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix
   dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`, `heuristics = "report"`,
   `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in `[tests.bats] bash` after an older one,
   a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and `[hook] tests` or `stop` turned off. A
-  first pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also
-  accepts the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in
-  the same way, so that a hook blocks on it.
+  glob of `[tests.bats.bash-files]` that named an older Bash loosens the check when its files then run with a Bash of
+  4.1 or later, because the change removes the glob or gives it such a Bash. A first pattern of `[exemptions] after`
+  changes the form of the exemption comment, and it counts only when it also accepts the plain form. The baseline guard
+  reports a configuration that cannot be read, such as one in two files, in the same way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
   to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+- `uncontrolled-clock-or-locale` leaves out a read of the clock whose value only limits a polling loop
+  (`ClockDetector`). Such a read stands in the condition of the loop or of a branch inside it, such as
+  `if (Date.now() > end)`. It can also set a local variable that only such conditions read after the assignment, such
+  as `const end = Date.now() + ms`. A call of `date` in the shell reads no clock when `-d` or `--date` gives an instant:
+  `@<seconds>`, a time with an offset such as `2026-10-31T00:00:00Z`, or a date that `-u` or `TZ=UTC` reads in UTC.
+  The call depends on no time zone when a format without the names of the locale prints the instant in UTC or as
+  `+%s`, so `date -d 2026-03-01 +%s` stays a candidate.
 - `repeats-production-text` compares the string literals that an assertion compares, which are the values of
   `assertThat`, `expect`, the assertion functions, the assertions of testify that `always-passing-test` reads, also
   through `assert.New(t)`, `require.New(t)`, or a suite, and a string next to `==`, with the strings of the production
@@ -424,25 +479,50 @@ gives one finding per line where the detectors of two profiles of a file find it
     `assertEquals(0, x.size)` or `toBe(0)`, reads 0 as false and another number as true, and so do `hasSize`,
     `toHaveLength`, `toHaveCount`, and `Len` of testify. `isEmpty()` of AssertJ, and `Empty` and `Zero` of testify,
     expect false. The shell has no count that the rule reads.
-  - A string inside a call within a compared value, such as `assert.equal(words("a b c"), 3)` or
-    `assert.ok(!titleMatches("a b c", "d e f"))`, counts as compared text, because the syntax does not tell an input
-    apart from compared data such as `listOf("a b c")`. An exemption comment is the way to accept it.
+  - A string literal or a local value that is an argument of a call inside a compared value is a test input, such as
+    `"x"` in `assertThat(f("x")).isEqualTo("x")` or in `assertEquals("x", f("x"))`, and an argument after a label,
+    such as `f(text = "x")` or `f(text: "x")`, as well. In the shell, the call is a command of a command substitution
+    inside a compared value, such as `"$(bin/greet.sh "x")"`. A compared text with the same text as such an input of
+    the same test is supplied, wherever the input stands in the test. These calls give no input, so their texts stay
+    compared text:
+    - A search, such as `strings.Contains`, `contains`, `includes`, `grep`, or a search of `[searches]` of any profile
+      of the language or of `[tests.searches]`, and a call in the text that a search looks for, such as `[]byte("x")`
+      in `bytes.Contains(out, []byte("x"))`. Of `strings.Contains` and a search without a receiver with more than one
+      argument, such as `contains(out, "x")`, the first argument is the text that the search looks in.
+    - A call that builds the expected value, such as `fmt.Sprintf`, `errors.New`, a conversion such as `[]byte`,
+      `listOf`, `List.of`, `Regex`, `expect.stringContaining`, or `printf` and `echo` of the shell.
+    - A call in a matcher of a chain, such as `json("x")` in `assertThat(out).isEqualTo(json("x"))`, or in the
+      expectation of MockMvc, such as `jsonPath("$.m").value("x")` in `andExpect`.
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
-    code, so a test that shares a text with its driver gets a finding of `repeats-production-text`.
+    code, so a test that shares a text with its driver gets a finding of `repeats-production-text`. So do the strings
+    of a script without an extension, such as `bin/notify` with `#!/usr/bin/env bash`, in the language of its shebang.
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
     string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
-    wording of the production code cannot fail the assertion. The scanner does not follow a value from the literal to
-    the assertion, because the syntax does not show where a value comes from, so a literal with the same text before the
-    assertion counts as its input. A literal after the assertion cannot supply the asserted value.
+    wording of the production code cannot fail the assertion. Except for a local value, the scanner does not follow a
+    value from the literal to the assertion, because the syntax does not show where a value comes from, so a literal
+    with the same text before the assertion counts as its input. A literal outside the checks after the assertion
+    cannot supply the asserted value.
+  - A literal supplies a compared text that it contains, after its escapes `\n`, `\r`, and `\t` become spaces, such as
+    the text of a pane that ends with the message that the test compares. It also supplies a run of at least three words
+    of the compared text that no production phrase matches, and the rest of the text decides, such as `status 422:` of
+    `status 422: The file has active content`, where the test gave the reason of the server. The name of a test, the
+    first string of `it("...")`, `test("...")`, or `@test "..."`, supplies nothing.
   - A literal with a text that the production code spells out as a whole is a copy of the production text, such as
     the label of a button that the test clicks, and no input. The production code spells out a text when a production
     string contains it, or when a production string that a placeholder, an interpolation, or `+` continues builds it,
     such as `"Set my times to " + span` for `Set my times to 08:00-10:00`. `Phrases.of` marks such a production string
     as open on that side. A production string that only holds a part of the text, such as `the channel is archived` in
     `a prompt while the channel is archived`, does not make the text a copy.
-  - A literal in the value of a variable that the test compares as a whole, such as `want := "..."` before
-    `got != want`, is an expected value and no input. The value is one that starts with a string literal.
+  - A local value is an expected value when a check of the same test compares its name as a whole, such as
+    `val expected = "..."` before `isEqualTo(expected)` or `want := "..."` before `got != want`. Its value starts with
+    a string literal after `=` or `:=` outside the brackets of a call, and the shell reads an expansion of the name as
+    a whole, such as `"$expected"`. The literals of the value count as compared text up to the next assignment of the
+    name, and a finding names the line of the literal (`LocalValues`). A name that only a check of absence compares
+    gives no compared text.
+  - The literal of a local value is a test input when the test uses the name outside every check before a check reads
+    it, such as `send(prompt)` before `assertEquals(prompt, last())`. A copy of a text that the production code spells
+    out stays compared text, as for a literal in the assertion.
   - A test is a statement that an exemption comment above the test covers (`TestRanges`): an outermost statement that
     is no class and no group of tests, such as `describe`, with the lines of annotations above it. It is a function of
     Go with its subtests, a function inside a class of Kotlin, Swift, or Python, a call of `it` or `test`, or a test of
@@ -454,15 +534,40 @@ gives one finding per line where the detectors of two profiles of a file find it
     A text in such a call, or in a later call of its chain, is part of the expectation, up to a call of `results`,
     which gives the double its result, such as `Return` or `thenReturn`, so the result is a test input. An expectation
     of a spy of Jest or Vitest, such as `toHaveBeenCalledWith`, is part of an assertion.
+  - A regular expression compares the literal parts between its operators, such as `.*`, `.+`, a group, a class, a
+    quantifier, or an anchor, without the escapes of its literal characters, such as `\/` and `\.` (`Patterns`). A
+    regular expression is a regex literal, such as `/refused the token.*\/pi device add/`, or the first argument of
+    `Regex`, `RegExp`, `re.compile`, `re.search`, `re.match`, `re.fullmatch`, or `regexp.MustCompile`.
+  - A compared text repeats a production phrase when it holds one word of a value where the phrase is open: the text
+    after the value is the start of a phrase that a value opens, as `v1.2.0 has no valid SSH signature` is of
+    `$tag has no valid SSH signature of a key in ...`, or the text before the value is the end of a phrase that a value
+    continues. The end of one part of a template, the value, and the start of the next part count together, as
+    `already sent 10 files` does for `this run already sent ${n} files, the limit ...`. The phrases need at least the
+    `min-words` of the rule in the text (`PhraseIndex.crosses`).
+  - The rows of an array literal that a destructuring `for...of` reads are compared at each position whose name a check
+    in the body of the loop reads, such as the second value of each row of `for (const [path, reason] of cases)` with
+    `assert.ok(reason.test(sent.refusal))` (`LoopRows`). The array is the iterable or a declaration before the loop.
   - Each literal part of a template counts on its own, as an input and as an asserted text, as it does for the
     production code. A part that the test supplies is left out, and the other parts of the template still decide. The
     interpolations are values that the test computes, so the scanner can tell where a text comes from only for the
     literal parts, and a part that the test supplies cannot change with the production code while another part of the
     same template can. The finding keeps the line where the template starts.
+  - `compares-incidental-prose` gives no candidate for a command line or a list of names: a text with an option, such
+    as `-x` or `--max-filesize`, or with a name that holds an underscore and is no variable of the shell, such as
+    `stage_giphy`. In the measurement of seuhd-infra, each of the 8 false candidates that are no prose has such a word,
+    and none of the 10 true candidates has one.
   - `compares-incidental-prose` leaves out a text that the test supplies as well. Its principle is a sentence that no
     document defines, and its rationale a rewording that breaks the test while the behavior stays the same. The test
     defines its own input, and no change of the production code rewords it, so the text is not incidental prose of the
     behavior.
+- `fixed-sleep` leaves out a wait in a polling loop, which waits for a condition (`Loops`). Such a loop is a `while`
+  or `until` loop, a Go `for` without a range and without clauses, or a loop whose body leaves it with `break` or
+  `return`, unless each pass ends with such an exit. A loop with clauses polls when its condition is empty, negates,
+  or calls a function. It also polls when an operand of `&&` or `||` at the top level of its condition reads no
+  variable that the first clause declares, such as `emitted.length === 0` in
+  `for (let i = 0; i < 100 && emitted.length === 0; i++)`. The clauses of Go and of the arithmetic `for ((...))` of
+  the shell follow the same rule, and a loop over a count, such as `for (let i = 0; i < cases.length; i++)`, polls
+  nothing.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
@@ -483,7 +588,9 @@ with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as no
 against the baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as
 errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
 `ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
-ignores such a failed check.
+ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that runs the files of the glob,
+such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob that matches a file decides,
+and the other files run with the Bash of `[tests.bats] bash`.
 
 ### Limits of the test scanner
 
@@ -515,8 +622,18 @@ The profiles that exist miss these forms too:
 - `undiscovered-test` of Go does not report an example without `// Output:`, which `go test` compiles but does not run,
   because such an example often only documents the API, as two examples of cobra do.
 - `checks-calls-not-outcome` misses the counts of Sinon, such as `sinon.assert.callCount`.
-- `repeats-production-text` counts a string in the arguments of a call inside the actual value, such as
-  `count("a b c")`, as compared text.
+- `repeats-production-text` reads a string in the arguments of a call inside a compared value as a test input when the
+  call is no search, no builder of a value, and no matcher of a chain. A helper of the tests that searches the output,
+  such as `heading("Title")` in `expect(heading("Title")).toBeTruthy()`, thus gives an input, unless
+  `[tests.searches]` names it, and so does a constructor of an expected value in an assertion function, such as
+  `Problem("x")` in `assertEquals(Problem("x"), f())`.
+- `repeats-production-text` splits a regular expression into its parts only where a regex literal or a call that
+  builds a regular expression marks it, so a pattern in a string of an assertion, such as `toMatch("a.*b")` or
+  `assertRegex(out, "a.*b")`, counts as one text. It reads the rows of a destructuring loop of JavaScript and
+  TypeScript only, not a table of cases of Go, Kotlin, or Python.
+- `repeats-production-text` reads a local value only where a check compares its name as a whole. It misses `expected`
+  in `assertTrue(out.contains(expected))` and in `assert expected in out` of Python, and a value that the test declares
+  with a type, such as `val expected: String = "..."`.
 - `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
   a long name in these scripts, such as the name of a font, counts as several words.
 
@@ -564,17 +681,22 @@ which only the review skills and the hooks of these texts read. They have three 
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
   declaration (`CommentCode`). A row of a table, with a gap of two spaces between words, is a paragraph of its own, and
   a `\n` of a message breaks its line. A Markdown block is the text of an HTML line or of a GitHub alert too, and a
-  table of vocabulary to avoid quotes the words of its first column only. `Sources` makes the passages from the comment
-  extractor, the lines of `MarkdownLines`, a commit message, and the string literals of the message calls of the
-  comment profiles. `Instructions` makes one passage for each prose field of a catalog, at the line of its text, with
-  each line of a string that spans lines as a line of the passage.
+  table of vocabulary to avoid quotes the words of its first column only. A list item that opens with a label before
+  a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels, whose openings `AnaphoraDetector` does
+  not compare. `Sources` makes the passages from the comment extractor, the lines of `MarkdownLines`, a commit
+  message, and the string literals of the message calls and commands of the comment profiles and of `[messages]` of
+  the repository (`MessageSettings`), which also names the variables and the files that hold messages. `Instructions`
+  makes one passage for each prose field of a catalog, at the line of its text, with each line of a string that spans
+  lines as a line of the passage.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
-data, of the copies of `vendor`, or of the generated files of a language adapter. The words of a rule go through
-`AvoidedWords`, the mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of
-the repository, which names its replacement, only where a check of that entry runs on the same text and fails as the
-rule does: `no-avoided-words-in-comments` in the comments of a repository whose `[comments] rules` names it,
+data, of the copies of `vendor`, or of the generated files of a language adapter. `check/CheckedFiles.kt` is the one
+choice of these files, and `check-comments` and `check-messages` read the files that it chooses as well, so that the
+comment rules leave out the same files as the writing rules. The words of a rule go through `AvoidedWords`, the
+mechanism of `[vocabulary.avoid]`. A word that the repository also avoids gives way to the entry of the repository,
+which names its replacement, only where a check of that entry runs on the same text and fails as the rule does:
+`no-avoided-words-in-comments` in the comments of a repository whose `[comments] rules` names it,
 `no-avoided-words-in-markdown` in Markdown files, and `no-avoided-words-in-messages` in commit messages and messages. In
 the texts of a session, `no-avoided-words-in-messages` gives a note, so the rule keeps its finding and
 `no-avoided-words-in-messages` adds the note. An exemption comment with the key of a writing rule exempts the lines that
@@ -622,8 +744,10 @@ definitions.
   error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
   it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
-  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`. A file
-  that Git ignores is skipped.
+  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`, also a
+  script without an extension. The launcher starts the JVM for an edit of a file without an extension only when its
+  first line starts with `#!`, and the CLI then finds the language by the interpreter. A file that Git ignores is
+  skipped.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.
@@ -647,7 +771,11 @@ definitions.
   it compares with HEAD, and after a commit with HEAD^. At the end of every turn, it compares with the baseline that the
   session record holds from `UserPromptSubmit`, or with HEAD without a record, so that raising a count through the shell
   or in a commit of the turn blocks the end of the turn. The message says that the baseline only falls and how to
-  restore it, and it shows the exemption comment in the form of `[exemptions] after`.
+  restore it, and it shows the exemption comment in the form of `[exemptions] after`. Against a state that set up
+  code-slop without a baseline, the message names that state and advises to delete the new baseline. A state before
+  the adoption, which the session record keeps in `adopted`, passes every baseline. A turn that removes the
+  configuration and adds it again with a higher baseline still fails, because the Stop hook compares with the start of
+  the turn and CI with the base of the pull request.
 -  `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop`
   set to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3,
   and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default

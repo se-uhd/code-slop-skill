@@ -114,10 +114,11 @@ test('adds the prices', () => {
 })
 '''
 
-# The queries of Testing Library search an element by its text, and the matcher of jest-dom passes when the query finds
-# the element. With `.not` before the matcher, `repeats-production-text` reads the check as one of absence.
+# The queries of Testing Library search an element by its text, `querySelector` of the DOM by a selector, such as one of
+# its label, and the matcher of jest-dom passes when the query finds the element. With `.not` before the matcher,
+# `repeats-production-text` reads the check as one of absence.
 [searches]
-calls = ['(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)']
+calls = ['(?:query|get|find)(?:All)?By(?:Text|LabelText|PlaceholderText|DisplayValue|AltText|Title)', 'querySelector(?:All)?']
 present = ["toBeInTheDocument"]
 
 [diff]

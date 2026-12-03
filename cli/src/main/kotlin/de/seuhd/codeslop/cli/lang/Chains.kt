@@ -32,6 +32,9 @@ class Chain(
     /** The names of the links, joined with dots, such as `it.only.each`. */
     val name: String get() = links.joinToString(".") { it.name }
 
+    /** Whether the chain starts at the current object, `this` or `super`, as in `this.host.notify(x)`. */
+    val currentObject: Boolean get() = links.first().name in CURRENT_OBJECT
+
     /** The arguments of the first call of [link]. */
     fun arguments(link: Link): List<IntRange> =
         link.calls
@@ -186,6 +189,7 @@ private fun sameLine(
 ): Boolean = index in 1 until tokens.size && tokens.line(index) == tokens.line(index - 1)
 
 private const val SCRIPT = "typescript"
+private val CURRENT_OBJECT = setOf("this", "super")
 private val IDENTIFIER = Regex("""^[A-Za-z_$][\w$]*$""")
 private val TRAILING_LAMBDAS = setOf("kotlin", "swift")
 
@@ -261,8 +265,6 @@ class Call(
                 "repeat",
                 "new",
                 "async",
-                "super",
-                "this",
                 "init",
                 "where"
             )
@@ -277,8 +279,9 @@ class Call(
         }
 
         /**
-         * The calls of [file], in the order of the code. A reserved word of the language starts no call, such as
-         * `assert` of Python. In Kotlin, `await` is a name, such as of Awaitility.
+         * The calls of [file], in the order of the code. A reserved word starts no call, such as `assert` of Python,
+         * and in Kotlin `await` is a name, such as of Awaitility. A call through `this` or `super` keeps the word in
+         * its name, as in `this.host.notify`, and `this(x)` and `super(x)` of a constructor are no calls.
          */
         fun of(file: SourceFile): List<Call> {
             val tokens = file.tokens
@@ -289,13 +292,15 @@ class Call(
                         tokens[index].text !in keywords && !declared(tokens, index)
                 }.mapNotNull { Chain.at(tokens, it) }
                 .flatMap { chain ->
-                    chain.links.indices.filter { chain.links[it].called }.map { position ->
-                        Call(
-                            chain,
-                            position,
-                            file.imports.resolve(chain.links.take(position + 1).joinToString(".") { it.name })
-                        )
-                    }
+                    chain.links.indices
+                        .filter { chain.links[it].called && (it > 0 || !chain.currentObject) }
+                        .map { position ->
+                            Call(
+                                chain,
+                                position,
+                                file.imports.resolve(chain.links.take(position + 1).joinToString(".") { it.name })
+                            )
+                        }
                 }
         }
     }

@@ -28,7 +28,7 @@ class Loosening(
             addAll(rules())
             addAll(searches())
             addAll(exemptions())
-            addAll(listOfNotNull(bash()))
+            addAll(bash())
             addAll(hooks())
         }
 
@@ -115,14 +115,29 @@ class Loosening(
     // plain form, which comes without a prefix
     private fun plain(pattern: String): Boolean = runCatching { Regex(pattern).matches("") }.getOrDefault(true)
 
-    private fun bash(): String? {
+    private fun bash(): List<String> {
         val before = base.string(BASH)
         val after = current.string(BASH)
         val change = if (after == null) "removes [tests.bats] bash" else "sets [tests.bats] bash to $after"
-        return "$change, so ignored-check-status no longer flags [[ ]] and (( )) in the middle of a test".takeIf {
-            before != null && old(before) && (after == null || !old(after))
-        }
+        val files =
+            base.table(BASH_FILES).values.mapNotNull { (glob, version) ->
+                val kept = current.table(BASH_FILES).values[glob] as? String
+                val entry = "[tests.bats.bash-files] \"$glob\""
+                val text = if (kept == null) "removes $entry" else "sets $entry to $kept"
+                text.takeIf { version is String && newer(version, kept ?: after) }
+            }
+        val changes =
+            buildList {
+                if (before != null && newer(before, after)) add(change)
+                addAll(files)
+            }
+        return changes.map { "$it, so ignored-check-status no longer flags [[ ]] and (( )) in the middle of a test" }
     }
+
+    private fun newer(
+        before: String,
+        after: String?
+    ): Boolean = old(before) && (after == null || !old(after))
 
     private fun hooks(): List<String> =
         listOf("tests", "stop").filter { base.bool("hook.$it") != false && current.bool("hook.$it") == false }.map {
@@ -143,6 +158,7 @@ class Loosening(
         private const val MIN_WORDS = "min-words"
         private const val AFTER = "exemptions.after"
         private const val BASH = "tests.bats.bash"
+        private const val BASH_FILES = "tests.bats.bash-files"
         private const val BOUNDARY_CONSTANT = "boundary-from-production-constant"
         private const val FOUR = 4
 

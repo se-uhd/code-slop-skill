@@ -14,7 +14,7 @@ class TestRangesTest {
         path: String,
         text: String
     ): List<IntRange> {
-        val file = SourceFile(path, Languages.of(path)!!, text)
+        val file = SourceFile(path, Languages.of(path) { text }!!, text)
         return TestRanges(file).ranges.map { file.tokens.line(it.first)..file.tokens.line(it.last) }
     }
 

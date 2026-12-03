@@ -1,0 +1,11 @@
+export function limit(sent: number): string {
+  return `this run already sent ${sent} files, the limit of the Mattermost server`;
+}
+
+export function notice(hash: string): string {
+  return `Mattermost: the plugin refused the device token. Add this Mac with /pi device add <name> ${hash} and run /mm-connect.`;
+}
+
+export function refuse(path: string): string {
+  return path.endsWith(".zip") ? `${path} is not in the list of the types` : `${path} is outside the directories of the project`;
+}

@@ -6,7 +6,52 @@
   [ "$output" = "Your order is on its way" ] # variant M7c repeats-production-text
 }
 
+@test "reports the order of a local value" {
+  run bin/deploy.sh
+  expected="Your order is on its way" # variant M7r repeats-production-text: a local value that a test command reads
+  [ "$output" = "$expected" ]
+}
+
+@test "reports the order of a local value to an assertion" {
+  run bin/deploy.sh
+  local expected='Your order is on its way' # variant M7s repeats-production-text: a local value that bats-assert reads
+  assert_output "${expected}"
+}
+
+@test "echoes the order of an argument" {
+  [ "$(bin/deploy.sh "Your order is on its way today")" = "Your order is on its way today" ]
+}
+
+@test "echoes the order of a local value" {
+  text="Your order is on its way today"
+  assert_equal "$(bin/deploy.sh "$text")" "$text"
+}
+
+@test "counts the order in the log" {
+  assert_equal "$(grep -c "Your order is on its way" log)" 1 # variant M7u repeats-production-text: the text of a search
+}
+
 @test "reports no order without one" {
   run bin/deploy.sh --empty
   [[ $output != *"Your order is on its way"* ]]
+}
+
+@test "K05 refuses a tag without a signature, as deploy.bats:235 of seuhd-infra" {
+  run bin/deploy.sh v1.2.0
+  [[ $output == *"v1.2.0 has no valid SSH signature"* ]] # variant K05 repeats-production-text: a value before the start of a phrase
+}
+
+@test "K06 names the certificate to restore, as nas-acme.bats:974 of seuhd-infra" {
+  run bin/deploy.sh
+  [[ ${lines[-1]} == *"ERROR: in Control"*"make godbzN the default again, and then delete"* ]] # variant K06 repeats-production-text: a value between two phrases
+}
+
+@test "K07 refuses the signers, as commands.bats:682 of seuhd-infra" {
+  run bin/deploy.sh
+  [[ $output == *"ERROR: $SIGNERS is missing or can be changed by others than root"* ]] # variant K07 repeats-production-text
+}
+
+@test "K08 records a command line, which is no prose" {
+  run bin/deploy.sh
+  [[ $output == *"curl --max-filesize 200M --output the bundle"* ]]
 }

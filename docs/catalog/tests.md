@@ -8,7 +8,7 @@ files instead.
 | asserts-only-own-setup | The assertion checks only what the test set up | judgment |  |
 | sets-unit-configuration | The test sets a configuration value of the unit under test | deterministic | go/testing |
 | expected-from-code-under-test | The expected value comes from the code under test | judgment |  |
-| boundary-from-production-constant | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm |
+| boundary-from-production-constant | The test takes a boundary value from the constant of the production check | deterministic | kotlin/jvm, typescript/node |
 | always-passing-test | The test cannot fail | deterministic | go/testify, go/testing, kotlin/assertj, kotlin/junit5, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | ignores-input-request-status | The test ignores the status of the request that loads its input | judgment |  |
 | logs-instead-of-failing | The test logs instead of failing | deterministic | go/testing |
@@ -20,7 +20,7 @@ files instead.
 | tests-copied-production-function | The tests exercise a copy of a production function | deterministic | all languages |
 | rewrites-own-expected-output | The test rewrites its own expected output | heuristic | kotlin/jvm, typescript/node |
 | race-bypasses-guard | A race keeps the guard under test from running | judgment |  |
-| double-discards-needed-data | A test double discards the data that a rule needs | heuristic | go/testing |
+| double-discards-needed-data | A test double discards the data that a rule needs | heuristic | go/testing, typescript/node |
 | fixture-misses-failing-case | A fixture cannot produce the failing case | judgment |  |
 | ignored-check-status | A check whose status the runner ignores | deterministic | shell/bats |
 | caught-assertion-in-double | An assertion inside a double whose error the production code catches | heuristic |  |
@@ -29,7 +29,7 @@ files instead.
 | compares-incidental-prose | The test compares incidental prose | heuristic | all languages |
 | compares-error-by-text | The test compares an error by its text instead of its identity | deterministic | go/testify, go/testing |
 | checks-calls-not-outcome | The test checks calls, call counts, or call order where the outcome is observable | heuristic, baseline | go/testify, kotlin/mockito, kotlin/mockk, typescript/jest, typescript/node-test, typescript/vitest |
-| reaches-into-internals | The test reaches into internals | deterministic | kotlin/jvm |
+| reaches-into-internals | The test reaches into internals | deterministic | kotlin/jvm, typescript/node |
 | checks-structure-without-contract | The test checks the structure of an output that is not a contract | judgment |  |
 | searches-console-for-log-level | The test decides on a log level by searching the console text | deterministic | kotlin/spring-boot-test |
 | checks-generated-artifact-identifier | The test checks an internal identifier of a generated artifact | judgment |  |
@@ -41,7 +41,7 @@ files instead.
 | double-instead-of-real-value | A double where a real value or a fake fits | judgment |  |
 | production-code-only-for-tests | Production code that exists only for tests | judgment |  |
 | double-reads-arguments-by-position | A double that reads arguments by position | heuristic | shell/bats, typescript/node |
-| proof-by-absent-log-line | Nothing changed, proven only by the absence of a log line | heuristic |  |
+| proof-by-absent-log-line | Nothing changed, proven only by the absence of a log line | heuristic | shell/bats |
 | runner-skips-test-form | The runner skips a test because of its form | deterministic | kotlin/junit5 |
 | undiscovered-test | The runner does not discover the test | deterministic | go/testing |
 | assertion-not-awaited | An asynchronous assertion that nobody awaits | deterministic | typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
@@ -49,8 +49,8 @@ files instead.
 | skip-without-reason | A test that skips itself without a reason | deterministic | go/testing, kotlin/junit5, kotlin/testcontainers, shell/bats, swift/xctest, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | focused-test | A focused test that turns off the others | deterministic | shell/bats, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | callback-assertion-never-runs | An assertion in a callback that never runs | judgment |  |
-| swallowed-failure | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm |
-| broad-expected-failure | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
+| swallowed-failure | A swallowed failure | deterministic | kotlin/junit5, kotlin/jvm, shell/bats |
+| broad-expected-failure | An expected failure that is too broad | deterministic | go/testify, kotlin/assertj, kotlin/junit5, shell/bats, typescript/jest, typescript/node-test, typescript/playwright, typescript/vitest |
 | expected-failure-around-several-statements | An expected failure around several statements | judgment |  |
 | weak-assertion-of-known-value | A weak assertion where the exact value is known | heuristic | kotlin/assertj, kotlin/spring-boot-test, typescript/jest, typescript/vitest |
 | fixed-wait-to-settle | A fixed wait | judgment |  |
@@ -110,8 +110,9 @@ Exemption: `code-slop: allow sets-unit-configuration <reason>`
   script, and the review judges it.
 - Not in `swift/xctest`: A type receives its settings through its initializer, so a test that sets one passes it as an
   argument, and the review judges it.
-- Not in `typescript`: A module receives its settings as options, so a test that sets one passes it as an option, and
-  the review judges it.
+- Not in `typescript`: A wait or a limit of the unit is an option or an argument with the syntax of any other value,
+  such as `pollMs: 20`, and only its default in the production code shows that the test changes it, which the review
+  compares.
 
 ### expected-from-code-under-test: The expected value comes from the code under test
 
@@ -146,8 +147,6 @@ Exemption: `code-slop: allow boundary-from-production-constant <reason>`
 - Not in `shell/bats`: Shell has no constants of a production check that a test could reference.
 - Not in `swift/xctest`: Static constants are referenced like any other member, so a reference cannot be told from a
   local value, and the review judges it.
-- Not in `typescript`: Constants are imported under any name, so a reference cannot be told from a local value, and the
-  review judges it.
 
 ### always-passing-test: The test cannot fail
 
@@ -478,8 +477,6 @@ Fix: Catch only the error that the code throws, or use the assertion for an expe
 Exemption: `code-slop: allow swallowed-failure <reason>`
 
 - Not in `go`: A failed test stops its goroutine through runtime.Goexit, which recover does not catch.
-- Not in `shell/bats`: A check that || true swallows is a case of `ignored-check-status`, which the review judges beyond
-  the && form.
 - Not in `swift/xctest`: A failed assertion of XCTest records the failure and throws nothing, so a catch cannot swallow
   it.
 - Not in `typescript`: An empty catch around an assertion is rare, and the review judges it.
@@ -500,7 +497,6 @@ Exemption: `code-slop: allow broad-expected-failure <reason>`
 - Not in `kotlin/spring-boot-test`: Spring Boot Test does not expect failures. The assertions of the runner and of
   AssertJ do.
 - Not in `kotlin/testcontainers`: Testcontainers does not expect failures.
-- Not in `shell/bats`: A test checks the status of run, and the review judges a check that accepts any nonzero status.
 - Not in `swift/xctest`: XCTAssertThrowsError takes a closure that checks the error, and the review judges a missing
   one.
 
@@ -622,8 +618,6 @@ References:
 - Not in `shell/bats`: A test sources the script and sees its functions by design, which the review judges.
 - Not in `swift/xctest`: @testable import widens the access of a module by design, so the review judges what a test
   reads.
-- Not in `typescript`: Private members are private only for the compiler, so a test that reaches one does so through a
-  cast, which the review judges.
 
 ### checks-structure-without-contract: The test checks the structure of an output that is not a contract
 

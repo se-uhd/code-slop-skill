@@ -86,6 +86,29 @@ class WeakeningTest {
     }
 
     @Test
+    fun `counts by the profile of the new version, when a change adds its import and removes the assertion`() {
+        val spec = "tests/d.spec.ts"
+        repository.write(spec, "test('d', async () => {\n  expect(page).toHaveTitle('Cart')\n})\n")
+        repository.commit()
+
+        repository.write(spec, "import { test } from '@playwright/test'\ntest('d', async () => {})\n")
+
+        assertThat(weakened(spec)).containsExactly(spec)
+    }
+
+    @Test
+    fun `counts no syntax of a framework that applies to neither version`() {
+        val spec = "tests/e.spec.ts"
+        val import = "import { test } from '@playwright/test'\n"
+        repository.write(spec, "${import}test('e', async () => {})\n")
+        repository.commit()
+
+        repository.write(spec, "${import}test('e', async () => {})\nconst it = { skip: () => {} }\nit.skip()\n")
+
+        assertThat(weakened(spec)).isEmpty()
+    }
+
+    @Test
     fun `a lower threshold of a build file fails, and a higher one and an unchanged one pass`() {
         repository.write("gradle.properties", "coverageLines=0.90\nmutationThreshold=90\ntestStrengthThreshold=90\n")
         repository.commit()

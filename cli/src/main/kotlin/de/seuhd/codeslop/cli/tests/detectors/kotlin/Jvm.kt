@@ -16,6 +16,8 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.PatternDetector
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
+import de.seuhd.codeslop.cli.tests.detectors.common.ClockDetector
+import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 
 private const val PROFILE = "kotlin/jvm"
 
@@ -241,13 +243,11 @@ class JvmSourceText : Detector {
 
 /** `uncontrolled-clock-or-locale`: the wall clock. */
 class JvmClock :
-    PatternDetector(
-        "uncontrolled-clock-or-locale",
+    ClockDetector(
         PROFILE,
         """\b(?:Instant|LocalDate|LocalDateTime|ZonedDateTime|OffsetDateTime|LocalTime)\.now\s*\(\s*\)|""" +
             """\bSystem\.currentTimeMillis\s*\(""",
-        "The test reads the wall clock. Pass a fixed clock if an assertion depends on the time.",
-        Severity.CANDIDATE
+        "The test reads the wall clock. Pass a fixed clock if an assertion depends on the time."
     )
 
 /** `swallowed-failure`: runCatching around the code under test can swallow a failure. */
@@ -441,7 +441,7 @@ class JvmConstraintConstant : Detector {
     private fun scopes(file: SourceFile): List<Receiver> {
         val tokens = file.tokens
         val lambdas =
-            file.calls.mapNotNull { call ->
+            file.calls.filter { !it.chain.currentObject }.mapNotNull { call ->
                 val lambda = call.link.lambda ?: return@mapNotNull null
                 val range = tokens.inside(lambda)
                 when {
@@ -548,8 +548,6 @@ internal object Constants {
     )
 
     private val DECLARATIONS = setOf("class", "object", "interface")
-    private val LIMITS = setOf("max", "min", "maximum", "minimum", "limit")
-    private val PARTS = Regex("_|(?<=[a-z0-9])(?=[A-Z])")
 
     /**
      * The constants of the production code whose names hold a word of a limit, such as `MAX_TITLE` or `TITLE_LIMIT`, or
@@ -563,13 +561,10 @@ internal object Constants {
             context
                 .production("kotlin")
                 .flatMap { constants(it) }
-                .filter { constant -> limit(constant.name) || prefixes.any { constant.name.startsWith(it) } }
+                .filter { constant -> Limits.limit(constant.name, prefixes) }
                 .distinct()
                 .groupBy { it.name }
         }
-
-    /** Whether a part of [name], split at `_` and at a capital after a small letter, is a word of a limit. */
-    fun limit(name: String): Boolean = name.split(PARTS).any { it.lowercase() in LIMITS }
 
     fun packageOf(file: SourceFile): String {
         val tokens = file.tokens

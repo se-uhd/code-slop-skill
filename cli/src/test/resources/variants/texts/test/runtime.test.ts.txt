@@ -1,0 +1,27 @@
+import { it, expect } from "vitest";
+import { Runtime, type Host } from "../src/runtime";
+
+// The fake host of fake-host.ts:45 of pi-mattermost, whose notices the production code sends with this.host.notify.
+class FakeHost implements Host {
+  readonly notices: string[] = [];
+
+  notify(text: string, level: string): void {
+    this.notices.push(`${level}: ${text}`);
+  }
+
+  // A search through this in a check of absence passes without its text, so the text is not compared.
+  expectNoURLNotice(): void {
+    expect(this.notices.includes("Mattermost: set mattermost.url in the settings of pi to connect.")).toBe(false);
+  }
+
+  expectConnected(): void {
+    expect(this.notices.includes("info: Mattermost: this session is connected to the channel.")).toBe(true); // variant K44 repeats-production-text: a search through this
+  }
+}
+
+it("K44 connects with a URL, as runtime.ts:147 and runtime.ts:162 of pi-mattermost", () => {
+  const host = new FakeHost();
+  new Runtime(host, "https://chat.example.org").connect();
+  host.expectNoURLNotice();
+  host.expectConnected();
+});

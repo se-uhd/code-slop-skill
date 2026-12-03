@@ -332,6 +332,26 @@ class KotlinDetectorsTest {
     }
 
     @Test
+    fun `finds a top-level limit in the scope of run, apply, let, and also on this, which keep the scope`() {
+        val production = mapOf("src/main/kotlin/Limits.kt" to "package shop\n\nconst val MAX_ITEMS = 5\n")
+        val text =
+            """
+            package shop
+
+            class CartTest {
+                fun limits() {
+                    val run = this.run { MAX_ITEMS + 1 }
+                    val apply = this.apply { MAX_ITEMS }
+                    val let = this.let { MAX_ITEMS }
+                    val also = this.also { MAX_ITEMS }
+                }
+            }
+            """.trimIndent()
+
+        assertThat(lines(JvmConstraintConstant(), text, production)).containsExactly(5, 6, 7, 8)
+    }
+
+    @Test
     fun `finds the class of a constant in a companion object with a name`() {
         val production =
             mapOf(

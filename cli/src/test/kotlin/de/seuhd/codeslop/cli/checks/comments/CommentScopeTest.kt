@@ -7,9 +7,11 @@ import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.Toml
+import de.seuhd.codeslop.cli.vendor.Vendor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 /** The rules that `check-comments` applies: the comment rules of `[comments]` and the writing rules of `[writing]`. */
@@ -99,6 +101,49 @@ class CommentScopeTest {
         val violations = check(files, "[comments]\nexclude = [\"vendor/**\"]\n$WRITING")
 
         assertThat(violations).containsExactly("src/a.ts:1 no-typographic-characters")
+    }
+
+    @Test
+    fun `the comment rules leave out the copies that vendor writes, the test data, and the generated files`() {
+        val repository = GitRepository.init(dir.resolve("vendored"))
+        repository.write("bin/deploy.sh", "#!/bin/sh\ntrue\n# Deploys the stack.\ntrue\n")
+        repository.write("tests/fixtures/stub.sh", "#!/bin/sh\ntrue\n# Answers every call.\ntrue\n")
+        repository.write("dist/app.js", "exports.a = 1\n// The build.\nexports.b = 2\n")
+        val config =
+            Config(
+                Toml.parse("[comments]\nlanguages = [\"shell\", \"typescript\"]\n[vendor]\nlanguages = [\"shell\"]\n")
+            )
+        Vendor(repository.root, config, version = "2026-12").write()
+        val copies =
+            listOf(
+                ".claude/hooks/code-slop-hook.sh",
+                ".claude/hooks/code-slop.sh",
+                ".claude/code-slop/catalog/mutation/shell-sampler/mutation-run.sh"
+            )
+
+        val all = CommentCheck().check(CheckRequest(repository.root, config, CheckTarget.Files(emptyList())))
+        val edited =
+            CommentCheck().check(
+                CheckRequest(repository.root, config, CheckTarget.Files(copies.map(Path::of)))
+            )
+
+        assertThat(copies.map { repository.root.resolve(it) }).allMatch { Files.isRegularFile(it) }
+        assertThat(all.violations.map { it.path }.distinct()).containsExactly("bin/deploy.sh")
+        assertThat(edited.violations).isEmpty()
+    }
+
+    @Test
+    fun `a glob of the exclude list of the comment table leaves out a requested file as well`() {
+        val repository = GitRepository.init(dir.resolve("requested"))
+        repository.write("vendor/b.ts", "// The cache — the copy.\nconst b = 1;\n")
+        val config = Config(Toml.parse("[comments]\nexclude = [\"vendor/**\"]\n$WRITING"))
+
+        val result =
+            CommentCheck().check(
+                CheckRequest(repository.root, config, CheckTarget.Files(listOf(Path.of("vendor/b.ts"))))
+            )
+
+        assertThat(result.violations).isEmpty()
     }
 
     @Test

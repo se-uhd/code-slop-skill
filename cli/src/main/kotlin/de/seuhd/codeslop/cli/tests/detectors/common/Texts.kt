@@ -9,7 +9,8 @@ import de.seuhd.codeslop.cli.tests.Severity
 /**
  * `repeats-production-text`: an asserted text that the production code spells out as well, so a change of the wording
  * fails the test. An asserted text is a string literal that an assertion compares, but not the name of a test, the
- * message of an assertion, or a text that the test expects to be absent.
+ * message of an assertion, or a text that the test expects to be absent. The assertion can compare a local value with
+ * the literal by its name.
  */
 class TextSpelledTwice : Detector {
     override val rule = "repeats-production-text"

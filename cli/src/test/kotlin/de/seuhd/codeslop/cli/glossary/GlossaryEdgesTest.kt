@@ -159,6 +159,43 @@ class GlossaryEdgesTest {
     }
 
     @Test
+    fun `reads each line of a comment at its line, without the lines that an exemption comment exempts`() {
+        val terms = Terms(Config.EMPTY)
+        val text =
+            "// code-slop: allow no-avoided-words-in-comments the comment quotes an old name\n/* a stale entry\n" +
+                " * a stale key */\nval a = 1\n\n// a cache entry\n// a cache key\nval b = 2\n"
+
+        terms.add("A.kt", text)
+
+        assertThat(terms.lines.map { it.line to it.text }).containsExactly(6 to "a cache entry", 7 to "a cache key")
+    }
+
+    @Test
+    fun `reads a string literal of production code as prose from three words of two letters or more`() {
+        val terms = Terms(Config.EMPTY)
+
+        terms.add("App.kt", "val a = \"the big cart\"\nval b = \"a big cart\"\nval c = \"x1 y2 z3\"\n")
+
+        assertThat(terms.lines.map { it.line to it.text }).containsExactly(1 to "the big cart")
+    }
+
+    @Test
+    fun `the command reads a script without an extension by its shebang, and leaves out a generated one`() {
+        val repository = GitRepository.init(dir.resolve("scripts"))
+        repository.write("bin/notify", "#!/usr/bin/env bash\n# a cache entry\nCACHE_ENTRY=1\n# a cache entry\n")
+        repository.write(".venv/bin/pip", "#!/usr/bin/env python3\n# a stale entry\n# a stale entry\nSTALE_ENTRY = 1\n")
+        repository.write("bin/README", "a stale entry\n\na stale entry\n")
+
+        val table =
+            GlossaryCommand(
+                repository.root,
+                Config.EMPTY
+            ).run(check = false, glossaryPath = null, exclude = emptyList(), minUses = 2)
+
+        assertThat(table.notes.drop(1)).anyMatch { "cache entry" in it }.noneMatch { "stale entry" in it }
+    }
+
+    @Test
     fun `an abbreviation ends no sentence, a term in a longer term is no use, and a lowercase article counts`() {
         val glossary =
             Glossary(

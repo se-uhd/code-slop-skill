@@ -178,7 +178,7 @@ class AbsentTextsTest {
     }
 
     @Test
-    fun `leaves out the text of node assert where the test expects false, but not the input of a call`() {
+    fun `leaves out the text of node assert where the test expects false, and the input of a call`() {
         val text =
             """
             assert.ok(!titles.includes("$OLD"));
@@ -192,7 +192,7 @@ class AbsentTextsTest {
             checks.ok(greet() !== "$GREETING");
             """.trimIndent()
 
-        assertThat(lines("test/greet.test.ts", text, "src/greet.ts")).containsExactly(3, 5, 8, 9)
+        assertThat(lines("test/greet.test.ts", text, "src/greet.ts")).containsExactly(3, 5, 9)
     }
 
     @Test

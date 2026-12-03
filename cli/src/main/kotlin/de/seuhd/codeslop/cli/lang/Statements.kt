@@ -64,6 +64,28 @@ fun Tokens.statementEnd(
 }
 
 /**
+ * The indices of the statement that holds the token at [index], from the outermost parenthesis or bracket around the
+ * token inside its block back to the first token of the statement. A pair of brackets is one step, and the statement
+ * starts after `;`, after an opening bracket, or at a line break where it does not [continues].
+ */
+fun Tokens.statementBefore(index: Int): Sequence<Int> {
+    val from = enclosings(index).takeWhile { !isSymbol(it, "{") }.lastOrNull() ?: index
+    return generateSequence(from.takeIf { it in indices }) { current ->
+        val previous = current - 1
+        group(previous).first.takeIf { previous >= 0 && !boundary(previous, current) }
+    }
+}
+
+private val OPENINGS = setOf("(", "[", "{")
+
+private fun Tokens.boundary(
+    previous: Int,
+    current: Int
+): Boolean =
+    isSymbol(previous, ";") || (this[previous].kind == Token.Kind.SYMBOL && this[previous].text in OPENINGS) ||
+        !continues(previous, current)
+
+/**
  * The spans among [strings] of the string literals that are statements of their own, such as the docstrings of Python.
  * No bracket is open around such a literal, and a statement ends before it and after it. A prefix such as `r` belongs
  * to the literal.

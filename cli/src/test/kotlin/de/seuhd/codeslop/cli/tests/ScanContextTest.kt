@@ -16,7 +16,7 @@ class ScanContextTest {
     lateinit var work: Path
 
     private fun context(files: List<String>? = null) =
-        ScanContext(work.toRealPath(), Config.EMPTY, TestFiles(Config.EMPTY), Profile.bundled, files)
+        ScanContext(work.toRealPath(), Config.EMPTY, TestFiles(work.toRealPath(), Config.EMPTY), Profile.bundled, files)
 
     private fun write(
         path: String,
@@ -29,7 +29,7 @@ class ScanContextTest {
     private fun source(
         path: String,
         text: String
-    ) = SourceFile(path, Languages.of(path)!!, text)
+    ) = SourceFile(path, Languages.of(path) { text }!!, text)
 
     @Test
     fun `lists the tracked and new files of the repository but not the ignored ones`() {
@@ -129,7 +129,7 @@ class ScanContextTest {
             Config(
                 mapOf("tests" to mapOf("rules" to mapOf("repeats-production-text" to mapOf("min-words" to 4L))))
             )
-        val context = ScanContext(work, config, TestFiles(config), emptyList(), emptyList())
+        val context = ScanContext(work, config, TestFiles(work, config), emptyList(), emptyList())
 
         assertThat(context.ruleConfig("repeats-production-text").int("min-words")).isEqualTo(4)
         assertThat(context.ruleConfig("fixed-sleep").int("min-words")).isNull()

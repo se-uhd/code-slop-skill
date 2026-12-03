@@ -12,7 +12,7 @@ class StatementScopeTest {
         path: String,
         text: String
     ): List<Int> {
-        val file = SourceFile(path, Languages.of(path)!!, text)
+        val file = SourceFile(path, Languages.of(path) { text }!!, text)
         val allowances = Allowances(file, ExemptionComment(emptyList(), setOf("fixed-sleep")), classBodies = false)
         return (1..text.split('\n').size).filter { allowances.covers("fixed-sleep", it) }
     }

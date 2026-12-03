@@ -14,7 +14,7 @@ class CommentExtractor(
     private val exemptionComment: ExemptionComment
 ) {
     fun groups(file: SourceFile): List<CommentGroup> {
-        val bodies = syntax.functionKeyword?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
+        val bodies = syntax.functionLead?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
         val exempt = exempt(file)
         val single =
             file.comments.map { span ->

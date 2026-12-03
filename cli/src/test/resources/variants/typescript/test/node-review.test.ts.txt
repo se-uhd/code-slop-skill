@@ -19,3 +19,13 @@ test("t", async () => {
   await sleep(1000); // variant N08 fixed-sleep
   await scheduler.wait(1000); // variant N09 fixed-sleep
 });
+test("waits for an event with a limit, as in test/extension/prompts.test.ts of pi-mattermost", async () => {
+  const emitted: number[] = [];
+  void load().then(() => emitted.push(1));
+  for (let i = 0; i < 100 && emitted.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(emitted.length, 1);
+});
+test("sleeps once for each case", async () => {
+  const cases = [1, 2];
+  for (let i = 0; i < cases.length; i++) await new Promise((resolve) => setTimeout(resolve, 20)); // variant N10 fixed-sleep
+});

@@ -12,7 +12,7 @@ internal class Layout(
     plugin: Resources,
     version: String
 ) {
-    val manifest: String = vendor.string("manifest") ?: "${Vendor.DATA_DIR}/vendor.tsv"
+    val manifest: String = vendor.string("manifest") ?: Vendor.MANIFEST
     val launcher: String? = vendor.string("launcher").orDefault(DEFAULT_LAUNCHER)
 
     private val configuredRunner = vendor.string("runner")
