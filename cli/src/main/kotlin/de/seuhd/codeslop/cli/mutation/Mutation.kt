@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.mutation
 
+import de.seuhd.codeslop.cli.util.Git
 import java.io.PrintStream
 import java.nio.file.Path
 import java.util.ServiceLoader
@@ -86,7 +87,12 @@ interface MutationMode {
         val workingDir: Path,
         val out: PrintStream,
         val err: PrintStream
-    )
+    ) {
+        /** The repository: `--root` relative to the working directory, or the worktree of the working directory. */
+        fun root(outside: String): Path =
+            values["--root"]?.let { workingDir.resolve(it) } ?: Git.toplevel(workingDir)
+                ?: throw MutationModeException(outside)
+    }
 }
 
 /** A wrong use of a [MutationMode], which the command line reports as a wrong use of its options. */
