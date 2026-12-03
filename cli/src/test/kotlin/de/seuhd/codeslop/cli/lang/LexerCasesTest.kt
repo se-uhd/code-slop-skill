@@ -152,7 +152,7 @@ class LexerCasesTest {
         val text =
             "# syntax=docker/dockerfile:1\nFROM debian\n  # a\nRUN echo # b \\\n# c\n  && true\n" +
                 "RUN <<EOF python3\n#!/usr/bin/env python3\n# d\nEOF\n# e\nCOPY <<-'A' <<B /x\n\t# f\n\tA\n# g\nB\n" +
-                "RUN cat <<< \"x\" && echo \$((1<<2))\n# h\n"
+                "RUN cat <<< \"x\" && echo $((1<<2))\n# h\n"
 
         val parts = lex(text, DockerfileLanguage())
 
