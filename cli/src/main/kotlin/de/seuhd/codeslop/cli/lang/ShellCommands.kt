@@ -42,8 +42,13 @@ class ShellCommands(
     init {
         val text = StringBuilder(file.text)
         val parts = file.parts.groupBy { it.template }
-        val bodies = file.unquoted.flatMap { body -> parts[body]?.map { it.token } ?: listOf(body) }
-        for (span in file.comments + bodies + file.patterns) for (i in span.range) if (text[i] != '\n') text[i] = ' '
+        val blanked =
+            buildList {
+                addAll(file.comments)
+                file.unquoted.forEach { body -> addAll(parts[body]?.map { it.token } ?: listOf(body)) }
+                addAll(file.patterns)
+            }
+        for (span in blanked) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
         this.text = text.toString()
         starts = IntArray(lines.size)
