@@ -21,6 +21,9 @@ class SourceFile(
 
     /** The string literals that no quote opens, such as the bodies of heredocs, each a string token of its text. */
     val unquoted: List<Span> = lexed.unquoted
+
+    /** The patterns of the clauses of the `case` statements of a shell script, each with its `)`. */
+    val patterns: List<Span> = lexed.patterns
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 

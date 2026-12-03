@@ -166,8 +166,9 @@ internal object BatsTests {
 /**
  * `ignored-check-status`: bats ignores the status of a check in an `&&` list unless it is the last command of the test.
  * Bash before 4.1 does not end a test on a failed `[[ ]]` or `(( ))` unless it is the last command or `|| false`
- * follows it. The second case applies only to a file that a Bash before 4.1 runs, which the first glob of
- * `[tests.bats.bash-files]` that matches the file names, or else `[tests.bats] bash`.
+ * follows it. The last command of a clause of a `case` statement that ends a body counts as its last command. The
+ * second case applies only to a file that a Bash before 4.1 runs, which the first glob of `[tests.bats.bash-files]`
+ * that matches the file names, or else `[tests.bats] bash`.
  */
 class BatsCheckBeforeAnd : Detector {
     override val rule = "ignored-check-status"
@@ -184,9 +185,10 @@ class BatsCheckBeforeAnd : Detector {
             .flatMap { body ->
                 body.lines.dropLast(1).mapNotNull { line ->
                     val pipelines = BatsTests.pipelines(commands.commands(line))
+                    val conditional = oldBash && conditional(pipelines) && !ends(commands, body, line, pipelines)
                     when {
                         ignored(pipelines) -> Finding(line, AND)
-                        oldBash && conditional(pipelines) -> Finding(line, OLD_BASH)
+                        conditional -> Finding(line, OLD_BASH)
                         else -> null
                     }
                 }
@@ -214,6 +216,16 @@ class BatsCheckBeforeAnd : Detector {
     private fun beforeFourOne(version: String): Boolean {
         val (major, minor) = (version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)).take(2)
         return major < FOUR || (major == FOUR && minor < 1)
+    }
+
+    private fun ends(
+        commands: ShellCommands,
+        body: BatsTests.Test,
+        line: Int,
+        pipelines: List<List<ShellCommands.Command>>
+    ): Boolean {
+        val after = pipelines.drop(1).flatten() + body.lines.filter { it > line }.flatMap(commands::commands)
+        return after.isEmpty() || BatsBodies.endsCase(pipelines.first().last(), after)
     }
 
     private fun conditional(pipelines: List<List<ShellCommands.Command>>): Boolean {

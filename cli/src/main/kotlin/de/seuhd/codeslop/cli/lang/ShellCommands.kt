@@ -3,12 +3,13 @@ package de.seuhd.codeslop.cli.lang
 /**
  * The simple commands of the lines of a shell file, with the quoted words kept and the comments and the text of the
  * heredoc bodies removed. The command substitutions of a body stay, as words of its line. A line splits at `;`, `&&`,
- * `||`, `|`, and `&` outside quotes, `[[ ]]`, `(( ))`, and `$( )`.
+ * `||`, `|`, and `&` outside quotes, `[[ ]]`, `(( ))`, and `$( )`, and at the `;;`, `;&`, and `;;&` after a clause of a
+ * `case` statement. It also splits at each pattern of a clause, such as `a | b)`, which is no word of a command.
  */
 class ShellCommands(
     file: SourceFile
 ) {
-    /** A simple command with the operator that follows it, or null at the end of the line. */
+    /** A simple command with the operator that follows it, or null at the end of the line and before a pattern. */
     data class Command(
         val words: List<String>,
         val operator: String?,
@@ -31,17 +32,18 @@ class ShellCommands(
         val argumentSpans: List<IntRange> get() = spans.drop(words.size - command.size + 1)
     }
 
-    /** The text of each line without comments and the text of heredoc bodies. */
+    /** The text of each line without comments, the text of heredoc bodies, and the patterns of `case` statements. */
     val lines: List<String>
 
     private val starts: IntArray
     private val text: String
+    private val patterns = file.patterns.mapTo(HashSet()) { it.start }
 
     init {
         val text = StringBuilder(file.text)
         val parts = file.parts.groupBy { it.template }
-        val spans = file.comments + file.unquoted.flatMap { body -> parts[body]?.map { it.token } ?: listOf(body) }
-        for (span in spans) for (i in span.range) if (text[i] != '\n') text[i] = ' '
+        val bodies = file.unquoted.flatMap { body -> parts[body]?.map { it.token } ?: listOf(body) }
+        for (span in file.comments + bodies + file.patterns) for (i in span.range) if (text[i] != '\n') text[i] = ' '
         lines = text.split('\n')
         this.text = text.toString()
         starts = IntArray(lines.size)
@@ -49,7 +51,7 @@ class ShellCommands(
     }
 
     /** The commands of [line], counted from 1. */
-    fun commands(line: Int): List<Command> = Splitter(lines[line - 1], starts[line - 1]).run()
+    fun commands(line: Int): List<Command> = Splitter(lines[line - 1], starts[line - 1], patterns).run()
 
     /** The commands of the outermost command substitutions `$(...)` that start in the characters [range]. */
     fun substitutions(range: IntRange): List<Command> {
@@ -61,7 +63,7 @@ class ShellCommands(
             when {
                 quote != '\'' && text.startsWith("$(", index) -> {
                     val close = minOf(closing(text, index + 2), range.last + 1)
-                    found += Splitter(text.substring(index + 2, close), index + 2).run()
+                    found += Splitter(text.substring(index + 2, close), index + 2, patterns).run()
                     index = close
                 }
 
@@ -107,7 +109,8 @@ private fun closing(
 
 private class Splitter(
     private val line: String,
-    private val base: Int
+    private val base: Int,
+    private val patterns: Set<Int>
 ) {
     private val commands = mutableListOf<ShellCommands.Command>()
     private val words = mutableListOf<String>()
@@ -125,6 +128,7 @@ private class Splitter(
             val c = line[index]
             when {
                 quote != null -> quoted(c)
+                depth == 0 && base + index in patterns -> endCommand(null)
                 c == '\'' || c == '"' -> append(c.toString()).also { quote = c }
                 OPENERS.any { line.startsWith(it, index) } -> append(line.substring(index, index + 2)).also { depth++ }
                 depth > 0 -> nested(c)
@@ -202,7 +206,7 @@ private class Splitter(
     }
 
     private companion object {
-        private val OPERATORS = listOf("&&", "||", ";", "|", "&")
+        private val OPERATORS = listOf(";;&", ";;", ";&", "&&", "||", ";", "|", "&")
         private val OPENERS = listOf("[[", "((", "$(")
         private val CLOSERS = listOf("]]", "))")
     }

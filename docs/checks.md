@@ -321,8 +321,11 @@ findings of the rules that refuse a brief, and it prints the other findings as n
 also of a script without an extension in the language of its shebang. A message is a string literal in the arguments or
 the trailing lambda of a call that the table `[messages]` of the comment profile of its language names, such as
 `println` or `error` in Kotlin, or a string after a command such as `echo` in a shell script, up to the end of the
-command, which in a substitution is the bracket that closes it. A template is one message as written, with the code of
-its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
+command, which in a substitution is the bracket that closes it. A command of the shell starts at the start of a line,
+after an operator, and after the pattern of a clause of a `case` statement, such as `usage) printf '%s' 'Usage: ...' ;;`
+in the table of messages of a function of the Bash 3.2 of macOS, and a command in a substitution of a message gives
+messages of its own, such as `'Done'` in `log "$(printf 'Done')"`. A template is one message as written, with the code
+of its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
 whose simple or qualified name a pattern matches in full, to the calls of every profile. The qualified name of a call
 through `this` or `super` starts with the word, so `notify` and `this\.host\.notify` match `this.host.notify(...)`, and
 `host\.notify` matches only `host.notify(...)`. `this(...)` and `super(...)` of a constructor are no calls. `commands`

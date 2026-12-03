@@ -74,6 +74,40 @@ class ShellCommandsTest {
     }
 
     @Test
+    fun `starts a command after the pattern of a case clause and ends the clause at its terminator`() {
+        val text = $$"case $1 in\n    a) printf '%s' 'x' ;;\n    b | 'c d') echo y ;& e) : ;;&\nesac\n"
+        val commands = ShellCommands(file(text))
+
+        val found = (1..4).flatMap { commands.commands(it) }.map { it.words to it.operator }
+
+        assertThat(found).containsExactly(
+            listOf("case", $$"$1", "in") to null,
+            listOf("printf", "'%s'", "'x'") to ";;",
+            listOf("echo", "y") to ";&",
+            listOf(":") to ";;&",
+            listOf("esac") to null
+        )
+    }
+
+    @Test
+    fun `splits a case statement on one line and in a substitution at its patterns`() {
+        val text = $$"case $x in h) run a ;; i) run b ;; esac\ny=\"$(case $x in j) echo c ;; esac)\"\n"
+        val commands = ShellCommands(file(text))
+
+        assertThat(words(text)).containsExactly(
+            listOf("case", $$"$x", "in"),
+            listOf("run", "a"),
+            listOf("run", "b"),
+            listOf("esac")
+        )
+        assertThat(commands.substitutions(text.indexOf("y=") until text.length).map { it.words }).containsExactly(
+            listOf("case", $$"$x", "in"),
+            listOf("echo", "c"),
+            listOf("esac")
+        )
+    }
+
+    @Test
     fun `ends an open substitution at the end of its range`() {
         val text = "assert_equal \"$(greet x\" y\n"
         val commands = ShellCommands(file(text))
