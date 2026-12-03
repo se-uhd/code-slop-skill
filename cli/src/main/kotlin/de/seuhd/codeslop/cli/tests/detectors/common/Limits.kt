@@ -34,7 +34,9 @@ internal object Limits {
         prefixes: List<String>
     ): Boolean {
         val parts = name.split(PARTS).filter { it.isNotEmpty() }.map { it.lowercase() }
-        val duration = parts.size > 1 && parts.last() in UNITS
-        return prefixes.any { name.startsWith(it) } || parts.any { it in WORDS } || duration
+        val candidates =
+            prefixes.asSequence().map { name.startsWith(it) } + parts.asSequence().map { it in WORDS } +
+                (parts.size > 1 && parts.last() in UNITS)
+        return true in candidates
     }
 }

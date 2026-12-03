@@ -370,6 +370,25 @@ is an expansion in the code or in double quotes, such as `"$BREW_SECONDS 501 "`,
 `((...))`. A read after an assignment of the name in the same test or function reads the value of the test, such as
 `LOCK_SECONDS=1` before `$((LOCK_SECONDS + 1))`. A line gives one finding with all the names that it reads.
 
+In every language, `boundary-from-production-constant` reports a read of a constant only where it gives a boundary
+value (`BoundaryValues`, and `ShellBoundaries` for Bats), so that each finding passes a wrong value of the constant:
+
+- An operand of arithmetic is one, such as `MAX_TITLE + 1` or a name in `$((...))`, and so is a compared value of a
+  check, such as `assert.equal(slept(), WATCH_FOR_MS)` or `"$BREW_SECONDS 501 "*` in `[[ ]]`.
+- An argument of a call in the expected value of a check is none, because the call builds that value and the
+  constant only fills its text, such as `"$(say timed_out "$RECEIVER" "$SEND_SECONDS")"` on the right of `==`. The
+  expected value is the argument of a matcher after `expect(...)` or `assertThat(...)`, the first argument of an
+  assertion function of Kotlin, such as `assertEquals`, the second of one of Node.js, such as `assert.equal`, the right
+  operand of a comparison in `[`, `[[`, or `test`, the second argument of `assert_equal`, and the arguments of the
+  other checks of the shell, such as the pattern of `grep`.
+- An argument of an action, a call that is a statement of its own and whose value the test drops, such as
+  `mock.timers.tick(BATCH_MS)` or `advance_clock "$CACHE_SECONDS"`, is one only when a check of its block follows it
+  before the next read of a constant, or is the check that holds that read. Otherwise the constant only moves the code
+  under test to a state, and the test checks no value that the constant sets. A command whose output a pipe or a
+  redirection takes is no action.
+- An argument of a call whose value the test uses is one, such as `"x".repeat(MAX_FIELD_BYTES)`, and so is a read in a
+  command substitution that computes an argument of an action.
+
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
 for Swift, `node_modules`, `dist/**`, `*.d.ts`, and `*.min.js` for TypeScript, and the vendored and installed packages

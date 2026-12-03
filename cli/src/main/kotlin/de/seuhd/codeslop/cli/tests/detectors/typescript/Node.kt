@@ -8,6 +8,7 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 import de.seuhd.codeslop.cli.tests.Severity
 import de.seuhd.codeslop.cli.tests.SupportDetector
+import de.seuhd.codeslop.cli.tests.detectors.common.BoundaryValues
 import de.seuhd.codeslop.cli.tests.detectors.common.Limits
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
@@ -108,8 +109,8 @@ class NodeFakeDiscards : SupportDetector {
 
 /**
  * `boundary-from-production-constant`: the test reads a constant of a limit that it imports by name from a production
- * module of the repository, such as `MAX_FIELD_BYTES` from `../../src/build.ts`. A constant holds a word of a limit,
- * such as `MAX` or `LIMIT`, or starts with a prefix of `prefixes`.
+ * module of the repository as a boundary value (`BoundaryValues`), such as `MAX_FIELD_BYTES` from `../src/build.ts`.
+ * A constant holds a word of a limit, such as `MAX` or `LIMIT`, or starts with a prefix of `prefixes`.
  */
 class NodeConstraintConstant : Detector {
     override val rule = "boundary-from-production-constant"
@@ -121,13 +122,16 @@ class NodeConstraintConstant : Detector {
     ): List<Finding> {
         val prefixes = context.ruleConfig(rule).strings("prefixes").orEmpty()
         val tokens = file.tokens
-        return tokens.indices
-            .filter { index ->
+        val reads =
+            tokens.indices.filter { index ->
                 val token = tokens[index]
                 val reference = token.kind == Token.Kind.WORD && !tokens.isSymbol(index - 1, ".")
                 reference && index !in file.imports.statements && CONSTANT.matches(token.text) &&
                     Limits.limit(token.text, prefixes) && productionModule(file, context, token.text) != null
-            }.map { Finding(tokens.line(it), message(tokens[it].text)) }
+            }
+        return reads
+            .filter { BoundaryValues.boundary(file, it, it, reads, expectedFirst = false) }
+            .map { Finding(tokens.line(it), message(tokens[it].text)) }
             .distinct()
     }
 

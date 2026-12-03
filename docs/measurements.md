@@ -134,21 +134,22 @@ language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit i
 factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
 The scans with `main` (0fbbea07) and with the change gave these errors of the rule:
 
-| Repository | Before | After | New findings | False positives |
-| --- | --- | --- | --- | --- |
-| seuhd-infra 4cbe332 | 0 | 13 | 12 in `tests/mac-agent.bats`, and `PLUGIN_MANIFEST_MAX_BYTES` in `tests/mattermost.bats` | 1 |
-| pi-mattermost 884d422 | 7 | 22 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` (13), `BATCH_MS` (2) | 2 |
-| campus-coffee-consumption 81822893 | 7 | 16 | `SHOW_DELAY_MS` of the loading bar (9) | 0 |
-| pi-mail a5f0f13 | 1 | 2 | `PENDING_MS` of the mailbox journal (1) | 0 |
-| coffee-kitty 8fc0cdb | 0 | 0 | | |
-| mattermost-plugins b39fe2b | 0 | 0 | | |
+| Repository | Before | After | New findings |
+| --- | --- | --- | --- |
+| seuhd-infra 4cbe332 | 0 | 12 | 11 in `tests/mac-agent.bats`, and `PLUGIN_MANIFEST_MAX_BYTES` in `tests/mattermost.bats` |
+| pi-mattermost 884d422 | 7 | 20 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` in `test/launcher/launcher.test.ts` (13) |
+| campus-coffee-consumption 81822893 | 7 | 16 | `SHOW_DELAY_MS` of the loading bar (9) |
+| pi-mail a5f0f13 | 1 | 2 | `PENDING_MS` of the mailbox journal (1) |
+| coffee-kitty 8fc0cdb | 0 | 0 | |
+| mattermost-plugins b39fe2b | 0 | 0 | |
 
-The false positives are the two ticks of `BATCH_MS` in `test/extension/runtime.test.ts` of pi-mattermost, which end a
-batch in a test of the masking of secrets and check no time, and the expected message
-`say timed_out "$RECEIVER" "$SEND_SECONDS"` of seuhd-infra, whose text names the timeout. Every other new finding
-passes a wrong value of its constant, such as a `WATCH_FOR_MS` of 6 s in a test that a message calls "watched for
-60 s". The constants of a unit in the tests of the Kotlin consumers, such as `TIMEOUT_SECONDS`, belong to the tests and
-give no finding.
+Each new finding passes a wrong value of its constant, such as a `WATCH_FOR_MS` of 6 s in a test that a message calls
+"watched for 60 s". The first version of the change also reported three reads that give no boundary value, which the
+rules of boundary values in [design.md](design.md#test-scanner) now leave out: the two ticks of `BATCH_MS` in
+`test/extension/runtime.test.ts` of pi-mattermost, which end a batch in a test of the masking of secrets that checks
+no time, and `say timed_out "$RECEIVER" "$SEND_SECONDS"` at line 459 of `tests/mac-agent.bats`, which builds the
+expected message. The 15 findings of the rule before the change stay. The constants of a unit in the tests of the
+Kotlin consumers, such as `TIMEOUT_SECONDS`, belong to the tests and give no finding.
 
 ## Configuration of the consumers
 

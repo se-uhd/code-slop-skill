@@ -25,6 +25,8 @@ load_mac() {
   run send_report
   [ "$(cat "$BATS_TEST_TMPDIR/seconds")" = "$SEND_SECONDS" ] # variant L06 boundary-from-production-constant
   [[ $output == *"$(say rejected "$SCHEMA")"* ]] || false
+  # The builder of an expected text takes the constant for the text, as at line 459 of seuhd-infra.
+  [[ $output == *"$(say timed_out "$RECEIVER" "$SEND_SECONDS")"* ]] || false
 }
 
 @test "L07 a test that sets the constant reads its own value" {
@@ -34,4 +36,12 @@ load_mac() {
   run lock $((LOCK_SECONDS + 1))
   [ "$status" -eq 0 ]
   echo '$CACHE_SECONDS' RETRY_SECONDS
+}
+
+@test "L08 a step of the clock that only ends a batch checks no time, as BATCH_MS of pi-mattermost" {
+  load_mac agent.sh
+  advance_clock "$CACHE_SECONDS"
+  send_part 'key sk-abc'
+  advance_clock "$CACHE_SECONDS"
+  send_part 'key sk-abcdefghij'
 }
