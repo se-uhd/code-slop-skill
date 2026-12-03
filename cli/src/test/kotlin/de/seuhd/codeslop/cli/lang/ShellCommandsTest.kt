@@ -126,11 +126,11 @@ class ShellCommandsTest {
             "jq",
             "-cS",
             "-L",
-            "\"\$SOURCE_DIR/lib\"",
+            $$"\"$SOURCE_DIR/lib\"",
             "--argjson",
             "services",
-            "\"\$SECTION\"",
-            "'include \"mac-report\"; .services = \$services | report | .services'",
+            $$"\"$SECTION\"",
+            $$"'include \"mac-report\"; .services = $services | report | .services'",
             "fixture.json"
         )
         assertThat(all[1].spans.map { file.text.substring(it) }).isEqualTo(all[1].words)
