@@ -77,8 +77,9 @@ private class Owners(
 
     private fun scope(hook: Int): Set<Int> {
         val outer = tokens.enclosings(hook).firstOrNull { kinds[it] == Kind.TEST || kinds[it] == Kind.GROUP }
-        val range = outer?.let { it..tokens.partner(it) } ?: tokens.indices
-        return kinds.filter { (open, kind) -> kind == Kind.TEST && open in range && open != outer }.keys
+        return kinds
+            .filter { (open, kind) -> kind == Kind.TEST && (outer == null || outer in tokens.enclosings(open)) }
+            .keys
     }
 
     private fun kind(
@@ -86,23 +87,28 @@ private class Owners(
         position: Int
     ): Kind? {
         val link = chain.links[position]
-        val first = setOf(chain.links.first().name, Script.root(file, chain))
-        val names = if (position == 0) first else setOf(link.name)
-        val modified = position == 1 && link.name in MODIFIERS
-        val named = { set: Set<String> -> names.any { it in set } || (modified && first.any { it in set }) }
-        return when {
-            named(TESTS) -> Kind.TEST
-            named(GROUPS) -> Kind.GROUP
-            "beforeEach" in names -> Kind.EACH
-            names.any { it in HOOKS } -> Kind.HOOK
-            else -> null
-        }
+        val first = listOf(chain.links.first().name, Script.root(file, chain))
+        val names =
+            when {
+                position == 0 -> first
+                position == 1 && link.name in MODIFIERS -> first
+                else -> listOf(link.name)
+            }
+        return names.firstNotNullOfOrNull(KINDS::get)
     }
 
     private companion object {
-        private val TESTS = setOf("test", "it")
-        private val GROUPS = setOf("describe", "suite")
-        private val HOOKS = setOf("before", "after", "afterEach")
+        private val KINDS =
+            mapOf(
+                "test" to Kind.TEST,
+                "it" to Kind.TEST,
+                "describe" to Kind.GROUP,
+                "suite" to Kind.GROUP,
+                "beforeEach" to Kind.EACH,
+                "before" to Kind.HOOK,
+                "after" to Kind.HOOK,
+                "afterEach" to Kind.HOOK
+            )
         private val MODIFIERS = setOf("only", "skip", "todo")
     }
 }
