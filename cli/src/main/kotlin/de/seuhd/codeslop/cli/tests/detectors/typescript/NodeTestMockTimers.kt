@@ -88,12 +88,8 @@ private class Owners(
     ): Kind? {
         val link = chain.links[position]
         val first = listOf(chain.links.first().name, Script.root(file, chain))
-        val names =
-            when {
-                position == 0 -> first
-                position == 1 && link.name in MODIFIERS -> first
-                else -> listOf(link.name)
-            }
+        val modified = position == 1 && link.name in MODIFIERS
+        val names = if (position == 0 || modified) first else listOf(link.name)
         return names.firstNotNullOfOrNull(KINDS::get)
     }
 
