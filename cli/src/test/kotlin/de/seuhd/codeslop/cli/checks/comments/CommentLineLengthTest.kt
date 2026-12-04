@@ -96,7 +96,7 @@ class CommentLineLengthTest {
     fun `a doc comment and a comment of a program in the file have the same maximum`() {
         val script =
             "#!/bin/sh\n# Prints the second field of each line of a file.\nsecond() {\n    awk '\n" +
-                "        # the second field of each line of a file\n        { print \$2 }\n    ' \"\$1\"\n}\n"
+                $$"        # the second field of each line of a file\n        { print $2 }\n    ' \"$1\"\n}\n"
 
         assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:2", "a.sh:5")
     }

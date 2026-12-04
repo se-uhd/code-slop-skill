@@ -110,9 +110,11 @@ class CommentCheck : Check {
             val own =
                 if (commented) {
                     groups.filterNot { it.license }.flatMap { group ->
-                        listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
-                            (if (words.isEmpty) emptyList() else vocabulary(file, group, words, allowances)) +
-                            long?.violations(file, group) { allowances.covers(LINE_LENGTH, it) }.orEmpty()
+                        buildList {
+                            rules.check(group)?.let { add(Violation(file.path, group.line, it)) }
+                            if (!words.isEmpty) addAll(vocabulary(file, group, words, allowances))
+                            addAll(long?.violations(file, group) { allowances.covers(LINE_LENGTH, it) }.orEmpty())
+                        }
                     } + contracts(file, syntax, groups, allowances)
                 } else {
                     emptyList()
