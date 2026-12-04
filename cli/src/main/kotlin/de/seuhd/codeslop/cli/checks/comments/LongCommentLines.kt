@@ -4,11 +4,11 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The detector of `short-comment-lines`: each line with a comment and more than [max] characters, counted as code
- * points of the line of the file without its line end, with the code before a comment. A line passes when no change of
- * its comments can shorten it. A comment after code can move above the code. Without code before them, a directive and
- * a text of one word, such as a link, pass. So does the start of a pointer to an external constraint, as [pointers]
- * finds it, that holds only the link and the first word of the reason.
+ * The detector of `short-comment-lines`: each line with a comment and more than [max] code points, counted with the
+ * code before a comment and without the line end. A line passes when no change of its comments can shorten it. A
+ * directive passes also after code, because its tool reads it on that line. Another comment after code can move above
+ * the code. Without code before it, a text of one word passes, such as a link. So does the start of a pointer to an
+ * external constraint, as [pointers] finds it, that holds only the link and the first word of the reason.
  */
 class LongCommentLines(
     private val max: Int,
@@ -39,7 +39,7 @@ class LongCommentLines(
         val index = group.textLines.indexOf(line)
         val text = group.lines.getOrNull(index).orEmpty()
         val wraps = WORDS.containsMatchIn(text) && !(line == start && LINK_AND_WORD.containsMatchIn(text))
-        return (line == group.line && group.trailing) || (wraps && !group.directives[index])
+        return !group.directives.getOrElse(index) { false } && ((line == group.line && group.trailing) || wraps)
     }
 
     companion object {

@@ -145,17 +145,33 @@ class CommentLineLengthTest {
     }
 
     @Test
-    fun `after code, a link, a directive, and the start of a pointer fail, and a later line of the comment does not`() {
+    fun `after code, a link and the start of a pointer fail, and a later line of the comment does not`() {
         val script =
             "#!/bin/sh\nx=1 # https://example.org/a/very/long/path/to/a/page\n" +
-                "y=2 # shellcheck disable=SC2034,SC2154,SC2155\n" +
                 "z=3 # External: https://example.org/limits/of/the/api reason\n"
         val code =
             "const z = compute(1, 2, 3); // https://example.com/a/b/c/d\n" +
                 "const y = 2; /* a link\n * https://example.org/a/very/long/path/to/a/page\n */\n"
 
-        assertThat(long(LIMITED, "a.sh" to script, "b.ts" to code))
-            .containsExactly("a.sh:2", "a.sh:3", "a.sh:4", "b.ts:1")
+        assertThat(long(LIMITED, "a.sh" to script, "b.ts" to code)).containsExactly("a.sh:2", "a.sh:3", "b.ts:1")
+    }
+
+    @Test
+    fun `a directive after code passes, also the version after the commit of a pinned action`() {
+        val action = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
+        val workflow =
+            "on:\n  workflow_run: # zizmor: ignore[dangerous-triggers] runs the file and script of main\n" +
+                "jobs:\n  build:\n    steps:\n      - uses: $action\n      - uses: $action of the action\n" +
+                "management: # https://docs.spring.io/spring-boot/reference/actuator/endpoints.html\n"
+        val script =
+            "#!/bin/sh\nexport LONG_NAME_OF_A_SETTING=1 # shellcheck disable=SC2034,SC2154,SC2155,SC2329,SC2016\n"
+        val code =
+            "const value = compute(first, second, third); // eslint-disable-line @typescript-eslint/no-unused-vars\n"
+        val toml =
+            "[comments]\nlanguages = [\"shell\", \"typescript\", \"yaml\"]\nmax-line-length = 80\nrules = [\"$RULE\"]\n"
+
+        assertThat(long(toml, "build.yml" to workflow, "a.sh" to script, "b.ts" to code))
+            .containsExactly("build.yml:7", "build.yml:8")
     }
 
     @Test

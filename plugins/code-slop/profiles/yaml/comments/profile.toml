@@ -9,7 +9,7 @@ doc-markers = []
 doc-header = true
 doc-lead = '''^\s*(?:-\s+)*(?:"[^"]*"|'[^']*'|[^\s#'"\[\]{}|>&!*%@`,?:-][^#]*?)\s*:(?:\s|$)'''
 # The schema of the language server of YAML, the switches of yamllint, the exemptions of zizmor, and the version after
-# the commit of a pinned action, such as `# v7.0.1`, which Dependabot updates with the commit.
+# the commit of a pinned action, such as `# v7.0.1`. Dependabot reads and updates the version on the line of the commit.
 directives = [
   '^#\s?yaml-language-server:', '^#\s?yamllint (?:disable|enable)', '^#\s?zizmor:', '^#\s?v?\d+(?:\.\d+)+\s*$',
 ]

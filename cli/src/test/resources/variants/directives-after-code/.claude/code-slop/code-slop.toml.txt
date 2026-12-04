@@ -1,0 +1,6 @@
+# short-comment-lines with a maximum of 80 characters on the YAML files of campus-coffee-consumption on 2026-12-05. A
+# directive after code, such as the version after the commit of a pinned action, stays on the line of its code.
+[comments]
+languages = ["yaml"]
+rules = ["short-comment-lines"]
+max-line-length = 80
