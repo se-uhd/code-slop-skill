@@ -1,0 +1,5 @@
+// Package caldav is a client for the calendars on a CalDAV server, which calendar, blocker, and meeting-requests use. It follows calendar/server/caldav.go of variant go-package-doc short-comment-lines
+// the calendar plugin, which was tested against mailbox.org. A calendar accepts
+// writes only when it was opened as writable, so that a plugin cannot write
+// to a calendar that it only reads.
+package caldav

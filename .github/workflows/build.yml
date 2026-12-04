@@ -1,8 +1,8 @@
 # Builds, tests, and checks every change. gradle build runs the compiler, ktlint, detekt, the tests, the check of the
 # coverage minimums, and CPD. It also runs the test scanner over the tests of this repository, the checks of the
-# Markdown files and the comments, the catalog check, and TLC. The other steps check the pins of the toolchain, the workflows, the commit
-# messages, and the baseline of the test scanner. The job pitest runs PIT of pitest.yml over the classes of a change,
-# after the job build, from the dependencies of Gradle that the job build downloaded.
+# Markdown files and the comments, the catalog check, and TLC. The other steps check the pins of the toolchain, the
+# workflows, the commit messages, and the baseline of the test scanner. The job pitest runs PIT of pitest.yml over the
+# classes of a change, after the job build, from the dependencies of Gradle that the job build downloaded.
 name: build
 
 on:

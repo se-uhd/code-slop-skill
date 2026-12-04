@@ -1,0 +1,6 @@
+# short-comment-lines with the maximum of 120 characters on the comments of code-slop, seuhd-infra,
+# pi-mattermost, pi-mail, campus-coffee-consumption, and mattermost-plugins on 2026-12-04.
+[comments]
+languages = ["shell", "toml", "yaml", "typescript", "go"]
+rules = ["short-comment-lines"]
+max-line-length = 120

@@ -1,0 +1,2 @@
+/** The state of the connection. `off` puts no message into the buffer, and `stopped` puts one there only while the epoch stays (`buffering()`). variant ts-one-line-doc short-comment-lines */
+export type Phase = "off" | "connecting" | "online" | "waiting" | "stopped";

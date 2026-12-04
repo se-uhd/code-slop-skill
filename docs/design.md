@@ -188,6 +188,33 @@ read the comments of every language that code-slop reads, and the comment rules 
 `[comments] languages` names. The copies of `.claude/code-slop/catalog/` stay out as copies of `vendor`, and the
 configuration `.claude/code-slop/code-slop.toml` is a file of TOML of the repository.
 
+### Line length of comments
+
+`short-comment-lines` reads its maximum from `[comments] max-line-length`, as `short-doc-comment` reads `max-doc-lines`,
+and without the key it reports nothing, so that a repository that sets no maximum keeps its result. The maximum is not
+the `max_line_length` of `.editorconfig`: The table of a check holds every setting of the check, and `.editorconfig`
+would be a second place with globs and sections of its own. It would also set no maximum where the rule is needed. On
+2026-12-04, the `.editorconfig` of coffee-kitty and campus-coffee-consumption set a maximum only for Kotlin, whose lines
+ktlint checks already, and the other consumers had none. One maximum applies to every language of
+`[comments] languages`.
+
+The rule counts the whole line of the file, with the indentation and the code before a comment, because a formatter
+limits the whole line as well. It counts code points, as `[commit]` does by default, so a tab is one character. The
+maximum belongs to the lines of a file and not to a kind of comment, so a doc comment and a pointer follow the same
+maximum. A comment of a program in a string, such as an awk program in a shell script, is a line of the script as well:
+The program keeps the lines and the offsets of the script, so the rule counts the line from its start in the script,
+with the maximum of the script, in a file whose language `[comments] languages` names. A line passes when no wrap can
+shorten it: a directive, which is no comment for the comment rules, a license notice, and a line whose comment text is
+one word, such as a link. The first line of a pointer to an external constraint holds the prefix, the link, and the
+first word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it holds no more, as the
+pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra. An exemption comment exempts a line that
+has to stay long, such as a table in a comment.
+
+With 120 characters, the rule finds the four comments of the catalogs that pull request #61 wrapped, and on 2026-12-04
+two comments of the workflows of code-slop. In the languages of their `[comments] languages`, it found 2 lines in
+seuhd-infra, 15 in pi-mattermost, 200 in pi-mail, 98 of them after the code of a test, and 12 in mattermost-plugins.
+`cli/src/test/resources/variants/comment-lines/` holds such cases.
+
 ## Version of code-slop in a repository
 
 A repository pins one version in one place: the tool `http:code-slop-cli` of its `mise.toml`, with the URL of the jar

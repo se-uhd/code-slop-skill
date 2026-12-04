@@ -8,6 +8,7 @@ files instead.
 | comment-is-a-pointer | A comment outside a doc comment points to a decision, a document, or an external constraint | deterministic | `check-comments`, `detekt:LineComment` |
 | short-pointer | A pointer has at most three lines | deterministic | `check-comments`, `detekt:LineComment` |
 | short-doc-comment | A doc comment is short | deterministic | `check-comments`, `detekt:KDocLength` |
+| short-comment-lines | A line with a comment has at most the line length of the repository | deterministic | `check-comments` |
 | no-private-doc-comment | A private declaration has no doc comment | deterministic | `detekt:PrivateKDoc`, `profiles` |
 | contract-has-doc-comment | A contract has a doc comment | deterministic | `check-comments`, `detekt:UndocumentedContract`, `profiles` |
 | document-each-parameter | A documented public function documents each parameter | deterministic | `detekt:UndocumentedFunctionParameter`, `profiles` |
@@ -87,6 +88,27 @@ References:
 
 - coffee-kitty, doc/adr/013-limits-for-text.md
 - pi-mail, ADR-024
+
+### short-comment-lines: A line with a comment has at most the line length of the repository
+
+A line that holds a comment has at most the characters that the configuration of the repository sets, counted with the
+indentation and the code before the comment. A doc comment, a pointer, and a comment of a program in a string follow the
+same maximum, because each is a line of the same file. Without a maximum, the rule checks no length.
+
+Why: A formatter of code leaves most comments as they are, and the formats of configuration files have no formatter that
+wraps a comment. A long line makes a diff scroll sideways and pushes the end of a comment out of a review, as a long
+line of prose does in a document.
+
+Fix: Wrap the comment, and move a comment after code to a line of its own above the code.
+
+Exemption: A directive of a tool, a license notice, and a line whose comment text is one word, such as a link, pass,
+because no wrap shortens them. So does the first line of a pointer to an external constraint that holds only the link
+and the first word of the reason, which `comment-is-a-pointer` requires on one line. An exemption comment exempts a line
+that has to stay long, such as a table in a comment.
+
+References:
+
+- coffee-kitty, doc/adr/010-thresholds-of-the-build.md and doc/adr/013-limits-for-text.md
 
 ### no-private-doc-comment: A private declaration has no doc comment
 
