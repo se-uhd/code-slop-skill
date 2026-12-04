@@ -84,6 +84,7 @@ de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestAnyError
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestAsyncWithoutAwait
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestCallCounts
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestFocusedTest
+de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestMockTimers
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestSkippedTest
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTestTrivialAssertion
 de.seuhd.codeslop.cli.tests.detectors.typescript.NodeTimer

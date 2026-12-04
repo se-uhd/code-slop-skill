@@ -220,6 +220,31 @@ at 1181d5c with the probes of the review gave the three findings that the review
 of the module, as lines 1189 and 1407 of `tests/mac-agent.bats` with their sides swapped, is a candidate of
 `expected-from-code-under-test`.
 
+## Mocked timers of node:test
+
+A reset of a mock of the timers of `node:test` leaves each pending timer at its old place in the queue
+([design.md](design.md#test-scanner)), which pi-mattermost found on 2026-12-03 (row 805 of its `REVIEW.md`).
+`scan-tests --candidates` with `main` (120ed781) and with the change, with the configuration and the baseline of each
+repository, gave these errors of `order-dependent-tests`, and the other findings stayed the same:
+
+| Repository | `main` | Change |
+| --- | --- | --- |
+| pi-mattermost bed5d95 | 0 | 6, in `test/extension/prompts.test.ts` |
+| pi-mail f7cb248 | 0 | 0 |
+| campus-coffee-consumption 82908810 | 0 | 0 |
+| mattermost-plugins 5f6ff05 | 0 | 0 |
+
+Only pi-mattermost mocks the timers of `node:test`. campus-coffee-consumption uses the fake timers of Vitest, and the
+tests of pi-mail and mattermost-plugins mock no timers. The six findings have the pattern of the rule and are
+justified: Each of six tests of `prompts.test.ts` enables the module-wide mock and resets it in its `finally`, and
+each test stops its prompts, which clears their timers, before the reset, as the first fix of the rule says. A probe
+that wraps the mocked `clearTimeout` and `clearInterval` found no clear of a timer of an earlier mock in the 22 tests of
+the file. A test that fails before the stop leaves its timers pending, and no later code clears them, so no test of the
+file loses a timer now. An exemption comment that names `prompts.stop()` allows the file. The probe found such a clear
+when the test of `download.test.ts` and the stall test ran in one process: The HTTP client of `fetch` cleared a timer
+of the download when its socket closed during the stall test. At c98c2b3 of pi-mattermost, the scanner reports the
+three tests of `test/launcher/waits.test.ts`, which row 805 describes, and after f3a9556, which shares one mock, none.
+
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the

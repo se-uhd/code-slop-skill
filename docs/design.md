@@ -769,6 +769,24 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   `for (let i = 0; i < 100 && emitted.length === 0; i++)`. The clauses of Go and of the arithmetic `for ((...))` of
   the shell follow the same rule, and a loop over a count, such as `for (let i = 0; i < cases.length; i++)`, polls
   nothing.
+- `order-dependent-tests` of `node:test` finds two or more tests of a file that each enable a mock of the timers of
+  their own (`NodeTestMockTimers`): `mock.timers.enable` or `t.mock.timers.enable` in a test or a subtest, or in a
+  `beforeEach` over two or more tests of its group or file. A mock that the file, a group, `before`, or `after` enables
+  runs once for all tests and is shared. `reset()` of a mock empties its queue with `shift`, which leaves each pending
+  timer at its old place, and only `tick` and the mocked `clearTimeout` set the place to none (`reset` and `#clearTimer`
+  in `lib/internal/test_runner/mock/mock_timers.js`, `removeAt` in `lib/internal/priority_queue.js`). A timer that a
+  test clears after its reset, such as the ping timer of a socket that closes late, thus removes the timer at that
+  place in the queue of the next mock. In Node 22.20.0, 24.22.3, and 26.13.1, a test that cleared a timer of the test
+  before it lost its own timer with the module-wide mock, with the mock of the context, with `beforeEach`, and in
+  subtests, and it kept its timer with one mock in `before` and `after`, with one test that mocks the timers, and with
+  a timer that the earlier test cleared before its reset. No issue of Node and no part of its documentation named the
+  behavior on 2026-12-04. Whether a timer outlives its test depends on the code under test, so the rule is heuristic
+  and counts its findings against the baseline ([measurements.md](measurements.md#mocked-timers-of-nodetest)). The
+  first fix keeps the state of each test apart: Each test stops the code under test, so that it clears each timer,
+  before the reset, and an exemption comment names the call that stops it. One mock from `before` to `after` is the
+  second fix, and then each test clears its timers as well, because without a reset between the tests a pending timer
+  of an earlier test can fire when a later test advances the clock. The third fix gives each such test a file of its
+  own, which `node --test` runs in a process of its own.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
@@ -789,13 +807,13 @@ turns off, `exclude` narrows, or `min-words` raises above its default the `reaso
 nothing, and a full scan prints each excluded path, each decision about a rule, and the searches, with their reasons. A
 scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test scanner, so that a misspelled
 key does not leave its rule on without a message. `heuristics = "report"` prints the findings of the heuristic rules
-with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as notes that neither fail a scan nor count
-against the baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as
-errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
-`ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
-ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that runs the files of the glob,
-such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob that matches a file decides,
-and the other files run with the Bash of `[tests.bats] bash`.
+with a baseline, `repeats-production-text`, `checks-calls-not-outcome`, and `order-dependent-tests`, as notes that
+neither fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
+`"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
+that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that
+Bash is older than 4.1, which ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that
+runs the files of the glob, such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob
+that matches a file decides, and the other files run with the Bash of `[tests.bats] bash`.
 
 ### Functions of the tests
 
@@ -866,6 +884,8 @@ The profiles that exist miss these forms too:
 - `undiscovered-test` of Go does not report an example without `// Output:`, which `go test` compiles but does not run,
   because such an example often only documents the API, as two examples of cobra do.
 - `checks-calls-not-outcome` misses the counts of Sinon, such as `sinon.assert.callCount`.
+- `order-dependent-tests` misses a mock of the timers of `node:test` that a function of the file enables for each test
+  that calls it, such as `withTimers(() => ...)`, because the code of a function counts for no test.
 - `repeats-production-text` reads a string in the arguments of a call inside a compared value as a test input when the
   call is no search, no builder of a value, and no matcher of a chain. A helper of the tests that searches the output,
   such as `heading("Title")` in `expect(heading("Title")).toBeTruthy()`, thus gives an input, unless
