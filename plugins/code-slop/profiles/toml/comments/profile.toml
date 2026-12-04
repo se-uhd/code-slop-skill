@@ -1,0 +1,41 @@
+# How the comment rules show in TOML. A doc comment is the comment block at the start of a file or directly above a
+# table or a key. It describes the key as a comment above an assignment describes a variable of a shell script. TOML
+# defines no doc comment, and the TOML files of the consumers, such as mise.toml and code-slop.toml, describe each
+# table and key in a comment above it and end the comment with a reference. A comment after a value, in a multi-line
+# array, or above a blank line is no doc comment.
+title = "Comments in TOML"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-lead = '''^\s*(?:\[|(?:[A-Za-z0-9_-]+|"[^"]*"|'[^']*')(?:\s*\.\s*(?:[A-Za-z0-9_-]+|"[^"]*"|'[^']*'))*\s*=)'''
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = '''
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS" # A prefix such as temurin-25 would take the newest version that a machine has.'''
+good = '''
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS" # ADR-019 the same version on every machine'''
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = '''
+# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from
+# tests/Dockerfile (Ubuntu 26.04, the release on the VM). test-nas and the second step of check
+# run in a container built from tests/nas.Dockerfile instead, and test-mac and the third step
+# in one built from tests/mac.Dockerfile. The host needs Docker, and the tools
+# below for the Git hook and the hooks of the coding agents, which run on the host. The VM does
+# not use mise: its runtime dependencies come from apt, see README.md.
+
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS"'''
+good = '''
+# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from a
+# Dockerfile of tests/. The host needs Docker, and the tools below for the hooks.
+
+[tools]
+java = "temurin-25.0.5.1+2.0.LTS"'''

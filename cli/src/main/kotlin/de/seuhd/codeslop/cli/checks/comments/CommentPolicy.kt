@@ -86,7 +86,14 @@ data class CommentPolicy(
         }
 
         /** The rules of `check-comments`. */
-        val RULES = setOf("comment-is-a-pointer", "short-pointer", "short-doc-comment", "no-avoided-words-in-comments")
+        val RULES =
+            setOf(
+                "comment-is-a-pointer",
+                "short-pointer",
+                "short-doc-comment",
+                "contract-has-doc-comment",
+                "no-avoided-words-in-comments"
+            )
 
         /** The folders of decision records of the common layouts, in the order in which the check looks for them. */
         val ADR_DIRECTORIES = listOf("docs/adr", "doc/adr", "docs/decisions", "doc/decisions")

@@ -13,6 +13,7 @@ private const val PROFILE = "shell/bats"
 
 internal object BatsBodies {
     private val CLOSERS = setOf("fi", "done", "esac", "}", ";;")
+    private val TERMINATORS = setOf(";;", ";&", ";;&")
 
     /** The commands of each test and each function of [file], each body as a list of its lines and commands. */
     fun of(file: SourceFile): List<List<Pair<Int, ShellCommands.Command>>> {
@@ -26,13 +27,33 @@ internal object BatsBodies {
     /** The index of the last command of [body] that is no keyword that closes a block, such as `fi`, or -1. */
     fun last(body: List<Pair<Int, ShellCommands.Command>>): Int = body.indexOfLast { it.second.name !in CLOSERS }
 
+    /**
+     * Whether [command] ends a clause of a `case` statement that ends its body, so that its status is that of the
+     * body. Of [after], the commands after it, only the later clauses of the statement and of those around it follow.
+     */
+    fun endsCase(
+        command: ShellCommands.Command,
+        after: List<ShellCommands.Command>
+    ): Boolean {
+        val ends = command.operator in TERMINATORS || after.firstOrNull()?.name == "esac"
+        var depth = 0
+        val close =
+            after.indexOfFirst {
+                if (it.name == "case") depth++
+                it.name == "esac" && depth-- == 0
+            }
+        val rest = after.drop(close + 1)
+        return ends && close >= 0 && (rest.isEmpty() || endsCase(after[close], rest))
+    }
+
     /** Whether [command] negates its status with `!`, as in `! grep -q error log`, without `run`. */
     fun negated(command: ShellCommands.Command): Boolean = command.words.firstOrNull() == "!"
 }
 
 /**
  * `ignored-check-status`: bats ignores the status of a negated command, such as `! grep -q error log`, unless it is
- * the last command of the test or the function, so the negation never fails it.
+ * the last command of the test or the function, so the negation never fails it. The last command of a clause of a
+ * `case` statement that ends the test or the function counts as its last command.
  */
 class BatsIgnoredNegation : Detector {
     override val rule = "ignored-check-status"
@@ -45,7 +66,10 @@ class BatsIgnoredNegation : Detector {
         BatsBodies
             .of(file)
             .flatMap { body ->
-                body.take(BatsBodies.last(body).coerceAtLeast(0)).filter { BatsBodies.negated(it.second) }
+                val commands = body.map { it.second }
+                body.take(BatsBodies.last(body).coerceAtLeast(0)).filterIndexed { index, (_, command) ->
+                    BatsBodies.negated(command) && !BatsBodies.endsCase(command, commands.drop(index + 1))
+                }
             }.map { Finding(it.first, MESSAGE) }
             .distinct()
 

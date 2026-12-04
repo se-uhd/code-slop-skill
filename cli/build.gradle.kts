@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+
 plugins {
     id("de.seuhd.codeslop.kotlin-conventions")
     alias(libs.plugins.shadow)
@@ -6,6 +8,12 @@ plugins {
 
 base {
     archivesName.set("code-slop-cli")
+}
+
+kotlin {
+    compilerOptions {
+        jvmDefault.set(JvmDefaultMode.NO_COMPATIBILITY)
+    }
 }
 
 repositories {

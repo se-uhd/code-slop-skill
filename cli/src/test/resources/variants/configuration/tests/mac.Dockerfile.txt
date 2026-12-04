@@ -1,0 +1,10 @@
+# Image for tests/mac-agent.bats with the bash of macOS, whose scripts in mac/ never run on the
+# VM: bash 3.2.57, at /bin/bash as on a Mac. git, jq, perl, and ssh-keygen stand for the tools
+# of macOS, and the tests replace sw_vers, sysctl, ssh, and launchctl. bats comes from the
+# image of bats-core.
+FROM bats/bats:1.12.0 AS bats
+FROM bash:3.2.57
+RUN apk add --no-cache git jq openssh-keygen perl \
+    && ln -s /usr/local/bin/bash /bin/bash
+COPY --from=bats /opt/bats /opt/bats
+RUN ln -s /opt/bats/bin/bats /usr/local/bin/bats

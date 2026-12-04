@@ -102,7 +102,7 @@ references = ["coffee-kitty, doc/adr/023-static-analysis-in-the-build.md"]
 id = "contract-has-doc-comment"
 title = "A contract has a doc comment"
 detection = "deterministic"
-checked-by = ["detekt:UndocumentedContract", "profiles"]
+checked-by = ["check-comments", "detekt:UndocumentedContract", "profiles"]
 principle = """
 The declarations that other modules implement or configure have a doc comment: the interfaces of the ports of a \
 hexagonal architecture, their functions, and the classes that bind configuration properties.\

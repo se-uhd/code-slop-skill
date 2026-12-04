@@ -1,0 +1,3 @@
+# Follow the `source` lines between bin/, lib/, nas/acme/, and tests/.
+external-sources=true
+source-path=SCRIPTDIR

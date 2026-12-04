@@ -1,6 +1,6 @@
 # Builds, tests, and checks every change. gradle build runs the compiler, ktlint, detekt, the tests, the check of the
-# coverage minimums, CPD, the test scanner over the tests of this repository, the checks of the Markdown files and the
-# comments, the catalog check, and TLC. The other steps check the pins of the toolchain, the workflows, the commit
+# coverage minimums, and CPD. It also runs the test scanner over the tests of this repository, the checks of the
+# Markdown files and the comments, the catalog check, and TLC. The other steps check the pins of the toolchain, the workflows, the commit
 # messages, and the baseline of the test scanner. The job pitest runs PIT of pitest.yml over the classes of a change,
 # after the job build, from the dependencies of Gradle that the job build downloaded.
 name: build
@@ -39,8 +39,8 @@ jobs:
         run: scripts/check-toolchain-versions.sh
 
       # actionlint checks the syntax of the workflows, and with shellcheck of mise.toml the shell of each `run:`.
-      # zizmor checks their security, online with the token of the run, so that it also finds a pin to a commit that
-      # is not in the repository of the action or does not match the release in its comment. The persona pedantic shows
+      # zizmor checks their security online with the token of the run. It also finds a pin to a commit that is not in
+      # the repository of the action or that does not match the release in its comment. The persona pedantic shows
       # every finding, also those that the default persona hides, so each one is fixed or ignored in place with a
       # reason.
       - name: Check the workflows

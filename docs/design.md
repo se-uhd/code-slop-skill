@@ -14,18 +14,19 @@ places:
 | --- | --- | --- |
 | General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
-| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, and the syntax of comments and string literals. |
+| Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the globs of its file names, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, the languages whose tests run its code (`testedThrough`), the syntax of comments and string literals, the head of a declaration of a named function, and the files that a file loads by a path. A format of configuration files, such as TOML, is a language too. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
 | Writing rules | `plugins/code-slop/rules/writing.toml`, `rules/ai-slop/`, and `cli/.../writing/` | The writing rules of code-slop, the generated copy of the rules of ai-slop, and a `WritingDetector` for each kind of detection, such as a list of words (see below). |
 | Checks | `cli/.../checks/` | `Check`: the checks of commit messages, Markdown files, and comments (see below). |
 | Mutation adapters | `plugins/code-slop/mutation/<tool>/README.md` and `cli/.../mutation/<tool>/` | How to run the tool, and a parser of its report into the common model of mutants and killing tests, which says when the report cannot tell which tests kill no mutant. A `MutationMode` of the adapter adds a mode to `code-slop mutation`, such as `--targets` of PIT, which the command line runs without importing the adapter. |
 | Skills | `plugins/code-slop/skills/` | The review skills, which read the general rules and look up the profiles and adapters that a repository needs. |
 
-`Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the one lookup of the language of a file: by its extension, and
-for a file without an extension by the interpreter that the shebang on its first line names, such as
-`#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only of a file without an extension, and its lookup by
-the extension alone is private. The test scanner, the checks, the writing report, the glossary, and the hook use it,
-so that a script without an extension is code of its language everywhere.
+`Languages.of` in `cli/.../lang/LanguageAdapter.kt` is the one lookup of the language of a file: by the globs of its
+file names, such as `Dockerfile`, then by its extension, and for a file without an extension by the interpreter that
+the shebang on its first line names, such as `#!/usr/bin/env bash` in `bin/deploy`. It reads the first line only of a
+file without an extension and without such a name, and its lookup by the extension alone is private. The test scanner,
+the checks, the writing report, the glossary, and the hook use it, so that a script without an extension is code of
+its language everywhere.
 
 `cli/...` stands for `cli/src/main/kotlin/de/seuhd/codeslop/cli`. The data files are inside the plugin directory, not at
 the root of the repository, because a client installs only that directory, and a skill reads them relative to its own
@@ -103,13 +104,89 @@ The branches `checkers` and `models` are merged.
   comment check takes the comment syntax of a language from its `LanguageAdapter.syntax`, also for the markers before
   an exemption comment, and the language of a file from `Languages.of`. A convention of a language, such as the tags
   of KDoc, is in `profiles/<language>/comments/profile.toml`. A language that the comment check needs has an adapter
-  in `cli/.../lang/<language>/`. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as
-  a function or a variable, and `function-lead` the start of a function, whose body `FunctionBodies` finds by its
-  braces, so that a comment in a body is never a doc comment.
+  in `cli/.../lang/<language>/`, also a language without tests, such as jq and the unit files of systemd. Two flags of
+  `Syntax.CLike` change where a line comment opens and ends: `lineStartComments` opens it only at the start of a line,
+  as in a unit of systemd, and `continuedComments` lets it go on in the next line after an odd number of backslashes,
+  as in jq. `doc-lead` of a profile names the lines whose comment above is a doc comment, such as a function or a
+  variable, and `function-lead` the start of a function. `FunctionBodies` finds its body by its braces, by a bracket
+  of `body-brackets`, such as the `(` of a function of the shell that runs in a subshell, or by the two characters of
+  `body-delimiters`, such as `:` and `;` of a definition of jq, after the bodies of the definitions in it, so that a
+  comment in a body is never a doc comment, also above a function that the body defines. The `function-lead` of the
+  shell takes the body also on a later line, and the body of a test of Bats is a function body as well.
+  `contract-lead` names the declarations that are a contract in a library, a file without a shebang outside the tests,
+  and `Contracts` reports each one outside a function body without a doc comment right above it
+  (`contract-has-doc-comment`). The formats of configuration files have adapters and comment profiles as well (see
+  below).
+- A shell script can hold a program of another language: awk, perl, sed, or jq. `LanguageAdapter.programs` names the
+  options by which a command of an interpreter of the language takes its program (`ProgramArguments`), and the lexer of
+  the shell finds the program in the arguments of the first word of a command that names such an interpreter, also
+  after another command, such as `with_timeout 5 perl -e '...'`. The program is a word of one string without a command
+  substitution, `'...'`, `"..."`, or `$'...'`, or the heredoc on the stdin of the command when the program comes from
+  stdin, as for `perl <<'EOF'` or `awk -f -`. A redirection and its target are no argument. `SourceFile.programs` gives
+  each program as a source file of its language, with the text of the script outside the program blanked, so that its
+  offsets and lines are those of the script. `CommentExtractor` reads the comments of each program with the comment
+  profile of its language, and a comment of a program never documents the script: The header of a program is no doc
+  comment, and `Contracts` reads only the script. The comment rules apply to the programs of a file whose language
+  `[comments] languages` names, and the writing rules to every comment. A `#` of perl and sed is a comment only at the
+  start of a line, because `$#array` and a pattern such as `s#a#b#` hold one too, and awk reads a regular expression
+  between slashes as a string literal. `ShellCommands` leaves out the text of a program, so that a line of an awk or
+  perl program is no command of the shell.
+- The runner of the shell sampler is in the jar (`ShellSampler`, `mutation --tool shell-sampler --run`), and
+  `mutation/shell-sampler/mutation-run.sh` calls it. It reads each file with the lexer of its language, so that an
+  operator changes only code: `ShellOperators` change the code of the shell outside its strings, comments, and
+  programs, and `JqOperators` change a jq module and each jq program in a shell script. A program of awk, perl, or sed
+  stays as it is (`SamplerOperators`). `SamplerTests` picks the test files of a file: those with a word of a command
+  that ends with its path or its name with an extension, those that load it with the `load` of bats, and those that
+  include or import it as a jq module, also through other files. A word with a space, such as a message, names no
+  file. The runner runs each test file once without a mutation, then each mutation in a worktree of `HEAD` in the
+  directory of the report, with a limit of three times the time of its test files plus 30 seconds. It writes
+  `results.tsv`, `tests.tsv`, and the output of each run in the format that `ShellSamplerAdapter` reads.
+  `--targets --since <commit>` prints the shell scripts and jq modules outside the tests that changed since the commit,
+  which `--run --since` mutates.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
   links.
+
+### Formats of configuration files
+
+The comment check reads six formats of configuration files, each with a language adapter and a comment profile: TOML
+(`toml`), YAML (`yaml`), XML (`xml`), Dockerfile (`dockerfile`), the rc file of ShellCheck (`shellcheckrc`), and
+newsyslog.conf (`newsyslog`). The ID is the name of the format, or of its tool where the file name holds the format, as
+for `systemd`. `[comments] languages` names a format as it names a programming language, and a format without comments,
+such as JSON, has no adapter. `LanguageAdapter.fileNames` holds the globs of the files of a format whatever their
+extension, such as `Dockerfile`, `.shellcheckrc`, and `newsyslog.d/*.conf`, and `Languages.of` tries them before the
+extensions.
+
+Each profile decides which comment is a doc comment, which `short-doc-comment` checks, and which comment is a pointer.
+None of the formats defines a doc comment, so each decision rests on the conventions of the tools of the format and on
+the comments of the consumers on 2026-12-03:
+
+| Format | Doc comment | Reason |
+| --- | --- | --- |
+| TOML | The comment at the start of a file, and a comment directly above a table or a key | A key is an assignment, and a comment above it describes the value, as above an assignment of a shell script. `mise.toml` and `code-slop.toml` of seuhd-infra, pi-mattermost, pi-mail, and mattermost-plugins describe each table and key in a comment above it, with a reference at the end. |
+| YAML | The comment at the start of a file, and a comment directly above a key, also of an entry of a sequence, such as a step of a workflow | helm-docs reads a comment with `# --` above a key of `values.yaml` as the description of the key. The workflows, the Compose files, the settings of Spring, and `config/markdown/limits.yml` of the consumers describe a key in a comment above it. |
+| XML | The comment after the XML declaration and the document type, and a comment directly above an element | An element is an entry of the data, as a key is in TOML and YAML. `logback-spring.xml` of campus-coffee-consumption describes each element in a comment above it, and the property list of the agent of seuhd-infra describes the job in its first comment. |
+| Dockerfile | The comment at the start of a file, after the parser directives, and a comment directly above `FROM` | An instruction is a step of the build, as a statement is a step of a script. A stage is the unit that `COPY --from` and `--target` name, so a comment above its `FROM` documents it, and a comment above another instruction is in the body of a stage. The Dockerfiles of seuhd-infra, mattermost-plugins, and campus-coffee-consumption state in their first comment what the image holds. |
+| shellcheckrc, newsyslog.conf | The comment at the start of a file | The manual of the tool documents each key and each field, as the manual of systemd documents each setting of a unit, so a comment above a key or an entry repeats the manual or gives a reason. The first comment of `.shellcheckrc` and `mac/newsyslog.conf` of seuhd-infra states what the file sets, and the last line of the second one names the fields of the entry, as the files of macOS do. |
+
+Every other comment is a pointer, such as a comment after a value, a comment in an array of TOML that spans lines, a
+comment above an entry of a YAML sequence without a key, and a comment above a blank line. A version after the commit of
+a pinned action, such as `# v7.0.1`, is a directive of the YAML profile, because Dependabot updates it with the commit,
+as in the workflows of campus-coffee-consumption.
+
+YAML has a lexer of its own (`Syntax.Yaml`), as the shell has, because a quote opens a scalar only where a value
+starts, so that the apostrophe of `don't` stays text, and a block scalar after `|` or `>` ends at the first line that is
+not indented deeper than its key or its `-`, so that a `#` in a script of a workflow is no comment. The other formats
+use `Syntax.CLike` with two more flags: `escapedComments` keeps `\#` of newsyslog.conf as text, and `heredocs` makes the
+body of a heredoc of a Dockerfile a string, as Docker reads it. `doc-blocks` of a profile lets a block comment be a doc
+comment by its place, which XML needs, because its only comment is a block, and `prolog` names the lines that can come
+before the comment at the start of a file, such as the XML declaration and the parser directives of a Dockerfile.
+
+With `[writing] kinds = ["comment"]`, the writing rules read the comments of these formats in every repository, as they
+read the comments of every language that code-slop reads, and the comment rules apply only to the formats that
+`[comments] languages` names. The copies of `.claude/code-slop/catalog/` stay out as copies of `vendor`, and the
+configuration `.claude/code-slop/code-slop.toml` is a file of TOML of the repository.
 
 ## Version of code-slop in a repository
 
@@ -196,6 +273,17 @@ and on a manifest of another version. The manifest records the languages that `v
 profiles and the mutation tools of these languages, so that its result does not depend on Git. Without `languages` in
 the configuration, it also names each language of the test files that has neither profiles nor mutation tools in the
 copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
+
+## Reports of the skills
+
+Each review skill writes its report to `build/code-slop/<name>.md` below the root, or to a path that the user names.
+Before the first write, it creates the folder with a `.gitignore` that holds `*`. Git then ignores every file in the
+folder, the `.gitignore` included, also in a repository that does not ignore `build/`, such as seuhd-infra,
+mattermost-plugins, and pi-mail on 2026-12-03. The checks of code-slop read only the files that Git lists or would
+list, so neither `check-markdown` nor the hook after the edit checks a report, and the `.gitignore` of the consumer
+stays as it is. In seuhd-infra, `check-markdown` gave one violation of `markdown-file-has-limits` for each report
+before, and none after. `SkillReportsTest` runs the command of the skills, which is the same in each of them, in such a
+repository, and passes the edit of a report to the hook with the events of Claude Code, Codex, and pi.
 
 ## Paths from a configuration or a manifest
 
@@ -335,24 +423,33 @@ function of Lua. A scan of the tests of Lua would apply `repeats-production-text
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
 
 A support file of the tests is a file that the tests use and that holds no test, such as a stub script that a test
-puts on its path or a file that a test imports. The scanner runs on a support file only the detectors that read
-support files (`SupportDetector`), with the profiles of its language whatever their markers. It takes a script without
-an extension in a directory of the tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names
-an interpreter of a language that the scanner reads (`TestFiles.supportOf`). It also takes each file of the language of
-a scanned test file that the test imports by a relative path and that is neither a test nor production code, such as
-the fake `test/launcher/fake-tmux.ts` (`SupportFiles`). Only TypeScript names the modules of its imports by path, so
-only its imported files are support files. `double-reads-arguments-by-position` of Bats and of Node.js, also of
-`args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading underscore in a member of a
-fake class that implements an interface of the production code, read support files. `fixed-sleep` and
-`uncontrolled-clock-or-locale` do not, because a stub or a fake sleeps or reads the clock to stand for a slow command,
-a hang, or a service that the test needs.
+puts on its path or a file that a test loads. The scanner takes a script without an extension in a directory of the
+tests, such as a stub in `tests/nas-acme/`, as a support file when the shebang names an interpreter of a language that
+the scanner reads (`TestFiles.supportOf`). It runs on such a stub only the detectors that read stubs
+(`SupportDetector`), with the profiles of its language whatever their markers: `double-reads-arguments-by-position` of
+Bats and of Node.js, also of `args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading
+underscore in a member of a fake class that implements an interface of the production code.
+
+The scanner also takes each file of the language of a test file that the test loads, also through another loaded
+file, and that is neither a test nor production code (`SupportFiles`), such as the fake `test/launcher/fake-tmux.ts`
+that a test of TypeScript imports by a relative path, or `tests/helper.bash` of `load helper` in bats ([Functions of
+the tests](#functions-of-the-tests)). Its code runs in the tests, so the scanner reads it with the detectors and the
+settings of the test files that load it (`TestFunctions.loaders`), such as `[tests.bats.bash-files]` of each of these
+tests for `ignored-check-status`, where the oldest Bash decides. A helper that compares the output with itself or a
+bare `skip` in it gives a finding, as in a test file. `fixed-sleep` and `uncontrolled-clock-or-locale` read neither a
+stub nor a loaded file, because a stub or a fake sleeps or reads the clock to stand for a slow command, a hang, or a
+service that the test needs. A command that names a loaded file, such as `scan-tests tests/helper.bash`, scans it, the
+hooks scan it after an edit, and `--list` prints it.
 
 The detectors of Bats know these forms of a status that a test does not check:
 
 - `ignored-check-status`: `! cmd` that does not end the test or the function, which bats ignores, and `local`,
   `export`, `readonly`, `declare`, or `typeset` with a command substitution in a value, such as `local out=$(render)`,
   which returns the status of the declaration. ShellCheck reports these forms as SC2314, SC2315, SC2251, and SC2155,
-  which the profile names as the native tool.
+  which the profile names as the native tool. A command that ends a clause of a `case` statement, before `;;`, `;&`,
+  `;;&`, or `esac`, ends the test or the function when only the later clauses of the statement follow it, as
+  `print) [[ -e $BATS_TEST_TMPDIR/loaded ]] ;;` in the stand-in `launchctl` of seuhd-infra, which the Bash 3.2 of
+  macOS runs and which gives its status to the code that calls it.
 - `swallowed-failure`: a check followed by `|| true`, `|| :`, or `|| return 0` in a test. A check is `[`, `[[`, `((`,
   `test`, `grep -q`, or an assertion of bats-assert. A cleanup, such as `kill "$pid" || true`, and a guard of a
   function, such as `[[ -n $x ]] || return 0` in `teardown`, stay allowed.
@@ -360,6 +457,57 @@ The detectors of Bats know these forms of a status that a test does not check:
   status 2 of an error, where `run -1 grep` accepts only no match.
 - `proof-by-absent-log-line`, a candidate: `[[ $output != *"<text>"* ]]` where the production code spells out the text
   with at least three words.
+
+`JqCalls` reads the calls of jq in a shell file from `ShellCommands.all`, which reads a command over its continuation
+lines and over the quotes and the command substitutions that span lines, and then the commands of its substitutions. The
+filter of a call is its first argument that is no option, no value of an option, such as `--argjson` or `-L`, and no
+redirection, and the options after the filter count as well, as jq reads them. A filter in single quotes, in double
+quotes without an expansion, or without quotes is a program of jq (`JqProgram`) at its offset in the shell file. A
+filter of `-f` and a filter with an expansion are none. `JqModules` links a test to the functions of the production
+modules of jq that its calls run: a module that a filter loads with `include` or `import` is `NAME.jq` or `NAME/NAME.jq`
+in a directory of `-L`, with each expansion as any name, as for a sourced script, or in any directory without `-L`. A
+name of the filter that the module defines is a call of the module, and so is `alias::name` after `import`. Two rules
+read the calls of jq:
+
+- `always-passing-test`: a call with `-e` or `--exit-status` and without `!` before it, whose last output compares an
+  expression with itself by `==`, `<=`, or `>=`, such as `jq -e -n '"x" as $x | $x == $x'`. The last output is the last
+  stage of the filter after `|` and `,` outside brackets, `if ... end`, and definitions. A comparison in an operand of
+  `and`, `or`, `//`, or an assignment does not count, and neither does an expression with `input`, `inputs`, or `now`.
+- `expected-from-code-under-test`, a candidate: the expected value of a check runs a function of a production module,
+  such as `[ "$output" = "$(jq -L lib 'include "report"; summary' in.json)" ]`. The expected value is the right operand
+  of a comparison in `[`, `[[`, or `test`, the second argument of `assert_equal`, and each argument of another check,
+  such as `assert_output` or the pattern of `grep`, as for the boundary values below (`CheckOperands`). Whether the
+  module is the code under test needs a review. In seuhd-infra at 1181d5c, the five calls of `lib/mac-report.jq` in
+  `tests/mac-agent.bats` compute the actual value, and the scanner reports none of them.
+
+`boundary-from-production-constant` of Bats finds a read of a constant of a limit of a production script that the
+test sources (`BatsConstraintConstant`). The scripts are the production scripts that the test file loads, or a file
+of the tests that it loads, such as `tests/helper.bash` ([Functions of the tests](#functions-of-the-tests)). The path
+after `source` or `.` holds each expansion as any name: `"$SOURCE_DIR/mac/$1"` matches each script in a directory
+`mac`, and `"$1"` every script. A constant is a name that
+such a script assigns a number at the start of a line, also after `readonly`, `export`, or `declare -r`, and a read
+is an expansion in the code or in double quotes, such as `"$BREW_SECONDS 501 "`, or a name in `$((...))` or
+`((...))`. A read after an assignment of the name in the same test or function reads the value of the test, such as
+`LOCK_SECONDS=1` before `$((LOCK_SECONDS + 1))`. A line gives one finding with all the names that it reads.
+
+In every language, `boundary-from-production-constant` reports a read of a constant only where it gives a boundary
+value (`BoundaryValues`, and `ShellBoundaries` for Bats), so that each finding passes a wrong value of the constant:
+
+- An operand of arithmetic is one, such as `MAX_TITLE + 1` or a name in `$((...))`, and so is a compared value of a
+  check, such as `assert.equal(slept(), WATCH_FOR_MS)` or `"$BREW_SECONDS 501 "*` in `[[ ]]`.
+- An argument of a call in the expected value of a check is none, because the call builds that value and the
+  constant only fills its text, such as `"$(say timed_out "$RECEIVER" "$SEND_SECONDS")"` on the right of `==`. The
+  expected value is the argument of a matcher after `expect(...)` or `assertThat(...)`, the first argument of an
+  assertion function of Kotlin, such as `assertEquals`, the second of one of Node.js, such as `assert.equal`, the right
+  operand of a comparison in `[`, `[[`, or `test`, the second argument of `assert_equal`, and the arguments of the
+  other checks of the shell, such as the pattern of `grep`.
+- An argument of an action, a call that is a statement of its own and whose value the test drops, such as
+  `mock.timers.tick(BATCH_MS)` or `advance_clock "$CACHE_SECONDS"`, is one only when a check of its block follows it
+  before the next read of a constant, or is the check that holds that read. Otherwise the constant only moves the code
+  under test to a state, and the test checks no value that the constant sets. A command whose output a pipe or a
+  redirection takes is no action.
+- An argument of a call whose value the test uses is one, such as `"x".repeat(MAX_FIELD_BYTES)`, and so is a read in a
+  command substitution that computes an argument of an action.
 
 The scanner skips the files that Git ignores and the generated files and the code of other projects that a language
 adapter declares as globs relative to the root: `build/**` and `.gradle` for Kotlin, `vendor/**` for Go, `.build/**`
@@ -379,10 +527,17 @@ literal part of the template is a string literal. In a Kotlin string with an int
 `"${x:-y}"`, stays text. In a field of Python, the code ends at a conversion such as `!r`, at the `=` of the debug form,
 or at the `:` of a format spec, which is text except for its fields, and `{{` and `}}` are text. A prefix of a Python
 string, such as `rf`, opens it only where a word starts. The body of a heredoc ends at the line that is its delimiter,
-after the tabs at its start for `<<-`, and it is a string token also without substitutions. The scan skips a test
-file that is a symbolic link with a note, and a full scan skips a test file that Git lists but the working tree no
-longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure, on which the hooks block. A rule
-gives one finding per line where the detectors of two profiles of a file find it, such as Vitest and `node:test`.
+after the tabs at its start for `<<-`, and it is a string token also without substitutions. A pattern of a clause of a
+`case` statement of the shell starts after `in` or after the `;;`, `;&`, or `;;&` that ends a clause, with an optional
+`(`, and ends at the `)` outside brackets on its line, such as `'print system' | -x)`. The lexer keeps the patterns and
+blanks their brackets, which are no brackets of the code. It reads `case` and `esac` only where a command starts. A
+command starts after each pattern, for `ShellCommands` of the detectors and for `check-messages`, and none starts in a
+pattern. The text of a program of another language in a string or a heredoc, such as the program of `awk '...'`, is a
+string literal, and no line of it is a command of the shell. The scan skips a test file that is a symbolic link with a
+note, and a full scan skips a test file that Git
+lists but the working tree no longer has. A test file that the scan cannot read, such as one over 2 MB, is a failure,
+on which the hooks block. A rule gives one finding per line where the detectors of two profiles of a file find it, such
+as Vitest and `node:test`.
 
 The detectors and `check-messages` read the calls of a file as chains of names (`Call.of`), such as
 `assertThat(x).isEqualTo(y)`, and the imports resolve the first name of a chain. A reserved word of the language starts
@@ -424,18 +579,20 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   of a change against it passes. The hooks run the same baseline guard in a turn (ADR 012).
 - The configuration only gets stricter in a change as well: `Loosening` compares the configuration of the working tree
   with each configuration file of the revision, or with the defaults without one, and reports as `change-weakens-test` a
-  rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include`, a prefix
-  dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`, `heuristics = "report"`,
-  `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in `[tests.bats] bash` after an older one,
-  a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and `[hook] tests` or `stop` turned off. A
-  glob of `[tests.bats.bash-files]` that named an older Bash loosens the check when its files then run with a Bash of
-  4.1 or later, because the change removes the glob or gives it such a Bash. A first pattern of `[exemptions] after`
-  changes the form of the exemption comment, and it counts only when it also accepts the plain form. The baseline guard
-  reports a configuration that cannot be read, such as one in two files, in the same way, so that a hook blocks on it.
+  rule turned off, a new glob of `exclude` of `[tests]` or of a rule, a glob dropped from `[tests] include` or
+  `[tests] data`, a prefix dropped from `prefixes` of `boundary-from-production-constant`, a raised `min-words`,
+  `heuristics = "report"`, `[exemptions] after` removed or a new pattern in it, a Bash of 4.1 or later in
+  `[tests.bats] bash` after an older one, a new pattern of `calls` or matcher of `present` in `[tests.searches]`, and
+  `[hook] tests` or `stop` turned off. A glob of `[tests.bats.bash-files]` that named an older Bash loosens the check
+  when its files then run with a Bash of 4.1 or later, because the change removes the glob or gives it such a Bash. A
+  first pattern of `[exemptions] after` changes the form of the exemption comment, and it counts only when it also
+  accepts the plain form. The baseline guard reports a configuration that cannot be read, such as one in two files, in
+  the same way, so that a hook blocks on it.
 - A file that Git sees as renamed keeps the counts of its old path: The scan and `--update-baseline` follow the renames
   since the commit that last changed the baseline, and the baseline guard follows the renames since the revision.
 - `--candidates` also prints the findings of the heuristic detectors, which only the review skills judge. The errors go
-  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead.
+  to stderr and the candidates to stdout. `--list` prints the test files among the given files instead, with the files
+  that a test loads, and `--list-data` prints the data files of the production code.
 - `uncontrolled-clock-or-locale` leaves out a read of the clock whose value only limits a polling loop
   (`ClockDetector`). Such a read stands in the condition of the loop or of a branch inside it, such as
   `if (Date.now() > end)`. It can also set a local variable that only such conditions read after the assignment, such
@@ -496,6 +653,23 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   - The strings of a check driver outside the directories of tests, such as `scripts/checks/`, count as production
     code, so a test that shares a text with its driver gets a finding of `repeats-production-text`. So do the strings
     of a script without an extension, such as `bin/notify` with `#!/usr/bin/env bash`, in the language of its shebang.
+  - The values of a data file of the production code count as production text as well (`DataFiles`). A data file is a
+    file of tab-separated values, comma-separated values, or JSON outside the directories of the tests and of the
+    tools, as for a production file. A string literal of a production file names it by its path relative to the
+    directory of that file or to the root, as the end of a longer path, such as `"$REPO_DIR/mac/products.tsv"`, or as a
+    path of at least two parts at the end of its path. Its values are the fields of each line of a table and the
+    strings of a JSON document without the names of its members, and a placeholder splits a value as it splits a
+    string literal. The values count for the tests of the language of each production file that names the data file,
+    and for every language when the globs of `[tests] data` name it. A value needs the `min-words` of the rule, as a
+    string literal does. In six repositories, a compared text equal to a value of fewer words matched 394 test lines,
+    and 3 of them repeat a value of a table, such as the option `--version` of `mac/products.tsv` in seuhd-infra. The
+    others are names of a protocol, keys of JSON, and invented examples
+    ([measurements.md](measurements.md#data-files-of-the-production-code)).
+  - A test compares its texts with the production code of its language and of each language whose adapter names it in
+    `testedThrough` (`ScanContext.productionPhrases`). The adapter of jq names the shell, because a module of jq has no
+    tests of its own and a test of the shell runs it through `jq`, so a test of Bats that repeats a string of
+    `lib/mac-report.jq` gets a finding of `repeats-production-text`, as it does for a string of `lib/mac.sh`. A test of
+    Kotlin does not compare with a module of jq.
   - A text that the test supplies itself does not count. An asserted string literal is left out when the same test has a
     string literal with the same text before it, outside every check, after `Phrases.normalize`. Such a literal is a
     test input, such as the argument of a call of the code under test or the result of a stub, so a change of the
@@ -572,14 +746,18 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
 The table `[tests]` of `code-slop.toml` sets `include` globs for the test files and `exclude` entries of the form
-`{ path = "<glob>", reason = "<reason>" }`. `[tests.searches]` names the searches of the helpers of the tests with
+`{ path = "<glob>", reason = "<reason>" }`. Its `data` globs name the data files of the production code that no string
+literal names, such as a file that a directive of Go embeds or a path that the code builds from parts, and a scan fails
+on a glob that names no such file. `[tests.searches]` names the searches of the helpers of the tests with
 `calls`, `present`, and a `reason`, and a scan fails on another key, on a value of the wrong type, and on a pattern that
 is no regular expression, as `SearchSettings` checks. `[tests.rules.<key>]` sets `enabled`, `exclude`, and the options
 of a detector, such as `min-words` of `repeats-production-text` or `prefixes` of `boundary-from-production-constant`,
-which adds the prefixes of the constants of a limit in a repository to the words of a limit that
-`boundary-from-production-constant` finds in any name, such as `MAX` and `LIMIT`. Each key that removes findings needs a
-reason of at least two words: an entry of `[tests] exclude` its own `reason`, a rule that `enabled = false` turns off,
-`exclude` narrows, or `min-words` raises above its default the `reason` of its table, and the searches of
+which adds the prefixes of the constants of a limit in a repository to the names of a limit that
+`boundary-from-production-constant` finds in every language (`Limits`): a name with the word `MAX`, `MIN`, or `LIMIT`,
+or a name of two or more parts that ends with a unit of time in the plural, such as `CACHE_SECONDS` or
+`SHOW_DELAY_MS` ([measurements.md](measurements.md#units-of-time-as-words-of-a-limit)). Each key that removes findings
+needs a reason of at least two words: an entry of `[tests] exclude` its own `reason`, a rule that `enabled = false`
+turns off, `exclude` narrows, or `min-words` raises above its default the `reason` of its table, and the searches of
 `[tests.searches]` the `reason` of that table. A scan fails without it, a plain glob in `[tests] exclude` excludes
 nothing, and a full scan prints each excluded path, each decision about a rule, and the searches, with their reasons. A
 scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test scanner, so that a misspelled
@@ -591,6 +769,45 @@ errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names
 ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that runs the files of the glob,
 such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob that matches a file decides,
 and the other files run with the Bash of `[tests.bats] bash`.
+
+### Functions of the tests
+
+A function of the tests is a named function that a test file declares, or that a file declares that the test file
+loads, also through another loaded file (`TestFunctions`). A call of such a function checks what the body of the
+function checks. `change-weakens-test` counts the call as the assertions of the body, and `always-passing-test` of Bats
+counts it as a read of the result of `run` when the body reads the status or the output. So a test that moves its
+checks into a helper, such as `output_has hello` in place of `[[ $output == *"$(say hello)"* ]]`, checks as much as
+before, and a test that drops the call checks less. The real case is the merge of main into `mac-commands` of
+seuhd-infra at 073d0e8, which `variants/shell/tests/helpers.bats.txt` shows. Each language adapter gives two parts of
+the syntax:
+
+- `functions`, the head of a declaration with the name of the function, such as `name()` and `function name` of the
+  shell or `fun name(` of Kotlin. `Functions` finds the body after the head: the next pair of braces, after the
+  parameters and a result type, or the expression after `=` or `=>`, such as `fun check(x: Int) = assertThat(x)...`.
+- `loads`, the files that a file names by a path: `load`, `source`, `.`, and `bats_load_library` of the shell, and the
+  modules that TypeScript imports by a relative path. `load` takes a path relative to the directory of the test, also
+  after `$BATS_TEST_DIRNAME`, and adds `.bash`. The path of `source` or `.` ends in any directory, and an expansion in
+  it matches any name, as for `boundary-from-production-constant`, so `source "$REPO_DIR/$1"` matches each file. Go,
+  Kotlin, and Swift name a package or a type instead of a file, so only the functions of the test file count there.
+  Python declares no functions yet, because no profile of Python counts assertions.
+
+A production file holds no function of the tests, because a test of the shell sources a library to test its functions,
+and the checks of the library, such as `[[ -n $1 ]]`, are no assertions of the test. A generated file, another test
+file, and a file of another language hold none either.
+A call is a command of the shell, or a call in another language without an object or on the current one, such as
+`check(x)` or `this.check(x)`. A call on another object, such as `response.requireStatus(201)`, is none, because a
+method of the production code can have the same name as a function of the test, such as `cart.total()` and the test
+method `total`. A call of a function in its own body, or in a cycle of calls, counts nothing.
+
+`change-weakens-test` counts a call as if the body of the function stood in place of the call
+(`TestFunctions.count`). The body of a function that the test file calls counts only through these calls, and the body
+of a function that it never calls, such as a test method or `setup`, counts where it stands. A call that matches an
+assertion of `[diff]` itself counts as the assertions of the body as well, but as one at least, such as
+`expectNoViolations(page)` of campus-coffee-consumption, which `expect\w*` of Vitest matches. So a function that moves
+from the test file into a loaded file, as `in_container` of seuhd-infra did, leaves the count as it is. A body
+of the test file counts with the syntax of the profiles that apply to the test file, and a body of a loaded file with
+the syntax of each profile of its language, as for a support file. The base of a change reads the loaded files and the
+list of files at its own revision.
 
 ### Limits of the test scanner
 
@@ -636,6 +853,30 @@ The profiles that exist miss these forms too:
   with a type, such as `val expected: String = "..."`.
 - `repeats-production-text` and `compares-incidental-prose` count two characters of Chinese or Japanese as one word, so
   a long name in these scripts, such as the name of a font, counts as several words.
+- `repeats-production-text` finds a data file of the production code only by a path in a string literal, so an
+  unquoted word of the shell, such as `cat data/x.tsv`, names none. It does not judge the rows of a table: whether each
+  row has a test, and whether a stub or a fixture holds a value of one row instead of reading the table, is the rule
+  `data-row-without-test`, which only the review skills judge (step 4 of `review-tests`).
+- `change-weakens-test` and `always-passing-test` read the functions of another file only where the test names the file
+  by a path. A helper in another test file of a package of Go, or in a file of production code, such as `e2ekit.Check`
+  of `internal/e2ekit` in mattermost-plugins, counts as no assertion. Reading the test files of the package would count
+  the helper `check` of the package and not `e2ekit.Check`, so the change from one to the other at bdc5473b of
+  mattermost-plugins would lower the count of six test files that it does not weaken. A change of a loaded file alone,
+  such as `tests/helper.bash`, compares no test file.
+
+## Confirmation of the review skills
+
+`review-tests` and `review-tests-diff` confirm a finding with a change of the production code and a run of the test
+(step 5). The run changes only a copy of the repository in a scratch directory, never the checkout of the user. It
+runs where the repository runs its tests, which the skill reads in `AGENTS.md`, `CLAUDE.md`, and the files that they
+import, such as a test container. The copy is a clone at HEAD of the checkout, with a Git directory of its own, so that
+a container that gets only the copy can run Git in it. A linked worktree would name the Git directory of the checkout
+by a path outside the copy. `review-tests-diff` then applies the diff of the working tree and copies its untracked
+files into the copy. seuhd-infra runs its tests only in containers (its ADR-014): its tasks mount the checkout
+read-only at `/src` of a test image, and the confirmation mounts the copy there instead. On 2026-12-03, the copy of
+seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55 tests of `tests/mac-agent.bats` in
+the image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest`
+runs the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
 
 ## Writing rules
 
@@ -685,9 +926,11 @@ which only the review skills and the hooks of these texts read. They have three 
   a colon, such as `Result for pi: Tags exist.`, belongs to a list of labels, whose openings `AnaphoraDetector` does
   not compare. `Sources` makes the passages from the comment extractor, the lines of `MarkdownLines`, a commit
   message, and the string literals of the message calls and commands of the comment profiles and of `[messages]` of
-  the repository (`MessageSettings`), which also names the variables and the files that hold messages. `Instructions`
-  makes one passage for each prose field of a catalog, at the line of its text, with each line of a string that spans
-  lines as a line of the passage.
+  the repository (`MessageSettings`), which also names the variables and the files that hold messages. Each call,
+  command, and variable gives its own literals (`MessageStrings`), so the string of a command in a substitution of
+  another message is a message of its own, such as `'Done'` in `log "$(printf 'Done')"`. `Instructions` makes one
+  passage for each prose field of a catalog, at the line of its text, with each line of a string that spans lines as a
+  line of the passage.
 
 `WritingChecks` applies the deterministic rules of the kinds of `[writing] kinds` in the check of each kind, and
 `WritingReport` applies all of them for `code-slop writing`, to the same files: none of `[writing] exclude`, of the test
@@ -736,18 +979,37 @@ definitions.
 | `session_id` | the session | the session | set by the extension |
 | client | (neither `turn_id` nor `client`) | `turn_id` | `client` is `pi` |
 
+Codex and the pi extension write the event into a pipe to the standard input of the hook and ignore a failed write:
+Codex 0.172 ignores a broken pipe (`codex-rs/hooks/src/engine/command_runner.rs`), and the extension ignores every
+error of the pipe. A hook may therefore exit before it reads the event, as the command of `codex-hooks.json` does
+outside a repository. In the JVM, a write into the pipe of a process that has ended fails, so `ClientHooksTest` gives
+each hook its event from a file.
+
 - A shell command with `git commit`, also after `cd <dir>` or with `git -C <dir>`, runs `check-commit` on `HEAD^!` and
   `scan-tests` on the test files of that commit when HEAD of that worktree moved since the session saw it last. The
   hook notes HEAD of each worktree at the start of a turn and after each such check, so that a command that only names
   `git commit`, or a commit that failed, never makes the agent amend a commit of the user. Without a note, as with a
   client that sends no `UserPromptSubmit`, HEAD counts as moved. Claude Code sends a shell command that exits with an
   error as `PostToolUseFailure`, which the hook handles as `PostToolUse`.
+- After such a commit, `GitHooks` adds a note when the worktree has the directory of the Git hooks
+  (`git-hooks-path`, below) and Git does not run them. Git names the directory in which it looks for hooks with
+  `git rev-parse --path-format=absolute --git-path hooks`: `core.hooksPath` with `~` expanded, a relative path
+  resolved against the root of the worktree, or `hooks` in the common Git directory. git-config(1) takes a relative
+  `core.hooksPath` as relative to the directory in which a hook runs, which githooks(5) names as the root of the
+  worktree. The hook compares the directories in the file system, so `.githooks`, `./.githooks/`, an absolute path, a
+  path with `~`, and a symbolic link all name the same directory.
+- In a linked worktree, the hooks are on when `core.hooksPath` names the directory of that worktree or of the main
+  worktree. A relative path such as `.githooks` names the directory of the worktree in which Git runs the hook, with
+  the hooks of its branch. An absolute path in the configuration that the worktrees share names one directory for all
+  of them, such as that of the main worktree, which exists as long as the repository. The directory of another linked
+  worktree counts as off, because `git worktree remove` deletes it, after which Git runs no hook and reports no error.
+  A directory that the main worktree does not have, as on a branch without the hooks, counts as off as well.
 - An edited Markdown file goes to `check-markdown` with `fix`, so that it writes the lists of the rule files before
-  it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file goes to
-  `scan-tests`, and an edited file of a language with an adapter to `check-comments` and `check-messages`, also a
-  script without an extension. The launcher starts the JVM for an edit of a file without an extension only when its
-  first line starts with `#!`, and the CLI then finds the language by the interpreter. A file that Git ignores is
-  skipped.
+  it checks, as the old hook of coffee-kitty did with `gradle ruleIndex markdownLimits`. An edited test file, or a file
+  that a test loads, goes to `scan-tests` (`ScanFiles.scanned`), and an edited file of a language with an adapter to
+  `check-comments` and `check-messages`, also a script without an extension. The launcher starts the JVM for an edit
+  of a file without an extension only when its first line starts with `#!`, and the CLI then finds the language by the
+  interpreter. A file that Git ignores is skipped.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.
@@ -763,7 +1025,8 @@ definitions.
   braces as in JSON, and by the indentation of YAML, such as `coverageThreshold.global.lines`. `thresholds` of `[diff]`
   adds the paths of a tool, such as `lines` of nyc. An assertion or a skip is a match of a pattern in `[diff]` of a
   profile that applies to the old or the new version of the file, and a build file is a file that `[diff]` of a profile
-  names.
+  names. A call of a function of the tests counts as the assertions of its body ([Functions of the
+  tests](#functions-of-the-tests)). A skip of Bats is the command `skip`, so a variable `skip=$(say skipped)` is none.
 - The baseline guard (`BaselineGuard`, ADR 012) compares the baseline of the working tree, at the path that the
   configuration of the working tree names, with an earlier one, as `--check-baseline-against` does. A higher count, a
   new entry, and another path are `change-weakens-test` errors. A deleted baseline passes, because the scan then reports
@@ -778,15 +1041,15 @@ definitions.
   the turn and CI with the base of the pull request.
 -  `[hook]` of `code-slop.toml` turns parts off with `commit`, `markdown`, `comments`, `messages`, `tests`, or `stop`
   set to false, turns the checks of the texts on with `stop-texts` and `posts` (below), sets `stop-blocks` (default 3,
-  and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path` (default
-  `.githooks`, and an empty string turns the note off). At each prompt of the user, the hook records the configuration
-  file of HEAD in the session record, and every hook of the turn reads that record until the next prompt, `[session]`
-  included. A change takes effect in the turn after its commit, which a reviewer sees, also when it makes the checks
-  stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a check off, or break it, in
-  the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook names a change of the file
-  since the prompt in its message. Codex 0.172 keeps the continuation prompt of a blocked Stop hook as an item of the
-  kind `HookPrompt`, apart from the messages of the user, as its binary shows, so it most likely sends no
-  `UserPromptSubmit` for it and keeps the record of the turn. No live run has confirmed this yet.
+  and 0 reports the findings without a block), and names the directory of the Git hooks in `git-hooks-path`, relative to
+  the root of a worktree (default `.githooks`, and an empty string turns the note off). At each prompt of the user, the
+  hook records the configuration file of HEAD in the session record, and every hook of the turn reads that record until
+  the next prompt, `[session]` included. A change takes effect in the turn after its commit, which a reviewer sees, also
+  when it makes the checks stricter. No edit, untracked file, commit, or rewrite of the history in the turn can turn a
+  check off, or break it, in the turn that it blocks. Without a record of a prompt, the hook reads HEAD. The Stop hook
+  names a change of the file since the prompt in its message. Codex 0.172 keeps the continuation prompt of a blocked
+  Stop hook as an item of the kind `HookPrompt`, apart from the messages of the user, as its binary shows, so it most
+  likely sends no `UserPromptSubmit` for it and keeps the record of the turn. No live run has confirmed this yet.
 
 ### End of a turn without a loop
 

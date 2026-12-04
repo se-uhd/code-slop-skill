@@ -1,0 +1,104 @@
+# The configuration of code-slop (https://github.com/se-uhd/code-slop-skill). Its hooks check the
+# commit messages, the Markdown files, and the tests that a coding agent edits or commits, and mise
+# run check runs the same checks in the test container (doc/development.md).
+
+# The commit messages follow Conventional Commits (doc/development.md). The types
+# are the defaults of code-slop without ci, because the repository has no CI, and any scope of
+# lowercase letters, digits, and hyphens is allowed.
+[commit]
+types = ["feat", "fix", "docs", "refactor", "test", "build", "chore", "perf", "revert"]
+scope-pattern = "[a-z0-9-]+"
+body = "bullets"
+body-required = true
+max-subject = 72
+max-line = 72
+subject-period = false
+skip-authors = []
+advice = "Write the message as doc/development.md describes, for example:"
+example = [
+  "fix(gitlab): say that GitLab is available again after an update",
+  "",
+  "- The announcement repeated that GitLab was unavailable for a few",
+  "  minutes, which the announcement before the update already says.",
+]
+
+[markdown]
+limits = "config/markdown/limits.yml"
+
+# A comment of a shell script points to a decision record in doc/adr/, a section of a Markdown
+# file, or an external source, and a doc comment has at most 5 lines (ADR-001). The hooks check
+# a comment after each edit.
+[comments]
+languages = ["shell", "toml", "yaml", "dockerfile", "xml", "shellcheckrc", "newsyslog"]
+pointers = ["adr", "doc", "external"]
+max-doc-lines = 5
+
+# The writing rules apply to the comments and to the messages of the scripts (ADR-001).
+[writing]
+kinds = ["comment", "message"]
+
+# The scripts print their messages with these functions of lib/common.sh and lib/notify.sh, and
+# the scripts of the VM keep their messages in the table MESSAGES (ADR-013).
+[messages]
+commands = ["log", "die", "warn", "notify"]
+variables = ["MESSAGES"]
+
+[tests]
+baseline = ".claude/code-slop/baseline.tsv"
+
+# tests/mac-agent.bats also runs with the bash 3.2 of macOS (ADR-014).
+[tests.bats.bash-files]
+"tests/mac-agent.bats" = "3.2"
+
+# code-slop vendor (mise run vendor) copies these skills into .claude/skills/ for Claude Code and variant vendor-sentence sentence-within-word-limit
+# into .agents/skills/ for Codex and pi, the launcher of the hooks into .claude/hooks/, the pi
+# extension into .pi/extensions/, and the catalogs into .claude/code-slop/catalog/.
+[vendor]
+skills = ["review-tests", "review-tests-diff", "review-comments"]
+languages = ["shell"]
+pi-extension = ".pi/extensions/code-slop.ts"
+
+# The words that the Markdown files of this repository avoid (`no-avoided-words-in-markdown`), with the text to use
+# instead: the avoided words of code-slop, none of which a Markdown file of the repository used on 2026-11-28.
+[vocabulary.avoid]
+"escape hatch" = "exemption, and exemption comment for the comment `code-slop: allow <key> <reason>`"
+hatch = "exemption"
+hatches = "exemptions"
+gate = "the name of the check and its threshold, such as the coverage check with a minimum of 90% of the lines"
+gates = "the names of the checks and their thresholds"
+gated = "the name of the check and its threshold"
+gating = "the name of the check and its threshold"
+drift = "a statement that the copy no longer matches the original"
+drifts = "a statement that the copy no longer matches the original"
+drifted = "a statement that the copy no longer matches the original"
+drifting = "a statement that the copy no longer matches the original"
+lands = "is merged, or is on main"
+landed = "was merged, or is on main"
+lab = "variant, for the variants of the test scanner"
+labs = "variants"
+ratchet = "baseline"
+ratchets = "baselines"
+floor = "minimum"
+floors = "minimums"
+ceiling = "maximum"
+ceilings = "maximums"
+dogfood = "a statement that the repository checks itself with its own checks"
+dogfooding = "a statement that the repository checks itself with its own checks"
+surface = "show, or report"
+surfaces = "shows, or reports"
+surfaced = "showed, or reported"
+surfacing = "showing, or reporting"
+bite = "what happens, such as fails"
+bites = "what happens, such as fails"
+rot = "what happens, such as loses kills"
+rots = "what happens, such as loses kills"
+"wave through" = "passes unnoticed"
+"waves through" = "passes unnoticed"
+"slip past" = "passes unnoticed"
+"slips past" = "passes unnoticed"
+load-bearing = "important"
+heads-up = "the fact, or nothing"
+quietly = "the fact, or nothing"
+"keeping it honest" = "the fact, or nothing"
+"work tree" = "working tree for the checked-out files, or worktree for a checkout that git worktree manages"
+"→" = "to or becomes in prose, and -> in code"

@@ -398,7 +398,7 @@ Exemption: None.
 
 A comment or a doc comment states what the code cannot: a contract, a reason, or a constraint from outside. Text that
 restates a signature, narrates the steps of a function, or copies a passage of another document is a finding. The
-comment catalog `rules/comments.toml` and the comment rules of the repository decide the details.
+comment catalog and the comment rules of the repository decide the details.
 
 Why: Repeated text costs reading time and becomes wrong when the code changes, because no build fails on it.
 

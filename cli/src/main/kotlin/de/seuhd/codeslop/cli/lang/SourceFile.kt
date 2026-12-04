@@ -21,6 +21,24 @@ class SourceFile(
 
     /** The string literals that no quote opens, such as the bodies of heredocs, each a string token of its text. */
     val unquoted: List<Span> = lexed.unquoted
+
+    /** The patterns of the clauses of the `case` statements of a shell script, each with its `)`. */
+    val patterns: List<Span> = lexed.patterns
+
+    /** The programs of other languages in the file, such as the awk program of `awk '{ print $1 }'` in a script. */
+    val embedded: List<EmbeddedProgram> = lexed.programs
+
+    /**
+     * The [embedded] programs, each as a source file of its language with the text of this file outside the program
+     * blanked, so that its offsets and lines are those of this file.
+     */
+    val programs: List<SourceFile> by lazy {
+        embedded.map { program ->
+            val blanked = CharArray(text.length) { if (text[it] == '\n') '\n' else ' ' }
+            text.toCharArray(blanked, program.span.start, program.span.start, program.span.end)
+            SourceFile(path, program.language, String(blanked))
+        }
+    }
     val lines: List<String> = text.split('\n')
     val codeLines: List<String> = code.split('\n')
 
@@ -35,6 +53,9 @@ class SourceFile(
 
     /** The loops, each with its header and body. */
     val loops: Loops by lazy { Loops(tokens) }
+
+    /** The named functions with a body, by the pattern of the functions of the language. */
+    val functions: List<DeclaredFunction> by lazy { Functions.of(this) }
 
     /**
      * The string literals among [strings] that document the code, such as the docstrings of Python, in a language whose

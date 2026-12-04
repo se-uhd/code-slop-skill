@@ -1,0 +1,7 @@
+{
+  "$defs": {
+    "fromLauncher": {
+      "description": "A protocol message that the launcher sends."
+    }
+  }
+}

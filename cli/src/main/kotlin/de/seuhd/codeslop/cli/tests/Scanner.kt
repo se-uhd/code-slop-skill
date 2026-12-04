@@ -43,7 +43,10 @@ class Scanner(
             .map { it.id }
             .toSet()
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
-    private val support = SupportFiles(root, testFiles, context)
+    private val support = SupportFiles(testFiles, context)
+
+    /** The files that the scan reads, which `scan-tests --list` and the hooks name. */
+    val files = ScanFiles(context, testFiles, support, languages)
 
     private val heuristics: String = config.string("tests.heuristics") ?: BASELINE
 
@@ -52,9 +55,6 @@ class Scanner(
 
     /** The file of the baseline. Throws [UnsafePathException] when [baselinePath] leads out of the root. */
     fun baselineFile(): Path = RepositoryPaths.resolve(root, baselinePath, "[tests] baseline")
-
-    /** The test files among [paths], or all test files of the repository when [paths] is null. */
-    fun testFiles(paths: List<String>?): List<String> = (paths ?: context.repositoryFiles).filter(testFiles::isTest)
 
     /** The baseline at [file], with each file renamed since the baseline changed under its new path. */
     fun baseline(file: Path = baselineFile()): Baseline {
@@ -75,7 +75,7 @@ class Scanner(
         val findings = mutableListOf<ScanFinding>()
         val failures = mutableListOf<String>()
         val baseline = given ?: readBaseline(failures)
-        val listed = testFiles(paths)
+        val listed = files.tests(paths)
         val links = listed.filter(context::link)
         val scanned = mutableListOf<SourceFile>()
         for (path in listed - links.toSet()) {
@@ -85,7 +85,8 @@ class Scanner(
                 findings += scanFile(file)
             }
         }
-        for (file in support.of(paths, scanned)) findings += scanFile(file, support = true)
+        for (file in support.stubs(paths)) findings += scanFile(file, support = true)
+        for (loaded in support.loaded(paths, scanned)) findings += scanFile(loaded.file, loaders = loaded.loaders)
         if (heuristics != BASELINE && heuristics != REPORT) {
             failures += "[tests] heuristics = \"$heuristics\" is neither \"$BASELINE\" nor \"$REPORT\"."
         }
@@ -107,7 +108,7 @@ class Scanner(
             }
         val order = compareBy<ScanFinding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
-        val decisions = Decisions(root, config, testRules)
+        val decisions = Decisions(root, config, testRules, context.data.unmatched())
         val full = paths == null
         return ScanResult(
             failing,
@@ -158,7 +159,8 @@ class Scanner(
 
     private fun scanFile(
         file: SourceFile,
-        support: Boolean = false
+        support: Boolean = false,
+        loaders: List<SourceFile> = emptyList()
     ): List<ScanFinding> {
         val allowances = Allowances(file, exemptionComment, classBodies = false)
         val invalid =
@@ -172,14 +174,17 @@ class Scanner(
                 )
             }
         val reported = mutableMapOf<Triple<Int, String, Severity>, Detector>()
+        val applies = { detector: Detector, files: List<SourceFile> ->
+            detector.profile == Detector.ANY || files.any { context.applies(detector.profile, it) }
+        }
         val active =
             detectors
                 .filter { enabled(it.rule, file.path) }
                 .filter {
-                    if (support) {
-                        it is SupportDetector && context.applies(it.profile, file, support = true)
-                    } else {
-                        it.profile == Detector.ANY || context.applies(it.profile, file)
+                    when {
+                        support -> it is SupportDetector && context.applies(it.profile, file, support = true)
+                        loaders.isNotEmpty() -> it.rule !in STAND_INS && applies(it, loaders)
+                        else -> applies(it, listOf(file))
                     }
                 }
         val findings =
@@ -218,6 +223,7 @@ class Scanner(
         const val EXEMPTION_COMMENT = "exemption-comment"
 
         private const val TESTS_CATALOG = "tests"
+        private val STAND_INS = setOf("fixed-sleep", "uncontrolled-clock-or-locale")
 
         /**
          * Whether [text] is generated: a comment line `Code generated ... DO NOT EDIT.` before the first line of code,

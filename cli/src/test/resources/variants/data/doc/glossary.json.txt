@@ -1,0 +1,1 @@
+{"agent": "the program that reports the state of a Mac"}

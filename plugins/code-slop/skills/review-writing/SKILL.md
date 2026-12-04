@@ -3,7 +3,7 @@ name: review-writing
 description: Review the prose of a repository, or of a change, against the writing rules of code-slop and the AI trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, descriptions of pull requests, Markdown documents such as the README and decision records, and instructions such as skills, `AGENTS.md`, and the rules of the catalogs. Use for any review of the writing, the wording, or the AI slop of a repository, a folder, a branch, a commit message, or a pull request, such as a request to deslop the documents or to find em dashes, magic adverbs, and stock phrases. Runs the deterministic writing rules and the candidates of the heuristic ones with `code-slop writing`, fetches the trope catalog live, judges the rest against the rules of ai-slop that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
 license: MIT
 metadata:
-  version: "2026-12_rev1"
+  version: "2026-12_rev2"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
@@ -110,9 +110,16 @@ of `rules/writing.toml` as the guide.
    itself. A finding on a message changes what the program prints, so its reason names the tests and documents that
    quote the message. A rename of an identifier is a refactoring, which goes under author judgment.
 
-6. **Report.** Write `build/code-slop/review-writing.md` below the root. Before you write, run `git check-ignore -q` on
-   the path. If Git does not ignore it, as in a repository that tracks a folder `build/`, tell the user that the report
-   is an untracked file, or write it to a path that the user names. Do not commit it. The report has these sections:
+6. **Report.** Write `build/code-slop/review-writing.md` below the root, or write it to a path that the user names.
+   Before you write, create the folder of the reports at the root, with a `.gitignore` that ignores every file in the
+   folder:
+
+   ```sh
+   mkdir -p build/code-slop && printf '*\n' >build/code-slop/.gitignore
+   ```
+
+   Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
+   reads it. Do not commit the report. The report has these sections:
    - Scope: the repository, the commit, the kinds of text, the policy of the repository, the version of code-slop, the
      line that describes the catalog with its hash, and the files of `--tropes`.
    - Findings, grouped by kind of text and then by file, each with the fields of step 5.

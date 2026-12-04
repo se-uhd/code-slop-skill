@@ -1,0 +1,10 @@
+# Image for tests/nas-acme.bats with the versions of the NAS synology-seuhd, whose scripts in
+# nas/acme never run on the VM: Ubuntu 18.04 has bash 4.4, jq 1.5, and OpenSSL 1.1.1, as DSM 7
+# does. Its own bats is too old for the tests, so bats comes from the image of bats-core.
+FROM bats/bats:1.12.0 AS bats
+FROM ubuntu:18.04
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jq openssl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=bats /opt/bats /opt/bats
+RUN ln -s /opt/bats/bin/bats /usr/local/bin/bats

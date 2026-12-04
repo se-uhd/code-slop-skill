@@ -1,0 +1,9 @@
+# Image for lint and tests: Ubuntu 26.04, the release on the VM, so that the tests run
+# under the same bash, jq, rsync, sshd, and coreutils as production. The Java runtime runs the
+# jar of code-slop (.claude/code-slop/code-slop.toml), which tests/docker.sh mounts.
+FROM ubuntu:26.04
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        bats ca-certificates git gnupg gpgv jq openjdk-25-jre-headless openssh-client \
+        openssh-server rsync shellcheck shfmt \
+    && rm -rf /var/lib/apt/lists/*

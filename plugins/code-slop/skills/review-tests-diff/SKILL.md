@@ -1,9 +1,9 @@
 ---
 name: review-tests-diff
-description: Review only the tests that a change adds or modifies, and the production code that it changes, for tests that cannot fail, tests coupled to implementation details, and tests that the change weakens. Use when the user has uncommitted changes or a branch and asks to check the tests of the change, such as "review the tests I just wrote", "did the agent fake the tests", or "check the tests of my branch before the merge". Uses the test catalog of review-tests, adds the rules of a diff (an expected value that changes together with the code, a weakened test), confirms the strongest findings in a scratch worktree, and writes `build/code-slop/review-tests-diff.md`. For all tests of a repository, use review-tests.
+description: Review only the tests that a change adds or modifies, and the production code that it changes, for tests that cannot fail, tests coupled to implementation details, and tests that the change weakens. Use when the user has uncommitted changes or a branch and asks to check the tests of the change, such as "review the tests I just wrote", "did the agent fake the tests", or "check the tests of my branch before the merge". Uses the test catalog of review-tests, adds the rules of a diff (an expected value that changes together with the code, a weakened test), confirms the strongest findings in a scratch copy where the repository runs its tests, and writes `build/code-slop/review-tests-diff.md`. For all tests of a repository, use review-tests.
 license: MIT
 metadata:
-  version: "2026-12_rev1"
+  version: "2026-12_rev2"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
@@ -49,17 +49,35 @@ Git repository, stop and suggest the skill `review-tests`.
 
 4. **Judgment.** For each changed test, apply the rules of `review-tests` step 4 to the changed lines and the lines
    that they depend on. For changed production code without a changed test, name the behavior that no test checks, with
-   the evidence of `missing-tests` (`derivation-without-golden-test` when stored data depends on it).
+   the evidence of `missing-tests` (`derivation-without-golden-test` when stored data depends on it). Judge each new or
+   changed row of a data file of the production code, which `scan-tests --list-data` prints, as `review-tests` step 4
+   describes (`data-row-without-test`). Find its test or its fixture, and the stubs and the fixtures that hold a value
+   of the row instead of reading the file.
 
-5. **Confirmation.** Create a detached worktree of `HEAD` in a scratch directory, and copy the changed and the
-   untracked files of the working tree into it. Commit nothing in the checkout of the user. In the worktree, revert or
-   break each changed production line that a new test claims to check, run the new test, and record whether it fails.
-   A test that still passes is a finding of `tests-that-cannot-fail`.
+5. **Confirmation.** Find where the repository runs its tests as step 1 of `review-tests` does, and make the copy of its
+   step 5 in a scratch directory. Then bring the changed and the untracked files of the working tree into the copy:
 
-6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section.
-   Before you write, run `git check-ignore -q` on the path. If Git does not ignore it, as in a repository that tracks a
-   folder `build/`, tell the user that the report is an untracked file, or write it to a path that the user names. Do
-   not commit the report.
+   ```sh
+   git -C "$root" diff --binary HEAD >"$scratch/change.diff"
+   [ ! -s "$scratch/change.diff" ] || git -C "$scratch/copy" apply "$scratch/change.diff"
+   git -C "$root" ls-files -z --others --exclude-standard | tar -C "$root" --null -T - -cf - | tar -C "$scratch/copy" -xf -
+   ```
+
+   Commit nothing in the checkout of the user. In the copy, revert or break each changed production line that a new
+   test claims to check. Run the new test where the repository runs its tests, such as in its test container (step 5
+   of `review-tests`). Record whether the test fails, and remove the copy afterwards. A test that still passes is a
+   finding of `tests-that-cannot-fail`.
+
+6. **Report.** Write `build/code-slop/review-tests-diff.md` with the template, with the base in the scope section, or
+   write it to a path that the user names. Before you write, create the folder of the reports at the root, with a
+   `.gitignore` that ignores every file in the folder:
+
+   ```sh
+   mkdir -p build/code-slop && printf '*\n' >build/code-slop/.gitignore
+   ```
+
+   Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
+   reads it. Do not commit the report.
 
 7. **Stop.** Do not change the tests. Give the user the path of the report, the counts, and the most important
    findings.

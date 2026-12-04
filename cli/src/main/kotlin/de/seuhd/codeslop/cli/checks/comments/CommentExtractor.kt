@@ -1,27 +1,48 @@
 package de.seuhd.codeslop.cli.checks.comments
 
 import de.seuhd.codeslop.cli.check.ExemptionComment
+import de.seuhd.codeslop.cli.lang.LanguageAdapter
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * Finds the comment groups of a source file with the lexer of its language and the conventions of its profile. The
  * lines of a valid exemption comment that starts the text of its line, as [exemptionComment] parses it, are no comment
- * text. A group can be the license notice of the file.
+ * text. A group can be the license notice of the file. The comments of a program of another language in the file, such
+ * as an awk program in a shell script, follow the conventions of that language from [programSyntax]. No comment of a
+ * program documents the file.
  */
 class CommentExtractor(
     private val syntax: CommentSyntax,
-    private val exemptionComment: ExemptionComment
+    private val exemptionComment: ExemptionComment,
+    private val programSyntax: (LanguageAdapter) -> CommentSyntax = { CommentSyntax.of(it.id, emptyList()) }
 ) {
+    /** The comment groups of [file] and of the programs in it, in the order of their lines. */
     fun groups(file: SourceFile): List<CommentGroup> {
-        val bodies = syntax.functionLead?.let { FunctionBodies(it, syntax.typeBraces).lines(file) }.orEmpty()
+        val own = groups(file, syntax)
+        val first = own.firstOrNull { it.text.joinToString("").isNotBlank() }
+        val programs = file.programs.flatMap { groups(it, programSyntax(it.language).copy(docHeader = false)) }
+        return (
+            own.map {
+                it.copy(
+                    license = LicenseNotice.holds(it.text, it === first)
+                )
+            } + programs
+        ).sortedBy { it.line }
+    }
+
+    private fun groups(
+        file: SourceFile,
+        syntax: CommentSyntax
+    ): List<CommentGroup> {
+        val bodies = syntax.bodies(file)
         val exempt = exempt(file)
         val single =
             file.comments.map { span ->
                 val raw = file.text.substring(span.range)
                 val line = file.lineOf(span.start)
                 val column = span.start - file.startOf(line)
-                val texts = text(raw, file)
+                val texts = text(raw, file, syntax)
                 val lines = texts.map { it.first }
                 val dropped = leading(raw, file)
                 val shebang = span.start == 0 && raw.startsWith("#!")
@@ -29,7 +50,7 @@ class CommentExtractor(
                 CommentGroup(
                     line = line,
                     endLine = file.lineOf(maxOf(span.start, span.end - 1)),
-                    kind = kind(raw, file),
+                    kind = kind(raw, file, syntax),
                     lines = lines,
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
@@ -38,9 +59,7 @@ class CommentExtractor(
                     indents = texts.map { it.second }
                 )
             }
-        val groups = merge(single).map { lead(it, file, bodies) }
-        val first = groups.firstOrNull { it.text.joinToString("").isNotBlank() }
-        return groups.map { it.copy(license = LicenseNotice.holds(it.text, it === first)) }
+        return merge(single).map { lead(it, file, syntax, bodies) }
     }
 
     private fun exempt(file: SourceFile): Set<Int> =
@@ -52,7 +71,8 @@ class CommentExtractor(
 
     private fun kind(
         raw: String,
-        file: SourceFile
+        file: SourceFile,
+        syntax: CommentSyntax
     ): CommentGroup.Kind {
         val block = (file.language.syntax as? Syntax.CLike)?.blockDelimiters(raw)
         return when {
@@ -64,7 +84,8 @@ class CommentExtractor(
 
     private fun text(
         raw: String,
-        file: SourceFile
+        file: SourceFile,
+        syntax: CommentSyntax
     ): List<Pair<String, String>> {
         val clike = file.language.syntax as? Syntax.CLike
         val block = clike?.blockDelimiters(raw)
@@ -79,17 +100,20 @@ class CommentExtractor(
                 }.dropWhile { it.first.isEmpty() }
                 .dropLastWhile { it.first.isEmpty() }
         }
-        val marker =
+        val markers =
             buildList {
                 addAll(syntax.docMarkers)
                 addAll(clike?.lineComments.orEmpty())
                 addAll(listOf("#"))
-            }.filter { raw.startsWith(it) }
-                .maxByOrNull { it.length }
-                .orEmpty()
-        val rest = raw.removePrefix(marker)
-        val text = if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest
-        return listOf(text to rest.takeWhile(Char::isWhitespace))
+            }
+        val lines = raw.split('\n')
+        return lines.mapIndexed { index, line ->
+            val own = if (index == 0) line else line.trimStart()
+            val marker = markers.filter { own.startsWith(it) }.maxByOrNull { it.length }.orEmpty()
+            val rest = own.removePrefix(marker).let { if (index < lines.lastIndex) it.removeSuffix("\\") else it }
+            val text = if (rest.firstOrNull()?.isWhitespace() == true) rest.drop(1) else rest
+            text to rest.takeWhile(Char::isWhitespace)
+        }
     }
 
     private fun leading(
@@ -140,17 +164,20 @@ class CommentExtractor(
     private fun lead(
         group: CommentGroup,
         file: SourceFile,
+        syntax: CommentSyntax,
         bodies: List<IntRange>
     ): CommentGroup {
         val next = file.lines.getOrNull(group.endLine).orEmpty()
+        val placed =
+            group.kind == CommentGroup.Kind.LINE || (group.kind == CommentGroup.Kind.BLOCK && syntax.docBlocks)
         val kind =
             when {
-                group.kind != CommentGroup.Kind.LINE || bodies.any { group.line in it } -> {
+                !placed || bodies.any { group.line in it } -> {
                     group.kind
                 }
 
                 group.trailing -> {
-                    if (documents(file.lines[group.line - 1])) CommentGroup.Kind.DOC else group.kind
+                    if (documents(syntax, file.lines[group.line - 1])) CommentGroup.Kind.DOC else group.kind
                 }
 
                 syntax.packageLead?.containsMatchIn(next) == true -> {
@@ -177,9 +204,11 @@ class CommentExtractor(
         line: Int
     ): Boolean =
         file.lines.take(line - 1).withIndex().all { (index, text) ->
-            text.isBlank() || (index == 0 && text.startsWith("#!"))
+            text.isBlank() || (index == 0 && text.startsWith("#!")) || syntax.prolog?.containsMatchIn(text) == true
         }
 
-    private fun documents(code: String): Boolean =
-        syntax.trailingDoc && syntax.trailingDocExcept?.containsMatchIn(code) != true
+    private fun documents(
+        syntax: CommentSyntax,
+        code: String
+    ): Boolean = syntax.trailingDoc && syntax.trailingDocExcept?.containsMatchIn(code) != true
 }

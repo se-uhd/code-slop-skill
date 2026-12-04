@@ -1,0 +1,2 @@
+postgres	--version	postgresql
+redis-server	--version	the in-memory store of the sessions

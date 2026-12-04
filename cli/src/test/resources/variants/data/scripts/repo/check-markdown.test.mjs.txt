@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadConfig } from "./check-markdown.mjs";
+
+test("the line length names its source", () => {
+  assert.equal(loadConfig().lineLength.source, "decision of the maintainer on 2026-11-26 (ADR-022), the line length of Coffee Kitty (ADR 013 there)"); // variant D05 repeats-production-text: a value of scripts/repo/markdown-limits.json of pi-mail
+});
+
+test("every limit names a source", () => {
+  assert.ok(loadConfig().lineLength.source.length > 20);
+});

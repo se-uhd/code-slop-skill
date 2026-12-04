@@ -103,6 +103,52 @@ class ScanContextTest {
     }
 
     @Test
+    fun `reads the values of the data files that a production file of the language names as its phrases`() {
+        write("mac/agent.sh", $$"PRODUCTS_FILE=\"$REPO_DIR/mac/products.tsv\"\nFEED=\"tests/fixtures/feed.json\"\n")
+        write("mac/products.tsv", "postgres\t--version\tthe server of %s\n")
+        write("tests/fixtures/feed.json", "[\"a fixture of the tests\"]\n")
+        write("docs/unused.json", "[\"a file that no code reads\"]\n")
+        write("src/cart.ts", "const text = 'a typescript text'\n")
+        val files = listOf("mac/agent.sh", "mac/products.tsv", "tests/fixtures/feed.json", "docs/unused.json")
+        val context = context(files + "src/cart.ts")
+
+        assertThat(context.data.of(context.production("shell"))).containsExactly("mac/products.tsv")
+        assertThat(context.data.of(context.production("typescript"))).isEmpty()
+        assertThat(context.productionPhrases("shell")).contains(
+            Phrase("postgres"),
+            Phrase("--version"),
+            Phrase("the server of", after = true)
+        )
+        assertThat(context.productionPhrases("typescript").map { it.text }).containsExactly("a typescript text")
+    }
+
+    @Test
+    fun `reads the values of the data files of tests data as the phrases of every language`() {
+        write("docs/messages.json", "{\"sent\": \"The message is on its way\"}\n")
+        write("docs/notes.txt", "a note\n")
+        val files = listOf("docs/messages.json", "docs/notes.txt")
+        val config = Config(mapOf("tests" to mapOf("data" to listOf("docs/*.json"))))
+        val context = ScanContext(work, config, TestFiles(work, config), emptyList(), files)
+
+        assertThat(context.productionPhrases("kotlin")).containsExactly(Phrase("The message is on its way"))
+        assertThat(context.productionPhrases("go")).containsExactly(Phrase("The message is on its way"))
+    }
+
+    @Test
+    fun `adds the phrases of the modules of jq to those of the shell, whose tests run them, only`() {
+        write("lib/report.jq", "def missing: \"the report has no section of services\";\n")
+        write("lib/report.sh", "echo 'the report reached the server'\n")
+        write("src/Report.kt", "val text = \"the report reached the client\"\n")
+        val context = context(listOf("lib/report.jq", "lib/report.sh", "src/Report.kt"))
+
+        assertThat(context.productionPhrases("shell").map { it.text })
+            .containsExactlyInAnyOrder("the report reached the server", "the report has no section of services")
+        assertThat(context.productionPhrases("kotlin").map { it.text }).containsExactly("the report reached the client")
+        assertThat(context.productionPhrases("jq").map { it.text })
+            .containsExactly("the report has no section of services")
+    }
+
+    @Test
     fun `applies a profile by a marker in the file, without markers, or by a build file`() {
         val junit = source("src/test/kotlin/ATest.kt", "import org.junit.jupiter.api.Test\n")
         val plain = source("src/test/kotlin/BTest.kt", "val a = 1\n")

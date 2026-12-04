@@ -1,8 +1,8 @@
 # The writing rules that code-slop takes from ai-slop-skill, which stays their one source. `gradle syncWritingRules`
 # writes plugins/code-slop/rules/ai-slop/ from the files of the pinned commit, which Gradle downloads and verifies with
 # the checksums of gradle/verification-metadata.xml, and `gradle check` fails when the copy no longer matches the
-# selected rules of that commit. To update, change version and commit, run
-# `gradle --write-verification-metadata sha256 syncWritingRules`, keep only its changes to the components of
+# selected rules of that commit. To update, change version and commit, and run
+# `gradle --write-verification-metadata sha256 syncWritingRules`. Keep only its changes to the components of
 # `se-uhd.ai-slop-skill` in the metadata, because it also rewrites the entries of other dependencies, and review the
 # diff of the copy. docs/design.md describes the sync. Each selected rule has the reason for its selection, which the
 # copy shows.

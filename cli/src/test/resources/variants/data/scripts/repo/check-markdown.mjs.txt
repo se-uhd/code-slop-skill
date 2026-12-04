@@ -1,0 +1,7 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// The limits of the Markdown files, as scripts/repo/check-markdown.mjs of pi-mail reads them.
+const CONFIG = fileURLToPath(new URL("markdown-limits.json", import.meta.url));
+
+export const loadConfig = () => JSON.parse(readFileSync(CONFIG, "utf8"));

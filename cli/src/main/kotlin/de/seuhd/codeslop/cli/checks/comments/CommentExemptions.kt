@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 /**
  * The lines of comment text that an exemption comment covers in `check-comments`. It covers its own line after code,
  * or the rest of its comment. As the end of its comment, it covers the comment or the declaration right below it
- * without its body.
+ * without its body. An exemption comment can also be a comment of a program in the file, such as an awk program.
  * `allow-file` covers the file. Unlike an exemption of the test scanner, it never covers the comments inside a block.
  */
 class CommentExemptions(
@@ -17,7 +17,8 @@ class CommentExemptions(
     private val allowed = mutableListOf<Pair<Set<String>, IntRange>>()
 
     init {
-        for ((line, last, found) in exemptionComment.directives(file)) {
+        val directives = (listOf(file) + file.programs).flatMap { exemptionComment.directives(it) }
+        for ((line, last, found) in directives) {
             if (found is ExemptionComment.Allow) {
                 allowed += found.rules to if (found.file) 1..file.lines.size else covered(line, last)
             }

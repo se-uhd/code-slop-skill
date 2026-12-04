@@ -24,6 +24,9 @@ class SwiftLanguage : LanguageAdapter {
                 ),
             rawHashes = true
         )
+
+    /** `func name(`, also with type parameters. */
+    override val functions = Regex("""\bfunc[ \t]+(?<name>\w+)(?=[ \t]*[<(])""")
 }
 
 private val SWIFT_INTERPOLATION = "\\(" to ")"

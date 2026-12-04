@@ -1,0 +1,18 @@
+# The reports of the Macs, as a jq module: include "mac-report" with -L lib. The definitions are those of
+# lib/mac-report.jq of seuhd-infra at 1181d5c, and missing is the sentence that a probe of the review of 2026-12-03
+# added to the module.
+
+# The report schema that this release reads.
+def SCHEMA: 3;
+
+# The input if it is the state of a section of the report, else nothing.
+def state: select(. == "ok" or . == "absent" or . == "failed" or . == "timeout");
+
+# The report in the input with its expected fields only.
+def report: select(type == "object") | {schema: (.schema | select(. == SCHEMA)), commands: .commands};
+
+# The command in the input with its expected fields only.
+def command: select(type == "object") | {verb, id, state, started_at, ended_at};
+
+# The text of the probe.
+def missing: "the receiver keeps no report of an unknown schema";

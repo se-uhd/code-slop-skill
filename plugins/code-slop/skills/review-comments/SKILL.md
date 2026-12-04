@@ -1,9 +1,9 @@
 ---
 name: review-comments
-description: Review the comments and doc comments of a repository, or of the files that a change touches, against the comment catalog of code-slop. Finds comments that narrate or restate the code, explanations that belong in a decision record, pointers to missing records, doc comments that are too long or document private code, missing contracts, filler phrases, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments or the doc comments of a repository or a change, or asks which comments belong in a name, a test, or a decision record. Runs `check-comments` and the native tools that the language profiles name, judges the rest against the catalog, and writes `build/code-slop/review-comments.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, shell, Lua, Python, and AppleScript. For the wording of all kinds of text, such as documents and commit messages, use review-writing.
+description: Review the comments and doc comments of a repository, or of the files that a change touches, against the comment catalog of code-slop. Finds comments that narrate or restate the code, explanations that belong in a decision record, pointers to missing records, doc comments that are too long or document private code, missing contracts, filler phrases, and markers of unfinished work. Use when the user asks to review, audit, or clean up the comments or the doc comments of a repository or a change, or asks which comments belong in a name, a test, or a decision record. Runs `check-comments` and the native tools that the language profiles name, judges the rest against the catalog, and writes `build/code-slop/review-comments.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, shell, Lua, Python, AppleScript, systemd units, TOML, YAML, XML, Dockerfiles, shellcheckrc, newsyslog.conf, and jq, awk, Perl, and sed, also in a shell script. For the wording of all kinds of text, such as documents and commit messages, use review-writing.
 license: MIT
 metadata:
-  version: "2026-12_rev1"
+  version: "2026-12_rev2"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
@@ -96,9 +96,16 @@ catalog, whose files step 2 checks by reading them.
    Apply each rule as a diagnostic, not as a word match. Keep a comment that states what the code cannot, and say so
    under accepted cases.
 
-5. **Report.** Write `build/code-slop/review-comments.md` below the root. Before you write, run `git check-ignore -q` on
-   the path. If Git does not ignore it, as in a repository that tracks a folder `build/`, tell the user that the report
-   is an untracked file, or write it to a path that the user names. Do not commit it. The report has these sections:
+5. **Report.** Write `build/code-slop/review-comments.md` below the root, or write it to a path that the user names.
+   Before you write, create the folder of the reports at the root, with a `.gitignore` that ignores every file in the
+   folder:
+
+   ```sh
+   mkdir -p build/code-slop && printf '*\n' >build/code-slop/.gitignore
+   ```
+
+   Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
+   reads it. Do not commit the report. The report has these sections:
    - Scope: the repository, the commit, the languages, the policy of the repository, the version of code-slop, the line
      that describes the trope catalog with its hash, and the files of `--tropes`.
    - Findings: one table per rule with the columns Location (`path:line`), Quote, Why it is a problem, and Fix. A

@@ -98,7 +98,8 @@ references = []
 id = "expected-from-code-under-test"
 group = "tests-that-cannot-fail"
 title = "The expected value comes from the code under test"
-detection = "judgment"
+detection = "heuristic"
+detection-reason = '''A detector finds an expected value that runs a function of the production code, but whether that function is the code under test needs a review, so the detectors report candidates.'''
 principle = '''The test computes its expected value with the code under test, or with a copy of its logic.'''
 rationale = '''A bug in the logic appears on both sides of the comparison, so the test passes.'''
 fix = '''Write the expected value as a literal that a person derived from the requirement.'''
@@ -273,6 +274,17 @@ detection = "judgment"
 principle = '''A derivation that persisted data depends on, such as a stable identifier or a hash, has no test with a fixed expected value.'''
 rationale = '''Changing the derivation passes every test while the stored data breaks.'''
 fix = '''Add a test that pins the derived value for a fixed input.'''
+references = []
+
+[[rule]]
+id = "data-row-without-test"
+group = "missing-tests"
+title = "A row of a data file of the production code has no test"
+detection = "judgment"
+detection-reason = '''A scanner cannot tell which value of a row names the row, or what a test of the row needs, such as a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in six repositories. None of them was a row of a table without a test.'''
+principle = '''A row of a table that the production code reads has no test that exercises it, such as a program with the option that prints its version. A stub or a fixture that holds the values of one row instead of reading the table hides such a row.'''
+rationale = '''A new or changed row passes every test while the code fails on it, such as a program with an option that the stub does not answer.'''
+fix = '''Let the stubs and the fixtures read the table, or add a test or a fixture for each row.'''
 references = []
 
 [[rule]]

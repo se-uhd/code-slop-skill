@@ -1,6 +1,6 @@
-# The catalog of the writing rules of code-slop for the text of a code repository: comments, commit messages,
-# Markdown documents, the messages that a program prints or logs, the instructions of the agents, and the descriptions
-# of pull requests. Each rule
+# The catalog of the writing rules of code-slop for the text of a code repository. Its kinds of text are comments,
+# commit messages, Markdown documents, the messages that a program prints or logs, the instructions of the agents, and
+# the descriptions of pull requests. Each rule
 # names the kinds of text where it applies, and most follow a trope of the catalog of tropes.fyi by ossama.is, which
 # the field trope names with its status there. The wording, the lists, and the examples are code-slop's own, and the
 # catalog of tropes.fyi stays third-party text that the review skills fetch live. The general rules that code-slop

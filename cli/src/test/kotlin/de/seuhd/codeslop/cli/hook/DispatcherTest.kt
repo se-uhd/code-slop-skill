@@ -53,6 +53,18 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `scans a helper that a test loads after an edit, with the rules of the test`(client: String) {
+        repository.write("tests/greet.bats", "setup() {\n  load helper\n}\n@test \"x\" {\n  same_output\n}\n")
+        repository.write("tests/helper.bash", $$"same_output() {\n  [ \"$output\" = \"$output\" ]\n}\n")
+
+        val output = dispatcher.handle(Events.edit(client, repository.root, "tests/helper.bash"))
+
+        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(output.stderr).contains("tests/helper.bash:2: [always-passing-test]")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `scans the test files of a new commit`(client: String) {
         repository.write(sleepyTest, sleepy)
         repository.commit()
@@ -424,6 +436,64 @@ class DispatcherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the comments of an edited Dockerfile and an edited file of TOML beside their doc comments`(
+        client: String
+    ) {
+        val dockerfile = "tests/Dockerfile"
+        val toml = "mise.toml"
+        repository.write(dockerfile, "# The image of the tests.\nFROM ubuntu:26.04\n# Install jq.\nRUN apt-get -y jq\n")
+        repository.write(toml, "# The tools of the hooks.\n\n[tools]\njava = \"25\" # an exact version\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"dockerfile\", \"toml\"]\n")
+        repository.commit()
+
+        val docker = dispatcher.handle(Events.edit(client, repository.root, dockerfile))
+        val mise = dispatcher.handle(Events.edit(client, repository.root, toml))
+
+        assertThat(docker.stderr)
+            .contains("$dockerfile:3:")
+            .contains("(comment-is-a-pointer)")
+            .doesNotContain("$dockerfile:1:")
+        assertThat(mise.stderr).contains("$toml:4:").contains("(comment-is-a-pointer)").doesNotContain("$toml:1:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `checks the comments of an edited module of jq and an edited unit of systemd beside their doc comments`(
+        client: String
+    ) {
+        val module = "lib/mac-report.jq"
+        val unit = "systemd/seuhd-infra-notify-failure@.service"
+        repository.write(module, "# The reports of the Macs.\ndef report:\n    # Keep the fields.\n    {schema};\n")
+        repository.write(unit, "# Started through OnFailure=.\n[Service]\n# Send the DM.\nType=oneshot\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"jq\", \"systemd\"]\n")
+        repository.commit()
+
+        val jq = dispatcher.handle(Events.edit(client, repository.root, module))
+        val systemd = dispatcher.handle(Events.edit(client, repository.root, unit))
+
+        assertThat(jq.stderr).contains("$module:3:").contains("(comment-is-a-pointer)").doesNotContain("$module:1:")
+        assertThat(systemd.stderr).contains("$unit:3:").contains("(comment-is-a-pointer)").doesNotContain("$unit:1:")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `reports a function without a doc comment in an edited library and not in an edited command`(client: String) {
+        val library = "lib/common.sh"
+        val command = "bin/notify"
+        repository.write(library, "# shellcheck shell=bash\n\n# Logs the message.\nlog() { :; }\nwarn() { :; }\n")
+        repository.write(command, "#!/usr/bin/env bash\nmain() { :; }\nmain\n")
+        repository.write("code-slop.toml", "[comments]\nlanguages = [\"shell\"]\n")
+        repository.commit()
+
+        val edited = dispatcher.handle(Events.edit(client, repository.root, library))
+        val script = dispatcher.handle(Events.edit(client, repository.root, command))
+
+        assertThat(edited.stderr).contains("$library:5:").contains("(contract-has-doc-comment)").doesNotContain(":4:")
+        assertThat(script).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
     fun `leaves the comments of an edited copy that vendor manages to the plugin`(client: String) {
         val copy = ".claude/hooks/code-slop-hook.sh"
         val own = "scripts/a.sh"
@@ -552,32 +622,6 @@ class DispatcherTest {
 
         assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(repository.root.resolve("CLAUDE.md")).content().contains("$marker\n- `a.md`: the rule a.\n")
-    }
-
-    @Test
-    fun `names the Git hooks that the clone has not enabled after a commit`() {
-        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
-        repository.commit()
-
-        val output =
-            dispatcher.handle(
-                Events.parse("claude", "post-tool-use-bash", repository.root, command = "git commit")
-            )
-        val note = (Json.parse(output.stdout) as Map<*, *>)["hookSpecificOutput"] as Map<*, *>
-
-        assertThat(output.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
-        assertThat(note["additionalContext"].toString()).contains("core.hooksPath .githooks")
-    }
-
-    @Test
-    fun `stays silent after a commit when the clone has enabled the Git hooks`() {
-        repository.write(".githooks/commit-msg", "#!/bin/sh\n")
-        repository.commit()
-        repository.git("config", "core.hooksPath", ".githooks")
-
-        assertThat(
-            dispatcher.handle(Events.parse("codex", "post-tool-use-bash", repository.root, command = "git commit"))
-        ).isEqualTo(HookOutput(0))
     }
 
     @Test

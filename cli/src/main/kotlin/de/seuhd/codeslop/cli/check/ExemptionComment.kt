@@ -111,13 +111,14 @@ class ExemptionComment(
             val line = file.lineOf(span.start)
             val afterCode = file.text.substring(file.startOf(line), span.start).isNotBlank()
             val own = !afterCode && (file.language.syntax as? Syntax.CLike)?.blockDelimiters(raw) == null
+            val end = if (own) file.lineOf(maxOf(span.start, span.end - 1)) else -1
             val last = comments.lastOrNull()
             comments +=
                 if (own && last != null && last.end == line - 1) {
                     comments.removeLast()
-                    Comment(last.line, last.text + "\n" + raw, afterCode = false, end = line)
+                    Comment(last.line, last.text + "\n" + raw, afterCode = false, end = end)
                 } else {
-                    Comment(line, raw, afterCode, if (own) line else -1)
+                    Comment(line, raw, afterCode, end)
                 }
         }
         return comments

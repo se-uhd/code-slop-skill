@@ -1,0 +1,50 @@
+# How the comment rules show in XML, such as a property list of launchd. A doc comment is the comment at the start of a
+# file, after the XML declaration and the document type, or directly above an element. It describes the element as a
+# comment above a key of TOML or YAML does. XML defines no doc comment, and the XML files of the consumers state in a comment
+# above an element what the element configures. A comment after an element on its line, in the text of an element, or
+# above a blank line is no doc comment.
+title = "Comments in XML"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-blocks = true
+doc-lead = '^\s*<[A-Za-z_]'
+prolog = '^\s*<(?:\?xml\b|!DOCTYPE\b)'
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = '''
+<plist version="1.0">
+<dict>
+    <key>StartInterval</key>
+    <integer>300</integer> <!-- every 5 minutes -->
+</dict>
+</plist>'''
+good = '''
+<plist version="1.0">
+<dict>
+    <key>StartInterval</key>
+    <integer>300</integer> <!-- ADR-012 the interval of the agent -->
+</dict>
+</plist>'''
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rendered by mac/install.sh into /Library/LaunchDaemons: starts mac/agent.sh as root at
+     boot and every 5 minutes. launchd never runs two copies of a job at a time, so a run that
+     takes longer than 5 minutes delays the next one. The agent writes its errors to the log
+     that StandardErrorPath names, and newsyslog rotates that log by the rules of
+     mac/newsyslog.conf. -->
+<plist version="1.0">
+</plist>'''
+good = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rendered by mac/install.sh into /Library/LaunchDaemons: starts mac/agent.sh as root at
+     boot and every 5 minutes. launchd never runs two copies of a job at a time. -->
+<plist version="1.0">
+</plist>'''

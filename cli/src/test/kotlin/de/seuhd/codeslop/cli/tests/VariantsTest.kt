@@ -1,5 +1,8 @@
 package de.seuhd.codeslop.cli.tests
 
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.config.Config
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
@@ -18,11 +21,19 @@ import kotlin.io.path.writeText
 /**
  * The syntactic variants of `src/test/resources/variants/`: each line with a comment `variant <ID> <rules>` gives an
  * error of each rule, `variant <ID> miss <rule>: <reason>` documents a variant that the scanner misses, and a fixture
- * gives no error without a comment. Each fixture is one scan, and each variant is an assertion of its own.
+ * gives no error without a comment. Each fixture is one scan and one run of `check-comments` with the configuration of
+ * the fixture, and each variant is an assertion of its own.
  */
 class VariantsTest {
     @TempDir
     lateinit var work: Path
+
+    /** An error of a fixture: the file and line, and the rule of the scanner or of `check-comments`. */
+    data class Error(
+        val path: String,
+        val line: Int,
+        val rule: String
+    )
 
     /** A comment of a fixture: the variant, the file and line, and the rules that the line gives. */
     data class Marker(
@@ -58,20 +69,25 @@ class VariantsTest {
         assertThat(errors.map { "${it.path}:${it.line} ${it.rule}" }).containsExactlyInAnyOrderElementsOf(expected)
     }
 
-    private fun errors(fixture: String): List<ScanFinding> {
+    private fun errors(fixture: String): List<Error> {
         val root = work.resolve(fixture)
         val files = files(fixture)
         for ((path, file) in files) {
             root.resolve(path).also { it.parent.createDirectories() }.writeText(file.readText())
         }
         val paths = files.map { it.first }
-        return Scanner(root, Config.EMPTY, files = paths).scan(paths).let { it.errors + it.tolerated }
+        val config = Config.load(root)
+        val scan = Scanner(root, config, files = paths).scan(paths).let { it.errors + it.tolerated }
+        val comments = CommentCheck().check(CheckRequest(root, config, CheckTarget.Files(paths.map(Path::of))))
+        return scan.map { Error(it.path, it.line, it.rule) } +
+            comments.violations.map { Error(it.path, it.line ?: 0, checkNotNull(RULE.find(it.message)).groupValues[1]) }
     }
 
     private companion object {
         val ROOT: Path = Path.of(System.getProperty("user.dir"), "src/test/resources/variants")
         private const val KEY = """[a-z]+(?:-[a-z]+)+"""
         val MARKER = Regex("""variant (\S+) (miss )?($KEY(?:,$KEY)*)""")
+        val RULE = Regex("""\(($KEY)(?::[^()]*)?\)\.?$""")
 
         @JvmStatic
         fun fixtures(): List<String> =

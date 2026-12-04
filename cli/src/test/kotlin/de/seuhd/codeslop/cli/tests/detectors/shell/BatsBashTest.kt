@@ -41,6 +41,27 @@ class BatsBashTest {
     }
 
     @Test
+    fun `a conditional that ends a clause of a case statement at the end of a body is its last command`() {
+        val repository = Repository(work)
+        val path = "tests/mac-agent.bats"
+        repository.write(
+            path,
+            $$"launchctl() {\n    printf 'launchctl %s\\n' \"$*\" >>\"$CALLS\"\n    case $1 in\n" +
+                $$"        print) [[ -e $BATS_TEST_TMPDIR/loaded ]] ;;\n        bootstrap) : >loaded ;;\n" +
+                $$"        bootout)\n            [[ -z ${KEEPS_LOADED-} ]] || return 36\n            rm -f loaded\n" +
+                "            ;;\n    esac\n}\n" +
+                $$"@test \"works\" {\n    case $MODE in\n        a) [[ $output == *done* ]] ;;\n    esac\n" +
+                "    echo ok\n}\n" +
+                $$"@test \"nested\" {\n    run deploy\n    case $a in\n        x) case $b in\n" +
+                "                y) (( status == 0 )) ;&\n            esac ;;\n        z) : ;;\n    esac\n}\n"
+        )
+
+        val result = Scanner(repository.root, Config(Toml.parse("[tests.bats]\nbash = \"3.2\"\n"))).scan(listOf(path))
+
+        assertThat(result.errors.filter { it.rule == "ignored-check-status" }.map { it.line }).containsExactly(14)
+    }
+
+    @Test
     fun `takes the Bash of the first glob that matches a file, or else the Bash of all files`() {
         val repository = Repository(work)
         val text = $$"@test \"works\" {\n    run deploy\n    [[ $output == *done* ]]\n    echo ok\n}\n"

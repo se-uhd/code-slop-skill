@@ -106,6 +106,45 @@ class BatsDetectorsTest {
     }
 
     @Test
+    fun `counts the call of a function of a loaded file that reads the output as a read, also through another one`() {
+        val helper =
+            $$"""
+            output_has() {
+                local text
+                text=$(say "$@") || return 1
+                [[ $output == *"$text"* ]] || return 1
+            }
+            has_both() { output_has "$1" && output_has "$2"; }
+            show() {
+                printf '%s\n' "$output"
+            }
+            """.trimIndent()
+        val text =
+            """
+            setup() {
+                load helper
+            }
+            @test "greets" {
+                run greet
+                output_has hello
+            }
+            @test "greets twice" {
+                run greet
+                has_both hello world
+            }
+            @test "only shows the output" {
+                run greet
+                show
+            }
+            """.trimIndent()
+
+        val lines =
+            Detection(root).lines(BatsUnreadRun(), "tests/greet.bats", text, mapOf("tests/helper.bash" to helper))
+
+        assertThat(lines).containsExactly(13)
+    }
+
+    @Test
     fun `reads the status after a case whose branch ends on a line of its own`() {
         val text =
             $$"""

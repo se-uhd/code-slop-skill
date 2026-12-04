@@ -46,16 +46,29 @@ object Phrases {
             val before =
                 part?.let { it.content.start > it.template.start } == true || tokens.isSymbol(literal.first - 1, "+")
             val after = part?.let { it.content.end < it.template.end } == true || tokens.isSymbol(literal.last + 1, "+")
-            val own = pieces(span)
-            val later = following[span]?.let { pieces(it).first() }
-            own.mapIndexedNotNull { index, piece ->
-                piece.takeIf { it.isNotEmpty() }?.let { text ->
-                    val next = (if (index < own.lastIndex) own[index + 1] else later)?.takeIf { it.isNotEmpty() }
-                    Phrase(text, before = before || index > 0, after = after || index < own.lastIndex, next)
-                }
-            }
+            phrases(pieces(span), before, after, following[span]?.let { pieces(it).first() })
         }
     }
+
+    /**
+     * The phrases of [value], a value of a data file of the production code. A placeholder splits it and opens the
+     * phrases at its sides, as in a string literal.
+     */
+    fun ofValue(value: String): List<Phrase> =
+        phrases(value.split(placeholder).map(::normalize), before = false, after = false, later = null)
+
+    private fun phrases(
+        pieces: List<String>,
+        before: Boolean,
+        after: Boolean,
+        later: String?
+    ): List<Phrase> =
+        pieces.mapIndexedNotNull { index, piece ->
+            piece.takeIf { it.isNotEmpty() }?.let { text ->
+                val next = (if (index < pieces.lastIndex) pieces[index + 1] else later)?.takeIf { it.isNotEmpty() }
+                Phrase(text, before = before || index > 0, after = after || index < pieces.lastIndex, next)
+            }
+        }
 
     /** [text] with its whitespace collapsed and trimmed. */
     fun normalize(text: String): String = text.replace(Regex("\\s+"), " ").trim()

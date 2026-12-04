@@ -1,0 +1,6 @@
+{
+  "lineLength": {
+    "max": 120,
+    "source": "decision of the maintainer on 2026-11-26 (ADR-022), the line length of Coffee Kitty (ADR 013 there)"
+  }
+}

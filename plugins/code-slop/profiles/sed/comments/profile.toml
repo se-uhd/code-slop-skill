@@ -1,0 +1,31 @@
+# How the comment rules show in sed, in a file and in a script in the argument of sed in a shell script. A comment is a
+# line that starts with #. A doc comment is the comment block before the first command of a file. A comment in a
+# script of a shell script never documents the script.
+title = "Comments in sed"
+kind = "comments"
+doc-markers = []
+doc-header = true
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = "s/[[:space:]]*$//\n# Delete the empty lines.\n/^$/d"
+good = "s/[[:space:]]*$//\n# ADR-007 a blank line ends a record\n/^$/d"
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = """
+# Removes the spaces at the end of each line.
+# Then it deletes the empty lines.
+# A blank line ends a record, so the records follow each other.
+# The script reads the file of the records.
+# It prints the result to stdout.
+s/[[:space:]]*$//
+/^$/d"""
+good = """
+# Removes the spaces at the end of each line and the empty lines, so that the records follow
+# each other.
+s/[[:space:]]*$//
+/^$/d"""

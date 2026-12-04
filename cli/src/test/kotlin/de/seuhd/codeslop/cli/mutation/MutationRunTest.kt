@@ -1,6 +1,5 @@
 package de.seuhd.codeslop.cli.mutation
 
-import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -8,7 +7,10 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
-/** The shell sampler `mutation-run.sh`, with a test command that prints the TAP of bats. */
+/**
+ * `mutation-run.sh` of the shell sampler, which calls its runner in the jar. A stand-in of `java` prints its arguments,
+ * and a stand-in of `mise` knows no jar.
+ */
 class MutationRunTest {
     @TempDir
     lateinit var work: Path
@@ -19,102 +21,78 @@ class MutationRunTest {
         )
 
     private fun run(
-        extraTap: String,
-        indent: String = "    ",
-        mutant: String = "    printf 'not ok 1 works\\n# (in test file tests/a.bats, line 2)\\n'\n",
-        command: String = "run-tests.sh",
-        source: String = "check() {\n${indent}if [[ -n $1 ]]; then echo set; fi\n}\n"
-    ): Pair<Int, String> {
-        val repository = Repository(work.resolve("repository"))
-        repository.write("lib/a.sh", source)
-        repository.commit()
-        val tests = work.resolve("run-tests.sh")
-        Files.writeString(
-            tests,
-            "#!/bin/sh\nif grep -q -- '-z' \"$1/lib/a.sh\"; then\n${mutant}else\n" +
-                "    echo 'ok 1 works'\n    echo 'ok 2 works'\nfi\n$extraTap"
-        )
-        tests.toFile().setExecutable(true)
-        val arguments = listOf(repository.root.toString(), "out", "1", work.resolve(command).toString(), "lib/a.sh")
-        val process =
-            ProcessBuilder(listOf("bash", script.toString()) + arguments)
+        vararg args: String,
+        jar: Path = work.resolve("jars")
+    ): Pair<Int, List<String>> {
+        val bin = Files.createDirectories(work.resolve("bin"))
+        stand("java", "printf '%s\\n' \"$@\"")
+        stand("mise", "exit 1")
+        Files.createDirectories(work.resolve("jars"))
+        Files.writeString(work.resolve("jars/code-slop-cli-2026-12.jar"), "")
+        val builder =
+            ProcessBuilder(listOf("bash", script.toString()) + args)
                 .directory(work.toFile())
                 .redirectErrorStream(true)
-                .start()
+        builder.environment()["PATH"] = "$bin:${System.getenv("PATH")}"
+        builder.environment()["CODE_SLOP_JAR"] = jar.toString()
+        val process = builder.start()
         val output = process.inputStream.bufferedReader().readText()
         check(process.waitFor(TIMEOUT, TimeUnit.SECONDS)) { output }
-        return process.exitValue() to output
+        return process.exitValue() to output.lines().dropLastWhile { it.isEmpty() }
+    }
+
+    private fun stand(
+        name: String,
+        body: String
+    ) {
+        val file = work.resolve("bin/$name")
+        Files.writeString(file, "#!/bin/sh\n$body\n")
+        file.toFile().setExecutable(true)
     }
 
     @Test
-    fun `records the file of each killing test`() {
-        val (exit, _) = run("")
+    fun `runs the sampler of the jar in the directory of CODE_SLOP_JAR over the files as one list`() {
+        val (exit, output) = run("repo", "out", "4", "bats --tap", "lib/a.sh", "lib/b.jq")
 
         assertThat(exit).isZero()
-        assertThat(Files.readAllLines(work.resolve("out/results.tsv")).map { it.split('\t').last() })
-            .containsExactly("tests/a.bats: works")
-    }
-
-    @Test
-    fun `keeps the killing tests in the last of six fields when a tab indents the mutated line`() {
-        val (exit, _) = run("", indent = "\t")
-
-        val row = Files.readAllLines(work.resolve("out/results.tsv")).single().split('\t')
-
-        assertThat(exit).isZero()
-        assertThat(row).hasSize(RESULT_FIELDS)
-        assertThat(row.last()).isEqualTo("tests/a.bats: works")
-    }
-
-    @Test
-    fun `stops without results when the test command runs no test without a mutant`() {
-        val (exit, _) = run("", command = "no-such-runner.sh")
-
-        assertThat(exit).isEqualTo(1)
-        assertThat(work.resolve("out/results.tsv")).doesNotExist()
-    }
-
-    @Test
-    fun `records a mutant as invalid when its run reports no test`() {
-        val (exit, _) = run("", mutant = "    exit 0\n")
-
-        val row = Files.readAllLines(work.resolve("out/results.tsv")).single().split('\t')
-
-        assertThat(exit).isZero()
-        assertThat(row[STATUS]).isEqualTo("invalid")
-    }
-
-    @Test
-    fun `refuses to run when a test fails without a mutant`() {
-        val (exit, output) = run("echo 'not ok 3 the clock is flaky'\n")
-
-        assertThat(exit).isEqualTo(1)
-        assertThat(output).contains("the clock is flaky")
-        assertThat(work.resolve("out/results.tsv")).doesNotExist()
-    }
-
-    @Test
-    fun `mutates the POSIX test and the guard of any command but true`() {
-        val source =
-            "check() {\n    [ -n \"$1\" ] || exit 1\n    run || fail \"the run failed\"\n    cleanup || true\n}\n"
-
-        val (exit, _) = run("", source = source)
-
-        val rows = Files.readAllLines(work.resolve("out/results.tsv")).map { it.split('\t') }
-        assertThat(exit).isZero()
-        assertThat(rows.map { Triple(it[LINE], it[OPERATOR], it[MUTATED]) }).containsExactly(
-            Triple("2", "guard", "[ -n \"$1\" ] || : exit 1"),
-            Triple("2", "nz", "[ -z \"$1\" ] || exit 1"),
-            Triple("3", "guard", "run || : fail \"the run failed\"")
+        assertThat(output).containsExactly(
+            "-jar",
+            work.resolve("jars/code-slop-cli-2026-12.jar").toString(),
+            "mutation",
+            "--tool",
+            "shell-sampler",
+            "--run",
+            "--root",
+            "repo",
+            "--workers",
+            "4",
+            "--tests",
+            "bats --tap",
+            "--files",
+            "lib/a.sh,lib/b.jq",
+            "out/results.tsv"
         )
+        assertThat(work.resolve("out")).isDirectory()
+    }
+
+    @Test
+    fun `runs the sampler over the changed scripts with --since`() {
+        val (_, output) = run("repo", "out", "1", "bats --tap", "--since", "origin/main")
+
+        assertThat(output.takeLast(3)).containsExactly("--since", "origin/main", "out/results.tsv")
+    }
+
+    @Test
+    fun `stops without a jar, and prints the usage with fewer arguments`() {
+        val (missing, note) = run("repo", "out", "1", "bats --tap", "lib/a.sh", jar = work.resolve("none.jar"))
+        val (usage, _) = run("repo", "out", "1", "bats --tap")
+
+        assertThat(missing).isEqualTo(1)
+        assertThat(note.single()).contains("CODE_SLOP_JAR")
+        assertThat(usage).isEqualTo(2)
     }
 
     private companion object {
-        const val LINE = 1
-        const val OPERATOR = 2
-        const val MUTATED = 4
-        const val TIMEOUT = 120L
-        const val RESULT_FIELDS = 6
-        const val STATUS = 3
+        const val TIMEOUT = 60L
     }
 }

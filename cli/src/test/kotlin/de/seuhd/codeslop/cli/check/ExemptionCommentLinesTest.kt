@@ -48,6 +48,16 @@ class ExemptionCommentLinesTest {
     }
 
     @Test
+    fun `a comment of jq that goes on after a backslash joins the comment on the line after it`() {
+        val module = "# code-slop: allow always-passing-test the fake \\\nanswers\n# late\ndef f: 1;\n"
+
+        val found = bare.directives(SourceFile("lib/a.jq", Languages.byId("jq")!!, module))
+
+        assertThat(found.map { it.first to it.last }).containsExactly(1 to 3)
+        assertThat(allow(found.single()).reason).endsWith("answers late")
+    }
+
+    @Test
     fun `an exemption comment has at most three lines`() {
         val lines = listOf("code-slop: allow always-passing-test one", "two", "three", "four")
 

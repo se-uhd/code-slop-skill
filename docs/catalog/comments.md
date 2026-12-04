@@ -9,7 +9,7 @@ files instead.
 | short-pointer | A pointer has at most three lines | deterministic | `check-comments`, `detekt:LineComment` |
 | short-doc-comment | A doc comment is short | deterministic | `check-comments`, `detekt:KDocLength` |
 | no-private-doc-comment | A private declaration has no doc comment | deterministic | `detekt:PrivateKDoc`, `profiles` |
-| contract-has-doc-comment | A contract has a doc comment | deterministic | `detekt:UndocumentedContract`, `profiles` |
+| contract-has-doc-comment | A contract has a doc comment | deterministic | `check-comments`, `detekt:UndocumentedContract`, `profiles` |
 | document-each-parameter | A documented public function documents each parameter | deterministic | `detekt:UndocumentedFunctionParameter`, `profiles` |
 | short-generated-documentation | The texts of the generated API documentation are short | deterministic | `detekt:OpenApiTextLength`, `profiles` |
 | no-filler-in-comments | A comment has no filler phrase and no inflated word | deterministic | `profiles` |
@@ -105,6 +105,8 @@ References:
 
 - Not in `go`: An unexported declaration is the private declaration of Go, and its doc comment is the convention of
   gofmt and godoc.
+- Not in `shell`: The shell has no private declaration: a function or a variable of a file is global in every script
+  that sources the file, and a comment in the body of a function, also above a local variable, is no doc comment.
 
 ### contract-has-doc-comment: A contract has a doc comment
 
@@ -138,6 +140,9 @@ References:
 
 - coffee-kitty, detekt-rules UndocumentedFunctionParameter
 
+- Not in `shell`: A shell function has no named parameter and its doc comment no tag: the function reads its arguments
+  as `$1`, `$2`, or `$@`, so no check can tell which argument a doc comment leaves out.
+
 ### short-generated-documentation: The texts of the generated API documentation are short
 
 A summary of an operation or a schema is one sentence of at most 60 characters, a description at most 120, and the
@@ -155,6 +160,8 @@ References:
 - coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-texts.md
 
 - Not in `go`: No framework of the consumer repositories generates API documentation from Go annotations.
+- Not in `shell`: A shell script has no annotation of an API, such as an operation of OpenAPI, from which a tool
+  generates documentation.
 
 ### no-filler-in-comments: A comment has no filler phrase and no inflated word
 

@@ -77,6 +77,9 @@ class ScanContext(
     }
     private val phrases = mutableMapOf<String, Set<Phrase>>()
 
+    /** The data files of the production code, whose values [productionPhrases] holds. */
+    val data: DataFiles by lazy { DataFiles(repositoryFiles, testFiles, config, ::read) }
+
     private val declaredProfiles: Set<String> by lazy {
         profiles
             .filter { profile ->
@@ -90,6 +93,9 @@ class ScanContext(
             }.map { it.id }
             .toSet()
     }
+
+    /** The functions of the tests in the files of the repository on disk. */
+    val functions: TestFunctions by lazy { TestFunctions(testFiles, { repositoryFiles }, ::read) }
 
     /** The configuration of the rule [id], from the table `[tests.rules.<id>]`. */
     fun ruleConfig(id: String): Config = config.table("tests.rules.$id")
@@ -136,9 +142,17 @@ class ScanContext(
             productionPaths[language].orEmpty().mapNotNull { path -> read(path)?.let { SourceFile(path, adapter, it) } }
         }
 
-    /** The normalized phrases of the string literals of the production files of [language], without documentation. */
+    /**
+     * The normalized phrases of the string literals of the production files that a test of [language] runs, without
+     * documentation, and of the values of the data files that they name. These are the files of [language] and of each
+     * language that names it in `testedThrough`, such as the modules of jq for a test of the shell.
+     */
     fun productionPhrases(language: String): Set<Phrase> =
-        phrases.getOrPut(language) { production(language).flatMap(Phrases::of).toSet() }
+        phrases.getOrPut(language) {
+            val tested = languages.filter { language in it.testedThrough }.map { it.id }
+            val files = (listOf(language) + tested).flatMap { production(it) }
+            (files.flatMap(Phrases::of) + data.of(files).flatMap(data::phrases)).toSet()
+        }
 
     /** The production phrases of [language] with at least [minWords] words, indexed once per scan. */
     fun phraseIndex(

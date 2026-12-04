@@ -6,9 +6,9 @@
 languages = ["kotlin", "shell", "python", "typescript"]
 rules = ["no-avoided-words-in-comments"]
 
-# The format of the commit messages of AGENTS.md: a required body of 1 to 5 bullets after an optional summary of one
-# sentence, a scope of lowercase letters, digits, and hyphens, lines of at most 72 characters, and a subject without a
-# period at the end.
+# The format of the commit messages of AGENTS.md. The body is required and holds 1 to 5 bullets after an optional
+# summary of one sentence. The scope has lowercase letters, digits, and hyphens, a line has at most 72 characters, and
+# the subject ends without a period.
 [commit]
 body = "bullets"
 body-required = true

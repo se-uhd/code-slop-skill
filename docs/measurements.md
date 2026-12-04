@@ -124,6 +124,102 @@ The same review changed the measurement in these ways:
   false positives in campus. It now reads the chain of calls and needs a `verify` of Mockito.
 - The scan of campus takes half the time, because a scan finds the loops of a file once.
 
+## Units of time as words of a limit
+
+`boundary-from-production-constant` of Bats came after the review of the tests of seuhd-infra on 2026-12-03:
+`tests/mac-agent.bats` sources `mac/agent.sh` and computes its times from `CACHE_SECONDS`, `RETRY_SECONDS`,
+`BREW_SECONDS`, and `MAS_SECONDS`, and a changed constant passed all 55 tests. None of these names holds `MAX`, `MIN`,
+or `LIMIT`, so a unit of time in the plural at the end of a name of two or more parts now marks a limit in every
+language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit in the singular names an instant or a
+factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
+The scans with `main` (0fbbea07) and with the change gave these errors of the rule:
+
+| Repository | Before | After | New findings |
+| --- | --- | --- | --- |
+| seuhd-infra 4cbe332 | 0 | 12 | 11 in `tests/mac-agent.bats`, and `PLUGIN_MANIFEST_MAX_BYTES` in `tests/mattermost.bats` |
+| pi-mattermost 884d422 | 7 | 20 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` in `test/launcher/launcher.test.ts` (13) |
+| campus-coffee-consumption 81822893 | 7 | 16 | `SHOW_DELAY_MS` of the loading bar (9) |
+| pi-mail a5f0f13 | 1 | 2 | `PENDING_MS` of the mailbox journal (1) |
+| coffee-kitty 8fc0cdb | 0 | 0 | |
+| mattermost-plugins b39fe2b | 0 | 0 | |
+
+Each new finding passes a wrong value of its constant, such as a `WATCH_FOR_MS` of 6 s in a test that a message calls
+"watched for 60 s". The first version of the change also reported three reads that give no boundary value, which the
+rules of boundary values in [design.md](design.md#test-scanner) now leave out: the two ticks of `BATCH_MS` in
+`test/extension/runtime.test.ts` of pi-mattermost, which end a batch in a test of the masking of secrets that checks
+no time, and `say timed_out "$RECEIVER" "$SEND_SECONDS"` at line 459 of `tests/mac-agent.bats`, which builds the
+expected message. The 15 findings of the rule before the change stay. The constants of a unit in the tests of the
+Kotlin consumers, such as `TIMEOUT_SECONDS`, belong to the tests and give no finding.
+
+## Data files of the production code
+
+The review of the tests of seuhd-infra on 2026-12-03 found that `tests/mac-agent.bats` and `tests/mac-check.bats` read
+`mac/products.tsv`, a table of the programs that the agent asks for their version, and that the scanner did not read
+it. The scanner now reads the values of such a data file as production text of `repeats-production-text`
+([design.md](design.md#test-scanner)). The scans of `main` (2541a958) and of the change ran over clones of the six
+consumers without their baselines. `main` and `mac-commands` of seuhd-infra were the same commit.
+
+| Repository | Data files and the production files that name them | Errors | Candidates |
+| --- | --- | --- | --- |
+| seuhd-infra 1181d5c | `mac/products.tsv` (`mac/agent.sh`, `bin/mac-check`) | 22 | 43 |
+| pi-mattermost 27b00b9 | `protocol/schema.json` (`src/protocol/validate.ts`), `package.json` (`tools/check_refs.py`) | 13 | 17 |
+| pi-mail 91dfacc | `scripts/repo/markdown-limits.json` (`scripts/repo/check-markdown.mjs`), `local/config.example.json` (`scripts/install.mjs`) | 374 | 119 |
+| campus-coffee-consumption 02fd3d99 | `frontend/src-gen/api-docs.json`, `frontend/package.json`, and 9 files of the tools of the frontend (`application/build.gradle.kts`), `config/repository-advisories-allowlist.json` (`scripts/check-repository-advisories.py`) | 194 | 83 |
+| mattermost-plugins 50fc5a6 | `internal/lectureperiods/lecture-periods.json` (messages of `calendar/server/terms.go`), `pi/server/protocol/schema.json` (`schema.go`) | 182 | 229 |
+| coffee-kitty d7849d0 | none | 4 | 15 |
+
+Each rule gave the same findings before and after the change in each repository: No test of the six consumers compares
+a value of a data file with at least three words that no string literal of the production code spells out as well.
+With `[tests] data = ["*/plugin.json"]`, which the scripts of the build of mattermost-plugins read as
+`"$plugin/plugin.json"`, the scan of mattermost-plugins stayed the same too.
+
+A value needs the `min-words` of the rule, as a string literal does. A trial that reported each compared text equal to
+a value of the data files, whatever its words, found 394 test lines: 1 in seuhd-infra, 235 in pi-mattermost, 40 in
+pi-mail, 73 in campus, and 45 in mattermost-plugins. Three of them repeat a value of a table: `--version` of
+`mac/products.tsv` at `tests/mac-agent.bats:628`, and the last day `2030-07-27` and the label `2026/27` of
+`lecture-periods.json` in `internal/lectureperiods/lectureperiods_test.go`. The others are the types and fields of the
+protocol of pi-mattermost, which its schema defines as a contract, the keys of the JSON of the API of campus, and the
+invented examples of `local/config.example.json`, which the tests of pi-mail use as well. The stub of seuhd-infra that
+answers only `--version` (`tests/mac-agent.bats:446`) holds the option in an unquoted word, which is no string literal.
+
+A row of a data file without a test needs judgment as well. A trial rule took a row as tested when a test file or a
+file in a directory of the tests held a value of the row that no other row of the file has, at word boundaries, and a
+row was a line of a table or an object in an array of JSON. It reported 332 rows without a test in 8 of the 19 data
+files: 65 in each copy of `schema.json` (the definitions of the protocol), 109 in `package-lock.json`, 80 in
+`api-docs.json` (the tags and parameters that the build generates), 8 in `markdown-limits.json` and 1 in the allowlist
+of advisories (entries that a check of the build applies to the repository), and 4 in the configuration of Stylelint and
+Angular. None of them is a row of a table that a test should exercise. The one row of `mac/products.tsv` counted as
+tested, because many tests name `postgres`, also tests that do not read the table. The rule `data-row-without-test`
+thus has the class judgment, and step 4 of `review-tests` judges each row of the data files that
+`scan-tests --list-data` prints.
+
+## Modules of jq in the tests of the shell
+
+The review of the tests of seuhd-infra on 2026-12-03 found that the scanner did not read the modules of jq
+`lib/mac-report.jq` and `lib/mac-versions.jq`, which only tests of Bats run. The change takes their strings as
+production text of a test of the shell, finds `jq -e` with a filter that compares a value with itself, and reports an
+expected value that runs a function of a module as a candidate of `expected-from-code-under-test`
+([design.md](design.md#test-scanner)). `scan-tests --candidates` with `main` (2541a958) and with the change, without the
+baselines, gave the same findings by rule in each repository:
+
+| Repository | Errors | Candidates |
+| --- | --- | --- |
+| seuhd-infra `main` 43c4eca | 14 `boundary-from-production-constant`, 8 `repeats-production-text` | 11 `compares-incidental-prose`, 7 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 1 `proof-by-absent-log-line`, 24 `uncontrolled-clock-or-locale` |
+| seuhd-infra `mac-commands` 1181d5c | the same | 10 `compares-incidental-prose`, the others the same |
+| pi-mattermost 27b00b9 | 13 `boundary-from-production-constant` | 1 `double-discards-needed-data`, 9 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 6 `uncontrolled-clock-or-locale` |
+| pi-mail 91dfacc | 1 `boundary-from-production-constant`, 2 `fixed-sleep`, 371 `repeats-production-text` | 92 `compares-incidental-prose`, 12 `double-reads-arguments-by-position`, 5 `fixed-sleep`, 10 `uncontrolled-clock-or-locale` |
+| campus-coffee-consumption 02fd3d99 | 194 `repeats-production-text` | 10 `compares-incidental-prose`, 13 `swallowed-failure`, 19 `uncontrolled-clock-or-locale`, 41 `weak-assertion-of-known-value` |
+| mattermost-plugins 20a0eab | 5 `fixed-sleep`, 172 `repeats-production-text`, 5 `sets-unit-configuration` | 114 `compares-incidental-prose`, 5 `double-discards-needed-data`, 110 `uncontrolled-clock-or-locale` |
+| coffee-kitty d7849d0 | 4 `searches-console-for-log-level` | 2 `compares-incidental-prose`, 13 `weak-assertion-of-known-value` |
+
+Only seuhd-infra has modules of jq. Its tests compare no text that only a module spells out, have no `jq -e`, and
+run a module only for the actual value of a check, in the five calls of `tests/mac-agent.bats`. A copy of seuhd-infra
+at 1181d5c with the probes of the review gave the three findings that the review expected: a sentence of
+`lib/mac-report.jq` in a check of a test is `repeats-production-text` instead of `compares-incidental-prose`,
+`jq -e -n '"x" as $x | $x == $x'` is `always-passing-test`, and a check whose expected value runs `report` or `command`
+of the module, as lines 1189 and 1407 of `tests/mac-agent.bats` with their sides swapped, is a candidate of
+`expected-from-code-under-test`.
+
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the

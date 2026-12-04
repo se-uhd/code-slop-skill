@@ -1,0 +1,8 @@
+{
+  "$defs": {
+    "fromPlugin": {
+      "description": "A protocol message that the plugin sends.",
+      "enum": ["welcome", "ack"]
+    }
+  }
+}

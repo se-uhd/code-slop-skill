@@ -133,6 +133,44 @@ class WritingEdgesTest {
     }
 
     @Test
+    fun `a command starts after the pattern of a case clause, and none starts in the pattern`() {
+        val file =
+            SourceFile(
+                "mac/common.sh",
+                Languages.byId("shell")!!,
+                $$"message() {\n    case $1 in\n        usage) printf '%s' 'Usage: sudo mac/agent.sh [--print]' ;;\n" +
+                    "        echo | busy) printf '%s' \"Another run did not end in time\" ;;&\n" +
+                    "        (late) printf '%s' 'The run ended late' ;;\n    esac\n}\n" +
+                    $$"case $x in a) echo 'The first clause' ;; b) echo 'The second clause' ;; esac\n"
+            )
+
+        assertThat(Sources.messages(file).map { it.line to it.lines.single() }).containsExactly(
+            3 to "Usage: sudo mac/agent.sh [--print]",
+            4 to "Another run did not end in time",
+            5 to "The run ended late",
+            8 to "The first clause",
+            8 to "The second clause"
+        )
+    }
+
+    @Test
+    fun `a message of a command in a substitution of another message is a message of its own`() {
+        val settings = MessageSettings.of(Config(Toml.parse("[messages]\ncommands = ['log']\n")))
+        val file =
+            SourceFile(
+                "bin/backup.sh",
+                Languages.byId("shell")!!,
+                $$"log \"$(printf 'Backed up %s files' \"$n\")\"\nlog \"Kept $(wc -l <f) lines\"\n"
+            )
+
+        assertThat(Sources.messages(file, settings).map { it.line to it.lines.single() }).containsExactly(
+            1 to $$"$(printf 'Backed up %s files' \"$n\")",
+            1 to "Backed up %s files",
+            2 to "Kept $(wc -l <f) lines"
+        )
+    }
+
+    @Test
     fun `a template is one message with its interpolations as written`() {
         val kotlin =
             SourceFile(

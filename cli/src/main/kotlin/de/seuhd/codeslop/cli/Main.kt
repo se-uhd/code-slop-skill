@@ -185,7 +185,7 @@ class Cli(
                 Usage(
                     "scan-tests",
                     "[<path>...]\n[--candidates] [--create-baseline | --update-baseline | --check-baseline-against " +
-                        "<rev>]\n[--update-follows] [--list]",
+                        "<rev>]\n[--update-follows] [--list] [--list-data]",
                     "scan test files against the test catalog"
                 ),
                 Usage("hook", "[--root <dir>] [--session]", "dispatch a hook event from stdin", options = false),
@@ -195,7 +195,9 @@ class Cli(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
                         "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
-                        "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]",
+                        "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]\n" +
+                        "[--run --tests <command> (--files <path>,... | --since <rev>) [--workers <n>] " +
+                        "[--timeout <seconds>]]",
                     "summarize the report of a mutation tool",
                     options = false
                 ),
@@ -334,7 +336,14 @@ private object Commands {
                 args,
                 valued = setOf("--root", "--config", "--check-baseline-against"),
                 known =
-                    setOf("--candidates", "--create-baseline", "--update-baseline", "--update-follows", "--list")
+                    setOf(
+                        "--candidates",
+                        "--create-baseline",
+                        "--update-baseline",
+                        "--update-follows",
+                        "--list",
+                        "--list-data"
+                    )
             )
         val root = terminal.root(options)
         return ScanTestsCommand(root, terminal.config(options, root), terminal.out, terminal.err).run(options)

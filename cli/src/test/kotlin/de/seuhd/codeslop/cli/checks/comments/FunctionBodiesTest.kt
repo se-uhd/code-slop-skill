@@ -6,8 +6,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The bodies of the functions of a file, found with the start of a function and the type braces of the comment profile
- * of its language. A body runs from the line after its opening brace to the line of its closing brace.
+ * The bodies of the functions of a file, found with the start of a function, the type braces, the body delimiters, and
+ * the brackets of a body of the comment profile of its language. A body runs from the line after its opening bracket or
+ * delimiter to the line of its closing one.
  */
 class FunctionBodiesTest {
     private fun bodies(
@@ -16,7 +17,12 @@ class FunctionBodiesTest {
     ): List<IntRange> {
         val syntax = CommentSyntax.of(language, emptyList())
         val file = SourceFile("a", checkNotNull(Languages.byId(language)), text)
-        return FunctionBodies(checkNotNull(syntax.functionLead), syntax.typeBraces).lines(file)
+        return FunctionBodies(
+            checkNotNull(syntax.functionLead),
+            syntax.typeBraces,
+            syntax.bodyDelimiters,
+            syntax.bodyBrackets
+        ).lines(file)
     }
 
     @Test
@@ -41,6 +47,30 @@ class FunctionBodiesTest {
         val script = "run( ) {\n    true\n}\nfunction work {\n    true\n}\nfunction other() {\n    true\n}\n"
 
         assertThat(bodies("shell", script)).containsExactly(2..3, 5..6, 8..9)
-        assertThat(bodies("shell", "run() (\n    true\n)\n")).isEmpty()
+    }
+
+    @Test
+    fun `a shell function has a body in a subshell or on a later line, and a test of Bats has one too`() {
+        val script =
+            $$"run() (\n    case $1 in a) true ;; esac\n)\nwork()\n{\n    true\n}\nfunction other (\n    true\n)\n" +
+                "@test \"the (first) test\" {\n    true\n}\n"
+
+        assertThat(bodies("shell", script)).containsExactly(2..3, 6..7, 9..10, 12..13)
+    }
+
+    @Test
+    fun `a definition of jq has a body from its colon to the semicolon after those of the definitions in it`() {
+        val jq =
+            "def a: 1;\n" +
+                $$"def b($x; f):\n    def c: [f, (1; 2)];\n    reduce .[] as $y (0; . + $y)\n    | {d: c};\n" +
+                $$"def e:\n    .def as $v | $def | \"g; h\";\n"
+
+        assertThat(bodies("jq", jq)).containsExactly(IntRange.EMPTY, 3..5, IntRange.EMPTY, 7..7)
+    }
+
+    @Test
+    fun `a definition of jq without its semicolon or its colon has no body`() {
+        assertThat(bodies("jq", "def a: 1 |\n    2\n")).isEmpty()
+        assertThat(bodies("jq", "def a\n")).isEmpty()
     }
 }

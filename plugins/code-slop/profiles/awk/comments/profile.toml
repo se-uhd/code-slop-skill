@@ -1,0 +1,38 @@
+# How the comment rules show in awk, in a file and in a program in the argument of awk in a shell script. A doc comment
+# is the comment block before the first code of a file or directly above a function, and a comment in the body of a
+# function is no doc comment. A comment in a program of a shell script never documents the script.
+title = "Comments in awk"
+kind = "comments"
+doc-markers = []
+doc-header = true
+doc-lead = '^\s*func(?:tion)?\s+[A-Za-z_]'
+function-lead = '(?<![\w$])func(?:tion)?\s+[A-Za-z_]\w*\s*'
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = "BEGIN { FS = \"\\t\" }\n# Skip the second line of each port.\nseen[$1, $2]++ { next }\n{ print $1 }"
+good = "BEGIN { FS = \"\\t\" }\n# ADR-012 lsof lists a port once for each address\nseen[$1, $2]++ { next }\n{ print $1 }"
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = """
+BEGIN { FS = "\\t" }
+# seconds ELAPSED: the seconds of the time that ps prints for a process, such as 01:02:03.
+# ps prints [[DD-]HH:]MM:SS, so the fields come from the end.
+# The days come first when the process ran for more than a day.
+# The hours come next when it ran for more than an hour.
+# The minutes and the seconds always come last.
+function seconds(elapsed, parts, count) {
+    count = split(elapsed, parts, /[-:]/)
+    return parts[count] + 60 * parts[count - 1]
+}"""
+good = """
+BEGIN { FS = "\\t" }
+# seconds ELAPSED: the seconds of the time that ps prints for a process, such as 01:02:03.
+function seconds(elapsed, parts, count) {
+    count = split(elapsed, parts, /[-:]/)
+    return parts[count] + 60 * parts[count - 1]
+}"""

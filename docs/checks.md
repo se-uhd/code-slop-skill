@@ -133,7 +133,8 @@ its template:
 A part that the template does not have is not checked.
 
 The check reads the Markdown files that Git tracks or would track, without the files of `exclude`, so a file that Git
-ignores, such as a local `ai-slop-report.md`, never fails it. Outside a Git repository, it reads the Markdown files on
+ignores, such as a local `ai-slop-report.md` or the report of a skill in `build/code-slop/`, whose `.gitignore` ignores
+every file in the folder, never fails it. Outside a Git repository, it reads the Markdown files on
 disk without those in `.git`, `build`, `.gradle`, and `node_modules`, and without the files of `exclude`. The keys
 `files` and `tree-exclude` no longer exist, and a table that sets one of them is a failure of the check that names
 `exclude`. The keys `changelog-blank-line-ends-bullet`, `adr-bullets`, and `adr-status-message` restore the old check
@@ -170,7 +171,7 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |
 | `directives` | none | patterns of further directives of tools, such as `'^#\s?tool:'`, after those of the profiles |
-| `rules` | `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, `no-avoided-words-in-comments` | the rules to apply, such as only `no-avoided-words-in-comments` where detekt or a review checks the others |
+| `rules` | `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, `contract-has-doc-comment`, `no-avoided-words-in-comments` | the rules to apply, such as only `no-avoided-words-in-comments` where detekt or a review checks the others |
 
 A pointer of the form `adr` is `ADR-<number>` or `ADR <number>`, and it names the record of `adr-directory` with that
 number, with or without zeros in front, so `ADR-1` names `0001-cache.md`. Without `adr-directory`, the folder is the
@@ -183,10 +184,15 @@ with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#c
 distribution of its own doc comments, and a table that names `short-doc-comment` in `rules` without a limit is a failure
 of the check.
 
-The table turns on the comment rules `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`, and
-`no-avoided-words-in-comments`, and `[writing] kinds` turns on the writing rules of comments. Each table turns on only
-its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` require that a comment outside a doc
-comment points to a decision record, a document, or an external constraint, and that doc comments are short. A
+The table turns on the comment rules `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`,
+`contract-has-doc-comment`, and `no-avoided-words-in-comments`, and `[writing] kinds` turns on the writing rules of
+comments. Each table turns on only its own rules. `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment`
+require that a comment outside a doc comment points to a decision record, a document, or an external constraint, and
+that doc comments are short. `contract-has-doc-comment` requires a doc comment above each contract of a library in a
+language whose comment profile names one, which only the profile of the shell does: A library is a shell file without a
+shebang outside the tests, which runs only in a script that sources it, such as `lib/common.sh` with
+`# shellcheck shell=bash`. Each function outside the function bodies of a library is a contract, and an exemption
+comment `code-slop: allow contract-has-doc-comment <reason>` above a function exempts it. A
 repository without this convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the
 writing rules, to the comments of every language that code-slop reads. The comment rules apply only to the languages of
 `languages`. A file without an extension has the language whose interpreter its shebang names, such as `shell` for
@@ -198,11 +204,35 @@ common license, such as "Permission is hereby granted" of the MIT license.
 The comment conventions of each language are in `plugins/code-slop/profiles/<language>/comments/profile.toml`, such as
 the markers of a doc comment, the start of a function, whose body `check-comments` finds by its brackets, and the
 directives of the common tools of the language, such as `# pylint:` and `# fmt: off` of Python, `//go:build` and
-`// +build` of Go, and `biome-ignore` of TypeScript. A doc comment of a shell script is the comment after the shebang
+`// +build` of Go, and `biome-ignore` of TypeScript. The start of a function there also matches a function without a
+name, such as `func(` of Go. The test scanner reads the named functions of the tests from the language adapters instead,
+with the files that a test loads, such as `load helper` of bats ([design.md](design.md#functions-of-the-tests)). A doc
+comment of a shell script is the comment after the shebang
 or directly above a function or an assignment at the start of a line, such as `NAME=value` or `readonly NAME`, as a
-comment above `var` is in Go, and a comment in the body of a function is none. A directive is no comment for the
-comment rules and no prose for the writing rules, also in `code-slop writing`. A shebang is a directive only on the
-first line. A file that a
+comment above `var` is in Go, and a comment in the body of a function is none, also above a function that the body
+defines, such as a stand-in of a command in a test. The body of a function can be a subshell, `name() ( ... )`, or
+start on a later line, and a test of Bats has a body as well. A doc comment of jq is the comment at
+the start of a file or directly above a definition with `def`, and a comment in the body of a definition, from its `:`
+to the `;` that closes it, is none. A comment of jq goes on in the next line after an odd number of backslashes, as the
+manual of jq says. A unit file of systemd has the suffix of a unit type, such as `.service` or `.timer`, and only a line
+that starts with `#` or `;` is a comment. Its doc comment is the comment before the first section, and a drop-in file
+`.conf` has no language. The formats of configuration files are languages as well: `toml`, `yaml` for `.yml` and
+`.yaml`, `xml` for `.xml`, `.plist`, `.xsd`, `.xsl`, and `.xslt`, `dockerfile` for `Dockerfile`, `Containerfile`, and
+the extensions `.dockerfile` and `.containerfile`, `shellcheckrc` for `.shellcheckrc` and `shellcheckrc`, and
+`newsyslog` for `newsyslog.conf` and the files of a directory `newsyslog.d`. A doc comment of TOML, YAML, and XML is the
+comment at the start of a file or directly above a table, a key, or an element, and one of a Dockerfile the comment at
+the start of a file or directly above `FROM`. A file of shellcheckrc or newsyslog.conf has only its first comment as a
+doc comment, as a unit of systemd has. Any other comment of these formats, such as one after a value, is a pointer, and
+[design.md](design.md#formats-of-configuration-files) gives the reasons. A comment of YAML opens only at the start of a
+line or after white space, and a `#` in a block scalar after `|` or `>` or in a quoted value is text. A comment of a
+Dockerfile is a line that starts with `#`, and a line in the body of a heredoc is none. awk, Perl, and sed have profiles
+too, for their files (`.awk`, `.pl`, `.pm`, `.sed`) and for their programs in a shell script: the string argument of
+`awk`, `perl -e`, `sed -e`, `sed` with one script, and `jq`, and the heredoc from which such a command reads its
+program. A comment of a program follows the conventions of the language of the program, such as a doc comment above a
+function of awk or a `def` of jq, and the rules of the language of the file, and it never documents the file. A comment
+of Perl and of sed is a line that starts with `#`, because `$#array` and a pattern such as `s#a#b#` hold a `#` too. A
+directive is no comment for the comment rules and no prose for the writing rules, also in `code-slop writing`. A shebang
+is a directive only on the first line. A file that a
 generator marks, with the line `// Code generated ... DO NOT EDIT.` of Go or `@generated` in its first comments, stays
 out of `check-comments`, as it stays out of the test scanner. Kotlin has the detekt rules of `code-slop-detekt` instead
 (ADR 006): A consumer loads the jar with `detektPlugins` and configures the rule set `code-slop-comments` in its
@@ -311,13 +341,17 @@ findings of the rules that refuse a brief, and it prints the other findings as n
 also of a script without an extension in the language of its shebang. A message is a string literal in the arguments or
 the trailing lambda of a call that the table `[messages]` of the comment profile of its language names, such as
 `println` or `error` in Kotlin, or a string after a command such as `echo` in a shell script, up to the end of the
-command, which in a substitution is the bracket that closes it. A template is one message as written, with the code of
-its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
+command, which in a substitution is the bracket that closes it. A command of the shell starts at the start of a line,
+after an operator, and after the pattern of a clause of a `case` statement, such as `usage) printf '%s' 'Usage: ...' ;;`
+in the table of messages of a function of the Bash 3.2 of macOS, and a command in a substitution of a message gives
+messages of its own, such as `'Done'` in `log "$(printf 'Done')"`. A template is one message as written, with the code
+of its interpolations. `calls` adds the patterns of the calls of a repository, such as the constructor of a violation,
 whose simple or qualified name a pattern matches in full, to the calls of every profile. The qualified name of a call
 through `this` or `super` starts with the word, so `notify` and `this\.host\.notify` match `this.host.notify(...)`, and
 `host\.notify` matches only `host.notify(...)`. `this(...)` and `super(...)` of a constructor are no calls. `commands`
 adds the commands of a repository, such as the shell functions `log` and `die` that print its messages, to the commands
-of each profile that has commands, as the profiles of the shell and AppleScript have.
+of each profile that has commands, as the profiles of the shell and AppleScript have. The messages of jq are the strings
+in the calls of `error` and `debug`, and a unit of systemd has none.
 
 A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
 wording, names that place. `variables` names the variables whose values are messages: the string literals of the value

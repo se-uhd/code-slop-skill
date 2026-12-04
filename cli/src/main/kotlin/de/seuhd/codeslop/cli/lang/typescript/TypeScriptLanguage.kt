@@ -1,12 +1,15 @@
 package de.seuhd.codeslop.cli.lang.typescript
 
 import de.seuhd.codeslop.cli.lang.LanguageAdapter
+import de.seuhd.codeslop.cli.lang.LoadPaths
+import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.StringForm
 import de.seuhd.codeslop.cli.lang.Syntax
 
 /**
  * TypeScript and JavaScript: `*.test.*` and `*.spec.*` files, files under `__tests__`, and the configuration of
- * Playwright, which sets the retries of the tests. A `.tsx` or `.jsx` file can hold JSX elements.
+ * Playwright, which sets the retries of the tests. A `.tsx` or `.jsx` file can hold JSX elements. A file calls the
+ * functions of the modules that it imports by a relative path.
  */
 class TypeScriptLanguage : LanguageAdapter {
     override val id = "typescript"
@@ -34,4 +37,27 @@ class TypeScriptLanguage : LanguageAdapter {
             Regex("(^|/)__tests__/"),
             Regex("(^|/)playwright\\.config\\.[cm]?[jt]s$")
         )
+
+    /**
+     * `function name(`, and a constant or a variable that holds a function, such as `const check = (x) =>`. A
+     * parameter may hold one level of parentheses, such as the type `() => boolean`.
+     */
+    override val functions =
+        Regex(
+            """(?:\bfunction\b[ \t]*\*?[ \t]*(?=[\w$]+[ \t]*[<(])|\b(?:const|let|var)[ \t]+(?=[\w$]+[ \t]*""" +
+                """(?::[^=\n]+)?=[ \t]*(?:async\b[ \t]*)?(?:function\b|\((?:[^()]|\([^()]*\))*\)[ \t]*""" +
+                """(?::[^=\n]+)?=>|[\w$]+[ \t]*=>)))(?<name>[\w$]+)"""
+        )
+
+    /**
+     * The modules that [file] imports by a relative path: the file of the path, with `.ts` in place of its extension
+     * or after it, or the `index.ts` of its directory.
+     */
+    override fun loads(file: SourceFile): List<Regex> =
+        file.imports.relative.mapNotNull { module ->
+            LoadPaths.resolve(LoadPaths.directory(file.path), module)?.let { path ->
+                val stem = if ('.' in path.substringAfterLast('/')) path.substringBeforeLast('.') else path
+                LoadPaths.exactly(listOf(path, "$stem.ts", "$path.ts", "$path/index.ts"))
+            }
+        }
 }

@@ -74,6 +74,88 @@ class ShellCommandsTest {
     }
 
     @Test
+    fun `starts a command after the pattern of a case clause and ends the clause at its terminator`() {
+        val text = $$"case $1 in\n    a) printf '%s' 'x' ;;\n    b | 'c d') echo y ;& e) : ;;&\nesac\n"
+        val commands = ShellCommands(file(text))
+
+        val found = (1..4).flatMap { commands.commands(it) }.map { it.words to it.operator }
+
+        assertThat(found).containsExactly(
+            listOf("case", $$"$1", "in") to null,
+            listOf("printf", "'%s'", "'x'") to ";;",
+            listOf("echo", "y") to ";&",
+            listOf(":") to ";;&",
+            listOf("esac") to null
+        )
+    }
+
+    @Test
+    fun `splits a case statement on one line and in a substitution at its patterns`() {
+        val text = $$"case $x in h) run a ;; i) run b ;; esac\ny=\"$(case $x in j) echo c ;; esac)\"\n"
+        val commands = ShellCommands(file(text))
+
+        assertThat(words(text)).containsExactly(
+            listOf("case", $$"$x", "in"),
+            listOf("run", "a"),
+            listOf("run", "b"),
+            listOf("esac")
+        )
+        assertThat(commands.substitutions(text.indexOf("y=") until text.length).map { it.words }).containsExactly(
+            listOf("case", $$"$x", "in"),
+            listOf("echo", "c"),
+            listOf("esac")
+        )
+    }
+
+    @Test
+    fun `reads a command over its continuation lines and its quotes and substitutions on several lines`() {
+        val text =
+            $$"""
+            [ "$(jq -cS -L "$SOURCE_DIR/lib" --argjson services "$SECTION" \
+                'include "mac-report"; .services = $services | report | .services' \
+                fixture.json)" = "$(sorted "$SECTION")" ]
+            echo 'a
+            b' | cat
+            """.trimIndent() + "\n"
+        val file = file(text)
+
+        val all = ShellCommands(file).all
+
+        assertThat(all.map { it.name }).containsExactly("[", "jq", "sorted", "echo", "cat")
+        assertThat(all[1].words).containsExactly(
+            "jq",
+            "-cS",
+            "-L",
+            $$"\"$SOURCE_DIR/lib\"",
+            "--argjson",
+            "services",
+            $$"\"$SECTION\"",
+            $$"'include \"mac-report\"; .services = $services | report | .services'",
+            "fixture.json"
+        )
+        assertThat(all[1].spans.map { file.text.substring(it) }).isEqualTo(all[1].words)
+        assertThat(all.map { file.lineOf(it.offset) }).containsExactly(1, 1, 3, 4, 5)
+        assertThat(all[3].words).containsExactly("echo", "'a\nb'")
+    }
+
+    @Test
+    fun `reads the substitutions inside a substitution, and ends an open quote or substitution at its line`() {
+        val text = "x=\"$(sorted \"$(jq -c .a f)\")\"\necho 'open\nnext\necho \"$(cut\nlast\n"
+        val commands = ShellCommands(file(text))
+
+        assertThat(commands.all.map { it.words }).containsExactly(
+            listOf("x=\"$(sorted \"$(jq -c .a f)\")\""),
+            listOf("sorted", "\"$(jq -c .a f)\""),
+            listOf("jq", "-c", ".a", "f"),
+            listOf("echo", "'open"),
+            listOf("next"),
+            listOf("echo", "\"$(cut"),
+            listOf("cut"),
+            listOf("last")
+        )
+    }
+
+    @Test
     fun `ends an open substitution at the end of its range`() {
         val text = "assert_equal \"$(greet x\" y\n"
         val commands = ShellCommands(file(text))

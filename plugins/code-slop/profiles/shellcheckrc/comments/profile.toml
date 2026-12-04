@@ -1,0 +1,34 @@
+# How the comment rules show in the rc file of ShellCheck. A doc comment is the comment block at the start of the file,
+# which states what the file sets. A comment above or after a key is no doc comment, because the manual of ShellCheck
+# documents each key, as the manual of systemd documents each setting of a unit.
+title = "Comments in shellcheckrc files"
+kind = "comments"
+doc-markers = []
+doc-header = true
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = '''
+external-sources=true
+# Look for the sourced files relative to the checked script.
+source-path=SCRIPTDIR'''
+good = '''
+external-sources=true
+# ADR-003 the libraries that the scripts source by their own directory
+source-path=SCRIPTDIR'''
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = '''
+# Follow the source lines between bin/, lib/, nas/acme/, and tests/. ShellCheck reads the
+# sourced file of each source line, also one outside the files that a run names, and looks
+# for it relative to the directory of the checked script. Each script names its libraries by
+# that directory, so the same rules hold in the container of the tests and on the VM. The
+# tests source the scripts of bin/ the same way.
+external-sources=true'''
+good = '''
+# Follow the source lines between bin/, lib/, nas/acme/, and tests/.
+external-sources=true'''

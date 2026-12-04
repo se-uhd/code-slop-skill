@@ -1,0 +1,32 @@
+# How the comment rules show in newsyslog.conf. A doc comment is the comment block at the start of the file, which
+# states what the file rotates. Its last line can name the fields of the entries, as in the files of macOS. A comment
+# above or after an entry is no doc comment, because the manual newsyslog.conf(5) documents each field.
+title = "Comments in newsyslog.conf"
+kind = "comments"
+doc-markers = []
+doc-header = true
+directives = []
+
+[[rule]]
+id = "comment-is-a-pointer"
+tool = "check-comments"
+bad = '''
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN # launchd opens the log for each run'''
+good = '''
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN # ADR-012 a log without a process to signal'''
+
+[[rule]]
+id = "short-doc-comment"
+tool = "check-comments"
+bad = '''
+# Installed by mac/install.sh as /etc/newsyslog.d/de.se-uhd.mac-agent.conf. newsyslog of macOS
+# then rotates the log of the agent at 1000 kB and keeps 4 older files, compressed: with the
+# count 3, the files .0 to .3. The flag N is for a log without a process to signal: launchd
+# opens the log for each run of the agent.
+# logfilename                        mode  count  size  when  flags
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN'''
+good = '''
+# Installed by mac/install.sh as /etc/newsyslog.d/de.se-uhd.mac-agent.conf. newsyslog of macOS
+# then rotates the log of the agent at 1000 kB and keeps 4 older files, compressed.
+# logfilename                        mode  count  size  when  flags
+/var/log/seuhd-infra-mac-agent.log   640   3      1000  *     JN'''

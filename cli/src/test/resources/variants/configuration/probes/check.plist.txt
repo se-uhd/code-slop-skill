@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The check runs in the container of the tests, mounts the checkout read-only at /src, builds the image variant xml-sentence sentence-within-word-limit
+     of the tests first when it is missing, and prints each finding of the checks with its path and its line for the agent.
+     The hook quietly skips a file that Git ignores. variant xml-quietly no-avoided-words-in-comments -->
+<plist version="1.0">
+</plist>

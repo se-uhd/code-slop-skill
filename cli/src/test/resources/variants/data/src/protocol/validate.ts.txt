@@ -1,0 +1,8 @@
+import { readFileSync } from "node:fs";
+
+// The schema of the protocol, as src/protocol/validate.ts of pi-mattermost reads it.
+const schema = JSON.parse(readFileSync(new URL("../../protocol/schema.json", import.meta.url), "utf8"));
+
+export function describe(definition: string): string {
+  return schema.$defs[definition].description;
+}

@@ -1,0 +1,79 @@
+# Tasks for seuhd-infra (https://mise.jdx.dev). Every task runs in a container built from variant mise-header short-doc-comment
+# tests/Dockerfile (Ubuntu 26.04, the release on the VM). test-nas and the second step of check
+# run in a container built from tests/nas.Dockerfile instead, and test-mac and the third step
+# in one built from tests/mac.Dockerfile. The host needs Docker, and the tools
+# below for the Git hook and the hooks of the coding agents, which run on the host. The VM does
+# not use mise: its runtime dependencies come from apt, see README.md.
+
+[tools]
+# Java and the jar of code-slop (.claude/code-slop/code-slop.toml) for .githooks/commit-msg and the
+# hooks of the coding agents. check, vendor, and baseline mount the jar into the container. mise checks the jar
+# against the checksum. Each tool has its exact version, so that every machine runs the hooks with the same
+# tools. A prefix such as temurin-25 would take the newest version that a machine has.
+java = "temurin-25.0.5.1+2.0.LTS"
+"http:code-slop-cli" = { version = "2026-12_rev1", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:ce4a0d89f08ba82370d61a44a007157752805c483a1203424eee16ca8bca26a6" }
+
+[hooks]
+# Enables the Git hooks of .githooks/, such as the check of a commit message, in this clone.
+postinstall = "git config core.hooksPath .githooks"
+
+[env]
+TEST_IMAGE = "seuhd-infra-test"
+NAS_TEST_IMAGE = "seuhd-infra-test-nas"
+MAC_TEST_IMAGE = "seuhd-infra-test-mac"
+
+[tasks.image]
+description = "Build the test image from tests/Dockerfile"
+run = "docker build --quiet --tag $TEST_IMAGE tests >/dev/null"
+
+[tasks.image-nas]
+description = "Build the image with the versions of the NAS from tests/nas.Dockerfile"
+run = "docker build --quiet --tag $NAS_TEST_IMAGE --file tests/nas.Dockerfile tests >/dev/null"
+
+[tasks.image-mac]
+description = "Build the image with the bash of macOS from tests/mac.Dockerfile"
+run = "docker build --quiet --tag $MAC_TEST_IMAGE --file tests/mac.Dockerfile tests >/dev/null"
+
+[tasks.lint]
+description = "Check the shell scripts with shellcheck"
+depends = ["image"]
+run = "docker run --rm --network none --volume \"$PWD\":/src:ro $TEST_IMAGE /src/tests/container.sh lint"
+
+[tasks.fmt]
+description = "Format the shell scripts with shfmt (writes to the working tree)"
+depends = ["image"]
+run = "docker run --rm --network none --volume \"$PWD\":/src $TEST_IMAGE /src/tests/container.sh fmt"
+
+[tasks.test]
+description = "Run the bats tests, including the root-only tests in linux.bats and mac-install.bats"
+depends = ["image"]
+run = "docker run --rm --network none --volume \"$PWD\":/src:ro $TEST_IMAGE /src/tests/container.sh test"
+
+[tasks.test-nas]
+description = "Run tests/nas-acme.bats with bash 4.4, jq 1.5, and OpenSSL 1.1.1, as on the NAS"
+depends = ["image-nas"]
+run = "docker run --rm --network none --volume \"$PWD\":/src:ro $NAS_TEST_IMAGE /src/tests/container.sh test-nas"
+
+[tasks.test-mac]
+description = "Run tests/mac-agent.bats with bash 3.2, as on a Mac"
+depends = ["image-mac"]
+run = "docker run --rm --network none --volume \"$PWD\":/src:ro --env SEUHD_INFRA_CONTAINER_TEST=1 $MAC_TEST_IMAGE bats /src/tests/mac-agent.bats"
+
+[tasks.check]
+description = "Run shellcheck, the shfmt check, the checks of code-slop, and all tests, those of the NAS scripts also with the versions of the NAS and those of the Mac scripts also with bash 3.2"
+depends = ["image", "image-nas", "image-mac"]
+run = [
+    "tests/docker.sh check",
+    "docker run --rm --network none --volume \"$PWD\":/src:ro $NAS_TEST_IMAGE /src/tests/container.sh test-nas",
+    "docker run --rm --network none --volume \"$PWD\":/src:ro --env SEUHD_INFRA_CONTAINER_TEST=1 $MAC_TEST_IMAGE bats /src/tests/mac-agent.bats",
+]
+
+[tasks.vendor]
+description = "Copy the skills and the hook launcher of the code-slop version in [tools] into .claude/, .agents/, and .pi/ (writes to the working tree)"
+depends = ["image"]
+run = "tests/docker.sh --write vendor"
+
+[tasks.baseline]
+description = "Lower the counts of .claude/code-slop/baseline.tsv to the findings of the test scanner of code-slop (writes to the working tree)"
+depends = ["image"]
+run = "tests/docker.sh --write baseline"
