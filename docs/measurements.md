@@ -244,8 +244,9 @@ file loses a timer now. An exemption comment that names `prompts.stop()` allows 
 when the test of `download.test.ts` and the stall test ran in one process: The HTTP client of `fetch` cleared a timer
 of the download when its socket closed during the stall test. At c98c2b3 of pi-mattermost, the scanner reports the
 three tests of `test/launcher/waits.test.ts`, which row 805 describes, and after f3a9556, which shares one mock, none.
-The count of the mocks of a file instead of its tests, with the names of the imports of `node:test`, gave the same
-errors in the four repositories on 2026-12-05, since none of them enables a mock in a hook of a group or under an alias.
+The count of the mocks of a file instead of its tests, with the names of the imports of `node:test` and two runs for a
+call in a loop, gave the same errors in the four repositories on 2026-12-05, since none of them enables a mock in a hook
+of a group, under an alias, or in a loop.
 
 ## Configuration of the consumers
 

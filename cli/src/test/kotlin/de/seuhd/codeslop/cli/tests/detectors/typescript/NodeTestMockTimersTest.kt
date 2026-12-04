@@ -281,6 +281,76 @@ class NodeTestMockTimersTest {
     }
 
     @Test
+    fun `counts a skipped test or group, because a skip is temporary and the test runs again later`() {
+        val text =
+            """
+            it.skip("connects again after 1 s", () => mock.timers.enable());
+            it("closes without welcome after 30 s", { skip: true }, () => mock.timers.enable());
+            describe.skip("the projects", () => {
+              before(() => mock.timers.enable());
+              it("reads the projects every 5 s", () => {});
+            });
+            """.trimIndent()
+
+        assertThat(lines(text)).containsExactly(2, 3, 5)
+    }
+
+    @Test
+    fun `finds one test, hook, or enable in a loop or in the callback of forEach or map`() {
+        val forOf =
+            """
+            for (const delay of [1_000, 2_000]) {
+              test("connects again after " + delay, (t) => t.mock.timers.enable());
+            }
+            """.trimIndent()
+        val oneLine = """for (const delay of [1_000, 2_000]) test("waits " + delay, (t) => t.mock.timers.enable());"""
+        val forEach =
+            """
+            [1_000, 2_000].forEach((delay) => {
+              test("connects again after " + delay, (t) => t.mock.timers.enable());
+            });
+            """.trimIndent()
+        val map = """const runs = [1_000, 2_000].map((ms) => test("waits " + ms, (t) => t.mock.timers.enable()));"""
+        val each =
+            """
+            beforeEach(() => mock.timers.enable());
+            for (const delay of [1_000, 2_000]) {
+              test("connects again after " + delay, () => {});
+            }
+            """.trimIndent()
+        val inside =
+            """
+            test("connects again after 1 s and then after 2 s", () => {
+              let tries = 2;
+              while (tries-- > 0) {
+                mock.timers.enable();
+                mock.timers.reset();
+              }
+            });
+            """.trimIndent()
+
+        assertThat(lines(forOf)).containsExactly(3)
+        assertThat(lines(oneLine)).containsExactly(2)
+        assertThat(lines(forEach)).containsExactly(3)
+        assertThat(lines(map)).containsExactly(2)
+        assertThat(lines(each)).containsExactly(2)
+        assertThat(lines(inside)).containsExactly(5)
+    }
+
+    @Test
+    fun `passes a loop of tests without a mock next to one test with a mock`() {
+        val text =
+            """
+            for (const delay of [1_000, 2_000]) {
+              test("connects again after " + delay, () => {});
+            }
+            test("closes without welcome after 30 s", (t) => t.mock.timers.enable());
+            """.trimIndent()
+
+        assertThat(lines(text)).isEmpty()
+    }
+
+    @Test
     fun `finds the mock of node test under an alias, and passes a mock of another module`() {
         val text =
             """

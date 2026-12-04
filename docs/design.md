@@ -774,29 +774,33 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   before the reset fails with `ERR_INVALID_STATE`, and the end of a test resets the mock of its context. A test or a
   subtest starts one mock, a `beforeEach` or `afterEach` one for each test of its group, test, or file, and the code of
   a `before`, of a group, or of the file one. A `before` and an `after` in each of two groups thus start two mocks, and
-  one `before` of the file over all tests starts one. The imports of `node:test` name `mock` and the tests, also under
-  an alias, such as `mock` in `import { mock as nodeMock } from "node:test"`, and a name that no import binds stands for
-  itself. A call of a member is a test, a group, or a hook only on the default export `test`, such as `test.describe`,
-  or on the context of an enclosing test or hook, which is the first parameter of its function, such as `t.test` and
-  `t.beforeEach`. The call `pattern.test(...)` of a regular expression is thus no test. `reset()` of a mock empties its
-  queue with `shift`, which leaves each pending timer at its old place, and only `tick` and the mocked `clearTimeout`
-  set the place to none (`reset` and `#clearTimer` in `lib/internal/test_runner/mock/mock_timers.js`, `removeAt` in
-  `lib/internal/priority_queue.js`). A timer that a test clears after its reset, such as the ping timer of a socket
-  that closes late, thus removes the timer at that place in the queue of the next mock. In Node 22.20.0, 24.22.3, and
-  26.13.1, a test that cleared a timer of the test before it lost its own timer with the module-wide mock, with the
-  mock of the context, with `beforeEach`, and in subtests, and it kept its timer with one mock of the file in `before`
-  and `after`, with one test that mocks the timers, and with a timer that the earlier test cleared before its reset.
-  In Node 24.22.3, the test of the second of two groups that each enable the mock in `before` and reset it in `after`
-  lost its timer as well, and so did a test after a test whose `before` hook enables the mock of its context, and a
-  test with the mock of the file after a test with a mock of its context. No issue of Node and no part of its
-  documentation named the behavior on 2026-12-04. Whether a timer outlives its test depends on the code under test, so
-  the rule is heuristic and counts its findings against the baseline
-  ([measurements.md](measurements.md#mocked-timers-of-nodetest)). The first fix keeps the state of each test apart:
-  Each test stops the code under test, so that it clears each timer, before the reset, and an exemption comment names
-  the call that stops it. One mock of the file from `before` to `after` is the second fix, and then each test clears
-  its timers as well, because without a reset between the tests a pending timer of an earlier test can fire when a
-  later test advances the clock. The third fix gives each such test a file of its own, which `node --test` runs in a
-  process of its own.
+  one `before` of the file over all tests starts one. A test, a hook, a group, or an enable in a loop, such as `for`,
+  `for...of`, or `while`, or in the callback of `forEach`, `map`, or `flatMap`, runs in each pass, so its enable counts
+  twice, and one test in such a loop gives a finding. A skipped test or group, such as `it.skip`, `describe.skip`, or
+  `{ skip: true }`, counts as well, because a skip is temporary and the test runs again once the skip is gone. The
+  imports of `node:test` name `mock` and the tests, also under an alias, such as `mock` in
+  `import { mock as nodeMock } from "node:test"`, and a name that no import binds stands for itself. A call of a member
+  is a test, a group, or a hook only on the default export `test`, such as `test.describe`, or on the context of an
+  enclosing test or hook, which is the first parameter of its function, such as `t.test` and `t.beforeEach`. The call
+  `pattern.test(...)` of a regular expression is thus no test. `reset()` of a mock empties its queue with `shift`, which
+  leaves each pending timer at its old place, and only `tick` and the mocked `clearTimeout` set the place to none
+  (`reset` and `#clearTimer` in `lib/internal/test_runner/mock/mock_timers.js`, `removeAt` in
+  `lib/internal/priority_queue.js`). A timer that a test clears after its reset, such as the ping timer of a socket that
+  closes late, thus removes the timer at that place in the queue of the next mock. In Node 22.20.0, 24.22.3, and
+  26.13.1, a test that cleared a timer of the test before it lost its own timer with the module-wide mock, with the mock
+  of the context, with `beforeEach`, and in subtests, and it kept its timer with one mock of the file in `before` and
+  `after`, with one test that mocks the timers, and with a timer that the earlier test cleared before its reset. In Node
+  24.22.3, the test of the second of two groups that each enable the mock in `before` and reset it in `after` lost its
+  timer as well, and so did a test after a test whose `before` hook enables the mock of its context, a test with the
+  mock of the file after a test with a mock of its context, and the second run of one test in a `for...of` loop. No
+  issue of Node and no part of its documentation named the behavior on 2026-12-04. Whether a timer outlives its test
+  depends on the code under test, so the rule is heuristic and counts its findings against the baseline
+  ([measurements.md](measurements.md#mocked-timers-of-nodetest)). The first fix keeps the state of each test apart: Each
+  test stops the code under test, so that it clears each timer, before the reset, and an exemption comment names the
+  call that stops it. One mock of the file from `before` to `after` is the second fix, and then each test clears its
+  timers as well, because without a reset between the tests a pending timer of an earlier test can fire when a later
+  test advances the clock. The third fix gives each such test a file of its own, which `node --test` runs in a process
+  of its own.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
