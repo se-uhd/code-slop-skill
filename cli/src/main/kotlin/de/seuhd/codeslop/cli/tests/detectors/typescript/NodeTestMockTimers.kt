@@ -9,10 +9,11 @@ import de.seuhd.codeslop.cli.tests.Finding
 import de.seuhd.codeslop.cli.tests.ScanContext
 
 /**
- * `order-dependent-tests`: two or more tests of a file that each enable a mock of the timers of node:test of their own.
- * A mock is `mock.timers.enable` or `t.mock.timers.enable` in a test, a subtest, or a `beforeEach` over two or more
- * tests. A reset leaves each pending timer at its old place in the queue, so a timer that a test clears after its reset
- * removes a timer of a later test. The code of a group, of `before`, or of the file runs once for all tests.
+ * `order-dependent-tests`: a file that starts a mock of the timers of node:test two or more times in a run. A test or a
+ * subtest starts one mock, a `beforeEach` or `afterEach` one for each test of its scope, and the code of a `before`, a
+ * group, or the file one. A reset leaves each pending timer at its old place in the queue, so a timer that is cleared
+ * after the reset of its mock removes a timer of a later mock. The imports of node:test name `mock` and the tests, and
+ * `t.test` is a subtest when `t` is the first parameter of the function of a test or a hook.
  */
 class NodeTestMockTimers : Detector {
     override val rule = "order-dependent-tests"
@@ -22,57 +23,56 @@ class NodeTestMockTimers : Detector {
         file: SourceFile,
         context: ScanContext
     ): List<Finding> {
-        val owners = Owners(file)
+        val calls = NodeTestCalls(file)
         val mocks =
             file.calls
-                .filter(::enables)
-                .associateWith { owners.tests(it.link.index) }
-                .filterValues { it.isNotEmpty() }
-        val tests = mocks.values.flatten().toSet()
-        return if (tests.size < 2) emptyList() else mocks.keys.map { Finding(it.line, MESSAGE) }.distinct()
+                .filter(calls::enables)
+                .associateWith { calls.runs(it.link.index) }
+                .filterValues { it > 0 }
+        return if (mocks.values.sum() < 2) emptyList() else mocks.keys.map { Finding(it.line, MESSAGE) }.distinct()
     }
 
-    private fun enables(call: Call): Boolean =
-        call.chain.links
-            .take(call.position + 1)
-            .map { it.name }
-            .takeLast(MOCK.size) == MOCK
-
     private companion object {
-        private val MOCK = listOf("mock", "timers", "enable")
         const val MESSAGE =
-            "Two or more tests of the file enable a mock of the timers of their own, so a timer that one test " +
-                "clears after its reset removes a timer of a later test. Stop the code under test, so that it clears " +
-                "each timer, before the reset, and name the call in an exemption comment. Otherwise share " +
-                "one mock from before() to after() and let each test clear its timers, or give each test a file of " +
-                "its own."
+            "The file starts a mock of the timers two or more times, in tests, groups, or hooks. A timer that is " +
+                "cleared after the reset of one mock removes a timer of a later mock. Stop the code under test, so " +
+                "that it clears each timer, before each reset, and name the call in an exemption comment. Otherwise " +
+                "share one mock of the file from before() to after() and let each test clear its timers, or give " +
+                "each test a file of its own."
     }
 }
 
-private class Owners(
+private class NodeTestCalls(
     private val file: SourceFile
 ) {
-    private enum class Kind { TEST, GROUP, EACH, HOOK }
+    private enum class Kind { TEST, GROUP, EACH, ONCE }
 
     private val tokens = file.tokens
 
     private val kinds: Map<Int, Kind> =
-        Script
-            .chains(file)
-            .flatMap { chain ->
-                chain.links.indices.flatMap { position ->
-                    val kind = kind(chain, position)
-                    if (kind == null) emptyList() else chain.links[position].calls.map { it to kind }
+        buildMap {
+            for (chain in Script.chains(file)) {
+                chain.links.forEachIndexed { position, link ->
+                    kind(chain, position, this)?.let { kind -> link.calls.forEach { put(it, kind) } }
                 }
-            }.toMap()
-
-    fun tests(index: Int): Set<Int> {
-        val owner = tokens.enclosings(index).firstOrNull { it in kinds }
-        return when (owner?.let(kinds::get)) {
-            Kind.TEST -> setOf(owner)
-            Kind.EACH -> scope(owner)
-            else -> emptySet()
+            }
         }
+
+    /** Whether [call] enables a mock of the timers: the `mock` of node:test under any name, or a member `mock`. */
+    fun enables(call: Call): Boolean {
+        val links =
+            call.chain.links
+                .take(call.position + 1)
+                .map { it.name }
+        val receiver = links.dropLast(TIMERS.size).lastOrNull()
+        val mock = if (links.size == TIMERS.size + 1) receiver?.let(::export) else receiver
+        return links.takeLast(TIMERS.size) == TIMERS && mock == "mock"
+    }
+
+    /** How often the enable at the token [index] runs in a run of the file, once or once for each test of a hook. */
+    fun runs(index: Int): Int {
+        val owner = tokens.enclosings(index).firstOrNull { it in kinds }
+        return if (owner != null && kinds[owner] == Kind.EACH) scope(owner).size else 1
     }
 
     private fun scope(hook: Int): Set<Int> {
@@ -84,16 +84,53 @@ private class Owners(
 
     private fun kind(
         chain: Chain,
-        position: Int
+        position: Int,
+        known: Map<Int, Kind>
     ): Kind? {
-        val link = chain.links[position]
-        val first = listOf(chain.links.first().name, Script.root(file, chain))
-        val modified = position == 1 && link.name in MODIFIERS
-        val names = if (position == 0 || modified) first else listOf(link.name)
-        return names.firstNotNullOfOrNull(KINDS::get)
+        val first = chain.links.first()
+        return when (position) {
+            0 -> export(first.name)?.let(KINDS::get)
+            1 -> member(first, chain.links[1].name, known)
+            else -> null
+        }
+    }
+
+    private fun member(
+        receiver: Chain.Link,
+        name: String,
+        known: Map<Int, Kind>
+    ): Kind? {
+        val export = export(receiver.name)
+        return when {
+            name in MODIFIERS -> export?.let(KINDS::get)
+            export == "test" -> KINDS[name]
+            context(receiver, known) -> KINDS[name]
+            else -> null
+        }
+    }
+
+    private fun context(
+        link: Chain.Link,
+        known: Map<Int, Kind>
+    ): Boolean =
+        tokens.enclosings(link.index).any { open ->
+            open in known &&
+                tokens.arguments(open).lastOrNull()?.let { Script.parameters(tokens, it).firstOrNull() } == link.name
+        }
+
+    private fun export(name: String): String? {
+        val resolved = file.imports.resolve(name)
+        return when {
+            !file.imports.binds(name) -> name
+            resolved.substringBefore('.') != MODULE -> null
+            resolved == "$MODULE.default" -> "test"
+            else -> resolved.substringAfter('.', "")
+        }
     }
 
     private companion object {
+        private const val MODULE = "test"
+        private val TIMERS = listOf("timers", "enable")
         private val KINDS =
             mapOf(
                 "test" to Kind.TEST,
@@ -101,9 +138,9 @@ private class Owners(
                 "describe" to Kind.GROUP,
                 "suite" to Kind.GROUP,
                 "beforeEach" to Kind.EACH,
-                "before" to Kind.HOOK,
-                "after" to Kind.HOOK,
-                "afterEach" to Kind.HOOK
+                "afterEach" to Kind.EACH,
+                "before" to Kind.ONCE,
+                "after" to Kind.ONCE
             )
         private val MODIFIERS = setOf("only", "skip", "todo")
     }
