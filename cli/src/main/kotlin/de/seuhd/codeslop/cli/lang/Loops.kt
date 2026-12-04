@@ -22,6 +22,9 @@ class Loops(
         val loop = innermost.getOrElse(tokens.indexAt(offset)) { -1 }
         return loop >= 0 && loops[loop].polling
     }
+
+    /** Whether a loop of any kind, with its header, encloses [offset], so that the code there can run twice or more. */
+    fun encloses(offset: Int): Boolean = innermost.getOrElse(tokens.indexAt(offset)) { -1 } >= 0
 }
 
 private class LoopFinder(

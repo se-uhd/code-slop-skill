@@ -35,6 +35,18 @@ class LoopsTest {
     }
 
     @Test
+    fun `finds a loop of any kind around an offset, also one over a collection that polls nothing`() {
+        val text = "for (const x of xs) here(x);\n[1, 2].forEach((x) => {\n  inside(x);\n});\nafter();"
+        val file = SourceFile("a.ts", TypeScriptLanguage(), text)
+
+        assertThat(file.loops.encloses(text.indexOf("here"))).isTrue()
+        assertThat(file.loops.polling(text.indexOf("here"))).isFalse()
+        assertThat(file.loops.encloses(text.indexOf("inside"))).isTrue()
+        assertThat(file.loops.encloses(text.indexOf("after"))).isFalse()
+        assertThat(file.loops.encloses(text.length)).isFalse()
+    }
+
+    @Test
     fun `counts the last token of a file as part of its loop, and an offset past the end as outside`() {
         val text = "while (a) {\n    wait()\n}"
         val file = SourceFile("a", KotlinLanguage(), text)

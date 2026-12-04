@@ -10,10 +10,11 @@ import de.seuhd.codeslop.cli.tests.ScanContext
 
 /**
  * `order-dependent-tests`: a file that starts a mock of the timers of node:test two or more times in a run. A test or a
- * subtest starts one mock, a `beforeEach` or `afterEach` one for each test of its scope, and the code of a `before`, a
- * group, or the file one. A reset leaves each pending timer at its old place in the queue, so a timer that is cleared
- * after the reset of its mock removes a timer of a later mock. The imports of node:test name `mock` and the tests, and
- * `t.test` is a subtest when `t` is the first parameter of the function of a test or a hook.
+ * subtest starts one, a `beforeEach` or `afterEach` one per test of its scope, and a `before`, a group, or the file
+ * one. A loop or the callback of `forEach`, `map`, or `flatMap` doubles the count, and a skipped test counts, as its
+ * skip is temporary. A reset leaves each pending timer at its place in the queue, so a timer that is cleared after the
+ * reset removes a timer of a later mock. The imports of node:test name `mock` and the tests, and `t.test` is a subtest
+ * when `t` is the first parameter of the function of a test or a hook.
  */
 class NodeTestMockTimers : Detector {
     override val rule = "order-dependent-tests"
@@ -69,10 +70,16 @@ private class NodeTestCalls(
         return links.takeLast(TIMERS.size) == TIMERS && mock == "mock"
     }
 
-    /** How often the enable at the token [index] runs in a run of the file, once or once for each test of a hook. */
+    /** How often the enable at the token [index] runs in a run of the file, with two for each pass of a loop. */
     fun runs(index: Int): Int {
         val owner = tokens.enclosings(index).firstOrNull { it in kinds }
-        return if (owner != null && kinds[owner] == Kind.EACH) scope(owner).size else 1
+        val runs = if (owner != null && kinds[owner] == Kind.EACH) scope(owner).sumOf(::passes) else 1
+        return runs * passes(index)
+    }
+
+    private fun passes(index: Int): Int {
+        val iterated = tokens.enclosings(index).any { tokens.isWord(it - 1, *ITERATIONS) }
+        return if (iterated || file.loops.encloses(tokens[index].start)) 2 else 1
     }
 
     private fun scope(hook: Int): Set<Int> {
@@ -143,5 +150,6 @@ private class NodeTestCalls(
                 "after" to Kind.ONCE
             )
         private val MODIFIERS = setOf("only", "skip", "todo")
+        private val ITERATIONS = arrayOf("forEach", "map", "flatMap")
     }
 }
