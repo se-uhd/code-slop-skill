@@ -64,8 +64,8 @@ class NodeTestMockTimersTest {
     }
 
     @Test
-    fun `finds a beforeEach over two tests, and not over one test of its group`() {
-        val each =
+    fun `finds a beforeEach over two tests of its file or group, also inside a block`() {
+        val file =
             """
             beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
             afterEach(() => mock.timers.reset());
@@ -75,13 +75,50 @@ class NodeTestMockTimersTest {
         val group =
             """
             describe("the welcome", () => {
+              if (slow) {
+                beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+              }
+              it("closes without welcome after 30 s", () => {});
+              it("reads the projects every 5 s", () => {});
+            });
+            """.trimIndent()
+        val test =
+            """
+            test("the waits", async (t) => {
+              if (slow) {
+                t.beforeEach((t) => t.mock.timers.enable());
+              }
+              await t.test("connects again after 1 s", () => {});
+              await t.test("closes without welcome after 30 s", () => {});
+            });
+            """.trimIndent()
+
+        assertThat(lines(file)).containsExactly(2)
+        assertThat(lines(group)).containsExactly(4)
+        assertThat(lines(test)).containsExactly(4)
+    }
+
+    @Test
+    fun `passes a beforeEach over one test, and leaves out the tests outside its group`() {
+        val file =
+            """
+            beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+            afterEach(() => mock.timers.reset());
+            test("closes without welcome after 30 s", () => {});
+            """.trimIndent()
+        val group =
+            """
+            it("sends the order", () => {});
+            it("sends the receipt", () => {});
+            describe("the welcome", () => {
               beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
               it("closes without welcome after 30 s", () => {});
             });
-            it("sends the order", () => {});
+            it("sends the bill", () => {});
+            it("sends the reminder", () => {});
             """.trimIndent()
 
-        assertThat(lines(each)).containsExactly(2)
+        assertThat(lines(file)).isEmpty()
         assertThat(lines(group)).isEmpty()
     }
 
