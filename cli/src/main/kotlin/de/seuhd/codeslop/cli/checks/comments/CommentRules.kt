@@ -31,11 +31,23 @@ class CommentRules(
     fun check(group: CommentGroup): String? {
         val lines = group.text
         return when {
-            (group.directive && policy.directiveExemptsGroup) || lines.isEmpty() -> null
+            exempt(group) || lines.isEmpty() -> null
             group.isDoc -> if ("short-doc-comment" in policy.rules) doc(group, lines) else null
-            else -> pointer(lines)
+            else -> pointer(lines, externalPointerStart(group) != null)
         }
     }
+
+    /**
+     * The line of the file that starts the pointer to an external constraint of [group], with the prefix, the link, and
+     * the first word of the reason, or null when [group] is no such pointer.
+     */
+    fun externalPointerStart(group: CommentGroup): Int? {
+        val first = group.lines.indices.firstOrNull { !group.directives[it] && !group.exemptions[it] }
+        val pointer = !exempt(group) && !group.isDoc && "external" in policy.pointers
+        return first?.takeIf { pointer && external.containsMatchIn(group.lines[it]) }?.let { group.textLines[it] }
+    }
+
+    private fun exempt(group: CommentGroup): Boolean = group.directive && policy.directiveExemptsGroup
 
     private fun doc(
         group: CommentGroup,
@@ -51,9 +63,11 @@ class CommentRules(
         }
     }
 
-    private fun pointer(lines: List<String>): String? {
-        val first = lines.firstOrNull().orEmpty()
-        val external = "external" in policy.pointers && this.external.containsMatchIn(first)
+    private fun pointer(
+        lines: List<String>,
+        external: Boolean
+    ): String? {
+        val first = lines.first()
         val broken = if (external || "comment-is-a-pointer" !in policy.rules) null else target(first)
         val exemption = EXEMPTION.containsMatchIn(first)
         val max = if (policy.onePointerLine && !external && !exemption) 1 else policy.maxPointerLines

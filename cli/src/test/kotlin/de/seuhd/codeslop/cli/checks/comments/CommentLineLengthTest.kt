@@ -76,19 +76,19 @@ class CommentLineLengthTest {
         val script =
             "#!/bin/sh\n# shellcheck disable=SC2034,SC2154 # the variables of the sourced file\nx=1\n\n" +
                 "# https://example.org/a/very/long/path/to/a/page\n\n" +
-                "# External: https://example.org/limits/of/the/api reason\ny=2\n" +
-                "# External: https://example.org/limits/of/the/api reason and more\nz=3\n"
+                "# External: https://example.org/limits/of/the/api reason\n\ny=2\n" +
+                "# External: https://example.org/limits/of/the/api reason and more\n\nz=3\n"
 
-        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:9")
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:10")
     }
 
     @Test
     fun `the start of a pointer to an external constraint has the prefix of the repository`() {
         val script =
-            "#!/bin/sh\nx=1\n# Constraint: https://example.org/limits/of/the/api reason\ny=2\n" +
-                "# External: https://example.org/limits/of/the/api reason\nz=3\n"
+            "#!/bin/sh\nx=1\n# Constraint: https://example.org/limits/of/the/api reason\n\ny=2\n" +
+                "# External: https://example.org/limits/of/the/api reason\n\nz=3\n"
 
-        assertThat(long(LIMITED + "external-prefix = \"Constraint: \"\n", "a.sh" to script)).containsExactly("a.sh:5")
+        assertThat(long(LIMITED + "external-prefix = \"Constraint: \"\n", "a.sh" to script)).containsExactly("a.sh:6")
     }
 
     @Test
@@ -116,6 +116,58 @@ class CommentLineLengthTest {
         val license = "# Copyright 2026 The Authors of the tool with a long line\n# SPDX-License-Identifier: MIT\nx=1\n"
 
         assertThat(long(LIMITED, "a.ts" to code, "b.sh" to license)).containsExactly("a.ts:2")
+    }
+
+    @Test
+    fun `a line with several comments gives one violation`() {
+        val code = "call(/* force = */ true, /* retries = */ 3); // see the note\n"
+
+        assertThat(long(LIMITED, "a.ts" to code)).containsExactly("a.ts:1")
+    }
+
+    @Test
+    fun `each line has its own text, also in two doc comments on consecutive lines`() {
+        val code = "/** One. */\n/**\n * one two three four five six seven eight nine\n */\nconst a = 1;\n"
+        val link =
+            "/** The limit. */\n/**\n * https://example.com/a/very/long/path/that/is/long\n * and two words\n */\n" +
+                "const b = 2;\n"
+
+        assertThat(long(LIMITED, "a.ts" to code, "b.ts" to link)).containsExactly("a.ts:3")
+    }
+
+    @Test
+    fun `a line counts its characters without the carriage return of its line end`() {
+        val script =
+            "#!/bin/sh\r\n# one two three four five six seven eigh\r\n" +
+                "# one two three four five six seven eight\r\nx=1\r\n"
+
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:3")
+    }
+
+    @Test
+    fun `after code, a link, a directive, and the start of a pointer fail, and a later line of the comment does not`() {
+        val script =
+            "#!/bin/sh\nx=1 # https://example.org/a/very/long/path/to/a/page\n" +
+                "y=2 # shellcheck disable=SC2034,SC2154,SC2155\n" +
+                "z=3 # External: https://example.org/limits/of/the/api reason\n"
+        val code =
+            "const z = compute(1, 2, 3); // https://example.com/a/b/c/d\n" +
+                "const y = 2; /* a link\n * https://example.org/a/very/long/path/to/a/page\n */\n"
+
+        assertThat(long(LIMITED, "a.sh" to script, "b.ts" to code))
+            .containsExactly("a.sh:2", "a.sh:3", "a.sh:4", "b.ts:1")
+    }
+
+    @Test
+    fun `only the first line of a pointer to an external constraint passes, where the repository takes them`() {
+        val later =
+            "#!/bin/sh\nx=1\n# The client keeps the limits.\n# External: https://example.org/limits/of/the/api reason\n"
+        val first = "#!/bin/sh\nx=1\n# External: https://example.org/limits/of/the/api reason\n\ny=2\n"
+        val doc = "#!/bin/sh\nx=1\n# External: https://example.org/limits/of/the/api reason\ny=2\n"
+        val files = arrayOf("a.sh" to later, "b.sh" to first, "c.sh" to doc)
+
+        assertThat(long(LIMITED, *files)).containsExactly("a.sh:4", "c.sh:3")
+        assertThat(long(LIMITED + "pointers = [\"adr\"]\n", *files)).containsExactly("a.sh:4", "b.sh:3", "c.sh:3")
     }
 
     @ParameterizedTest

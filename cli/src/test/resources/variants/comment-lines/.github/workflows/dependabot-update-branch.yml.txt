@@ -1,0 +1,6 @@
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] runs the file and script of main, no code of a pull request variant yaml-directive-after-code short-comment-lines
+    # Wake-up signals only. The script reads main and the pull requests from the API and uses nothing from the run that
+    # triggered it. A renamed workflow drops out of this list without an error.
+    workflows:
+      - "Build CampusCoffeeConsumption"

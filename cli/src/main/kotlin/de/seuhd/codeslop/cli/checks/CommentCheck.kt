@@ -93,9 +93,7 @@ class CommentCheck : Check {
         private val writing = WritingChecks(request.config, request.root)
         private val directives = policy.directivePatterns()
         private val long =
-            policy.maxLineLength?.takeIf { LINE_LENGTH in policy.rules }?.let {
-                LongCommentLines(it, policy.externalPrefix)
-            }
+            policy.maxLineLength?.takeIf { LINE_LENGTH in policy.rules }?.let { LongCommentLines(it, rules) }
         private val writingBesideAvoidedWords by lazy {
             WritingChecks(request.config, request.root, vocabularyKinds = setOf(TextKind.COMMENT))
         }
@@ -109,13 +107,14 @@ class CommentCheck : Check {
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
             val own =
                 if (commented) {
-                    groups.filterNot { it.license }.flatMap { group ->
+                    val checked = groups.filterNot { it.license }
+                    checked.flatMap { group ->
                         buildList {
                             rules.check(group)?.let { add(Violation(file.path, group.line, it)) }
                             if (!words.isEmpty) addAll(vocabulary(file, group, words, allowances))
-                            addAll(long?.violations(file, group) { allowances.covers(LINE_LENGTH, it) }.orEmpty())
                         }
-                    } + contracts(file, syntax, groups, allowances)
+                    } + long?.violations(file, checked) { allowances.covers(LINE_LENGTH, it) }.orEmpty() +
+                        contracts(file, syntax, groups, allowances)
                 } else {
                     emptyList()
                 }
@@ -159,12 +158,12 @@ class CommentCheck : Check {
         group.lines
             .withIndex()
             .filterNot { (index, _) ->
-                group.directives[index] || group.code[index] || allowances.covers(AVOIDED_WORDS, group.textLine + index)
+                group.directives[index] || group.code[index] || allowances.covers(AVOIDED_WORDS, group.textLines[index])
             }.flatMap { (index, line) ->
                 words.find(line).map {
                     Violation(
                         file.path,
-                        group.textLine + index,
+                        group.textLines[index],
                         "the comment uses \"${it.word}\", which the repository avoids. Use instead: " +
                             "${it.instead} (no-avoided-words-in-comments)."
                     )

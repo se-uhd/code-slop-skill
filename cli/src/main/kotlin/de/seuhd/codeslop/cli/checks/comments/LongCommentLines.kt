@@ -4,31 +4,43 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.lang.SourceFile
 
 /**
- * The detector of `short-comment-lines`: the lines of a comment group with more than [max] characters, counted as code
- * points of the whole line of the file, with the code before a comment. A line passes when no wrap can shorten it: a
- * directive, and a comment text of one word, such as a link. So does the start of a pointer to an external constraint,
- * which holds [externalPrefix], the link, and the first word of the reason on one line.
+ * The detector of `short-comment-lines`: each line with a comment and more than [max] characters, counted as code
+ * points of the line of the file without its line end, with the code before a comment. A line passes when no change of
+ * its comments can shorten it. A comment after code can move above the code. Without code before them, a directive and
+ * a text of one word, such as a link, pass. So does the start of a pointer to an external constraint, as [pointers]
+ * finds it, that holds only the link and the first word of the reason.
  */
 class LongCommentLines(
     private val max: Int,
-    externalPrefix: String
+    private val pointers: CommentRules
 ) {
-    private val external = Regex("""^\s*""" + Regex.escape(externalPrefix) + """https?://\S+\s+\S+\s*$""")
-
-    /** The violations of the lines of [group] in [file], without the lines that [exempt] exempts. */
+    /** The violations of the lines of the comment [groups] of [file], without the lines that [exempt] exempts. */
     fun violations(
         file: SourceFile,
-        group: CommentGroup,
+        groups: List<CommentGroup>,
         exempt: (Int) -> Boolean
     ): List<Violation> =
-        (group.line..group.endLine).mapNotNull { line ->
-            val index = line - group.textLine
-            val length = file.lines[line - 1].let { it.codePointCount(0, it.length) }
-            val text = group.lines.getOrNull(index).orEmpty()
-            val wraps = WORDS.containsMatchIn(text) && !external.containsMatchIn(text) && !group.directives[index]
-            Violation(file.path, line, "the line of the comment has $length characters, more than $max. $FIX")
-                .takeIf { length > max && wraps && !exempt(line) }
-        }
+        groups
+            .flatMap { group ->
+                val start = pointers.externalPointerStart(group)
+                (group.line..group.endLine).filter { shortens(group, it, start) }
+            }.distinct()
+            .mapNotNull { line ->
+                val length = file.lines[line - 1].removeSuffix("\r").let { it.codePointCount(0, it.length) }
+                Violation(file.path, line, "the line of the comment has $length characters, more than $max. $FIX")
+                    .takeIf { length > max && !exempt(line) }
+            }
+
+    private fun shortens(
+        group: CommentGroup,
+        line: Int,
+        start: Int?
+    ): Boolean {
+        val index = group.textLines.indexOf(line)
+        val text = group.lines.getOrNull(index).orEmpty()
+        val wraps = WORDS.containsMatchIn(text) && !(line == start && LINK_AND_WORD.containsMatchIn(text))
+        return (line == group.line && group.trailing) || (wraps && !group.directives[index])
+    }
 
     companion object {
         /** The key of the rule. */
@@ -37,5 +49,6 @@ class LongCommentLines(
         private const val FIX = "Wrap the comment, and move a comment after code to a line of its own ($RULE)."
 
         private val WORDS = Regex("""\S\s+\S""")
+        private val LINK_AND_WORD = Regex("""https?://\S+\s+\S+\s*$""")
     }
 }
