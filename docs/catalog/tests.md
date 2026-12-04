@@ -57,7 +57,7 @@ files instead.
 | fixed-wait-to-settle | A fixed wait | judgment |  |
 | uncontrolled-clock-or-locale | The wall clock, the time zone, or the locale without control | heuristic | go/testing, kotlin/jvm, shell/bats, typescript/node |
 | randomness-without-seed | Randomness without a seed | judgment |  |
-| order-dependent-tests | Order dependence between tests | judgment |  |
+| order-dependent-tests | Order dependence between tests | heuristic, baseline | typescript/node-test |
 | external-resource | An external resource | judgment |  |
 | retry-hides-flaky-test | A retry that hides a flaky test | deterministic | kotlin/junit5, shell/bats, typescript/jest, typescript/playwright, typescript/vitest |
 | parallel-tests-share-state | Parallel tests that share state | judgment |  |
@@ -839,13 +839,20 @@ Exemption: `code-slop: allow randomness-without-seed <reason>`
 
 Tests share mutable state, depend on an order, or read data that an earlier test left behind.
 
-Why: A test fails when it runs alone or in another order.
+Why: A test fails when it runs alone or in another order, and a failure of one test can fail a later test as well.
 
-Fix: Give each test its own state, and reset shared resources before each test.
+Fix: Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an
+object of an earlier test after its reset, such as a pending timer. Stop the code under test, so that it clears each
+timer, before the reset, and name the call that stops it in the exemption comment. Tests can also share one double
+without a reset between them, but then a pending timer of an earlier test can fire in a later test, so each test clears
+its timers. A process of its own for each test keeps the tests apart as well.
 
-Detection: judgment. No detector reports candidates of this rule yet, so only a review finds its cases.
+Detection: heuristic, baseline. A detector finds the tests of a file that each replace a part of the runtime with a test
+double of their own, such as the timers. Whether a test leaves state behind for a later test depends on the code under
+test, such as a timer that the test clears after the reset of its double. A repository therefore keeps the findings in
+its baseline or only reports them.
 
-Exemption: `code-slop: allow order-dependent-tests <reason>`
+Exemption: `code-slop: allow order-dependent-tests <how each test ends its state before the next test>`
 
 ### external-resource: An external resource
 
