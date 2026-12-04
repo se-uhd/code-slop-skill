@@ -843,14 +843,15 @@ Why: A test fails when it runs alone or in another order, and a failure of one t
 
 Fix: Give each test its own state, and reset shared resources before each test. A test double of the runtime can keep an
 object of an earlier test after its reset, such as a pending timer. Stop the code under test, so that it clears each
-timer, before the reset, and name the call that stops it in the exemption comment. Tests can also share one double
-without a reset between them, but then a pending timer of an earlier test can fire in a later test, so each test clears
-its timers. A process of its own for each test keeps the tests apart as well.
+timer, before the reset, and name the call that stops it in the exemption comment. All tests of the file can also share
+one double that the file resets only after its last test. Then a pending timer of an earlier test can fire in a later
+test, so each test clears its timers. A process of its own for each test keeps the tests apart as well.
 
-Detection: heuristic, baseline. A detector finds the tests of a file that each replace a part of the runtime with a test
-double of their own, such as the timers. Whether a test leaves state behind for a later test depends on the code under
-test, such as a timer that the test clears after the reset of its double. A repository therefore keeps the findings in
-its baseline or only reports them.
+Detection: heuristic, baseline. A detector finds the files that replace a part of the runtime, such as the timers, with
+a new test double two or more times in a run. Each test, each run of a hook before each test, and each group with a hook
+before its tests starts a new double. One double for all tests of the file is no finding. Whether a test leaves state
+behind for a later double depends on the code under test, such as a timer that the test clears after the reset of its
+double. A repository therefore keeps the findings in its baseline or only reports them.
 
 Exemption: `code-slop: allow order-dependent-tests <how each test ends its state before the next test>`
 

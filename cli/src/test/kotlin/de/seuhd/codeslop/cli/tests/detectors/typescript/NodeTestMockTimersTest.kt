@@ -10,8 +10,10 @@ class NodeTestMockTimersTest {
     @TempDir
     lateinit var root: Path
 
-    private fun lines(text: String): List<Int> =
-        Detection(root).lines(NodeTestMockTimers(), "waits.test.ts", "import { mock, test } from 'node:test';\n$text")
+    private fun lines(
+        text: String,
+        imports: String = "import { mock, test } from 'node:test';"
+    ): List<Int> = Detection(root).lines(NodeTestMockTimers(), "waits.test.ts", "$imports\n$text")
 
     @Test
     fun `finds each test that enables a mock of its own, module-wide or of its context`() {
@@ -52,19 +54,55 @@ class NodeTestMockTimersTest {
     }
 
     @Test
-    fun `reports only the mocks of the tests, not a mock of before next to them`() {
-        val text =
+    fun `counts the mock of before of the file as one mock next to the mocks of the tests`() {
+        val one =
+            """
+            before(() => mock.timers.enable());
+            test("connects again after 1 s", (t) => t.mock.timers.enable());
+            test("sends the order", () => {});
+            """.trimIndent()
+        val two =
             """
             before(() => mock.timers.enable());
             test("connects again after 1 s", (t) => t.mock.timers.enable());
             test("closes without welcome after 30 s", (t) => t.mock.timers.enable());
             """.trimIndent()
 
-        assertThat(lines(text)).containsExactly(3, 4)
+        assertThat(lines(one)).containsExactly(2, 3)
+        assertThat(lines(two)).containsExactly(2, 3, 4)
     }
 
     @Test
-    fun `finds a beforeEach over two tests of its file or group, also inside a block`() {
+    fun `finds the mock that the before of each group starts, and passes one group with a before`() {
+        val groups =
+            """
+            describe("the launcher", () => {
+              before(() => mock.timers.enable({ apis: ["setTimeout"] }));
+              after(() => mock.timers.reset());
+              it("connects again after 1 s", () => mock.timers.tick(1_000));
+            });
+            describe("the projects", () => {
+              before(() => mock.timers.enable({ apis: ["setInterval"] }));
+              after(() => mock.timers.reset());
+              it("reads the projects every 5 s", () => mock.timers.tick(5_000));
+            });
+            """.trimIndent()
+        val one =
+            """
+            describe("the launcher", () => {
+              before(() => mock.timers.enable({ apis: ["setTimeout", "setInterval"] }));
+              after(() => mock.timers.reset());
+              it("connects again after 1 s", () => mock.timers.tick(1_000));
+              it("reads the projects every 5 s", () => mock.timers.tick(5_000));
+            });
+            """.trimIndent()
+
+        assertThat(lines(groups)).containsExactly(3, 8)
+        assertThat(lines(one)).isEmpty()
+    }
+
+    @Test
+    fun `finds a hook of each test over two tests of its file or group, also inside a block`() {
         val file =
             """
             beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
@@ -92,10 +130,20 @@ class NodeTestMockTimersTest {
               await t.test("closes without welcome after 30 s", () => {});
             });
             """.trimIndent()
+        val afterEach =
+            """
+            afterEach(() => {
+              mock.timers.reset();
+              mock.timers.enable({ apis: ["setTimeout"] });
+            });
+            test("connects again after 1 s", () => {});
+            test("closes without welcome after 30 s", () => {});
+            """.trimIndent()
 
         assertThat(lines(file)).containsExactly(2)
         assertThat(lines(group)).containsExactly(4)
         assertThat(lines(test)).containsExactly(4)
+        assertThat(lines(afterEach)).containsExactly(4)
     }
 
     @Test
@@ -123,7 +171,21 @@ class NodeTestMockTimersTest {
     }
 
     @Test
-    fun `counts the subtests of a test, and not the test whose hooks enable the mock`() {
+    fun `reports no beforeEach of a group without tests next to the mocks of two tests`() {
+        val text =
+            """
+            test("connects again after 1 s", () => mock.timers.enable());
+            test("closes without welcome after 30 s", () => mock.timers.enable());
+            describe("the projects", () => {
+              beforeEach(() => mock.timers.enable());
+            });
+            """.trimIndent()
+
+        assertThat(lines(text)).containsExactly(2, 3)
+    }
+
+    @Test
+    fun `counts the subtests of a test, and the before of a test as one mock`() {
         val subtests =
             """
             test("the waits", async (t) => {
@@ -148,8 +210,44 @@ class NodeTestMockTimersTest {
             """.trimIndent()
 
         assertThat(lines(subtests)).containsExactly(3, 4)
-        assertThat(lines(before)).isEmpty()
+        assertThat(lines(before)).containsExactly(3, 6)
         assertThat(lines(each)).isEmpty()
+    }
+
+    @Test
+    fun `takes no test of a regular expression for a test, only a test of node test or of a context`() {
+        val regex =
+            """
+            describe("the parser", () => {
+              beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+              it("matches the name", () => {
+                const pattern = /name/;
+                assert.ok(pattern.test("the name"));
+                assert.ok([/the/, /name/].every((p) => p.test("the name")));
+              });
+            });
+            """.trimIndent()
+        val context =
+            """
+            test("the waits", async (ctx) => {
+              ctx.beforeEach(() => mock.timers.enable());
+              const t = /order/;
+              await ctx.test("sends the order", () => assert.ok(t.test("the order")));
+            });
+            """.trimIndent()
+        val members =
+            """
+            import nodeTest from "node:test";
+            nodeTest.describe("the welcome", () => {
+              nodeTest.beforeEach(() => mock.timers.enable());
+              nodeTest.it("closes without welcome after 30 s", () => {});
+              nodeTest.it("reads the projects every 5 s", () => {});
+            });
+            """.trimIndent()
+
+        assertThat(lines(regex)).isEmpty()
+        assertThat(lines(context)).isEmpty()
+        assertThat(lines(members)).containsExactly(4)
     }
 
     @Test
@@ -165,10 +263,41 @@ class NodeTestMockTimersTest {
             check("connects again after 1 s", () => mock.timers.enable());
             check("closes without welcome after 30 s", () => mock.timers.enable());
             """.trimIndent()
+        val default =
+            """
+            import check from "node:test";
+            check("the waits", (t) => {
+              t.beforeEach(() => mock.timers.enable());
+              t.test("connects again after 1 s", () => {});
+              t.test("closes without welcome after 30 s", () => {});
+            });
+            """.trimIndent()
         val oneLine = """test("a", () => mock.timers.enable()); test("b", () => mock.timers.enable());"""
 
         assertThat(lines(modified)).containsExactly(2, 3)
         assertThat(lines(alias)).containsExactly(3, 4)
+        assertThat(lines(default)).containsExactly(4)
         assertThat(lines(oneLine)).containsExactly(2)
+    }
+
+    @Test
+    fun `finds the mock of node test under an alias, and passes a mock of another module`() {
+        val text =
+            """
+            test("connects again after 1 s", () => {
+              nodeMock.timers.enable({ apis: ["setTimeout"] });
+              nodeMock.timers.reset();
+            });
+            test("closes without welcome after 30 s", () => nodeMock.timers.enable());
+            """.trimIndent()
+        val other =
+            """
+            import { mock } from "./fakes.js";
+            test("connects again after 1 s", () => mock.timers.enable());
+            test("closes without welcome after 30 s", () => mock.timers.enable());
+            """.trimIndent()
+
+        assertThat(lines(text, """import { mock as nodeMock, test } from "node:test";""")).containsExactly(3, 6)
+        assertThat(lines(other, """import { test } from "node:test";""")).isEmpty()
     }
 }
