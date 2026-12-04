@@ -137,7 +137,7 @@ The scans with `main` (0fbbea07) and with the change gave these errors of the ru
 | Repository | Before | After | New findings |
 | --- | --- | --- | --- |
 | seuhd-infra 4cbe332 | 0 | 12 | 11 in `tests/mac-agent.bats`, and `PLUGIN_MANIFEST_MAX_BYTES` in `tests/mattermost.bats` |
-| pi-mattermost 884d422 | 7 | 20 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` in `test/launcher/launcher.test.ts` (13) |
+| pi-mattermost 0c55796 | 7 | 20 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` in `test/launcher/launcher.test.ts` (13) |
 | campus-coffee-consumption 81822893 | 7 | 16 | `SHOW_DELAY_MS` of the loading bar (9) |
 | pi-mail a5f0f13 | 1 | 2 | `PENDING_MS` of the mailbox journal (1) |
 | coffee-kitty 8fc0cdb | 0 | 0 | |
@@ -162,7 +162,7 @@ consumers without their baselines. `main` and `mac-commands` of seuhd-infra were
 | Repository | Data files and the production files that name them | Errors | Candidates |
 | --- | --- | --- | --- |
 | seuhd-infra 1181d5c | `mac/products.tsv` (`mac/agent.sh`, `bin/mac-check`) | 22 | 43 |
-| pi-mattermost 27b00b9 | `protocol/schema.json` (`src/protocol/validate.ts`), `package.json` (`tools/check_refs.py`) | 13 | 17 |
+| pi-mattermost 6762f95 | `protocol/schema.json` (`src/protocol/validate.ts`), `package.json` (`tools/check_refs.py`) | 13 | 17 |
 | pi-mail 91dfacc | `scripts/repo/markdown-limits.json` (`scripts/repo/check-markdown.mjs`), `local/config.example.json` (`scripts/install.mjs`) | 374 | 119 |
 | campus-coffee-consumption 02fd3d99 | `frontend/src-gen/api-docs.json`, `frontend/package.json`, and 9 files of the tools of the frontend (`application/build.gradle.kts`), `config/repository-advisories-allowlist.json` (`scripts/check-repository-advisories.py`) | 194 | 83 |
 | mattermost-plugins 50fc5a6 | `internal/lectureperiods/lecture-periods.json` (messages of `calendar/server/terms.go`), `pi/server/protocol/schema.json` (`schema.go`) | 182 | 229 |
@@ -206,7 +206,7 @@ baselines, gave the same findings by rule in each repository:
 | --- | --- | --- |
 | seuhd-infra `main` 43c4eca | 14 `boundary-from-production-constant`, 8 `repeats-production-text` | 11 `compares-incidental-prose`, 7 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 1 `proof-by-absent-log-line`, 24 `uncontrolled-clock-or-locale` |
 | seuhd-infra `mac-commands` 1181d5c | the same | 10 `compares-incidental-prose`, the others the same |
-| pi-mattermost 27b00b9 | 13 `boundary-from-production-constant` | 1 `double-discards-needed-data`, 9 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 6 `uncontrolled-clock-or-locale` |
+| pi-mattermost 6762f95 | 13 `boundary-from-production-constant` | 1 `double-discards-needed-data`, 9 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 6 `uncontrolled-clock-or-locale` |
 | pi-mail 91dfacc | 1 `boundary-from-production-constant`, 2 `fixed-sleep`, 371 `repeats-production-text` | 92 `compares-incidental-prose`, 12 `double-reads-arguments-by-position`, 5 `fixed-sleep`, 10 `uncontrolled-clock-or-locale` |
 | campus-coffee-consumption 02fd3d99 | 194 `repeats-production-text` | 10 `compares-incidental-prose`, 13 `swallowed-failure`, 19 `uncontrolled-clock-or-locale`, 41 `weak-assertion-of-known-value` |
 | mattermost-plugins 20a0eab | 5 `fixed-sleep`, 172 `repeats-production-text`, 5 `sets-unit-configuration` | 114 `compares-incidental-prose`, 5 `double-discards-needed-data`, 110 `uncontrolled-clock-or-locale` |
