@@ -1,7 +1,8 @@
 # The general rules for models of the code. A model checker explores a behavior model of one flow, which a statechart
-# shows, and a model finder checks a structure model of the stored classes, which a class diagram shows. docs/models/ and the subproject models describe how a build on the JVM follows them. A rule that a test of the
-# repository checks, such as a replay test, needs judgment, because code-slop cannot see whether the test exists. The
-# library code-slop-models provides the parts of such a test.
+# shows, and a model finder checks a structure model of the stored classes, which a class diagram shows. docs/models/
+# and the subproject models describe how a build on the JVM follows them. A rule that a test of the repository checks,
+# such as a replay test, needs judgment, because code-slop cannot see whether the test exists. The library
+# code-slop-models provides the parts of such a test.
 
 [[rule]]
 id = "model-order-dependent-flows"

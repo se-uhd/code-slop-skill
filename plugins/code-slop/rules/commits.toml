@@ -1,8 +1,8 @@
 # The general catalog of the rules for commit messages, which check-commit applies where a repository chooses a format.
 # The format is Conventional Commits 1.0.0, or a plain subject without a type: the subject says what changed, and an
-# optional body after a blank line says why. A repository can require a body and choose a body of bullets, in which an optional sentence before the bullets
-# summarizes the change and a decision record holds a longer argument. docs/catalog/commits.md is generated from this
-# file.
+# optional body after a blank line says why. A repository can require a body and choose a body of bullets, in which an
+# optional sentence before the bullets summarizes the change and a decision record holds a longer argument.
+# docs/catalog/commits.md is generated from this file.
 
 [[rule]]
 id = "conventional-commit-subject"
