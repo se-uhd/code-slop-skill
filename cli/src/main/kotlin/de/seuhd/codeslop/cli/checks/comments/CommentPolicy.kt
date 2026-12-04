@@ -15,6 +15,7 @@ import java.util.regex.PatternSyntaxException
  * @property onePointerLine whether a pointer has one line, unless it is external or starts with an exemption comment
  * @property maxDocLines the lines of a doc comment, or null for no limit, as `short-doc-comment` has no default
  * @property maxPackageLines the lines of a package comment, [maxDocLines] unless the table sets them
+ * @property maxLineLength the characters of a line with a comment, or null for no limit (`short-comment-lines`)
  * @property directiveExemptsGroup whether a directive exempts its whole group instead of only its own lines
  * @property countBlankDocLines whether a blank line of a doc comment counts toward [maxDocLines]
  * @property draftFlag whether `check-comments --drafts` accepts a pointer to a draft decision record (`adr-draft`)
@@ -34,21 +35,26 @@ data class CommentPolicy(
     val draftFlag: Boolean = false,
     val rules: Set<String> = RULES,
     private val directives: List<String> = emptyList(),
-    val externalPrefix: String = EXTERNAL_PREFIX
+    val externalPrefix: String = EXTERNAL_PREFIX,
+    val maxLineLength: Int? = null
 ) {
     /** The policy of a run with `--drafts` when [drafts] is set, which accepts drafts when [draftFlag] allows it. */
     fun withDrafts(drafts: Boolean): CommentPolicy =
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
 
     /**
-     * The problems of the table: a rule that `check-comments` does not know, `short-doc-comment` in [rules] without a
-     * limit, or a directive that is no pattern. [named] tells whether the table names its rules.
+     * The problems of the table: a rule that `check-comments` does not know, `short-doc-comment` or
+     * `short-comment-lines` in [rules] without a limit, or a directive that is no pattern. [named] tells whether the
+     * table names its rules.
      */
     fun problems(named: Boolean = false): List<String> =
         listOfNotNull(
             "[comments] rules names the unknown rules ${rules - RULES}.".takeIf { (rules - RULES).isNotEmpty() },
             "[comments] rules names short-doc-comment, which needs max-doc-lines or max-package-lines.".takeIf {
                 named && "short-doc-comment" in rules && maxDocLines == null && maxPackageLines == null
+            },
+            "[comments] rules names short-comment-lines, which needs max-line-length.".takeIf {
+                named && "short-comment-lines" in rules && maxLineLength == null
             }
         ) + directives.mapNotNull(::invalid)
 
@@ -81,7 +87,8 @@ data class CommentPolicy(
                 draftFlag = config.bool("draft-flag") ?: false,
                 rules = config.strings("rules")?.toSet() ?: RULES,
                 directives = config.strings("directives").orEmpty(),
-                externalPrefix = config.string("external-prefix") ?: EXTERNAL_PREFIX
+                externalPrefix = config.string("external-prefix") ?: EXTERNAL_PREFIX,
+                maxLineLength = config.int("max-line-length")
             )
         }
 
@@ -92,7 +99,8 @@ data class CommentPolicy(
                 "short-pointer",
                 "short-doc-comment",
                 "contract-has-doc-comment",
-                "no-avoided-words-in-comments"
+                "no-avoided-words-in-comments",
+                "short-comment-lines"
             )
 
         /** The folders of decision records of the common layouts, in the order in which the check looks for them. */

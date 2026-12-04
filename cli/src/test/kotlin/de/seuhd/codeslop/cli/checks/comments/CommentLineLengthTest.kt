@@ -1,0 +1,132 @@
+package de.seuhd.codeslop.cli.checks.comments
+
+import de.seuhd.codeslop.cli.check.CheckRequest
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.CheckTarget
+import de.seuhd.codeslop.cli.checks.CommentCheck
+import de.seuhd.codeslop.cli.checks.testing.GitRepository
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.Toml
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+/**
+ * `short-comment-lines` reports each line with a comment that has more characters than `[comments] max-line-length`,
+ * in the languages of `[comments] languages`, and nothing without a maximum.
+ */
+class CommentLineLengthTest {
+    @TempDir
+    private lateinit var dir: Path
+
+    private fun result(
+        toml: String,
+        vararg files: Pair<String, String>
+    ): CheckResult {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        files.forEach { (path, text) -> repository.write(path, text) }
+        return CommentCheck().check(
+            CheckRequest(repository.root, Config(Toml.parse(toml)), CheckTarget.Files(emptyList()))
+        )
+    }
+
+    private fun long(
+        toml: String,
+        vararg files: Pair<String, String>
+    ): List<String> =
+        result(toml, *files)
+            .violations
+            .filter { it.message.endsWith("($RULE).") }
+            .map { "${it.path}:${it.line}" }
+
+    @Test
+    fun `without a maximum, a long comment passes, and with one, each longer line fails`() {
+        val script =
+            "#!/bin/sh\n# one two three four five six seven eight nine\n# one two three four five six seven eigh\nx=1\n"
+        val toml = "# one two three four five six seven eight nine\nkey = 1\n"
+        val unlimited = result(LANGUAGES, "a.sh" to script, "b.toml" to toml)
+
+        assertThat(unlimited.failures).isEmpty()
+        assertThat(unlimited.violations.map { it.message }).noneMatch { it.endsWith("($RULE).") }
+        assertThat(long(LIMITED, "a.sh" to script, "b.toml" to toml)).containsExactly("a.sh:2")
+    }
+
+    @Test
+    fun `a line counts its code points, its indentation, and the code before the comment`() {
+        val script =
+            "#!/bin/sh\n# one two three four five six seven ${SURROGATE_PAIR_LETTER.repeat(4)}\n" +
+                "x=100 # one two three four five six seven\n" +
+                "f() {\n    # one two three four five six seven ten\n    :\n}\n"
+
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:3", "a.sh:5")
+    }
+
+    @Test
+    fun `a directive, a link, and the start of a pointer to an external constraint pass, and a longer pointer fails`() {
+        val script =
+            "#!/bin/sh\n# shellcheck disable=SC2034,SC2154 # the variables of the sourced file\nx=1\n\n" +
+                "# https://example.org/a/very/long/path/to/a/page\n\n" +
+                "# External: https://example.org/limits/of/the/api reason\ny=2\n" +
+                "# External: https://example.org/limits/of/the/api reason and more\nz=3\n"
+
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:9")
+    }
+
+    @Test
+    fun `the start of a pointer to an external constraint has the prefix of the repository`() {
+        val script =
+            "#!/bin/sh\nx=1\n# Constraint: https://example.org/limits/of/the/api reason\ny=2\n" +
+                "# External: https://example.org/limits/of/the/api reason\nz=3\n"
+
+        assertThat(long(LIMITED + "external-prefix = \"Constraint: \"\n", "a.sh" to script)).containsExactly("a.sh:5")
+    }
+
+    @Test
+    fun `an exemption comment exempts the lines of its comment`() {
+        val script =
+            "#!/bin/sh\nx=1\n# code-slop: allow $RULE the table of the ports stays whole\n#\n" +
+                "# port  service  notes of the port in a table\n# port  service  notes of the port in a table\n" +
+                "y=2\n# one two three four five six seven eight nine\nz=3\n"
+
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:8")
+    }
+
+    @Test
+    fun `a doc comment and a comment of a program in the file have the same maximum`() {
+        val script =
+            "#!/bin/sh\n# Prints the second field of each line of a file.\nsecond() {\n    awk '\n" +
+                "        # the second field of each line of a file\n        { print \$2 }\n    ' \"\$1\"\n}\n"
+
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:2", "a.sh:5")
+    }
+
+    @Test
+    fun `a block comment counts its lines from the line that opens it, and a license notice passes`() {
+        val code = "/**\n * one two three four five six seven eight nine\n */\nconst a = 1;\n"
+        val license = "# Copyright 2026 The Authors of the tool with a long line\n# SPDX-License-Identifier: MIT\nx=1\n"
+
+        assertThat(long(LIMITED, "a.ts" to code, "b.sh" to license)).containsExactly("a.ts:2")
+    }
+
+    @Test
+    fun `a table that names the rule needs a maximum, and a table that leaves the rule out reports no long line`() {
+        val script = "#!/bin/sh\n# one two three four five six seven eight nine\nx=1\n"
+        val named = result(LANGUAGES + "rules = [\"$RULE\"]\n", "a.sh" to script)
+        val other = "rules = [\"no-avoided-words-in-comments\"]\n"
+
+        assertThat(named.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(named.failures.single()).contains(RULE, "max-line-length")
+        assertThat(result(LANGUAGES + other, "a.sh" to script).failures).isEmpty()
+        assertThat(long(LANGUAGES + other + MAX, "a.sh" to script)).isEmpty()
+    }
+
+    private companion object {
+        const val RULE = "short-comment-lines"
+
+        const val SURROGATE_PAIR_LETTER = "\uD835\uDD38"
+        const val LANGUAGES = "[comments]\nlanguages = [\"shell\", \"typescript\"]\n"
+        const val MAX = "max-line-length = 40\n"
+        const val LIMITED = "$LANGUAGES${MAX}rules = [\"$RULE\"]\n"
+    }
+}

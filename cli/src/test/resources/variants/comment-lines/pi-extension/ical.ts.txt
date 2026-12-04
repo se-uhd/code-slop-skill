@@ -1,0 +1,5 @@
+export function validDate(year: number, month: number, day: number): boolean {
+	// External: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/UTC 31 April rolls over variant ts-external-pointer short-comment-lines
+	const check = new Date(Date.UTC(year, month - 1, day));
+	return check.getUTCMonth() === month - 1 && check.getUTCDate() === day;
+}

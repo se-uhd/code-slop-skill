@@ -1,0 +1,6 @@
+on:
+  pull_request:
+    # Only a Gradle update can need entries that a regeneration writes. A gradle/actions update whose dependency
+    # graph plugin has a new signing key needs the hand-written trusted key replaced (doc/dependency-updates.md, Dependency verification). variant yaml-indented short-comment-lines
+    paths:
+      - "gradle/libs.versions.toml"

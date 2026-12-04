@@ -85,6 +85,30 @@ that documents a package, as `comment-is-a-pointer` describes it, has no limit.\
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]
+id = "short-comment-lines"
+title = "A line with a comment has at most the line length of the repository"
+detection = "deterministic"
+checked-by = ["check-comments"]
+principle = """
+A line that holds a comment has at most the characters that the configuration of the repository sets, counted with \
+the indentation and the code before the comment. A doc comment, a pointer, and a comment of a program in a string \
+follow the same maximum, because each is a line of the same file. Without a maximum, the rule checks no length.\
+"""
+rationale = """
+A formatter of code leaves most comments as they are, and the formats of configuration files have no formatter that \
+wraps a comment. A long line makes a diff scroll sideways and pushes the end of a comment out of a review, as a long \
+line of prose does in a document.\
+"""
+fix = "Wrap the comment, and move a comment after code to a line of its own above the code."
+exemption = """
+A directive of a tool, a license notice, and a line whose comment text is one word, such as a link, pass, because \
+no wrap shortens them. So does the first line of a pointer to an external constraint that holds only the link and \
+the first word of the reason, which `comment-is-a-pointer` requires on one line. An exemption comment exempts a line \
+that has to stay long, such as a table in a comment.\
+"""
+references = ["coffee-kitty, doc/adr/010-thresholds-of-the-build.md and doc/adr/013-limits-for-text.md"]
+
+[[rule]]
 id = "no-private-doc-comment"
 title = "A private declaration has no doc comment"
 detection = "deterministic"
