@@ -2,8 +2,10 @@
 
 `check-commit`, `check-markdown`, and `check-comments` replace the checks that coffee-kitty, campus-coffee-consumption,
 mattermost-plugins, and pi-mail kept in Bash, Kotlin, Go, and Node, and `check-messages` checks the messages of the
-code. Each check reads its table of `code-slop.toml`, and without the table it uses the defaults below. The general
-rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.toml`, and `writing.toml`.
+code. Each check reads its table of `code-slop.toml`, and without the table it uses the defaults below. A value of
+the wrong type, such as `max-line-length = "120"`, is a failure of each command that reads the key, and the message
+names the key. The general rules are in `plugins/code-slop/rules/commits.toml`, `markdown.toml`, `comments.toml`, and
+`writing.toml`.
 
 ## `[commit]`
 
@@ -164,10 +166,10 @@ of the task `ruleIndexCheck` of Coffee Kitty.
 | `pointers` | `adr`, `external` | the forms of `comment-is-a-pointer`: `adr`, `adr-draft`, `doc`, `external` |
 | `external-prefix` | `"External: "` | the text before the link of a pointer to an external constraint |
 | `pointer-lines` | group | `one`: A pointer has one line, unless it is an external constraint or starts with an exemption comment |
-| `max-pointer-lines` | 3 | the lines of a pointer (`short-pointer`) |
-| `max-doc-lines` | none | the lines of a doc comment (`short-doc-comment`), which applies only with this key or the next one |
-| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (`short-doc-comment`) |
-| `max-line-length` | none | the characters of a line with a comment (`short-comment-lines`), which applies only with this key |
+| `max-pointer-lines` | 3 | the lines of a pointer (`short-pointer`), at least 1 |
+| `max-doc-lines` | none | the lines of a doc comment (`short-doc-comment`), which applies only with this key or the next one, at least 1 |
+| `max-package-lines` | the value of `max-doc-lines` | the lines of a package comment (`short-doc-comment`), at least 1 |
+| `max-line-length` | none | the characters of a line with a comment (`short-comment-lines`), which applies only with this key, at least 1 |
 | `count-blank-doc-lines` | `false` | whether a blank line of a doc comment counts |
 | `directive-exempts-group` | `false` | whether a directive exempts the lines that follow it in its group |
 | `draft-flag` | `false` | whether `check-comments --drafts` accepts a pointer to a draft ADR, as in `ADR-calendar-03` |

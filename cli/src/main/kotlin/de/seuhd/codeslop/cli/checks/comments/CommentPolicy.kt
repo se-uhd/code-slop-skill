@@ -71,26 +71,35 @@ data class CommentPolicy(
         }
 
     companion object {
+        /** The policy of the table [config]. Throws [ConfigException] for a wrong type or a maximum below 1. */
         fun from(config: Config): CommentPolicy {
-            val maxDocLines = config.int("max-doc-lines")
+            val maxDocLines = maximum(config, "max-doc-lines")
             return CommentPolicy(
                 languages = config.strings("languages"),
                 exclude = config.strings("exclude").orEmpty(),
                 adrDirectory = config.string("adr-directory")?.trimEnd('/'),
                 pointers = (config.strings("pointers") ?: listOf("adr", "external")).toSet(),
                 onePointerLine = config.string("pointer-lines") == "one",
-                maxPointerLines = config.int("max-pointer-lines") ?: DEFAULT_POINTER_LINES,
+                maxPointerLines = maximum(config, "max-pointer-lines") ?: DEFAULT_POINTER_LINES,
                 maxDocLines = maxDocLines,
-                maxPackageLines = config.int("max-package-lines") ?: maxDocLines,
+                maxPackageLines = maximum(config, "max-package-lines") ?: maxDocLines,
                 directiveExemptsGroup = config.bool("directive-exempts-group") ?: false,
                 countBlankDocLines = config.bool("count-blank-doc-lines") ?: false,
                 draftFlag = config.bool("draft-flag") ?: false,
                 rules = config.strings("rules")?.toSet() ?: RULES,
                 directives = config.strings("directives").orEmpty(),
                 externalPrefix = config.string("external-prefix") ?: EXTERNAL_PREFIX,
-                maxLineLength = config.int("max-line-length")
+                maxLineLength = maximum(config, "max-line-length")
             )
         }
+
+        private fun maximum(
+            config: Config,
+            key: String
+        ): Int? =
+            config.int(key)?.also {
+                if (it < 1) throw ConfigException("[comments] $key is $it, and a maximum is at least 1.")
+            }
 
         /** The rules of `check-comments`. */
         val RULES =

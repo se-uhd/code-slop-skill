@@ -17,51 +17,62 @@ class ConfigTest {
                 "name" to "x",
                 "count" to 3L,
                 "on" to true,
-                "list" to listOf("a", 2L),
-                "table" to mapOf("key" to "y"),
-                "entries" to listOf(mapOf("key" to "one"), "no table", mapOf("key" to "two"))
+                "list" to listOf("a", "b"),
+                "table" to mapOf("key" to "y", "inner" to mapOf("count" to "3"), "list" to listOf("a", 2L)),
+                "entries" to listOf(mapOf("key" to "one"), mapOf("key" to "two")),
+                "mixed" to listOf(mapOf("key" to "one"), "no table")
             ),
             Path.of("code-slop.toml")
         )
+
+    private fun refused(read: () -> Any?) = assertThatThrownBy { read() }.isInstanceOf(ConfigException::class.java)
 
     @Test
     fun `reads a value by its dotted path`() {
         assertThat(config.string("table.key")).isEqualTo("y")
         assertThat(config.value("table.missing")).isNull()
-        assertThat(config.value("name.key")).isNull()
-    }
-
-    @Test
-    fun `gives null for a value of another type`() {
-        assertThat(config.string("count")).isNull()
-        assertThat(config.int("name")).isNull()
-        assertThat(config.bool("name")).isNull()
-        assertThat(config.strings("table")).isNull()
+        assertThat(config.value("missing.key")).isNull()
     }
 
     @Test
     fun `reads the values of the typed getters`() {
         assertThat(config.int("count")).isEqualTo(3)
         assertThat(config.bool("on")).isTrue()
-        assertThat(config.strings("list")).containsExactly("a", "2")
+        assertThat(config.strings("list")).containsExactly("a", "b")
+        assertThat(config.int("missing")).isNull()
     }
 
     @Test
-    fun `gives a table as a configuration with the same source`() {
+    fun `refuses a value of another type and names its key with its table`() {
         val table = config.table("table")
 
-        assertThat(table.values).isEqualTo(mapOf("key" to "y"))
-        assertThat(table.source).isEqualTo(Path.of("code-slop.toml"))
-        assertThat(config.table("name").values).isEmpty()
+        refused { config.string("count") }.hasMessageStartingWith("count ")
+        refused { config.int("name") }.hasMessageStartingWith("name ")
+        refused { config.bool("count") }.hasMessageStartingWith("count ")
+        refused { config.strings("table") }.hasMessageStartingWith("table ")
+        refused { table.strings("list") }.hasMessageStartingWith("[table] list ")
+        refused { table.int("inner.count") }.hasMessageStartingWith("[table.inner] count ")
+        refused { config.value("name.key") }.hasMessageStartingWith("name ")
     }
 
     @Test
-    fun `gives the tables of an array of tables and skips its other entries`() {
+    fun `gives a table as a configuration with the same source, and refuses a value that is no table`() {
+        val table = config.table("table")
+
+        assertThat(table.values.keys).containsExactly("key", "inner", "list")
+        assertThat(table.source).isEqualTo(Path.of("code-slop.toml"))
+        assertThat(config.table("missing").values).isEmpty()
+        refused { config.table("name") }.hasMessageStartingWith("name ")
+    }
+
+    @Test
+    fun `gives the tables of an array of tables, and refuses an entry that is no table`() {
         val tables = config.tables("entries")
 
         assertThat(tables.map { it.string("key") }).containsExactly("one", "two")
         assertThat(tables.map { it.source }).containsOnly(Path.of("code-slop.toml"))
-        assertThat(config.tables("name")).isEmpty()
+        refused { config.tables("mixed") }.hasMessageStartingWith("mixed ")
+        refused { config.tables("name") }.hasMessageStartingWith("name ")
     }
 
     @Test

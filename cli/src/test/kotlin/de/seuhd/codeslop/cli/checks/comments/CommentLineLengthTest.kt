@@ -1,15 +1,24 @@
 package de.seuhd.codeslop.cli.checks.comments
 
+import de.seuhd.codeslop.cli.Cli
+import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.check.CheckRequest
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.CommentCheck
 import de.seuhd.codeslop.cli.checks.testing.GitRepository
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.nio.file.Path
 
 /**
@@ -107,6 +116,40 @@ class CommentLineLengthTest {
         val license = "# Copyright 2026 The Authors of the tool with a long line\n# SPDX-License-Identifier: MIT\nx=1\n"
 
         assertThat(long(LIMITED, "a.ts" to code, "b.sh" to license)).containsExactly("a.ts:2")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["\"40\"", "-5", "0"])
+    fun `a maximum of the wrong type or below 1 is a problem of the configuration that names the key`(value: String) {
+        val script = "#!/bin/sh\n# one two three four five six seven eight nine\nx=1\n"
+
+        assertThatThrownBy { result("${LANGUAGES}max-line-length = $value\n", "a.sh" to script) }
+            .isInstanceOf(ConfigException::class.java)
+            .hasMessageStartingWith("[comments] max-line-length ")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["max-pointer-lines", "max-doc-lines", "max-package-lines", "max-line-length"])
+    fun `each maximum of the comment rules is at least 1`(key: String) {
+        assertThat(CommentPolicy.from(Config(mapOf(key to 1L))).problems()).isEmpty()
+        assertThatThrownBy { CommentPolicy.from(Config(mapOf(key to 0L))) }
+            .isInstanceOf(ConfigException::class.java)
+            .hasMessageStartingWith("[comments] $key ")
+    }
+
+    @Test
+    fun `check-comments fails on a maximum of the wrong type and names the key`() {
+        val repository = GitRepository.init(dir.resolve("repo"))
+        repository.write("code-slop.toml", "${LANGUAGES}max-line-length = \"40\"\n")
+        repository.write("a.sh", "#!/bin/sh\n# one two three four five six seven eight nine\nx=1\n")
+        val err = ByteArrayOutputStream()
+        val terminal =
+            Terminal(PrintStream(ByteArrayOutputStream()), PrintStream(err), dir, ByteArrayInputStream(byteArrayOf()))
+
+        val exit = Cli(terminal).run(listOf("check-comments", "--root", repository.root.toString()))
+
+        assertThat(exit).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("[comments] max-line-length").doesNotContain("($RULE)")
     }
 
     @Test
