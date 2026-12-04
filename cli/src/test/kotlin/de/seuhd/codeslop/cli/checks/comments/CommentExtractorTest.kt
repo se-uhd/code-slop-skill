@@ -52,6 +52,15 @@ class CommentExtractorTest {
     }
 
     @Test
+    fun `two doc comments on consecutive lines form one group that keeps the line of each text line`() {
+        val file = SourceFile("a.ts", typescript, "/** One. */\n/**\n * Two.\n *\n * Three.\n */\nconst a = 1;\n")
+
+        val group = CommentExtractor(docMarker, exemptionComment).groups(file).single()
+
+        assertThat(group.lines.zip(group.textLines)).containsExactly("One." to 1, "Two." to 3, "" to 4, "Three." to 5)
+    }
+
+    @Test
     fun `the lines of an exemption comment are no comment text, unless the exemption comment follows other text`() {
         val known = setOf("always-passing-test")
         val bare = ExemptionComment(emptyList(), known)

@@ -199,20 +199,38 @@ ktlint checks already, and the other consumers had none. One maximum applies to 
 `[comments] languages`.
 
 The rule counts the whole line of the file, with the indentation and the code before a comment, because a formatter
-limits the whole line as well. It counts code points, as `[commit]` does by default, so a tab is one character. The
-maximum belongs to the lines of a file and not to a kind of comment, so a doc comment and a pointer follow the same
-maximum. A comment of a program in a string, such as an awk program in a shell script, is a line of the script as well:
-The program keeps the lines and the offsets of the script, so the rule counts the line from its start in the script,
-with the maximum of the script, in a file whose language `[comments] languages` names. A line passes when no wrap can
-shorten it: a directive, which is no comment for the comment rules, a license notice, and a line whose comment text is
-one word, such as a link. The first line of a pointer to an external constraint holds the prefix, the link, and the
-first word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it holds no more, as the
-pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra. An exemption comment exempts a line that
-has to stay long, such as a table in a comment.
+limits the whole line as well. It counts code points, as `[commit]` does by default, so a tab is one character, and it
+counts no line end, so the carriage return of a Windows line end is none. The maximum belongs to the lines of a file
+and not to a kind of comment, so a doc comment and a pointer follow the same maximum, and a line with several comments,
+such as `call(/* force = */ true) // see the note`, gives one violation. `LongCommentLines` therefore checks the lines
+of the comment groups of a file together. It looks up the text of a line by the line number in
+`CommentGroup.textLines`, which the extractor sets: Two doc comments on consecutive lines form one group, and the lines
+`/**` and `*/` of the second one hold no text, so the index of a text line is no offset from the first one. A comment
+of a program in a string, such as an awk program in a shell script, is a line of the script as well: The program keeps
+the lines and the offsets of the script, so the rule counts the line from its start in the script, with the maximum of
+the script, in a file whose language `[comments] languages` names.
+
+A line passes when no change of its comments can shorten it: a license notice, and a directive, which is no comment for
+the comment rules, or a comment text of one word, such as a link, without code before it on its line. A comment after
+code can move to a line of its own above the code, and the code before a directive can be wrapped, so such a line fails
+above the maximum. A directive that has to stay after code that no wrap shortens, such as the version after the commit
+of a pinned action, takes an exemption comment. The first line of a pointer to an external constraint holds the prefix,
+the link, and the first word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it
+holds no more, as the pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra.
+`CommentRules.externalPointerStart` decides for both rules which line starts such a pointer: the first line of the text
+of a comment that is no doc comment, where `pointers` names `external`. A later line of a comment with the prefix starts
+no pointer, and a wrap shortens it. An exemption comment exempts a line that has to stay long, such as a table in a
+comment.
 
 With 120 characters, the rule finds the four comments of the catalogs that pull request #61 wrapped, and on 2026-12-04
 two comments of the workflows of code-slop. In the languages of their `[comments] languages`, it found 2 lines in
-seuhd-infra, 15 in pi-mattermost, 200 in pi-mail, 98 of them after the code of a test, and 12 in mattermost-plugins.
+seuhd-infra, 15 in pi-mattermost, 200 in pi-mail, 98 of them after the code of a test, and 12 in mattermost-plugins. On
+2026-12-05, the rule that checks each line once by its line number found the same lines as before in the six consumers
+with 120 characters, because none of them has a long line with several comments, with a line end of Windows, in the
+second of two doc comments on consecutive lines, with the prefix of an external pointer on a later line of its comment,
+or with a directive, a link, or an external pointer after code. With 80 characters, it found 22 more lines in
+campus-coffee-consumption and coffee-kitty: 19 versions after the commit of a pinned action, two `zizmor: ignore`
+directives after `workflow_run:`, and the link after `management:` of `application.yaml`.
 `cli/src/test/resources/variants/comment-lines/` holds such cases.
 
 ## Version of code-slop in a repository
