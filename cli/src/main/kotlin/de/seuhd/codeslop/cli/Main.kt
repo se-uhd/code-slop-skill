@@ -195,9 +195,7 @@ class Cli(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
                         "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
-                        "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]\n" +
-                        "[--run --tests <command> (--files <path>,... | --since <rev>) [--workers <n>] " +
-                        "[--timeout <seconds>]]",
+                        "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]",
                     "summarize the report of a mutation tool",
                     options = false
                 ),

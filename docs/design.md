@@ -131,18 +131,6 @@ The branches `checkers` and `models` are merged.
   start of a line, because `$#array` and a pattern such as `s#a#b#` hold one too, and awk reads a regular expression
   between slashes as a string literal. `ShellCommands` leaves out the text of a program, so that a line of an awk or
   perl program is no command of the shell.
-- The runner of the shell sampler is in the jar (`ShellSampler`, `mutation --tool shell-sampler --run`), and
-  `mutation/shell-sampler/mutation-run.sh` calls it. It reads each file with the lexer of its language, so that an
-  operator changes only code: `ShellOperators` change the code of the shell outside its strings, comments, and
-  programs, and `JqOperators` change a jq module and each jq program in a shell script. A program of awk, perl, or sed
-  stays as it is (`SamplerOperators`). `SamplerTests` picks the test files of a file: those with a word of a command
-  that ends with its path or its name with an extension, those that load it with the `load` of bats, and those that
-  include or import it as a jq module, also through other files. A word with a space, such as a message, names no
-  file. The runner runs each test file once without a mutation, then each mutation in a worktree of `HEAD` in the
-  directory of the report, with a limit of three times the time of its test files plus 30 seconds. It writes
-  `results.tsv`, `tests.tsv`, and the output of each run in the format that `ShellSamplerAdapter` reads.
-  `--targets --since <commit>` prints the shell scripts and jq modules outside the tests that changed since the commit,
-  which `--run --since` mutates.
 - The general guidance of `models` on TLA+, Alloy, statecharts, and class diagrams is in `rules/models.toml` and
   `docs/models/`, and the JVM library is the subproject `models`. Its guide on connecting a JVM application to the
   models through the annotations or marker interfaces of the application is `docs/models/jvm.md`, which the README
