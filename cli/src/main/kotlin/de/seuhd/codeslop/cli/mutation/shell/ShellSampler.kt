@@ -206,7 +206,7 @@ class ShellSampler(
         output: Path
     ): Execution {
         val process =
-            ProcessBuilder(listOf("sh", "-c", "$command \"\$@\"", "sh") + tests)
+            ProcessBuilder(listOf("sh", "-c", $$"$$command \"$@\"", "sh") + tests)
                 .directory(tree.toFile())
                 .redirectInput(ProcessBuilder.Redirect.from(File("/dev/null")))
                 .redirectErrorStream(true)

@@ -9,7 +9,7 @@ class TapTest {
         val tap =
             Tap(
                 "1..4\nok 1 sends the report\nnot ok 2 waits for the lock\n" +
-                    "# (in test file tests/mac-agent.bats, line 9)\n#   `[ \"\$status\" -eq 0 ]' failed\n" +
+                    $$"# (in test file tests/mac-agent.bats, line 9)\n#   `[ \"$status\" -eq 0 ]' failed\n" +
                     "not ok 3 stops in time\nok 4 skips the cache # skip no cache\n"
             )
 

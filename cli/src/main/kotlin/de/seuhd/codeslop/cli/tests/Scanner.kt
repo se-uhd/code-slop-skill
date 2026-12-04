@@ -25,7 +25,7 @@ class Scanner(
     private val catalog: Catalog = Catalog.bundled,
     profiles: List<Profile> = Profile.bundled,
     private val detectors: List<Detector> = Detectors.all,
-    private val languages: List<LanguageAdapter> = Languages.all,
+    languages: List<LanguageAdapter> = Languages.all,
     /** The files of the repository relative to the root, or null for those that Git tracks or would track. */
     files: List<String>? = null
 ) {
