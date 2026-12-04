@@ -210,17 +210,18 @@ of a program in a string, such as an awk program in a shell script, is a line of
 the lines and the offsets of the script, so the rule counts the line from its start in the script, with the maximum of
 the script, in a file whose language `[comments] languages` names.
 
-A line passes when no change of its comments can shorten it: a license notice, and a directive, which is no comment for
-the comment rules, or a comment text of one word, such as a link, without code before it on its line. A comment after
-code can move to a line of its own above the code, and the code before a directive can be wrapped, so such a line fails
-above the maximum. A directive that has to stay after code that no wrap shortens, such as the version after the commit
-of a pinned action, takes an exemption comment. The first line of a pointer to an external constraint holds the prefix,
-the link, and the first word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it
-holds no more, as the pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra.
-`CommentRules.externalPointerStart` decides for both rules which line starts such a pointer: the first line of the text
-of a comment that is no doc comment, where `pointers` names `external`. A later line of a comment with the prefix starts
-no pointer, and a wrap shortens it. An exemption comment exempts a line that has to stay long, such as a table in a
-comment.
+A line passes when no change of its comments can shorten it: a license notice, a directive, which is no comment for the
+comment rules, and a comment text of one word, such as a link, without code before it on its line. A directive passes
+also after code, because its tool reads it on the line of the code, and a move above the code changes what it applies
+to, as for `# zizmor: ignore[...]`, `// eslint-disable-line`, and the version after the commit of a pinned action, which
+Dependabot reads and updates on that line. The YAML profile names that version as a directive, so `LongCommentLines` has
+no case of its own for it. Any other comment after code can move to a line of its own above the code, so such a line
+fails above the maximum. The first line of a pointer to an external constraint holds the prefix, the link, and the first
+word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it holds no more, as the
+pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra. `CommentRules.externalPointerStart` decides
+for both rules which line starts such a pointer: the first line of the text of a comment that is no doc comment, where
+`pointers` names `external`. A later line of a comment with the prefix starts no pointer, and a wrap shortens it. An
+exemption comment exempts a line that has to stay long, such as a table in a comment.
 
 With 120 characters, the rule finds the four comments of the catalogs that pull request #61 wrapped, and on 2026-12-04
 two comments of the workflows of code-slop. In the languages of their `[comments] languages`, it found 2 lines in
@@ -228,10 +229,11 @@ seuhd-infra, 15 in pi-mattermost, 200 in pi-mail, 98 of them after the code of a
 2026-12-05, the rule that checks each line once by its line number found the same lines as before in the six consumers
 with 120 characters, because none of them has a long line with several comments, with a line end of Windows, in the
 second of two doc comments on consecutive lines, with the prefix of an external pointer on a later line of its comment,
-or with a directive, a link, or an external pointer after code. With 80 characters, it found 22 more lines in
-campus-coffee-consumption and coffee-kitty: 19 versions after the commit of a pinned action, two `zizmor: ignore`
-directives after `workflow_run:`, and the link after `management:` of `application.yaml`.
-`cli/src/test/resources/variants/comment-lines/` holds such cases.
+or with a directive, a link, or an external pointer after code. With 80 characters, it found one more line, the link
+after `management:` in `application.yaml` of campus-coffee-consumption, while the 19 versions after the commit of a
+pinned action in campus-coffee-consumption and coffee-kitty and the two `zizmor: ignore` directives after
+`workflow_run:` of campus-coffee-consumption pass as directives. `cli/src/test/resources/variants/comment-lines/` and
+`directives-after-code/` hold such lines.
 
 ## Version of code-slop in a repository
 

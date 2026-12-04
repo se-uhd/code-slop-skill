@@ -1,0 +1,17 @@
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] runs the file and script of main, no code of a pull request
+    workflows:
+      - "Build CampusCoffeeConsumption"
+    types: [ completed ]
+
+jobs:
+  update:
+    steps:
+      - name: Check out the script from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/dependabot-update-branch.sh
+
+      - name: Create a token of the auto-merge app
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
