@@ -10,37 +10,74 @@ import kotlin.io.path.invariantSeparatorsPathString
 /**
  * The configuration of a repository, read from the first of [FILE_NAMES] that exists in its root. Each check reads its
  * own table, such as `[tests]` for the test scanner, and gets its defaults when the table or the file is missing. A key
- * is a dotted path, such as `tests.baseline`.
+ * is a dotted path, such as `tests.baseline`. A getter of a type throws a [ConfigException] that names the key when the
+ * value has another type, so that a value of the wrong type cannot turn a setting off.
  */
 class Config(
     val values: Map<String, Any?>,
     /** The file that the configuration comes from, or null for the defaults. */
-    val source: Path? = null
+    val source: Path? = null,
+    private val tablePath: String = ""
 ) {
-    fun value(path: String): Any? =
-        path.split('.').fold(values as Any?) { current, part ->
-            (current as? Map<*, *>)?.get(part)
+    /** The value at [path], of any type, or null without one. Throws [ConfigException] when a part is no table. */
+    fun value(path: String): Any? {
+        val parts = path.split('.')
+        return parts.indices.fold<Int, Any?>(values) { current, index ->
+            when (current) {
+                null -> null
+                is Map<*, *> -> current[parts[index]]
+                else -> throw wrongType(parts.take(index).joinToString("."), current, TABLE)
+            }
         }
+    }
 
-    fun string(path: String): String? = value(path) as? String
+    fun string(path: String): String? = typed(path, "string")
 
-    fun int(path: String): Int? = (value(path) as? Long)?.toInt()
+    fun int(path: String): Int? = typed<Long>(path, "integer")?.toInt()
 
-    fun bool(path: String): Boolean? = value(path) as? Boolean
+    fun bool(path: String): Boolean? = typed(path, "boolean")
 
-    fun strings(path: String): List<String>? = (value(path) as? List<*>)?.map { it.toString() }
+    fun strings(path: String): List<String>? =
+        typed<List<*>>(path, "array of strings")?.map { it as? String ?: throw wrongType(path, it, "string", "holds") }
 
     /** The table at [path] as a configuration of its own, or an empty one. */
     @Suppress("UNCHECKED_CAST")
-    fun table(path: String): Config = Config((value(path) as? Map<String, Any?>).orEmpty(), source)
+    fun table(path: String): Config =
+        Config((typed<Map<*, *>>(path, TABLE) as Map<String, Any?>?).orEmpty(), source, key(path))
 
     /** The entries of the array of tables at [path]. */
     @Suppress("UNCHECKED_CAST")
     fun tables(path: String): List<Config> =
-        (value(path) as? List<*>)
-            ?.filterIsInstance<Map<*, *>>()
-            ?.map { Config(it as Map<String, Any?>, source) }
-            .orEmpty()
+        typed<List<*>>(path, "array of tables").orEmpty().map { entry ->
+            val table = entry as? Map<String, Any?> ?: throw wrongType(path, entry, TABLE, "holds")
+            Config(table, source, key(path))
+        }
+
+    private inline fun <reified T> typed(
+        path: String,
+        type: String
+    ): T? = value(path)?.let { it as? T ?: throw wrongType(path, it, type) }
+
+    private fun key(path: String): String = listOf(tablePath, path).filter { it.isNotEmpty() }.joinToString(".")
+
+    private fun wrongType(
+        path: String,
+        value: Any?,
+        type: String,
+        verb: String = "is"
+    ): ConfigException {
+        val key = key(path)
+        val table = key.substringBeforeLast('.', "")
+        val name = if (table.isEmpty()) key else "[$table] ${key.substringAfterLast('.')}"
+        val shown =
+            when (value) {
+                is String -> "\"$value\""
+                is List<*> -> "an array"
+                is Map<*, *> -> "a table"
+                else -> value.toString()
+            }
+        return ConfigException("$name $verb $shown, which is no $type.")
+    }
 
     companion object {
         /** The places of the configuration file, relative to the root of the repository, in the order of lookup. */
@@ -155,10 +192,11 @@ class Config(
         }
 
         private const val LINK = "120000"
+        private const val TABLE = "table"
     }
 }
 
-/** A configuration that no command can use, such as one in two files of a repository. */
+/** A configuration that no command can use, such as one in two files of a repository or a value of the wrong type. */
 class ConfigException(
     message: String
 ) : IllegalStateException(message)

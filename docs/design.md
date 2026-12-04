@@ -400,7 +400,12 @@ commit holds two, and the baseline guard reports the second file as a `change-we
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
 `[commit]`, `[markdown]`, `[comments]`, or `[tests]`, with `config.table("markdown")` or a dotted key such as
-`config.int("markdown.line-length")`.
+`config.int("markdown.line-length")`. The getters of a type, `string`, `int`, `bool`, `strings`, `table`, and `tables`,
+throw a `ConfigException` that names the key with its table and the value when the value has another type, such as
+`[comments] max-line-length is "120", which is no integer.`, so that a value of the wrong type cannot turn a setting
+off. `value` does the same for a part of a dotted key that is no table. The command line reports the exception with
+exit code 1, as it reports two configuration files. A key that takes two types, such as `max-sentence-words` of
+`[writing]` or `skills-dir` of `[vendor]`, reads `value` first and then the getter of its type.
 
 ### Avoided words
 

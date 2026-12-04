@@ -131,28 +131,39 @@ class WritingChecks(
     vocabularyKinds: Set<TextKind> = emptySet()
 ) {
     private val table = config.table("writing")
-    val kinds: Set<TextKind> =
+    val kinds: Set<TextKind> by lazy {
         table
             .strings("kinds")
             .orEmpty()
             .mapNotNull(TextKind::of)
             .toSet()
+    }
 
     /** The files that the writing rules read, as the checks of comments and messages read them. */
     val files = CheckedFiles(root, config)
     private val rules = WritingRule.of(catalog)
-    private val disabled: Map<String, Config> =
+    private val disabled: Map<String, Config> by lazy {
         table.table("rules").values.keys.associateWith { table.table("rules").table(it) }.filterValues {
             it.bool("enabled") == false
         }
+    }
 
-    private val context = WritingContext.of(config, root, vocabularyKinds)
+    private val context by lazy { WritingContext.of(config, root, vocabularyKinds) }
 
     /**
-     * The problems of the configuration: an unknown kind, an unknown rule, a rule turned off without a reason, or a
-     * convention that names no rule of a convention.
+     * The problems of the configuration, first those of the types of [WritingSettings]. Without them, the problems are
+     * an unknown kind, an unknown rule, a rule turned off without a reason, or a convention that names no rule of a
+     * convention.
      */
-    val problems: List<String> =
+    val problems: List<String> by lazy {
+        WritingSettings
+            .problems(table, rules.firstOrNull { it.detector == SENTENCE_LENGTH }?.maxWords ?: Int.MAX_VALUE)
+            .ifEmpty { settingProblems() }
+    }
+
+    private val writing by lazy { Writing(rules.filter { it.id !in disabled }, context) }
+
+    private fun settingProblems(): List<String> =
         buildList {
             addAll(
                 table.strings("kinds").orEmpty().filter { TextKind.of(it) == null }.map {
@@ -185,15 +196,7 @@ class WritingChecks(
                 }
             )
             addAll(WritingExclusion.problems(table))
-            addAll(
-                WritingSettings.problems(
-                    table,
-                    rules.firstOrNull { it.detector == SENTENCE_LENGTH }?.maxWords ?: Int.MAX_VALUE
-                )
-            )
         }
-
-    private val writing = Writing(rules.filter { it.id !in disabled }, context)
 
     /** Whether the check of [kind] applies the writing rules to the file at [path], which [files] reads. */
     fun applies(
