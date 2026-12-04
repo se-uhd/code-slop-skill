@@ -5,6 +5,79 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev2] - 2026-12-04
+
+### Added
+
+- `check-comments` and the writing rules read the comments of jq (`.jq` and a shebang of `jq`, with doc comments at the
+  start and above `def`) and of the units of systemd, and `check-messages` reads `error` and `debug` of jq.
+- `boundary-from-production-constant` of Bats finds a test that reads a constant of a limit of a production script
+  that it sources, such as `$((1000 + CACHE_SECONDS))` after `source "$SOURCE_DIR/mac/$1"`.
+- `contract-has-doc-comment` checks the shell: each function of a library, a shell file without a shebang outside the
+  tests, needs a doc comment. It is a default of `[comments] rules`.
+- The profile of the shell gives the reasons why `no-private-doc-comment`, `document-each-parameter`, and
+  `short-generated-documentation` do not apply to a shell script.
+- The test scanner reads the values of the data files that a production file or `[tests] data` names, such as tables and
+  JSON, as production text, and `scan-tests --list-data` lists them.
+- The rule `data-row-without-test` and step 4 of the test reviews judge whether each row of such a data file has a test,
+  and whether a stub repeats a row instead of reading the file.
+- `check-comments` and `code-slop writing` read the comments of TOML, YAML, XML, Dockerfiles, shellcheckrc, and
+  newsyslog.conf, with the names for `[comments] languages` in `docs/checks.md`.
+- A language adapter names globs of file names, such as `Dockerfile`, which decide before the extension.
+- The lexer of the shell finds the programs of jq, awk, perl, and sed in strings and here-documents, and the comment and
+  writing checks read their comments with the profile of their language.
+- Language adapters and comment profiles of awk (`.awk`), Perl (`.pl`, `.pm`), and sed (`.sed`).
+- The test scanner compares a test of the shell with the strings of the modules of jq, and `always-passing-test` of Bats
+  finds `jq -e` with a filter that compares a value with itself.
+- `expected-from-code-under-test` is heuristic, and Bats reports a check whose expected value runs a function of a
+  module of jq that the filter loads with `include` or `import` as a candidate.
+- `code-slop mutation --tool shell-sampler --run` runs the shell sampler from the jar, with seven operators of jq, and
+  `--targets --since <commit>` lists the changed scripts.
+
+### Changed
+
+- review-tests and review-tests-diff confirm a finding where the repository runs its tests, such as a test container, on
+  a clone with a Git directory of its own.
+- The examples of `comment-is-a-pointer` of the shell and AppleScript start with a line of code, because a comment at
+  the start of a file is its doc comment in these languages.
+- A name that ends with a unit of time in the plural after another part, such as `CACHE_SECONDS` or `SHOW_DELAY_MS`,
+  names a limit for `boundary-from-production-constant` in every language, as `MAX` and `LIMIT` do.
+- `boundary-from-production-constant` reports a constant only as a boundary value: not as an argument of a builder of
+  an expected value, and as an argument of an action only when a check follows the action.
+- With `[writing] kinds = ["comment"]`, the writing rules also read the comments of these formats, such as a sentence
+  of more than 35 words in `code-slop.toml`.
+- The scanner reads a command of the shell over its continuation lines and over quotes and command substitutions that
+  span lines, where it reads the calls of jq.
+- The operators of the shell sampler change only the code of the shell, never a string, a comment, an embedded program,
+  or the inside of `[[ ]]` and `(( ))`. A run stops at a time limit.
+
+### Fixed
+
+- `ClientHooksTest` gives each hook its event from a file, so the test of the hook of Codex outside a repository does
+  not fail when the hook ends before the test writes the event.
+- The review skills write their reports into `build/code-slop/` with a `.gitignore` that ignores every file there, so
+  that no check of the repository reads a report.
+- `check-messages` and the detectors of Bats read a command after a `case` pattern, such as `usage) printf ... ;;`, and
+  the string of a command in a substitution, such as `log "$(printf ...)"`.
+- `ignored-check-status` takes a check or a negation that ends a clause of a `case` statement at the end of a test or a
+  function as its last command.
+- A comment of the shell directly above a function that a test or another body defines is no doc comment, so
+  `comment-is-a-pointer` applies to it.
+- The hook no longer says that the Git hooks are off when `core.hooksPath` names their directory in another form, such
+  as an absolute path or a path with `~`, also in a linked worktree.
+- `change-weakens-test` counts a call of a function of the tests as the assertions of its body, also from a file that a
+  test loads, so a check moved into a helper such as `output_has` weakens nothing.
+- `always-passing-test` of Bats counts a call of a function of a loaded file that reads the status or the output of
+  `run` as a read.
+- A file of `load` or `source` of a bats test is a support file of the tests, as an imported file of TypeScript is.
+- A variable named `skip`, such as `skip=$(say skipped)`, is no skip of Bats for `change-weakens-test`.
+- The scanner reads a file that a test loads, such as `tests/helper.bash`, with the detectors and the settings of the
+  tests that load it, also when a command names it. `scan-tests --list` and the hooks name such a file as well.
+- `change-weakens-test` of Bats counts `run -N`, `run !`, and a `grep`, `cmp`, or `diff` at the start of a line as a
+  check, and no `grep` in a pipe or a command substitution.
+- The detectors of Bats read no line of an awk, perl, sed, or jq program as a command of the shell, such as the
+  `sleep 1` of a perl program that polls a lock.
+
 ## [2026-12_rev1] - 2026-12-03
 
 ### Added
