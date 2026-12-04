@@ -17,25 +17,24 @@ class Tap(
     init {
         val tests = mutableListOf<String>()
         val failures = mutableListOf<String>()
-        var failing: String? = null
+        val failing = ArrayDeque<String>(1)
         for (line in output.lines()) {
             val result = RESULT.matchEntire(line)
             val file = FILE.matchEntire(line)
             when {
                 result != null -> {
-                    failing?.let(failures::add)
+                    failing.removeFirstOrNull()?.let(failures::add)
                     val name = result.groupValues[2].replace(DIRECTIVE, "")
                     tests += name
-                    failing = name.takeIf { result.groupValues[1].isNotEmpty() }
+                    if (result.groupValues[1].isNotEmpty()) failing.addLast(name)
                 }
 
-                file != null && failing != null -> {
-                    failures += "${file.groupValues[1]}: $failing"
-                    failing = null
+                file != null && failing.isNotEmpty() -> {
+                    failures += "${file.groupValues[1]}: ${failing.removeFirst()}"
                 }
             }
         }
-        failing?.let(failures::add)
+        failing.removeFirstOrNull()?.let(failures::add)
         this.tests = tests
         this.failures = failures
     }
