@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.mutation.pit
 
 import de.seuhd.codeslop.cli.mutation.MutationMode
 import de.seuhd.codeslop.cli.mutation.MutationModeException
+import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -82,7 +83,8 @@ object TargetsCommand {
     }
 
     private fun root(request: MutationMode.Request): Path =
-        request.root("--targets and --list-unmutated run in a Git repository, or with --root")
+        request.values["--root"]?.let { request.workingDir.resolve(it) } ?: Git.toplevel(request.workingDir)
+            ?: throw MutationModeException("--targets and --list-unmutated run in a Git repository, or with --root")
 
     private fun list(
         values: Map<String, String>,

@@ -8,16 +8,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The shell sampler of `mutation/shell-sampler/`, whose runner is [ShellSampler]. Its `results.tsv` holds the file, the
- * line, the operator, the status, the mutated line, and the failing tests separated by `|`, each as `<file>: <name>`
- * where the runner names the file. The tests are the last field, also where a tab of the mutated line in an older run
- * added fields. `tests.tsv` holds the file and the name of every test. Without it, or with a killing test whose name
- * several files use, the report cannot tell which tests kill no mutant.
+ * The shell sampler of `mutation/shell-sampler/`. Its `results.tsv` holds the file, the line, the operator, the status,
+ * the mutated line, and the failing tests separated by `|`, each as `<file>: <name>` where the runner names the file.
+ * The tests are the last field, also where a tab of the mutated line in an older run added fields. `tests.tsv` holds
+ * the file and the name of every test. Without it, or with a killing test whose name several files use, the report
+ * cannot tell which tests kill no mutant.
  */
 class ShellSamplerAdapter : MutationAdapter {
     override val tool = "shell-sampler"
-    override val languages = SamplerOperators.languages
-    override val modes = SamplerModes.modes
+    override val languages = setOf("shell")
 
     override fun parse(report: Path): MutationReport {
         val mutants =
@@ -61,8 +60,6 @@ class ShellSamplerAdapter : MutationAdapter {
         when (value) {
             "killed" -> MutantStatus.KILLED
             "survived" -> MutantStatus.SURVIVED
-            "timed-out" -> MutantStatus.TIMED_OUT
-            "uncovered" -> MutantStatus.NO_COVERAGE
             else -> MutantStatus.INVALID
         }
 
