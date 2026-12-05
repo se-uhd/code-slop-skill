@@ -119,10 +119,8 @@ object ReviewCommands {
         val updates = PushCheck.Update.parse(terminal.input.readBytes().toString(Charsets.UTF_8))
         val byPin =
             updates.groupBy { update ->
-                check.remotes
-                    .source(update, url)
-                    .config
-                    ?.let(pinned::at)
+                pinned
+                    .stricter(check.remotes.source(update, url).commits)
                     ?.takeUnless { pinned.runs(it) || env[DELEGATED] != null }
             }
         val here = byPin[null]?.let { terminal.report(check.check(it, url)) } ?: CheckResult.EXIT_CLEAN

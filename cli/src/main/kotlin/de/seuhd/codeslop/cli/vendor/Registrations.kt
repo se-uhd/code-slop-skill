@@ -132,7 +132,7 @@ internal class Registrations(
     private companion object {
         private const val SESSION_FLAG = "--session"
         private val SESSION_PARTS = listOf("briefs", "reports", "replies")
-        private val WITNESS_TOOLS = setOf("Agent", "SubagentHandback")
+        private val WITNESS_TOOLS = setOf("Agent", "SendMessage", "SubagentHandback")
         private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),

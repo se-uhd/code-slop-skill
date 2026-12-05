@@ -3,8 +3,8 @@
 # passes the event on stdin to `code-slop hook`, which records HEAD and the configuration of HEAD at the start of a
 # turn. It checks a new commit, an edited file, the edited tests, or a text that a tool call is about to post. It exits
 # with the code of the command: 2 with the violations for the agent, 1 when a check failed, and 0 otherwise. Where the
-# turn requires review records, it passes the start and the end of each subagent, which the CLI records as the witness
-# of a review (ADR 016 of code-slop). With
+# turn requires review records, it passes the start, each message, and the end of each subagent, which the CLI records
+# as the witness of a review (ADR 016 of code-slop). With
 # --session, it runs the parts of a session instead, which are the briefs and reports of subagents and the replies, and
 # only where the configuration of the turn switches one on. It skips the events that no check needs without starting the
 # JVM. The runner code-slop.sh next to it finds Java and the jar that the mise configuration pins, also without mise on
@@ -136,9 +136,9 @@ if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
             -e '"command" *: *"[^"]*[[:space:]](pr|issue|mr)[[:space:]]+(create|edit|comment|review|close|reopen|update|note)' \
             -e '"command" *: *"[^"]*[[:space:]]api[[:space:]]' ||
             exit 0
-    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(Agent|SubagentHandback)"'; then
+    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(Agent|SendMessage|SubagentHandback)"'; then
         witness || exit 0
-    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(SendMessage|steer_subagent|subagent)"'; then
+    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(steer_subagent|subagent)"'; then
         exit 0
     else
         # Another tool posts only as a tool of [[hook.post-tools]] in the configuration of the turn.

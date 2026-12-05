@@ -64,7 +64,8 @@ and the severity with the verdicts of the disprovers:
 The status of each finding of a full or a short review is `open`. A verification pass gives each finding of the
 previous record the status of its verdict: `closed`, `closed in part`, `open`, or `accepted`. It adds the line
 `Verification:` with the reason and the rerun. A finding that the record already gives as `closed` or `accepted` keeps
-that status. A new finding of a verification pass is `open`.
+that status, unless the verifier states it as open again. A new finding of a verification pass is `open`, and its line
+`Areas:` names the id that the verifier gave it, such as `new-1`.
 
 Quote the commands and the output of each reproduction, because the scratch directory is gone when the user reads the
 report.

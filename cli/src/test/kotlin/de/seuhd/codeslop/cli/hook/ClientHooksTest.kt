@@ -104,7 +104,7 @@ class ClientHooksTest {
         val handlers = handlers(path).getValue("PreToolUse")
         val tools = matchers(path).getValue("PreToolUse").flatMap { it.split('|') }
 
-        assertThat(tools).containsExactlyInAnyOrder("Bash", "Agent", "SubagentHandback")
+        assertThat(tools).containsExactlyInAnyOrder("Bash", "Agent", "SendMessage", "SubagentHandback")
         assertThat(handlers).allMatch { "if" !in it.keys }
         assertThat(matchers(path).getValue("PostToolUse").flatMap { it.split('|') }).contains("Bash", "Agent")
         assertThat(handlers(path)).containsKey("SubagentStop")

@@ -393,8 +393,8 @@ no regular expression are failures of `check-messages`.
 
 `check-review` refuses a push whose commits no review record covers, as ADR 016 and
 [design.md](design.md#review-records-and-the-check-of-a-push) describe, and `review-record` writes the records. Both
-read the table of the commit of the remote for a push, or of the default branch of the remote when that commit does not
-require a review, and of HEAD for a record. Without `required = true`, the check
+read the tables of the commit of the remote and of the default branch of the remote for a push, with the stricter value
+of each key, and the table of HEAD for a record. Without `required = true`, the check
 passes each push, and `review-record` writes no record. A key that the table does not know, a value of the wrong type,
 and a limit below 0 are a failure of both commands.
 

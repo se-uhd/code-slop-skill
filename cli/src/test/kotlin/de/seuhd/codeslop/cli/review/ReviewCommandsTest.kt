@@ -63,6 +63,9 @@ class ReviewCommandsTest {
             )
         val open = run("check-review", "$base..$head")
         val accepted = run("review-record", "--accepted", id, "F1", "the cost is too high")
+        val agent = mapOf(WitnessCheck.CLAUDE_SESSION to "s-1")
+        val inSession =
+            run("review-record", "--accepted", id, "F1", "the cost is too high", "--maintainer", env = agent)
         val maintainer = run("review-record", "--accepted", id, "F1", "the cost is too high", "--maintainer")
         val closed = run("check-review", "$base..$head")
 
@@ -72,7 +75,10 @@ class ReviewCommandsTest {
         assertThat(id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
         assertThat(open.third).contains("F1")
         assertThat(accepted.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(accepted.third).contains("--maintainer")
+        assertThat(listOf(accepted, inSession)).allSatisfy {
+            assertThat(it.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+            assertThat(it.third).contains("F1").doesNotContain("--maintainer")
+        }
         assertThat(maintainer.first).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(closed.first).isEqualTo(CheckResult.EXIT_CLEAN)
     }

@@ -90,6 +90,61 @@ class PushCheckTest {
     }
 
     @Test
+    fun `keeps a tree with an open finding uncovered for a second review of the same range, and names the pass`() {
+        val base = connect()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val second = reviews.record(base, head, ReviewRecord.SHORT, reviews.report("second"), run = "20261205T110000Z")
+
+        val result = push(head)
+
+        assertThat(second.id).isNotNull()
+        assertThat(result.messages())
+            .anyMatch { "F1" in it && "--previous ${full.id}" in it }
+            .noneMatch { "$base.." in it }
+    }
+
+    @Test
+    fun `blocks a finding again that a later verification pass opens again`() {
+        val base = connect()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val open = reviews.report("full", "F1 major src/app.sh:1 open", "F2 minor src/app.sh:1 open")
+        val full = reviews.record(base, head, report = open)
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        val pass = reviews.report("pass", "F1 major src/app.sh:1 closed", "F2 minor src/app.sh:1 open")
+        val closed = reviews.record(head, fix, ReviewRecord.VERIFY, pass, full.id)
+        val back = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val reopened = reviews.report("again", "F1 major src/app.sh:1 open", "F2 minor src/app.sh:1 open")
+        val again = reviews.record(fix, back, ReviewRecord.VERIFY, reopened, closed.id)
+
+        val result = push(back)
+
+        assertThat(again.id).isNotNull()
+        assertThat(result.messages()).anyMatch { "F1" in it && "--previous ${again.id}" in it }
+    }
+
+    @Test
+    fun `covers the commit of a closed finding only when the push holds the head of the record that closed it`() {
+        val base = connect()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        reviews.record(head, fix, ReviewRecord.VERIFY, reviews.report("pass", "F1 major src/app.sh:1 closed"), full.id)
+        git.git("reset", "-q", "--hard", base)
+        val squash = reviews.commit("src/other.sh", "echo other\n")
+        reviews.record(base, squash)
+        git.git("reset", "-q", "--hard", head)
+        git.write("src/app.sh", "echo one\n")
+        val tip = reviews.commit("src/other.sh", "echo other\n")
+
+        val result = push(tip)
+
+        assertThat(reviews.tree(tip)).isEqualTo(reviews.tree(squash))
+        assertThat(result.messages().single()).contains(head.take(12), fix.take(12)).doesNotContain("${tip.take(12)} (")
+        assertThat(Regex(Regex.escape(fix.take(12))).findAll(result.messages().single()).count()).isEqualTo(1)
+    }
+
+    @Test
     fun `refuses short reviews whose chain has short-lines or more lines, also when they were written backwards`() {
         val base = connect()
         val commits = listOf(base) + (0 until 4).map { reviews.commit("src/m$it.sh", "echo $it\n".repeat(10)) }
@@ -269,6 +324,24 @@ class PushCheckTest {
 
         assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(result.failures.single()).contains(other.git("rev-parse", "HEAD").take(12), "git fetch")
+    }
+
+    @Test
+    fun `takes the stricter rules of the ref and the default branch, such as witnessed = true of the default branch`() {
+        val strict = Reviews(work.resolve("stricter"))
+        val bare = strict.remote()
+        strict.repository.git("push", "-q", "origin", "main", "main:legacy")
+        val old = strict.head()
+        strict.commit("code-slop.toml", "[review]\nrequired = true\nwitnessed = true\n")
+        strict.repository.git("push", "-q", "origin", "main")
+        strict.repository.git("switch", "-q", "-c", "feature", old)
+        val head = strict.commit("src/app.sh", "echo two\n")
+        strict.record(old, head)
+        val update = PushCheck.Update("refs/heads/feature", head, "refs/heads/legacy", old)
+
+        val result = PushCheck(strict.root).check(listOf(update), bare.toString())
+
+        assertThat(result.messages().single()).contains(head.take(12))
     }
 
     @Test

@@ -54,6 +54,26 @@ class PinnedJar(
         pin.version == Cli.VERSION &&
             (pin.checksum == null || running == null || JarPin.sha256(running) == pin.checksum)
 
+    /**
+     * The pin with the strictest check of [commits]: the latest release with `check-review`, where a commit without a
+     * pin stands for this jar (null), or the latest pin when no release has the command.
+     */
+    fun stricter(commits: List<String>): Pin? {
+        val pins = commits.map(::at)
+        return pins
+            .filter { it == null || checks(it) }
+            .ifEmpty { pins }
+            .reduceOrNull { a, b ->
+                if ((Versions.compare(b?.version ?: Cli.VERSION, a?.version ?: Cli.VERSION) ?: 0) >
+                    0
+                ) {
+                    b
+                } else {
+                    a
+                }
+            }
+    }
+
     /** The installed jar of [pin] whose SHA-256 matches the pin, or null. */
     fun jar(pin: Pin): Path? =
         dataDirs()

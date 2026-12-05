@@ -171,12 +171,11 @@ head of the record, and the target is the working tree or a commit that the user
    the copy of its report, with the evidence. The ref `refs/code-slop/reviews/<record id>` points to the head of the
    record.
 
-2. **Size of the fix.** The production files of the fix are its changed files without the tests and the test data of a
-   file that a finding names, the changelog, and the files in `docs/`. A test or test data belongs to a named file when
-   a part of its path contains the name of that file without its extension. Each production file of the fix has to be in
-   the line `Files:` of an open finding. The production files of the fixes since the last full review of the branch can
-   have at most `[review] verify-lines` changed lines, 200 by default. When the fix breaks one of these limits, tell the
-   user, and run a full review from the base of the last full review to the target instead.
+2. **Size of the fix.** The production files of the fix are its changed files without the tests, the test data, the
+   changelog, and the files in `docs/`. Each production file of the fix has to be in the line `Files:` of an open
+   finding. The tests, the test data, and the production files of the fixes since the last full review of the branch
+   can have at most `[review] verify-lines` changed lines, 200 by default. When the fix breaks one of these limits,
+   tell the user, and run a full review from the base of the last full review to the target instead.
 
 3. **Scratch copy and checks.** Do step 3 above, and copy the ref of the record into the copy, where `$record` is
    the id of the record:
@@ -201,6 +200,5 @@ head of the record, and the target is the working tree or a commit that the user
    base, which the line of the run names as well. The record takes the state of each finding from the verifier. For
    each finding with the status `accepted`, name the command that records the acceptance, `code-slop review-record
    --root <root> --accepted <new record id> <finding id> <reason>`. An acceptance that the pass does not confirm needs
-   the permission of the maintainer and the option `--maintainer`, and the record names that the maintainer accepted
-   the finding. Never add the option without the word of the maintainer. Part 2 of ADR 016 adds the prompt of the hook
-   before each command with that option.
+   the maintainer, who records it in a terminal outside the session. Tell the user so, and record no such acceptance
+   yourself.

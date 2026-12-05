@@ -35,17 +35,19 @@ apart to stay within the limit of its length.
   open finding and the diff from the reviewed head tree to the new tree to one subagent. The subagent reruns the
   reproduction of each finding on the new tree, states each as `closed`, `closed in part`, or `open`, and reviews the
   changed lines for new defects. Its result is a new record from the old head tree to the new one.
-* A full review is needed again only when the fix changes a production file that no finding names, or when the
-  production files of the fixes since the last full review of the branch have more than `[review] verify-lines`
-  changed lines (default 200). The tests and test data of a named file, the changelog, and the files in `docs/` count
-  as part of the fix.
+* A full review is needed again only when the fix changes a production file that no open finding names, or when the
+  tests, the test data, and the production files of the fixes since the last full review of the branch have more than
+  `[review] verify-lines` changed lines (default 200). The changelog and the files in `docs/` count as part of the fix
+  without their lines.
 * A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
   acceptance that it does not confirm needs the permission of the maintainer: `review-record --accepted` then needs the
   option `--maintainer`, and the record names that the maintainer accepted the finding. Part 2 adds the prompt of the
-  hook before each command with that option, as `TextGuard` asks for a repeated text. A client without such a prompt,
-  such as Codex, refuses the command with `deny` and names the command that the user runs in a terminal. The maintainer
-  decided this on 2026-12-05.
-* The last record of a chain gives the state of each finding.
+  hook before each command with that option, as `TextGuard` asks for a repeated text. Until then, `review-record`
+  refuses the option in a session of Claude Code, Codex, or pi, and the maintainer runs it in a terminal. A client
+  without such a prompt, such as Codex, refuses the command with `deny` and names the command that the user runs in a
+  terminal. The maintainer decided this on 2026-12-05.
+* The last record of a chain gives the state of each finding, and the last record that states a finding decides it, so
+  that a verification pass can open a closed finding again.
 
 ## Check
 
@@ -56,7 +58,9 @@ apart to stay within the limit of its length.
   the chain, and no finding on the way is open. Exempt changes of the tree are links of the chain as well. A pushed
   commit with a tree that no review saw, such as a secret that one commit adds and the next removes, is not covered. A
   finding blocks the trees from its own commit up to the head of the record that closed it, so that a push of the
-  commit of a defect also pushes the commit of its fix.
+  commit of a defect also pushes the commit of its fix. A tree with an open finding stays uncovered for every record
+  until a verification pass of that record closes the finding, so that a second review of the same range does not
+  override it.
 * A review of the working tree records the tree of the tracked and the staged files, and it lists the untracked files
   that it read, so that the check compares without them.
 * Each record keeps a local ref `refs/code-slop/reviews/<id>` to its head, so that `git gc` keeps the objects that the
@@ -71,11 +75,11 @@ apart to stay within the limit of its length.
   the other refs of the remote, which a push without a review can have moved. Another remote counts only when `[review]
   remotes` names it, such as the origin of a mirror. The first push of a repository starts at the empty tree, so a
   review of the whole repository covers it. When the clone lacks one of these commits, the check asks for `git fetch`.
-* The check reads `[review]` and the pin of code-slop from the remote commit, so that a pushed commit cannot change the
-  rules of its own push. For a new ref, and for a remote commit without `required = true`, it reads them from the
-  default branch that the remote of the push advertises, and for the first push of a repository, to a remote without
-  refs, from the first commit that sets `[review]`. The guard reads them from the upstream commit of the branch, not
-  from HEAD.
+* The check reads `[review]` and the pin of code-slop from the remote commit and from the default branch that the remote
+  of the push advertises, and it takes the stricter rules and the pin with the stricter check of both, so that neither a
+  pushed commit nor an old ref changes the rules of a push. The first push of a repository, to a remote without refs,
+  reads them from the first commit that sets `[review]`. The guard reads them from the upstream commit of the branch,
+  not from HEAD.
 * The output names each part of the range without coverage, the command of the review or of the verification pass, and
   the cost of the records of the push.
 

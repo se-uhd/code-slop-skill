@@ -2,6 +2,9 @@ package de.seuhd.codeslop.cli.review
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.readText
 
 /**
  * The findings of the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
@@ -88,5 +91,23 @@ class ReportFindingsTest {
             .contains("two findings")
         assertThat(ReportFindings.ofReport(text.replace("`a.kt:2`", "the parser")).problems[1])
             .contains("F2", "the parser")
+    }
+
+    @Test
+    fun `ADR 016 names as many converted reports as the folder of the variants holds`() {
+        val folder = Path.of(checkNotNull(javaClass.getResource("/variants/review")).toURI())
+        val count = Files.list(folder).use { files -> files.filter { it.toString().endsWith(".md.txt") }.count() }
+        val adr =
+            Path
+                .of(
+                    System.getProperty("user.dir")
+                ).parent
+                .resolve("docs/adr/016-adversarial-review-before-a-push.md")
+
+        assertThat(adr.readText().replace(Regex("""\s+"""), " ")).contains("${NUMBERS[count.toInt()]} review reports")
+    }
+
+    private companion object {
+        val NUMBERS = listOf("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
     }
 }

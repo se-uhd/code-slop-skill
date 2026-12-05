@@ -81,6 +81,7 @@ The parts of the decision, from the record of a review to the review skills, are
   it updated a remote-tracking ref of this clone. A push to a URL and a push from another clone leave no such entry.
 * The report template gets ids in the headings of section 3, which `review-record` reads, and sections 6 ("Questions")
   and 8 ("Outside the diff") hold no findings.
-* The tests use three review reports, each converted to the template, as data: the review of code-slop 2026-12_rev3
-  as a full review, the review of 2026-12-05 of a fix for a test in a loop as a short review, and pass 2 of the SSH key
-  scan of seuhd-infra as a verification pass (`cli/src/test/resources/variants/review/`).
+* The tests use four review reports, each converted to the template, as data: the review of code-slop 2026-12_rev3
+  as a full review, the review of 2026-12-05 of a fix for a test in a loop as a short review, pass 2 of the SSH key
+  scan of seuhd-infra as a verification pass, and the findings of the Mac agent of seuhd-infra of 2026-12-04, whose
+  evidence is in fenced code blocks (`cli/src/test/resources/variants/review/`).

@@ -197,24 +197,39 @@ class WitnessCheck(
                     else -> confirmed[id] = verdict
                 }
             }
+        return problems + matched(confirmed, findings, "the disprovers confirmed")
+    }
+
+    private fun matched(
+        expected: Map<String, String>,
+        findings: List<Finding>,
+        source: String
+    ): List<String> {
+        val problems = mutableListOf<String>()
         for (finding in findings) {
-            val ids = finding.ids.filter { it in confirmed }
+            val ids = finding.ids.filter { it in expected }
             when {
                 ids.isEmpty() -> {
-                    problems += "${finding.id} names no finding that a disprover confirmed in its line Areas"
+                    problems += "${finding.id} names in its line Areas no finding that $source"
                 }
 
-                ids.none { confirmed[it] == finding.severity } -> {
-                    val verdicts = ids.joinToString { "$it as ${confirmed[it]}" }
-                    problems += "${finding.id} is ${finding.severity}, and the disprovers confirmed $verdicts"
+                ids.none { expected[it] == finding.severity } -> {
+                    val severities = ids.joinToString { "$it as ${expected[it]}" }
+                    problems += "${finding.id} is ${finding.severity}, and $source $severities"
                 }
             }
         }
-        for ((id, severity) in confirmed) {
+        for ((id, severity) in expected) {
             val named = findings.filter { id in it.ids }.map { it.id }
             when {
-                named.isEmpty() -> problems += "The disprovers confirmed $id as $severity, and no finding names it"
-                named.size > 1 -> problems += "The line Areas of ${named.joinToString()} names $id"
+                named.isEmpty() -> {
+                    problems +=
+                        "${source.replaceFirstChar(Char::uppercase)} $id as $severity, and no finding names it"
+                }
+
+                named.size > 1 -> {
+                    problems += "The line Areas of ${named.joinToString()} names $id"
+                }
             }
         }
         return problems
@@ -229,7 +244,7 @@ class WitnessCheck(
         val reported = findings.associate { it.id to it.state }
         val old = previous?.findings.orEmpty()
         val unstated = old.filter { it.blocks && it.id !in verdicts }.map { it.id }
-        val added = findings.count { finding -> old.none { it.id == finding.id } }
+        val added = findings.filter { finding -> old.none { it.id == finding.id } }
         return when {
             verifier == null -> {
                 listOf("A verification pass needs a verifier, and the session has none")
@@ -243,12 +258,8 @@ class WitnessCheck(
                 listOf("The report gives other states than the verifier: $verdicts")
             }
 
-            added != (verifier.added ?: 0) -> {
-                listOf("The report has $added new findings, and the verifier ${verifier.added ?: 0}")
-            }
-
             else -> {
-                emptyList()
+                matched(verifier.added.orEmpty(), added, "the verifier found")
             }
         }
     }
@@ -274,6 +285,9 @@ class WitnessCheck(
         /** The variables in which Codex and pi pass the ID of the session or thread to a shell command. */
         const val CODEX_SESSION = "CODEX_THREAD_ID"
         const val PI_SESSION = "PI_SESSION_ID"
+
+        /** The variables that a session of Claude Code, Codex, or pi passes to a shell command. */
+        val SESSIONS = listOf(CLAUDE_SESSION, CODEX_SESSION, PI_SESSION)
         private const val CLAUDE = "claude"
         private val CLIENTS = listOf(CLAUDE_SESSION to CLAUDE, CODEX_SESSION to "codex", PI_SESSION to "pi")
         private const val NO_CLIENT =

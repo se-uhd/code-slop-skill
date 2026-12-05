@@ -68,4 +68,17 @@ class PinnedJarTest {
             }
         ).containsExactly(false, false, true, true)
     }
+
+    @Test
+    fun `takes the latest release with check-review of the ref and the default branch, and this jar for no pin`() {
+        val plain = reviews.head()
+        val old = reviews.commit("mise.toml", pin("2026-12_rev3", "3".repeat(64)))
+        val newer = reviews.commit("mise.toml", pin("2027-01", "4".repeat(64)))
+        val jars = PinnedJar(reviews.root, emptyMap())
+
+        assertThat(listOf(listOf(old, newer), listOf(newer, old)).map { jars.stricter(it)?.version })
+            .containsOnly("2027-01")
+        assertThat(jars.stricter(listOf(old, plain))).isNull()
+        assertThat(jars.stricter(listOf(old))?.version).isEqualTo("2026-12_rev3")
+    }
 }

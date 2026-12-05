@@ -156,9 +156,9 @@ class RecordWriter(
         state: String?
     ): RecordFinding =
         when {
-            state == null || old.state == ReportFindings.CLOSED || old.state == ReportFindings.ACCEPTED -> old
+            state == null || state == old.state -> old
             state == ReportFindings.ACCEPTED -> old.copy(state = ReportFindings.OPEN, acceptable = true)
-            else -> old.copy(state = state, acceptable = false)
+            else -> old.copy(state = state, acceptable = false, maintainer = false)
         }
 
     private fun node(

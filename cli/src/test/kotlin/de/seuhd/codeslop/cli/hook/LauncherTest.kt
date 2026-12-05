@@ -299,9 +299,10 @@ class LauncherTest {
         val start = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Agent","tool_input":{}}"""
         val end = """{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Agent","tool_response":{}}"""
         val handback = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"SubagentHandback"}"""
+        val message = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"SendMessage"}"""
         val required = "[review]\nrequired = true\n"
 
-        val committed = listOf(start, end, handback).map { run(it, config = "review = { required = true }\n") }
+        val committed = listOf(start, end, handback, message).map { run(it, config = "review = { required = true }\n") }
         val recordedOn = run(start, record = """{"checks":["review"]}""")
         val recordedOff = run(end, config = required, record = """{"checks":["briefs"]}""")
         val none = run(start, config = "[review]\nrequired = false\n")
