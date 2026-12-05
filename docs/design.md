@@ -1566,8 +1566,11 @@ with the same text. It exempts a change of a tree when each changed file is a co
 jar writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum and
 keeps the rest of the line, so that the URL stays the one of the releases of code-slop and `mise install` checks the jar
 against the checksum, a line of a component of code-slop in `gradle/verification-metadata.xml` that moves to a later
-version, or a file of `[review] exempt` whose changed lines match its pattern. A change of the configuration of
-code-slop, of the manifest of `vendor`, or of a file in the directory of the Git hooks is never exempt.
+version, or a file of `[review] exempt` whose changed lines match its pattern. Each component decides for its own lines:
+An added line needs a component whose opening line is added, with a version after each version of that component
+before the change, and a removed line one whose opening line is removed while a later version stays. A changed checksum
+of a component that keeps its version is thus never exempt. A change of the configuration of code-slop, of the manifest
+of `vendor`, or of a file in the directory of the Git hooks is never exempt.
 
 ### Hook of Git
 

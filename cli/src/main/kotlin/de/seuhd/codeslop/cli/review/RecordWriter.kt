@@ -194,12 +194,13 @@ class RecordWriter(
     ): Int {
         val commit = if (range.worktree) null else range.last
         val commits = nodes.map { it.commit }
-        val blamed =
-            finding.places.flatMap { place ->
-                place.start?.let { trees.diffs.blame(commit, place.path, it, place.end ?: it) }.orEmpty()
-            }
         val last = nodes.lastIndex
-        val indexes = blamed.map { if (UNCOMMITTED.matches(it)) last else commits.indexOf(it).coerceAtLeast(0) }
+        val indexes =
+            finding.places.map { place ->
+                val blamed = place.start?.let { trees.diffs.blame(commit, place.path, it, place.end ?: it) }.orEmpty()
+                val found = blamed.map { if (UNCOMMITTED.matches(it)) last else commits.indexOf(it).coerceAtLeast(0) }
+                found.minOrNull() ?: 0
+            }
         return indexes.minOrNull() ?: 0
     }
 
