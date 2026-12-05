@@ -2,21 +2,42 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
+import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.tests.TestFiles
 import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
 
 /**
  * Writes the record of one review: the nodes of its [ReviewRange], the findings of the report with the node from which
- * their lines exist, and the witness of [WitnessCheck], within the [FixLimits] of its kind.
+ * their lines exist, and the witness of [WitnessCheck], within the [FixLimits] of its kind. The changed lines and the
+ * areas of a review leave out its exempt changes, and they count the untracked files of a review of the working tree.
  */
 class RecordWriter(
     private val trees: Trees,
     private val store: RecordStore,
-    private val limits: ReviewConfig,
+    private val config: Config,
     private val env: Map<String, String>,
     private val clock: Clock
 ) {
+    private val limits = ReviewConfig(config)
+    private val exempt = ExemptChanges(trees, config)
+
+    /** The changed lines of a review and the areas that its changed files need. */
+    data class Scope(
+        val lines: Int,
+        val areas: List<String>
+    )
+
+    /** The scope of a review from the tree [base] to the commit or tree [target], without its exempt changes. */
+    fun scope(
+        base: String,
+        target: String
+    ): Scope {
+        val changed = exempt.reviewed(base, target)
+        return Scope(changed.values.sum(), ReviewAreas(TestFiles(trees.root, config)).of(changed.keys))
+    }
+
     /** A review to record: the report, the range from the base to the head, the kind, the previous record, the run. */
     data class Review(
         val report: String,
@@ -53,23 +74,17 @@ class RecordWriter(
                 (store.read(it) as? RecordStore.Valid)?.record
                     ?: fail("The record $it cannot be used.")
             }
-        val lines =
-            trees.diffs
-                .changedLines(base.tree, head.tree)
-                .values
-                .sum()
-        val witness =
-            WitnessCheck(
-                store,
-                limits,
-                env
-            ).check(review.kind, range.run(review.run), report.findings, previous)
+        val target = checkNotNull(range.target)
+        val scope = scope(base.tree, target)
+        val lines = scope.lines
+        val run = range.run(review.run)
+        val witness = WitnessCheck(store, limits, env).check(review.kind, run, report.findings, previous, scope.areas)
         val id = store.newId(base.tree, head.tree)
         val nodes = range.nodes()
         val (findings, missing) = findings(id, report.findings, previous, nodes, range, witness.states)
         val violations =
             report.problems.map { Violation(review.report, null, "$it.") } +
-                limits(review, previous, base, head, lines) + witness.violations + missing
+                limits(review, previous, base, target, lines) + witness.violations + missing
         return if (violations.isNotEmpty()) {
             Recorder.Outcome(null, CheckResult(violations = violations))
         } else {
@@ -101,14 +116,14 @@ class RecordWriter(
         review: Review,
         previous: ReviewRecord?,
         base: Node,
-        head: Node,
+        target: String,
         lines: Int
     ): List<Violation> {
-        val fixes = FixLimits(trees, store, limits)
+        val fixes = FixLimits(trees, store, limits, exempt::reviewed)
         val chain = "ends at the tree ${previous?.head?.tree?.take(SHORT)}, not at the base of this pass."
         return listOfNotNull(previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) }) +
             (if (review.kind == ReviewRecord.SHORT) fixes.short(base.tree, lines) else emptyList()) +
-            previous?.let { fixes.verify(it, head.tree) }.orEmpty()
+            previous?.let { fixes.verify(it, target) }.orEmpty()
     }
 
     private fun fail(reason: String): Nothing = throw Refused(reason)

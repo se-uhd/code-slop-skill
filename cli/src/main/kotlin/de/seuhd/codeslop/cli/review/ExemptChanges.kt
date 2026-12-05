@@ -22,6 +22,12 @@ class ExemptChanges(
     private val manifest = config.string("vendor.manifest") ?: Vendor.MANIFEST
     private val hooks = (config.string("hook.git-hooks-path") ?: DEFAULT_HOOKS).trimEnd('/')
 
+    /** The changed lines of each file from the commit or tree [from] to [to] whose change is not exempt. */
+    fun reviewed(
+        from: String,
+        to: String
+    ): Map<String, Int> = trees.diffs.changedLines(from, to).filterKeys { !exempt(from, to, it) }
+
     /** Whether each change from the commit [from] to the commit [to] is exempt. */
     fun exempt(
         from: String,

@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.vendor.JarPin
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -51,5 +52,20 @@ class PinnedJarTest {
         assertThat(pin).isEqualTo(PinnedJar.Pin("2027-02", null))
         assertThat(PinnedJar(reviews.root, mapOf("XDG_DATA_HOME" to work.toString())).jar(checkNotNull(pin)))
             .isEqualTo(jar)
+    }
+
+    @Test
+    fun `runs the check itself only for a pin of its version and its checksum, and for a release with check-review`() {
+        val running = install("running")
+        val jars = PinnedJar(reviews.root, emptyMap(), running)
+
+        assertThat(jars.runs(PinnedJar.Pin(Cli.VERSION, JarPin.sha256(running)))).isTrue()
+        assertThat(jars.runs(PinnedJar.Pin(Cli.VERSION, "0".repeat(64)))).isFalse()
+        assertThat(jars.runs(PinnedJar.Pin("2027-01", JarPin.sha256(running)))).isFalse()
+        assertThat(
+            listOf("2026-12_rev2", "2026-12_rev3", "2026-12_rev4", "2027-01").map {
+                PinnedJar.checks(PinnedJar.Pin(it, null))
+            }
+        ).containsExactly(false, false, true, true)
     }
 }

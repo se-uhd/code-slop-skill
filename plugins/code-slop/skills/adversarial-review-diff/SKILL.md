@@ -61,14 +61,15 @@ its kind. `[review]` is the table of the configuration of code-slop in the repos
 | `short` | The changed lines are fewer than `[review] short-lines`, 30 by default | One reviewer for all areas of the changed files, and one disprover |
 | `verify` | `--previous <record id>` | One subagent with the brief of the verification pass |
 
-The changed lines are the added and the deleted lines that `git diff --numstat` gives for the files that need an
-area. The limit of a short review holds for the chain of reviews since the last full review of the branch, so that
-many small reviews do not cost less than one batch. Count the lines from the base of that full review when the branch
-has one, and else from the base of this review. When the check of a push, the reminder of the hooks, or the user asks
-for a full review, the review is full.
+The changed lines are the added and the deleted lines of the files that need an area, with the untracked files of the
+working tree. The line `lines:` of the plan of step 1 gives them. The limit of a short review holds for the chain
+of reviews since the last full review of the branch, so that many small reviews do not cost less than one batch. The
+line `chain:` gives the lines of that chain, and the line `kind:` the kind by both. When the check of a push, the
+reminder of the hooks, or the user asks for a full review, the review is full.
 
-Each changed file needs the areas of the first row of this table that matches it. The review checks each area that a
-changed file needs, so that a mechanical change gets fewer reviewers.
+Each changed file needs the areas of the first row of this table that matches it, and the line `areas:` of the plan
+lists them as `review-record` counts them. The review checks each area that a changed file needs, so that a
+mechanical change gets fewer reviewers.
 
 | Changed file | Areas |
 | --- | --- |
@@ -99,8 +100,8 @@ When no changed file needs an area, the change needs no review. Tell the user, a
    its tree with the untracked files. Do not change the working tree from now on, because the record of a review of
    the working tree compares its tree with this target.
 
-2. **Kind and areas.** Choose the kind of the review and the areas of the changed files as "Kinds of review" says,
-   and note the reason for the kind.
+2. **Kind and areas.** Choose the kind of the review as "Kinds of review" says, and take its areas from the line
+   `areas:` of the plan. Note the reason for the kind.
 
 3. **Scratch copy.** Do step 2 of `adversarial-review`, so that the copy holds the target as its HEAD. For a pull
    request or a merge request, fetch its head into the copy from the URL of the remote of the repository. The head is
@@ -169,11 +170,12 @@ head of the record, and the target is the working tree or a commit that the user
    the copy of its report, with the evidence. The ref `refs/code-slop/reviews/<record id>` points to the head of the
    record.
 
-2. **Size of the fix.** The production files of the fix are its changed files without the tests and the test data of
-   a file that a finding names, the changelog, and the documents. Each production file of the fix has to be in the
-   line `Files:` of an open finding. The production files of the fixes since the last full review of the branch can
-   have at most `[review] verify-lines` changed lines, 200 by default. When the fix breaks one of these limits, tell
-   the user, and run a full review from the base of the last full review to the target instead.
+2. **Size of the fix.** The production files of the fix are its changed files without the tests and the test data of a
+   file that a finding names, the changelog, and the files in `docs/`. A test or test data belongs to a named file when
+   a part of its path contains the name of that file without its extension. Each production file of the fix has to be in
+   the line `Files:` of an open finding. The production files of the fixes since the last full review of the branch can
+   have at most `[review] verify-lines` changed lines, 200 by default. When the fix breaks one of these limits, tell the
+   user, and run a full review from the base of the last full review to the target instead.
 
 3. **Scratch copy and checks.** Do step 3 above, and copy the ref of the record into the copy, where `$record` is
    the id of the record:

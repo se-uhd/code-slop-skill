@@ -62,14 +62,14 @@ class Reviews(
         return file.toString()
     }
 
-    /** Records a review of [base] to [head] with the findings of [report], unwitnessed without a session in [env]. */
+    /** Records a review of [base] to [head] with the findings of [report], unwitnessed in a session of pi. */
     fun record(
         base: String,
         head: String,
         kind: String = ReviewRecord.FULL,
         report: String = report("r-${base.take(7)}-${head.take(7)}"),
         previous: String? = null,
-        env: Map<String, String> = emptyMap(),
+        env: Map<String, String> = UNWITNESSED,
         run: String = RUN
     ): Recorder.Outcome = Recorder(root, env).record(RecordWriter.Review(report, base, head, kind, previous, run))
 
@@ -125,6 +125,12 @@ class Reviews(
     companion object {
         /** The run ID of the reviews of the tests. */
         const val RUN = "20261205T100000Z"
+
+        /** The session of pi, whose records are unwitnessed. */
+        val UNWITNESSED = mapOf(WitnessCheck.PI_SESSION to "p-1")
+
+        /** The part of the areas of the brief of a reviewer of a short review that checks all seven areas. */
+        val ALL_AREAS: String = ReviewAreas.ALL.entries.joinToString { (key, title) -> "$key ($title)" }
         private const val SHORT = 9
     }
 }

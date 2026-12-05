@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
@@ -19,8 +20,8 @@ import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
 
 /**
- * The command lines of `review-record` and `check-review`, with the lines that Git gives the hook `pre-push`, outside
- * a session of a client, whose variables the tests leave out.
+ * The command lines of `review-record` and `check-review`, with the lines that Git gives the hook `pre-push`. A record
+ * comes from a session of pi, so that it is unwitnessed.
  */
 class ReviewCommandsTest {
     @TempDir
@@ -55,11 +56,15 @@ class ReviewCommandsTest {
         val unchecked = run("check-review", "$base..$head")
         val plan = run("review-record", "--plan", "--base", base, "--head", head)
         val (code, id, _) =
-            run("review-record", "--report", report, "--base", base, "--head", head, "--kind", "full", "--run", "r1")
+            run(
+                "review-record",
+                *arrayOf("--report", report, "--base", base, "--head", head, "--kind", "full", "--run", "r1"),
+                env = Reviews.UNWITNESSED
+            )
         val open = run("check-review", "$base..$head")
         val accepted = run("review-record", "--accepted", id, "F1", "the cost is too high")
 
-        assertThat(plan.second).isEqualTo("target: $head")
+        assertThat(plan.second.lines()).contains("target: $head", "lines: 2", "kind: short")
         assertThat(unchecked.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
@@ -68,20 +73,26 @@ class ReviewCommandsTest {
         assertThat(accepted.third).contains("maintainer")
     }
 
-    private fun pin(checksum: String) =
-        reviews.commit(
-            "mise.toml",
-            "[tools]\n\"http:code-slop-cli\" = { version = \"2027-01\", checksum = \"sha256:$checksum\" }\n"
-        )
+    private fun pin(
+        checksum: String,
+        version: String = "2027-01"
+    ) = reviews.commit(
+        "mise.toml",
+        "[tools]\n\"http:code-slop-cli\" = { version = \"$version\", checksum = \"sha256:$checksum\" }\n"
+    )
+
+    private fun installed(version: String = "2027-01"): Path {
+        val jar = work.resolve("mise/installs/http-code-slop-cli/$version/code-slop-cli-$version.jar")
+        Files.createDirectories(jar.parent)
+        JarOutputStream(Files.newOutputStream(jar), manifestOfTheseClasses()).close()
+        return jar
+    }
 
     @Test
     fun `runs the jar that the commit of the remote pins, and fails when that jar is missing`() {
         val bare = reviews.remote()
         val data = work.resolve("mise")
-        val jar = data.resolve("installs/http-code-slop-cli/2027-01/code-slop-cli-2027-01.jar")
-        Files.createDirectories(jar.parent)
-        JarOutputStream(Files.newOutputStream(jar), manifestOfTheseClasses()).close()
-        val head = pin(JarPin.sha256(jar))
+        val head = pin(JarPin.sha256(installed()))
         reviews.repository.git("push", "-q", "origin", "main")
         val next = reviews.commit("src/app.sh", "echo two\n")
         val line = "refs/heads/main $next refs/heads/main $head\n"
@@ -102,6 +113,43 @@ class ReviewCommandsTest {
         assertThat(delegated.third).contains("jar")
         assertThat(missing.first).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(missing.third).contains("2027-01")
+    }
+
+    @Test
+    fun `passes a push with a note when the remote pins a release before check-review, as in a consumer update`() {
+        val bare = reviews.remote()
+        val old = pin(JarPin.sha256(installed("2026-12_rev2")), "2026-12_rev2")
+        reviews.repository.git("push", "-q", "origin", "main")
+        val update = pin("1".repeat(64), "2026-12_rev3")
+        val line = "refs/heads/main $update refs/heads/main $old\n"
+        val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
+
+        val push = run("check-review", "--pre-push", "origin", bare.toString(), input = line, env = env)
+
+        assertThat(push.first).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(push.second).contains("2026-12_rev2", PinnedJar.FIRST_CHECK_REVIEW, "refs/heads/main")
+    }
+
+    @Test
+    fun `takes the jar that the configuration of each ref pins, not the one of the first ref`() {
+        val bare = reviews.remote()
+        val current = pin("0".repeat(64), Cli.VERSION)
+        reviews.repository.git("push", "-q", "origin", "main")
+        reviews.repository.git("switch", "-q", "-c", "release")
+        val pinned = pin("1".repeat(64))
+        reviews.repository.git("push", "-q", "origin", "release")
+        val next = reviews.commit("src/app.sh", "echo two\n")
+        val lines =
+            "refs/heads/main $next refs/heads/main $current\n" + "refs/heads/release $next refs/heads/release $pinned\n"
+        val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
+
+        val push = run("check-review", "--pre-push", "origin", bare.toString(), input = lines, env = env)
+
+        assertThat(push.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(push.third.lines().filter { "refs/heads/" in it || "2027-01" in it })
+            .anyMatch { it.startsWith("refs/heads/main:") && next.take(12) in it }
+            .anyMatch { "2027-01" in it }
+            .noneMatch { it.startsWith("refs/heads/release:") }
     }
 
     private fun manifestOfTheseClasses(): Manifest =
