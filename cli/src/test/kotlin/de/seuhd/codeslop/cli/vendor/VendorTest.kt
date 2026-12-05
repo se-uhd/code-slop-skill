@@ -119,16 +119,16 @@ class VendorTest {
                 $$"#!/bin/sh\nmake lint && code-slop check-review --pre-push \"$@\"\n",
                 "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
                 $$"#!/bin/sh\nexit 0\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
-                "#!/bin/sh\nfalse && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n",
-                "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\necho \"other checks passed\"\n",
-                "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" &\n"
+                $$"#!/bin/sh\nfalse && \"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
+                $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\necho \"other checks passed\"\n",
+                $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" &\n"
             ).map { checked(required, it) }
         val calls =
             listOf(
-                "#!/bin/sh\nmake lint && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" || exit 1\n",
-                "#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$CALLED \"${'$'}@\"\n",
-                "#!/bin/sh\nsh \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" || exit 1\n" +
-                    "git lfs pre-push \"${'$'}@\"\n"
+                $$"#!/bin/sh\nmake lint && \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n",
+                $$"#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$$CALLED \"$@\"\n",
+                $$"#!/bin/sh\nsh \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n" +
+                    $$"git lfs pre-push \"$@\"\n"
             ).map { checked(required, it) }
 
         assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\n")
@@ -151,7 +151,7 @@ class VendorTest {
         repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath .githooks\"\n")
         repository.write(
             ".githooks/pre-push",
-            "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" || exit 1\n"
+            $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n"
         )
 
         vendor(config = required()).write()

@@ -10,13 +10,13 @@ class HookCallTest {
     @ParameterizedTest
     @ValueSource(
         strings = [
-            "\"$DIR/$CALLED\" \"\$@\" || exit 1",
-            "exec \"$DIR/$CALLED\" \"\$@\"",
-            "sh \"$DIR/$CALLED\" \"\$@\" || exit 1",
-            "bash -e -- \"$DIR/$CALLED\" \"\$@\"",
-            "make lint\nif [ -n \"\$SKIP\" ]; then exit 0; fi\n\"$DIR/$CALLED\" \"\$@\"",
-            "[ -z \"\$CI\" ] || exit 0\n\"$DIR/$CALLED\" \"\$@\"",
-            "false && echo skipped\n\"$DIR/$CALLED\" \"\$@\"",
+            $$"\"$$DIR/$$CALLED\" \"$@\" || exit 1",
+            $$"exec \"$$DIR/$$CALLED\" \"$@\"",
+            $$"sh \"$$DIR/$$CALLED\" \"$@\" || exit 1",
+            $$"bash -e -- \"$$DIR/$$CALLED\" \"$@\"",
+            $$"make lint\nif [ -n \"$SKIP\" ]; then exit 0; fi\n\"$$DIR/$$CALLED\" \"$@\"",
+            $$"[ -z \"$CI\" ] || exit 0\n\"$$DIR/$$CALLED\" \"$@\"",
+            $$"false && echo skipped\n\"$$DIR/$$CALLED\" \"$@\"",
             $$"false && make lint || \"$$DIR/$$CALLED\" \"$@\"",
             $$"exec 2>&1\n\"$$DIR/$$CALLED\" \"$@\"",
             $$"set -eu\n\"$$DIR/$$CALLED\" \"$@\"\necho \"other checks passed\"",

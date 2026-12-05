@@ -110,7 +110,7 @@ class GitHookScriptsTest {
     @Test
     fun `an own pre-push that calls the copy of vendor lets a push go once vendor keeps it as a hook that exits 0`() {
         script(".githooks/code-slop-pre-push", plugin("hooks/pre-push-stub"))
-        vendored("pre-push" to "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/code-slop-pre-push\" \"${'$'}@\" || exit 1\n")
+        vendored("pre-push" to $$"#!/bin/sh\n\"$(dirname \"$0\")/code-slop-pre-push\" \"$@\" || exit 1\n")
         java(exitCode = 2)
 
         val (code, output) = push(repository.root, "main")
@@ -123,7 +123,7 @@ class GitHookScriptsTest {
     fun `an own pre-push that runs the copy of vendor through sh passes the refs on to check-review`() {
         script(".githooks/code-slop-pre-push", plugin("hooks/pre-push"))
         vendored(
-            "pre-push" to "#!/bin/sh\nsh \"${'$'}(dirname \"${'$'}0\")/code-slop-pre-push\" \"${'$'}@\" || exit 1\n"
+            "pre-push" to $$"#!/bin/sh\nsh \"$(dirname \"$0\")/code-slop-pre-push\" \"$@\" || exit 1\n"
         )
         java(exitCode = 2)
 
