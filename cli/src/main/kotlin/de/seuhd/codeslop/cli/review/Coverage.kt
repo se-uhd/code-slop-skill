@@ -144,9 +144,8 @@ class Coverage(
         reached: Reached
     ): Boolean {
         val tree = checkNotNull(trees.tree(commit))
-        val parent =
-            if (tree in reached.trees) null else trees.parents(commit).firstOrNull { trees.tree(it) in reached.trees }
-        return parent != null && tree !in open && exempt(parent, commit) && reached.trees.add(tree)
+        val parents = if (tree in reached.trees || tree in open) emptyList() else trees.parents(commit)
+        return parents.any { trees.tree(it) in reached.trees && exempt(it, commit) } && reached.trees.add(tree)
     }
 
     private fun rebased(

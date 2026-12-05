@@ -1549,15 +1549,16 @@ them is the tree of a commit of the push or of the remote, which are ancestors o
 defect thus needs the commit of its fix, and the output names that commit. A short review counts only while its chain of
 short reviews and verification passes since the last full review has fewer than `[review] short-lines` changed lines,
 whatever the order in which `review-record` wrote them. An exempt change reaches the tree of a pushed commit from the
-tree of its parent. A rebase or a merge reaches the tree that `git merge-tree --write-tree --merge-base` gives for the
-change of a chain from its first node, or for one reviewed commit, onto a commit of the remote, when no conflict was
-resolved, and the output names that commit as not reviewed together with the change. A pushed commit is covered when its
-tree is reached, so a prefix of a reviewed range, a merge, an empty commit, a squash, and a split need no rule of their
-own, and a commit with a tree that no review saw stays uncovered. The tree of a reviewed working tree also covers a
-commit that adds some of its untracked files with the same content. The output names each run of uncovered commits
-without an open finding with the command of the review, short or full by its changed lines and the lines of the chain of
-short reviews before it, each open finding with the command of the verification pass, and the records of the push with
-their cost. Exit code 2 refuses the push.
+reached tree of any of its parents, such as the commit of the feature that a merge of the remote joins with an exempt
+change. A rebase or a merge reaches the tree that `git merge-tree --write-tree --merge-base` gives for the change of a
+chain from its first node, or for one reviewed commit, onto a commit of the remote, when no conflict was resolved, and
+the output names that commit as not reviewed together with the change. A pushed commit is covered when its tree is
+reached, so a prefix of a reviewed range, a merge, an empty commit, a squash, and a split need no rule of their own, and
+a commit with a tree that no review saw stays uncovered. The tree of a reviewed working tree also covers a commit that
+adds some of its untracked files with the same content. The output names each run of uncovered commits without an open
+finding with the command of the review, short or full by its changed lines and the lines of the chain of short reviews
+before it, each open finding with the command of the verification pass, and the records of the push with their cost.
+Exit code 2 refuses the push.
 
 `ExemptChanges` takes each key from the stricter configuration of the commit of the ref and of the default branch: each
 manifest of `vendor` and each directory of the Git hooks that one of them names, and only the copies that both vendor
