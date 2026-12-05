@@ -119,7 +119,9 @@ class VendorTest {
                 "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"${'$'}@\"\n",
                 "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
                 "#!/bin/sh\nexit 0\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n",
-                "#!/bin/sh\nfalse && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n"
+                "#!/bin/sh\nfalse && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n",
+                "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\necho \"other checks passed\"\n",
+                "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" &\n"
             ).map { checked(required, it) }
         val calls =
             listOf(
@@ -138,7 +140,7 @@ class VendorTest {
             .allSatisfy {
                 assertThat(it.path).isEqualTo("tools/hooks/pre-push")
                 assertThat(it.message).contains(CALLED)
-            }.hasSize(7)
+            }.hasSize(9)
         assertThat(calls.flatMap { it.violations }).isEmpty()
     }
 

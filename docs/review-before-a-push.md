@@ -113,10 +113,13 @@ apart to stay within the limit of its length.
   them.
 * `vendor --check` reads the call of `code-slop-pre-push` in an own hook by its form. A command that runs the file by
   its path, through `exec`, or through `sh` or `bash` counts. A comment, a string, a call after an unconditional `exit`
-  or `exec` of the script, and a call that `false &&` or `true ||` skips do not. The check has these limits: A call in
-  a branch or a function that never runs, such as `if false`, counts, a call after an `exit` in a group or a subshell
-  counts as dead, and a call through a variable does not count. It cannot tell whether the exit code of the call stops
-  the push. Within the threat model of ADR 016, it guards against an own hook that forgets the call, not against one
+  or `exec` of the script, and a call that `false &&` or `true ||` skips do not. The exit code of the call has to stop
+  the push: The call is the last command of the script, runs through `exec`, is followed by `|| exit` with a status
+  other than 0, or runs under `set -e` without `&&` or `||` after it, and it never runs in the background or in a
+  pipeline. The check has these limits: A call in a branch or a function that never runs, such as `if false`, counts,
+  a call at the end of a branch or a function counts as the last command, a call after an `exit` in a group or a
+  subshell counts as dead, and a call through a variable or followed by `|| { ...; exit 1; }` does not count. Within
+  the threat model of ADR 016, it guards against an own hook that forgets the call or its exit code, not against one
   that skips it on purpose. `check-review` refuses a call without a line on its standard input, because Git gives
   `pre-push` a line for each pushed ref, so that an own hook that reads the input first, such as `git lfs pre-push`,
   does not let every push go unchecked. The note of `vendor` says to call `code-slop-pre-push` before such a command.
