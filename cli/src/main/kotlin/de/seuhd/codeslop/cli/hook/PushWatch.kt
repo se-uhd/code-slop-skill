@@ -88,7 +88,7 @@ class PushWatch(
         before: String,
         after: String
     ): String? {
-        val problem = if (before == after) null else PushHooks.problem(worktree, config)
+        val problem = if (before == after) null else PushHooks.problem(worktree, worktree, config, null)
         return problem?.let {
             "code-slop: the hooks of a push in $worktree changed from $before to $after (the directory of the hooks, " +
                 "then the hashes of pre-push and code-slop-pre-push), and Git no longer runs the vendored hook: " +
