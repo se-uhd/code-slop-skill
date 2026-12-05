@@ -34,7 +34,9 @@ apart to stay within the limit of its length.
 * A finding starts as `open`. A verification pass closes it: `adversarial-review-diff --previous <record>` gives each
   open finding and the diff from the reviewed head tree to the new tree to one subagent. The subagent reruns the
   reproduction of each finding on the new tree, states each as `closed`, `closed in part`, or `open`, and reviews the
-  changed lines for new defects. Its result is a new record from the old head tree to the new one.
+  changed lines for new defects. Its result is a new record from the old head tree to the new one. A record has at
+  most one verification pass, so that a second pass cannot override the verdicts of the first; the next pass starts
+  from the record of the last one.
 * A full review is needed again only when the fix changes a production file that no open finding names, or when the
   tests, the test data, and the production files of the fixes since the last full review of the branch have more than
   `[review] verify-lines` changed lines (default 200). The changelog and the files in `docs/` count as part of the fix
@@ -111,7 +113,9 @@ apart to stay within the limit of its length.
 * `vendor --check` reads the call of `code-slop-pre-push` in an own hook by its form: a command that runs the file
   counts, also in a branch or a function that never runs, and a comment, a string, or a call through a variable does
   not. It cannot tell whether the call runs and whether its exit code stops the push. Within the threat model of ADR
-  016, it guards against an own hook that forgets the call, not against one that skips it on purpose.
+  016, it guards against an own hook that forgets the call, not against one that skips it on purpose. `check-review`
+  refuses a call without a line on its standard input, because Git gives `pre-push` a line for each pushed ref, so
+  that an own hook that reads the input first, such as `git lfs pre-push`, does not let every push go unchecked.
 * The guard of the agent does not compute the range. It allows a push only in the form `git [-C <dir>] push <options>
   [<remote> <refspec>...]`, without `--no-verify`, `--mirror`, a ref of `refs/code-slop/`, an assignment of the
   environment, or another global option, and only while Git would run the vendored `pre-push`. It gives every other

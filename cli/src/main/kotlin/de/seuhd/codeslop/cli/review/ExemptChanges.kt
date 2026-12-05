@@ -10,17 +10,22 @@ import de.seuhd.codeslop.cli.vendor.Vendor
  * of this version, or a pin of code-slop that moves to a later version and changes nothing but the version and the
  * checksum. A pin is in the mise configuration and in `gradle/verification-metadata.xml`. A path of `[review] exempt`
  * passes when its changed lines match its pattern. A change of the configuration, of the manifest of `vendor`, or of a
- * Git hook is never exempt. The [config] is the one of the commit of the remote, whose jar runs the check.
+ * Git hook is never exempt. The [configs] are those of the commits of the remote, and the stricter one of each key
+ * counts: each manifest and each directory of the hooks, and only the copies that each configuration vendors.
  */
 class ExemptChanges(
     private val trees: Trees,
-    private val config: Config,
-    private val review: ReviewConfig = ReviewConfig(config),
-    private val vendored: () -> Map<String, String> = { Vendor(trees.root, config, version = VERSION).files() }
+    private val configs: List<Config>,
+    private val review: ReviewConfig = configs.map { ReviewConfig(it) }.reduce(ReviewConfig::stricter),
+    private val vendored: () -> Map<String, String> = {
+        configs
+            .map { Vendor(trees.root, it, version = VERSION).files() }
+            .reduce { kept, other -> kept.filter { (path, text) -> other[path] == text } }
+    }
 ) {
     private val files by lazy(vendored)
-    private val manifest = config.string("vendor.manifest") ?: Vendor.MANIFEST
-    private val hooks = (config.string("hook.git-hooks-path") ?: DEFAULT_HOOKS).trimEnd('/')
+    private val manifests = configs.map { it.string("vendor.manifest") ?: Vendor.MANIFEST }.toSet()
+    private val hooks = configs.map { (it.string("hook.git-hooks-path") ?: DEFAULT_HOOKS).trimEnd('/') }.toSet()
 
     /** The changed lines of each file from the commit or tree [from] to [to] whose change is not exempt. */
     fun reviewed(
@@ -43,7 +48,7 @@ class ExemptChanges(
         path: String
     ): Boolean =
         when {
-            path in Config.FILE_NAMES || path == manifest || path.startsWith("$hooks/") -> {
+            path in Config.FILE_NAMES || path in manifests || hooks.any { path.startsWith("$it/") } -> {
                 false
             }
 

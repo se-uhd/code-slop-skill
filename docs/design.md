@@ -1463,13 +1463,14 @@ two runs has no run. From the result, the witness keeps the verdict of a disprov
 on each finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the ID and the
 severity of each of its new findings (`### new-<n>.` and its line `Severity:`). Each end of a subagent replaces its
 result, so that the last result of a subagent that `SendMessage` continued counts, and the witness keeps the SHA-256 of
-each text of `SendMessage` to a subagent of the session. Claude Code passes the brief in `PreToolUse` of `Agent`, the
-agent ID, the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in
-`SubagentHandback`, `PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of `Agent` in the fixtures follow the
-fields `agentId`, `content`, `totalDurationMs`, and `totalTokens` of the tool result, which no hook has recorded yet.
-The template `claude-settings.json` registers these events, also `SendMessage`, and `vendor --check` needs them only
-with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists the part
-`review`, which the CLI writes at each prompt from the configuration of HEAD.
+each text of `SendMessage` with the subagent of its ID or of its name, which the call of `Agent` gave, or with each
+subagent of the session when it names none of them. Claude Code passes the brief in `PreToolUse` of `Agent`, the agent
+ID, the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in `SubagentHandback`,
+`PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of `Agent` in the fixtures follow the fields `agentId`,
+`content`, `totalDurationMs`, and `totalTokens` of the tool result, which no hook has recorded yet. The template
+`claude-settings.json` registers these events, also `SendMessage`, and `vendor --check` needs them only with `[review]
+required = true`. The launcher starts the JVM for them only where the record of the turn lists the part `review`, which
+the CLI writes at each prompt from the configuration of HEAD.
 
 `WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command, of
 `CODEX_THREAD_ID` of Codex, or of `PI_SESSION_ID` of pi, and outside a session of these clients `review-record` records
@@ -1484,9 +1485,10 @@ finding that a disprover confirmed is in the line `Areas:` of one finding of the
 disprover confirmed, and each finding of the report names a confirmed finding. The verifier states a verdict on each
 open finding of the previous record, the report gives the same states, and the record takes them from the verifier, also
 an acceptance. Each new finding of the verifier is in the line `Areas:` of one new finding of the report, by its ID
-`new-<n>` and with its severity, as a finding of a disprover is. A refusal names each subagent of the session that the
-witness left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends the
-brief encrypted, and pi passes no result to its extension, so a record of these clients has no witness. Such a record is
+`new-<n>` and with its severity, as a finding of a disprover is. A subagent that got a message from the main agent
+counts as no witness, because its result is not its own. A refusal names each subagent of the session that the witness
+left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends the brief
+encrypted, and pi passes no result to its extension, so a record of these clients has no witness. Such a record is
 `unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a record comes
 from the events: the subagents, the minutes from the first start to the last end, and the tokens where the client passes
 them.
@@ -1494,18 +1496,19 @@ them.
 ### Findings and the fix round
 
 A finding of a full or a short review starts as `open`, whatever the report says. A verification pass (`--kind verify
---previous <record>`) starts at the head of the previous record, carries each finding of the chain with the state of its
-report, and adds its new findings, numbered after the highest ID of the chain, as `open`. The last record that states a
-finding decides its state, so that a verification pass that finds a closed defect again opens it again. A finding that
-the report does not state keeps its state. A finding that the verification pass states as `accepted` stays open until
-`review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or more words. Without the
-confirmation of a verification pass, the command needs the option `--maintainer`, which stands for the permission of the
-maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. Until part 2 of ADR 016 adds
-the prompt of the hook before each command with that option, the command refuses `--maintainer` while
-`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer runs it, in a
-terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record> <finding> <commit>`
-names a commit after the reviewed head as the fix, which the next verification pass checks, and leaves the state as it
-is.
+--previous <record>`) starts at the head of the previous record, and a record has at most one, so that a second pass
+cannot override the verdicts of the first, and the refusal names the pass to continue from. It carries each finding of
+the chain with the state of its report, and adds its new findings, numbered after the highest ID of the chain, as
+`open`. The last record that states a finding decides its state, so that a verification pass that finds a closed defect
+again opens it again. A finding that the report does not state keeps its state. A finding that the verification pass
+states as `accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of
+two or more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which
+stands for the permission of the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the
+record. Until part 2 of ADR 016 adds the prompt of the hook before each command with that option, the command refuses
+`--maintainer` while `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer
+runs it, in a terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record>
+<finding> <commit>` names a commit after the reviewed head as the fix, which the next verification pass checks, and
+leaves the state as it is.
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
 review. A verification pass changes only the tests, the test data, and the production files that an open finding of the
@@ -1529,7 +1532,9 @@ the latest release with `check-review`, where a commit without a pin stands for 
 code-slop, by its version or by its checksum, the command runs that jar for the lines of this ref from the data
 directory of mise, after the check of its checksum (`PinnedJar`), and fails when the jar is missing. A pin of a release
 before 2026-12_rev4, the first with `check-review`, lets the push of its refs go with a note, so that a consumer can
-push the update of code-slop. A push of `refs/code-slop/` is refused.
+push the update of code-slop. A push of `refs/code-slop/` is refused, and so is a call without a line on stdin, because
+Git gives `pre-push` a line for each pushed ref: An own hook that reads the standard input before it calls the hook of
+code-slop, such as `git lfs pre-push`, used it up.
 
 `Coverage` starts at the trees of the commits of the remote. A chain of records, linked by `--previous`, reaches from
 its first reached node each later node that no finding blocks. A finding blocks the nodes from its own node up to the
@@ -1551,13 +1556,14 @@ without an open finding with the command of the review, short or full by its cha
 short reviews before it, each open finding with the command of the verification pass, and the records of the push with
 their cost. Exit code 2 refuses the push.
 
-`ExemptChanges` exempts a change of a tree when each changed file is a copy of `vendor` with the text that this jar
-writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum and
-keeps the rest of the line, so that the URL stays the one of the releases of code-slop and `mise install` checks the
-jar against the checksum, a line
-of a component of code-slop in `gradle/verification-metadata.xml` that moves to a later version, or a file of
-`[review] exempt` whose changed lines match its pattern. A change of the configuration of code-slop, of the manifest of
-`vendor`, or of a file in the directory of the Git hooks is never exempt.
+`ExemptChanges` takes each key from the stricter configuration of the commit of the ref and of the default branch: each
+manifest of `vendor` and each directory of the Git hooks that one of them names, and only the copies that both vendor
+with the same text. It exempts a change of a tree when each changed file is a copy of `vendor` with the text that this
+jar writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum and
+keeps the rest of the line, so that the URL stays the one of the releases of code-slop and `mise install` checks the jar
+against the checksum, a line of a component of code-slop in `gradle/verification-metadata.xml` that moves to a later
+version, or a file of `[review] exempt` whose changed lines match its pattern. A change of the configuration of
+code-slop, of the manifest of `vendor`, or of a file in the directory of the Git hooks is never exempt.
 
 ### Hook of Git
 

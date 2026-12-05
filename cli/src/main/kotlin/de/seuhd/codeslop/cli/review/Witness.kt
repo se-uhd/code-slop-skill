@@ -12,7 +12,7 @@ import java.time.Instant
  * keep the hashes of the brief and of the result, the roles and the run of [Briefs] that the brief names, the time, and
  * the usage. Claude Code passes the brief before the call of `Agent` and the agent ID and the usage after it. The
  * result comes in `SubagentHandback`, after a call in the foreground, or in `SubagentStop`. The witness keeps the hash
- * of each text that `SendMessage` gives a subagent, and each later end replaces the result before it.
+ * of each text of `SendMessage` with the subagent of its ID or name, or with each subagent when it names none of them.
  */
 class Witness(
     load: () -> Briefs = Briefs::bundled,
@@ -65,6 +65,7 @@ class Witness(
             Subagent(
                 call = call,
                 client = event.client,
+                name = (event.input["name"] ?: event.input["description"]) as? String,
                 brief = sha256(brief),
                 roles = briefs.roles(brief),
                 run = briefs.run(brief),
@@ -135,10 +136,23 @@ class Witness(
         session: Session
     ) {
         val text = Handovers.brief(event) ?: return
-        val agent = (event.input["to"] ?: event.input["recipient"]) as? String ?: return
+        val to = (event.input["to"] ?: event.input["recipient"]) as? String
         session.update { record ->
-            val known = record.subagents.firstOrNull { it.agent == agent } ?: return@update record
-            record.copy(subagents = put(record.subagents, known.copy(messages = known.messages + sha256(text))))
+            val started = record.subagents.filter { it.call.isNotEmpty() }
+            val byId = started.filter { it.agent == to }
+            val named = byId.ifEmpty { started.filter { to != null && it.name == to } }.ifEmpty { started }
+            val hash = sha256(text)
+            val updated =
+                named.fold(record.subagents) { all, agent ->
+                    put(
+                        all,
+                        agent.copy(
+                            messages =
+                                agent.messages + hash
+                        )
+                    )
+                }
+            record.copy(subagents = updated)
         }
     }
 

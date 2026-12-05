@@ -21,7 +21,10 @@ class ExemptChangesTest {
     ): Boolean {
         val from = commit(path, before)
         val to = commit(path, after)
-        return ExemptChanges(Trees(reviews.root), Config.committed(reviews.root, from)) { vendored }.exempt(from, to)
+        return ExemptChanges(
+            Trees(reviews.root),
+            listOf(Config.committed(reviews.root, from))
+        ) { vendored }.exempt(from, to)
     }
 
     private fun commit(
@@ -85,6 +88,23 @@ class ExemptChangesTest {
         assertThat(
             exempt(file, component("2027-01"), component("2027-01").replace("value=\"1\"", "value=\"2\""))
         ).isFalse()
+    }
+
+    @Test
+    fun `never exempts the directory of the hooks or the manifest that the configuration of either commit names`() {
+        val config = { text: String -> Config.parse(reviews.root, "code-slop.toml", text) }
+        val listed = config("[review]\nexempt = [\"hooks/**\", \"meta/**\"]\n")
+        val strict = config("[review]\nexempt = [\"hooks/**\", \"meta/**\"]\n[hook]\ngit-hooks-path = \"hooks\"\n")
+        val manifest =
+            config("[review]\nexempt = [\"hooks/**\", \"meta/**\"]\n[vendor]\nmanifest = \"meta/vendor.tsv\"\n")
+        val from = commit("hooks/pre-push", "#!/bin/sh\n")
+        val to = commit("meta/vendor.tsv", "a\n").also { commit("hooks/pre-push", "#!/bin/sh\nexit 0\n") }
+        val head = reviews.head()
+        val exempt = { configs: List<Config> -> ExemptChanges(Trees(reviews.root), configs) { emptyMap() } }
+
+        assertThat(exempt(listOf(listed)).exempt(from, head)).isTrue()
+        assertThat(exempt(listOf(listed, strict)).exempt(to, head)).isFalse()
+        assertThat(exempt(listOf(listed, manifest)).exempt(from, to)).isFalse()
     }
 
     @Test

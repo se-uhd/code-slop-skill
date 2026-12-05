@@ -117,6 +117,7 @@ object ReviewCommands {
             options.positional.singleOrNull()
                 ?: throw UsageException("--pre-push takes the name and the URL of the remote")
         val updates = PushCheck.Update.parse(terminal.input.readBytes().toString(Charsets.UTF_8))
+        if (updates.isEmpty()) return terminal.report(CheckResult(failures = listOf(NO_REFS)))
         val byPin =
             updates.groupBy { update ->
                 pinned
@@ -191,6 +192,11 @@ object ReviewCommands {
     private val RECORD_OPTIONS =
         setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--run", "--accepted", "--fixed")
     private const val PLAN = "--plan"
+    private const val NO_REFS =
+        "check-review --pre-push got no ref on its standard input, which Git gives each pre-push with a line " +
+            "for each pushed ref, so the check refuses the push. An own hook that reads the standard input " +
+            "before it calls the hook of code-slop, such as git lfs pre-push, uses it up: Save the input " +
+            "first, and give it to both."
     private const val MAINTAINER = "--maintainer"
     private const val RUN = "--run names the run ID of the review, which the line of the run of each brief names"
 

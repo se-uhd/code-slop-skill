@@ -10,6 +10,8 @@ data class Subagent(
     /** The ID of the subagent, which the end of the call and `SubagentStop` name. */
     val agent: String? = null,
     val client: String = "claude",
+    /** The name that the call of `Agent` gave the subagent, by which `SendMessage` can address it. */
+    val name: String? = null,
     /** The SHA-256 of the brief, or null when the client hides it. */
     val brief: String? = null,
     /** The roles of [Briefs] that the brief fills, each with the text of its part of the areas. */
@@ -27,7 +29,7 @@ data class Subagent(
     val states: Map<String, String>? = null,
     /** The new findings in the result of a verification pass, `new-<n>`, each with its severity. */
     val added: Map<String, String>? = null,
-    /** The SHA-256 of each text that `SendMessage` gave the subagent after its brief. */
+    /** The SHA-256 of each text that `SendMessage` gave the subagent after its brief, so that it is no witness. */
     val messages: List<String> = emptyList(),
     val tokens: Long? = null,
     val millis: Long? = null
@@ -66,6 +68,7 @@ data class Subagent(
             "call" to call,
             "agent" to agent,
             "client" to client,
+            "name" to name,
             "brief" to brief,
             "roles" to roles,
             "run" to run?.let { mapOf("id" to it.id, "base" to it.base, "target" to it.target) },
@@ -119,6 +122,7 @@ data class Subagent(
                     call = call,
                     agent = fields["agent"] as? String,
                     client = fields["client"] as? String ?: "claude",
+                    name = fields["name"] as? String,
                     brief = fields["brief"] as? String,
                     roles = strings(fields["roles"]),
                     run = run(fields["run"]),

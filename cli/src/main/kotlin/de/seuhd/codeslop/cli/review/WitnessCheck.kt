@@ -127,6 +127,7 @@ class WitnessCheck(
             named == null -> "its brief has no line of the run"
             named.id != run.id -> "its brief names the run ${named.id}"
             !agent.belongsTo(run) -> "its brief names the range ${named.base}..${named.target}"
+            agent.messages.isNotEmpty() -> "the main agent sent it a message, so its result is not its own"
             agent.call in used -> "the record ${used[agent.call]} holds its result"
             else -> null
         }

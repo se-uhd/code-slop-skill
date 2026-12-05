@@ -169,7 +169,8 @@ head of the record, and the target is the working tree or a commit that the user
 1. **Scope and record.** Do step 1 above with the head of the record as the base. Find the folder of the record below
    `$(git rev-parse --git-common-dir)/code-slop/reviews/`. It holds the record, with the state of each finding, and
    the copy of its report, with the evidence. The ref `refs/code-slop/reviews/<record id>` points to the head of the
-   record.
+   record. A record has at most one verification pass, so a later pass starts from the record of the last pass, which
+   `review-record` names when it refuses another one.
 
 2. **Size of the fix.** The production files of the fix are its changed files without the tests, the test data, the
    changelog, and the files in `docs/`. Each production file of the fix has to be in the line `Files:` of an open
