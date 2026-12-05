@@ -71,6 +71,9 @@ The parts of the decision, from the record of a review to the review skills, are
   Kitty keeps the review skills.
 * Each push of reviewed work costs one review, and each fix a verification pass. The record shows the cost of each,
   and the reminder makes larger batches the default.
+* Only Claude Code witnesses a review. Codex sends the brief of a subagent encrypted, and pi passes no result of a
+  subagent to its extension, so a review in Codex or pi gives an `unwitnessed` record, which `[review] witnessed = true`
+  refuses.
 * A record is local to its clone. A push from another clone of the same trees needs its own review, or a copy of the
   folder of the records.
 * An agent that pushes with the tools of the session cannot push without a review. A script, a task of mise or make,
@@ -78,5 +81,6 @@ The parts of the decision, from the record of a review to the review skills, are
   it updated a remote-tracking ref of this clone. A push to a URL and a push from another clone leave no such entry.
 * The report template gets ids in the headings of section 3, which `review-record` reads, and sections 6 ("Questions")
   and 8 ("Outside the diff") hold no findings.
-* The tests use the five review reports of seuhd-infra of 2026-12-04 and the four reports of the rev3 reviews of
-  code-slop, each converted to the template, as data.
+* The tests use three review reports, each converted to the template, as data: the review of code-slop 2026-12_rev3
+  as a full review, the review of 2026-12-05 of a fix for a test in a loop as a short review, and pass 2 of the SSH key
+  scan of seuhd-infra as a verification pass (`cli/src/test/resources/variants/review/`).

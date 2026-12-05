@@ -24,9 +24,10 @@ apart to stay within the limit of its length.
 * `review-record` refuses a report whose findings differ from those that the disprovers confirmed in their results, by
   their IDs and severities, or whose states differ from those of the verifier, and a report without the subagents of
   its kind. It takes the cost from these events, not from the agent.
-* The client of the session decides whether a review can be witnessed: Claude Code always, Codex and pi with a tool for
-  subagents. A record of a client without one is `unwitnessed`, the check names it at each push, and
-  `[review] witnessed = true` refuses it. Missing events in a client that has them make no record.
+* Only Claude Code witnesses a review. Codex sends the brief of a subagent encrypted, and pi passes no result of a
+  subagent to its extension, so a record of Codex or pi, also of a review with subagents, is `unwitnessed`. The check
+  names such a record at each push, and `[review] witnessed = true` refuses it. Missing events in Claude Code make no
+  record.
 
 ## Findings and the fix round
 
