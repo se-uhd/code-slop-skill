@@ -8,7 +8,7 @@ import java.time.Instant
 
 /**
  * Writes the record of one review: the nodes of its [ReviewRange], the findings of the report with the node from which
- * their lines exist, and the witness of [WitnessCheck].
+ * their lines exist, and the witness of [WitnessCheck], within the [FixLimits] of its kind.
  */
 class RecordWriter(
     private val trees: Trees,
@@ -63,7 +63,7 @@ class RecordWriter(
         val (findings, missing) = findings(id, report.findings, previous, nodes, range)
         val violations =
             report.problems.map { Violation(review.report, null, "$it.") } +
-                limits(previous, base) + witness.violations + missing
+                limits(previous, base, head) + witness.violations + missing
         return if (violations.isNotEmpty()) {
             Recorder.Outcome(null, CheckResult(violations = violations))
         } else {
@@ -92,10 +92,13 @@ class RecordWriter(
 
     private fun limits(
         previous: ReviewRecord?,
-        base: Node
+        base: Node,
+        head: Node
     ): List<Violation> {
+        val fixes = FixLimits(trees, store, limits)
         val chain = "ends at the tree ${previous?.head?.tree?.take(SHORT)}, not at the base of this pass."
-        return listOfNotNull(previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) })
+        return listOfNotNull(previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) }) +
+            previous?.let { fixes.verify(it, head.tree) }.orEmpty()
     }
 
     private fun fail(reason: String): Nothing = throw Refused(reason)

@@ -195,8 +195,9 @@ class Cli(
                 Usage(
                     "review-record",
                     "--report <path> --base <commit> --head <commit|worktree>\n--kind full|short|verify " +
-                        "[--previous <record>]",
-                    "record a review"
+                        "[--previous <record>]\n| --accepted <record> <finding> <reason>\n" +
+                        "| --fixed <record> <finding> <commit>",
+                    "record a review, or the state of a finding"
                 ),
                 Usage(
                     "mutation",

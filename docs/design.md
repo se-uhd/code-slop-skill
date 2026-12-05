@@ -1430,3 +1430,19 @@ the verifier. Codex sends the brief encrypted, and pi passes no result to its ex
 and of a command outside a client has no witness. Such a record is `unwitnessed`, the check names it at each push, and
 `[review] witnessed = true` refuses it. The cost of a record comes from the events: the subagents, the minutes from the
 first start to the last end, and the tokens where the client passes them.
+
+### Findings and the fix round
+
+A finding of a full or a short review starts as `open`, whatever the report says. A verification pass (`--kind verify
+--previous <record>`) starts at the head of the previous record, carries each finding of the chain with the state of
+its report, and adds its new findings, numbered after the highest ID of the chain, as `open`. A finding that the chain
+gives as closed or accepted keeps its state. The last record of a chain gives the state of each finding. A finding
+that the verification pass states as `accepted` stays open until `review-record --accepted <record> <finding> <reason>`
+accepts it with a reason of two or more words. Without the confirmation of a verification pass, the command refuses
+and names the maintainer, whose permission ADR 016 asks for. `--fixed <record> <finding> <commit>` names a commit after
+the reviewed head as the fix, which the next verification pass checks, and leaves the state as it is.
+
+A verification pass changes only the production files that a finding of the chain names, by at most
+`[review] verify-lines` lines since the head of the last full review. The tests, the test data in a directory such as
+`test` or `fixtures`, the changelog, and the documents count as part of the fix. Otherwise `review-record` asks for a
+full review.
