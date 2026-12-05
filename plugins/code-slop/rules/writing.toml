@@ -507,6 +507,35 @@ examples = [
 ]
 
 [[rule]]
+id = "plain-negation"
+title = "The text negates the verb instead of putting `no` before a noun phrase"
+detection = "heuristic"
+detector = "patterns"
+kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
+principle = """
+The text states a negative claim with a negated verb, as in `does not affect the output` or `does not need to change`. \
+It does not put `no` before a noun phrase that holds the claim, as in `has no effect on the output`, `needs no \
+change`, `there is no way to verify the file`, or `a module with no public tests`.\
+"""
+rationale = """
+The form with `no` leaves open whether the thing exists and who acts, as in `there is no way to verify the file`. \
+After a verb other than have and be, English usually negates the verb, so `needs no change` reads less naturally than \
+`does not need to change`.\
+"""
+fix = "Negate the verb, or make the property the subject of a clause, as in `the tests of the module are not public`."
+exemption = """
+`no` before the absent thing itself stays, as in `has no tests` or `there is no evidence that`, and so does `no` at \
+the start of a claim about a set, as in `no key appears twice`.\
+"""
+references = ["ai-slop-skill, rules-general.md (G.no-plus-noun)"]
+scope = "sentence"
+patterns = ['\b(?i:has|have|had|having|needs?|needed|requires?|required|makes?|made|gives?|gave|given|takes?|took|taken|provides?|provided|offers?|offered|shows?|showed|shown|with|there(?:[\x27’]s|\s+(?:\w+\s+){0,2}?(?:is|are|was|were|be|been)))\s+no\s+(?!(?:longer|more|less|matter|sooner|later|one|different|better|worse|fewer|is|are|was|were|be|and|or|but|nor|than|as|to|in|on|at|by|for|of|if|evidence|significant)\b)[A-Za-z][\w-]*']
+examples = [
+  { kind = "doc", bad = "The option has no effect on the output.", good = "The option does not affect the output." },
+  { kind = "post", bad = "Renames the class, so the plugin needs no change.", good = "Renames the class, so the plugin does not need to change." },
+]
+
+[[rule]]
 id = "no-inflated-verbs"
 title = "The text uses the plain verb instead of an inflated one"
 trope = "\"Delve\" and friends (fading)"

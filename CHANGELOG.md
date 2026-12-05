@@ -5,6 +5,11 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- The heuristic writing rule `plain-negation` (`G.no-plus-noun` of ai-slop) gives the review skills each `no` before a
+  noun phrase after a verb such as `has` or `needs`, after `there is`, or after `with`, as in `has no effect on`.
+
 ## [2026-12_rev3] - 2026-12-05
 
 ### Added

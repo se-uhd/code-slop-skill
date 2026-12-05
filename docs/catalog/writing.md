@@ -22,6 +22,7 @@ files instead.
 | no-patronizing-analogies | The text explains without a patronizing analogy | deterministic | `check-comments`, `check-markdown` |
 | no-imagine-openings | A document does not open a paragraph with Imagine | deterministic | `check-markdown` |
 | plain-copula | The text uses a plain copula instead of `serves as` | deterministic | `check-comments`, `check-markdown` |
+| plain-negation | The text negates the verb instead of putting `no` before a noun phrase | heuristic |  |
 | no-inflated-verbs | The text uses the plain verb instead of an inflated one | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-worth-noting-phrases | The text has no lead-in that announces a note | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | no-pedagogical-voice | The text does not walk the reader through the steps | deterministic | `check-comments`, `check-markdown` |
@@ -347,6 +348,25 @@ Exemption: A code span and a quotation keep their words.
 References:
 
 - tropes.fyi, The "serves as" dodge
+
+### plain-negation: The text negates the verb instead of putting `no` before a noun phrase
+
+The text states a negative claim with a negated verb, as in `does not affect the output` or `does not need to change`.
+It does not put `no` before a noun phrase that holds the claim, as in `has no effect on the output`, `needs no change`,
+`there is no way to verify the file`, or `a module with no public tests`.
+
+Why: The form with `no` leaves open whether the thing exists and who acts, as in `there is no way to verify the file`.
+After a verb other than have and be, English usually negates the verb, so `needs no change` reads less naturally than
+`does not need to change`.
+
+Fix: Negate the verb, or make the property the subject of a clause, as in `the tests of the module are not public`.
+
+Exemption: `no` before the absent thing itself stays, as in `has no tests` or `there is no evidence that`, and so does
+`no` at the start of a claim about a set, as in `no key appears twice`.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.no-plus-noun)
 
 ### no-inflated-verbs: The text uses the plain verb instead of an inflated one
 
