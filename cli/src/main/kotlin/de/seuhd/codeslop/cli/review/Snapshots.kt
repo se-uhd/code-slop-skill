@@ -65,7 +65,12 @@ class Snapshots(
         parents: List<String>,
         message: String
     ): String {
-        val args = listOf("commit-tree", tree) + parents.flatMap { listOf("-p", it) } + listOf("-m", message)
+        val args =
+            buildList {
+                addAll(listOf("commit-tree", tree))
+                addAll(parents.flatMap { listOf("-p", it) })
+                addAll(listOf("-m", message))
+            }
         val output = Git.exec(root, args, env = IDENTITY)?.takeIf { it.code == 0 }?.text
         return checkNotNull(output) { "git commit-tree failed in $root" }
     }

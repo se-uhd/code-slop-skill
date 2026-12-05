@@ -58,7 +58,16 @@ class ReviewCommandsTest {
         val (code, id, _) =
             run(
                 "review-record",
-                *arrayOf("--report", report, "--base", base, "--head", head, "--kind", "full", "--run", "r1"),
+                "--report",
+                report,
+                "--base",
+                base,
+                "--head",
+                head,
+                "--kind",
+                "full",
+                "--run",
+                "r1",
                 env = Reviews.UNWITNESSED
             )
         val open = run("check-review", "$base..$head")
@@ -150,7 +159,7 @@ class ReviewCommandsTest {
         reviews.repository.git("push", "-q", "origin", "release")
         val next = reviews.commit("src/app.sh", "echo two\n")
         val lines =
-            "refs/heads/main $next refs/heads/main $current\n" + "refs/heads/release $next refs/heads/release $pinned\n"
+            "refs/heads/main $next refs/heads/main $current\nrefs/heads/release $next refs/heads/release $pinned\n"
         val env = mapOf("MISE_DATA_DIR" to work.resolve("mise").toString())
 
         val push = run("check-review", "--pre-push", "origin", bare.toString(), input = lines, env = env)

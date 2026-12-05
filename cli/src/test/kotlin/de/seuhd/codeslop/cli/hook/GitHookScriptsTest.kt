@@ -280,7 +280,6 @@ class GitHookScriptsTest {
 
     private companion object {
         const val TIMEOUT = 60L
-        const val SHA256_LENGTH = 64
         const val BEFORE = "2026-12_rev3"
         const val FIRST = "2026-12_rev4"
         val TOOLS =

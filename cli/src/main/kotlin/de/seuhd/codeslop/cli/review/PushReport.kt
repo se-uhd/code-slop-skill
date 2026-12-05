@@ -19,7 +19,15 @@ class PushReport(
         pushed: List<String>,
         result: Coverage.Result
     ): CheckResult {
-        val uncovered = runs(pushed, result.uncovered.toSet() - result.fixed.keys - result.blocked).map(::uncovered)
+        val uncovered =
+            runs(
+                pushed,
+                buildSet {
+                    addAll(result.uncovered)
+                    removeAll(result.fixed.keys)
+                    removeAll(result.blocked)
+                }
+            ).map(::uncovered)
         val fixed = result.fixed.map { (commit, blocks) -> fixed(commit, blocks) }
         val findings =
             result.findings.flatMap { (id, findings) ->
@@ -45,7 +53,12 @@ class PushReport(
                 "$ref: the change was rebased onto ${it.take(SHORT)}, which no review saw together with the change."
             }
         return CheckResult(
-            violations = uncovered + findings + fixed,
+            violations =
+                buildList {
+                    addAll(uncovered)
+                    addAll(findings)
+                    addAll(fixed)
+                },
             notes =
                 records + rebased
         )

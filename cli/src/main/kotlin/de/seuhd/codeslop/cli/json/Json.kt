@@ -25,8 +25,8 @@ object Json {
         indent: String
     ) {
         val inner = "$indent  "
-        when {
-            value is Map<*, *> && value.isNotEmpty() -> {
+        when (value) {
+            is Map<*, *> if value.isNotEmpty() -> {
                 out.append("{\n")
                 value.entries.forEachIndexed { index, (key, item) ->
                     out.append(inner)
@@ -38,7 +38,7 @@ object Json {
                 out.append(indent).append('}')
             }
 
-            value is Iterable<*> && value.any() -> {
+            is Iterable<*> if value.any() -> {
                 val items = value.toList()
                 out.append("[\n")
                 items.forEachIndexed { index, item ->

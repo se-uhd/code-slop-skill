@@ -98,7 +98,12 @@ class Diffs(
         start: Int,
         end: Int
     ): Set<String>? {
-        val args = listOf("blame", "--porcelain", "-L", "$start,$end") + listOfNotNull(commit) + listOf("--", path)
+        val args =
+            buildList {
+                addAll(listOf("blame", "--porcelain", "-L", "$start,$end"))
+                addAll(listOfNotNull(commit))
+                addAll(listOf("--", path))
+            }
         return Git
             .run(root, *args.toTypedArray())
             ?.lines()
