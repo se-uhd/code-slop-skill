@@ -1,0 +1,236 @@
+package de.seuhd.codeslop.cli.review
+
+import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.util.Git
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+
+/** The command `review-record`: the record of a review, its witness, and the states of its findings (ADR 016). */
+class RecorderTest {
+    @TempDir
+    lateinit var work: Path
+
+    private val reviews by lazy { Reviews(work) }
+    private val store by lazy { RecordStore(Trees(reviews.root)) }
+    private val session = mapOf(WitnessCheck.CLAUDE_SESSION to "s-1")
+
+    private fun stored(id: String?): ReviewRecord = (store.read(id!!) as RecordStore.Valid).record
+
+    @Test
+    fun `writes the nodes, the findings as open, and a ref of the head`() {
+        val base = reviews.head()
+        val first = reviews.commit("src/app.sh", "echo one\necho two\n")
+        val head = reviews.commit("src/lib.sh", "echo three\n")
+        val report = reviews.report("full", "F1 major src/app.sh:2 closed", "F2 minor src/lib.sh:1 open")
+
+        val outcome = reviews.record(base, head, report = report)
+
+        val record = stored(outcome.id)
+        assertThat(outcome.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
+        assertThat(record.nodes.map { it.commit }).containsExactly(base, first, head)
+        assertThat(record.findings.map { "${it.id} ${it.state} ${it.node}" }).containsExactly("F1 open 1", "F2 open 2")
+        assertThat(record.witnessed).isFalse()
+        assertThat(outcome.result.notes).anyMatch { "unwitnessed" in it }
+        assertThat(reviews.repository.git("rev-parse", "${RecordStore.REFS}${outcome.id}")).isEqualTo(head)
+    }
+
+    @Test
+    fun `writes nothing where the configuration of HEAD requires no review`() {
+        val plain = Reviews(work.resolve("plain"), config = "[commit]\n")
+        val head = plain.commit("src/app.sh", "echo two\n")
+
+        val outcome = plain.record("$head^", head)
+
+        assertThat(outcome.id).isNull()
+        assertThat(outcome.result.notes.single()).contains("[review] required")
+    }
+
+    @Test
+    fun `refuses a report whose finding lacks a line, and keeps sections 6 and 8 out`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val report = work.resolve("bad.md")
+        Files.writeString(report, "## 3. Findings\n\n### F1. No status\n\n- Severity: major\n- Files: `a.sh:1`\n")
+
+        val outcome = reviews.record(base, head, report = report.toString())
+
+        assertThat(outcome.id).isNull()
+        assertThat(
+            outcome.result.violations
+                .single()
+                .message
+        ).contains("F1", "Status")
+    }
+
+    @Test
+    fun `takes a full review with reviewers of two areas and the disprovers that confirmed each finding`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val range = listOf(base, head)
+        reviews.witness(
+            "s-1",
+            reviews.subagent("r1", mapOf(Briefs.REVIEWER to "robustness"), range),
+            reviews.subagent("r2", mapOf(Briefs.REVIEWER to "documentation"), range),
+            reviews.subagent("d1", mapOf(Briefs.DISPROVER to "repo"), range, confirmed = 1),
+            reviews.subagent("x", mapOf(Briefs.REVIEWER to "architecture"), listOf("0123456789ab"))
+        )
+        val report = reviews.report("witnessed", "F1 major src/app.sh:1 open")
+
+        val outcome = reviews.record(base, head, report = report, env = session)
+
+        val record = stored(outcome.id)
+        assertThat(record.witnessed).isTrue()
+        assertThat(record.subagents.map { it.call }).containsExactly("r1", "r2", "d1")
+        assertThat(
+            listOf(record.cost.subagents, record.cost.minutes, record.cost.tokens)
+        ).containsExactly(3, 13L, 3000L)
+        assertThat(record.client).isEqualTo("claude")
+    }
+
+    @Test
+    fun `refuses a report with other findings than the disprovers confirmed, and reuses no subagent`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val range = listOf(base, head)
+        reviews.witness(
+            "s-1",
+            reviews.subagent(
+                "r1",
+                mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to "repo"),
+                range,
+                confirmed = 2
+            )
+        )
+
+        val dropped =
+            reviews.record(
+                base,
+                head,
+                ReviewRecord.SHORT,
+                reviews.report("one", "F1 minor src/app.sh:1 open"),
+                env = session
+            )
+        val kept =
+            reviews.record(
+                base,
+                head,
+                ReviewRecord.SHORT,
+                reviews.report("two", "F1 minor src/app.sh:1 open", "F2 minor src/app.sh:1 open"),
+                env = session
+            )
+        val again =
+            reviews.record(
+                base,
+                head,
+                ReviewRecord.SHORT,
+                reviews.report("again", "F1 minor src/app.sh:1 open", "F2 minor src/app.sh:1 open"),
+                env = session
+            )
+
+        assertThat(
+            dropped.result.violations
+                .single()
+                .message
+        ).contains("1 findings", "confirmed 2")
+        assertThat(stored(kept.id).kind).isEqualTo(ReviewRecord.SHORT)
+        assertThat(again.result.violations.map { it.message }).anyMatch { "needs a reviewer" in it }
+    }
+
+    @Test
+    fun `refuses a full review in one subagent, and a session without the subagents of the range`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        reviews.witness(
+            "s-1",
+            reviews.subagent(
+                "r1",
+                mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to "x"),
+                listOf(base, head),
+                0
+            )
+        )
+
+        val full = reviews.record(base, head, env = session)
+        val other = reviews.record(base, head, ReviewRecord.SHORT, env = mapOf(WitnessCheck.CLAUDE_SESSION to "s-2"))
+
+        assertThat(full.result.violations.map { it.message }).anyMatch { "two or more areas" in it }
+        assertThat(other.result.violations.map { it.message }).anyMatch { "needs a reviewer" in it }
+    }
+
+    @Test
+    fun `refuses an unwitnessed record with witnessed = true`() {
+        val strict = Reviews(work.resolve("strict"), "[review]\nrequired = true\nwitnessed = true\n")
+        val head = strict.commit("src/app.sh", "echo two\n")
+
+        val outcome = strict.record("$head^", head)
+
+        assertThat(outcome.id).isNull()
+        assertThat(
+            outcome.result.violations
+                .single()
+                .path
+        ).isEqualTo("[review] witnessed")
+    }
+
+    @Test
+    fun `records the tree of the tracked and staged files, and the untracked files without the secret files`() {
+        val base = reviews.head()
+        reviews.repository.write("src/app.sh", "echo two\n")
+        reviews.repository.write("src/new.sh", "echo new\n")
+        reviews.repository.write("src/staged.sh", "echo staged\n")
+        reviews.repository.git("add", "src/staged.sh")
+        reviews.repository.write(".env", "TOKEN=1\n")
+
+        val outcome = reviews.record(base, ReviewRange.WORKTREE)
+
+        val record = stored(outcome.id)
+        val ref = reviews.repository.git("rev-parse", "${RecordStore.REFS}${outcome.id}")
+        assertThat(record.worktree).isTrue()
+        assertThat(record.untracked.keys).containsExactly("src/new.sh")
+        assertThat(reviews.tree(ref)).isEqualTo(record.head.tree).isNotEqualTo(reviews.tree(base))
+        assertThat(reviews.repository.git("show", "${record.head.tree}:src/app.sh")).isEqualTo("echo two")
+        assertThat(reviews.repository.git("show", "${record.head.tree}:src/staged.sh")).isEqualTo("echo staged")
+    }
+
+    @Test
+    fun `takes the witness of a review of the working tree, whose briefs name the base and the working tree`() {
+        val base = reviews.head()
+        reviews.repository.write("src/app.sh", "echo changed\n")
+        val roles = mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to "repo")
+        reviews.witness("s-1", reviews.subagent("r1", roles, listOf(base, ReviewRange.WORKTREE), confirmed = 0))
+
+        val outcome = reviews.record(base, ReviewRange.WORKTREE, ReviewRecord.SHORT, env = session)
+
+        assertThat(stored(outcome.id).subagents.map { it.call }).containsExactly("r1")
+    }
+
+    @Test
+    fun `leaves out a record whose file or report changed after it was written`() {
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val id = reviews.record("$head^", head).id!!
+        val folder = Git.commonDir(reviews.root)!!.resolve("code-slop/reviews/$id")
+
+        Files.writeString(folder.resolve("report.md"), "# Edited\n")
+
+        assertThat(store.read(id)).isInstanceOf(RecordStore.Invalid::class.java)
+        assertThat(store.all().second.map { it.id to it.reason.isNotBlank() }).containsExactly(id to true)
+    }
+
+    @Test
+    fun `fails for an unknown kind, a report that cannot be read, and a base that is no commit`() {
+        val head = reviews.commit("src/app.sh", "echo two\n")
+
+        val kind = reviews.record("$head^", head, kind = "huge")
+        val report = reviews.record("$head^", head, report = work.resolve("missing.md").toString())
+        val base = reviews.record("0123456", head)
+
+        assertThat(listOf(kind, report, base)).allSatisfy {
+            assertThat(it.id).isNull()
+            assertThat(it.result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        }
+        assertThat(base.result.failures.single()).contains("--base")
+    }
+}

@@ -7,13 +7,18 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Agent|SubagentHandback",
         "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Edit|Write|MultiEdit",
+        "matcher": "Bash|Edit|Write|MultiEdit|Agent",
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
+      }
+    ],
+    "SubagentStop": [
+      {
         "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
       }
     ],

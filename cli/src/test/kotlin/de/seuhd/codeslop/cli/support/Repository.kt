@@ -47,7 +47,18 @@ class Repository(
         return output.trim()
     }
 
-    private companion object {
-        const val TIMEOUT = 60L
+    companion object {
+        private const val TIMEOUT = 60L
+
+        /** Creates a bare repository in [dir], such as the remote of a push. */
+        fun bare(dir: Path) {
+            val process =
+                isolatedGit(
+                    dir,
+                    listOf("init", "-q", "--bare", "-b", "main")
+                ).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) { "git init --bare: $output" }
+        }
     }
 }

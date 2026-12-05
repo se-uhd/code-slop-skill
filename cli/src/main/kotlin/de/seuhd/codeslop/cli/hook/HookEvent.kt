@@ -30,7 +30,9 @@ data class HookEvent(
     /** The last message of the agent at the end of a turn, `last_assistant_message`. */
     val lastMessage: String? = null,
     /** The client: `codex` for an event with `turn_id`, the field `client` of the pi extension, or `claude`. */
-    val client: String = "claude"
+    val client: String = "claude",
+    /** The result of the tool after a tool call, `tool_response`, such as the agent ID and the usage of `Agent`. */
+    val response: Any? = null
 ) {
     val isStop: Boolean get() = name == "Stop" || name == "SubagentStop"
 
@@ -63,7 +65,8 @@ data class HookEvent(
                         event["client"] is String -> event["client"] as String
                         event.containsKey("turn_id") -> "codex"
                         else -> "claude"
-                    }
+                    },
+                response = event["tool_response"]
             )
         }
     }

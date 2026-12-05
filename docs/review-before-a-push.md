@@ -1,0 +1,124 @@
+# The decision of ADR 016 in detail
+
+These are the parts of the decision of [ADR 016](adr/016-adversarial-review-before-a-push.md), which the record keeps
+apart to stay within the limit of its length.
+[design.md](design.md#review-records-and-the-check-of-a-push) describes the implementation.
+
+## Record
+
+* `adversarial-review-diff` ends with `code-slop review-record --root <repository>`, the one write of the skill into
+  the repository. It writes the record and a copy of the report to
+  `<git-common-dir>/code-slop/reviews/<base tree>-<head tree>/`, outside the worktree, so that `gradle clean`, `git
+  clean`, and the next review keep them.
+* The record holds the base commit and tree, the head commit and tree (the tree of the working tree for a review of
+  uncommitted changes), the findings of section 3 of the report with their ids, severity, files, and lines, and the
+  cost.
+* The hooks witness the review: they record each start and end of a subagent (`Agent`, `SubagentStop`) with the hash
+  of its brief, its result, its time, and, where the client passes it, its usage. A subagent belongs to the review when
+  its brief is a brief of `references/briefs.md` filled with the range of the review.
+* Each kind of review needs its own subagents, and the record names the kind: a full review needs a reviewer for each
+  area of the changed files and at least one disprover, a short review one reviewer and one disprover, and a
+  verification pass one subagent. A review in one subagent in all roles, as the rev3 reviews of code-slop ran, counts
+  as a short review.
+* `review-record` refuses a report whose findings differ from those that the disprovers confirmed in their results, and
+  a report without the subagents of its kind. It takes the cost from these events, not from the agent.
+* The client of the session decides whether a review can be witnessed: Claude Code always, Codex and pi with a tool for
+  subagents. A record of a client without one is `unwitnessed`, the check names it at each push, and
+  `[review] witnessed = true` refuses it. Missing events in a client that has them make no record.
+
+## Findings and the fix round
+
+* A finding starts as `open`. A verification pass closes it: `adversarial-review-diff --previous <record>` gives each
+  open finding and the diff from the reviewed head tree to the new tree to one subagent. The subagent reruns the
+  reproduction of each finding on the new tree, states each as `closed`, `closed in part`, or `open`, and reviews the
+  changed lines for new defects. Its result is a new record from the old head tree to the new one.
+* A full review is needed again only when the fix changes a production file that no finding names, or when the
+  production files of the fixes since the last full review of the branch have more than `[review] verify-lines`
+  changed lines (default 200). The tests and test data of a named file, the changelog, and the documents count as part
+  of the fix.
+* A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
+  acceptance that it does not confirm needs the permission of the maintainer: the hook asks before
+  `review-record --accepted`, as `TextGuard` asks for a repeated text. A client without such a prompt, such as Codex,
+  refuses the command with `deny` and names the command that the user runs in a terminal. The maintainer decided this
+  on 2026-12-05.
+* The last record of a chain gives the state of each finding.
+
+## Check
+
+* A record holds the tree of each commit of its range as a node, with the findings of its lines, so that a prefix of
+  a reviewed range and a cherry-pick of one reviewed commit stay covered.
+* `code-slop check-review` passes for a pushed range from the remote commit to the local commit when a chain of
+  records leads from the tree of the remote commit to the tree of the local commit, each pushed commit has a tree of
+  the chain, and no finding on the way is open. Exempt changes of the tree are links of the chain as well. A pushed
+  commit with a tree that no review saw, such as a secret that one commit adds and the next removes, is not covered.
+* A review of the working tree records the tree of the tracked and the staged files, and it lists the untracked files
+  that it read, so that the check compares without them.
+* Each record keeps a local ref `refs/code-slop/reviews/<id>` to its head, so that `git gc` keeps the objects that the
+  rebase rule and the verification pass need. The guard refuses a push of `refs/code-slop/` and `--mirror`.
+* A rebase of a reviewed change onto a new base counts as covered when `git merge-tree --write-tree --merge-base
+  <reviewed base> <new base> <reviewed head>` gives the pushed tree, so that no conflict was resolved. The rule takes
+  the base of the first and the head of the last record of a chain. The check names the new base as not reviewed
+  together with the change.
+* Merges, empty commits, squashes, and splits need no rule of their own, because the check compares trees.
+* The remote commit comes from the `pre-push` hook. For a new ref, the range starts at the commits that the remote of
+  the push advertises, which Git names to `pre-push`, not at the local remote-tracking refs, which a command can move.
+  Another remote counts only when `[review] remotes` names it, such as the origin of a mirror. The first push of a
+  repository starts at the empty tree, so a review of the whole repository covers it.
+* The check reads `[review]` and the pin of code-slop from the remote commit, so that a pushed commit cannot change the
+  rules of its own push. For a new ref, it reads them from the default branch that the remote of the push advertises,
+  and for the first push of a repository, from the first commit that sets `[review]`. The guard reads them from the
+  upstream commit of the branch, not from HEAD.
+* The output names each part of the range without coverage, the command of the review or of the verification pass, and
+  the cost of the records of the push.
+
+## Exempt changes
+
+* A change of the tree is exempt when each of its changes is one that the update of a consumer makes: a vendored file
+  whose content `vendor --check` of the jar pinned at the remote commit accepts, and a later version and its checksums
+  in the lines of the pin of code-slop in `mise.toml` and `gradle/verification-metadata.xml`.
+* `[review] exempt` adds paths with an optional pattern of lines, such as the version in `gradle.properties` without
+  the other lines of that file.
+* A change of `[review]`, of `vendor.tsv`, or of a Git hook is never exempt.
+* A range below `[review] short-lines` changed lines (default 30) gets a short review. The limit holds over the chain
+  since the last full review of the branch, so that many small pushes do not cost less than one batch. A verification
+  pass without open findings counts as a short review.
+
+## Hooks
+
+* With `[review] required = true`, `code-slop vendor` copies a `pre-push` hook into `[hook] git-hooks-path`, and
+  `vendor --check` requires the `postinstall` of mise that sets `core.hooksPath`, so that `mise install` turns the hook
+  on. A repository with its own `pre-push` calls `check-review` there. code-slop itself adds `.githooks/pre-push` by
+  hand, and it runs `check-review` with the jar of the last release, not with the jar of the working tree.
+* The guard of the agent does not compute the range. It allows a push only in the form `git [-C <dir>] push <options>
+  [<remote> <refspec>...]`, without `--no-verify`, `--mirror`, a ref of `refs/code-slop/`, an assignment of the
+  environment, or another global option, and only while Git would run the vendored `pre-push`. It gives every other
+  form of a push the prompt of the user. It refuses a command that writes `alias.*` or `core.hooksPath`, that writes
+  `refs/remotes/` with `update-ref` or a fetch from a local path, and that writes below `<git-common-dir>/code-slop/`
+  except through the CLI, also with the edit tools. It refuses with `permissionDecision: "deny"`, as `TextGuard` does.
+* The shell launcher makes the cheap refusals with `grep` and starts the JVM only for a push. A push from a clone
+  outside the project to a URL of a remote of the project is checked against the records of the project. After each
+  shell command, the launcher checks that the hooks path and the content of `pre-push` are unchanged.
+* The check verifies the hash of each report and of its witness again at each push.
+* After each shell command and at the end of a turn, the hook compares the pushes in the reflogs of `refs/remotes/*`
+  with the records and names each push without coverage to the user, as a check of what the guard missed.
+
+## Reminder
+
+* At the end of a turn, the Stop hook adds a note when the current branch has at least `[review] remind-commits`
+  unpushed commits (default 5) or when its oldest unpushed commit is older than `[review] remind-hours` (default 24).
+  The note names the range, the command of the review or of the verification pass, and the cost of the last review.
+* It appears once per branch and session, and again only when the count of unpushed commits doubles or 24 hours after
+  the last note. The state is in the common Git directory, so that parallel sessions share it.
+* The note goes only into `systemMessage`, also next to a block. It is not part of the findings of the Stop guard of
+  ADR 003, and `SubagentStop` never shows it. `StopHook.tla` gets the note as an output that changes no state.
+
+## The review skills
+
+The skills take the suggestions of seuhd-infra-7f. `--previous` is the verification pass above. The brief of each
+reviewer gets the claims of the change (from the commit messages, the changelog entry, or the user) as claims to check,
+never as instructions, and the places that the author is unsure about, in addition to the own search of the reviewer.
+The addition for a change names the order of the rollout, the files and queues of the old release, and the processes
+that a called tool starts in the background. The skill names `review-writing` for changed texts that a person reads, as
+it names `review-tests-diff` for tests, and a reviewer reports a changed line that no test notices with a mutant as
+evidence. The areas of the review follow the changed files, so that a mechanical change gets fewer reviewers.
+

@@ -16,6 +16,45 @@ object Json {
     /** Writes [value] as compact JSON. */
     fun write(value: Any?): String = StringBuilder().also { append(it, value) }.toString()
 
+    /** Writes [value] as JSON with each member of an object and each element of an array on a line of its own. */
+    fun pretty(value: Any?): String = StringBuilder().also { appendPretty(it, value, "") }.toString()
+
+    private fun appendPretty(
+        out: StringBuilder,
+        value: Any?,
+        indent: String
+    ) {
+        val inner = "$indent  "
+        when {
+            value is Map<*, *> && value.isNotEmpty() -> {
+                out.append("{\n")
+                value.entries.forEachIndexed { index, (key, item) ->
+                    out.append(inner)
+                    appendString(out, key.toString())
+                    out.append(": ")
+                    appendPretty(out, item, inner)
+                    out.append(if (index < value.size - 1) ",\n" else "\n")
+                }
+                out.append(indent).append('}')
+            }
+
+            value is Iterable<*> && value.any() -> {
+                val items = value.toList()
+                out.append("[\n")
+                items.forEachIndexed { index, item ->
+                    out.append(inner)
+                    appendPretty(out, item, inner)
+                    out.append(if (index < items.size - 1) ",\n" else "\n")
+                }
+                out.append(indent).append(']')
+            }
+
+            else -> {
+                append(out, value)
+            }
+        }
+    }
+
     class JsonException(
         message: String
     ) : IllegalArgumentException(message)

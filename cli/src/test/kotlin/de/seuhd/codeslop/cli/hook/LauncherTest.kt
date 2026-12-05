@@ -295,6 +295,22 @@ class LauncherTest {
     }
 
     @Test
+    fun `passes the start and the end of a subagent only where the turn requires review records`() {
+        val start = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"Agent","tool_input":{}}"""
+        val end = """{"hook_event_name":"PostToolUse","session_id":"s","tool_name":"Agent","tool_response":{}}"""
+        val handback = """{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"SubagentHandback"}"""
+        val required = "[review]\nrequired = true\n"
+
+        val committed = listOf(start, end, handback).map { run(it, config = "review = { required = true }\n") }
+        val recordedOn = run(start, record = """{"checks":["review"]}""")
+        val recordedOff = run(end, config = required, record = """{"checks":["briefs"]}""")
+        val none = run(start, config = "[review]\nrequired = false\n")
+
+        assertThat((committed + recordedOn).map { it.second }).allMatch { it.startsWith("code-slop:") }
+        assertThat(listOf(recordedOff, none)).containsOnly(0 to "")
+    }
+
+    @Test
     fun `keeps LF in the shell scripts of this repository on a checkout that converts line endings`() {
         val scripts =
             listOf(
