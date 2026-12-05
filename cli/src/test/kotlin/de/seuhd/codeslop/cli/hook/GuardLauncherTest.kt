@@ -436,4 +436,43 @@ class GuardLauncherTest {
 
         assertThat(refusal(launch(event))).contains("code-slop review-record")
     }
+
+    @Test
+    fun `refuses a fetch into refs-remotes from a name that is no remote with a URL, which Git reads as a path`() {
+        val plain = shell("claude", "git fetch fake-dir main")
+
+        assertThat(CLIENTS.map { refusal(shell(it, "git fetch fake-dir main:refs/remotes/origin/main")) }).allSatisfy {
+            assertThat(it).contains("refs/remotes/")
+        }
+        assertThat(plain).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "GIT_SEQUENCE_EDITOR='git push --no-verify #' git rebase -i HEAD~1",
+            "GIT_EDITOR='sh x.sh' git commit --amend",
+            "EDITOR=vim git commit",
+            "export GIT_PAGER=less; git log",
+            "env GIT_SSH_COMMAND='ssh -i key' git fetch"
+        ]
+    )
+    fun `asks about a git command with a variable whose value git runs as a command`(command: String) {
+        assertThat(shell("claude", command)).contains("\"permissionDecision\":\"ask\"")
+        assertThat(refusal(shell("codex", command))).contains("terminal")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "GIT_EDITOR=true git rebase --continue",
+            "GIT_PAGER=cat git log -1",
+            "git -c color.ui=never log -1",
+            "git -c core.quotepath=off status",
+            "git -c advice.detachedHead=false checkout main"
+        ]
+    )
+    fun `passes a variable or a key of -c that runs no command`(command: String) {
+        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
+    }
 }

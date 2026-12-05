@@ -161,13 +161,14 @@ segments() {
 # configuration of Git, and a write of refs/remotes/. It also refuses a write below the directory code-slop of the Git
 # directory, whose path is $1 or the real path $2, by the path of each word after the changes of the directory. A
 # pattern or an expansion below the Git directory goes to the user, and so does an expansion in a command that removes
-# or overwrites files. So do -c and --config-env of git and a git command that runs another command. A write of
+# or overwrites files. So do -c of a key that may run a command, --config-env, and a git command that runs another
+# command. A write of
 # core.hooksPath that names the directory $3 of the Git hooks turns the hooks on and passes. It prints the kind of the
 # first refusal, or ask <kind> for a question. For each fetch from a remote whose URL the caller checks, it prints fetch
 # <remote>, or fetch :all for the default or all remotes. For a branch that tracks a start point, it prints track
-# <start point>.
+# <start point>. $5 lists the remotes with a URL, and a fetch from another name is a fetch from a path.
 refusals() {
-    awk -v common="$1" -v real="$2" -v hooks="$3" -v cwd="$4" -v home="$HOME" '
+    awk -v common="$1" -v real="$2" -v hooks="$3" -v cwd="$4" -v home="$HOME" -v remotes=" $5 " '
         function plain(path) { sub(/^\.\//, "", path); sub(/\/+$/, "", path); return path }
         function keyed(word) {
             word = tolower(word)
@@ -266,6 +267,9 @@ refusals() {
                     refused = "config"; exit
                 }
                 if (tolower(w[i]) ~ /^--config-env=(alias\.|include|core\.hookspath)/) { refused = "config"; exit }
+                if (w[i] == "-c" && tolower(w[i + 1]) ~ /^(color\.|core\.quotepath(=|$)|log\.|advice\.|i18n\.|column\.)/) {
+                    i++; continue
+                }
                 if (w[i] ~ /^(-c|--config-env)(=|$)/ || w[i] ~ /^-c./) { asked = "option"; exit }
                 if (w[i] ~ /^(-C|--git-dir|--work-tree|--namespace)$/) { i++; continue }
                 if (w[i] ~ /^-/) continue
@@ -290,7 +294,9 @@ refusals() {
                 else if (w[j] ~ /^(--upload-pack|-o|--server-option|--depth|-j|--jobs|--refmap|--negotiation-tip)$/) j++
                 else if (w[j] !~ /^-/) { repository = w[j]; break }
             }
-            if (repository ~ /^(\/|\.|~|file:)/ && segment ~ /refs\/remotes\//) { refused = "remotes"; exit }
+            # A source that is no configured remote with a URL is a path for Git, also as a plain name.
+            unnamed = repository != "" && repository !~ /:/ && !index(remotes, " " repository " ")
+            if ((repository ~ /^(\/|\.|~|file:)/ || unnamed) && segment ~ /refs\/remotes\//) { refused = "remotes"; exit }
             if (every || repository == "") print "fetch :all"
             else if (repository !~ /[\/:]/) print "fetch " repository
         }
@@ -380,8 +386,15 @@ session."
         deny "the command sets HOME, XDG_CONFIG_HOME, or a variable of Git that changes the configuration that git \
 reads, such as an alias or core.hooksPath, so that git could skip the hook pre-push. Run git without it."
     fi
+    editors='GIT_EDITOR|GIT_SEQUENCE_EDITOR|EDITOR|VISUAL|GIT_PAGER|PAGER|GIT_EXTERNAL_DIFF|GIT_SSH|GIT_SSH_COMMAND|GIT_ASKPASS'
+    if printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]/])git([[:space:]]|$)' &&
+        printf '%s\n' "$texts" | tr ' \t' '\n\n' | grep -E "^($editors)=" | grep -E -v -q "^($editors)=(true|:|cat)?\$"; then
+        ask "the command sets a variable such as GIT_EDITOR, GIT_SEQUENCE_EDITOR, or GIT_SSH_COMMAND for git, which \
+runs its value as a command that can push without the hook pre-push, which checks the review records of a push."
+    fi
     common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-    found=$(printf '%s\n' "$texts" | refusals "$common" "$(canonical "$common" /)" "$(hookspath)" "$(eventdir)")
+    named=$(git -C "$(eventdir)" config --get-regexp '^remote\..*\.url$' 2>/dev/null | sed -E 's/^remote\.(.*)\.url .*$/\1/' | tr '\n' ' ')
+    found=$(printf '%s\n' "$texts" | refusals "$common" "$(canonical "$common" /)" "$(hookspath)" "$(eventdir)" "$named")
     case $(printf '%s\n' "$found" | grep -E '^(config|upstream|remotes|state|state\?|ask .*)$' | head -n 1) in
     'ask option')
         ask "git has the option -c or --config-env, which can set a hook, an editor, or another command that pushes \
