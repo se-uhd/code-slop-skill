@@ -120,7 +120,7 @@ class WitnessTest {
 
         assertThat(subagent.roles).containsEntry(Briefs.REVIEWER, "robustness (Robustness)")
         assertThat(subagent.states).containsExactlyEntriesOf(mapOf("F1" to "closed"))
-        assertThat(subagent.added).isEqualTo(1)
+        assertThat(subagent.added).containsExactlyEntriesOf(mapOf("new-1" to "minor"))
         assertThat(subagent.result).isNotNull()
         assertThat(subagent.tokens).isNull()
     }
@@ -133,6 +133,23 @@ class WitnessTest {
         send("pre-tool-use-subagent-handback", text = "### robustness-1: refuted\n- Reason: the input never comes\n")
 
         assertThat(subagents().single().verdicts).containsExactlyEntriesOf(mapOf("robustness-1" to "refuted"))
+    }
+
+    @Test
+    fun `keeps the hash of each text that SendMessage gives a subagent of the session`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
+        send(
+            "pre-tool-use-send-message",
+            text = "Rerun the reproduction of robustness-1 in a new clone.",
+            id = "call-2"
+        )
+
+        val subagent = subagents().single()
+
+        assertThat(subagent.messages).singleElement().matches { it.length == 64 && it != subagent.brief }
+        assertThat(subagent.verdicts).containsEntry("robustness-1", "major")
     }
 
     @Test

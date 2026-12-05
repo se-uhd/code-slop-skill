@@ -7,66 +7,49 @@ import de.seuhd.codeslop.cli.util.Glob
 /**
  * The table `[review]` of `code-slop.toml` (ADR 016). Each key has the default of `docs/checks.md`, and a key that the
  * table does not know, a value of the wrong type, and a limit below 0 throw a [ConfigException] that names the key.
+ * [stricter] merges the tables of two commits into the stricter rules of both.
  */
-class ReviewConfig(
-    config: Config
-) {
-    private val table = config.table(TABLE)
-
-    init {
-        val unknown = table.values.keys - KEYS
-        if (unknown.isNotEmpty()) {
-            throw ConfigException("[review] has the keys ${unknown.sorted().joinToString()}, which it does not know.")
-        }
-    }
-
+class ReviewConfig private constructor(
     /** Whether the check of a push needs a review record. */
-    val required: Boolean = table.bool("required") ?: false
-
+    val required: Boolean,
     /** Whether a record without a witness of the subagents is refused. */
-    val witnessed: Boolean = table.bool("witnessed") ?: false
-
+    val witnessed: Boolean,
     /** The remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror. */
-    val remotes: List<String> = table.strings("remotes").orEmpty()
-
+    val remotes: List<String>,
     /** The paths whose changes are exempt, each with a pattern that every changed line matches, or any line. */
-    val exempt: List<Exemption> = exemptions()
-
-    val verifyLines: Int = limit("verify-lines", DEFAULT_VERIFY_LINES)
-    val shortLines: Int = limit("short-lines", DEFAULT_SHORT_LINES)
-    val remindCommits: Int = limit("remind-commits", DEFAULT_REMIND_COMMITS)
-    val remindHours: Int = limit("remind-hours", DEFAULT_REMIND_HOURS)
-
+    val exempt: List<Exemption>,
+    val verifyLines: Int,
+    val shortLines: Int,
+    val remindCommits: Int,
+    val remindHours: Int
+) {
     /** A path of `[review] exempt` with the pattern of its changed lines, or null for any line. */
     class Exemption(
-        val path: Glob,
-        val lines: Regex?
-    )
+        private val glob: String,
+        private val pattern: String?
+    ) {
+        val path: Glob = Glob(glob)
+        val lines: Regex? = pattern?.let(::Regex)
 
-    private fun limit(
-        key: String,
-        default: Int
-    ): Int {
-        val value = table.int(key) ?: return default
-        if (value < 0) throw ConfigException("[review] $key is $value, which is below 0.")
-        return value
+        /** The text of the entry, by which two tables share it. */
+        val key: String get() = "$glob\u0000${pattern.orEmpty()}"
     }
 
-    private fun exemptions(): List<Exemption> {
-        val value = table.value("exempt") ?: return emptyList()
-        return (value as? List<*> ?: throw ConfigException(EXEMPT)).map(::exemption)
-    }
-
-    private fun exemption(entry: Any?): Exemption {
-        val fields = entry as? Map<*, *>
-        val path = entry as? String ?: fields?.get("path") as? String
-        val lines = fields?.get("lines")
-        val pattern = (lines as? String)?.let { runCatching { Regex(it) }.getOrNull() }
-        if (path == null || (lines != null && pattern == null)) {
-            throw ConfigException(if (path != null && lines is String) "[review] exempt: $lines $NO_REGEX" else EXEMPT)
-        }
-        return Exemption(Glob(path), pattern)
-    }
+    /**
+     * The stricter rules of this table and [other]. A review is required and witnessed when one of them requires it,
+     * each limit is the lower one, and only the remotes and the exemptions of both count.
+     */
+    fun stricter(other: ReviewConfig): ReviewConfig =
+        ReviewConfig(
+            required = required || other.required,
+            witnessed = witnessed || other.witnessed,
+            remotes = remotes.filter { it in other.remotes },
+            exempt = exempt.filter { entry -> other.exempt.any { it.key == entry.key } },
+            verifyLines = minOf(verifyLines, other.verifyLines),
+            shortLines = minOf(shortLines, other.shortLines),
+            remindCommits = minOf(remindCommits, other.remindCommits),
+            remindHours = minOf(remindHours, other.remindHours)
+        )
 
     companion object {
         const val TABLE = "review"
@@ -88,5 +71,60 @@ class ReviewConfig(
         private const val EXEMPT =
             "[review] exempt is an array of globs or of tables { path = \"<glob>\", lines = \"<pattern>\" }."
         private const val NO_REGEX = "is no regular expression."
+
+        /** The table `[review]` of [config]. */
+        operator fun invoke(config: Config): ReviewConfig {
+            val table = config.table(TABLE)
+            val unknown = table.values.keys - KEYS
+            if (unknown.isNotEmpty()) {
+                throw ConfigException(
+                    "[review] has the keys ${unknown.sorted().joinToString()}, which it does not know."
+                )
+            }
+            return ReviewConfig(
+                required = table.bool("required") ?: false,
+                witnessed = table.bool("witnessed") ?: false,
+                remotes = table.strings("remotes").orEmpty(),
+                exempt = exemptions(table),
+                verifyLines = limit(table, "verify-lines", DEFAULT_VERIFY_LINES),
+                shortLines = limit(table, "short-lines", DEFAULT_SHORT_LINES),
+                remindCommits = limit(table, "remind-commits", DEFAULT_REMIND_COMMITS),
+                remindHours = limit(table, "remind-hours", DEFAULT_REMIND_HOURS)
+            )
+        }
+
+        private fun limit(
+            table: Config,
+            key: String,
+            default: Int
+        ): Int {
+            val value = table.int(key) ?: return default
+            if (value < 0) throw ConfigException("[review] $key is $value, which is below 0.")
+            return value
+        }
+
+        private fun exemptions(table: Config): List<Exemption> {
+            val value = table.value("exempt") ?: return emptyList()
+            return (value as? List<*> ?: throw ConfigException(EXEMPT)).map(::exemption)
+        }
+
+        private fun exemption(entry: Any?): Exemption {
+            val fields = entry as? Map<*, *>
+            val path = entry as? String ?: fields?.get("path") as? String
+            val lines = fields?.get("lines")
+            val pattern = (lines as? String)?.takeIf { runCatching { Regex(it) }.isSuccess }
+            if (path == null || (lines != null && pattern == null)) {
+                throw ConfigException(
+                    if (path != null &&
+                        lines is String
+                    ) {
+                        "[review] exempt: $lines $NO_REGEX"
+                    } else {
+                        EXEMPT
+                    }
+                )
+            }
+            return Exemption(path, pattern)
+        }
     }
 }

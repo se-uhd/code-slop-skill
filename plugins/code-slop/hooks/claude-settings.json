@@ -11,7 +11,7 @@
         "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
       },
       {
-        "matcher": "Agent|SubagentHandback",
+        "matcher": "Agent|SendMessage|SubagentHandback",
         "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
       }
     ],

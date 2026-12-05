@@ -40,7 +40,7 @@ class Reviews(
 
     /**
      * A report with the findings `id severity place state`, such as `F1 major src/app.sh:1 open`. The line `Areas:` of
-     * the finding `F<n>` names the ID `area-<n>` of a reviewer.
+     * the finding `F<n>` names the ID `area-<n>` of a reviewer, or the ID after ` @`, as `F2 minor a.sh:1 open @new-1`.
      */
     fun report(
         name: String,
@@ -49,9 +49,11 @@ class Reviews(
         val body =
             findings.joinToString("\n") { line ->
                 val (id, severity, rest) = line.split(' ', limit = 3)
-                val (place, state) = rest.split(' ', limit = 2)
+                val (place, stated) = rest.split(' ', limit = 2)
+                val state = stated.substringBefore(" @")
+                val area = stated.substringAfter(" @", "area-${id.removePrefix("F")}")
                 "### $id. A defect at $place\n\n- Severity: $severity\n- Files: `$place`\n- Status: $state\n" +
-                    "- Areas: area-${id.removePrefix("F")}. Disproving pass: confirmed as $severity.\n"
+                    "- Areas: $area. Disproving pass: confirmed as $severity.\n"
             }
         val file = work.resolve("reports/$name.md")
         Files.createDirectories(file.parent)
@@ -96,7 +98,7 @@ class Reviews(
         run: Briefs.Run,
         verdicts: Map<String, String>? = null,
         states: Map<String, String>? = null,
-        added: Int? = null
+        added: Map<String, String>? = null
     ): Subagent =
         Subagent(
             call = call,

@@ -1458,17 +1458,18 @@ run that its line of the run names, the start and the end, and the SHA-256 of it
 holds the text of the block of a section `## Brief of ...` outside the parts in angle brackets, in order, and the part
 of the areas of the brief of a reviewer gives its areas. The line of the run, `Review run: <run id>, range
 <base>..<target>.`, gives the run ID, the base commit or `empty`, and the target, and a brief with no such line or with
-two runs has no run. From the result, the witness keeps the verdict of a disprover on each finding of its batch
-(`### <id>: confirmed as <severity>`, `confirmed in part as <severity>`, or `refuted`), and of a verification pass the
-verdict on each finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the
-count of its new findings (`### new-<n>.`). Each end of a subagent replaces its result, so that the last result of a
-subagent that `SendMessage` continued counts. Claude Code passes the brief in `PreToolUse` of `Agent`, the agent ID,
-the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in `SubagentHandback`,
-`PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of
-`Agent` in the fixtures follow the fields `agentId`, `content`, `totalDurationMs`, and `totalTokens` of the tool result,
-which no hook has recorded yet. The template `claude-settings.json` registers these events, and `vendor --check` needs
-them only with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists
-the part `review`, which the CLI writes at each prompt from the configuration of HEAD.
+two runs has no run. From the result, the witness keeps the verdict of a disprover on each finding of its batch (`###
+<id>: confirmed as <severity>`, `confirmed in part as <severity>`, or `refuted`), and of a verification pass the verdict
+on each finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the ID and the
+severity of each of its new findings (`### new-<n>.` and its line `Severity:`). Each end of a subagent replaces its
+result, so that the last result of a subagent that `SendMessage` continued counts, and the witness keeps the SHA-256 of
+each text of `SendMessage` to a subagent of the session. Claude Code passes the brief in `PreToolUse` of `Agent`, the
+agent ID, the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in
+`SubagentHandback`, `PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of `Agent` in the fixtures follow the
+fields `agentId`, `content`, `totalDurationMs`, and `totalTokens` of the tool result, which no hook has recorded yet.
+The template `claude-settings.json` registers these events, also `SendMessage`, and `vendor --check` needs them only
+with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists the part
+`review`, which the CLI writes at each prompt from the configuration of HEAD.
 
 `WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command, of
 `CODEX_THREAD_ID` of Codex, or of `PI_SESSION_ID` of pi, and outside a session of these clients `review-record` records
@@ -1482,68 +1483,73 @@ names each of these areas, and a disprover, also both in one subagent. A verific
 finding that a disprover confirmed is in the line `Areas:` of one finding of the report, with the severity that the
 disprover confirmed, and each finding of the report names a confirmed finding. The verifier states a verdict on each
 open finding of the previous record, the report gives the same states, and the record takes them from the verifier, also
-an acceptance. The report has as many new findings as the verifier. A refusal names each subagent of the session that
-the witness left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends
-the brief encrypted, and pi passes no result to its extension, so a record of these clients has no witness. Such a
-record is `unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a
-record comes from the events: the subagents, the minutes from the first start to the last end, and the tokens where the
-client passes them.
+an acceptance. Each new finding of the verifier is in the line `Areas:` of one new finding of the report, by its ID
+`new-<n>` and with its severity, as a finding of a disprover is. A refusal names each subagent of the session that the
+witness left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends the
+brief encrypted, and pi passes no result to its extension, so a record of these clients has no witness. Such a record is
+`unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a record comes
+from the events: the subagents, the minutes from the first start to the last end, and the tokens where the client passes
+them.
 
 ### Findings and the fix round
 
 A finding of a full or a short review starts as `open`, whatever the report says. A verification pass (`--kind verify
---previous <record>`) starts at the head of the previous record, carries each finding of the chain with the state of
-its report, and adds its new findings, numbered after the highest ID of the chain, as `open`. A finding that the chain
-gives as closed or accepted keeps its state. The last record of a chain gives the state of each finding. A finding
-that the verification pass states as `accepted` stays open until `review-record --accepted <record> <finding> <reason>`
-accepts it with a reason of two or more words. Without the confirmation of a verification pass, the command needs the
-option `--maintainer`, which stands for the permission of the maintainer that ADR 016 asks for, and the finding gets
-`maintainer: true` in the record. Without the option, the command refuses and names the command of the maintainer.
-Part 2 of ADR 016 adds the prompt of the hook before each command with `--maintainer`, and until then the option
-records what the person who runs the command states. `--fixed <record> <finding> <commit>` names a commit after
-the reviewed head as the fix, which the next verification pass checks, and leaves the state as it is.
+--previous <record>`) starts at the head of the previous record, carries each finding of the chain with the state of its
+report, and adds its new findings, numbered after the highest ID of the chain, as `open`. The last record that states a
+finding decides its state, so that a verification pass that finds a closed defect again opens it again. A finding that
+the report does not state keeps its state. A finding that the verification pass states as `accepted` stays open until
+`review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or more words. Without the
+confirmation of a verification pass, the command needs the option `--maintainer`, which stands for the permission of the
+maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. Until part 2 of ADR 016 adds
+the prompt of the hook before each command with that option, the command refuses `--maintainer` while
+`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer runs it, in a
+terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record> <finding> <commit>`
+names a commit after the reviewed head as the fix, which the next verification pass checks, and leaves the state as it
+is.
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
-review. A verification pass changes only the production files that a finding of the chain names, by at most
-`[review] verify-lines` lines since the head of the last full review, without the exempt changes. The tests and the test
-data of a file that a finding names, the changelog, and the files in `docs/` count as part of the fix, and every other
-file, such as a skill, counts as production. A test or test data belongs to a named file when a part of its path
-contains the name of that file without its extension, such as `PushCheckTest.kt` for `PushCheck.kt`. Otherwise
+review. A verification pass changes only the tests, the test data, and the production files that an open finding of the
+previous record names, and every other file, such as a skill, counts as production. The tests and the production files
+of the fixes since the head of the last full review have at most `[review] verify-lines` changed lines, without the
+exempt changes. The changelog and the files in `docs/` count as part of the fix without their lines. Otherwise
 `review-record` asks for a full review.
 
 ### Check of a push
 
 `code-slop check-review --pre-push <remote> <url>` reads the lines that Git gives the hook `pre-push` on stdin, and
 `check-review <base>..<head>` checks a range (`PushCheck`). For each ref, it reads `[review]` from the commit of the
-remote when that commit requires a review, and else from the default branch that the remote advertises (`HEAD`, or
-`main` or `master` without it), so that neither a pushed commit nor an old ref without the table weakens `required`.
-Only the first push of a repository, to a remote that advertises no refs, reads the first pushed commit that has the
-table. A pushed commit is one that neither the commit of the ref, the default branch, nor a remote of `[review]
-remotes` has, so that a push to an old ref does not let its commits pass the next push of the default branch. When
-the clone lacks the commit of the ref or of the default branch, the check stops and asks for `git fetch`. When the
-commit of the configuration of a ref pins another jar of code-slop in its mise configuration, by its version or by
-its checksum, the command runs that jar for the lines of this ref from the data directory of mise, after the check of
-its checksum (`PinnedJar`), and fails when the jar is missing. A pin of a release before 2026-12_rev4, the first with
-`check-review`, lets the push of its refs go with a note, so that a consumer can push the update of code-slop. A push
-of `refs/code-slop/` is refused.
+remote and from the default branch that the remote advertises (`HEAD`, or `main` or `master` without it), and takes the
+stricter rules of both (`ReviewConfig.stricter`): `required` and `witnessed` from either, the lower limits, and only the
+remotes and the exemptions of both. Neither a pushed commit nor an old ref thus weakens a key. Only the first push of a
+repository, to a remote that advertises no refs, reads the first pushed commit that has the table. A pushed commit is
+one that neither the commit of the ref, the default branch, nor a remote of `[review] remotes` has, so that a push to an
+old ref does not let its commits pass the next push of the default branch. When the clone lacks the commit of the ref or
+of the default branch, the check stops and asks for `git fetch`. When the pin with the strictest check of these commits,
+the latest release with `check-review`, where a commit without a pin stands for the running jar, names another jar of
+code-slop, by its version or by its checksum, the command runs that jar for the lines of this ref from the data
+directory of mise, after the check of its checksum (`PinnedJar`), and fails when the jar is missing. A pin of a release
+before 2026-12_rev4, the first with `check-review`, lets the push of its refs go with a note, so that a consumer can
+push the update of code-slop. A push of `refs/code-slop/` is refused.
 
 `Coverage` starts at the trees of the commits of the remote. A chain of records, linked by `--previous`, reaches from
 its first reached node each later node that no finding blocks. A finding blocks the nodes from its own node up to the
-head node of the record that closed or accepted it, or up to the end while it is open. A node that only closed
-findings block counts when the tip of the push is covered, so that a push of the commit of a defect needs the commit of
-its fix, and the output names that commit. A short review counts only while its chain of short reviews and
-verification passes since the last full review has fewer than `[review] short-lines` changed lines, whatever the order
-in which `review-record` wrote them. An exempt change reaches the tree of a pushed commit from the tree of its
-parent. A rebase or a merge reaches the tree that `git merge-tree --write-tree
---merge-base` gives for the change of a chain from its first node, or for one reviewed commit, onto a commit of the
-remote, when no conflict was resolved, and the output names that commit as not reviewed together with the change. A
-pushed commit is covered when its tree is reached, so a prefix of a reviewed range, a merge, an empty commit, a squash,
-and a split need no rule of their own, and a commit with a tree that no review saw stays uncovered. The tree of a
-reviewed working tree also covers a commit that adds some of its untracked files with the same content. The output
-names each run of uncovered commits with the command of the review, short or full by its changed lines and the lines
-of the chain of short reviews before it, each open
-finding with the command of the verification pass, and the records of the push with their cost. Exit code 2 refuses
-the push.
+head node of the record that closed or accepted it, or up to the end while it is open, and a record that opens it again
+starts a new block. A tree with an open finding stays uncovered for every record, also for a second review of the same
+range without findings, until a verification pass of its record closes the finding, and the output names only that pass.
+A node that only closed findings block counts when the tip of the push is covered and the head of the record that closed
+them is the tree of a commit of the push or of the remote, which are ancestors of the tip. A push of the commit of a
+defect thus needs the commit of its fix, and the output names that commit. A short review counts only while its chain of
+short reviews and verification passes since the last full review has fewer than `[review] short-lines` changed lines,
+whatever the order in which `review-record` wrote them. An exempt change reaches the tree of a pushed commit from the
+tree of its parent. A rebase or a merge reaches the tree that `git merge-tree --write-tree --merge-base` gives for the
+change of a chain from its first node, or for one reviewed commit, onto a commit of the remote, when no conflict was
+resolved, and the output names that commit as not reviewed together with the change. A pushed commit is covered when its
+tree is reached, so a prefix of a reviewed range, a merge, an empty commit, a squash, and a split need no rule of their
+own, and a commit with a tree that no review saw stays uncovered. The tree of a reviewed working tree also covers a
+commit that adds some of its untracked files with the same content. The output names each run of uncovered commits
+without an open finding with the command of the review, short or full by its changed lines and the lines of the chain of
+short reviews before it, each open finding with the command of the verification pass, and the records of the push with
+their cost. Exit code 2 refuses the push.
 
 `ExemptChanges` exempts a change of a tree when each changed file is a copy of `vendor` with the text that this jar
 writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum and

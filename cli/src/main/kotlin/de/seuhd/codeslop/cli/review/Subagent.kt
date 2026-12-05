@@ -25,8 +25,10 @@ data class Subagent(
     val verdicts: Map<String, String>? = null,
     /** The verdict of a verification pass on each finding of the previous record, by the ID of the finding. */
     val states: Map<String, String>? = null,
-    /** The new findings in the result of a verification pass. */
-    val added: Int? = null,
+    /** The new findings in the result of a verification pass, `new-<n>`, each with its severity. */
+    val added: Map<String, String>? = null,
+    /** The SHA-256 of each text that `SendMessage` gave the subagent after its brief. */
+    val messages: List<String> = emptyList(),
     val tokens: Long? = null,
     val millis: Long? = null
 ) {
@@ -34,6 +36,29 @@ data class Subagent(
     fun belongsTo(run: Briefs.Run): Boolean {
         val named = this.run ?: return false
         return named.id == run.id && same(named.base, run.base) && same(named.target, run.target)
+    }
+
+    /** This subagent with its result [text]: its hash, and the verdicts, the states, and the new findings in it. */
+    fun withResult(text: String): Subagent {
+        val verdicts = VERDICT.findAll(text).associate { it.groupValues[1] to verdict(it) }
+        val states = STATE.findAll(text).associate { it.groupValues[1] to it.groupValues[2].lowercase() }
+        val added =
+            NEW.findAll(text).associate { match ->
+                val body = text.substring(match.range.last + 1).let { rest -> rest.substring(0, end(rest)) }
+                match.groupValues[1] to
+                    SEVERITY
+                        .find(body)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.lowercase()
+                        .orEmpty()
+            }
+        return copy(
+            result = Witness.sha256(text),
+            verdicts = verdicts.takeIf { it.isNotEmpty() },
+            states = states.takeIf { it.isNotEmpty() },
+            added = added.takeIf { states.isNotEmpty() || it.isNotEmpty() }
+        )
     }
 
     fun json(): Map<String, Any?> =
@@ -50,6 +75,7 @@ data class Subagent(
             "verdicts" to verdicts,
             "states" to states,
             "added" to added,
+            "messages" to messages.takeIf { it.isNotEmpty() },
             "tokens" to tokens,
             "millis" to millis
         ).filterValues { it != null }
@@ -62,6 +88,28 @@ data class Subagent(
         const val CONFIRMED = "confirmed"
 
         private const val MIN_PREFIX = 7
+        private val VERDICT =
+            Regex(
+                """(?m)^###\s+(\S+?):\s*(confirmed(?:\s+in\s+part)?(?:\s+as\s+(critical|major|minor))?|refuted)\b""",
+                RegexOption.IGNORE_CASE
+            )
+        private val STATE =
+            Regex("""(?m)^###\s+(F\d+):\s*(closed in part|closed|open|accepted)\b""", RegexOption.IGNORE_CASE)
+        private val NEW = Regex("""(?m)^###\s+(new-\d+)\.""")
+        private val HEADING = Regex("""(?m)^#{1,3}\s""")
+        private val SEVERITY =
+            Regex("""(?mi)^[\s>*+-]*(?:\*\*)?Severity(?:\*\*)?:(?:\*\*)?\s*(critical|major|minor)\b""")
+
+        private fun verdict(match: MatchResult): String {
+            val severity = match.groupValues[3].lowercase()
+            return when {
+                match.groupValues[2].lowercase() == REFUTED -> REFUTED
+                severity.isNotEmpty() -> severity
+                else -> CONFIRMED
+            }
+        }
+
+        private fun end(rest: String): Int = HEADING.find(rest)?.range?.first ?: rest.length
 
         /** The subagent of the JSON object [value], or null when it has no call. */
         fun of(value: Any?): Subagent? {
@@ -79,7 +127,8 @@ data class Subagent(
                     result = fields["result"] as? String,
                     verdicts = (fields["verdicts"] as? Map<*, *>)?.let(::strings),
                     states = (fields["states"] as? Map<*, *>)?.let(::strings),
-                    added = (fields["added"] as? Long)?.toInt(),
+                    added = (fields["added"] as? Map<*, *>)?.let(::strings),
+                    messages = (fields["messages"] as? List<*>).orEmpty().filterIsInstance<String>(),
                     tokens = fields["tokens"] as? Long,
                     millis = fields["millis"] as? Long
                 )

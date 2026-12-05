@@ -276,24 +276,32 @@ class RecorderTest {
     }
 
     @Test
-    fun `refuses a verification pass that changes a skill or test data that no finding names, and passes a test`() {
-        val base = reviews.head()
-        reviews.repository.write("skills/x/SKILL.md", "Run the tests.\n")
-        val head = reviews.commit("src/app.sh", "echo two\n")
-        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
-        reviews.repository.write("tests/app.bats", "@test \"app\" {\n  run src/app.sh\n}\n")
-        val tests = reviews.commit("src/app.sh", "echo fixed\n")
-        val pass = reviews.report("pass", "F1 major src/app.sh:1 closed")
-        val named = reviews.record(head, tests, ReviewRecord.VERIFY, pass, full.id)
-        val skill = reviews.commit("skills/x/SKILL.md", "Run all tests.\n")
-        val data = reviews.commit("tests/fixtures/other.json", "{}\n")
+    fun `counts the tests and test data of a fix in verify-lines, and refuses a skill or a file of no open finding`() {
+        val limited = Reviews(work.resolve("limited"), "[review]\nrequired = true\nverify-lines = 5\n")
+        val base = limited.head()
+        limited.repository.write("skills/x/SKILL.md", "Run the tests.\n")
+        limited.repository.write("src/lib.sh", "echo lib\n")
+        val head = limited.commit("src/app.sh", "echo two\n")
+        val open = limited.report("full", "F1 major src/app.sh:1 open", "F2 minor src/lib.sh:1 open")
+        val full = limited.record(base, head, report = open)
+        limited.repository.write("tests/fixtures/other.json", "{}\n")
+        val fixed = limited.commit("src/app.sh", "echo fixed\n")
+        val pass = limited.report("pass", "F1 major src/app.sh:1 closed", "F2 minor src/lib.sh:1 open")
+        val named = limited.record(head, fixed, ReviewRecord.VERIFY, pass, full.id)
+        val again = limited.commit("src/app.sh", "echo again\n")
+        limited.repository.git("reset", "-q", "--hard", fixed)
+        val skill = limited.commit("skills/x/SKILL.md", "Run all tests.\n")
+        limited.repository.git("reset", "-q", "--hard", fixed)
+        val tests = limited.commit("tests/app.bats", "@test \"app\" {\n  true\n}\n".repeat(3))
 
-        val skillPass = reviews.record(tests, skill, ReviewRecord.VERIFY, pass, named.id)
-        val dataPass = reviews.record(tests, data, ReviewRecord.VERIFY, pass, named.id)
+        val closed = limited.record(fixed, again, ReviewRecord.VERIFY, pass, named.id)
+        val skillPass = limited.record(fixed, skill, ReviewRecord.VERIFY, pass, named.id)
+        val longer = limited.record(fixed, tests, ReviewRecord.VERIFY, pass, named.id)
 
         assertThat(named.id).isNotNull()
+        assertThat(closed.result.violations.map { it.message }).anyMatch { "src/app.sh" in it }
         assertThat(skillPass.result.violations.map { it.message }).anyMatch { "skills/x/SKILL.md" in it }
-        assertThat(dataPass.result.violations.map { it.message }).anyMatch { "tests/fixtures/other.json" in it }
+        assertThat(longer.result.violations.map { it.message }).singleElement().matches { " 12 " in it }
     }
 
     @Test
@@ -341,11 +349,11 @@ class RecorderTest {
                 mapOf(Briefs.VERIFIER to ""),
                 reviews.run(head, fix),
                 states = mapOf("F1" to "closed"),
-                added = 1
+                added = mapOf("new-1" to "minor")
             )
         )
-        val other = reviews.report("other", "F1 major src/app.sh:1 open", "F2 minor src/app.sh:1 open")
-        val right = reviews.report("right", "F1 major src/app.sh:1 closed", "F2 minor src/app.sh:1 open")
+        val other = reviews.report("other", "F1 major src/app.sh:1 open", "F2 minor src/app.sh:1 open @new-1")
+        val right = reviews.report("right", "F1 major src/app.sh:1 closed", "F2 minor src/app.sh:1 open @new-1")
 
         val refused = reviews.record(head, fix, ReviewRecord.VERIFY, other, full.id, session)
         val verified = reviews.record(head, fix, ReviewRecord.VERIFY, right, full.id, session)
@@ -394,6 +402,32 @@ class RecorderTest {
     }
 
     @Test
+    fun `compares the IDs and the severities of the new findings of a verification pass with those of the verifier`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "rm -rf /\n")
+        val verifier = mapOf(Briefs.VERIFIER to "")
+        val found = mapOf("new-1" to "critical")
+        reviews.witness(
+            "s-1",
+            reviews.subagent("v1", verifier, reviews.run(head, fix), states = mapOf("F1" to "closed"), added = found)
+        )
+        val swapped = reviews.report("swapped", "F1 major src/app.sh:1 closed", "F2 minor src/app.sh:1 open @new-1")
+        val unnamed = reviews.report("unnamed", "F1 major src/app.sh:1 closed", "F2 critical src/app.sh:1 open")
+        val right = reviews.report("right", "F1 major src/app.sh:1 closed", "F2 critical src/app.sh:1 open @new-1")
+
+        val minor = reviews.record(head, fix, ReviewRecord.VERIFY, swapped, full.id, session)
+        val other = reviews.record(head, fix, ReviewRecord.VERIFY, unnamed, full.id, session)
+        val recorded = reviews.record(head, fix, ReviewRecord.VERIFY, right, full.id, session)
+
+        assertThat(minor.result.violations.map { it.message }).anyMatch { "F2" in it && "new-1 as critical" in it }
+        assertThat(other.result.violations.map { it.message }).anyMatch { "new-1" in it }
+        assertThat(stored(recorded.id).findings.map { "${it.id} ${it.severity} ${it.state}" })
+            .containsExactly("F1 major closed", "F2 critical open")
+    }
+
+    @Test
     fun `accepts a finding only after a verification pass confirmed the acceptance, and names the maintainer else`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
@@ -412,14 +446,20 @@ class RecorderTest {
                 reviews.report("pass", "F1 minor src/app.sh:1 accepted", "F2 minor src/app.sh:1 open"),
                 full.id
             )
-        val recorder = Recorder(reviews.root)
+        val recorder = Recorder(reviews.root, emptyMap())
+        val agents = WitnessCheck.SESSIONS.map { Recorder(reviews.root, mapOf(it to "s-1")) }
 
         val refused = recorder.accept(pass.id!!, "F2", "the cost is too high")
         val short = recorder.accept(pass.id, "F1", "cost")
+        val inSession = agents.map { it.accept(pass.id, "F2", "the maintainer takes the risk", maintainer = true) }
         val accepted = recorder.accept(pass.id, "F1", "the cost of the fix is too high")
         val maintainer = recorder.accept(pass.id, "F2", "the maintainer takes the risk", maintainer = true)
 
-        assertThat(refused.violations.single().message).contains("--maintainer")
+        assertThat(listOf(refused) + inSession).allSatisfy { result ->
+            assertThat(
+                result.violations.single().message
+            ).contains("F2").doesNotContain("--maintainer", "review-record")
+        }
         assertThat(short.violations.single().message).contains("two words")
         assertThat(listOf(accepted, maintainer)).allSatisfy { assertThat(it.violations).isEmpty() }
         assertThat(stored(pass.id).findings.map { listOf(it.id, it.blocks, it.maintainer, it.reason) })

@@ -7,8 +7,8 @@ import de.seuhd.codeslop.cli.tests.TestFiles
 /**
  * The limits of the cheap reviews (ADR 016): A short review covers fewer than `[review] short-lines` changed lines over
  * its chain since the last full review, in whatever order the records were written. A verification pass changes only
- * the production files that a finding of the chain names, by at most `[review] verify-lines` lines since the last full
- * review. The tests and the test data of a named file, the changelog, and the files in `docs/` count as part of a fix.
+ * the tests, the test data, and the production files that an open finding names, by at most `[review] verify-lines`
+ * lines since the last full review. The changelog and the files in `docs/` count as part of a fix without their lines.
  */
 class FixLimits(
     private val trees: Trees,
@@ -70,14 +70,21 @@ class FixLimits(
             }.toList()
         val start = chain.firstOrNull { it.kind == ReviewRecord.FULL } ?: chain.last()
         val testFiles = TestFiles(trees.root, Config.committed(trees.root))
-        val named = previous.findings.flatMap { finding -> finding.places.map { it.path } }.toSet()
-        val stems = named.map(::stem).filter { it.length >= MIN_STEM }
-        val changed = changed(start.head.tree, head).filterKeys { production(it, stems, testFiles) }
-        val unnamed = changed.keys - named
-        val total = changed.values.sum()
-        val files = "The fix changes ${unnamed.sorted().joinToString()}, which no finding names. Run a full review."
+        val named =
+            previous.findings
+                .filter { it.blocks }
+                .flatMap { finding -> finding.places.map { it.path } }
+                .toSet()
+        val unnamed =
+            changed(previous.head.tree, head).keys.filterNot {
+                document(it) || it in named ||
+                    test(it, testFiles)
+            }
+        val total = changed(start.head.tree, head).filterKeys { !document(it) }.values.sum()
+        val files =
+            "The fix changes ${unnamed.sorted().joinToString()}, which no open finding names. Run a full review."
         val lines =
-            "The fixes since the review ${start.id} change $total lines of production files, more than " +
+            "The fixes since the review ${start.id} change $total lines of tests and production files, more than " +
                 "[review] verify-lines = ${limits.verifyLines}. Run a full review."
         return listOfNotNull(
             Violation(KIND, null, files).takeIf { unnamed.isNotEmpty() },
@@ -85,29 +92,18 @@ class FixLimits(
         )
     }
 
-    private fun production(
-        path: String,
-        stems: List<String>,
-        testFiles: TestFiles
-    ): Boolean {
-        val document = path.startsWith(DOCUMENTS) || path.substringAfterLast('/').lowercase().startsWith(CHANGELOG)
-        val test = testFiles.isTest(path) || path.split('/').dropLast(1).any { it in TEST_DIRECTORIES }
-        val named = path.split('/').map(::stem).any { segment -> stems.any { it in segment } }
-        return !document && !(test && named)
-    }
+    private fun document(path: String): Boolean =
+        path.startsWith(DOCUMENTS) || path.substringAfterLast('/').lowercase().startsWith(CHANGELOG)
 
-    private fun stem(path: String): String =
-        path
-            .substringAfterLast('/')
-            .substringBefore('.')
-            .lowercase()
-            .filter { it.isLetterOrDigit() }
+    private fun test(
+        path: String,
+        testFiles: TestFiles
+    ): Boolean = testFiles.isTest(path) || path.split('/').dropLast(1).any { it in TEST_DIRECTORIES }
 
     private companion object {
         const val KIND = "--kind"
         const val DOCUMENTS = "docs/"
         const val CHANGELOG = "changelog"
-        const val MIN_STEM = 3
         private val TEST_DIRECTORIES =
             setOf("test", "tests", "__tests__", "__mocks__", "__fixtures__", "fixtures", "testdata", "e2e")
     }

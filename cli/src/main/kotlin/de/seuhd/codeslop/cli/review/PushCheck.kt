@@ -54,7 +54,7 @@ class PushCheck(
         return if (local == null || remote == null) {
             CheckResult(failures = listOf("$range names no two commits of $root."))
         } else {
-            check(Update(range, local, range, remote), RemoteCommits.Source(remote, listOf(remote)))
+            check(Update(range, local, range, remote), RemoteCommits.Source(listOf(remote)))
         }
     }
 
@@ -83,15 +83,21 @@ class PushCheck(
         update: Update,
         source: RemoteCommits.Source
     ): CheckResult {
-        val commit = source.config ?: revList(update.local, source.excluded).firstOrNull(::configured)
-        val config = commit?.let { Config.committed(root, it) } ?: Config.EMPTY
-        val review =
-            runCatching { ReviewConfig(config) }.getOrElse { e ->
-                if (e !is ConfigException) throw e
-                return CheckResult(failures = listOf("${commit?.take(SHORT)}: ${e.message}"))
+        val commits =
+            source.commits.ifEmpty {
+                listOfNotNull(
+                    revList(update.local, emptyList()).firstOrNull(::configured)
+                )
             }
-        val excluded = source.excluded + review.remotes.flatMap { remotes.advertised(it).values.filter(trees::exists) }
+        val configs = commits.map { Config.committed(root, it) }
+        val review =
+            runCatching { configs.map { ReviewConfig(it) }.reduceOrNull(ReviewConfig::stricter) }.getOrElse { e ->
+                if (e !is ConfigException) throw e
+                return CheckResult(failures = listOf("${commits.joinToString { it.take(SHORT) }}: ${e.message}"))
+            } ?: ReviewConfig(Config.EMPTY)
+        val excluded = source.commits + review.remotes.flatMap { remotes.advertised(it).values.filter(trees::exists) }
         val pushed = if (review.required) revList(update.local, excluded) else emptyList()
+        val config = configs.firstOrNull() ?: Config.EMPTY
         return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, config, review)
     }
 
@@ -116,7 +122,8 @@ class PushCheck(
             ).distinct()
         val roots = pushed.any { trees.parents(it).isEmpty() }
         val starts = boundary.mapNotNull(trees::tree).toSet() + listOfNotNull(trees.emptyTree.takeIf { roots })
-        val result = Coverage(trees, records, ExemptChanges(trees, config)::exempt).check(starts, boundary, pushed)
+        val exempt = ExemptChanges(trees, config, review)
+        val result = Coverage(trees, records, exempt::exempt).check(starts, boundary, pushed)
         val over = (witnessed - records.toSet()).map { "The short review ${it.id.take(SHORT)} $OVER" }
         val chained = { tree: String -> limits.since(tree, records) }
         return PushReport(trees, update.remoteRef, review, chained).report(pushed, result) +

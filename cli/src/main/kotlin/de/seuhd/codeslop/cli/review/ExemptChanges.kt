@@ -15,9 +15,9 @@ import de.seuhd.codeslop.cli.vendor.Vendor
 class ExemptChanges(
     private val trees: Trees,
     private val config: Config,
+    private val review: ReviewConfig = ReviewConfig(config),
     private val vendored: () -> Map<String, String> = { Vendor(trees.root, config, version = VERSION).files() }
 ) {
-    private val review = ReviewConfig(config)
     private val files by lazy(vendored)
     private val manifest = config.string("vendor.manifest") ?: Vendor.MANIFEST
     private val hooks = (config.string("hook.git-hooks-path") ?: DEFAULT_HOOKS).trimEnd('/')

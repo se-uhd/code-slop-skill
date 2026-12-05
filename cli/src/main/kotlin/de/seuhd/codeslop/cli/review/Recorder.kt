@@ -73,7 +73,7 @@ class Recorder(
 
     /**
      * Accepts the finding [findingId] of the record [id] with [reason], when a verification pass confirmed it or the
-     * [maintainer] accepts it. The record names an acceptance of the maintainer.
+     * [maintainer] accepts it in a terminal, outside a session of an agent. The record names it.
      */
     fun accept(
         id: String,
@@ -87,8 +87,12 @@ class Recorder(
                     refused(id, "$findingId needs a reason of at least two words.")
                 }
 
+                maintainer && WitnessCheck.SESSIONS.any { !env[it].isNullOrBlank() } -> {
+                    refused(id, "$findingId: $IN_SESSION")
+                }
+
                 !finding.acceptable && !maintainer -> {
-                    refused(id, unconfirmed(id, findingId))
+                    refused(id, "$findingId: $UNCONFIRMED")
                 }
 
                 else -> {
@@ -157,16 +161,13 @@ class Recorder(
         finding: RecordFinding
     ): ReviewRecord = record.copy(findings = record.findings.map { if (it.id == finding.id) finding else it })
 
-    private fun unconfirmed(
-        id: String,
-        findingId: String
-    ): String =
-        "No verification pass of this record confirmed the acceptance of $findingId, so only the maintainer of the " +
-            "repository can accept it, with code-slop review-record --accepted $id $findingId <reason> --maintainer. " +
-            "The record then names that the maintainer accepted it, and the hook of the agent will ask the " +
-            "maintainer before each command with --maintainer (ADR 016). Ask the maintainer, or fix the finding."
-
     private companion object {
+        const val UNCONFIRMED =
+            "no verification pass of this record confirmed the acceptance, so only the maintainer of the repository " +
+                "can accept it, in a terminal outside the session of an agent. Ask the maintainer, or fix the finding."
+        const val IN_SESSION =
+            "the acceptance of the maintainer runs only in a terminal outside the session of an agent, so the " +
+                "maintainer runs it there. Ask the maintainer, or fix the finding."
         const val SHORT = 12
         private val WORDS = Regex("""\s+""")
         const val NOT_REQUIRED =

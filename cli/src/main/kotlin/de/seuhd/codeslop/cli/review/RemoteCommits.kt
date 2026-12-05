@@ -1,13 +1,12 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
 
 /**
- * The commits of the remote of a push from which `check-review` reads (ADR 016). The configuration comes from the
- * commit of the ref when it requires a review, and else from the default branch, so that an old ref without the table
- * does not weaken `required`. The pushed commits start after these two commits. A commit that the clone lacks stops
- * the check, and only a remote without refs makes a first push.
+ * The commits of the remote of a push from which `check-review` reads (ADR 016): the commit of the ref and the default
+ * branch. Their stricter configuration and pin count, so that an old ref does not weaken the rules, and the pushed
+ * commits start after them. A commit that the clone lacks stops the check, and only a remote without refs makes a first
+ * push.
  */
 class RemoteCommits(
     private val trees: Trees
@@ -15,12 +14,12 @@ class RemoteCommits(
     private val advertised = mutableMapOf<String, Map<String, String>>()
 
     /**
-     * The commits from which the check of an update reads: the [config] commit, null for the first push, and the
-     * [excluded] commits of the ref and the default branch. A [failure] stops the check.
+     * The commits from which the check of an update reads: the commit of the ref and the default branch, whose
+     * configurations count and after which the pushed commits start, or none for the first push. A [failure] stops the
+     * check.
      */
     data class Source(
-        val config: String?,
-        val excluded: List<String>,
+        val commits: List<String>,
         val failure: String? = null
     )
 
@@ -36,7 +35,7 @@ class RemoteCommits(
         val lacking = known.filterNot(trees::exists).joinToString { it.take(SHORT) }
         return when {
             refs.isEmpty() && remote == null -> {
-                Source(null, emptyList())
+                Source(emptyList())
             }
 
             lacking.isNotEmpty() -> {
@@ -50,7 +49,7 @@ class RemoteCommits(
             }
 
             else -> {
-                Source(known.firstOrNull(::required) ?: known.first(), known)
+                Source(known)
             }
         }
     }
@@ -67,10 +66,7 @@ class RemoteCommits(
                 .orEmpty()
         }
 
-    private fun failure(message: String): Source = Source(null, emptyList(), message)
-
-    private fun required(commit: String): Boolean =
-        runCatching { ReviewConfig(Config.committed(trees.root, commit)).required }.getOrDefault(true)
+    private fun failure(message: String): Source = Source(emptyList(), message)
 
     private companion object {
         const val SHORT = 12

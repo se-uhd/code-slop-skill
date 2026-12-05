@@ -5,9 +5,9 @@ import de.seuhd.codeslop.cli.check.Violation
 
 /**
  * The output of `check-review` for the pushed commits of [ref] (ADR 016). It names each run of uncovered commits with
- * the command of a short or a full review, by its changed lines, and each open finding with the command of the
- * verification pass. A commit with a finding that a later record closed gets the commit of the fix. Its notes name the
- * records that cover the push with their cost, and the new base of a rebase.
+ * the command of a short or a full review, by its changed lines. An open finding of an uncovered commit gets the
+ * command of the verification pass, which alone closes it, and a finding that a later record closed the commit of the
+ * fix. Its notes name the records that cover the push with their cost, and the new base of a rebase.
  */
 class PushReport(
     private val trees: Trees,
@@ -19,14 +19,13 @@ class PushReport(
         pushed: List<String>,
         result: Coverage.Result
     ): CheckResult {
-        val uncovered = runs(pushed, result.uncovered.toSet() - result.fixed.keys).map(::uncovered)
+        val uncovered = runs(pushed, result.uncovered.toSet() - result.fixed.keys - result.blocked).map(::uncovered)
         val fixed = result.fixed.map { (commit, blocks) -> fixed(commit, blocks) }
         val findings =
             result.findings.flatMap { (id, findings) ->
                 findings.map {
-                    val finding = "${it.id} of the review record ${id.take(
-                        SHORT
-                    )} is ${it.state}: ${it.severity}, ${it.places.joinToString()}, ${it.title}"
+                    val place = "${it.severity}, ${it.places.joinToString()}, ${it.title}"
+                    val finding = "${it.id} of the review record ${it.record.take(SHORT)} is ${it.state}: $place"
                     Violation(
                         ref,
                         null,
@@ -46,7 +45,7 @@ class PushReport(
                 "$ref: the change was rebased onto ${it.take(SHORT)}, which no review saw together with the change."
             }
         return CheckResult(
-            violations = if (uncovered.isEmpty()) fixed else uncovered + findings + fixed,
+            violations = uncovered + findings + fixed,
             notes =
                 records + rebased
         )
