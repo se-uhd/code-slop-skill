@@ -23,6 +23,7 @@ refuse them (`docs/checks.md`).
 | area | group of the general rules of `rules/review.toml` that one reviewer of an adversarial review checks, with the evidence that a finding of the group needs | `[[group]]` in `plugins/code-slop/rules/review.toml` | `plugins/code-slop/skills/adversarial-review/SKILL.md` |
 | kind of review | category of an adversarial review of a change by the subagents that it needs: full (a reviewer for each area of the changed files and at least one disprover), short (one reviewer and one disprover), or verify (one subagent) | `--kind full\|short\|verify` of `code-slop review-record` | `plugins/code-slop/skills/adversarial-review-diff/SKILL.md` |
 | verification pass | adversarial review of a fix round in one subagent that reruns the reproduction of each open finding of a review on the new tree and reviews the changed lines for new defects | `adversarial-review-diff --previous <record id>` | `plugins/code-slop/skills/adversarial-review-diff/SKILL.md` |
+| run ID | name of one run of an adversarial review of a change, new for each run, that the line of the run of each brief and the review record name, so that the record counts only the subagents of that run | `--run` of `code-slop review-record`, `Briefs.Run` | `plugins/code-slop/skills/adversarial-review/references/briefs.md` |
 
 ## Test scanner
 

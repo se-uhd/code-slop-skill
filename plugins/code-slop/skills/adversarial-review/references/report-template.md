@@ -45,8 +45,9 @@ The confirmed findings, the most severe first and then by area. The id of a find
 in the order of the report. A verification pass lists each finding of the previous record with its id and then its new
 findings, with the numbers after the highest number of that record. Each finding has the form of the brief of a
 reviewer, with the id in place of the number of the reviewer. Its first lines are `Severity:`, `Files:`, and `Status:`,
-in this order, and the other lines of the brief follow. The line `Areas:` names the areas of the reviewers that found
-the finding and the verdict of the disproving pass:
+in this order, and the other lines of the brief follow. The line `Areas:` names the id that each reviewer gave the
+finding, such as `robustness-1`, and the verdict of the disproving pass. `code-slop review-record` compares these ids
+and the severity with the verdicts of the disprovers:
 
 ```markdown
 ### F<n>. The sync hangs without end when the server accepts the connection and never answers
@@ -54,7 +55,7 @@ the finding and the verdict of the disproving pass:
 - Files: `src/sync/fetch.ts:41`
 - Status: open
 - Rule: limit-every-wait-and-resource
-- Areas: robustness. Disproving pass: confirmed.
+- Areas: robustness-1. Disproving pass: confirmed as major.
 - Evidence: the commands and their output
 - Requirement: README, "sync ends with exit code 1 when the server does not answer".
 - Fix: Pass a timeout of 30 s to the request, and report it as exit code 1.

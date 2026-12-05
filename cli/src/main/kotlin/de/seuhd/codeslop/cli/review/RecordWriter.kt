@@ -17,13 +17,14 @@ class RecordWriter(
     private val env: Map<String, String>,
     private val clock: Clock
 ) {
-    /** A review to record: the report, the base and the head of its range, its kind, and the previous record. */
+    /** A review to record: the report, the range from the base to the head, the kind, the previous record, the run. */
     data class Review(
         val report: String,
         val base: String,
         val head: String,
         val kind: String,
-        val previous: String?
+        val previous: String?,
+        val run: String
     )
 
     private class Refused(
@@ -57,10 +58,15 @@ class RecordWriter(
                 .changedLines(base.tree, head.tree)
                 .values
                 .sum()
-        val witness = WitnessCheck(store, limits, env).check(review, range.names(), report.findings, previous)
+        val witness =
+            WitnessCheck(
+                store,
+                limits,
+                env
+            ).check(review.kind, range.run(review.run), report.findings, previous)
         val id = store.newId(base.tree, head.tree)
         val nodes = range.nodes()
-        val (findings, missing) = findings(id, report.findings, previous, nodes, range)
+        val (findings, missing) = findings(id, report.findings, previous, nodes, range, witness.states)
         val violations =
             report.problems.map { Violation(review.report, null, "$it.") } +
                 limits(review, previous, base, head, lines) + witness.violations + missing
@@ -72,6 +78,7 @@ class RecordWriter(
                     id = id,
                     kind = review.kind,
                     previous = previous?.id,
+                    run = review.run,
                     time = Instant.now(clock).toString(),
                     nodes = nodes,
                     worktree = range.worktree,
@@ -111,7 +118,8 @@ class RecordWriter(
         report: List<Finding>,
         previous: ReviewRecord?,
         nodes: List<Node>,
-        range: ReviewRange
+        range: ReviewRange,
+        verified: Map<String, String>?
     ): Pair<List<RecordFinding>, List<Violation>> {
         val old = previous?.findings.orEmpty()
         val created =
@@ -125,7 +133,7 @@ class RecordWriter(
                     it == null
                 }.keys
                 .map { Violation(id, null, "The report gives no state of $it of ${previous?.id}.") }
-        return old.map { carry(it, states[it.id]) } + created to missing
+        return old.map { carry(it, verified?.get(it.id) ?: states[it.id]) } + created to missing
     }
 
     private fun carry(

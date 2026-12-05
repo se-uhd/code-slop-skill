@@ -9,9 +9,10 @@ import java.time.Instant
 
 /**
  * The witness of a review (ADR 016). The hooks record each start and end of a subagent in the session record. They
- * keep the hashes of the brief and of the result, the roles of [Briefs] that the brief fills, the time, and the usage.
- * Claude Code passes the brief before the call of `Agent` and the agent ID and the usage after it. The result comes in
- * `SubagentHandback`, after a call in the foreground, or in `SubagentStop`.
+ * keep the hashes of the brief and of the result, the roles and the run of [Briefs] that the brief names, the time, and
+ * the usage. Claude Code passes the brief before the call of `Agent` and the agent ID and the usage after it. The
+ * result comes in `SubagentHandback`, after a call in the foreground, or in `SubagentStop`, and each end of a subagent
+ * that `SendMessage` continued replaces the result before it.
  */
 class Witness(
     load: () -> Briefs = Briefs::bundled,
@@ -62,14 +63,7 @@ class Witness(
                 client = event.client,
                 brief = sha256(brief),
                 roles = briefs.roles(brief),
-                names =
-                    HEX
-                        .findAll(brief.lowercase())
-                        .map { it.value }
-                        .distinct()
-                        .take(MAX_NAMES)
-                        .toList() +
-                        listOfNotNull(WORKTREE.takeIf { WORD.containsMatchIn(brief) }),
+                run = briefs.run(brief),
                 start = now
             )
         }
@@ -94,8 +88,8 @@ class Witness(
                     millis = millis(response)
                 )
             if (early != null) {
-                merged = merged.copy(end = early.end, result = early.result, confirmed = early.confirmed)
-                merged = merged.copy(refuted = early.refuted, states = early.states)
+                merged = merged.copy(end = early.end, result = early.result, verdicts = early.verdicts)
+                merged = merged.copy(states = early.states, added = early.added)
             }
             if (text != null) merged = withResult(merged.copy(end = now), text)
             record.copy(subagents = put(record.subagents - listOfNotNull(early), merged))
@@ -111,16 +105,7 @@ class Witness(
         if (agent == null) return
         session.update { record ->
             val known = record.subagents.firstOrNull { it.agent == agent } ?: Subagent(call = "", agent = agent)
-            val ended =
-                known.copy(end = now).let {
-                    if (text != null &&
-                        it.result == null
-                    ) {
-                        withResult(it, text)
-                    } else {
-                        it
-                    }
-                }
+            val ended = known.copy(end = now).let { if (text != null) withResult(it, text) else it }
             record.copy(subagents = put(record.subagents, ended))
         }
     }
@@ -145,16 +130,24 @@ class Witness(
         subagent: Subagent,
         text: String
     ): Subagent {
-        val verdicts = VERDICT.findAll(text).map { it.groupValues[1].lowercase() }.toList()
+        val verdicts = VERDICT.findAll(text).associate { it.groupValues[1] to verdict(it) }
         val states = STATE.findAll(text).associate { it.groupValues[1] to it.groupValues[2].lowercase() }
         val added = NEW.findAll(text).count()
         return subagent.copy(
             result = sha256(text),
-            confirmed = verdicts.count { it == "confirmed" }.takeIf { verdicts.isNotEmpty() },
-            refuted = verdicts.count { it == "refuted" }.takeIf { verdicts.isNotEmpty() },
+            verdicts = verdicts.takeIf { it.isNotEmpty() },
             states = states.takeIf { it.isNotEmpty() },
             added = added.takeIf { states.isNotEmpty() || it > 0 }
         )
+    }
+
+    private fun verdict(match: MatchResult): String {
+        val severity = match.groupValues[3].lowercase()
+        return when {
+            match.groupValues[2].lowercase() == Subagent.REFUTED -> Subagent.REFUTED
+            severity.isNotEmpty() -> severity
+            else -> Subagent.CONFIRMED
+        }
     }
 
     private fun text(value: Any?): String? =
@@ -176,14 +169,14 @@ class Witness(
         private const val START = "agent"
         private const val HANDBACK = "subagenthandback"
         private val AFTER = setOf("PostToolUse", "PostToolUseFailure")
-        private val HEX = Regex("""\b[0-9a-f]{7,64}\b""")
-        private const val MAX_NAMES = 50
-        private val VERDICT = Regex("""(?m)^###\s+\S+?:\s*(confirmed|refuted)\b""", RegexOption.IGNORE_CASE)
+        private val VERDICT =
+            Regex(
+                """(?m)^###\s+(\S+?):\s*(confirmed(?:\s+in\s+part)?(?:\s+as\s+(critical|major|minor))?|refuted)\b""",
+                RegexOption.IGNORE_CASE
+            )
         private val STATE =
             Regex("""(?m)^###\s+(F\d+):\s*(closed in part|closed|open|accepted)\b""", RegexOption.IGNORE_CASE)
         private val NEW = Regex("""(?m)^###\s+new-\d+\.""")
-        private const val WORKTREE = "worktree"
-        private val WORD = Regex("""\b$WORKTREE\b""")
         private val USAGE =
             listOf("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 

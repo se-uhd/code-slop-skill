@@ -29,19 +29,23 @@ data class Place(
     }
 }
 
-/** A finding of a review report: its ID `F<n>`, title, severity, places, and state. */
+/**
+ * A finding of a review report: its ID `F<n>`, title, severity, places, and state, and the [ids] that the reviewers
+ * gave it, such as `robustness-1`, which the disproving pass judged.
+ */
 data class Finding(
     val id: String,
     val title: String,
     val severity: String,
     val places: List<Place>,
-    val state: String
+    val state: String,
+    val ids: List<String> = emptyList()
 )
 
 /**
  * The findings of a review report: the headings `### F<n>. <title>` of its section 3, each with the lines `Severity:`,
- * `Files:`, and `Status:`. Sections 6 and 8 hold no findings. [problems] names each finding that lacks a line or has
- * a value that this format does not know.
+ * `Files:`, and `Status:`, and the IDs of the reviewers in the line `Areas:`. Sections 6 and 8 hold no findings.
+ * [problems] names each finding that lacks a line or has a value that this format does not know.
  */
 class ReportFindings private constructor(
     val findings: List<Finding>,
@@ -100,7 +104,8 @@ class ReportFindings private constructor(
                     }
 
                     else -> {
-                        findings += Finding(id, heading.groupValues[2].trim(), severity!!, places, state!!)
+                        val ids = fields["areas"]?.let { line -> IDS.findAll(line).map { it.value }.toList() }.orEmpty()
+                        findings += Finding(id, heading.groupValues[2].trim(), severity!!, places, state!!, ids)
                     }
                 }
             }
@@ -114,6 +119,7 @@ class ReportFindings private constructor(
         private val HEADING = Regex("""(?m)^###\s+(F\d+)\.\s+(.+)$""")
         private val NEXT_HEADING = Regex("""(?m)^#{1,3}\s""")
         private val CONTINUATION = Regex("""\n[ \t]{2,}(?![-*+]\s)""")
-        private val FIELD = Regex("""(?m)^[\s>*+-]*(?:\*\*)?(Severity|Files|Status)(?:\*\*)?:(?:\*\*)?\s*(.+)$""")
+        private val IDS = Regex("""\b[a-z][a-z0-9]*(?:-[a-z0-9]+)*-\d+\b""")
+        private val FIELD = Regex("""(?m)^[\s>*+-]*(?:\*\*)?(Severity|Files|Status|Areas)(?:\*\*)?:(?:\*\*)?\s*(.+)$""")
     }
 }

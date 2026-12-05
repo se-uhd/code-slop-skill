@@ -53,10 +53,13 @@ class ReviewCommandsTest {
         val report = reviews.report("full", "F1 minor src/app.sh:1 open")
 
         val unchecked = run("check-review", "$base..$head")
-        val (code, id, _) = run("review-record", "--report", report, "--base", base, "--head", head, "--kind", "full")
+        val plan = run("review-record", "--plan", "--base", base, "--head", head)
+        val (code, id, _) =
+            run("review-record", "--report", report, "--base", base, "--head", head, "--kind", "full", "--run", "r1")
         val open = run("check-review", "$base..$head")
         val accepted = run("review-record", "--accepted", id, "F1", "the cost is too high")
 
+        assertThat(plan.second).isEqualTo("target: $head")
         assertThat(unchecked.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(code).isEqualTo(CheckResult.EXIT_CLEAN)
         assertThat(id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
@@ -130,5 +133,18 @@ class ReviewCommandsTest {
         assertThat(push.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(push.third).contains(head.take(12))
         assertThatThrownBy { run("check-review", "main") }.isInstanceOf(UsageException::class.java)
+        assertThatThrownBy {
+            run(
+                "review-record",
+                "--report",
+                "r.md",
+                "--base",
+                head,
+                "--head",
+                head,
+                "--kind",
+                "full"
+            )
+        }.isInstanceOf(UsageException::class.java)
     }
 }

@@ -25,15 +25,26 @@ class WitnessTest {
     private val dispatcher by lazy { Dispatcher(reviews.root, witness = Witness(clock = clock)) }
     private val briefs = Briefs.bundled()
 
-    private fun template(role: String): String {
-        val markdown =
-            checkNotNull(
-                javaClass.getResource("/code-slop/skills/adversarial-review/references/briefs.md")
-            ).readText()
-        val block = Regex("""## Brief of $role\n[\s\S]*?```text\n([\s\S]*?)\n```""").find(markdown)!!.groupValues[1]
-        var text = block.replaceFirst(Regex("""<[^<>]*>"""), "robustness")
-        while ("<" in text) text = text.replace(Regex("""<[^<>]*>"""), "1a2b3c4d5e6f in the repository")
-        return text
+    private val markdown =
+        listOf("adversarial-review", "adversarial-review-diff").joinToString("\n") {
+            checkNotNull(javaClass.getResource("/code-slop/skills/$it/references/briefs.md")).readText()
+        }
+
+    private fun block(heading: String): String =
+        Regex("""## $heading\n[\s\S]*?```text\n([\s\S]*?)\n```""").find(markdown)!!.groupValues[1]
+
+    private fun template(
+        role: String,
+        area: String = "robustness (Robustness)",
+        run: String = "20261205T100000Z"
+    ): String {
+        var text =
+            block("Brief of $role")
+                .replace("<repository>", "code-slop")
+                .replace(Regex("""<the key and the title of each area[^>]*>"""), area)
+        while ("<" in text) text = text.replace(Regex("""<[^<>]*>"""), "the range 1a2b3c4d5e6f..9f8e7d6c5b4a in /tmp/s")
+        val line = block("Line of the run").replace("<run id>", run).replace("<base>", BASE).replace("<target>", TARGET)
+        return "$text\n\n$line"
     }
 
     private fun send(
@@ -51,11 +62,23 @@ class WitnessTest {
     @Test
     fun `finds the role of a filled brief, the area of a reviewer, and none in another text`() {
         val reviewer = briefs.roles(template("a reviewer") + "\n\nExamples of findings follow.")
+        val documentation = briefs.roles(template("a reviewer", area = "documentation (Documentation)"))
         val disprover = briefs.roles(template("the disproving pass"))
 
-        assertThat(reviewer).containsExactlyEntriesOf(mapOf(Briefs.REVIEWER to "robustness"))
+        assertThat(reviewer).containsExactlyEntriesOf(mapOf(Briefs.REVIEWER to "robustness (Robustness)"))
+        assertThat(documentation).containsExactlyEntriesOf(mapOf(Briefs.REVIEWER to "documentation (Documentation)"))
         assertThat(disprover.keys).containsExactly(Briefs.DISPROVER)
         assertThat(briefs.roles("Review the parser of the repository and report its defects.")).isEmpty()
+    }
+
+    @Test
+    fun `reads the run and the range from the line of the run, and none from a brief without one or with two`() {
+        val brief = template("a reviewer")
+
+        assertThat(briefs.run(brief)).isEqualTo(Briefs.Run("20261205T100000Z", BASE, TARGET))
+        assertThat(briefs.run(brief.substringBefore("Review run:") + "The repository is a worktree of $TARGET."))
+            .isNull()
+        assertThat(briefs.run(brief + "\n" + template("a reviewer", run = "20261205T110000Z"))).isNull()
     }
 
     @Test
@@ -63,16 +86,21 @@ class WitnessTest {
         send("user-prompt-submit")
         send("pre-tool-use-agent", text = template("the disproving pass"))
         send("subagent-stop")
-        send("post-tool-use-agent", command = "### robustness-1: confirmed\n### robustness-2: refuted\n")
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n### robustness-2: refuted\n")
 
         val subagent = subagents().single()
 
         assertThat(subagent.roles.keys).containsExactly(Briefs.DISPROVER)
         assertThat(subagent.client).isEqualTo("claude")
-        assertThat(subagent.names).contains("1a2b3c4d5e6f")
-        assertThat(subagent.names("1a2b3c4d5e6f0011223344556677889900aabbcc")).isTrue()
-        assertThat(listOf(subagent.agent, subagent.confirmed, subagent.refuted, subagent.tokens, subagent.millis))
-            .containsExactly("a99d7bc686c58d4ba", 1, 1, 42000L, 61000L)
+        assertThat(subagent.belongsTo(Briefs.Run("20261205T100000Z", BASE, "$TARGET${"0".repeat(28)}"))).isTrue()
+        assertThat(subagent.verdicts).containsExactlyEntriesOf(
+            mapOf(
+                "robustness-1" to "major",
+                "robustness-2" to "refuted"
+            )
+        )
+        assertThat(listOf(subagent.agent, subagent.tokens, subagent.millis))
+            .containsExactly("a99d7bc686c58d4ba", 42000L, 61000L)
         assertThat(subagent.end).isEqualTo("2026-12-05T10:00:00Z")
         assertThat(subagent.brief).hasSize(64).isNotEqualTo(subagent.result)
     }
@@ -90,11 +118,21 @@ class WitnessTest {
 
         val subagent = subagents().single()
 
-        assertThat(subagent.roles).containsEntry(Briefs.REVIEWER, "robustness")
+        assertThat(subagent.roles).containsEntry(Briefs.REVIEWER, "robustness (Robustness)")
         assertThat(subagent.states).containsExactlyEntriesOf(mapOf("F1" to "closed"))
         assertThat(subagent.added).isEqualTo(1)
         assertThat(subagent.result).isNotNull()
         assertThat(subagent.tokens).isNull()
+    }
+
+    @Test
+    fun `replaces the result of a subagent that SendMessage continued with its last result`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
+        send("pre-tool-use-subagent-handback", text = "### robustness-1: refuted\n- Reason: the input never comes\n")
+
+        assertThat(subagents().single().verdicts).containsExactlyEntriesOf(mapOf("robustness-1" to "refuted"))
     }
 
     @Test
@@ -106,5 +144,10 @@ class WitnessTest {
         hook.handle(Events.parse("claude", "pre-tool-use-agent", plain.root, text = template("a reviewer")))
 
         assertThat(Session(Session.stateDir(Git.commonDir(plain.root)!!), "s-claude").read().subagents).isEmpty()
+    }
+
+    private companion object {
+        const val BASE = "1a2b3c4d5e6f0011223344556677889900aabbcc"
+        const val TARGET = "9f8e7d6c5b4a"
     }
 }
