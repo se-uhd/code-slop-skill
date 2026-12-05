@@ -50,6 +50,22 @@ class RecordStore(
         return records to invalid
     }
 
+    /**
+     * The IDs of the records that the store cannot use: each record that changed after `review-record` wrote it, and
+     * each ref of `refs/code-slop/reviews/` without a valid record, such as the ref of a deleted folder.
+     */
+    fun unreadable(): List<String> {
+        val (valid, invalid) = all()
+        val refs =
+            Git
+                .run(trees.root, "for-each-ref", "--format=%(refname)", REFS)
+                .orEmpty()
+                .lines()
+                .filter { it.isNotBlank() }
+                .map { it.removePrefix(REFS) }
+        return (invalid.map { it.id } + refs.filter { ref -> valid.none { it.id == ref } }).distinct()
+    }
+
     /** The record [id], or the reason why it cannot be used. */
     fun read(id: String): Loaded {
         val folder = dir.resolve(id)

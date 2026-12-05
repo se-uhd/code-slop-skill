@@ -127,9 +127,15 @@ class RecordWriter(
                 "has the verification pass ${it.id} already, so the next pass starts from that record: " +
                     "--previous ${it.id}."
             }
+        val unreadable = previous?.let { store.unreadable() }.orEmpty()
+        val unknown =
+            "can have a verification pass among the review records ${unreadable.joinToString()}, which changed or " +
+                "lost their folder, so no further pass of it is recorded. Restore them, or ask the maintainer to " +
+                "remove each of them with its folder and its ref."
         return listOfNotNull(
             previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) },
-            next?.let { Violation(checkNotNull(previous).id, null, it) }
+            next?.let { Violation(checkNotNull(previous).id, null, it) },
+            unknown.takeIf { unreadable.isNotEmpty() }?.let { Violation(checkNotNull(previous).id, null, it) }
         ) +
             (if (review.kind == ReviewRecord.SHORT) fixes.short(base.tree, lines) else emptyList()) +
             previous?.let { fixes.verify(it, target) }.orEmpty()
