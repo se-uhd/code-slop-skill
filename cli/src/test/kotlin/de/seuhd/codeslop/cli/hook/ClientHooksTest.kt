@@ -98,13 +98,21 @@ class ClientHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
-    fun `lets Claude Code start the hook before every shell call and every subagent, which the launcher filters`(
+    fun `lets Claude Code start the hook before every shell call, edit, and subagent, which the launcher filters`(
         path: String
     ) {
         val handlers = handlers(path).getValue("PreToolUse")
         val tools = matchers(path).getValue("PreToolUse").flatMap { it.split('|') }
 
-        assertThat(tools).containsExactlyInAnyOrder("Bash", "Agent", "SendMessage", "SubagentHandback")
+        assertThat(tools).containsExactlyInAnyOrder(
+            "Bash",
+            "Agent",
+            "SendMessage",
+            "SubagentHandback",
+            "Edit",
+            "Write",
+            "MultiEdit"
+        )
         assertThat(handlers).allMatch { "if" !in it.keys }
         assertThat(matchers(path).getValue("PostToolUse").flatMap { it.split('|') }).contains("Bash", "Agent")
         assertThat(handlers(path)).containsKey("SubagentStop")
@@ -200,5 +208,11 @@ class ClientHooksTest {
     @ValueSource(strings = ["plugins/code-slop/hooks/codex-hooks.json", ".codex/hooks.json"])
     fun `lets Codex run the hook at the start of a turn`(path: String) {
         assertThat(matchers(path).keys).contains("UserPromptSubmit", "PostToolUse", "Stop")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/codex-hooks.json", ".codex/hooks.json"])
+    fun `lets Codex run the hook before a shell command and a patch, which the guard of a push reads`(path: String) {
+        assertThat(matchers(path).getValue("PreToolUse")).containsExactlyInAnyOrder("Bash", "apply_patch")
     }
 }

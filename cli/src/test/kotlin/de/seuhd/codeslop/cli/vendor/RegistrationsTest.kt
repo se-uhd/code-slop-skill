@@ -138,6 +138,27 @@ class RegistrationsTest {
         )
     }
 
+    @Test
+    fun `needs the hooks before a shell command and an edit tool in both clients where reviews are required`() {
+        fun without(template: String): String {
+            val hooks = (Json.parse(plugin.read("hooks/$template")) as Map<*, *>)["hooks"] as Map<*, *>
+            val groups = (hooks["PreToolUse"] as List<*>).filter { "Agent" in it.toString() }
+            return Json.write(mapOf("hooks" to hooks + ("PreToolUse" to groups)))
+        }
+        write(".claude/settings.json", without("claude-settings.json"))
+        write(".codex/hooks.json", without("codex-hooks.json"))
+
+        val required = violations(config = "[review]\nrequired = true\n")
+
+        assertThat(violations()).isEmpty()
+        assertThat(required.map { it.path to it.message.substringAfter("Add to hooks.PreToolUse: ") })
+            .hasSize(GUARD_HOOKS)
+            .allSatisfy { (_, snippet) -> assertThat(snippet).contains("matcher") }
+        assertThat(
+            required.map { it.message }
+        ).anyMatch { "Edit|Write|MultiEdit" in it }.anyMatch { "apply_patch" in it }
+    }
+
     private fun withTool(
         template: String,
         matcher: String
@@ -207,5 +228,6 @@ class RegistrationsTest {
 
     private companion object {
         val EVENTS = listOf("UserPromptSubmit", "PostToolUseFailure", "Stop", "Notification")
+        const val GUARD_HOOKS = 4
     }
 }

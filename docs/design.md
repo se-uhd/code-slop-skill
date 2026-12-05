@@ -1332,7 +1332,8 @@ Claude Code registers `PreToolUse` with the matcher `Bash` and one handler witho
 handler for each shell command as well. The launcher exits without the JVM unless the command, read without the quotes
 and backslashes of the shell, names `gh` or `glab`, `merge_request.` or `pushOption`, the API of GitHub or GitLab, or
 the verb of a post after any name, such as `$GH pr comment`, so that a line without a posting tool costs a few
-milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true`.
+milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true` or `[review] required = true`
+([Guard of a push](#guard-of-a-push)).
 
 ### Briefs, reports, and replies
 
@@ -1642,9 +1643,10 @@ relative to the working directory. It refuses:
 - a line that names `<git-common-dir>/code-slop/` and runs a command other than a reader such as `cat` or `ls`, git, or
   the CLI, or has a redirection, so that only the CLI writes the records there.
 
-Before an edit tool (`Edit`, `Write`, `MultiEdit`, and `apply_patch`), the launcher refuses a path below
-`<git-common-dir>/code-slop/`, by the real path of its deepest existing directory, and a write of `alias`, `hooksPath`,
-or `include` into a configuration file of Git.
+Before an edit tool (`Edit`, `Write`, `MultiEdit`, `apply_patch`, and `edit` and `write` of pi), the launcher refuses a
+path below `<git-common-dir>/code-slop/`, by the real path of its deepest existing directory, and a write of `alias`,
+`hooksPath`, or `include` into a configuration file of Git. The templates register `PreToolUse` for these tools, and
+`vendor --check` needs them, and the group `Bash` of `PreToolUse`, with `[review] required = true`.
 
 The launcher starts the JVM for a line with the word `push`, `send-pack`, or `http-push`, or with git where an alias of
 the repository names one of these words or runs the shell with `!`. `PushGuard` reads the line with `ShellCommands`,

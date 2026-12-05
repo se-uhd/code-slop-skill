@@ -190,7 +190,8 @@ class GuardLauncherTest {
         "claude, pre-tool-use-edit, .git/code-slop/session-s-claude.json, {}",
         "codex, pre-tool-use-apply-patch, .git/code-slop/reviews/r/report.md, x",
         "claude, pre-tool-use-edit, .git/config, [alias] p = push",
-        "codex, pre-tool-use-apply-patch, .git/config, [core] hooksPath = /dev/null"
+        "codex, pre-tool-use-apply-patch, .git/config, [core] hooksPath = /dev/null",
+        "pi, pre-tool-use-edit, .git/code-slop/session-s-pi.json, {}"
     )
     fun `refuses an edit tool that writes below the directory code-slop or the configuration of Git`(
         client: String,
