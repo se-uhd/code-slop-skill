@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.vendor
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
@@ -17,7 +18,10 @@ class HookCallTest {
             "[ -z \"\$CI\" ] || exit 0\n\"$DIR/$CALLED\" \"\$@\"",
             "false && echo skipped\n\"$DIR/$CALLED\" \"\$@\"",
             "false && make lint || \"$DIR/$CALLED\" \"\$@\"",
-            "exec 2>&1\n\"$DIR/$CALLED\" \"\$@\""
+            "exec 2>&1\n\"$DIR/$CALLED\" \"\$@\"",
+            "set -eu\n\"$DIR/$CALLED\" \"\$@\"\necho \"other checks passed\"",
+            "set -o errexit\n\"$DIR/$CALLED\" \"\$@\"\necho \"other checks passed\"",
+            "\"$DIR/$CALLED\" \"\$@\" || exit\necho \"other checks passed\""
         ]
     )
     fun `counts a call by its path, through exec or a shell, and after a conditional exit`(body: String) {
@@ -34,11 +38,27 @@ class HookCallTest {
             "false && \"$DIR/$CALLED\" \"\$@\"",
             "false && make lint && \"$DIR/$CALLED\" \"\$@\"",
             "true || \"$DIR/$CALLED\" \"\$@\"",
-            "sh -c 'echo $CALLED'"
+            "sh -c 'echo $CALLED'",
+            "\"$DIR/$CALLED\" \"\$@\"\necho \"other checks passed\"",
+            "\"$DIR/$CALLED\" \"\$@\" &",
+            "\"$DIR/$CALLED\" \"\$@\" | tee push.log",
+            "\"$DIR/$CALLED\" \"\$@\" || exit 0\necho \"other checks passed\"",
+            "set -e\n\"$DIR/$CALLED\" \"\$@\" && echo passed\necho \"other checks passed\"",
+            "set -e\nset +e\n\"$DIR/$CALLED\" \"\$@\"\necho \"other checks passed\""
         ]
     )
-    fun `refuses a name in a comment or a string, and a call after an exit or behind false and true`(body: String) {
+    fun `refuses a name in a comment or a string, a dead call, and a call whose exit code does not stop the push`(
+        body: String
+    ) {
         assertThat(HookCall("#!/bin/sh\n$body\n").found()).isFalse()
+    }
+
+    @Test
+    fun `reads set -e from the line of the interpreter`() {
+        val script = "\"$DIR/$CALLED\" \"\$@\"\necho \"other checks passed\"\n"
+
+        assertThat(HookCall("#!/bin/sh -e\n$script").found()).isTrue()
+        assertThat(HookCall("#!/bin/sh\n$script").found()).isFalse()
     }
 
     private companion object {

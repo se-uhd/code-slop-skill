@@ -1579,9 +1579,11 @@ input. `vendor --check` fails when the own hook does not run `code-slop-pre-push
 ends (`HookCall`). It reads the top-level commands of the script with `ShellCommands` of the language adapters and
 follows the reserved words of compound commands: A call by the path, through `exec`, `sh`, or `bash` counts, and a
 comment, the argument of `echo`, a call after an unconditional `exit` or `exec`, and a call behind `false &&` or
-`true ||` do not. `vendor` prints this violation as a note, which says that the call comes before a command that reads
-the standard input, such as `git lfs pre-push`, because `check-review` reads the refs from it. A form check cannot tell
-whether the call runs and whether its exit code stops the push, and review-before-a-push.md names these limits.
+`true ||` do not. The call also has to stop the push with its exit code: as the last command, through `exec`, with
+`|| exit` and a status other than 0, or under `set -e` of the script or of its line of the interpreter, and never in
+the background or in a pipeline. `vendor` prints this violation as a note, which says that the call runs in the
+foreground before a command that reads the standard input, such as `git lfs pre-push`, because `check-review` reads
+the refs from it. A form check cannot tell whether the call runs, and review-before-a-push.md names its limits.
 Without `[review] required = true`, `vendor` keeps `code-slop-pre-push` as a hook that exits 0 while the own hook calls
 it (`hooks/pre-push-stub` of the plugin), so that the own hook does not fail on a missing file, and it deletes the file
 once the own hook no longer calls it. `vendor` manages a hook of these two names in any directory, so that it deletes

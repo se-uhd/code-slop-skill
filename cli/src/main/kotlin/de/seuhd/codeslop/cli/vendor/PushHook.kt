@@ -16,11 +16,12 @@ internal class PushHook(
         val hook = layout.prePush?.takeIf { it !in expected && copies.isFile(it) } ?: return null
         val name = Layout.CALLED_PRE_PUSH
         val message =
-            "does not run $name, the hook of code-slop vendor next to it, as a command, so check-review checks no " +
-                "push, which [review] required = true needs. Run it with the arguments of the hook before any " +
-                "command that reads the standard input, such as git lfs pre-push, because check-review reads the " +
-                "refs from it: \"$(dirname \"$0\")/$name\" \"$@\" || exit 1. Without [review] required = true, " +
-                "code-slop vendor keeps $name as a hook that exits 0 while this hook calls it."
+            "does not run $name, the hook of code-slop vendor next to it, as a command whose exit code stops the " +
+                "push, so check-review checks no push, which [review] required = true needs. Run it in the " +
+                "foreground with the arguments of the hook before any command that reads the standard input, such " +
+                "as git lfs pre-push, because check-review reads the refs from it, and end the hook when it fails: " +
+                "\"$(dirname \"$0\")/$name\" \"$@\" || exit 1. Without [review] required = true, code-slop vendor " +
+                "keeps $name as a hook that exits 0 while this hook calls it."
         return Violation(hook, null, message).takeUnless { calls(copies.text(hook)) }
     }
 
