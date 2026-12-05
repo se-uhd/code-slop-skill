@@ -7,10 +7,10 @@ import de.seuhd.codeslop.cli.vendor.Vendor
 
 /**
  * Whether a change of the tree needs no review (ADR 016). Each changed file has to be a vendored copy with the text
- * of this version, or a pin of code-slop that moves to a later version. A pin is in the mise configuration and in
- * `gradle/verification-metadata.xml`. A path of `[review] exempt` passes when its changed lines match its pattern. A
- * change of the configuration, of the manifest of `vendor`, or of a Git hook is never exempt. The [config] is the one
- * of the commit of the remote, whose jar runs the check.
+ * of this version, or a pin of code-slop that moves to a later version and changes nothing but the version and the
+ * checksum. A pin is in the mise configuration and in `gradle/verification-metadata.xml`. A path of `[review] exempt`
+ * passes when its changed lines match its pattern. A change of the configuration, of the manifest of `vendor`, or of a
+ * Git hook is never exempt. The [config] is the one of the commit of the remote, whose jar runs the check.
  */
 class ExemptChanges(
     private val trees: Trees,
@@ -96,10 +96,20 @@ class ExemptChanges(
         removed: List<String>,
         added: List<String>
     ): Boolean {
-        val before = removed.singleOrNull()?.let { PIN.find(it)?.groupValues?.get(1) }
-        val after = added.singleOrNull()?.takeIf(CHECKSUM::containsMatchIn)?.let { PIN.find(it)?.groupValues?.get(1) }
-        return before != null && after != null && (Versions.compare(after, before) ?: 0) > 0
+        val old = removed.singleOrNull()
+        val new = added.singleOrNull()?.takeIf(CHECKSUM::containsMatchIn)
+        val before = old?.let { PIN.find(it)?.groupValues?.get(1) }
+        val after = new?.let { PIN.find(it)?.groupValues?.get(1) }
+        return before != null &&
+            after != null &&
+            (Versions.compare(after, before) ?: 0) > 0 &&
+            withoutVersion(old, before) == withoutVersion(new, after)
     }
+
+    private fun withoutVersion(
+        line: String,
+        version: String
+    ): String = CHECKSUM.replace(line.replace(version, VERSION_MARK), CHECKSUM_MARK)
 
     private fun verification(
         from: String,
@@ -156,5 +166,7 @@ class ExemptChanges(
         private val CHECKSUM = Regex("""\bchecksum\s*=\s*["']sha256:[0-9a-f]{64}["']""")
         private val COMPONENT = Regex("""<component group="de\.seuhd\.codeslop" name="[^"]+" version="([^"]+)"""")
         private val OPENING = Regex("""<component\s""")
+        private const val VERSION_MARK = "<version>"
+        private const val CHECKSUM_MARK = "checksum = <checksum>"
     }
 }

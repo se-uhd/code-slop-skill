@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -71,6 +72,33 @@ class PushCheckTest {
 
         assertThat(open.messages()).anyMatch { "F1" in it && "--previous ${full.id}" in it }
         assertThat(closed.violations).isEmpty()
+    }
+
+    @Test
+    fun `refuses the commit of a closed finding without the commit of its fix, and passes both together`() {
+        val base = connect()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        reviews.record(head, fix, ReviewRecord.VERIFY, reviews.report("pass", "F1 major src/app.sh:1 closed"), full.id)
+
+        val alone = push(head)
+        val both = push(fix)
+
+        assertThat(alone.messages().single()).contains(head.take(12), "F1", fix.take(12))
+        assertThat(both.violations).isEmpty()
+    }
+
+    @Test
+    fun `refuses short reviews whose chain has short-lines or more lines, also when they were written backwards`() {
+        val base = connect()
+        val commits = listOf(base) + (0 until 4).map { reviews.commit("src/m$it.sh", "echo $it\n".repeat(10)) }
+        for (index in 3 downTo 0) reviews.record(commits[index], commits[index + 1], ReviewRecord.SHORT)
+
+        val result = push()
+
+        assertThat(result.messages().single()).contains(commits[3].take(12), commits[4].take(12), "full review")
+        assertThat(result.notes).anyMatch { "short-lines" in it }
     }
 
     @Test
@@ -200,6 +228,50 @@ class PushCheckTest {
     }
 
     @Test
+    fun `reads required from the default branch when an old ref of the remote has no review, and pushes past it`() {
+        val legacy = Reviews(work.resolve("legacy"), "[commit]\n")
+        val bare = legacy.remote()
+        legacy.repository.git("push", "-q", "origin", "main", "main:legacy")
+        val old = legacy.head()
+        legacy.commit("code-slop.toml", "[review]\nrequired = true\n")
+        legacy.repository.git("push", "-q", "origin", "main")
+        val head = legacy.commit("src/app.sh", "echo unreviewed\n")
+        val check = { ref: String, remote: String ->
+            val update = PushCheck.Update("refs/heads/main", head, ref, remote)
+            PushCheck(legacy.root).check(listOf(update), bare.toString())
+        }
+
+        val toLegacy = check("refs/heads/legacy", old)
+        legacy.repository.git("push", "-q", "origin", "main:legacy")
+        val toMain = check("refs/heads/main", legacy.repository.git("rev-parse", "HEAD^"))
+
+        assertThat(toLegacy.messages().single()).contains(head.take(12))
+        assertThat(toMain.messages().single()).contains(head.take(12))
+    }
+
+    @Test
+    fun `stops a new ref when the clone lacks the commit of the default branch of the remote`() {
+        val bare = remote
+        val other = Repository(work.resolve("other"))
+        other.git("fetch", "-q", bare.toString(), "main")
+        other.git("reset", "-q", "--hard", "FETCH_HEAD")
+        other.write("src/other.sh", "echo other\n")
+        other.commit("feat: add the other script\n\n- Add it")
+        other.git("push", "-q", bare.toString(), "HEAD:main")
+        git.git("switch", "-q", "-c", "feature")
+        val head = reviews.commit("src/evil.sh", "echo evil\n")
+
+        val result =
+            PushCheck(reviews.root).check(
+                listOf(PushCheck.Update("refs/heads/feature", head, "refs/heads/feature", ZERO)),
+                bare.toString()
+            )
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures.single()).contains(other.git("rev-parse", "HEAD").take(12), "git fetch")
+    }
+
+    @Test
     fun `leaves out unwitnessed records with witnessed = true at the commit of the remote`() {
         val strict = Reviews(work.resolve("strict"), "[review]\nrequired = true\nwitnessed = true\n")
         val bare = strict.remote()
@@ -260,7 +332,7 @@ class PushCheckTest {
             )
 
         assertThat(refs.messages().single()).contains("refs/code-slop/")
-        assertThat(unknown.notes).anyMatch { "git fetch" in it }
+        assertThat(unknown.failures.single()).contains("git fetch")
     }
 
     private companion object {

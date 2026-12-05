@@ -52,7 +52,9 @@ apart to stay within the limit of its length.
 * `code-slop check-review` passes for a pushed range from the remote commit to the local commit when a chain of
   records leads from the tree of the remote commit to the tree of the local commit, each pushed commit has a tree of
   the chain, and no finding on the way is open. Exempt changes of the tree are links of the chain as well. A pushed
-  commit with a tree that no review saw, such as a secret that one commit adds and the next removes, is not covered.
+  commit with a tree that no review saw, such as a secret that one commit adds and the next removes, is not covered. A
+  finding blocks the trees from its own commit up to the head of the record that closed it, so that a push of the
+  commit of a defect also pushes the commit of its fix.
 * A review of the working tree records the tree of the tracked and the staged files, and it lists the untracked files
   that it read, so that the check compares without them.
 * Each record keeps a local ref `refs/code-slop/reviews/<id>` to its head, so that `git gc` keeps the objects that the
@@ -62,14 +64,16 @@ apart to stay within the limit of its length.
   the base of the first and the head of the last record of a chain. The check names the new base as not reviewed
   together with the change.
 * Merges, empty commits, squashes, and splits need no rule of their own, because the check compares trees.
-* The remote commit comes from the `pre-push` hook. For a new ref, the range starts at the commits that the remote of
-  the push advertises, which Git names to `pre-push`, not at the local remote-tracking refs, which a command can move.
-  Another remote counts only when `[review] remotes` names it, such as the origin of a mirror. The first push of a
-  repository starts at the empty tree, so a review of the whole repository covers it.
+* The remote commit comes from the `pre-push` hook. The range starts at the remote commit and at the default branch
+  that the remote of the push advertises, not at the local remote-tracking refs, which a command can move, and not at
+  the other refs of the remote, which a push without a review can have moved. Another remote counts only when `[review]
+  remotes` names it, such as the origin of a mirror. The first push of a repository starts at the empty tree, so a
+  review of the whole repository covers it. When the clone lacks one of these commits, the check asks for `git fetch`.
 * The check reads `[review]` and the pin of code-slop from the remote commit, so that a pushed commit cannot change the
-  rules of its own push. For a new ref, it reads them from the default branch that the remote of the push advertises,
-  and for the first push of a repository, from the first commit that sets `[review]`. The guard reads them from the
-  upstream commit of the branch, not from HEAD.
+  rules of its own push. For a new ref, and for a remote commit without `required = true`, it reads them from the
+  default branch that the remote of the push advertises, and for the first push of a repository, to a remote without
+  refs, from the first commit that sets `[review]`. The guard reads them from the upstream commit of the branch, not
+  from HEAD.
 * The output names each part of the range without coverage, the command of the review or of the verification pass, and
   the cost of the records of the push.
 
@@ -77,13 +81,16 @@ apart to stay within the limit of its length.
 
 * A change of the tree is exempt when each of its changes is one that the update of a consumer makes: a vendored file
   whose content `vendor --check` of the jar pinned at the remote commit accepts, and a later version and its checksums
-  in the lines of the pin of code-slop in `mise.toml` and `gradle/verification-metadata.xml`.
+  in the lines of the pin of code-slop in `mise.toml` and `gradle/verification-metadata.xml`. The rest of the line of
+  the pin stays as it is, so that the URL stays the one of the releases of code-slop, and `mise install` checks the jar
+  against the checksum.
 * `[review] exempt` adds paths with an optional pattern of lines, such as the version in `gradle.properties` without
   the other lines of that file.
 * A change of `[review]`, of `vendor.tsv`, or of a Git hook is never exempt.
 * A range below `[review] short-lines` changed lines (default 30) gets a short review. The limit holds over the chain
-  since the last full review of the branch, so that many small pushes do not cost less than one batch. A verification
-  pass without open findings counts as a short review.
+  since the last full review of the branch, so that many small pushes do not cost less than one batch, and the check
+  of a push applies it again, whatever the order of the records. A verification pass without open findings counts as a
+  short review.
 
 ## Hooks
 

@@ -29,6 +29,13 @@ unchanged, and so do `<review-dir>/references/briefs.md` and `<review-dir>/refer
   `git symbolic-ref --quiet --short refs/remotes/origin/HEAD` prints, or else the first of `main` and `master` that
   exists. The target is the working tree, with its untracked files. When the diff is empty, stop and ask for a range.
 - A commit range: `<a>..<b>` reviews the diff from `<a>` to `<b>`, and `<a>...<b>` the diff from their merge base.
+  `empty..<b>` reviews the whole tree of `<b>` from the empty tree, as the check of a push names the first push of a
+  repository. Steps 1 and 8 pass `--base empty`, and step 3 writes the diff from the empty tree in the copy:
+
+  ```sh
+  empty=$(git -C "$scratch/base" hash-object -t tree /dev/null)
+  git -C "$scratch/base" diff "$empty" HEAD >"$scratch/change.diff"
+  ```
 - `--pr <n>`: a pull request, read with `gh pr view <n> --json number,title,body,url,baseRefOid,headRefOid` and
   `gh pr diff <n>`. `--mr <n>`: a merge request, read with `glab mr view <n> --output json` and `glab mr diff <n>`.
 - `--previous <record id>`: a verification pass of the fixes after the review with this record (see "Verification

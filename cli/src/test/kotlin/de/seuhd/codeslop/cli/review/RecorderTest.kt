@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 /** The command `review-record`: the record of a review, its witness, and the states of its findings (ADR 016). */
 class RecorderTest {
@@ -25,14 +28,17 @@ class RecorderTest {
         val first = reviews.commit("src/app.sh", "echo one\necho two\n")
         val head = reviews.commit("src/lib.sh", "echo three\n")
         val report = reviews.report("full", "F1 major src/app.sh:2 closed", "F2 minor src/lib.sh:1 open")
+        val clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
+        val review = RecordWriter.Review(report, base, head, ReviewRecord.FULL, null, Reviews.RUN)
 
-        val outcome = reviews.record(base, head, report = report)
+        val outcome = Recorder(reviews.root, emptyMap(), clock).record(review)
 
         val record = stored(outcome.id)
         assertThat(outcome.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
         assertThat(record.nodes.map { it.commit }).containsExactly(base, first, head)
         assertThat(record.findings.map { "${it.id} ${it.state} ${it.node}" }).containsExactly("F1 open 1", "F2 open 2")
         assertThat(record.witnessed).isFalse()
+        assertThat(record.time).isEqualTo("2026-12-05T10:00:00Z")
         assertThat(outcome.result.notes).anyMatch { "unwitnessed" in it }
         assertThat(reviews.repository.git("rev-parse", "${RecordStore.REFS}${outcome.id}")).isEqualTo(head)
     }
