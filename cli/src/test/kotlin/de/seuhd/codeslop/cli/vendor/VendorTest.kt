@@ -104,30 +104,91 @@ class VendorTest {
     }
 
     @Test
-    fun `keeps a pre-push of the repository, which has to run check-review`() {
+    fun `keeps a pre-push of the repository, which has to call the hook of vendor next to it outside a comment`() {
         write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
         repository.write("mise.toml", "[hooks]\npostinstall = [\"git config core.hooksPath tools/hooks\"]\n")
-        val required =
-            Config(
-                mapOf(
-                    "review" to mapOf("required" to true),
-                    "hook" to mapOf("git-hooks-path" to "tools/hooks")
-                )
-            )
+        val required = required("hook" to mapOf("git-hooks-path" to "tools/hooks"))
         repository.write("tools/hooks/pre-push", "#!/bin/sh\nmake lint\n")
 
-        vendor(config = required).write()
+        val written = vendor(config = required).write()
         val without = vendor(config = required).check()
+        val hooks =
+            listOf(
+                "#!/bin/sh\n# TODO: call code-slop check-review here\nexit 0\n",
+                "#!/bin/sh\nmake lint # then code-slop-pre-push\nexit 0\n",
+                "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"${'$'}@\"\n"
+            ).map { text ->
+                repository.write("tools/hooks/pre-push", text)
+                vendor(config = required).check()
+            }
         repository.write(
             "tools/hooks/pre-push",
-            "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"${'$'}@\"\n"
+            "#!/bin/sh\nmake lint && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n"
         )
         val with = vendor(config = required).check()
 
         assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\nmake lint")
-        assertThat(without.violations.single().path).isEqualTo("tools/hooks/pre-push")
+        assertThat(file("tools/hooks/$CALLED")).content().isEqualTo("#!/bin/sh\nexec check-review\n")
+        assertThat(Files.isExecutable(file("tools/hooks/$CALLED"))).isTrue()
+        assertThat(written.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(written.notes).anyMatch { it.startsWith("tools/hooks/pre-push:") && CALLED in it }
+        assertThat(without.violations + hooks.flatMap { it.violations })
+            .allSatisfy {
+                assertThat(it.path).isEqualTo("tools/hooks/pre-push")
+                assertThat(it.message).contains(CALLED)
+            }.hasSize(4)
         assertThat(with.violations).isEmpty()
     }
+
+    @Test
+    fun `deletes the hook pre-push of the manifest when reviews are no longer required or its directory changed`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath tools/hooks\"\n")
+        val moved = required("hook" to mapOf("git-hooks-path" to "tools/hooks"))
+
+        vendor(config = required()).write()
+        val renamed = vendor(config = moved).check()
+        val move = vendor(config = moved).write()
+        val off = vendor().check()
+        val delete = vendor().write()
+
+        assertThat(renamed.violations.map { it.path })
+            .contains(".githooks/pre-push", "tools/hooks/pre-push")
+            .doesNotContain(".claude/code-slop/vendor.tsv")
+        assertThat(move.notes).contains("Deleted .githooks/pre-push.", "Wrote tools/hooks/pre-push.")
+        assertThat(off.violations.map { it.path }).containsExactly("tools/hooks/pre-push")
+        assertThat(delete.notes).contains("Deleted tools/hooks/pre-push.")
+        assertThat(listOf(file(".githooks"), file("tools"))).allMatch { Files.notExists(it) }
+        assertThat(vendor().check().violations).isEmpty()
+    }
+
+    @Test
+    fun `names each violation of the mise configuration, the pin of the jar and the hooks path both`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        val jar = Files.writeString(work.resolve("code-slop-cli-1.jar"), "jar")
+        repository.write(
+            "mise.toml",
+            "[tools]\n\"http:code-slop-cli\" = { version = \"2\", url = \"https://x/2.jar\" }\n"
+        )
+
+        vendor(config = required()).write()
+        val check =
+            Vendor(
+                repository.root,
+                required(),
+                Resources(plugin),
+                "1",
+                jarPin = JarPin(repository.root, jar)
+            ).check()
+
+        assertThat(check.violations.filter { it.path == "mise.toml" }.map { it.message })
+            .hasSize(2)
+            .anyMatch { "code-slop 2" in it }
+            .anyMatch { "core.hooksPath .githooks" in it }
+    }
+
+    private fun required(vararg entries: Pair<String, Any>) =
+        Config(mapOf("review" to mapOf("required" to true), *entries))
 
     @Test
     fun `chooses the language of a test file with a name that Git quotes`() {
@@ -521,5 +582,9 @@ class VendorTest {
 
         assertThat(write.violations).isEmpty()
         assertThat(vendor("2").check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    private companion object {
+        const val CALLED = "code-slop-pre-push"
     }
 }

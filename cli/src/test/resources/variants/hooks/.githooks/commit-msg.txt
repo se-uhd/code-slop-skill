@@ -1,0 +1,7 @@
+#!/bin/sh
+# Checks the message of a new commit with code-slop check-commit (ADR-022,
+# ADR-029). Git runs the hook in the root of the working tree. A merge is not
+# checked. The runner finds Java and the jar that mise.toml pins, and without
+# them it ends with status 1 and a note that names the cause.
+git rev-parse -q --verify MERGE_HEAD >/dev/null && exit 0
+exec .claude/hooks/code-slop.sh check-commit --message-file "$1"

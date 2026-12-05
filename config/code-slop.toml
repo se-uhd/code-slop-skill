@@ -101,3 +101,8 @@ repositories = [
 # profiles.
 [messages]
 calls = ["Violation", "CheckResult", "UsageException", "UnsafePathException", "HookOutput"]
+
+# Each push needs a review record of its changes (ADR 016). check-review reads the table from the commit of the remote,
+# and .githooks/pre-push runs it once that commit pins 2026-12_rev4 or later, the first release with check-review.
+[review]
+required = true

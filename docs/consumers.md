@@ -34,6 +34,9 @@ The step fails in these cases:
 - the URL of `http:code-slop-cli` in `mise.toml` names another version than its `version` key, because the jar then
   has another name or prints another version;
 - the jar that runs is not the version or the checksum that `mise.toml` pins;
+- with `[review] required = true`, the hook `pre-push` of `vendor` is missing, an own `pre-push` does not call the copy
+  `code-slop-pre-push` next to it outside a comment, or no `[hooks] postinstall` of mise sets `core.hooksPath` to
+  `[hook] git-hooks-path` ([design.md](design.md#hook-of-git));
 - `.claude/settings.json` or `.codex/hooks.json` lacks a registration of the launcher for an event that it needs, or
   registers it for an event that it does not handle. The message holds the snippet to add, and `[vendor]
   registrations` names the agents whose files the repository keeps, `["claude", "codex"]` by default.
@@ -56,7 +59,9 @@ Java 17 or later and the jar that the mise configuration of the repository pins,
 runner reads the pin of `http:code-slop-cli` from the first of `mise.toml`, `.mise.toml`, `mise/config.toml`,
 `.mise/config.toml`, `.config/mise.toml`, and `.config/mise/config.toml` that names the tool, as an inline table or as
 a table `[tools."http:code-slop-cli"]` of its own. It finds the jar and the pinned Java in the data directory of mise,
-so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well.
+so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well. It finds the repository
+from its own directory without the `GIT_DIR` that Git sets for a hook in a linked worktree, so a commit or a push from
+a linked worktree runs the jar that this worktree pins.
 
 The runner takes the first Java of version 17 or later: the Java that mise pins, then the Java of `mise which java`,
 then `JAVA_HOME`, then the `java` of the `PATH`. It skips a Java that the file `release` of its home names as older.

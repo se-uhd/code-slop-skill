@@ -316,14 +316,16 @@ line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as 
 with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
-extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
-previous manifest only when the file still has the hash of the manifest, refuses a manifest line outside these paths,
-and replaces a file that it did not write only with `--force`. `vendor --check` also lists the vendored directories, so
-it fails on an added file as well as on an edited, deleted, or renamed one, on a launcher without the executable bit,
-and on a manifest of another version. The manifest records the languages that `vendor` chose, and the check compares the
-profiles and the mutation tools of these languages, so that its result does not depend on Git. Without `languages` in
-the configuration, it also names each language of the test files that has neither profiles nor mutation tools in the
-copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
+extension, the directory of each skill of the plugin, `.claude/code-slop/catalog/`, and a hook `pre-push` or
+`code-slop-pre-push` in any directory (see "Hook of Git" below). It deletes a file of the previous manifest only when
+the file still has the hash of the manifest, refuses a manifest line outside these paths, and replaces a file that it
+did not write only with `--force`. `vendor --check` also lists the vendored directories, so it fails on an added file
+as well as on an edited, deleted, or renamed one, on a launcher without the executable bit, and on a manifest of
+another version. It names one violation for each copy, and each violation of the mise configuration, such as a pin of
+another version next to a missing `postinstall`. The manifest records the languages that `vendor` chose, and the check
+compares the profiles and the mutation tools of these languages, so that its result does not depend on Git. Without
+`languages` in the configuration, it also names each language of the test files that has neither profiles nor
+mutation tools in the copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
 
 ## Reports of the skills
 
@@ -1553,9 +1555,26 @@ of a component of code-slop in `gradle/verification-metadata.xml` that moves to 
 
 ### Hook of Git
 
-With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook] git-hooks-path`, which runs
-`check-review` through the runner, and `vendor --check` fails without a `[hooks] postinstall` of mise that sets
-`core.hooksPath` to that directory, so that `mise install` turns the hook on. A repository with its own `pre-push`
-keeps it, and `vendor --check` fails when it does not run `check-review`. This repository has `.githooks/pre-push` by
-hand, which runs the `check-review` of the release that `mise.toml` pins as `http:code-slop-cli`, not the jar of the
-checkout. A release without the command lets the push go with a note.
+With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook] git-hooks-path`. The hook runs
+`check-review` through the runner without `CODE_SLOP_JAR`, so that only the jar that the mise configuration pins
+decides the push. `vendor --check` fails without a `[hooks] postinstall` of mise that sets `core.hooksPath` to that
+directory, so that `mise install` turns the hook on. A repository with its own `pre-push` keeps it: `vendor` writes
+the hook of code-slop next to it as `code-slop-pre-push`, which the own hook calls with its arguments and its standard
+input. `vendor --check` fails when no line of the own hook names `code-slop-pre-push` outside a comment, and `vendor`
+prints this violation as a note. `vendor` manages a hook of these two names in any directory, so that it deletes the
+hook of the previous manifest after `[review] required` is turned off or `[hook] git-hooks-path` changes.
+
+Git sets `GIT_DIR` for a hook in a linked worktree, and `git -C <dir> rev-parse --show-toplevel` then prints `<dir>`.
+The runner therefore finds the root from its own directory without the `GIT_DIR` and the `GIT_WORK_TREE` of its
+caller, so that a push and a commit from a linked worktree run the jar that the worktree pins. `GitHookScriptsTest`
+pushes and commits from a linked worktree with the hooks of this section and the `commit-msg` of pi-mail
+(`cli/src/test/resources/variants/hooks/`).
+
+This repository has `.githooks/pre-push` by hand, which runs the `check-review` of the release that `mise.toml` pins as
+`http:code-slop-cli`, not the jar of the checkout. The hook reads the pins that `check-review` reads: the pin of the
+commit of the remote, for a new ref the pin of the default branch of the remote, and the pin of the worktree when the
+clone has neither commit. When each of them pins no release or one before 2026-12_rev4, the first with
+`check-review`, the push goes unchecked with a note. Otherwise the hook runs `check-review` and exits with its code, so
+that a missing jar, a jar that differs from its checksum, or a missing Java stops the push with the note of the runner.
+A worktree that pins an older release than the remote stops the push with a note as well. `[review] required = true`
+in `config/code-slop.toml` takes effect with the first push after the pin of 2026-12_rev4 reaches the remote.
