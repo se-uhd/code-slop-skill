@@ -108,19 +108,22 @@ class Dispatcher(
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
             val baseline = runCatching { BaselineGuard(root, Config.committed(root)).working() }.getOrNull()
             val heads = Git.worktreeHeads(root)
-            worktrees.session(root, event.sessionId).update { record ->
-                record.started(root, heads).copy(
-                    heads = heads,
-                    baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
-                    refusals = record.refusals - SessionText.POST.key,
-                    decisions = emptyMap()
-                )
-            }
+            val record =
+                worktrees.session(root, event.sessionId).update { record ->
+                    record.started(root, heads).copy(
+                        heads = heads,
+                        baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
+                        refusals = record.refusals - SessionText.POST.key,
+                        decisions = emptyMap()
+                    )
+                }
+            reviews.started(root, record.config(root))
         }
         return HookOutput(CheckResult.EXIT_CLEAN)
     }
 
     private fun postToolUse(event: HookEvent): HookOutput {
+        val watched = reviews.afterShell(event)
         val result =
             if (event.tool in SHELLS) {
                 event.command
@@ -143,7 +146,7 @@ class Dispatcher(
                     sum + edits(root, config, existing, worktrees.named(root, files))
                 }
             }
-        return HookOutput.of(result, event.name)
+        return HookOutput.of(result + CheckResult(notes = watched), event.name, watched)
     }
 
     private fun headMoved(

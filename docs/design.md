@@ -1673,3 +1673,23 @@ between the check and the push.
 The guard does not see a push in a script file, a task of mise or make, an alias or a function of the profile of the
 shell, and a string of `eval` or `sh -c` that comes from an expansion. ADR 016 accepts these limits, and the check of
 the reflogs names such a push afterwards.
+
+### Check after a shell command
+
+What the guard cannot see, `PushWatch` names afterwards in a turn that requires review records. The state file `guard`
+in `<git-common-dir>/code-slop/` holds the state of the hooks on its first line: the directory that `git rev-parse
+--git-path hooks` names, and the hash of `pre-push` and of `code-slop-pre-push`, or `-` for a missing hook. The other
+lines hold the count of the lines of each reflog of `refs/remotes/` that the check has read. The parallel sessions of a
+repository share the file, so that one of them names each push.
+
+- At each prompt of the user, the hook writes the state of the hooks and keeps the counts, so that a push between two
+  turns is named in the next one. Without a state file, the counts start at the length of each reflog.
+- After each shell command, the launcher starts the JVM only when the state of the hooks differs from the first line or
+  a reflog of `refs/remotes/` changed after the state file. A change of the hooks becomes a note for the agent and the
+  user. Each new entry `update by push` of a reflog goes to the check of `check-review` from its old to its new commit,
+  or from the default branch of the remote for a new ref, and an uncovered push becomes such a note as well.
+- At the end of a turn, the Stop hook names the uncovered pushes in `systemMessage` only, beside a block of the Stop
+  guard, and they are not findings of ADR 003.
+
+A push to a URL, a push from another clone, and a write of a ref file leave no entry in these reflogs.
+

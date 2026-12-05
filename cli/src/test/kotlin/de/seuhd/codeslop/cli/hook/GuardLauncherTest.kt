@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -213,6 +214,26 @@ class GuardLauncherTest {
         assertThat(launch(event)).isEmpty()
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex"])
+    fun `starts the JVM after a shell command only when the hooks or a reflog of refs-remotes changed`(client: String) {
+        val event = Events.text(client, "post-tool-use-bash", repository.root, command = "ls")
+        val guard = repository.root.resolve(".git/code-slop/guard")
+
+        val unknown = launch(event)
+        repository.write(".git/code-slop/guard", "hooks ${PushWatch(repository.root).hooks()}\n")
+        Files.setLastModifiedTime(guard, FileTime.fromMillis(System.currentTimeMillis() - AN_HOUR))
+        val same = launch(event)
+        repository.write(".git/logs/refs/remotes/origin/main", "0 1 T <t@x> 0 +0000\tupdate by push\n")
+        val pushed = launch(event)
+        repository.write(".git/code-slop/guard", "hooks ${PushWatch(repository.root).hooks()}\n")
+        repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+        val changed = launch(event)
+
+        assertThat(listOf(unknown, pushed, changed)).allSatisfy { assertThat(it).startsWith("code-slop:") }
+        assertThat(same).isEmpty()
+    }
+
     @Test
     fun `refuses nothing in a repository that requires no review records`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
@@ -226,6 +247,7 @@ class GuardLauncherTest {
 
     private companion object {
         const val TIMEOUT = 30L
+        const val AN_HOUR = 3_600_000L
         val CLIENTS = listOf("claude", "codex")
     }
 }

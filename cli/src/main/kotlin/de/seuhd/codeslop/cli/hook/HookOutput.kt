@@ -12,11 +12,12 @@ data class HookOutput(
     companion object {
         /**
          * The output after a tool call: the violations on stderr with exit code 2, the failures with 1, and the notes
-         * as `additionalContext` of the event [eventName] on stdout with 0.
+         * as `additionalContext` of the event [eventName] on stdout with 0, with [user] as `systemMessage`.
          */
         fun of(
             result: CheckResult,
-            eventName: String = "PostToolUse"
+            eventName: String = "PostToolUse",
+            user: List<String> = emptyList()
         ): HookOutput =
             when (result.exitCode) {
                 CheckResult.EXIT_VIOLATIONS -> {
@@ -38,23 +39,21 @@ data class HookOutput(
                 }
 
                 else -> {
-                    HookOutput(
-                        CheckResult.EXIT_CLEAN,
-                        stdout =
-                            if (result.notes.isEmpty()) {
-                                ""
-                            } else {
-                                Json.write(
-                                    mapOf(
-                                        "hookSpecificOutput" to
-                                            mapOf(
-                                                "hookEventName" to eventName,
-                                                "additionalContext" to result.notes.joinToString("\n")
-                                            )
-                                    )
-                                )
-                            }
-                    )
+                    val context =
+                        result.notes.takeIf { it.isNotEmpty() }?.let {
+                            mapOf(
+                                "hookSpecificOutput" to
+                                    mapOf("hookEventName" to eventName, "additionalContext" to it.joinToString("\n"))
+                            )
+                        }
+                    val message =
+                        user.takeIf { it.isNotEmpty() }?.let {
+                            mapOf(
+                                "systemMessage" to it.joinToString("\n")
+                            )
+                        }
+                    val json = context.orEmpty() + message.orEmpty()
+                    HookOutput(CheckResult.EXIT_CLEAN, stdout = if (json.isEmpty()) "" else Json.write(json))
                 }
             }
 

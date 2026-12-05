@@ -288,6 +288,33 @@ user to run it in a terminal."
     return 0
 }
 
+# The state of the hooks of a push in the worktree $1, as the CLI writes it into the first line of the file guard. It
+# names the directory in which Git looks for the hooks, and the hash of pre-push and code-slop-pre-push, or - for a
+# missing hook.
+hooksstate() {
+    used=$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)
+    state=$used
+    for name in pre-push code-slop-pre-push; do
+        hash=-
+        [ -f "$used/$name" ] && [ -x "$used/$name" ] && hash=$(git -C "$1" hash-object --no-filters -- "$used/$name" 2>/dev/null)
+        state="$state|${hash:--}"
+    done
+    printf '%s\n' "$state"
+}
+
+# Whether the CLI checks what a shell command changed in a turn that requires review records (ADR 016 of code-slop).
+# It does when the state of the hooks differs from the first line of the file guard, or when a reflog of refs/remotes/
+# changed after that file, such as by a push.
+watched() {
+    printf '%s' "$event" | grep -E -i -q '"tool_name" *: *"(bash|powershell)"' || return 1
+    witness || return 1
+    state=$common/code-slop/guard
+    [ -f "$state" ] || return 0
+    [ "$(head -n 1 "$state")" = "hooks $(hooksstate "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)")" ] ||
+        return 0
+    [ -n "$(find "$common/logs/refs/remotes" -type f -newer "$state" 2>/dev/null | head -n 1)" ]
+}
+
 # The guard of an edit tool before the call (ADR 016 of code-slop). It refuses a write below the directory code-slop
 # of the Git directory. It also refuses a write of alias.*, core.hooksPath, or an include into a configuration file of
 # Git.
@@ -412,6 +439,7 @@ else
         -e '"(file_path|path)" *: *"([^"\\]|\\.)*'"$files"'"' \
         -e '\*\*\* (Add File|Update File|Delete File|Move to): ([^"\\]|\\[^n])*'"$files"'(\\n|")' ||
         script ||
+        watched ||
         exit 0
 fi
 
