@@ -200,6 +200,11 @@ class Cli(
                     "record a review, or the state of a finding"
                 ),
                 Usage(
+                    "check-review",
+                    "--pre-push <remote> <url> | <base>..<head>",
+                    "check that review records cover a push"
+                ),
+                Usage(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
                         "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
@@ -292,7 +297,8 @@ private object Commands {
             "glossary" to ::glossary,
             "tropes" to { terminal, args -> TropesCommand().run(terminal, args) },
             "check-text" to CheckTextCommand::run,
-            "review-record" to { terminal, args -> ReviewCommands.record(terminal, args) }
+            "review-record" to { terminal, args -> ReviewCommands.record(terminal, args) },
+            "check-review" to { terminal, args -> ReviewCommands.check(terminal, args) }
         )
 
     fun check(

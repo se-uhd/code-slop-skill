@@ -1,12 +1,13 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.Options
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.UsageException
 import de.seuhd.codeslop.cli.check.CheckResult
 import java.nio.file.Path
 
-/** The command `review-record` of ADR 016. */
+/** The commands `review-record` and `check-review` of ADR 016. */
 object ReviewCommands {
     /**
      * `review-record --report <path> --base <commit> --head <commit or worktree> --kind <kind> [--previous <id>]`
@@ -64,7 +65,81 @@ object ReviewCommands {
         }
     }
 
+    /**
+     * `check-review --pre-push <remote> <url>` checks the refs of a push that `pre-push` gets on stdin, and
+     * `check-review <base>..<head>` a range. It runs the jar that the commit of the remote pins, when it is another.
+     */
+    fun check(
+        terminal: Terminal,
+        args: List<String>,
+        env: Map<String, String> = System.getenv()
+    ): Int {
+        val options = Options.parse(args, valued = setOf("--root", "--pre-push"))
+        val root = terminal.root(options)
+        return if (options.value("--pre-push") == null) {
+            val range = options.positional.singleOrNull()?.takeIf { ".." in it } ?: throw UsageException(RANGE)
+            terminal.report(PushCheck(root).range(range))
+        } else {
+            prePush(terminal, root, options, args, env)
+        }
+    }
+
+    private fun prePush(
+        terminal: Terminal,
+        root: Path,
+        options: Options,
+        args: List<String>,
+        env: Map<String, String>
+    ): Int {
+        val check = PushCheck(root)
+        val pinned = PinnedJar(root, env)
+        val url =
+            options.positional.singleOrNull()
+                ?: throw UsageException("--pre-push takes the name and the URL of the remote")
+        val input = terminal.input.readBytes().toString(Charsets.UTF_8)
+        val updates = PushCheck.Update.parse(input)
+        val pin =
+            updates
+                .firstNotNullOfOrNull { update -> check.configCommit(update, url)?.let(pinned::at) }
+                ?.takeIf { it.version != Cli.VERSION && env[DELEGATED] == null }
+        return if (pin == null) {
+            terminal.report(check.check(updates, url))
+        } else {
+            pinned.jar(pin)?.let { delegate(it, listOf("--root", root.toString()) + args, input, terminal) }
+                ?: terminal.report(CheckResult(failures = listOf(notInstalled(pin))))
+        }
+    }
+
+    private fun delegate(
+        jar: Path,
+        args: List<String>,
+        input: String,
+        terminal: Terminal
+    ): Int {
+        terminal.err.println("code-slop: the check runs with the jar of code-slop that the commit of the remote pins.")
+        val java =
+            ProcessHandle
+                .current()
+                .info()
+                .command()
+                .orElse("java")
+        val process =
+            ProcessBuilder(listOf(java, "-jar", jar.toString(), "check-review") + args)
+                .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
+                .also { it.environment()[DELEGATED] = "1" }
+                .start()
+        process.outputStream.use { it.write(input.toByteArray()) }
+        return process.waitFor()
+    }
+
+    private fun notInstalled(pin: PinnedJar.Pin): String =
+        "The commit of the remote pins code-slop ${pin.version}, whose jar is not installed, so the check did not " +
+            "run. Install it with mise, such as in a checkout of that commit with mise install."
+
     private val RECORD_OPTIONS =
         setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--accepted", "--fixed")
+    private const val DELEGATED = "CODE_SLOP_DELEGATED"
     private const val FIXED = "--fixed <record> <finding> <commit> names the commit of the fix"
+    private const val RANGE = "check-review takes --pre-push <remote> <url> with the refs on stdin, or <base>..<head>"
 }
