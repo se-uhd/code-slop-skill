@@ -3,7 +3,6 @@ package de.seuhd.codeslop.cli.hook
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.review.PushCheck
 import de.seuhd.codeslop.cli.util.Git
-import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -23,23 +22,18 @@ class OutsidePush(
     )
 
     /**
-     * The outcome of the push [git] from the clone that holds [directory], or null when it pushes to no remote of the
-     * project. [alone] says whether the line runs nothing but the push.
+     * The outcome of the push [git] from the repository that holds [directory], a clone with or without a worktree, or
+     * null when it pushes to no remote of the project. [alone] says whether the line runs nothing but the push.
      */
     fun check(
         directory: Path,
         git: GitCommand,
         alone: Boolean
     ): Outcome? {
-        val clone = Git.toplevel(directory)
-        val url = clone?.let { url(it, git.remote) }
-        return if (clone == null || url == null ||
-            urls().none { same(it, url) }
-        ) {
-            null
-        } else {
-            checked(clone, url, git, alone)
-        }
+        val clone = Git.toplevel(directory) ?: Git.run(directory, "rev-parse", "--absolute-git-dir")?.let(Path::of)
+        val ours = urls(project, ::projectUrls).toSet()
+        val url = clone?.let { from -> pushUrls(from, git.remote).firstOrNull { GitUrls.normal(it, from) in ours } }
+        return if (clone == null || url == null) null else checked(clone, GitUrls.absolute(url, clone), git, alone)
     }
 
     private fun checked(
@@ -64,13 +58,32 @@ class OutsidePush(
 
     private fun messages(result: CheckResult): List<String> = result.violations.map { it.toString() } + result.failures
 
-    private fun url(
+    // ADR-016 every URL that the push reaches: each push URL of a remote, or a URL of the line after insteadOf
+    private fun pushUrls(
         clone: Path,
         remote: String?
-    ): String? {
+    ): List<String> {
         val name = remote ?: defaultRemote(clone)
-        return if (':' in name || '/' in name) name else Git.run(clone, "remote", "get-url", "--push", name)
+        val named = Git.run(clone, "remote", "get-url", "--push", "--all", name)?.lines()?.filter { it.isNotBlank() }
+        return named ?: listOfNotNull(Git.run(clone, "ls-remote", "--get-url", name) ?: name)
     }
+
+    private fun projectUrls(name: String): List<String> =
+        listOf(listOf("--all"), listOf("--push", "--all")).flatMap { args ->
+            Git.run(project, *(listOf("remote", "get-url") + args + name).toTypedArray())?.lines().orEmpty()
+        }
+
+    private fun urls(
+        base: Path,
+        of: (String) -> List<String>
+    ): List<String> =
+        Git
+            .run(base, "remote")
+            ?.lines()
+            ?.filter { it.isNotBlank() }
+            ?.flatMap(of)
+            ?.map { GitUrls.normal(it, base) }
+            .orEmpty()
 
     private fun defaultRemote(clone: Path): String {
         val branch = Git.run(clone, "symbolic-ref", "-q", "--short", "HEAD")
@@ -81,38 +94,24 @@ class OutsidePush(
         ).firstOrNull() ?: ORIGIN
     }
 
-    private fun urls(): List<String> =
-        Git
-            .run(project, "remote")
-            ?.lines()
-            ?.filter { it.isNotBlank() }
-            ?.flatMap { name ->
-                listOf(listOf("--all"), listOf("--push", "--all")).flatMap { args ->
-                    Git.run(project, *(listOf("remote", "get-url") + args + name).toTypedArray())?.lines().orEmpty()
-                }
-            }.orEmpty()
-
-    private fun same(
-        first: String,
-        second: String
-    ): Boolean = normal(first) == normal(second)
-
-    private fun normal(url: String): String {
-        val local = runCatching { Path.of(url.removePrefix("file://")) }.getOrNull()?.takeIf { Files.exists(it) }
-        val text = local?.toRealPath()?.toString() ?: url
-        return text.trimEnd('/').removeSuffix(".git").trimEnd('/')
-    }
-
     private fun updates(
         clone: Path,
         url: String,
         git: GitCommand
     ): List<PushCheck.Update>? {
-        val whole = git.options.any { it.substringBefore('=') in WHOLE }
+        val whole = git.options.any { it.substringBefore('=').substringBefore(' ') in WHOLE }
+        // ADR-016 without a refspec, only the default of push.default simple or current pushes the current branch
+        val configured =
+            git.refspecs.isEmpty() &&
+                (
+                    Git.run(clone, "config", "--get", "push.default") !in DEFAULTS ||
+                        Git.run(clone, "config", "--get-all", "remote.${git.remote ?: defaultRemote(clone)}.push") !=
+                        null
+                )
         val specs = git.refspecs.ifEmpty { listOfNotNull(Git.run(clone, "symbolic-ref", "-q", "HEAD")) }
         val advertised = PushCheck(project).remotes.advertised(url)
         val updates = specs.map { update(clone, it, advertised) }
-        return updates.takeUnless { whole || specs.isEmpty() || null in it }?.filterNotNull()
+        return updates.takeUnless { whole || configured || specs.isEmpty() || null in it }?.filterNotNull()
     }
 
     private fun update(
@@ -156,5 +155,6 @@ class OutsidePush(
         const val ORIGIN = "origin"
         const val ZERO = "0000000000000000000000000000000000000000"
         private val WHOLE = setOf("--all", "--branches", "--tags", "--mirror", "--delete", "-d", "--prune")
+        private val DEFAULTS = setOf(null, "simple", "current")
     }
 }
