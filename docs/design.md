@@ -1446,3 +1446,25 @@ A verification pass changes only the production files that a finding of the chai
 `[review] verify-lines` lines since the head of the last full review. The tests, the test data in a directory such as
 `test` or `fixtures`, the changelog, and the documents count as part of the fix. Otherwise `review-record` asks for a
 full review.
+
+### Check of a push
+
+`code-slop check-review --pre-push <remote> <url>` reads the lines that Git gives the hook `pre-push` on stdin, and
+`check-review <base>..<head>` checks a range (`PushCheck`). For each ref, it reads `[review]` from the commit of the
+remote, for a new ref from the default branch that the remote advertises, and for the first push of a repository from
+the first pushed commit that has the table, so that no pushed commit changes the rules of its own push. A pushed
+commit is one that neither the remote of the push nor a remote of `[review] remotes` advertises (`git ls-remote`).
+When the commit of the remote pins another version of code-slop in its mise configuration, the command runs the jar of
+that version from the data directory of mise, after the check of its checksum (`PinnedJar`), and fails when the jar is
+missing. A push of `refs/code-slop/` is refused, and a remote commit that the clone lacks gives a note to fetch.
+
+`Coverage` starts at the trees of the commits of the remote. A chain of records, linked by `--previous`, reaches from
+its first reached node each later node up to the first node of an open finding. A rebase or a merge reaches the tree that `git merge-tree --write-tree
+--merge-base` gives for the change of a chain from its first node, or for one reviewed commit, onto a commit of the
+remote, when no conflict was resolved, and the output names that commit as not reviewed together with the change. A
+pushed commit is covered when its tree is reached, so a prefix of a reviewed range, a merge, an empty commit, a squash,
+and a split need no rule of their own, and a commit with a tree that no review saw stays uncovered. The tree of a
+reviewed working tree also covers a commit that adds some of its untracked files with the same content. The output
+names each run of uncovered commits with the command of the review, short or full by its changed lines, each open
+finding with the command of the verification pass, and the records of the push with their cost. Exit code 2 refuses
+the push.
