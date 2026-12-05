@@ -17,7 +17,7 @@ object GitHooks {
         root: Path,
         config: Config
     ): List<String> {
-        val path = config.string("hook.git-hooks-path") ?: ".githooks"
+        val path = directory(config)
         if (path.isEmpty() || !Files.isDirectory(root.resolve(path)) || enabled(root, path)) return emptyList()
         return listOf(
             "The Git hooks of this repository are off in this clone, so git does not check a message before the " +
@@ -25,7 +25,11 @@ object GitHooks {
         )
     }
 
-    private fun enabled(
+    /** The directory of the Git hooks, relative to the root of a worktree, that [config] names, or `.githooks`. */
+    fun directory(config: Config): String = config.string("hook.git-hooks-path") ?: DEFAULT_DIRECTORY
+
+    /** Whether Git runs the hooks of the directory [path] of the worktree [root] or of the main worktree. */
+    fun enabled(
         root: Path,
         path: String
     ): Boolean {
@@ -41,4 +45,6 @@ object GitHooks {
             Files.isDirectory(dir) && runCatching { Files.isSameFile(used, dir) }.getOrDefault(false)
         }
     }
+
+    private const val DEFAULT_DIRECTORY = ".githooks"
 }

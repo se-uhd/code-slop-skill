@@ -49,12 +49,16 @@ internal class ShellLine private constructor(
 
     constructor(text: String, files: ShellFiles) : this(text, files, null)
 
-    /** A simple command: its [words], its standard input or null, the operator after it, and the [files] it reads. */
+    /**
+     * A simple command: its [words], its standard input or null, the operator after it, and the [files] it reads.
+     * [environment] holds the changes of the environment before its name, such as `X=1` or `-u X` of `env`.
+     */
     data class Command(
         val words: List<String>,
         val stdin: String?,
         val operator: String?,
-        val files: ShellFiles
+        val files: ShellFiles,
+        val environment: List<String> = emptyList()
     ) {
         /** The name of the command without its directory and without leading assignments, such as `gh`. */
         val name: String

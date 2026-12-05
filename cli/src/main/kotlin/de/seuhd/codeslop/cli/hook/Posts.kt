@@ -196,7 +196,7 @@ object Posts {
         }
     }
 
-    private fun read(
+    internal fun read(
         directory: Path,
         argument: String
     ): String? {
@@ -206,7 +206,7 @@ object Posts {
         }.getOrNull()
     }
 
-    private fun resolve(
+    internal fun resolve(
         directory: Path,
         argument: String
     ): Path? {

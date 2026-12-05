@@ -44,6 +44,27 @@ class ShellCommandsTest {
     }
 
     @Test
+    fun `keeps the changes of the environment of each command, also of env and of a nested shell`() {
+        val environments =
+            listOf(
+                "X=1 git push",
+                "env -u A B=1 git push",
+                "env -i git push",
+                "X=1 bash -c \"git push\"",
+                "X=1; git push"
+            ).map { line -> resolve(line).commands.map { it.environment } }
+
+        assertThat(environments).containsExactly(
+            listOf(listOf("X=1")),
+            listOf(listOf("-u A", "B=1")),
+            listOf(listOf("-i")),
+            listOf(listOf("X=1")),
+            listOf(listOf("X=1"), emptyList())
+        )
+        assertThat(resolve("X=1; git push").commands.first().words).isEmpty()
+    }
+
+    @Test
     fun `names what it cannot follow`() {
         val unresolved =
             listOf(

@@ -1506,12 +1506,12 @@ record that states a finding decides its state, so that a verification pass that
 again. A finding that the report does not state keeps its state. A finding that the verification pass states as
 `accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or
 more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which stands
-for the permission of the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. Until
-part 2 of ADR 016 adds the prompt of the hook before each command with that option, the command refuses `--maintainer`
-while `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer runs it, in a
-terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record> <finding> <commit>`
-names a commit after the reviewed head as the fix, which the next verification pass checks, and leaves the state as it
-is.
+for the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. The maintainer runs
+that command in a terminal: it refuses `--maintainer` while `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or
+`PI_SESSION_ID` is set, and the guard of the hooks refuses a shell command that holds `review-record` with
+`--maintainer` or that changes one of these variables ([Guard of a push](#guard-of-a-push)). A refusal tells the agent
+to ask the maintainer to run the command in a terminal. `--fixed <record> <finding> <commit>` names a commit after the
+reviewed head as the fix, which the next verification pass checks, and leaves the state as it is.
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
 review. A verification pass changes only the tests, the test data, and the production files that an open finding of the
@@ -1614,3 +1614,53 @@ hook runs `check-review` and exits with its code, so that a missing jar, a jar t
 missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote stops
 the push with a note as well. `[review] required = true` in `config/code-slop.toml` takes effect with the first push
 after the pin of 2026-12_rev4 reaches the remote.
+
+### Guard of a push
+
+With `[review] required = true` in the configuration of the turn or of the upstream commit of the branch, so that a
+commit of the agent cannot turn it off, the hooks guard each shell command before the call. ADR 016 gives the forms. The
+launcher makes the refusals that need no JVM with `grep` and `awk`, and the CLI checks a push (`PushGuard`). A refusal
+is `permissionDecision: "deny"` with its reason, as `TextGuard` refuses a text.
+
+The launcher reads the simple commands of the line without the quotes and the backslashes of the shell, split at `;`,
+`&`, `|`, a parenthesis, a backtick, and a newline, together with the text of each script file that a command runs: the
+first word of a command, or the word after `sh`, `bash`, `zsh`, `dash`, `ksh`, `source`, or `.`, where it names a file
+relative to the working directory. It refuses:
+
+- `review-record` with `--maintainer`, and a change of `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID`
+  by `env -u`, `env -i`, `unset`, or an assignment, so that only the maintainer accepts a finding, in a terminal;
+- an assignment of `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_COMMON_DIR`, or `GIT_EXEC_PATH` in a line
+  that runs git, since each can bring an alias or `core.hooksPath` from another configuration;
+- a write of `alias.*`, `core.hooksPath`, `include.path`, or `includeIf.*` by `git config`, `-c`, `--config-env`,
+  `GIT_CONFIG_KEY_<n>`, or `GIT_CONFIG_PARAMETERS`, and the text of a configuration file, such as `[alias]` or
+  `hooksPath =`. `git config core.hooksPath <dir>` with the directory of `[hook] git-hooks-path` turns the hooks on and
+  passes, as `mise install` runs it;
+- a write of `refs/remotes/` by `update-ref`, `symbolic-ref`, a redirection, or a fetch or pull from a local path with a
+  refspec of `refs/remotes/`, a fetch or pull from a remote whose URL is a local path, and `git remote add` or `set-url`
+  with a local path, because the guard reads the upstream commit and the reflogs of `refs/remotes/` show each push;
+- a line that names `<git-common-dir>/code-slop/` and runs a command other than a reader such as `cat` or `ls`, git, or
+  the CLI, or has a redirection, so that only the CLI writes the records there.
+
+Before an edit tool (`Edit`, `Write`, `MultiEdit`, and `apply_patch`), the launcher refuses a path below
+`<git-common-dir>/code-slop/`, by the real path of its deepest existing directory, and a write of `alias`, `hooksPath`,
+or `include` into a configuration file of Git.
+
+The launcher starts the JVM for a line with the word `push`, `send-pack`, or `http-push`, or with git where an alias of
+the repository names one of these words or runs the shell with `!`. `PushGuard` reads the line with `ShellCommands`,
+which keeps the changes of the environment of each command (`ShellLine.Command.environment`), follows `cd` and `-C`, and
+resolves an alias. It refuses a push with an assignment of the environment, a line that changes the environment of the
+shell (an assignment alone, `export`, `declare`, `typeset`, `local`, `readonly`, `unset`, `source`, `.`, or `set -a`), a
+global option other than `-C`, `--no-verify` or a prefix of it such as `--no-veri`, `--mirror`, and a refspec of
+`refs/code-slop/`, also as `code-slop/<name>` or as a pattern such as `refs/*`. Every other form of a push goes to the
+user: an alias, `send-pack`, a word from an expansion, a directory from an expansion, a line that the parser cannot
+follow, and a push while Git would not run the vendored hook. Claude Code and pi ask the user with `permissionDecision:
+"ask"`. Codex cannot ask, so the hook refuses such a push in Codex and names the terminal.
+
+Git runs the vendored hook (`PushHooks`) when `git rev-parse --git-path hooks` names the directory of `[hook]
+git-hooks-path` of the worktree or of the main worktree, as `GitHooks` reads it, and `pre-push` and `code-slop-pre-push`
+are executable and have the blobs of the upstream commit of the branch, or of HEAD when the upstream commit has no hook.
+An edit of the hook, a commit that changes it, and a hooks path elsewhere thus go to the user.
+
+The guard does not see a push in a script file, a task of mise or make, an alias or a function of the profile of the
+shell, and a string of `eval` or `sh -c` that comes from an expansion. ADR 016 accepts these limits, and the check of
+the reflogs names such a push afterwards.
