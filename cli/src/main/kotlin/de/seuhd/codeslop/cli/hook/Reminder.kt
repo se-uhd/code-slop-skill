@@ -77,7 +77,12 @@ class Reminder(
                 .distinct()
         val problems = check.violations.map { it.message }.filterNot(COMMAND::containsMatchIn) + check.failures
         val review = commands.joinToString(", then ").takeIf { it.isNotEmpty() }?.let { "Review them first: $it." }
-        val fix = problems.joinToString("; ").takeIf { it.isNotEmpty() }?.let { "Fix these problems first: $it." }
+        val fix =
+            problems
+                .joinToString("; ")
+                .takeIf {
+                    it.isNotEmpty()
+                }?.let { "Fix these problems first: ${it.removeSuffix(".")}." }
         val next = listOfNotNull(review, fix).joinToString(" ").ifEmpty { COVERED }
         val records = RecordStore(Trees(root)).all().first
         val cost = records.maxByOrNull { it.time }?.let { "The last review cost ${it.cost}." }.orEmpty()

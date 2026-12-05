@@ -306,4 +306,29 @@ class PushWatchTest {
     private companion object {
         const val TIMEOUT = 60L
     }
+
+    @Test
+    fun `A10 checks a push by the rules of its old commit, also after the push turned the records off`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        val head = reviews.commit("src/app.sh", "echo off\n")
+        push("origin", "main")
+
+        handle("codex", "user-prompt-submit")
+        val after = shell("codex")
+
+        assertThat(after["systemMessage"].toString()).contains("refs/remotes/origin/main", head.take(12))
+    }
+
+    @Test
+    fun `After-N2 checks a change of the hooks from the start of a turn again before it shows it`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "--unset", "core.hooksPath")
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", ".githooks")
+
+        val after = shell("claude")
+
+        assertThat(after).isEmpty()
+    }
 }

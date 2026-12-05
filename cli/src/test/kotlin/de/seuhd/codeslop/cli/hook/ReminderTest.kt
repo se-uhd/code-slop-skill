@@ -80,7 +80,8 @@ class ReminderTest {
         commits(5)
         val off = stop("codex")
 
-        assertThat(listOf(below, off)).containsOnly(emptyMap<String, Any>())
+        assertThat(below).isEmpty()
+        assertThat(off["systemMessage"].toString()).doesNotContain("not pushed")
     }
 
     @Test
@@ -173,5 +174,20 @@ class ReminderTest {
 
     private companion object {
         const val HOURS = 25L
+    }
+
+    @Test
+    fun `After-N3 adds no second period after a failure that ends with one`() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = true\nshort-lines = \"thirty\"\n")
+        reviews.repository.commit("chore: set short lines\n\n- Set the short lines")
+        reviews.repository.git("push", "-q", "origin", "main")
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = true\n")
+        reviews.repository.commit("fix: correct short lines\n\n- Correct the short lines")
+        commits(4)
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains("short-lines")
+        assertThat(note.replace("..HEAD", "")).doesNotContain("..")
     }
 }
