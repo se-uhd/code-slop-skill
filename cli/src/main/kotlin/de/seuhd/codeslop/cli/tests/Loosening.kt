@@ -9,15 +9,17 @@ import java.nio.file.Path
 
 /**
  * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
- * [base], the configuration of a base revision. Each change is a rule, a test file, a data file, or a form of the
- * exemption comment that the scan no longer checks. It can also be a search of `[tests.searches]` that removes
- * findings, or a hook that no longer runs.
+ * the configuration of a base revision. Each change is a rule, a test file, a data file, or a form of the exemption
+ * comment that the scan no longer checks. It can also be a search of `[tests.searches]` that removes findings, or a
+ * hook that no longer runs. A value of the wrong type in the base is absent, as [Config.lenient] reads it.
  * `scan-tests --check-baseline-against` and the hooks report it.
  */
 class Loosening(
-    private val base: Config,
+    base: Config,
     private val current: Config
 ) {
+    private val base = base.lenient()
+
     /**
      * The changes, each as the end of a sentence that starts with "the configuration", such as
      * `turns off skip-without-reason`.

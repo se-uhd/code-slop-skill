@@ -191,14 +191,15 @@ of the check.
 with several comments. It counts the code points of the whole line with its indentation and the code before the comment,
 without the line end, so the carriage return of a Windows line end does not count. Without the key, it reports nothing,
 and a table that names it in `rules` without the key is a failure of the check. A doc comment, a pointer, and a comment
-of a program in a string follow the same maximum. A license notice passes, and so does a directive, also after code,
-because its tool reads it on the line of the code, such as `# zizmor: ignore[...]` or the version after the commit of a
-pinned action, which Dependabot updates there. A comment text of one word, such as a link, passes without code before it
-on its line, because no wrap shortens it. So does the first line of a pointer to an external constraint that holds only
-the link and the first word of the reason, which `comment-is-a-pointer` requires on one line where `pointers` names
-`external`. After code, such a comment fails above the maximum, because it can move above the code. An exemption comment
-`code-slop: allow short-comment-lines <reason>` exempts a line that has to stay long, such as a table in a comment
-([design.md](design.md#line-length-of-comments)).
+of a program in a string follow the same maximum. A license notice passes, and so do a directive and a comment text of
+one word, also after code. A tool reads its directive on the line of the code, such as `# zizmor: ignore[...]` or the
+version after the commit of a pinned action, which Dependabot updates there. A comment of one word after code is often
+such a marker of a tool that no profile can list in full, such as `# v4`, `/* @__PURE__ */`, `# gitleaks:allow`, or `//
+NOSONAR`. A link of one word passes only without code before it, because after code it can move above the code. The
+first line of a pointer to an external constraint that holds only the link and the first word of the reason, which
+`comment-is-a-pointer` requires on one line where `pointers` names `external`, passes as well without code before it. An
+exemption comment `code-slop: allow short-comment-lines <reason>` exempts a line that has to stay long, such as a table
+in a comment ([design.md](design.md#line-length-of-comments)).
 
 
 The table turns on the comment rules `comment-is-a-pointer`, `short-pointer`, `short-doc-comment`,

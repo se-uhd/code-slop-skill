@@ -211,17 +211,21 @@ the lines and the offsets of the script, so the rule counts the line from its st
 the script, in a file whose language `[comments] languages` names.
 
 A line passes when no change of its comments can shorten it: a license notice, a directive, which is no comment for the
-comment rules, and a comment text of one word, such as a link, without code before it on its line. A directive passes
-also after code, because its tool reads it on the line of the code, and a move above the code changes what it applies
-to, as for `# zizmor: ignore[...]`, `// eslint-disable-line`, and the version after the commit of a pinned action, which
-Dependabot reads and updates on that line. The YAML profile names that version as a directive, so `LongCommentLines` has
-no case of its own for it. Any other comment after code can move to a line of its own above the code, so such a line
-fails above the maximum. The first line of a pointer to an external constraint holds the prefix, the link, and the first
-word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it holds no more, as the
-pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra. `CommentRules.externalPointerStart` decides
-for both rules which line starts such a pointer: the first line of the text of a comment that is no doc comment, where
-`pointers` names `external`. A later line of a comment with the prefix starts no pointer, and a wrap shortens it. An
-exemption comment exempts a line that has to stay long, such as a table in a comment.
+comment rules, and a comment text of one word. A directive passes also after code, because its tool reads it on the line
+of the code, and a move above the code changes what it applies to, as for `# zizmor: ignore[...]`, `//
+eslint-disable-line`, and the version after the commit of a pinned action, which Dependabot reads and updates on that
+line. The YAML profile names that version as a directive, so `LongCommentLines` has no case of its own for it. A comment
+of one word passes also after code, because it is often a marker of a tool that the profiles cannot list in full, such
+as `# v4` and `# tag=v4.2.3` after a pinned action, `/* @__PURE__ */` of a bundler, `# gitleaks:allow`, and `//
+NOSONAR`, and its tool reads it on the line of the code. A link is the exception: After code, it can move to a line of
+its own above the code, so it passes only without code before it. Any other comment after code can move as well, so such
+a line fails above the maximum. The first line of a pointer to an external constraint holds the prefix, the link, and
+the first word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it holds no more, as
+the pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra. `CommentRules.externalPointerStart`
+decides for both rules which line starts such a pointer: the first line of the text of a comment that is no doc comment,
+where `pointers` names `external`. `CommentRules.holdsOnlyLinkAndWord` decides whether that line holds only the prefix,
+the link, and one word, with the prefix of the repository. A later line of a comment with the prefix starts no pointer,
+and a wrap shortens it. An exemption comment exempts a line that has to stay long, such as a table in a comment.
 
 With 120 characters, the rule finds the four comments of the catalogs that pull request #61 wrapped, and on 2026-12-04
 two comments of the workflows of code-slop. In the languages of their `[comments] languages`, it found 2 lines in
@@ -423,9 +427,12 @@ times, because the jar has no dependency besides the Kotlin standard library. Ea
 `config.int("markdown.line-length")`. The getters of a type, `string`, `int`, `bool`, `strings`, `table`, and `tables`,
 throw a `ConfigException` that names the key with its table and the value when the value has another type, such as
 `[comments] max-line-length is "120", which is no integer.`, so that a value of the wrong type cannot turn a setting
-off. `value` does the same for a part of a dotted key that is no table. The command line reports the exception with
-exit code 1, as it reports two configuration files. A key that takes two types, such as `max-sentence-words` of
-`[writing]` or `skills-dir` of `[vendor]`, reads `value` first and then the getter of its type.
+off. `value` does the same for a part of a dotted key that is no table. The command line reports the exception with exit
+code 1, as it reports two configuration files. A key that takes two types, such as `max-sentence-words` of `[writing]`
+or `skills-dir` of `[vendor]`, reads `value` first and then the getter of its type. `Loosening` reads the configuration
+of a base revision with `Config.lenient`, whose getters give null for a value of another type, as the getters did before
+this check, so that the comparison treats such a value of the base as absent and goes on when the working tree corrects
+it.
 
 ### Avoided words
 

@@ -1,9 +1,11 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
@@ -142,6 +144,34 @@ class LooseningTest {
                 "[exemptions]\nafter = []\n"
 
         assertThat(changes(base, current)).isEmpty()
+    }
+
+    @Test
+    fun `reads a value of the wrong type in the base as absent, and refuses one in the working tree`() {
+        val sleep = "[tests.rules.fixed-sleep]\nenabled = "
+
+        assertThat(changes("$sleep\"false\"\n", "${sleep}false\n")).containsExactly("turns off fixed-sleep")
+        assertThat(changes("[hook]\ntests = \"false\"\n", "[hook]\ntests = false\n"))
+            .containsExactly("turns off the hook with [hook] tests = false")
+        assertThatThrownBy { changes("", "$sleep\"no\"\n") }
+            .isInstanceOf(ConfigException::class.java)
+            .hasMessageStartingWith("[tests.rules.fixed-sleep] enabled ")
+    }
+
+    @Test
+    fun `compares with a commit whose configuration holds a value of the wrong type`() {
+        val repository = Repository(work.resolve("repo"))
+        repository.write("code-slop.toml", "[tests.rules.fixed-sleep]\nenabled = \"false\"\n")
+        repository.commit()
+        val head = repository.git("rev-parse", "HEAD")
+        repository.write("code-slop.toml", "[tests.rules.fixed-sleep]\nenabled = false\n")
+
+        val violations = Loosening.violations(repository.root, head, "HEAD")
+
+        assertThat(violations).singleElement().satisfies({
+            assertThat(it.path).isEqualTo("code-slop.toml")
+            assertThat(it.message).startsWith("[change-weakens-test] Against ").contains("turns off fixed-sleep")
+        })
     }
 
     @Test

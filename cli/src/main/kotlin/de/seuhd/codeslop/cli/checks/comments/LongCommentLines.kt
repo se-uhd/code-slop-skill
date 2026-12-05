@@ -6,9 +6,9 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 /**
  * The detector of `short-comment-lines`: each line with a comment and more than [max] code points, counted with the
  * code before a comment and without the line end. A line passes when no change of its comments can shorten it. A
- * directive passes also after code, because its tool reads it on that line. Another comment after code can move above
- * the code. Without code before it, a text of one word passes, such as a link. So does the start of a pointer to an
- * external constraint, as [pointers] finds it, that holds only the link and the first word of the reason.
+ * directive and a text of one word, such as a marker of a tool that no profile lists, pass also after code, where the
+ * tool reads them. A link and the start of a pointer to an external constraint, as [pointers] finds it, with only the
+ * link and the first word of the reason, pass only without code before them.
  */
 class LongCommentLines(
     private val max: Int,
@@ -38,8 +38,10 @@ class LongCommentLines(
     ): Boolean {
         val index = group.textLines.indexOf(line)
         val text = group.lines.getOrNull(index).orEmpty()
-        val wraps = WORDS.containsMatchIn(text) && !(line == start && LINK_AND_WORD.containsMatchIn(text))
-        return !group.directives.getOrElse(index) { false } && ((line == group.line && group.trailing) || wraps)
+        val word = text.isNotBlank() && !WORDS.containsMatchIn(text) && !LINK.containsMatchIn(text)
+        val wraps = WORDS.containsMatchIn(text) && !(line == start && pointers.holdsOnlyLinkAndWord(text))
+        val moves = line == group.line && group.trailing && !word
+        return !group.directives.getOrElse(index) { false } && (moves || wraps)
     }
 
     companion object {
@@ -49,6 +51,6 @@ class LongCommentLines(
         private const val FIX = "Wrap the comment, and move a comment after code to a line of its own ($RULE)."
 
         private val WORDS = Regex("""\S\s+\S""")
-        private val LINK_AND_WORD = Regex("""https?://\S+\s+\S+\s*$""")
+        private val LINK = Regex("""https?://""")
     }
 }

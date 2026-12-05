@@ -76,6 +76,19 @@ class ConfigTest {
     }
 
     @Test
+    fun `reads a value of another type as absent when lenient, also in its tables`() {
+        val lenient = config.lenient()
+
+        assertThat(lenient.string("count")).isNull()
+        assertThat(lenient.value("name.key")).isNull()
+        assertThat(lenient.table("name").values).isEmpty()
+        assertThat(lenient.table("table").strings("list")).containsExactly("a", "2")
+        assertThat(lenient.table("table").int("inner.count")).isNull()
+        assertThat(lenient.tables("mixed").map { it.string("key") }).containsExactly("one")
+        assertThat(lenient.tables("mixed").single().int("key")).isNull()
+    }
+
+    @Test
     fun `gives the defaults for a repository without a configuration file`() {
         val loaded = Config.load(root)
 
