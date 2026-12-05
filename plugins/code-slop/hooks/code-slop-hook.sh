@@ -85,6 +85,17 @@ deny() {
     exit 0
 }
 
+# Gives the tool call to the user with the reason $1, and exits 0. Codex cannot ask, so the hook refuses the call there
+# and names the terminal. The reason holds no quote and no backslash.
+ask() {
+    if printf '%s' "$event" | grep -q '"turn_id"'; then
+        deny "$1 Codex cannot ask the user, so code-slop refused the call. Ask the user to run it in a terminal."
+    fi
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask",'
+    printf '"permissionDecisionReason":"code-slop: %s"}}\n' "$1"
+    exit 0
+}
+
 # The directory of the Git hooks that the configuration of HEAD names in [hook] git-hooks-path, .githooks by default.
 hookspath() {
     path=$(committed "$(dirname "$0")" '/^[[:space:]]*\[/ { table = ($0 ~ /^[[:space:]]*\[[[:space:]]*"?hook"?[[:space:]]*\]/) }
@@ -113,7 +124,8 @@ eventdir() {
 # the shell. A redirection to another file descriptor, such as 2>&1, is left out. A newline, ;, &, |, a parenthesis,
 # and a backtick end a command. The text of each script file that a command runs follows, so that the guard reads it as
 # well. Such a file is a regular file relative to the working directory of the event. Its name is the first word of a
-# command, or the word after sh, bash, zsh, dash, ksh, source, or a dot.
+# command, the word after sh, bash, zsh, dash, ksh, source, or a dot, or the file of a redirection of the standard
+# input.
 segments() {
     line=$(printf '%s' "$event" | grep -o -E "$command" | head -n 1 | sed -E -e 's/^"command" *: *"//' \
         -e 's/\\[\\"]//g' -e 's/\\n/;/g' -e 's/\\[rt]/ /g' -e "s/[\$]'//g" -e "s/'//g" -e 's/[0-9]*>&[0-9-]*//g')
@@ -122,6 +134,10 @@ segments() {
     printf '%s\n' "$line" | tr ';&|()`' '\n\n\n\n\n\n' | awk '{
         n = split($0, w, /[[:space:]]+/); i = 1
         while (i <= n && (w[i] == "" || w[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/)) i++
+        for (j = i; j <= n; j++) {
+            if (w[j] == "<" && j < n) print w[j + 1]
+            else if (w[j] ~ /^<[^<(]/) print substr(w[j], 2)
+        }
         if (w[i] ~ /(^|\/)(sh|bash|zsh|dash|ksh|source|\.)$/) { i++; while (i <= n && w[i] ~ /^-/) i++ }
         if (i <= n) print w[i] }' |
         while IFS= read -r file; do
@@ -130,28 +146,54 @@ segments() {
         done
 }
 
-# The refusals of the guard that need no JVM, for the simple commands of a shell command on stdin. It refuses a write
-# of alias.*, core.hooksPath, or an include of the configuration of Git, and a write of refs/remotes/. It also refuses a
-# write below the directory code-slop of the Git directory, whose path is $1 or the real path $2. A write of
-# core.hooksPath that names the directory $3 of the Git hooks turns the hooks on and passes. It prints the kind of the
-# first refusal. For each fetch from a remote whose URL the caller checks, it prints fetch <remote>, or fetch :all for
-# the default or all remotes.
+# The refusals of the guard that need no JVM, for the simple commands of a shell command on stdin, which run in the
+# directory $4 at first. It refuses a write of alias.*, core.hooksPath, an include, or the upstream of a branch in the
+# configuration of Git, and a write of refs/remotes/. It also refuses a write below the directory code-slop of the Git
+# directory, whose path is $1 or the real path $2, by the path of each word after the changes of the directory. A
+# pattern or an expansion below the Git directory goes to the user. A write of core.hooksPath that names the directory
+# $3 of the Git hooks turns the hooks on and passes. It prints the kind of the first refusal. For each fetch from a
+# remote whose URL the caller checks, it prints fetch <remote>, or fetch :all for the default or all remotes.
 refusals() {
-    awk -v state="$1/code-slop" -v real="$2/code-slop" -v hooks="$3" '
+    awk -v common="$1" -v real="$2" -v hooks="$3" -v cwd="$4" -v home="$HOME" '
         function plain(path) { sub(/^\.\//, "", path); sub(/\/+$/, "", path); return path }
         function keyed(word) {
             word = tolower(word)
             return word ~ /^(alias|include|includeif)\./ || word == "core.hookspath"
         }
+        function upstreamed(word) {
+            word = tolower(word)
+            return word ~ /^branch\..*\.(remote|merge|pushremote)$/ || word == "remote.pushdefault"
+        }
         function reader(name) {
             return name ~ /^(cat|ls|head|tail|less|more|grep|egrep|fgrep|rg|jq|wc|stat|file|diff|cmp|tree|du)$/ ||
                 name ~ /^(sha256sum|shasum|md5|md5sum|realpath|readlink|basename|dirname|test|\[|echo|printf)$/ ||
-                name ~ /^(true|cd|pwd|find|sort|uniq|git)$/
+                name ~ /^(true|cd|pushd|popd|pwd|find|sort|uniq|git)$/
         }
+        function writer(name) { return name ~ /^(tee|sed|perl|python|python3|ruby|node|ed|ex|dd|install|cp|mv)$/ }
         function words(text,    raw, n, i) {
             n = split(text, raw, /[[:space:]]+/); m = 0
             for (i = 1; i <= n; i++) if (raw[i] != "") w[++m] = raw[i]
         }
+        function normal(path,    parts, n, i, k, out, r) {
+            n = split(path, parts, "/"); k = 0
+            for (i = 1; i <= n; i++) {
+                if (parts[i] == "" || parts[i] == ".") continue
+                if (parts[i] == "..") { if (k > 0) k--; continue }
+                out[++k] = parts[i]
+            }
+            r = ""
+            for (i = 1; i <= k; i++) r = r "/" out[i]
+            return r == "" ? "/" : r
+        }
+        function resolve(dir, word) {
+            if (word ~ /^~/) word = home substr(word, 2)
+            if (word !~ /^\//) { if (dir == "?") return "?"; word = dir "/" word }
+            return normal(word)
+        }
+        function inside(path, root) { return path == root || index(path, root "/") == 1 }
+        function below(path) { return inside(path, common) || inside(path, real) }
+        function state(path) { return inside(path, common "/code-slop") || inside(path, real "/code-slop") }
+        function above(path) { return inside(common "/code-slop", path) || inside(real "/code-slop", path) }
         function config(first,    read, write, k, j, p, enabling) {
             read = 0; write = 0; k = 0
             for (j = first; j <= m; j++) {
@@ -161,29 +203,48 @@ refusals() {
                 else if (w[j] ~ /^(-f|--file|--blob|--type|--default|--comment|--value)$/) j++
                 else if (w[j] !~ /^-/) p[++k] = w[j]
             }
-            if (!keyed(p[1]) && !(write && keyed(p[2]))) return 0
+            if (!(write || k >= 2)) return ""
+            if (upstreamed(p[1]) || (write && upstreamed(p[2]))) return "upstream"
+            if (!keyed(p[1]) && !(write && keyed(p[2]))) return ""
             enabling = tolower(p[1]) == "core.hookspath" && k == 2 && plain(p[2]) == plain(hooks)
-            return (write || k >= 2) && !enabling
+            return enabling ? "" : "config"
+        }
+        function branch(first,    j, remotes, deleting) {
+            for (j = first; j <= m; j++) {
+                if (w[j] ~ /^(-u|--set-upstream-to|--set-upstream|--unset-upstream)(=|$)/) return "upstream"
+                if (w[j] ~ /^(-r|--remotes)$/ || w[j] ~ /^-[a-zA-Z]*r/) remotes = 1
+                if (w[j] ~ /^(-d|-D|--delete)$/ || w[j] ~ /^-[a-zA-Z]*[dD]/) deleting = 1
+            }
+            return remotes && deleting ? "remotes" : ""
         }
         { all = all "\n" $0 }
         {
             segment = $0; lower = tolower(segment); words(segment)
-            if (lower ~ /(^|[[:space:]])-c[[:space:]]*(alias\.|include|core\.hookspath)/ ||
-                lower ~ /--config-env[=[:space:]]+(alias\.|include|core\.hookspath)/ ||
-                lower ~ /git_config_(key_[0-9]+|parameters)=[^[:space:]]*(alias\.|include|core\.hookspath)/ ||
-                lower ~ /\[[[:space:]]*(alias|include)|hookspath[[:space:]]*=/) { refused = "config"; exit }
+            first = 1
+            while (first <= m && w[first] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) first++
+            name = w[first]; sub(/.*\//, "", name)
+            if (lower ~ /git_config_(key_[0-9]+|parameters)=[^[:space:]]*(alias\.|include|core\.hookspath)/ ||
+                ((segment ~ />/ || writer(name)) && lower ~ /\[[[:space:]]*(alias|include)|hookspath[[:space:]]*=/)) {
+                refused = "config"; exit
+            }
             if (segment ~ />[[:space:]]*[^[:space:]]*(refs\/remotes\/|packed-refs)/) { refused = "remotes"; exit }
             git = 0; command = ""
             for (i = 1; i <= m; i++) {
                 if (!git) { if (w[i] ~ /(^|\/)git$/) git = i; continue }
+                if (w[i] ~ /^(-c|--config-env)$/ && tolower(w[i + 1]) ~ /^(alias\.|include|core\.hookspath)/) {
+                    refused = "config"; exit
+                }
+                if (tolower(w[i]) ~ /^--config-env=(alias\.|include|core\.hookspath)/) { refused = "config"; exit }
                 if (w[i] ~ /^(-C|-c|--git-dir|--work-tree|--namespace|--config-env)$/) { i++; continue }
                 if (w[i] ~ /^-/) continue
                 command = w[i]; break
             }
-            if (command == "config" && config(i + 1)) { refused = "config"; exit }
-            if ((command == "update-ref" || command == "symbolic-ref") && segment ~ /refs\/remotes\//) {
+            if (command == "config") { kind = config(i + 1); if (kind != "") { refused = kind; exit } }
+            if (command == "branch") { kind = branch(i + 1); if (kind != "") { refused = kind; exit } }
+            if (command == "update-ref" && (segment ~ /refs\/remotes\// || segment ~ /[[:space:]]--stdin/)) {
                 refused = "remotes"; exit
             }
+            if (command == "symbolic-ref" && segment ~ /refs\/remotes\//) { refused = "remotes"; exit }
             if (command == "remote" && (w[i + 1] == "add" || w[i + 1] == "set-url") &&
                 w[m] ~ /^(\/|\.|~|file:)/) { refused = "remotes"; exit }
             if (command != "fetch" && command != "pull") next
@@ -200,22 +261,45 @@ refusals() {
         END {
             if (refused != "") { print refused; exit }
             lower = tolower(all)
-            named = index(all, state) || index(all, real) ||
-                lower ~ /\.git\/code-slop|git-(common-)?dir[^[:space:]]*\n\/code-slop|--git-path[[:space:]]+code-slop/
-            if (!named) exit
-            count = split(all, lines, "\n")
+            named = lower ~ /git-(common-)?dir[^[:space:]]*\n\/code-slop|--git-path[[:space:]]+code-slop/
+            count = split(all, lines, "\n"); dir = cwd; top = 0
             for (l = 1; l <= count; l++) {
                 words(lines[l])
                 first = 1
                 while (first <= m && w[first] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) first++
                 if (first > m || w[first] ~ /^\/code-slop/ || w[first] == "$") continue
                 name = w[first]; sub(/.*\//, "", name)
+                if (name == "cd" || name == "pushd") {
+                    target = w[first + 1]; if (target ~ /^-[LP]$/) target = w[first + 2]
+                    if (name == "pushd") stack[++top] = dir
+                    dir = target == "" ? home : (target ~ /[$*?[]/ || target ~ /^[+-]/) ? "?" : resolve(dir, target)
+                    continue
+                }
+                if (name == "popd") { dir = top > 0 ? stack[top--] : "?"; continue }
                 cli = name == "code-slop" || name == "code-slop.sh" || (name == "java" && lines[l] ~ /-jar/) ||
                     (name ~ /^(sh|bash|zsh|dash)$/ && w[first + 1] ~ /code-slop\.sh$/) ||
                     (name == "mise" && lines[l] ~ /[[:space:]]code-slop([[:space:]]|$)/)
+                destroys = name == "find" && lines[l] ~ /-(delete|exec|execdir|ok|okdir|fprint|fls)/
                 rest = lines[l]; gsub(/[0-9]*>[[:space:]]*\/dev\/null/, "", rest); sub(/[0-9]*>[[:space:]]*$/, "", rest)
-                found = name == "find" && lines[l] ~ /-(delete|exec|execdir|ok|okdir|fprint|fls)/
-                if (rest ~ />/ || (!cli && !reader(name)) || found) { print "state"; exit }
+                touches = (dir != "?" && state(dir)) || (named && !cli && !reader(name))
+                maybe = dir == "?" && lines[l] ~ /code-slop/
+                for (j = first + 1; j <= m; j++) {
+                    word = w[j]; sub(/^[0-9]*>+/, "", word)
+                    if (word == "" || word ~ /^-/) continue
+                    if (word ~ /[$*?[]/) {
+                        prefix = word; sub(/[$*?[].*$/, "", prefix); sub(/[^\/]*$/, "", prefix)
+                        path = resolve(dir, prefix == "" ? "." : prefix)
+                        if (path == "?" || below(path)) maybe = 1
+                        continue
+                    }
+                    path = resolve(dir, word)
+                    if (path == "?") continue
+                    if (state(path)) touches = 1
+                    if (destroys && above(path) && lines[l] ~ /code-slop/) touches = 1
+                }
+                if (!touches && !maybe) continue
+                if (cli || (reader(name) && rest !~ />/ && !destroys)) continue
+                print touches ? "state" : "state?"; exit
             }
         }'
 }
@@ -232,7 +316,8 @@ guardshell() {
     texts=$(segments)
     printf '%s\n' "$texts" | grep -E -i -q \
         -e 'push|send-pack|alias|hookspath|include|update-ref|symbolic-ref|refs/remotes|packed-refs|fetch|pull|remote' \
-        -e 'code-slop|review-record|maintainer|_SESSION_ID|CODEX_THREAD_ID|HOME=|GIT_|(^|[[:space:]/])(git|env)([[:space:]]|$)' ||
+        -e 'code-slop|review-record|maintainer|_SESSION_ID|CODEX_THREAD_ID|HOME=|GIT_|(^|[[:space:]/])(git|env|exec)([[:space:]]|$)' \
+        -e 'branch|\.git|(^|[[:space:]])(cd|pushd)[[:space:]]' ||
         return 0
     guarded || return 0
     if printf '%s\n' "$texts" | grep -q -e 'review-record' && printf '%s\n' "$texts" | grep -q -e '--maintainer'; then
@@ -243,7 +328,9 @@ there, or fix the finding."
     sessions='(CLAUDE_CODE_SESSION_ID|CODEX_THREAD_ID|PI_SESSION_ID)'
     if printf '%s\n' "$texts" | grep -E -q \
         -e "(-u[[:space:]]*|--unset[=[:space:]]+|unset[[:space:]]+([^[:space:]]+[[:space:]]+)*)$sessions" \
-        -e "$sessions=" -e '(^|[[:space:]/])env[[:space:]]+(-[^[:space:]]*[[:space:]]+)*(-i|--ignore-environment)([[:space:]]|$)'; then
+        -e "$sessions=" \
+        -e '(^|[[:space:]/])env[[:space:]]+(-[^[:space:]]*[[:space:]]+)*(-[a-zA-Z]*i[a-zA-Z]*|-|--ignore-environment)([[:space:]]|$)' \
+        -e '(^|[[:space:]/])exec[[:space:]]+(-[^[:space:]]*[[:space:]]+)*-[a-zA-Z]*c[a-zA-Z]*([[:space:]]|$)'; then
         deny "the command changes CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, or PI_SESSION_ID, by which code-slop \
 review-record tells the session of an agent from a terminal. The maintainer runs an acceptance in a terminal outside the \
 session."
@@ -254,8 +341,8 @@ session."
 reads, such as an alias or core.hooksPath, so that git could skip the hook pre-push. Run git without it."
     fi
     common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-    found=$(printf '%s\n' "$texts" | refusals "$common" "$(canonical "$common" /)" "$(hookspath)")
-    case $(printf '%s\n' "$found" | grep -E '^(config|remotes|state)$' | head -n 1) in
+    found=$(printf '%s\n' "$texts" | refusals "$common" "$(canonical "$common" /)" "$(hookspath)" "$(eventdir)")
+    case $(printf '%s\n' "$found" | grep -E '^(config|upstream|remotes|state|state\?)$' | head -n 1) in
     config*)
         deny "the command writes alias.*, core.hooksPath, or an include of the configuration of Git, by which git \
 could push without the hook pre-push, which checks the review records of the push. Ask the user to change the \
@@ -264,9 +351,16 @@ configuration in a terminal." ;;
         deny "the command writes refs/remotes/ with update-ref, a fetch from a local path, or a remote with a local \
 path. The guard reads the rules of a push from the upstream commit, and the reflogs of refs/remotes/ show each push. \
 Ask the user to run it in a terminal." ;;
-    state*)
+    upstream)
+        deny "the command changes the upstream of a branch or the remote of a push, from which the guard reads the \
+hook pre-push that checks the review records of a push. Ask the user to change it in a terminal." ;;
+    state)
         deny "the command writes below the directory code-slop of the Git directory, which holds the review records \
 and the records of the session. Only the CLI of code-slop writes there, such as code-slop review-record." ;;
+    state?)
+        ask "the command has a pattern, an expansion, or a directory below the Git directory that the guard cannot \
+read, so it may write below the directory code-slop, which holds the review records. Only the CLI of code-slop \
+writes there." ;;
     esac
     for remote in $(printf '%s\n' "$found" | sed -n 's/^fetch //p'); do
         if [ "$remote" = :all ]; then
@@ -280,7 +374,7 @@ The guard reads the rules of a push from the upstream commit, and the reflogs of
 user to run it in a terminal."
         done
     done
-    printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]])(push|send-pack|http-push)([[:space:]]|$)' && push=yes
+    printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]/])(git-)?(push|send-pack|http-push)([[:space:]]|$)' && push=yes
     if [ -z "$push" ] && printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]/])git([[:space:]]|$)'; then
         git -C "$(eventdir)" config --get-regexp '^alias\.' 2>/dev/null |
             grep -E -q '^[^ ]+ (!|.*(push|send-pack|http-push))' && push=yes
@@ -316,12 +410,26 @@ watched() {
 }
 
 # The guard of an edit tool before the call (ADR 016 of code-slop). It refuses a write below the directory code-slop
-# of the Git directory. It also refuses a write of alias.*, core.hooksPath, or an include into a configuration file of
-# Git.
+# of the Git directory, by the path after the escapes of JSON, such as \u002e or \/. It also refuses a write of
+# alias.*, core.hooksPath, or an include into a configuration file of Git.
 guardedit() {
     paths=$(printf '%s' "$event" |
-        grep -o -E -e '"(file_path|path|notebook_path)" *: *"@?[^"\\]*"' -e '\*\*\* (Add File|Update File|Delete File|Move to): [^"\\]*' |
-        sed -E -e 's/^"(file_path|path|notebook_path)" *: *"@?(.*)"$/\2/' -e 's/^\*\*\* [A-Za-z ]+: //' -e 's/\\n.*$//')
+        grep -o -E -e '"(file_path|path|notebook_path)" *: *"@?([^"\\]|\\.)*"' -e '\*\*\* (Add File|Update File|Delete File|Move to): [^"\\]*' |
+        sed -E -e 's/^"(file_path|path|notebook_path)" *: *"@?(.*)"$/\2/' -e 's/^\*\*\* [A-Za-z ]+: //' |
+        awk '
+            function hex(text,    i, value) {
+                value = 0
+                for (i = 1; i <= length(text); i++) value = value * 16 + index("0123456789abcdef", substr(tolower(text), i, 1)) - 1
+                return value
+            }
+            {
+                text = $0; out = ""
+                while (match(text, /\\u00[0-7][0-9a-fA-F]/)) {
+                    out = out substr(text, 1, RSTART - 1) sprintf("%c", hex(substr(text, RSTART + 4, 2)))
+                    text = substr(text, RSTART + RLENGTH)
+                }
+                text = out text; gsub(/\\\//, "/", text); print text
+            }')
     [ -n "$paths" ] || return 0
     guarded || return 0
     common=$(canonical "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" /)

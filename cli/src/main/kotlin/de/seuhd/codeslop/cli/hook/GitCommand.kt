@@ -2,7 +2,8 @@ package de.seuhd.codeslop.cli.hook
 
 /**
  * A command of git as git(1) reads its words: the [directories] of `-C`, the other [globals] before the subcommand, the
- * [subcommand], and its [arguments]. The guard of a push reads it (ADR 016).
+ * [subcommand], and its [arguments]. A program `git-<subcommand>`, such as `git-push` of `git --exec-path`, counts as
+ * `git <subcommand>`. The guard of a push reads it (ADR 016).
  */
 data class GitCommand(
     val directories: List<String>,
@@ -10,17 +11,23 @@ data class GitCommand(
     val subcommand: String?,
     val arguments: List<String>
 ) {
-    /** The options of a push before its first positional word, or before `--`. */
+    /** The options of a push before `--`, each with its value. */
     val options: List<String>
         get() = split().first
 
     /** The remote of a push, from `--repo` or the first positional word, or null for the default remote. */
     val remote: String?
-        get() = split().second.firstOrNull() ?: options.lastOrNull { it.startsWith("--repo=") }?.substringAfter('=')
+        get() =
+            split().second.firstOrNull()
+                ?: options.lastOrNull { it.startsWith("--repo") }?.substringAfter(' ')?.substringAfter('=')
 
     /** The refspecs of a push after its remote. */
     val refspecs: List<String>
         get() = split().second.drop(1)
+
+    /** The options of a push that git push(1) does not name, which the guard cannot read. */
+    val unknownOptions: List<String>
+        get() = options.map { it.substringBefore(' ') }.filterNot(::known)
 
     private fun split(): Pair<List<String>, List<String>> {
         val options = mutableListOf<String>()
@@ -32,7 +39,7 @@ data class GitCommand(
             when {
                 ended || !word.startsWith("-") || word == "-" -> positional += word
                 word == "--" -> ended = true
-                word in PUSH_VALUED -> options += listOfNotNull(word, arguments.getOrNull(++index)).joinToString(" ")
+                valued(word) -> options += listOfNotNull(word, arguments.getOrNull(++index)).joinToString(" ")
                 else -> options += word
             }
             index++
@@ -43,7 +50,21 @@ data class GitCommand(
     companion object {
         /** The command of git in [words], or null when the words do not run git. */
         fun of(words: List<String>): GitCommand? {
-            if (words.firstOrNull()?.substringAfterLast('/') != "git") return null
+            val name = words.firstOrNull()?.substringAfterLast('/')
+            return when {
+                name == "git" -> withGlobals(words)
+
+                name != null &&
+                    PROGRAM.matches(
+                        name
+                    )
+                -> GitCommand(emptyList(), emptyList(), name.removePrefix(PROGRAM_PREFIX), words.drop(1))
+
+                else -> null
+            }
+        }
+
+        private fun withGlobals(words: List<String>): GitCommand {
             val directories = mutableListOf<String>()
             val globals = mutableListOf<String>()
             var index = 1
@@ -61,8 +82,56 @@ data class GitCommand(
             return GitCommand(directories, globals, words.getOrNull(index), words.drop(index + 1))
         }
 
+        // External: https://git-scm.com/docs/git-push the options of git push, which parse-options also takes by a
+        // unique prefix, such as --no-veri for --no-verify
+        private fun known(option: String): Boolean {
+            val name = option.substringBefore('=')
+            return if (name.startsWith("--")) {
+                name.length > 2 && LONG.any { it.startsWith(name) }
+            } else {
+                name.length > 1 && name.drop(1).all { it in SHORT }
+            }
+        }
+
+        private fun valued(word: String): Boolean =
+            '=' !in word && (word in SHORT_VALUED || (word.startsWith("--") && LONG_VALUED.any { it.startsWith(word) }))
+
+        private const val PROGRAM_PREFIX = "git-"
+        private val PROGRAM = Regex("""git-[a-z][a-z-]*""")
         private val GLOBAL_VALUED =
             setOf("-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix", "--attr-source")
-        private val PUSH_VALUED = setOf("-o", "--push-option")
+        private val SHORT_VALUED = setOf("-o")
+        private val LONG_VALUED = setOf("--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules")
+        private const val SHORT = "vqdnfuo46"
+        private val LONG =
+            listOf(
+                "--verbose",
+                "--quiet",
+                "--repo",
+                "--all",
+                "--branches",
+                "--mirror",
+                "--delete",
+                "--tags",
+                "--dry-run",
+                "--porcelain",
+                "--force",
+                "--force-with-lease",
+                "--force-if-includes",
+                "--recurse-submodules",
+                "--thin",
+                "--receive-pack",
+                "--exec",
+                "--set-upstream",
+                "--progress",
+                "--prune",
+                "--verify",
+                "--follow-tags",
+                "--signed",
+                "--atomic",
+                "--push-option",
+                "--ipv4",
+                "--ipv6"
+            ).flatMap { listOf(it, "--no-" + it.removePrefix("--")) }
     }
 }

@@ -28,13 +28,17 @@ object GitHooks {
     /** The directory of the Git hooks, relative to the root of a worktree, that [config] names, or `.githooks`. */
     fun directory(config: Config): String = config.string("hook.git-hooks-path") ?: DEFAULT_DIRECTORY
 
-    /** Whether Git runs the hooks of the directory [path] of the worktree [root] or of the main worktree. */
+    /**
+     * Whether Git runs the hooks of the directory [path] of the worktree [root] or of the main worktree, for a command
+     * that runs in the directory [from], such as the Git directory itself.
+     */
     fun enabled(
         root: Path,
-        path: String
+        path: String,
+        from: Path = root
     ): Boolean {
         val used =
-            Git.run(root, "rev-parse", "--path-format=absolute", "--git-path", "hooks")?.let(Path::of) ?: return false
+            Git.run(from, "rev-parse", "--path-format=absolute", "--git-path", "hooks")?.let(Path::of) ?: return false
         val main =
             Git
                 .paths(root, "worktree", "list", "--porcelain", "-z")

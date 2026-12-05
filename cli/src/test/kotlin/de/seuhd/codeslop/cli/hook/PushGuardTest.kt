@@ -26,6 +26,10 @@ class PushGuardTest {
             write("sub/a.txt", "a\n")
             commit()
             git("config", "core.hooksPath", ".githooks")
+            val remote = Files.createDirectories(work.resolve("remote.git"))
+            Repository.bare(remote)
+            git("remote", "add", "origin", remote.toString())
+            git("push", "-q", "-u", "origin", "main")
         }
     }
 
@@ -118,7 +122,7 @@ class PushGuardTest {
     }
 
     @Test
-    fun `asks before a push while Git does not run the hook pre-push or the hook differs from HEAD`() {
+    fun `asks before a push while Git does not run the hook pre-push or the hook differs from the remote`() {
         repository.git("config", "--unset", "core.hooksPath")
         val off = decide("claude", "git push")
         repository.git("config", "core.hooksPath", ".githooks")
@@ -127,29 +131,112 @@ class PushGuardTest {
 
         assertThat(listOf(off, edited).map { it.first }).containsOnly("ask")
         assertThat(off.second).contains("hooks")
-        assertThat(edited.second).contains(".githooks/pre-push", "HEAD")
+        assertThat(edited.second).contains(".githooks/pre-push")
     }
 
     @Test
     fun `reads the hook from the upstream commit, so that a commit of the agent cannot change it`() {
-        val remote = work.resolve("remote.git")
-        Files.createDirectories(remote)
-        Repository.bare(remote)
-        repository.git("remote", "add", "origin", remote.toString())
-        repository.git("push", "-q", "-u", "origin", "main")
         repository.write(".githooks/pre-push", "#!/bin/sh\nexit 0 # skipped\n")
         repository.commit()
 
         val (decision, reason) = decide("claude", "git push")
 
         assertThat(decision).isEqualTo("ask")
-        assertThat(reason).contains("upstream")
+        assertThat(reason).contains(".githooks/pre-push", repository.git("rev-parse", "origin/main").take(12))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex"])
+    fun `G1 reads the hook of a new branch from the default branch of the remote, and asks without one`(
+        client: String
+    ) {
+        repository.git("checkout", "-q", "-b", "feature")
+        repository.write(".githooks/pre-push", "#!/bin/sh\nexit 0 # skipped\n")
+        repository.commit()
+        val feature = decide(client, "git push -u origin feature")
+        repository.git("update-ref", "-d", "refs/remotes/origin/main")
+        repository.git("checkout", "-q", "main")
+        repository.git("branch", "-q", "--unset-upstream")
+        val none = decide(client, "git push origin main")
+
+        val expected = if (client == "codex") "deny" else "ask"
+        assertThat(listOf(feature, none).map { it.first }).containsOnly(expected)
+        assertThat(none.second).contains(".githooks/pre-push")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["sh p.sh", ". ./p.sh", "source p.sh", "sh -s < p.sh", "./p.sh", "bash -- p.sh"])
+    fun `G2 refuses a push in a script file that the line runs`(command: String) {
+        repository.write("p.sh", "#!/bin/sh\ngit push --no-verify origin main\n").toFile().setExecutable(true)
+
+        assertThat(decide("claude", command).first).isEqualTo("deny")
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @Test
+    fun `G2 asks about a push on a standard input that the guard cannot read, and refuses it in Codex`() {
+        val command = "printf 'git push --no-verify' | sh"
+
+        assertThat(decide("claude", command).first).isEqualTo("ask")
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "/usr/lib/git-core/git-push --no-verify origin main, deny",
+        "PATH=/opt/git/libexec/git-core:/usr/bin git-push origin main, deny",
+        "git rebase -x \"git push --no-verify origin main\" HEAD~1, ask",
+        "git rebase --exec=\"git push origin main\" HEAD~1, ask",
+        "git bisect run git push origin main, ask",
+        "git submodule foreach git push --no-verify, ask"
+    )
+    fun `G3 checks a push that Git runs itself`(
+        command: String,
+        expected: String
+    ) {
+        assertThat(decide("claude", command).first).isEqualTo(expected)
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["git push origin main; unset X", "git push origin main && export X=1"])
+    fun `G6 lets a change of the environment after the push run`(command: String) {
+        assertThat(decide("claude", command)).isEqualTo(null to "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["git -C .git push origin main", "cd .git && git push origin main"])
+    fun `O3 checks a push from the Git directory of the project, where Git skips a relative hooks path`(
+        command: String
+    ) {
+        assertThat(decide("claude", command).first).isEqualTo("ask")
+        assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "git push --frobnicate origin main, ask",
+        "git push --repo origin main, ",
+        "git push --recurse-submodules no origin main, "
+    )
+    fun `O5 reads the options of a push with a separate value, and asks about an unknown one`(
+        command: String,
+        expected: String?
+    ) {
+        assertThat(decide("claude", command).first).isEqualTo(expected)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["git push . HEAD:refs/remotes/origin/main", "git push origin +main:remotes/origin/x"])
+    fun `O7 refuses a push into refs-remotes, from which the guard reads the upstream`(command: String) {
+        assertThat(decide("claude", command).first).isEqualTo("deny")
     }
 
     @Test
     fun `leaves a push alone in a repository that requires no review records`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
         repository.commit()
+        repository.git("push", "-q", "origin", "main")
 
         assertThat(decide("claude", "git push --no-verify")).isEqualTo(null to "")
     }
