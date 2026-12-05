@@ -196,7 +196,8 @@ class Cli(
                     "review-record",
                     "--report <path> --base <commit> --head <commit|worktree>\n--kind full|short|verify " +
                         "--run <run id> [--previous <record>]\n| --plan --base <commit> --head <commit|worktree>\n" +
-                        "| --accepted <record> <finding> <reason>\n| --fixed <record> <finding> <commit>",
+                        "| --accepted <record> <finding> <reason> [--maintainer]\n" +
+                        "| --fixed <record> <finding> <commit>",
                     "record a review, or the state of a finding"
                 ),
                 Usage(

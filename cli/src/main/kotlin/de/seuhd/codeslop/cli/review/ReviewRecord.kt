@@ -19,7 +19,8 @@ data class Node(
 /**
  * A finding of a chain of review records with its [state] and the [record] that found it. Its lines exist from the
  * [node] of that record. A verification pass can confirm an acceptance ([acceptable]), and `--accepted` adds the
- * [reason]. `--fixed` names the [fixed] commit.
+ * [reason], or with `--maintainer` an acceptance of the [maintainer] without that confirmation. `--fixed` names the
+ * [fixed] commit.
  */
 data class RecordFinding(
     val id: String,
@@ -31,7 +32,8 @@ data class RecordFinding(
     val record: String,
     val acceptable: Boolean = false,
     val reason: String? = null,
-    val fixed: String? = null
+    val fixed: String? = null,
+    val maintainer: Boolean = false
 ) {
     /** Whether the finding stops a push: It is open or closed in part. */
     val blocks: Boolean get() = state != ReportFindings.CLOSED && state != ReportFindings.ACCEPTED
@@ -47,7 +49,8 @@ data class RecordFinding(
             "record" to record,
             "acceptable" to acceptable,
             "reason" to reason,
-            "fixed" to fixed
+            "fixed" to fixed,
+            "maintainer" to maintainer
         )
 
     companion object {
@@ -69,7 +72,8 @@ data class RecordFinding(
                     record = (fields["record"] as? String).orEmpty(),
                     acceptable = fields["acceptable"] == true,
                     reason = fields["reason"] as? String,
-                    fixed = fields["fixed"] as? String
+                    fixed = fields["fixed"] as? String,
+                    maintainer = fields["maintainer"] == true
                 )
             }
         }

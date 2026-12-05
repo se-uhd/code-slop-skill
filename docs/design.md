@@ -1431,7 +1431,8 @@ first and the head last), `worktree` and `untracked` for a review of the working
 unknown), `lines` (the changed lines from the base to the head without the exempt changes, with the untracked files of
 a review of the working tree), `report` (the SHA-256 of `report.md`), and `hash`. Each
 finding has `id`, `title`, `severity`, `places`, `state`, `node`, `record` (the record that found it), `acceptable` (a
-verification pass stated it as accepted), `reason` (of `--accepted`), and `fixed` (the commit of `--fixed`). The ref of
+verification pass stated it as accepted), `reason` (of `--accepted`), `fixed` (the commit of `--fixed`), and
+`maintainer` (the maintainer accepted it without the confirmation of a verification pass). The ref of
 the record points to the head commit, or to the commit of the reviewed working tree, which the next verification pass
 takes as its base.
 
@@ -1493,8 +1494,11 @@ A finding of a full or a short review starts as `open`, whatever the report says
 its report, and adds its new findings, numbered after the highest ID of the chain, as `open`. A finding that the chain
 gives as closed or accepted keeps its state. The last record of a chain gives the state of each finding. A finding
 that the verification pass states as `accepted` stays open until `review-record --accepted <record> <finding> <reason>`
-accepts it with a reason of two or more words. Without the confirmation of a verification pass, the command refuses
-and names the maintainer, whose permission ADR 016 asks for. `--fixed <record> <finding> <commit>` names a commit after
+accepts it with a reason of two or more words. Without the confirmation of a verification pass, the command needs the
+option `--maintainer`, which stands for the permission of the maintainer that ADR 016 asks for, and the finding gets
+`maintainer: true` in the record. Without the option, the command refuses and names the command of the maintainer.
+Part 2 of ADR 016 adds the prompt of the hook before each command with `--maintainer`, and until then the option
+records what the person who runs the command states. `--fixed <record> <finding> <commit>` names a commit after
 the reviewed head as the fix, which the next verification pass checks, and leaves the state as it is.
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full

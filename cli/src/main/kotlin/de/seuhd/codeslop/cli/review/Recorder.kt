@@ -71,11 +71,15 @@ class Recorder(
         return RecordWriter(trees, store, config, env, clock).write(review)
     }
 
-    /** Accepts the finding [findingId] of the record [id] with [reason], when a verification pass confirmed it. */
+    /**
+     * Accepts the finding [findingId] of the record [id] with [reason], when a verification pass confirmed it or the
+     * [maintainer] accepts it. The record names an acceptance of the maintainer.
+     */
     fun accept(
         id: String,
         findingId: String,
-        reason: String
+        reason: String,
+        maintainer: Boolean = false
     ): CheckResult =
         change(id, findingId) { record, finding ->
             when {
@@ -83,13 +87,21 @@ class Recorder(
                     refused(id, "$findingId needs a reason of at least two words.")
                 }
 
-                !finding.acceptable -> {
-                    refused(id, unconfirmed(findingId))
+                !finding.acceptable && !maintainer -> {
+                    refused(id, unconfirmed(id, findingId))
                 }
 
                 else -> {
-                    store.save(replace(record, finding.copy(state = ReportFindings.ACCEPTED, reason = reason.trim())))
-                    CheckResult(notes = listOf("$findingId of $id is accepted."))
+                    val by = !finding.acceptable
+                    val accepted =
+                        finding.copy(
+                            state = ReportFindings.ACCEPTED,
+                            reason = reason.trim(),
+                            maintainer = by
+                        )
+                    store.save(replace(record, accepted))
+                    val who = if (by) " by the maintainer" else ""
+                    CheckResult(notes = listOf("$findingId of $id is accepted$who."))
                 }
             }
         }
@@ -145,9 +157,14 @@ class Recorder(
         finding: RecordFinding
     ): ReviewRecord = record.copy(findings = record.findings.map { if (it.id == finding.id) finding else it })
 
-    private fun unconfirmed(findingId: String): String =
+    private fun unconfirmed(
+        id: String,
+        findingId: String
+    ): String =
         "No verification pass of this record confirmed the acceptance of $findingId, so only the maintainer of the " +
-            "repository can accept it. Ask the maintainer, or fix the finding."
+            "repository can accept it, with code-slop review-record --accepted $id $findingId <reason> --maintainer. " +
+            "The record then names that the maintainer accepted it, and the hook of the agent will ask the " +
+            "maintainer before each command with --maintainer (ADR 016). Ask the maintainer, or fix the finding."
 
     private companion object {
         const val SHORT = 12
