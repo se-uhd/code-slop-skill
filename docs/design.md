@@ -1204,7 +1204,8 @@ another extension of pi continues it, continues the count. Each block either cha
 limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
 `cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3 at the start of the
 turn, while the agent commits any of these limits in the turn: the guard ends a turn with new findings only at the
-limit of the session record.
+limit of the session record. The model also lets the hook add the note of ADR 016 for the user beside either decision
+([Reminder](#reminder-of-a-push)), an output that no action reads, so that the note changes no state of the guard.
 
 ## Hooks of the texts
 
@@ -1692,4 +1693,19 @@ repository share the file, so that one of them names each push.
   guard, and they are not findings of ADR 003.
 
 A push to a URL, a push from another clone, and a write of a ref file leave no entry in these reflogs.
+
+### Reminder of a push
+
+At the end of a turn with `[review] required = true` in the configuration of the turn, `Reminder` notes that the
+current branch of the worktree waits for a review and a push: at least `[review] remind-commits` commits (default 5)
+that the upstream commit, or without one any remote-tracking ref, lacks, or an oldest such commit older than `[review]
+remind-hours` (default 24). The note names the range from the upstream commit, or from the parent of the oldest
+unpushed commit, to HEAD, the commands of the review or of the verification pass that `check-review` would name for
+that range, and the cost of the newest record. Without such a command, it says that the records cover the commits.
+
+The note appears once per branch and session, and again when the count of unpushed commits reaches twice the count of
+the last note or 24 hours after the last note. `<git-common-dir>/code-slop/reminders.json` keeps the count, the time,
+and the sessions of the last note of each branch, so that parallel sessions share it. The note goes only into
+`systemMessage`, also beside a block of the Stop guard, and is never a finding of ADR 003. `SubagentStop` goes only to
+the witness, so a subagent never shows it.
 

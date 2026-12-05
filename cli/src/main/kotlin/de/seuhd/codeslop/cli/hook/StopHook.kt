@@ -14,7 +14,8 @@ import java.nio.file.Path
  * The end of a turn. It scans the test files that the session touched (ADR 010), and the texts of the touched files
  * where `[hook] stop-texts` asks for it. It compares the baseline with the one at the start of the turn (ADR 012). The
  * [StopGuard] then decides whether the agent goes on (ADR 003). The turn belongs to the worktree of its `cwd`, or to
- * the project when the agent ended the turn outside of it. The notes of the [PushWatch] go only to the user (ADR 016).
+ * the project when the agent ended the turn outside of it. The notes of the [PushWatch] and the [Reminder] go only to
+ * the user (ADR 016).
  */
 class StopHook(
     private val worktrees: Worktrees,
@@ -61,17 +62,18 @@ class StopHook(
                     null
                 }
             }
-        return HookOutput(CheckResult.EXIT_CLEAN, withUser(json, user(root, config))?.let(Json::write).orEmpty())
+        return HookOutput(CheckResult.EXIT_CLEAN, withUser(json, user(event, root, config))?.let(Json::write).orEmpty())
     }
 
     // ADR-016 the notes for the user only, which the Stop guard of ADR 003 never counts as findings
     private fun user(
+        event: HookEvent,
         root: Path,
         config: Config
     ): List<String> {
         if (config.bool("review.required") != true) return emptyList()
         val project = worktrees.project?.let(worktrees::of) ?: root
-        return PushWatch(project).notes(stop = true)
+        return PushWatch(project).notes(stop = true) + listOfNotNull(Reminder(root).note(config, event.sessionId))
     }
 
     private fun withUser(
