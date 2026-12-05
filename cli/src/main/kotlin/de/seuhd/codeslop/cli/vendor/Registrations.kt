@@ -87,9 +87,22 @@ internal class Registrations(
         entry: Map<*, *>
     ): Boolean =
         when {
-            session(entry) -> SESSION_PARTS.any { config.bool("session.$it") == true }
-            event == "PreToolUse" -> config.bool("hook.posts") == true
-            else -> true
+            session(entry) -> {
+                SESSION_PARTS.any { config.bool("session.$it") == true }
+            }
+
+            // ADR-016 the start and the end of a subagent, which the witness of a review record needs
+            event == "SubagentStop" || matcher(entry).orEmpty().any { it in WITNESS_TOOLS } -> {
+                config.bool("review.required") == true
+            }
+
+            event == "PreToolUse" -> {
+                config.bool("hook.posts") == true
+            }
+
+            else -> {
+                true
+            }
         }
 
     private fun session(entry: Map<*, *>): Boolean = commands(entry).any { it.endsWith(SESSION_FLAG) }
@@ -119,6 +132,7 @@ internal class Registrations(
     private companion object {
         private const val SESSION_FLAG = "--session"
         private val SESSION_PARTS = listOf("briefs", "reports", "replies")
+        private val WITNESS_TOOLS = setOf("Agent", "SubagentHandback")
         private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),

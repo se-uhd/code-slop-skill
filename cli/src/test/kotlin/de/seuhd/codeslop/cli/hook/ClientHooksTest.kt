@@ -98,11 +98,16 @@ class ClientHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
-    fun `lets Claude Code start the hook before every shell call, which the launcher filters`(path: String) {
+    fun `lets Claude Code start the hook before every shell call and every subagent, which the launcher filters`(
+        path: String
+    ) {
         val handlers = handlers(path).getValue("PreToolUse")
+        val tools = matchers(path).getValue("PreToolUse").flatMap { it.split('|') }
 
-        assertThat(matchers(path).getValue("PreToolUse")).containsExactly("Bash")
-        assertThat(handlers).singleElement().matches { "if" !in it.keys }
+        assertThat(tools).containsExactlyInAnyOrder("Bash", "Agent", "SubagentHandback")
+        assertThat(handlers).allMatch { "if" !in it.keys }
+        assertThat(matchers(path).getValue("PostToolUse").flatMap { it.split('|') }).contains("Bash", "Agent")
+        assertThat(handlers(path)).containsKey("SubagentStop")
     }
 
     @Test

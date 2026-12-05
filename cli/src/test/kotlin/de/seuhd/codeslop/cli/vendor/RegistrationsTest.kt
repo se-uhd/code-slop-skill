@@ -116,6 +116,28 @@ class RegistrationsTest {
         )
     }
 
+    @Test
+    fun `needs the hooks of the start and the end of a subagent in Claude Code only where reviews are required`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        val hooks =
+            (claude["hooks"] as Map<*, *>).mapValues { (_, groups) ->
+                (groups as List<*>).filter {
+                    "Agent" !in
+                        it.toString()
+                }
+            }
+        write(".claude/settings.json", Json.write(mapOf("hooks" to hooks - "SubagentStop")))
+
+        val required = violations(listOf("claude"), "[review]\nrequired = true\n")
+
+        assertThat(violations(listOf("claude"))).isEmpty()
+        assertThat(required.map { it.message.substringBefore(" that runs") }).containsExactlyInAnyOrder(
+            "registers no PreToolUse hook",
+            "registers no PostToolUse hook",
+            "registers no SubagentStop hook"
+        )
+    }
+
     private fun withTool(
         template: String,
         matcher: String

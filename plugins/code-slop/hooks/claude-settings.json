@@ -9,11 +9,24 @@
       {
         "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
+      },
+      {
+        "matcher": "Agent|SubagentHandback",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
       }
     ],
     "PostToolUse": [
       {
         "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
+      }
+    ],
+    "SubagentStop": [
+      {
         "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/code-slop-hook.sh" }]
       }
     ],

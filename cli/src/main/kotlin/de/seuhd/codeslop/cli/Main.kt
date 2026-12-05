@@ -27,6 +27,7 @@ import de.seuhd.codeslop.cli.mutation.MutationMode
 import de.seuhd.codeslop.cli.mutation.MutationModeException
 import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.mutation.Summary
+import de.seuhd.codeslop.cli.review.ReviewCommands
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
@@ -192,6 +193,12 @@ class Cli(
                 Usage("check-text", "--kind <kind> [<file>...]", "check a post, brief, report, or reply"),
                 Usage("vendor", "[--check | --force]", "copy the skills and launchers into a repository"),
                 Usage(
+                    "review-record",
+                    "--report <path> --base <commit> --head <commit|worktree>\n--kind full|short|verify " +
+                        "[--previous <record>]",
+                    "record a review"
+                ),
+                Usage(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
                         "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
@@ -283,7 +290,8 @@ private object Commands {
             "writing" to ::writing,
             "glossary" to ::glossary,
             "tropes" to { terminal, args -> TropesCommand().run(terminal, args) },
-            "check-text" to CheckTextCommand::run
+            "check-text" to CheckTextCommand::run,
+            "review-record" to { terminal, args -> ReviewCommands.record(terminal, args) }
         )
 
     fun check(

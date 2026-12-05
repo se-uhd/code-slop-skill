@@ -1,0 +1,134 @@
+# Verification pass of the SSH key scan of seuhd-infra
+
+Pass 2 of the review of 2026-12-04 of the branch `mac-keys` of seuhd-infra (release v7.13.0), converted to the
+template of ADR 016 as a verification pass of the record of pass 1. Findings F1 to F11 come from pass 1, and F12 to
+F18 are the new items of pass 2.
+
+## 1. Scope
+
+- Status: `complete`. Kind: verify.
+- The working tree of `mac-keys` after the fixes of pass 1. Verifiers: 1.
+
+## 2. Summary
+
+| Area | Critical | Major | Minor | Refuted |
+| --- | --- | --- | --- | --- |
+| verification | 0 | 1 | 6 | 0 |
+
+## 3. Findings
+
+### F1. The comment and the path of a key have no size limit on the Mac, so one user can stop all reports
+
+- Severity: major
+- Files: `mac/agent.sh:691-698`, `mac/agent.sh:1025-1033`
+- Status: closed in part
+
+### F2. The command `report` does not delete `keys.json`, so the DM shows SSH keys that are up to 6 hours old
+
+- Severity: minor
+- Files: `mac/agent.sh:781`
+- Status: closed
+
+### F3. A part of the list passes as the whole, and the DM then says that all keys are safe
+
+- Severity: major
+- Files: `mac/agent.sh:716-717`
+- Status: closed
+
+### F4. Type, bits, fingerprint, and comment of a private key come from `FILE.pub`
+
+- Severity: minor
+- Files: `mac/agent.sh:95`
+- Status: closed
+
+### F5. An OpenSSH key counts as having a passphrase unless its second line starts with the `none` prefix
+
+- Severity: minor
+- Files: `mac/agent.sh:91`
+- Status: closed in part
+
+### F6. Key files that are symlinks are not listed, and no document says so
+
+- Severity: minor
+- Files: `mac/agent.sh:84`
+- Status: closed in part
+
+### F7. "key that can log in as" is false for files that sshd does not read
+
+- Severity: minor
+- Files: `lib/mac.sh:51`, `mac/keys.md:35`
+- Status: closed
+
+### F8. One home fails the section for all homes, and neither the log nor the DM names the home
+
+- Severity: minor
+- Files: `mac/agent.sh:706-714`
+- Status: closed
+
+### F9. The wording of the DM texts
+
+- Severity: minor
+- Files: `bin/mac-update:94`, `lib/mac.sh:52`
+- Status: closed
+
+### F10. Behaviors of the key scan without a test
+
+- Severity: minor
+- Files: `tests/mac-agent.bats:1552-1568`
+- Status: closed in part
+
+### F11. The documents of the key scan
+
+- Severity: minor
+- Files: `doc/infra-bot.md`, `mac/keys.md:54`
+- Status: closed
+
+### F12. The path limit counts characters, and jq writes a control character as 6 bytes
+
+- Severity: major
+- Files: `mac/agent.sh:697-717`
+- Status: open
+
+### F13. The second half of the limit test cannot fail for the limit on `authorized_keys`
+
+- Severity: minor
+- Files: `tests/mac-agent.bats:455-466`
+- Status: open
+
+### F14. A key that `ssh-keygen -y -P ""` cannot read from the copy counts as having a passphrase
+
+- Severity: minor
+- Files: `mac/agent.sh:116-117`
+- Status: open
+
+### F15. A PEM key with CRLF line ends is not seen
+
+- Severity: minor
+- Files: `mac/agent.sh:110-113`
+- Status: open
+
+### F16. A single home with more than 1000 files below `.ssh` turns the section to `failed` for every home
+
+- Severity: minor
+- Files: `mac/agent.sh:74-75`, `mac/agent.sh:103-104`
+- Status: open
+
+### F17. The copy of a private key stays after SIGKILL
+
+- Severity: minor
+- Files: `mac/agent.sh:110`
+- Status: open
+
+### F18. The last jq sets the status 3 for every failure
+
+- Severity: minor
+- Files: `mac/agent.sh:739-740`
+- Status: open
+
+## 6. Questions
+
+None. The points that the author asked about held up.
+
+## 8. Outside the diff
+
+None.

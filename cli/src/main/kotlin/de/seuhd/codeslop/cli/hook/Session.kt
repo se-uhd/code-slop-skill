@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.review.Subagent
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -15,8 +16,9 @@ import java.time.Instant
  * What the hook keeps about one session in the state directory of a repository. It keeps the files that the edit tools
  * of the session changed since the Stop hook last let a turn end, which ADR 010 calls the touched files. It also keeps
  * the HEAD of each worktree that the session saw last, the baseline, and the configuration at the start of the turn
- * (ADR 012). For the hooks of the texts, it keeps the texts that they refused and the findings in the last reply. A
- * lock on one file of the state directory orders the hooks of parallel calls.
+ * (ADR 012). For the hooks of the texts, it keeps the texts that they refused and the findings in the last reply, and
+ * for a review record the subagents of the session (ADR 016). A lock on one file of the state directory orders the
+ * hooks of parallel calls.
  */
 class Session(
     private val dir: Path,
@@ -42,7 +44,9 @@ class Session(
         /** The configuration file of HEAD at the last prompt by the root of its worktree, without a name for none. */
         val configs: Map<String, Committed> = emptyMap(),
         /** The parts that the configuration of the start of the turn switches on, which the launcher reads. */
-        val checks: List<String> = emptyList()
+        val checks: List<String> = emptyList(),
+        /** The subagents that the session started, for the witness of a review record (ADR 016). */
+        val subagents: List<Subagent> = emptyList()
     ) {
         /** The commit at HEAD of the worktree [root] at the start of the turn, or HEAD without a record of it. */
         fun start(root: Path): String = starts[root.toString()] ?: baselines[root.toString()]?.commit ?: "HEAD"
@@ -75,7 +79,8 @@ class Session(
                 listOfNotNull(
                     "posts".takeIf { posts },
                     "post-tools".takeIf { posts && PostTool.of(config).isNotEmpty() }
-                ) + SESSION_PARTS.filter { config.bool("session.$it") == true }
+                ) + SESSION_PARTS.filter { config.bool("session.$it") == true } +
+                    listOfNotNull(REVIEW_PART.takeIf { config.bool("review.required") == true })
             return copy(
                 starts = heads,
                 configs = configs + (root.toString() to Committed(file?.first, file?.second)),
@@ -129,7 +134,8 @@ class Session(
             "reply" to record.reply,
             "starts" to record.starts,
             "configs" to record.configs.mapValues { (_, file) -> mapOf("name" to file.name, "text" to file.text) },
-            "checks" to record.checks
+            "checks" to record.checks,
+            "subagents" to record.subagents.map { it.json() }
         )
 
     private fun load(): Record {
@@ -168,7 +174,8 @@ class Session(
                             Committed(it["name"] as? String, it["text"] as? String)
                     }
                 }.toMap(),
-            strings(values["checks"])
+            strings(values["checks"]),
+            (values["subagents"] as? List<*>).orEmpty().mapNotNull(Subagent::of)
         )
     }
 
@@ -220,6 +227,9 @@ class Session(
 
         /** The parts of `[session]` of `code-slop.toml`, each off by default. */
         val SESSION_PARTS = listOf("briefs", "reports", "replies")
+
+        /** The part of `[review] required`, for which the hooks witness the subagents of a review (ADR 016). */
+        const val REVIEW_PART = "review"
 
         private const val MAX_SESSION_LENGTH = 80
         private val MAX_AGE: Duration = Duration.ofDays(30)

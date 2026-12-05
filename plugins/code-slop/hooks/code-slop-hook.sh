@@ -2,7 +2,9 @@
 # Hook of Claude Code, Codex, and pi at the start of a turn, before and after a tool call, and at the end of a turn. It
 # passes the event on stdin to `code-slop hook`, which records HEAD and the configuration of HEAD at the start of a
 # turn. It checks a new commit, an edited file, the edited tests, or a text that a tool call is about to post. It exits
-# with the code of the command: 2 with the violations for the agent, 1 when a check failed, and 0 otherwise. With
+# with the code of the command: 2 with the violations for the agent, 1 when a check failed, and 0 otherwise. Where the
+# turn requires review records, it passes the start and the end of each subagent, which the CLI records as the witness
+# of a review (ADR 016 of code-slop). With
 # --session, it runs the parts of a session instead, which are the briefs and reports of subagents and the replies, and
 # only where the configuration of the turn switches one on. It skips the events that no check needs without starting the
 # JVM. The runner code-slop.sh next to it finds Java and the jar that the mise configuration pins, also without mise on
@@ -47,6 +49,25 @@ session='/^[[:space:]]*\[/ { table = ($0 ~ /^[[:space:]]*\[[[:space:]]*"?session
     /^[[:space:]]*"?session"?[[:space:]]*\.[[:space:]]*"?(briefs|reports|replies)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
     /^[[:space:]]*"?session"?[[:space:]]*=[[:space:]]*\{.*(briefs|reports|replies)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
     END { exit !on }'
+
+# A table [review] with required = true, also as a dotted key or in an inline table, as the CLI reads it.
+review='/^[[:space:]]*\[/ { table = ($0 ~ /^[[:space:]]*\[[[:space:]]*"?review"?[[:space:]]*\][[:space:]]*(#.*)?$/) }
+    table && /^[[:space:]]*"?required"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
+    /^[[:space:]]*"?review"?[[:space:]]*\.[[:space:]]*"?required"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
+    /^[[:space:]]*"?review"?[[:space:]]*=[[:space:]]*\{.*required"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
+    END { exit !on }'
+
+# Whether the turn records the subagents of a review. The record of the session lists the part review, which the CLI
+# writes at each prompt from the configuration of HEAD. Without a record, HEAD decides.
+witness() {
+    common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+    record=$(record "$common")
+    if grep -q '"checks":' "$record" 2>/dev/null; then
+        grep -E -q '"checks":\[[^]]*"review"' "$record"
+    else
+        committed "$(dirname "$0")" "$review"
+    fi
+}
 
 if [ "${1:-}" = --session ]; then
     # The plugin runs this launcher from its own directory, so the repository is the one of the project.
@@ -115,7 +136,9 @@ if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
             -e '"command" *: *"[^"]*[[:space:]](pr|issue|mr)[[:space:]]+(create|edit|comment|review|close|reopen|update|note)' \
             -e '"command" *: *"[^"]*[[:space:]]api[[:space:]]' ||
             exit 0
-    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(Agent|SendMessage|SubagentHandback|steer_subagent|subagent)"'; then
+    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(Agent|SubagentHandback)"'; then
+        witness || exit 0
+    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(SendMessage|steer_subagent|subagent)"'; then
         exit 0
     else
         # Another tool posts only as a tool of [[hook.post-tools]] in the configuration of the turn.
@@ -127,6 +150,8 @@ if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
             committed "$(dirname "$0")" '/post-tools/ { on = 1 } END { exit !on }' || exit 0
         fi
     fi
+elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"Agent"'; then
+    witness || exit 0
 else
     printf '%s' "$event" | grep -E -i -q \
         -e '"hook_event_name" *: *"(Stop|SubagentStop|UserPromptSubmit)"' \

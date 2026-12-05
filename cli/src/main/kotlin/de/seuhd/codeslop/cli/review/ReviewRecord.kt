@@ -1,0 +1,189 @@
+package de.seuhd.codeslop.cli.review
+
+/** A commit of a review and its tree, or the tree of the working tree with [commit] at HEAD. */
+data class Node(
+    val commit: String?,
+    val tree: String
+) {
+    fun json(): Map<String, Any?> = mapOf("commit" to commit, "tree" to tree)
+
+    companion object {
+        fun of(value: Any?): Node? {
+            val fields = value as? Map<*, *>
+            val tree = fields?.get("tree") as? String
+            return tree?.let { Node(fields["commit"] as? String, it) }
+        }
+    }
+}
+
+/**
+ * A finding of a chain of review records with its [state] and the [record] that found it. Its lines exist from the
+ * [node] of that record. A verification pass can confirm an acceptance ([acceptable]), and `--accepted` adds the
+ * [reason]. `--fixed` names the [fixed] commit.
+ */
+data class RecordFinding(
+    val id: String,
+    val title: String,
+    val severity: String,
+    val places: List<Place>,
+    val state: String,
+    val node: Int,
+    val record: String,
+    val acceptable: Boolean = false,
+    val reason: String? = null,
+    val fixed: String? = null
+) {
+    /** Whether the finding stops a push: It is open or closed in part. */
+    val blocks: Boolean get() = state != ReportFindings.CLOSED && state != ReportFindings.ACCEPTED
+
+    fun json(): Map<String, Any?> =
+        linkedMapOf(
+            "id" to id,
+            "title" to title,
+            "severity" to severity,
+            "places" to places.map { it.toString() },
+            "state" to state,
+            "node" to node,
+            "record" to record,
+            "acceptable" to acceptable,
+            "reason" to reason,
+            "fixed" to fixed
+        )
+
+    companion object {
+        fun of(value: Any?): RecordFinding? {
+            val fields = (value as? Map<*, *>).orEmpty()
+            val id = fields["id"] as? String
+            val severity = fields["severity"] as? String
+            val state = fields["state"] as? String
+            return if (id == null || severity == null || state == null) {
+                null
+            } else {
+                RecordFinding(
+                    id = id,
+                    title = (fields["title"] as? String).orEmpty(),
+                    severity = severity,
+                    places = (fields["places"] as? List<*>).orEmpty().filterIsInstance<String>().flatMap(Place::parse),
+                    state = state,
+                    node = (fields["node"] as? Long)?.toInt() ?: 0,
+                    record = (fields["record"] as? String).orEmpty(),
+                    acceptable = fields["acceptable"] == true,
+                    reason = fields["reason"] as? String,
+                    fixed = fields["fixed"] as? String
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The cost of a review from the events of its subagents: their count, the minutes from the first start to the last
+ * end, and the tokens where the client passes them.
+ */
+data class Cost(
+    val subagents: Int,
+    val minutes: Long?,
+    val tokens: Long?
+) {
+    override fun toString(): String {
+        val time = minutes?.let { "$it min" } ?: "time unknown"
+        return "$subagents subagents, $time, ${tokens?.let { "$it tokens" } ?: "tokens unknown"}"
+    }
+
+    fun json(): Map<String, Any?> = mapOf("subagents" to subagents, "minutes" to minutes, "tokens" to tokens)
+
+    companion object {
+        val UNKNOWN = Cost(0, null, null)
+
+        fun of(value: Any?): Cost {
+            val fields = value as? Map<*, *> ?: return UNKNOWN
+            val count = (fields["subagents"] as? Long)?.toInt() ?: 0
+            return Cost(count, fields["minutes"] as? Long, fields["tokens"] as? Long)
+        }
+    }
+}
+
+/**
+ * The record of a review (ADR 016) with its [kind], the [nodes] from the base to the head, and the findings of the
+ * chain that ends with it. The [subagents] witnessed the review, and an unwitnessed record has none. The head of a
+ * review of the working tree is the tree of its tracked and staged files, with the [untracked] files beside it.
+ */
+data class ReviewRecord(
+    val id: String,
+    val kind: String,
+    val previous: String?,
+    val time: String,
+    val nodes: List<Node>,
+    val worktree: Boolean,
+    val untracked: Map<String, String>,
+    val findings: List<RecordFinding>,
+    val witnessed: Boolean,
+    val client: String?,
+    val session: String?,
+    val subagents: List<Subagent>,
+    val cost: Cost,
+    val lines: Int,
+    val report: String
+) {
+    val base: Node get() = nodes.first()
+    val head: Node get() = nodes.last()
+
+    fun json(): Map<String, Any?> =
+        linkedMapOf(
+            "id" to id,
+            "kind" to kind,
+            "previous" to previous,
+            "time" to time,
+            "nodes" to nodes.map { it.json() },
+            "worktree" to worktree,
+            "untracked" to untracked,
+            "findings" to findings.map { it.json() },
+            "witnessed" to witnessed,
+            "client" to client,
+            "session" to session,
+            "subagents" to subagents.map { it.json() },
+            "cost" to cost.json(),
+            "lines" to lines,
+            "report" to report
+        )
+
+    companion object {
+        const val FULL = "full"
+        const val SHORT = "short"
+        const val VERIFY = "verify"
+        val KINDS = listOf(FULL, SHORT, VERIFY)
+
+        fun of(value: Any?): ReviewRecord? {
+            val fields = (value as? Map<*, *>).orEmpty()
+            val nodes = (fields["nodes"] as? List<*>).orEmpty().mapNotNull(Node::of)
+            val id = fields["id"] as? String
+            val kind = fields["kind"] as? String
+            return if (id == null || kind == null || nodes.isEmpty()) {
+                null
+            } else {
+                ReviewRecord(
+                    id = id,
+                    kind = kind,
+                    previous = fields["previous"] as? String,
+                    time = (fields["time"] as? String).orEmpty(),
+                    nodes = nodes,
+                    worktree = fields["worktree"] == true,
+                    untracked =
+                        (fields["untracked"] as? Map<*, *>)
+                            .orEmpty()
+                            .entries
+                            .mapNotNull { (path, blob) -> (blob as? String)?.let { path.toString() to it } }
+                            .toMap(),
+                    findings = (fields["findings"] as? List<*>).orEmpty().mapNotNull(RecordFinding::of),
+                    witnessed = fields["witnessed"] == true,
+                    client = fields["client"] as? String,
+                    session = fields["session"] as? String,
+                    subagents = (fields["subagents"] as? List<*>).orEmpty().mapNotNull(Subagent::of),
+                    cost = Cost.of(fields["cost"]),
+                    lines = (fields["lines"] as? Long)?.toInt() ?: 0,
+                    report = (fields["report"] as? String).orEmpty()
+                )
+            }
+        }
+    }
+}

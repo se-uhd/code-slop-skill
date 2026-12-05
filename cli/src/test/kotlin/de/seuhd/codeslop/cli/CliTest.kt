@@ -484,6 +484,6 @@ class CliTest {
 
     private companion object {
         val COMMAND = Regex("""^ {2}[a-z][a-z-]+ .*""")
-        const val COMMANDS = 14
+        const val COMMANDS = 15
     }
 }
