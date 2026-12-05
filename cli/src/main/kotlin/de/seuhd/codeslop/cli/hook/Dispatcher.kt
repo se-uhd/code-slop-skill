@@ -16,9 +16,9 @@ import java.nio.file.Path
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks. A commit goes to the commit check and the test
  * scanner, and an edited file to the checks of its kind. A text that a call posts goes to the writing rules, and the
- * end of a turn to the checks of the touched files (ADR 010). A subagent goes to the [Witness] of a review record (ADR
- * 016). A prompt records the baseline (ADR 012) and the HEAD of each worktree. With [session], it runs only the parts
- * of the session (`SessionHook`), in the repository of [project], or anywhere when it is null.
+ * end of a turn to the checks of the touched files (ADR 010). A subagent goes to the [Witness] of a review record,
+ * and a shell command to the [ReviewHooks] (ADR 016). A prompt records the baseline (ADR 012) and the HEAD of each
+ * worktree. With [session], it runs only the parts of the session (`SessionHook`).
  */
 class Dispatcher(
     project: Path?,
@@ -30,15 +30,33 @@ class Dispatcher(
     private val worktrees = Worktrees(project)
     private val stopHook = StopHook(worktrees, tests)
     private val sessionHook = SessionHook(worktrees, texts)
+    private val reviews = ReviewHooks(worktrees)
 
     fun handle(event: HookEvent): HookOutput =
         when {
-            session -> sessionHook.handle(event)
-            event.name == "SubagentStop" -> HookOutput(CheckResult.EXIT_CLEAN).also { witness(event) }
-            event.isStop -> stopHook.handle(event)
-            event.name == "UserPromptSubmit" -> prompt(event)
-            event.name == "PreToolUse" -> beforeTool(event.also(::witness))
-            else -> postToolUse(event.also(::witness))
+            session -> {
+                sessionHook.handle(event)
+            }
+
+            event.name == "SubagentStop" -> {
+                HookOutput(CheckResult.EXIT_CLEAN).also { witness(event) }
+            }
+
+            event.isStop -> {
+                stopHook.handle(event)
+            }
+
+            event.name == "UserPromptSubmit" -> {
+                prompt(event)
+            }
+
+            event.name == "PreToolUse" -> {
+                reviews.beforeShell(event)?.let(HookOutput::beforeTool) ?: beforeTool(event.also(::witness))
+            }
+
+            else -> {
+                postToolUse(event.also(::witness))
+            }
         }
 
     private fun witness(event: HookEvent) {

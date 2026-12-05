@@ -43,12 +43,12 @@ apart to stay within the limit of its length.
   `[review] verify-lines` changed lines (default 200). The changelog and the files in `docs/` count as part of the fix
   without their lines.
 * A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
-  acceptance that it does not confirm needs the permission of the maintainer: `review-record --accepted` then needs the
-  option `--maintainer`, and the record names that the maintainer accepted the finding. Part 2 adds the prompt of the
-  hook before each command with that option, as `TextGuard` asks for a repeated text. Until then, `review-record`
-  refuses the option in a session of Claude Code, Codex, or pi, and the maintainer runs it in a terminal. A client
-  without such a prompt, such as Codex, refuses the command with `deny` and names the command that the user runs in a
-  terminal. The maintainer decided this on 2026-12-05.
+  acceptance that it does not confirm needs the maintainer: `review-record --accepted` then needs the option
+  `--maintainer`, and the record names that the maintainer accepted the finding. The maintainer runs that command in a
+  terminal. `review-record` refuses the option in a session of Claude Code, Codex, or pi, and the guard of the agent
+  refuses a shell command that holds `review-record` with `--maintainer`, also in a script file that it can read, and
+  a command that changes the variables by which `review-record` tells a session from a terminal. The maintainer decided
+  this on 2026-12-05.
 * The last record of a chain gives the state of each finding, and the last record that states a finding decides it, so
   that a verification pass can open a closed finding again.
 

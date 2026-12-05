@@ -28,16 +28,16 @@ record() {
     printf '%s/code-slop/session-%s.json\n' "$1" "${name:-default}"
 }
 
-# Whether the configuration file of HEAD in the repository $1, the first of $configs that HEAD holds as the CLI reads
-# it, passes the awk program $2. A link passes, since the CLI follows it. The launcher reads no configuration of the
-# working tree, which the agent may have changed in the turn.
+# Whether the configuration file of the commit $3, HEAD by default, in the repository $1, the first of $configs that the
+# commit holds as the CLI reads it, passes the awk program $2. A link passes, since the CLI follows it. The launcher
+# reads no configuration of the working tree, which the agent may have changed in the turn.
 committed() {
-    listed=$(git -C "$1" ls-tree --full-tree HEAD -- $configs 2>/dev/null) || return 1
+    listed=$(git -C "$1" ls-tree --full-tree "${3:-HEAD}" -- $configs 2>/dev/null) || return 1
     for config in $configs; do
         entry=$(printf '%s\n' "$listed" | grep -F "$(printf '\t')$config" | head -n 1)
         [ -n "$entry" ] || continue
         case $entry in 120000*) return 0 ;; esac
-        git -C "$1" show "HEAD:$config" 2>/dev/null | awk "$2"
+        git -C "$1" show "${3:-HEAD}:$config" 2>/dev/null | awk "$2"
         return
     done
     return 1
@@ -67,6 +67,254 @@ witness() {
     else
         committed "$(dirname "$0")" "$review"
     fi
+}
+
+# Whether the guard of a push applies (ADR 016 of code-slop): the turn or the upstream commit of the branch requires
+# review records. A commit of the agent thus cannot turn the guard off.
+guarded() {
+    witness && return 0
+    upstream=$(git -C "$(dirname "$0")" rev-parse -q --verify '@{upstream}' 2>/dev/null) || return 1
+    committed "$(dirname "$0")" "$review" "$upstream"
+}
+
+# Refuses the tool call with the reason $1, as the CLI refuses a text, and exits 0. Claude Code, Codex, and the pi
+# extension read the refusal in this form. The reason holds no quote and no backslash.
+deny() {
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",'
+    printf '"permissionDecisionReason":"code-slop: %s"}}\n' "$1"
+    exit 0
+}
+
+# The directory of the Git hooks that the configuration of HEAD names in [hook] git-hooks-path, .githooks by default.
+hookspath() {
+    path=$(committed "$(dirname "$0")" '/^[[:space:]]*\[/ { table = ($0 ~ /^[[:space:]]*\[[[:space:]]*"?hook"?[[:space:]]*\]/) }
+        table && /^[[:space:]]*"?git-hooks-path"?[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*"/, ""); sub(/".*$/, ""); print }')
+    printf '%s\n' "${path:-.githooks}"
+}
+
+# The path $1 with the real path of its deepest existing directory, relative to the directory $2 when it is relative.
+canonical() {
+    case $1 in /*) path=$1 ;; *) path=$2/$1 ;; esac
+    rest=
+    while [ ! -d "$path" ]; do
+        rest=/${path##*/}$rest
+        path=${path%/*}
+        [ -n "$path" ] || path=/
+    done
+    printf '%s%s\n' "$(cd -P "$path" 2>/dev/null && pwd -P)" "$rest"
+}
+
+# The working directory of the event.
+eventdir() {
+    printf '%s' "$event" | grep -o -E '"cwd" *: *"[^"\\]*"' | head -n 1 | sed -E 's/^"cwd" *: *"(.*)"$/\1/'
+}
+
+# The simple commands of the shell command of the event, one on each line, without the quotes and the backslashes of
+# the shell. A redirection to another file descriptor, such as 2>&1, is left out. A newline, ;, &, |, a parenthesis,
+# and a backtick end a command. The text of each script file that a command runs follows, so that the guard reads it as
+# well. Such a file is a regular file relative to the working directory of the event. Its name is the first word of a
+# command, or the word after sh, bash, zsh, dash, ksh, source, or a dot.
+segments() {
+    line=$(printf '%s' "$event" | grep -o -E "$command" | head -n 1 | sed -E -e 's/^"command" *: *"//' \
+        -e 's/\\[\\"]//g' -e 's/\\n/;/g' -e 's/\\[rt]/ /g' -e "s/[\$]'//g" -e "s/'//g" -e 's/[0-9]*>&[0-9-]*//g')
+    printf '%s\n' "$line" | tr ';&|()`' '\n\n\n\n\n\n'
+    dir=$(eventdir)
+    printf '%s\n' "$line" | tr ';&|()`' '\n\n\n\n\n\n' | awk '{
+        n = split($0, w, /[[:space:]]+/); i = 1
+        while (i <= n && (w[i] == "" || w[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/)) i++
+        if (w[i] ~ /(^|\/)(sh|bash|zsh|dash|ksh|source|\.)$/) { i++; while (i <= n && w[i] ~ /^-/) i++ }
+        if (i <= n) print w[i] }' |
+        while IFS= read -r file; do
+            case $file in /*) ;; *) file=${dir:-.}/$file ;; esac
+            [ -f "$file" ] && sed -e "s/[\"']//g" -e 's/\\//g' -e 's/[0-9]*>&[0-9-]*//g' "$file" 2>/dev/null | tr '|&;()`' '\n\n\n\n\n\n'
+        done
+}
+
+# The refusals of the guard that need no JVM, for the simple commands of a shell command on stdin. It refuses a write
+# of alias.*, core.hooksPath, or an include of the configuration of Git, and a write of refs/remotes/. It also refuses a
+# write below the directory code-slop of the Git directory, whose path is $1 or the real path $2. A write of
+# core.hooksPath that names the directory $3 of the Git hooks turns the hooks on and passes. It prints the kind of the
+# first refusal. For each fetch from a remote whose URL the caller checks, it prints fetch <remote>, or fetch :all for
+# the default or all remotes.
+refusals() {
+    awk -v state="$1/code-slop" -v real="$2/code-slop" -v hooks="$3" '
+        function plain(path) { sub(/^\.\//, "", path); sub(/\/+$/, "", path); return path }
+        function keyed(word) {
+            word = tolower(word)
+            return word ~ /^(alias|include|includeif)\./ || word == "core.hookspath"
+        }
+        function reader(name) {
+            return name ~ /^(cat|ls|head|tail|less|more|grep|egrep|fgrep|rg|jq|wc|stat|file|diff|cmp|tree|du)$/ ||
+                name ~ /^(sha256sum|shasum|md5|md5sum|realpath|readlink|basename|dirname|test|\[|echo|printf)$/ ||
+                name ~ /^(true|cd|pwd|find|sort|uniq|git)$/
+        }
+        function words(text,    raw, n, i) {
+            n = split(text, raw, /[[:space:]]+/); m = 0
+            for (i = 1; i <= n; i++) if (raw[i] != "") w[++m] = raw[i]
+        }
+        function config(first,    read, write, k, j, p, enabling) {
+            read = 0; write = 0; k = 0
+            for (j = first; j <= m; j++) {
+                if (w[j] ~ /^(--get|--get-all|--get-regexp|--get-urlmatch|-l|--list|get|list)$/) read = 1
+                else if (w[j] ~ /^(set|unset|edit|rename-section|remove-section|-e|--edit|--add|--replace-all)$/) write = 1
+                else if (w[j] ~ /^(--unset|--unset-all|--rename-section|--remove-section)$/) write = 1
+                else if (w[j] ~ /^(-f|--file|--blob|--type|--default|--comment|--value)$/) j++
+                else if (w[j] !~ /^-/) p[++k] = w[j]
+            }
+            if (!keyed(p[1]) && !(write && keyed(p[2]))) return 0
+            enabling = tolower(p[1]) == "core.hookspath" && k == 2 && plain(p[2]) == plain(hooks)
+            return (write || k >= 2) && !enabling
+        }
+        { all = all "\n" $0 }
+        {
+            segment = $0; lower = tolower(segment); words(segment)
+            if (lower ~ /(^|[[:space:]])-c[[:space:]]*(alias\.|include|core\.hookspath)/ ||
+                lower ~ /--config-env[=[:space:]]+(alias\.|include|core\.hookspath)/ ||
+                lower ~ /git_config_(key_[0-9]+|parameters)=[^[:space:]]*(alias\.|include|core\.hookspath)/ ||
+                lower ~ /\[[[:space:]]*(alias|include)|hookspath[[:space:]]*=/) { refused = "config"; exit }
+            if (segment ~ />[[:space:]]*[^[:space:]]*(refs\/remotes\/|packed-refs)/) { refused = "remotes"; exit }
+            git = 0; command = ""
+            for (i = 1; i <= m; i++) {
+                if (!git) { if (w[i] ~ /(^|\/)git$/) git = i; continue }
+                if (w[i] ~ /^(-C|-c|--git-dir|--work-tree|--namespace|--config-env)$/) { i++; continue }
+                if (w[i] ~ /^-/) continue
+                command = w[i]; break
+            }
+            if (command == "config" && config(i + 1)) { refused = "config"; exit }
+            if ((command == "update-ref" || command == "symbolic-ref") && segment ~ /refs\/remotes\//) {
+                refused = "remotes"; exit
+            }
+            if (command == "remote" && (w[i + 1] == "add" || w[i + 1] == "set-url") &&
+                w[m] ~ /^(\/|\.|~|file:)/) { refused = "remotes"; exit }
+            if (command != "fetch" && command != "pull") next
+            repository = ""; every = 0
+            for (j = i + 1; j <= m; j++) {
+                if (w[j] ~ /^(--all|--multiple)$/) every = 1
+                else if (w[j] ~ /^(--upload-pack|-o|--server-option|--depth|-j|--jobs|--refmap|--negotiation-tip)$/) j++
+                else if (w[j] !~ /^-/) { repository = w[j]; break }
+            }
+            if (repository ~ /^(\/|\.|~|file:)/ && segment ~ /refs\/remotes\//) { refused = "remotes"; exit }
+            if (every || repository == "") print "fetch :all"
+            else if (repository !~ /[\/:]/) print "fetch " repository
+        }
+        END {
+            if (refused != "") { print refused; exit }
+            lower = tolower(all)
+            named = index(all, state) || index(all, real) ||
+                lower ~ /\.git\/code-slop|git-(common-)?dir[^[:space:]]*\n\/code-slop|--git-path[[:space:]]+code-slop/
+            if (!named) exit
+            count = split(all, lines, "\n")
+            for (l = 1; l <= count; l++) {
+                words(lines[l])
+                first = 1
+                while (first <= m && w[first] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) first++
+                if (first > m || w[first] ~ /^\/code-slop/ || w[first] == "$") continue
+                name = w[first]; sub(/.*\//, "", name)
+                cli = name == "code-slop" || name == "code-slop.sh" || (name == "java" && lines[l] ~ /-jar/) ||
+                    (name ~ /^(sh|bash|zsh|dash)$/ && w[first + 1] ~ /code-slop\.sh$/) ||
+                    (name == "mise" && lines[l] ~ /[[:space:]]code-slop([[:space:]]|$)/)
+                rest = lines[l]; gsub(/[0-9]*>[[:space:]]*\/dev\/null/, "", rest); sub(/[0-9]*>[[:space:]]*$/, "", rest)
+                found = name == "find" && lines[l] ~ /-(delete|exec|execdir|ok|okdir|fprint|fls)/
+                if (rest ~ />/ || (!cli && !reader(name)) || found) { print "state"; exit }
+            }
+        }'
+}
+
+# Whether the URL $1 of a remote is a local path: an absolute or relative path, ~, or file:, and no host.
+localurl() {
+    case $1 in /* | .* | '~'* | file:*) return 0 ;; *:*) return 1 ;; *) return 0 ;; esac
+}
+
+# The guard of a push before a shell command (ADR 016 of code-slop). It refuses what the shell command and its script
+# files show without the JVM. It sets push for the CLI when the command names a push, a plumbing command of a push, or
+# an alias of git that can push.
+guardshell() {
+    texts=$(segments)
+    printf '%s\n' "$texts" | grep -E -i -q \
+        -e 'push|send-pack|alias|hookspath|include|update-ref|symbolic-ref|refs/remotes|packed-refs|fetch|pull|remote' \
+        -e 'code-slop|review-record|maintainer|_SESSION_ID|CODEX_THREAD_ID|HOME=|GIT_|(^|[[:space:]/])(git|env)([[:space:]]|$)' ||
+        return 0
+    guarded || return 0
+    if printf '%s\n' "$texts" | grep -q -e 'review-record' && printf '%s\n' "$texts" | grep -q -e '--maintainer'; then
+        deny "the acceptance of a finding without the confirmation of a verification pass needs the maintainer, who \
+runs review-record --maintainer in a terminal outside the session of an agent. Ask the maintainer to run the command \
+there, or fix the finding."
+    fi
+    sessions='(CLAUDE_CODE_SESSION_ID|CODEX_THREAD_ID|PI_SESSION_ID)'
+    if printf '%s\n' "$texts" | grep -E -q \
+        -e "(-u[[:space:]]*|--unset[=[:space:]]+|unset[[:space:]]+([^[:space:]]+[[:space:]]+)*)$sessions" \
+        -e "$sessions=" -e '(^|[[:space:]/])env[[:space:]]+(-[^[:space:]]*[[:space:]]+)*(-i|--ignore-environment)([[:space:]]|$)'; then
+        deny "the command changes CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, or PI_SESSION_ID, by which code-slop \
+review-record tells the session of an agent from a terminal. The maintainer runs an acceptance in a terminal outside the \
+session."
+    fi
+    if printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]])(HOME|XDG_CONFIG_HOME|GIT_CONFIG[A-Z0-9_]*|GIT_DIR|GIT_COMMON_DIR|GIT_EXEC_PATH)=' &&
+        printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]/])git([[:space:]]|$)'; then
+        deny "the command sets HOME, XDG_CONFIG_HOME, or a variable of Git that changes the configuration that git \
+reads, such as an alias or core.hooksPath, so that git could skip the hook pre-push. Run git without it."
+    fi
+    common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    found=$(printf '%s\n' "$texts" | refusals "$common" "$(canonical "$common" /)" "$(hookspath)")
+    case $(printf '%s\n' "$found" | grep -E '^(config|remotes|state)$' | head -n 1) in
+    config*)
+        deny "the command writes alias.*, core.hooksPath, or an include of the configuration of Git, by which git \
+could push without the hook pre-push, which checks the review records of the push. Ask the user to change the \
+configuration in a terminal." ;;
+    remotes*)
+        deny "the command writes refs/remotes/ with update-ref, a fetch from a local path, or a remote with a local \
+path. The guard reads the rules of a push from the upstream commit, and the reflogs of refs/remotes/ show each push. \
+Ask the user to run it in a terminal." ;;
+    state*)
+        deny "the command writes below the directory code-slop of the Git directory, which holds the review records \
+and the records of the session. Only the CLI of code-slop writes there, such as code-slop review-record." ;;
+    esac
+    for remote in $(printf '%s\n' "$found" | sed -n 's/^fetch //p'); do
+        if [ "$remote" = :all ]; then
+            urls=$(git -C "$(eventdir)" config --get-regexp '^remote\..*\.url$' 2>/dev/null | sed 's/^[^ ]* //')
+        else
+            urls=$(git -C "$(eventdir)" config --get "remote.$remote.url" 2>/dev/null)
+        fi
+        for url in $urls; do
+            localurl "$url" && deny "the command fetches from a remote with the local path $url into refs/remotes/. \
+The guard reads the rules of a push from the upstream commit, and the reflogs of refs/remotes/ show each push. Ask the \
+user to run it in a terminal."
+        done
+    done
+    printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]])(push|send-pack|http-push)([[:space:]]|$)' && push=yes
+    if [ -z "$push" ] && printf '%s\n' "$texts" | grep -E -q '(^|[[:space:]/])git([[:space:]]|$)'; then
+        git -C "$(eventdir)" config --get-regexp '^alias\.' 2>/dev/null |
+            grep -E -q '^[^ ]+ (!|.*(push|send-pack|http-push))' && push=yes
+    fi
+    return 0
+}
+
+# The guard of an edit tool before the call (ADR 016 of code-slop). It refuses a write below the directory code-slop
+# of the Git directory. It also refuses a write of alias.*, core.hooksPath, or an include into a configuration file of
+# Git.
+guardedit() {
+    paths=$(printf '%s' "$event" |
+        grep -o -E -e '"(file_path|path|notebook_path)" *: *"@?[^"\\]*"' -e '\*\*\* (Add File|Update File|Delete File|Move to): [^"\\]*' |
+        sed -E -e 's/^"(file_path|path|notebook_path)" *: *"@?(.*)"$/\2/' -e 's/^\*\*\* [A-Za-z ]+: //' -e 's/\\n.*$//')
+    [ -n "$paths" ] || return 0
+    guarded || return 0
+    common=$(canonical "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" /)
+    dir=$(eventdir)
+    printf '%s\n' "$paths" | while IFS= read -r path; do
+        target=$(canonical "$path" "${dir:-.}")
+        case $target in
+        "$common"/code-slop | "$common"/code-slop/*) exit 3 ;;
+        "$common"/config | "$common"/config.worktree | "$common"/worktrees/*/config.worktree | */.gitconfig | \
+            */.config/git/config | "${XDG_CONFIG_HOME:-$HOME/.config}"/git/config)
+            printf '%s' "$event" | grep -E -i -q 'alias|hookspath|include' && exit 4 ;;
+        esac
+    done
+    case $? in
+    3) deny "the call writes below the directory code-slop of the Git directory, which holds the review records and \
+the records of the session. Only the CLI of code-slop writes there, such as code-slop review-record." ;;
+    4) deny "the call writes alias.*, core.hooksPath, or an include into a configuration file of Git, by which git \
+could push without the hook pre-push. Ask the user to change the configuration in a terminal." ;;
+    esac
+    return 0
 }
 
 if [ "${1:-}" = --session ]; then
@@ -126,11 +374,13 @@ extensions='md|tsv|kt|kts|go|ts|tsx|mts|cts|js|jsx|mjs|cjs|swift|sh|bash|bats|py
 names='Dockerfile|Containerfile|shellcheckrc|newsyslog\.conf|newsyslog\.d/[^/"\\]*\.conf'
 files='(\.('"$extensions"')|'"$names"')'
 command='"command" *: *"([^"\\]|\\.)*'
+push=
 if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
     if printf '%s' "$event" | grep -E -i -q '"tool_name" *: *"(bash|powershell)"'; then
+        guardshell
         plain=$(printf '%s' "$event" | sed -E -e 's/\\[\\"]//g' -e 's/\\[nrt]/ /g' -e "s/[\$]'//g" -e "s/'//g")
         start='"command" *: *"([^"]*[^"A-Za-z0-9_.-])?'
-        printf '%s' "$plain" | grep -E -q \
+        [ -n "$push" ] || printf '%s' "$plain" | grep -E -q \
             -e "$start"'(gh|glab)([^"A-Za-z0-9_-]|")' \
             -e '"command" *: *"[^"]*(merge_request\.|[Pp]ush[Oo]ption|api\.github\.com|/api/v[34]/|/api/graphql)' \
             -e '"command" *: *"[^"]*[[:space:]](pr|issue|mr)[[:space:]]+(create|edit|comment|review|close|reopen|update|note)' \
@@ -139,6 +389,9 @@ if printf '%s' "$event" | grep -E -q '"hook_event_name" *: *"PreToolUse"'; then
     elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(Agent|SendMessage|SubagentHandback)"'; then
         witness || exit 0
     elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(steer_subagent|subagent)"'; then
+        exit 0
+    elif printf '%s' "$event" | grep -E -q '"tool_name" *: *"(Edit|Write|MultiEdit|NotebookEdit|edit|write|apply_patch)"'; then
+        guardedit
         exit 0
     else
         # Another tool posts only as a tool of [[hook.post-tools]] in the configuration of the turn.

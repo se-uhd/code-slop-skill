@@ -6,7 +6,10 @@ internal class ShellCommands private constructor(
     private val files: ShellFiles,
     private val depth: Int
 ) {
-    /** The simple commands of a line, and what the parser cannot follow in it, such as a function. */
+    /**
+     * The simple commands of a line, and what the parser cannot follow in it, such as a function. A command with only
+     * assignments has no words and its assignments in [ShellLine.Command.environment].
+     */
     data class Result(
         val commands: List<ShellLine.Command>,
         val unresolved: List<String>
@@ -21,7 +24,7 @@ internal class ShellCommands private constructor(
             if (command.operator == "(" && words.size == 1 && NAME.matches(words[0])) {
                 unresolved += "the line defines the function ${words[0]}"
             } else {
-                run(command, words.dropWhile(ASSIGNMENT::matches))
+                run(command, words, emptyList())
             }
         }
         return Result(commands, unresolved)
@@ -29,41 +32,62 @@ internal class ShellCommands private constructor(
 
     private fun run(
         command: ShellLine.Command,
-        words: List<String>
+        assigned: List<String>,
+        environment: List<String>
     ) {
-        val name = words.firstOrNull()?.substringAfterLast('/') ?: return
+        val words = assigned.dropWhile(ASSIGNMENT::matches)
+        val env = environment + assigned.take(assigned.size - words.size)
+        val name = words.firstOrNull()?.substringAfterLast('/') ?: return assigned(command, env)
         val rest = words.drop(1)
         when (name) {
-            in RESERVED -> run(command, rest.dropWhile(ASSIGNMENT::matches))
+            in RESERVED -> run(command, rest, env)
             in HEADERS -> Unit
             "function" -> unresolved += "the line defines the function ${rest.firstOrNull().orEmpty()}"
             "case" -> unresolved += "the line has a case statement"
             "alias" -> if (rest.any { '=' in it }) unresolved += "the line defines an alias"
-            in WRAPPERS -> unwrap(command, WRAPPERS.getValue(name), rest)
-            "xargs" -> Xargs(rest).commands(command).forEach { run(command.copy(words = it, stdin = null), it) }
-            in SHELLS -> shell(command, name, rest)
-            "eval" -> nested(rest.joinToString(" "), "the string of eval")
-            else -> found(command, words)
+            in WRAPPERS -> unwrap(command, WRAPPERS.getValue(name), rest, env)
+            "xargs" -> Xargs(rest).commands(command).forEach { run(command.copy(words = it, stdin = null), it, env) }
+            in SHELLS -> shell(command, name, rest, env)
+            "eval" -> nested(rest.joinToString(" "), "the string of eval", env)
+            else -> found(command, words, env)
         }
+    }
+
+    private fun assigned(
+        command: ShellLine.Command,
+        environment: List<String>
+    ) {
+        if (environment.isNotEmpty()) commands += command.copy(words = emptyList(), environment = environment)
     }
 
     private fun unwrap(
         command: ShellLine.Command,
         wrapper: Wrapper,
-        words: List<String>
+        words: List<String>,
+        environment: List<String>
     ) {
         var index = 0
         var stop = false
+        val env = environment.toMutableList()
         while (!stop && index < words.size && flag(words[index])) {
             val word = words[index]
             stop = word == "--" || stops(wrapper, word)
             if (word.substringBefore('=') in wrapper.strings) {
                 unresolved += "the line runs the string of ${wrapper.name} ${word.substringBefore('=')}"
             }
+            if (word.substringBefore('=') in wrapper.environment) {
+                env +=
+                    listOfNotNull(word, words.getOrNull(index + 1).takeIf { word in wrapper.valued })
+                        .joinToString(" ")
+            }
             index += if (word in wrapper.valued) 2 else 1
         }
         val queried = stop && words[index - 1] != "--"
-        if (!queried) run(command, words.drop(index).dropWhile(ASSIGNMENT::matches).drop(wrapper.operands))
+        if (!queried) {
+            val rest = words.drop(index)
+            val named = rest.dropWhile(ASSIGNMENT::matches)
+            run(command, named.drop(wrapper.operands), env + rest.take(rest.size - named.size))
+        }
     }
 
     private fun stops(
@@ -76,7 +100,8 @@ internal class ShellCommands private constructor(
     private fun shell(
         command: ShellLine.Command,
         name: String,
-        words: List<String>
+        words: List<String>,
+        environment: List<String>
     ) {
         var index = 0
         var string = false
@@ -87,16 +112,17 @@ internal class ShellCommands private constructor(
         if (words.getOrNull(index) == "--") index++
         val operand = words.getOrNull(index)
         when {
-            string && operand != null -> nested(operand, "the string of $name -c")
+            string && operand != null -> nested(operand, "the string of $name -c", environment)
             string || operand != null -> Unit
-            command.stdin != null -> nested(command.stdin, "the standard input of $name")
+            command.stdin != null -> nested(command.stdin, "the standard input of $name", environment)
             else -> unresolved += "the line runs the standard input of $name, which code-slop cannot read"
         }
     }
 
     private fun nested(
         line: String,
-        what: String
+        what: String,
+        environment: List<String>
     ) {
         if (depth >= MAX_DEPTH) {
             unresolved += "the line nests more than $MAX_DEPTH shells"
@@ -104,21 +130,22 @@ internal class ShellCommands private constructor(
             unresolved += "$what comes from an expansion"
         } else {
             val result = ShellCommands(files, depth + 1).resolve(line)
-            commands += result.commands
+            commands += result.commands.map { it.copy(environment = environment + it.environment) }
             unresolved += result.unresolved
         }
     }
 
     private fun found(
         command: ShellLine.Command,
-        words: List<String>
+        words: List<String>,
+        environment: List<String>
     ) {
         val name = words.first().substringAfterLast('/')
-        commands += command.copy(words = words)
+        commands += command.copy(words = words, environment = environment)
         if (ShellLine.MARK in name) unresolved += "the name of a command comes from an expansion"
         if (name !in TOOLS && name !in PRINTERS) {
             val index = words.indexOfFirst { it.substringAfterLast('/') in ENTRIES }
-            if (index > 0) run(command, words.drop(index))
+            if (index > 0) run(command, words.drop(index), environment)
         }
     }
 
@@ -127,7 +154,8 @@ internal class ShellCommands private constructor(
         val valued: Set<String> = emptySet(),
         val operands: Int = 0,
         val queries: String = "",
-        val strings: Set<String> = emptySet()
+        val strings: Set<String> = emptySet(),
+        val environment: Set<String> = emptySet()
     )
 
     companion object {
@@ -167,7 +195,8 @@ internal class ShellCommands private constructor(
                 Wrapper(
                     "env",
                     valued = setOf("-u", "--unset", "-C", "--chdir"),
-                    strings = setOf("-S", "--split-string")
+                    strings = setOf("-S", "--split-string"),
+                    environment = setOf("-u", "--unset", "-i", "--ignore-environment")
                 )
             ).associateBy { it.name }
         private val ENTRIES =
