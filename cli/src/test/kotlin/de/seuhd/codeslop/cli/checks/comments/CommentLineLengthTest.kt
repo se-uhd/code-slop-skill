@@ -175,6 +175,33 @@ class CommentLineLengthTest {
     }
 
     @Test
+    fun `a marker of one word passes after code, where its tool reads it, and a link after code fails`() {
+        val workflow =
+            "jobs:\n  build:\n    steps:\n" +
+                "      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4\n" +
+                "      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # tag=v4.2.3\n"
+        val code =
+            "export const registryOfAllTheThings = /* @__PURE__ */ createRegistry();\n" +
+                "export const theLongValueOfTheTest = \"only a long value of a test\"; // gitleaks:allow\n" +
+                "export const theCheckedResultOfIt = compute(1, 2, 3, 4, 5); // NOSONAR\n" +
+                "export const theResultOfTheCall = compute(1, 2, 3); // https://example.org/a/b\n"
+        val script = "#!/bin/sh\nexport THE_LONG_VALUE_OF_THE_TEST=\"only a long value of a test\" # gitleaks:allow\n"
+        val toml =
+            "[comments]\nlanguages = [\"shell\", \"typescript\", \"yaml\"]\nmax-line-length = 60\nrules = [\"$RULE\"]\n"
+
+        assertThat(long(toml, "ci.yml" to workflow, "a.ts" to code, "a.sh" to script)).containsExactly("a.ts:4")
+    }
+
+    @Test
+    fun `the start of a pointer with a second link and a word after the first word fails`() {
+        val script =
+            "#!/bin/sh\nx=1\n" +
+                "# External: https://example.org/a see https://example.org/very/long/path/of/the/manual here\n\ny=2\n"
+
+        assertThat(long(LIMITED, "a.sh" to script)).containsExactly("a.sh:3")
+    }
+
+    @Test
     fun `only the first line of a pointer to an external constraint passes, where the repository takes them`() {
         val later =
             "#!/bin/sh\nx=1\n# The client keeps the limits.\n# External: https://example.org/limits/of/the/api reason\n"

@@ -17,8 +17,15 @@ class Config(
     val values: Map<String, Any?>,
     /** The file that the configuration comes from, or null for the defaults. */
     val source: Path? = null,
-    private val tablePath: String = ""
+    private val tablePath: String = "",
+    private val lenient: Boolean = false
 ) {
+    /**
+     * This configuration as the getters read it before they checked the types: A value of another type is absent, and
+     * an array of strings takes the text of each value. The comparison with a base revision reads the base this way.
+     */
+    fun lenient(): Config = Config(values, source, tablePath, lenient = true)
+
     /** The value at [path], of any type, or null without one. Throws [ConfigException] when a part is no table. */
     fun value(path: String): Any? {
         val parts = path.split('.')
@@ -26,7 +33,7 @@ class Config(
             when (current) {
                 null -> null
                 is Map<*, *> -> current[parts[index]]
-                else -> throw wrongType(parts.take(index).joinToString("."), current, TABLE)
+                else -> refuse(parts.take(index).joinToString("."), current, TABLE)
             }
         }
     }
@@ -38,34 +45,38 @@ class Config(
     fun bool(path: String): Boolean? = typed(path, "boolean")
 
     fun strings(path: String): List<String>? =
-        typed<List<*>>(path, "array of strings")?.map { it as? String ?: throw wrongType(path, it, "string", "holds") }
+        typed<List<*>>(path, "array of strings")?.map {
+            it as? String ?: refuse(path, it, "string", "holds") ?: it.toString()
+        }
 
     /** The table at [path] as a configuration of its own, or an empty one. */
     @Suppress("UNCHECKED_CAST")
     fun table(path: String): Config =
-        Config((typed<Map<*, *>>(path, TABLE) as Map<String, Any?>?).orEmpty(), source, key(path))
+        Config((typed<Map<*, *>>(path, TABLE) as Map<String, Any?>?).orEmpty(), source, key(path), lenient)
 
     /** The entries of the array of tables at [path]. */
     @Suppress("UNCHECKED_CAST")
     fun tables(path: String): List<Config> =
-        typed<List<*>>(path, "array of tables").orEmpty().map { entry ->
-            val table = entry as? Map<String, Any?> ?: throw wrongType(path, entry, TABLE, "holds")
-            Config(table, source, key(path))
+        typed<List<*>>(path, "array of tables").orEmpty().mapNotNull { entry ->
+            (entry as? Map<String, Any?> ?: refuse(path, entry, TABLE, "holds"))?.let {
+                Config(it, source, key(path), lenient)
+            }
         }
 
     private inline fun <reified T> typed(
         path: String,
         type: String
-    ): T? = value(path)?.let { it as? T ?: throw wrongType(path, it, type) }
+    ): T? = value(path)?.let { it as? T ?: refuse(path, it, type) }
 
     private fun key(path: String): String = listOf(tablePath, path).filter { it.isNotEmpty() }.joinToString(".")
 
-    private fun wrongType(
+    private fun refuse(
         path: String,
         value: Any?,
         type: String,
         verb: String = "is"
-    ): ConfigException {
+    ): Nothing? {
+        if (lenient) return null
         val key = key(path)
         val table = key.substringBeforeLast('.', "")
         val name = if (table.isEmpty()) key else "[$table] ${key.substringAfterLast('.')}"
@@ -76,7 +87,7 @@ class Config(
                 is Map<*, *> -> "a table"
                 else -> value.toString()
             }
-        return ConfigException("$name $verb $shown, which is no $type.")
+        throw ConfigException("$name $verb $shown, which is no $type.")
     }
 
     companion object {

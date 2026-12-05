@@ -101,11 +101,12 @@ line of prose does in a document.
 
 Fix: Wrap the comment, and move a comment after code to a line of its own above the code.
 
-Exemption: A license notice passes, and so does a directive of a tool, also after code, because the tool reads it on the
-line of the code. A comment text of one word, such as a link, passes without code before it on its line, because no wrap
-shortens it. So does the first line of a pointer to an external constraint that holds only the link and the first word
-of the reason, which `comment-is-a-pointer` requires on one line. An exemption comment exempts a line that has to stay
-long, such as a table in a comment.
+Exemption: A license notice passes, and so do a directive of a tool and a comment text of one word, also after code. A
+tool reads its directive on the line of the code. A comment of one word after code is often such a marker of a tool that
+no profile can list in full, such as a version or the exemption of a scanner. A link of one word passes only without
+code before it, because after code it can move above the code. The first line of a pointer to an external constraint
+that holds only the link and the first word of the reason, which `comment-is-a-pointer` requires on one line, passes as
+well without code before it. An exemption comment exempts a line that has to stay long, such as a table in a comment.
 
 References:
 
