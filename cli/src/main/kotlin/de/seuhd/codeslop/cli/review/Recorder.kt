@@ -25,6 +25,37 @@ class Recorder(
         val result: CheckResult
     )
 
+    /** The lines of the plan of a review, and the reasons why there is none. */
+    data class Plan(
+        val lines: List<String>,
+        val result: CheckResult
+    )
+
+    /** The plan of a review from [base] to [head]: the target that the line of the run of each brief names. */
+    fun plan(
+        base: String,
+        head: String
+    ): Plan {
+        val range = ReviewRange(trees, base, head)
+        val target = range.target
+        return when {
+            range.base == null -> {
+                Plan(
+                    emptyList(),
+                    CheckResult(failures = listOf("--base $base is no commit of $root."))
+                )
+            }
+
+            target == null -> {
+                Plan(emptyList(), CheckResult(failures = listOf("--head $head is no commit of $root.")))
+            }
+
+            else -> {
+                Plan(listOf("target: $target"), CheckResult())
+            }
+        }
+    }
+
     /** Writes the record of [review], or names why it cannot. */
     fun record(review: RecordWriter.Review): Outcome {
         val limits = ReviewConfig(Config.committed(root))

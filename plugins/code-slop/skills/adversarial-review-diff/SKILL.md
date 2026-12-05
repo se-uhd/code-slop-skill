@@ -21,6 +21,7 @@ round, a verification pass checks the fixes. The last step writes a record of th
 `<skill-dir>` is the directory of this `SKILL.md`, and `<review-dir>` is `<skill-dir>/../adversarial-review`. Read
 `<review-dir>/SKILL.md` first: Its paths, its rules of the review, and its section "Without subagents" apply here
 unchanged, and so do `<review-dir>/references/briefs.md` and `<review-dir>/references/report-template.md`.
+`<skill-dir>/references/briefs.md` holds the addition to the brief of a reviewer of a change and the line of the run.
 
 ## Inputs
 
@@ -78,7 +79,18 @@ When no changed file needs an area, the change needs no review. Tell the user, a
 1. **Scope.** Do step 1 of `adversarial-review` without the ranking of the parts, and record the base, the target, the
    commits of the range, and the output of `git diff --stat` and `git diff --name-status` between them. Outside a Git
    repository, stop and suggest the skill `adversarial-review`. Collect the claims of the change from the commit
-   messages of the range, the entry that the change adds to the changelog, and the words of the user.
+   messages of the range, the entry that the change adds to the changelog, and the words of the user. Choose the run
+   ID, the time of the start as `date -u +%Y%m%dT%H%M%SZ` prints it, which is new for each run, also for the rerun of
+   a stopped run. Print the plan of the review in the repository, where `<target>` is the full commit ID of the target
+   or `worktree` for the working tree:
+
+   ```sh
+   java -jar "$JAR" review-record --root "$root" --plan --base <base> --head <target>
+   ```
+
+   The line `target:` gives the target of the line of the run of each brief: the commit ID, or for the working tree
+   its tree with the untracked files. Do not change the working tree from now on, because the record of a review of
+   the working tree compares its tree with this target.
 
 2. **Kind and areas.** Choose the kind of the review and the areas of the changed files as "Kinds of review" says,
    and note the reason for the kind.
@@ -100,14 +112,16 @@ When no changed file needs an area, the change needs no review. Tell the user, a
 5. **Reviewers.** Do step 4 of `adversarial-review` with the subagents of the kind: In a full review, start one
    reviewer for each area of step 2. In a short review, start one reviewer with all these areas in its brief. The
    scope of each brief is the range `<base>..<target>`, `<scratch>/change.diff`, and the changed files, which each
-   reviewer reads whole. Write the range with the values that step 8 passes to `review-record`: the full commit IDs,
-   and `worktree` as the target of a review of the working tree. The hooks find the subagents of the review by this
-   range. Add the text of the section "Addition to the brief of a reviewer of a change" of
-   `<review-dir>/references/briefs.md` to each brief, with the claims of the change and the places that the author is
-   unsure about.
+   reviewer reads whole. Add the text of the section "Addition to the brief of a reviewer of a change" of
+   `<skill-dir>/references/briefs.md` to each brief, with the claims of the change and the places that the author is
+   unsure about. End each brief with the line of the section "Line of the run" of that file. Its values are the run ID
+   of step 1, the full commit ID of the base or `empty`, and the target that step 1 printed. The prompt of each
+   subagent is the full text of its brief, never the path of a file that holds it, because the hooks find the
+   subagents of the review by this text.
 
 6. **Merge and disproving pass.** Do steps 5 and 6 of `adversarial-review` with the disprovers of the kind. Start one
-   disprover also when no finding survives the merge, because the record of the review needs it.
+   disprover also when no finding survives the merge, because the record of the review needs it. End the brief of each
+   disprover with the line of the run of step 5.
 
 7. **Report.** Do step 7 of `adversarial-review`. The report goes to `build/code-slop/adversarial-review-diff.md`, or
    to the path of `--report`, with its section 8, "Outside the diff".
@@ -116,15 +130,18 @@ When no changed file needs an area, the change needs no review. Tell the user, a
    `--head worktree` for a review of the working tree, and add `--previous <record id>` to a verification pass.
 
    ```sh
-   java -jar "$JAR" review-record --root "$root" --report "$report" --base <base> --head <target> --kind <kind>
+   java -jar "$JAR" review-record --root "$root" --report "$report" --base <base> --head <target> --kind <kind> \
+     --run <run id>
    ```
 
-   This command is the one write of the skill into the repository (rule 1). It compares the findings of section 3 of
-   the report with the results of the subagents that the hooks recorded, and it prints the id of the record. Add the
-   id and the cost of the review, as the record shows it, to the scope of the report. When the command refuses the
-   report, tell the user its message. When the findings of the report differ from the results of the subagents,
-   correct the report to match these results, and run the command again. Never write below the folder `code-slop` of
-   the Git directory with another tool. Skip this step for a run that stopped, and for a pull request or a merge
+   This command and `--plan` of step 1 are the writes of the skill into the repository (rule 1). The command takes the
+   subagents of the run from the hooks. It compares the IDs and the severities of the findings of section 3 of the
+   report with the verdicts of the disprovers, or the states with the verdicts of the verifier. Then it prints the id
+   of the record. Add the id and the cost of the review, as the record shows it, to the scope of the report. When the
+   command refuses the report, tell the user its message, which names each subagent that it left out and the reason.
+   When the findings of the report differ from the results of the subagents, correct the report to match these
+   results, and run the command again. Never write below the folder `code-slop` of the Git directory with another
+   tool. Skip this step for a run that stopped, and for a pull request or a merge
    request whose head is not a commit of the repository. A review without subagents, as in pi without pi-subagents,
    gives a record without witnessed subagents (`unwitnessed`). The check of a push names such a record, and
    `[review] witnessed = true` refuses it.
@@ -165,11 +182,13 @@ head of the record, and the target is the working tree or a commit that the user
 
 4. **Verifier.** Start one subagent with the brief of the verification pass of `<review-dir>/references/briefs.md`.
    Its brief gets the reasons of acceptance that the record holds or that the user names, and the addition for a
-   change, with the claims of the fixes.
+   change, with the claims of the fixes. It ends with the line of the run, whose base is the commit ID of the ref of
+   the record.
 
 5. **Report, record, and answer.** Do step 7 above with the kind `verify`. Section 3 of the report lists each finding
    of the record with the status of its verdict, and the new findings of the subagent. Then do steps 8 and 9 above
    with `--kind verify --previous <record id>`, and with the commit ID of `refs/code-slop/reviews/<record id>` as the
-   base, which the brief names as well. For each finding with the status `accepted`, name the command that records
-   the acceptance, `code-slop review-record --root <root> --accepted <new record id> <finding id> <reason>`. An
-   acceptance that the pass does not confirm needs the permission of the maintainer.
+   base, which the line of the run names as well. The record takes the state of each finding from the verifier. For
+   each finding with the status `accepted`, name the command that records the acceptance, `code-slop review-record
+   --root <root> --accepted <new record id> <finding id> <reason>`. An acceptance that the pass does not confirm needs
+   the permission of the maintainer.

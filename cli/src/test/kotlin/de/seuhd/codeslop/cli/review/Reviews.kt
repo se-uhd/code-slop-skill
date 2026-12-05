@@ -38,7 +38,10 @@ class Reviews(
 
     fun tree(revision: String): String = repository.git("rev-parse", "$revision^{tree}")
 
-    /** A report with the findings `id severity place state`, such as `F1 major src/app.sh:1 open`. */
+    /**
+     * A report with the findings `id severity place state`, such as `F1 major src/app.sh:1 open`. The line `Areas:` of
+     * the finding `F<n>` names the ID `area-<n>` of a reviewer.
+     */
     fun report(
         name: String,
         vararg findings: String
@@ -47,7 +50,8 @@ class Reviews(
             findings.joinToString("\n") { line ->
                 val (id, severity, rest) = line.split(' ', limit = 3)
                 val (place, state) = rest.split(' ', limit = 2)
-                "### $id. A defect at $place\n\n- Severity: $severity\n- Files: `$place`\n- Status: $state\n"
+                "### $id. A defect at $place\n\n- Severity: $severity\n- Files: `$place`\n- Status: $state\n" +
+                    "- Areas: area-${id.removePrefix("F")}. Disproving pass: confirmed as $severity.\n"
             }
         val file = work.resolve("reports/$name.md")
         Files.createDirectories(file.parent)
@@ -58,15 +62,23 @@ class Reviews(
         return file.toString()
     }
 
-    /** Records an unwitnessed review of [base] to [head] with the findings of [report]. */
+    /** Records a review of [base] to [head] with the findings of [report], unwitnessed without a session in [env]. */
     fun record(
         base: String,
         head: String,
         kind: String = ReviewRecord.FULL,
         report: String = report("r-${base.take(7)}-${head.take(7)}"),
         previous: String? = null,
-        env: Map<String, String> = emptyMap()
-    ): Recorder.Outcome = Recorder(root, env).record(RecordWriter.Review(report, base, head, kind, previous))
+        env: Map<String, String> = emptyMap(),
+        run: String = RUN
+    ): Recorder.Outcome = Recorder(root, env).record(RecordWriter.Review(report, base, head, kind, previous, run))
+
+    /** The run of a review of [base] to [target] with the run ID [id], as the line of the run of a brief names it. */
+    fun run(
+        base: String,
+        target: String,
+        id: String = RUN
+    ): Briefs.Run = Briefs.Run(id, base, target)
 
     /** Stores the [subagents] in the record of the session [id] of the hooks. */
     fun witness(
@@ -77,12 +89,12 @@ class Reviews(
         Session(dir, id).update { it.copy(subagents = it.subagents + subagents) }
     }
 
-    /** A subagent of the session that ended with a result, in [role] for the commits [names]. */
+    /** A subagent of the session that ended with a result, in the [roles] of the [run], with its verdicts. */
     fun subagent(
         call: String,
         roles: Map<String, String>,
-        names: List<String>,
-        confirmed: Int? = null,
+        run: Briefs.Run,
+        verdicts: Map<String, String>? = null,
         states: Map<String, String>? = null,
         added: Int? = null
     ): Subagent =
@@ -91,12 +103,11 @@ class Reviews(
             agent = "agent-$call",
             brief = "b-$call",
             roles = roles,
-            names = names.map { it.take(SHORT) },
+            run = run.copy(base = run.base.take(SHORT), target = run.target.take(SHORT)),
             start = "2026-12-05T10:00:00Z",
             end = "2026-12-05T10:12:30Z",
             result = "r-$call",
-            confirmed = confirmed,
-            refuted = confirmed?.let { 0 },
+            verdicts = verdicts,
             states = states,
             added = added,
             tokens = 1000
@@ -111,7 +122,9 @@ class Reviews(
         return bare
     }
 
-    private companion object {
-        const val SHORT = 9
+    companion object {
+        /** The run ID of the reviews of the tests. */
+        const val RUN = "20261205T100000Z"
+        private const val SHORT = 9
     }
 }

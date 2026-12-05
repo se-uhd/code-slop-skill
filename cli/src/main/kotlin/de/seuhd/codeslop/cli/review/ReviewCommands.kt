@@ -10,19 +10,20 @@ import java.nio.file.Path
 /** The commands `review-record` and `check-review` of ADR 016. */
 object ReviewCommands {
     /**
-     * `review-record --report <path> --base <commit> --head <commit or worktree> --kind <kind> [--previous <id>]`
-     * prints the ID of the new record. `--accepted <id> <finding> <reason>` and `--fixed <id> <finding> <commit>`
-     * change the state of a finding.
+     * `review-record --report <path> --base <commit> --head <commit or worktree> --kind <kind> --run <run id>
+     * [--previous <id>]` prints the ID of the new record, and `--plan --base <commit> --head <commit or worktree>` the
+     * plan of a review. `--accepted <id> <finding> <reason>` and `--fixed <id> <finding> <commit>` change a finding.
      */
     fun record(
         terminal: Terminal,
         args: List<String>,
         env: Map<String, String> = System.getenv()
     ): Int {
-        val options = Options.parse(args, valued = RECORD_OPTIONS)
+        val options = Options.parse(args, valued = RECORD_OPTIONS, known = setOf(PLAN))
         val recorder = Recorder(terminal.root(options), env)
         val result =
             change(recorder, options)
+                ?: plan(recorder, options, terminal)
                 ?: recorder.record(review(options)).also { outcome -> outcome.id?.let(terminal.out::println) }.result
         result.violations.forEach { terminal.err.println(it) }
         result.failures.forEach { terminal.err.println(it) }
@@ -36,8 +37,22 @@ object ReviewCommands {
             base = options.value("--base") ?: throw UsageException("--base names the base commit, or empty"),
             head = options.value("--head") ?: throw UsageException("--head names the head commit, or worktree"),
             kind = options.value("--kind") ?: throw UsageException("--kind is full, short, or verify"),
-            previous = options.value("--previous")
+            previous = options.value("--previous"),
+            run = options.value("--run") ?: throw UsageException(RUN)
         )
+
+    private fun plan(
+        recorder: Recorder,
+        options: Options,
+        terminal: Terminal
+    ): CheckResult? {
+        if (!options.flag(PLAN)) return null
+        val base = options.value("--base") ?: throw UsageException("--base names the base commit, or empty")
+        val head = options.value("--head") ?: throw UsageException("--head names the head commit, or worktree")
+        val plan = recorder.plan(base, head)
+        plan.lines.forEach(terminal.out::println)
+        return plan.result
+    }
 
     private fun change(
         recorder: Recorder,
@@ -138,7 +153,10 @@ object ReviewCommands {
             "run. Install it with mise, such as in a checkout of that commit with mise install."
 
     private val RECORD_OPTIONS =
-        setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--accepted", "--fixed")
+        setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--run", "--accepted", "--fixed")
+    private const val PLAN = "--plan"
+    private const val RUN = "--run names the run ID of the review, which the line of the run of each brief names"
+
     private const val DELEGATED = "CODE_SLOP_DELEGATED"
     private const val FIXED = "--fixed <record> <finding> <commit> names the commit of the fix"
     private const val RANGE = "check-review takes --pre-push <remote> <url> with the refs on stdin, or <base>..<head>"

@@ -1401,9 +1401,12 @@ adversarial review of its changes. The code is in `cli/.../review/`.
 ### Record
 
 `code-slop review-record --root <repository> --report <path> --base <commit> --head <commit or worktree> --kind
-full|short|verify [--previous <record>]` writes a record and prints its ID, which is `<base tree>-<head tree>`, with a
-number after a second record of the same trees. `--base empty` starts at the empty tree, for the review of a whole
-repository before its first push. A record and the copy of its report are in `<git-common-dir>/code-slop/reviews/<id>/`
+full|short|verify --run <run id> [--previous <record>]` writes a record and prints its ID, which is `<base tree>-<head
+tree>`, with a number after a second record of the same trees. `--base empty` starts at the empty tree, for the review
+of a whole repository before its first push. `review-record --plan --base <commit> --head <commit or worktree>` prints
+the plan of a review before its subagents start: the line `target:` gives the target of the line of the run of each
+brief, which is the head commit, or for the working tree the tree of its tracked, staged, and untracked files without
+the secret files. A record and the copy of its report are in `<git-common-dir>/code-slop/reviews/<id>/`
 (`RecordStore`), and the local ref `refs/code-slop/reviews/<id>` keeps the head from `git gc`. A record of the
 working tree takes the tree of the tracked and the staged files, through a copy of the index, as its head, a commit of
 that tree with HEAD as its parent for the ref, and the untracked files without the secret files of rule 3 of the review
@@ -1414,18 +1417,19 @@ repository without `[review] required = true` at HEAD, the command writes nothin
 and of its report are in `record.json`, and a record whose file or report changed afterwards counts as missing.
 
 `record.json` is JSON with one member on each line, so that a person and the skills read it: `id`, `kind`, `previous`
-(the record before a verification pass), `time`, `nodes` (`commit` and `tree` of each node, the base first and the
-head last), `worktree` and `untracked` for a review of the working tree, `findings`, `witnessed`, `client`, `session`,
-`subagents` (the events of the witness), `cost` (`subagents`, `minutes`, and `tokens`, null where unknown), `lines`
-(the changed lines from the base to the head), `report` (the SHA-256 of `report.md`), and `hash`. Each finding has
-`id`, `title`, `severity`, `places`, `state`, `node`, `record` (the record that found it), `acceptable` (a verification
-pass stated it as accepted), `reason` (of `--accepted`), and `fixed` (the commit of `--fixed`). The ref of the record
-points to the head commit, or to the commit of the reviewed working tree, which the next verification pass takes as its
-base.
+(the record before a verification pass), `run` (the run ID), `time`, `nodes` (`commit` and `tree` of each node, the base
+first and the head last), `worktree` and `untracked` for a review of the working tree, `findings`, `witnessed`,
+`client`, `session`, `subagents` (the events of the witness), `cost` (`subagents`, `minutes`, and `tokens`, null where
+unknown), `lines` (the changed lines from the base to the head), `report` (the SHA-256 of `report.md`), and `hash`. Each
+finding has `id`, `title`, `severity`, `places`, `state`, `node`, `record` (the record that found it), `acceptable` (a
+verification pass stated it as accepted), `reason` (of `--accepted`), and `fixed` (the commit of `--fixed`). The ref of
+the record points to the head commit, or to the commit of the reviewed working tree, which the next verification pass
+takes as its base.
 
 `ReportFindings` reads the findings of a report: each heading `### F<n>. <title>` of section 3, with the lines
 `Severity:` (critical, major, or minor), `Files:` with the file and its lines, and `Status:` (open, closed, closed in
-part, or accepted). A line of a list, in bold, or continued on an indented line passes. Sections 6 and 8 hold no
+part, or accepted), and the IDs that the reviewers gave the finding in the line `Areas:`, such as `robustness-1`. A
+line of a list, in bold, or continued on an indented line passes. Sections 6 and 8 hold no
 findings. A report with a finding that lacks a line, with an unknown value, or with an ID twice is refused.
 `cli/src/test/resources/variants/review/` holds one report of each kind, converted to this form: the review of
 code-slop 2026-12_rev3 as a full review, the review of its fix as a short review, and pass 2 of the SSH key scan of
@@ -1435,29 +1439,38 @@ seuhd-infra as a verification pass.
 
 With `[review] required = true` in the configuration of the turn, the dispatcher records each subagent of the session in
 the session record (`Witness`): the SHA-256 of its brief, the roles of `references/briefs.md` that the brief fills, the
-hexadecimal words of the brief, which name the commits of the review, the start and the end, and the SHA-256 of its
-result. A brief fills a role when it holds the text of the block of a section `## Brief of ...` outside the parts in
-angle brackets, in order, and the first part of the brief of a reviewer names its area. From the result, the witness
-keeps the verdicts of a disprover (`### <id>: confirmed` or `refuted`), and of a verification pass the verdict on each
-finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the count of its new
-findings (`### new-<n>.`). The words of the brief that name the range are its commit IDs and `worktree`. Claude Code
-passes the brief in `PreToolUse` of `Agent`, the agent ID, the duration, and the tokens in `PostToolUse` of a call in
-the foreground, and the result in `SubagentHandback`, `PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of
+run that its line of the run names, the start and the end, and the SHA-256 of its result. A brief fills a role when it
+holds the text of the block of a section `## Brief of ...` outside the parts in angle brackets, in order, and the part
+of the areas of the brief of a reviewer gives its areas. The line of the run, `Review run: <run id>, range
+<base>..<target>.`, gives the run ID, the base commit or `empty`, and the target, and a brief with no such line or with
+two runs has no run. From the result, the witness keeps the verdict of a disprover on each finding of its batch
+(`### <id>: confirmed as <severity>`, `confirmed in part as <severity>`, or `refuted`), and of a verification pass the
+verdict on each finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the
+count of its new findings (`### new-<n>.`). Each end of a subagent replaces its result, so that the last result of a
+subagent that `SendMessage` continued counts. Claude Code passes the brief in `PreToolUse` of `Agent`, the agent ID,
+the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in `SubagentHandback`,
+`PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of
 `Agent` in the fixtures follow the fields `agentId`, `content`, `totalDurationMs`, and `totalTokens` of the tool result,
 which no hook has recorded yet. The template `claude-settings.json` registers these events, and `vendor --check` needs
 them only with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists
 the part `review`, which the CLI writes at each prompt from the configuration of HEAD.
 
 `WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command. A subagent
-belongs to the review when its brief fills a role, names the base and the head by a prefix of at least 7 characters, or
-`worktree` for a review of the working tree, and has a result that no other record of the session used. A full review
-needs reviewers of two or more areas and a disprover, a short review a reviewer and a disprover, also both in one
-subagent, and a verification pass a verifier. The disprovers have to confirm as many findings as the report has. The
-report of a verification pass gives each finding that the verifier judged its verdict and has as many new findings as
-the verifier. Codex sends the brief encrypted, and pi passes no result to its extension, so a record of these clients
-and of a command outside a client has no witness. Such a record is `unwitnessed`, the check names it at each push, and
-`[review] witnessed = true` refuses it. The cost of a record comes from the events: the subagents, the minutes from the
-first start to the last end, and the tokens where the client passes them.
+belongs to the review when its brief fills a role, its line of the run names the run ID of `--run`, the base, and the
+target of the plan, each commit or tree by a prefix of at least 7 characters, and its result is in no other record of
+the session. The run ID keeps the subagents of a stopped run out of its rerun. A review of the working tree compares the
+tree of the working tree at the time of the record with the target of the briefs, so that an edit after the subagents
+ended refuses the record. A full review needs reviewers of two or more areas and a disprover, a short review a reviewer
+and a disprover, also both in one subagent, and a verification pass a verifier. Each finding that a disprover confirmed
+is in the line `Areas:` of one finding of the report, with the severity that the disprover confirmed, and each finding
+of the report names a confirmed finding. The verifier states a verdict on each open finding of the previous record, the
+report gives the same states, and the record takes them from the verifier, also an acceptance. The report has as many
+new findings as the verifier. A refusal names each subagent of the session that the witness left out, with the reason,
+such as a prompt that holds the path of a brief instead of its text. Codex sends the brief encrypted, and pi passes no
+result to its extension, so a record of these clients and of a command outside a client has no witness. Such a record is
+`unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a record comes
+from the events: the subagents, the minutes from the first start to the last end, and the tokens where the client passes
+them.
 
 ### Findings and the fix round
 

@@ -249,6 +249,7 @@ class VendorTest {
             ".claude/skills/adversarial-review/references/briefs.md",
             ".claude/skills/adversarial-review/references/report-template.md",
             ".claude/skills/adversarial-review-diff/SKILL.md",
+            ".claude/skills/adversarial-review-diff/references/briefs.md",
             ".claude/code-slop/catalog/rules/review.toml"
         )
         assertThat(files.keys).noneMatch { it.startsWith(".claude/skills/review-tests") }

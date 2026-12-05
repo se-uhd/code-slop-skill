@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.review
 /**
  * The range of a review: its base or `empty`, its head or `worktree`, and the nodes from the base to the head. A
  * review of the working tree takes the tree of the tracked and the staged files, and the untracked files beside it.
- * The ref of the record keeps a commit of that tree on HEAD.
+ * The ref of the record keeps a commit of that tree on HEAD, and the briefs name the tree with the untracked files.
  */
 class ReviewRange(
     private val trees: Trees,
@@ -45,8 +45,14 @@ class ReviewRange(
             listOfNotNull(head.takeIf { worktree })
     }
 
-    /** The names of the range in a brief: the commit of the base, and the head commit or `worktree`. */
-    fun names(): List<String> = listOfNotNull(base?.commit, if (worktree) WORKTREE else last)
+    /**
+     * The target that the line of the run of a brief names: the head commit, or the tree of the working tree with its
+     * untracked files, or null when the head is no commit.
+     */
+    val target: String? = snapshot?.reviewed ?: last
+
+    /** The run [id] of this range, as the line of the run of each brief of the review names it. */
+    fun run(id: String): Briefs.Run = Briefs.Run(id, base?.commit ?: EMPTY, checkNotNull(target))
 
     companion object {
         /** The value of `--head` for a review of the working tree, and of `--base` for a review from the empty tree. */

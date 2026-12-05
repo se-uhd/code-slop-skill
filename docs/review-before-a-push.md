@@ -15,13 +15,15 @@ apart to stay within the limit of its length.
   cost.
 * The hooks witness the review: they record each start and end of a subagent (`Agent`, `SubagentStop`) with the hash
   of its brief, its result, its time, and, where the client passes it, its usage. A subagent belongs to the review when
-  its brief is a brief of `references/briefs.md` filled with the range of the review.
+  its brief is a brief of `references/briefs.md` with the line of the run of the review: the run ID, which is new for
+  each run, and the range, with the tree of the working tree for a review of uncommitted changes.
 * Each kind of review needs its own subagents, and the record names the kind: a full review needs a reviewer for each
   area of the changed files and at least one disprover, a short review one reviewer and one disprover, and a
   verification pass one subagent. A review in one subagent in all roles, as the rev3 reviews of code-slop ran, counts
   as a short review.
-* `review-record` refuses a report whose findings differ from those that the disprovers confirmed in their results, and
-  a report without the subagents of its kind. It takes the cost from these events, not from the agent.
+* `review-record` refuses a report whose findings differ from those that the disprovers confirmed in their results, by
+  their IDs and severities, or whose states differ from those of the verifier, and a report without the subagents of
+  its kind. It takes the cost from these events, not from the agent.
 * The client of the session decides whether a review can be witnessed: Claude Code always, Codex and pi with a tool for
   subagents. A record of a client without one is `unwitnessed`, the check names it at each push, and
   `[review] witnessed = true` refuses it. Missing events in a client that has them make no record.
