@@ -42,14 +42,37 @@ internal class ShellCommands private constructor(
         when (name) {
             in RESERVED -> run(command, rest, env)
             in HEADERS -> Unit
-            "function" -> unresolved += "the line defines the function ${rest.firstOrNull().orEmpty()}"
-            "case" -> unresolved += "the line has a case statement"
-            "alias" -> if (rest.any { '=' in it }) unresolved += "the line defines an alias"
+            in DEFINITIONS -> defines(name, rest)
             in WRAPPERS -> unwrap(command, WRAPPERS.getValue(name), rest, env)
             "xargs" -> Xargs(rest).commands(command).forEach { run(command.copy(words = it, stdin = null), it, env) }
             in SHELLS -> shell(command, name, rest, env)
             "eval" -> nested(rest.joinToString(" "), "the string of eval", env)
+            in SOURCES -> found(command, words, env).also { script(rest.firstOrNull(), env) }
             else -> found(command, words, env)
+        }
+    }
+
+    // ADR-016 a script file that the line runs in a shell, which the guard of a push reads as the launcher does
+    private fun script(
+        file: String?,
+        environment: List<String>
+    ) {
+        val text = file?.let { files.read(it) }
+        when {
+            file == null -> Unit
+            text == null -> unresolved += "the line runs the script $file, which code-slop cannot read"
+            else -> nested(text, "the script $file", environment)
+        }
+    }
+
+    private fun defines(
+        name: String,
+        rest: List<String>
+    ) {
+        when (name) {
+            "function" -> unresolved += "the line defines the function ${rest.firstOrNull().orEmpty()}"
+            "case" -> unresolved += "the line has a case statement"
+            else -> if (rest.any { '=' in it }) unresolved += "the line defines an alias"
         }
     }
 
@@ -69,13 +92,14 @@ internal class ShellCommands private constructor(
         var index = 0
         var stop = false
         val env = environment.toMutableList()
-        while (!stop && index < words.size && flag(words[index])) {
+        while (!stop && index < words.size) {
             val word = words[index]
+            if (!flag(word) && !clears(wrapper, word)) break
             stop = word == "--" || stops(wrapper, word)
             if (word.substringBefore('=') in wrapper.strings) {
                 unresolved += "the line runs the string of ${wrapper.name} ${word.substringBefore('=')}"
             }
-            if (word.substringBefore('=') in wrapper.environment) {
+            if (word.substringBefore('=') in wrapper.environment || clears(wrapper, word)) {
                 env +=
                     listOfNotNull(word, words.getOrNull(index + 1).takeIf { word in wrapper.valued })
                         .joinToString(" ")
@@ -89,6 +113,16 @@ internal class ShellCommands private constructor(
             run(command, named.drop(wrapper.operands), env + rest.take(rest.size - named.size))
         }
     }
+
+    private fun clears(
+        wrapper: Wrapper,
+        word: String
+    ): Boolean =
+        wrapper.letters.isNotEmpty() &&
+            (
+                word == "-" ||
+                    (word.startsWith("-") && !word.startsWith("--") && word.drop(1).any { it in wrapper.letters })
+            )
 
     private fun stops(
         wrapper: Wrapper,
@@ -113,7 +147,8 @@ internal class ShellCommands private constructor(
         val operand = words.getOrNull(index)
         when {
             string && operand != null -> nested(operand, "the string of $name -c", environment)
-            string || operand != null -> Unit
+            string -> Unit
+            operand != null -> script(operand, environment)
             command.stdin != null -> nested(command.stdin, "the standard input of $name", environment)
             else -> unresolved += "the line runs the standard input of $name, which code-slop cannot read"
         }
@@ -143,6 +178,10 @@ internal class ShellCommands private constructor(
         val name = words.first().substringAfterLast('/')
         commands += command.copy(words = words, environment = environment)
         if (ShellLine.MARK in name) unresolved += "the name of a command comes from an expansion"
+        val path = words.first().takeIf { '/' in it && !it.startsWith("/") }
+        path?.let { files.read(it) }?.takeIf { SHELL_SCRIPT.containsMatchIn(it.lineSequence().first()) }?.let {
+            nested(it, "the script $path", environment)
+        }
         if (name !in TOOLS && name !in PRINTERS) {
             val index = words.indexOfFirst { it.substringAfterLast('/') in ENTRIES }
             if (index > 0) run(command, words.drop(index), environment)
@@ -155,7 +194,8 @@ internal class ShellCommands private constructor(
         val operands: Int = 0,
         val queries: String = "",
         val strings: Set<String> = emptySet(),
-        val environment: Set<String> = emptySet()
+        val environment: Set<String> = emptySet(),
+        val letters: String = ""
     )
 
     companion object {
@@ -178,6 +218,9 @@ internal class ShellCommands private constructor(
             setOf("!", "{", "}", "then", "else", "elif", "do", "done", "fi", "esac", "if", "while", "until")
         private val HEADERS = setOf("for", "select")
         private val SHELLS = setOf("bash", "sh", "zsh", "dash", "ksh")
+        private val SOURCES = setOf("source", ".")
+        private val DEFINITIONS = setOf("function", "case", "alias")
+        private val SHELL_SCRIPT = Regex("""^#!\S*(/|\s)(bash|sh|zsh|dash|ksh)\b""")
         private val SHELL_VALUED = setOf("-o", "+o", "-O", "+O", "--rcfile", "--init-file")
         private val PRINTERS = setOf("echo", "printf", "print", "which", "type", "whereis", "man", "help", "grep", "rg")
         private val WRAPPERS =
@@ -188,7 +231,7 @@ internal class ShellCommands private constructor(
                 Wrapper("coproc"),
                 Wrapper("noglob"),
                 Wrapper("command", queries = "vV"),
-                Wrapper("exec", valued = setOf("-a")),
+                Wrapper("exec", valued = setOf("-a"), letters = "c"),
                 Wrapper("nice", valued = setOf("-n", "--adjustment")),
                 Wrapper("stdbuf", valued = setOf("-i", "-o", "-e", "--input", "--output", "--error")),
                 Wrapper("timeout", valued = setOf("-s", "-k", "--signal", "--kill-after"), operands = 1),
@@ -196,7 +239,8 @@ internal class ShellCommands private constructor(
                     "env",
                     valued = setOf("-u", "--unset", "-C", "--chdir"),
                     strings = setOf("-S", "--split-string"),
-                    environment = setOf("-u", "--unset", "-i", "--ignore-environment")
+                    environment = setOf("-u", "--unset", "-i", "--ignore-environment"),
+                    letters = "i"
                 )
             ).associateBy { it.name }
         private val ENTRIES =

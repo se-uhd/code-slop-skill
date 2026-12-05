@@ -14,3 +14,8 @@ deny	git -c include.path=/tmp/alias.cfg push	the review of ADR 016
 deny	HOME=/tmp/home git push	the review of ADR 016
 deny	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push	the review of ADR 016
 deny	git push --mirror origin	the review of ADR 016
+deny	/usr/lib/git-core/git-push --no-verify origin main	the review of part 2 of ADR 016 (G3)
+ask	git rebase -x "git push origin main" HEAD~1	the review of part 2 of ADR 016 (G3)
+ask	git -C .git push origin main	the review of part 2 of ADR 016 (O3)
+deny	git push . HEAD:refs/remotes/origin/main	the review of part 2 of ADR 016 (O7)
+allow	git push origin main; unset X	the review of part 2 of ADR 016 (G6)

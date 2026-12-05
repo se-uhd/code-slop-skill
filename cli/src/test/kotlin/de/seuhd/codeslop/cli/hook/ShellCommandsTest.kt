@@ -85,8 +85,20 @@ class ShellCommandsTest {
     }
 
     @Test
-    fun `follows no alias without a definition and no script file`() {
-        assertThat(resolve("alias; bash scripts/x.sh; bash -c; sh -o errexit scripts/y.sh").unresolved).isEmpty()
+    fun `follows no alias without a definition, and names a script file that it cannot read`() {
+        val unresolved = resolve("alias; bash scripts/x.sh; bash -c; sh -o errexit scripts/y.sh").unresolved
+
+        assertThat(unresolved).hasSize(2).allSatisfy { assertThat(it).contains("scripts/") }
+    }
+
+    @Test
+    fun `follows a script file that sh, source, a dot, a redirection, or its path with a shebang runs`() {
+        val scripts = mapOf("p.sh" to "#!/bin/sh\ngh pr view\n", "./p.sh" to "#!/bin/sh\ngh pr view\n")
+        val lines = listOf("sh p.sh", "source p.sh", ". p.sh", "sh -s < p.sh", "./p.sh")
+
+        val found = lines.map { line -> ShellCommands.of(line) { scripts[it] }.commands.map { it.words } }
+
+        assertThat(found).allSatisfy { assertThat(it).contains(listOf("gh", "pr", "view")) }
     }
 
     @Test

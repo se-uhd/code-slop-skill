@@ -235,6 +235,93 @@ class GuardLauncherTest {
         assertThat(same).isEmpty()
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git branch --unset-upstream",
+            "git branch -u origin/main",
+            "git branch --set-upstream-to=origin/main",
+            "git branch -d -r origin/main",
+            "git branch -rD origin/main",
+            "printf 'update refs/remotes/origin/main 0123' | git update-ref --stdin",
+            "git config branch.main.merge refs/heads/other",
+            "git config remote.pushDefault fake"
+        ]
+    )
+    fun `G1 refuses a change of the upstream or of refs-remotes, from which the guard reads the hook`(command: String) {
+        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).isNotNull() }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "cd .git && rm -rf code-slop",
+            "rm -rf .git/./code-slop",
+            "find .git -name code-slop -exec rm -rf {} +",
+            "cd .git/code-slop && rm -rf reviews",
+            "pushd .git && rm -rf code-slop"
+        ]
+    )
+    fun `G4 refuses a write below the directory code-slop by the path of each word`(command: String) {
+        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
+            assertThat(it).contains("code-slop review-record")
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["rm -rf .git/code-sl*", "rm -rf .git/\$DIR"])
+    fun `G4 asks about a pattern or an expansion below the Git directory, and refuses it in Codex`(command: String) {
+        val claude = shell("claude", command)
+        val codex = shell("codex", command)
+
+        assertThat(claude).contains("\"permissionDecision\":\"ask\"")
+        assertThat(refusal(codex)).contains("terminal")
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "claude, pre-tool-use-write, .git\\/code-slop\\/x.json",
+        "claude, pre-tool-use-edit, \\u002egit/code-slop/x"
+    )
+    fun `G4 refuses an edit tool whose path names the directory code-slop through an escape of JSON`(
+        client: String,
+        name: String,
+        file: String
+    ) {
+        val event =
+            Events
+                .text(
+                    client,
+                    name,
+                    repository.root,
+                    text = "x"
+                ).replace("\"file_path\":\"\"", "\"file_path\":\"$file\"")
+
+        assertThat(refusal(launch(event))).contains("code-slop review-record")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["env - sh accept.sh", "env -iv make accept", "exec -c make accept", "env -vi make accept"])
+    fun `G5 refuses a command that clears the environment with the variables of the session`(command: String) {
+        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy {
+            assertThat(it).isNotNull()
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["grep -c include src/main.c", "grep -n '\\[alias\\]' /tmp/gitconfig", "git log -c --stat"])
+    fun `G6 passes a read that names an include, an alias section, or -c`(command: String) {
+        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["sh -s < p.sh", "/usr/lib/git-core/git-push origin main"])
+    fun `G2 and G3 start the JVM for a script on the standard input and for git-push`(command: String) {
+        repository.write("p.sh", "git push --no-verify\n")
+
+        assertThat(shell("claude", command)).startsWith("code-slop:").contains("jar")
+    }
+
     @Test
     fun `refuses nothing in a repository that requires no review records`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
