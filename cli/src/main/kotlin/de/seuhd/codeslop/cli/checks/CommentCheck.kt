@@ -108,13 +108,16 @@ class CommentCheck : Check {
             val own =
                 if (commented) {
                     val checked = groups.filterNot { it.license }
-                    checked.flatMap { group ->
-                        buildList {
+                    buildList {
+                        checked.forEach { group ->
                             rules.check(group)?.let { add(Violation(file.path, group.line, it)) }
                             if (!words.isEmpty) addAll(vocabulary(file, group, words, allowances))
                         }
-                    } + long?.violations(file, checked) { allowances.covers(LINE_LENGTH, it) }.orEmpty() +
-                        contracts(file, syntax, groups, allowances)
+                        long?.let { lines ->
+                            addAll(lines.violations(file, checked) { allowances.covers(LINE_LENGTH, it) })
+                        }
+                        addAll(contracts(file, syntax, groups, allowances))
+                    }
                 } else {
                     emptyList()
                 }
