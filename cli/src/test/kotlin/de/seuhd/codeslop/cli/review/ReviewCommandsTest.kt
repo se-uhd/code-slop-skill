@@ -63,6 +63,8 @@ class ReviewCommandsTest {
             )
         val open = run("check-review", "$base..$head")
         val accepted = run("review-record", "--accepted", id, "F1", "the cost is too high")
+        val maintainer = run("review-record", "--accepted", id, "F1", "the cost is too high", "--maintainer")
+        val closed = run("check-review", "$base..$head")
 
         assertThat(plan.second.lines()).contains("target: $head", "lines: 2", "kind: short")
         assertThat(unchecked.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
@@ -70,7 +72,9 @@ class ReviewCommandsTest {
         assertThat(id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
         assertThat(open.third).contains("F1")
         assertThat(accepted.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(accepted.third).contains("maintainer")
+        assertThat(accepted.third).contains("--maintainer")
+        assertThat(maintainer.first).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(closed.first).isEqualTo(CheckResult.EXIT_CLEAN)
     }
 
     private fun pin(

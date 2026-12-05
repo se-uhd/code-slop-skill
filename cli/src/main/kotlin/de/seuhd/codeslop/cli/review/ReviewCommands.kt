@@ -9,16 +9,16 @@ import java.nio.file.Path
 /** The commands `review-record` and `check-review` of ADR 016. */
 object ReviewCommands {
     /**
-     * `review-record --report <path> --base <commit> --head <commit or worktree> --kind <kind> --run <run id>
-     * [--previous <id>]` prints the ID of the new record, and `--plan --base <commit> --head <commit or worktree>` the
-     * plan of a review. `--accepted <id> <finding> <reason>` and `--fixed <id> <finding> <commit>` change a finding.
+     * `review-record --report <path> --base <commit> --head <commit or worktree> --kind <kind> --run <run id>` prints
+     * the ID of the new record, and `--plan` the plan of a review. `--accepted <id> <finding> <reason> [--maintainer]`
+     * and `--fixed <id> <finding> <commit>` change a finding.
      */
     fun record(
         terminal: Terminal,
         args: List<String>,
         env: Map<String, String> = System.getenv()
     ): Int {
-        val options = Options.parse(args, valued = RECORD_OPTIONS, known = setOf(PLAN))
+        val options = Options.parse(args, valued = RECORD_OPTIONS, known = setOf(PLAN, MAINTAINER))
         val recorder = Recorder(terminal.root(options), env)
         val result =
             change(recorder, options)
@@ -62,7 +62,12 @@ object ReviewCommands {
         val finding = { options.positional.firstOrNull() ?: throw UsageException("name the finding, such as F1") }
         return when {
             accepted != null -> {
-                recorder.accept(accepted, finding(), options.positional.drop(1).joinToString(" "))
+                recorder.accept(
+                    accepted,
+                    finding(),
+                    options.positional.drop(1).joinToString(" "),
+                    options.flag(MAINTAINER)
+                )
             }
 
             fixed != null -> {
@@ -188,6 +193,7 @@ object ReviewCommands {
     private val RECORD_OPTIONS =
         setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--run", "--accepted", "--fixed")
     private const val PLAN = "--plan"
+    private const val MAINTAINER = "--maintainer"
     private const val RUN = "--run names the run ID of the review, which the line of the run of each brief names"
 
     private const val DELEGATED = "CODE_SLOP_DELEGATED"

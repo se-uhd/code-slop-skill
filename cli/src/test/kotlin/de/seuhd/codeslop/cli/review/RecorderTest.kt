@@ -417,12 +417,16 @@ class RecorderTest {
         val refused = recorder.accept(pass.id!!, "F2", "the cost is too high")
         val short = recorder.accept(pass.id, "F1", "cost")
         val accepted = recorder.accept(pass.id, "F1", "the cost of the fix is too high")
+        val maintainer = recorder.accept(pass.id, "F2", "the maintainer takes the risk", maintainer = true)
 
-        assertThat(refused.violations.single().message).contains("maintainer")
+        assertThat(refused.violations.single().message).contains("--maintainer")
         assertThat(short.violations.single().message).contains("two words")
-        assertThat(accepted.violations).isEmpty()
-        assertThat(stored(pass.id).findings.first { it.id == "F1" }.let { it.blocks to it.reason })
-            .isEqualTo(false to "the cost of the fix is too high")
+        assertThat(listOf(accepted, maintainer)).allSatisfy { assertThat(it.violations).isEmpty() }
+        assertThat(stored(pass.id).findings.map { listOf(it.id, it.blocks, it.maintainer, it.reason) })
+            .containsExactly(
+                listOf("F1", false, false, "the cost of the fix is too high"),
+                listOf("F2", false, true, "the maintainer takes the risk")
+            )
     }
 
     @Test

@@ -39,10 +39,11 @@ apart to stay within the limit of its length.
   changed lines (default 200). The tests and test data of a named file, the changelog, and the files in `docs/` count
   as part of the fix.
 * A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
-  acceptance that it does not confirm needs the permission of the maintainer: the hook asks before
-  `review-record --accepted`, as `TextGuard` asks for a repeated text. A client without such a prompt, such as Codex,
-  refuses the command with `deny` and names the command that the user runs in a terminal. The maintainer decided this
-  on 2026-12-05.
+  acceptance that it does not confirm needs the permission of the maintainer: `review-record --accepted` then needs the
+  option `--maintainer`, and the record names that the maintainer accepted the finding. Part 2 adds the prompt of the
+  hook before each command with that option, as `TextGuard` asks for a repeated text. A client without such a prompt,
+  such as Codex, refuses the command with `deny` and names the command that the user runs in a terminal. The maintainer
+  decided this on 2026-12-05.
 * The last record of a chain gives the state of each finding.
 
 ## Check

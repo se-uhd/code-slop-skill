@@ -200,4 +200,6 @@ head of the record, and the target is the working tree or a commit that the user
    base, which the line of the run names as well. The record takes the state of each finding from the verifier. For
    each finding with the status `accepted`, name the command that records the acceptance, `code-slop review-record
    --root <root> --accepted <new record id> <finding id> <reason>`. An acceptance that the pass does not confirm needs
-   the permission of the maintainer.
+   the permission of the maintainer and the option `--maintainer`, and the record names that the maintainer accepted
+   the finding. Never add the option without the word of the maintainer. Part 2 of ADR 016 adds the prompt of the hook
+   before each command with that option.
