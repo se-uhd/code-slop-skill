@@ -6,18 +6,21 @@ import de.seuhd.codeslop.cli.check.Violation
 /**
  * The output of `check-review` for the pushed commits of [ref] (ADR 016). It names each run of uncovered commits with
  * the command of a short or a full review, by its changed lines, and each open finding with the command of the
- * verification pass. Its notes name the records that cover the push with their cost, and the new base of a rebase.
+ * verification pass. A commit with a finding that a later record closed gets the commit of the fix. Its notes name the
+ * records that cover the push with their cost, and the new base of a rebase.
  */
 class PushReport(
     private val trees: Trees,
     private val ref: String,
-    private val review: ReviewConfig
+    private val review: ReviewConfig,
+    private val chained: (String) -> Int = { 0 }
 ) {
     fun report(
         pushed: List<String>,
         result: Coverage.Result
     ): CheckResult {
-        val uncovered = runs(pushed, result.uncovered.toSet()).map(::uncovered)
+        val uncovered = runs(pushed, result.uncovered.toSet() - result.fixed.keys).map(::uncovered)
+        val fixed = result.fixed.map { (commit, blocks) -> fixed(commit, blocks) }
         val findings =
             result.findings.flatMap { (id, findings) ->
                 findings.map {
@@ -43,7 +46,7 @@ class PushReport(
                 "$ref: the change was rebased onto ${it.take(SHORT)}, which no review saw together with the change."
             }
         return CheckResult(
-            violations = if (uncovered.isEmpty()) emptyList() else uncovered + findings,
+            violations = if (uncovered.isEmpty()) fixed else uncovered + findings + fixed,
             notes =
                 records + rebased
         )
@@ -51,14 +54,13 @@ class PushReport(
 
     private fun uncovered(run: List<String>): Violation {
         val from = trees.parents(run.first()).firstOrNull()
+        val start = from?.let(trees::tree) ?: trees.emptyTree
         val lines =
             trees.diffs
-                .changedLines(
-                    from?.let(trees::tree) ?: trees.emptyTree,
-                    checkNotNull(trees.tree(run.last()))
-                ).values
+                .changedLines(start, checkNotNull(trees.tree(run.last())))
+                .values
                 .sum()
-        val kind = if (lines < review.shortLines) "a short review" else "a full review"
+        val kind = if (lines + chained(start) < review.shortLines) "a short review" else "a full review"
         val commits = run.joinToString { "${it.take(SHORT)} (${trees.subject(it)})" }
         val command = "adversarial-review-diff ${from ?: ReviewRange.EMPTY}..${run.last()}"
         return Violation(
@@ -66,6 +68,20 @@ class PushReport(
             null,
             "no review record covers the trees of $commits. Run $kind of $lines changed lines: $command"
         )
+    }
+
+    private fun fixed(
+        commit: String,
+        blocks: List<RecordChain.Block>
+    ): Violation {
+        val closed =
+            blocks.joinToString { block ->
+                val record = checkNotNull(block.closed)
+                "${block.finding.id} of the review record ${block.finding.record.take(SHORT)}, which " +
+                    "${record.id.take(SHORT)} closed at ${record.head.commit?.take(SHORT)}"
+            }
+        val subject = "${commit.take(SHORT)} (${trees.subject(commit)})"
+        return Violation(ref, null, "$subject has the defect of $closed. Push the commit of the fix with it.")
     }
 
     private fun runs(

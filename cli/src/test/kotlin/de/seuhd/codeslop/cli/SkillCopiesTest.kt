@@ -156,6 +156,19 @@ class SkillCopiesTest {
         assertThat(state(root)).isEqualTo(before)
     }
 
+    @Test
+    fun `the review of the first push diffs the whole tree from the empty tree in the copy`() {
+        val root = checkout()
+        val before = state(root)
+
+        sh(block("adversarial-review", "git clone"), root)
+        sh(block("adversarial-review-diff", "hash-object -t tree"), root)
+
+        assertThat(scratch.resolve("change.diff").readText())
+            .contains("+CACHE_SECONDS=21600", "+RETRY_SECONDS=3600", "tests/mac-agent.bats")
+        assertThat(state(root)).isEqualTo(before)
+    }
+
     private companion object {
         const val TIMEOUT = 60L
         val BLOCK = Regex("^ *```sh\\n(.*?)^ *```$", setOf(RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL))

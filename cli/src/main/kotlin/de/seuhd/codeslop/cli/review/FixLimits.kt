@@ -6,9 +6,9 @@ import de.seuhd.codeslop.cli.tests.TestFiles
 
 /**
  * The limits of the cheap reviews (ADR 016): A short review covers fewer than `[review] short-lines` changed lines over
- * its chain since the last full review. A verification pass changes only the production files that a finding of the
- * chain names, by at most `[review] verify-lines` lines since the last full review. The tests, the test data, the
- * changelog, and the documents count as part of a fix.
+ * its chain since the last full review, in whatever order the records were written. A verification pass changes only
+ * the production files that a finding of the chain names, by at most `[review] verify-lines` lines since the last full
+ * review. The tests, the test data, the changelog, and the documents count as part of a fix.
  */
 class FixLimits(
     private val trees: Trees,
@@ -20,20 +20,40 @@ class FixLimits(
         base: String,
         lines: Int
     ): List<Violation> {
-        val records = store.all().first
-        var total = lines
-        var tree = base
-        var prior = records.filter { it.head.tree == tree }.maxByOrNull { it.time }
-        while (prior != null && prior.kind != ReviewRecord.FULL) {
-            val time = prior.time
-            total += prior.lines
-            tree = prior.base.tree
-            prior = records.filter { it.head.tree == tree && it.time < time }.maxByOrNull { it.time }
-        }
+        val total = lines + since(base, store.all().first)
         val message =
             "The change has $total changed lines since the last full review, and a short review covers fewer than " +
                 "[review] short-lines = ${limits.shortLines}. Run a full review."
         return listOfNotNull(Violation(KIND, null, message).takeIf { total >= limits.shortLines })
+    }
+
+    /** Whether the short review [record] stays below `[review] short-lines` over its chain of [records]. */
+    fun withinShort(
+        record: ReviewRecord,
+        records: List<ReviewRecord>
+    ): Boolean = record.lines + since(record.base.tree, records) < limits.shortLines
+
+    /**
+     * The changed lines of the short reviews and verification passes of [records] that lead to [tree] since the last
+     * full review, on the path with the most lines.
+     */
+    fun since(
+        tree: String,
+        records: List<ReviewRecord>
+    ): Int = since(tree, records.groupBy { it.head.tree }, mutableMapOf(), emptySet())
+
+    private fun since(
+        tree: String,
+        ending: Map<String, List<ReviewRecord>>,
+        known: MutableMap<String, Int>,
+        path: Set<String>
+    ): Int {
+        val before = ending[tree].orEmpty()
+        return if (tree in path || before.isEmpty() || before.any { it.kind == ReviewRecord.FULL }) {
+            0
+        } else {
+            known.getOrPut(tree) { before.maxOf { it.lines + since(it.base.tree, ending, known, path + tree) } }
+        }
     }
 
     /** The violations of a verification pass after [previous] up to the tree [head]. */

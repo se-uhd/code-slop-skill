@@ -115,8 +115,12 @@ object ReviewCommands {
         val updates = PushCheck.Update.parse(input)
         val pin =
             updates
-                .firstNotNullOfOrNull { update -> check.configCommit(update, url)?.let(pinned::at) }
-                ?.takeIf { it.version != Cli.VERSION && env[DELEGATED] == null }
+                .firstNotNullOfOrNull { update ->
+                    check.remotes
+                        .source(update, url)
+                        .config
+                        ?.let(pinned::at)
+                }?.takeIf { it.version != Cli.VERSION && env[DELEGATED] == null }
         return if (pin == null) {
             terminal.report(check.check(updates, url))
         } else {
