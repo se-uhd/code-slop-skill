@@ -98,9 +98,11 @@ class ExemptChangesTest {
         val file = "gradle/verification-metadata.xml"
         val other = { text: String -> text.replace(OTHER_LINE, "$OTHER_LINE\n      <sha256 value=\"2\"/>") }
         val renamed = component("2027-01").replace("name=\"code-slop-models\"", "name=\"code-slop-detekt\"")
+        val checksum = component("2027-01").replace("value=\"${"2027-01".hashCode()}\"", "value=\"0\"")
 
         assertThat(exempt(file, component("2026-12_rev4"), component("2026-12_rev3"))).isFalse()
         assertThat(exempt(file, component("2027-01"), renamed)).isFalse()
+        assertThat(exempt(file, component("2027-01"), checksum)).isFalse()
         assertThat(exempt(file, component("2026-12_rev3"), other(component("2026-12_rev4")))).isFalse()
         assertThat(exempt(file, other(component("2026-12_rev3")), component("2026-12_rev4"))).isFalse()
     }
