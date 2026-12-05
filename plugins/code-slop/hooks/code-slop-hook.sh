@@ -103,9 +103,19 @@ hookspath() {
     printf '%s\n' "${path:-.githooks}"
 }
 
-# The path $1 with the real path of its deepest existing directory, relative to the directory $2 when it is relative.
+# The path $1 with the real path of its deepest existing directory, relative to the directory $2 when it is relative,
+# and without . and .., also in the part that does not exist.
 canonical() {
     case $1 in /*) path=$1 ;; *) path=$2/$1 ;; esac
+    path=$(printf '%s\n' "$path" | awk -F / '{
+        k = 0
+        for (i = 1; i <= NF; i++) {
+            if ($i == "" || $i == ".") continue
+            if ($i == "..") { if (k > 0) k--; continue }
+            part[++k] = $i
+        }
+        out = ""; for (i = 1; i <= k; i++) out = out "/" part[i]
+        print (out == "" ? "/" : out) }')
     rest=
     while [ ! -d "$path" ]; do
         rest=/${path##*/}$rest
@@ -150,9 +160,12 @@ segments() {
 # directory $4 at first. It refuses a write of alias.*, core.hooksPath, an include, or the upstream of a branch in the
 # configuration of Git, and a write of refs/remotes/. It also refuses a write below the directory code-slop of the Git
 # directory, whose path is $1 or the real path $2, by the path of each word after the changes of the directory. A
-# pattern or an expansion below the Git directory goes to the user. A write of core.hooksPath that names the directory
-# $3 of the Git hooks turns the hooks on and passes. It prints the kind of the first refusal. For each fetch from a
-# remote whose URL the caller checks, it prints fetch <remote>, or fetch :all for the default or all remotes.
+# pattern or an expansion below the Git directory goes to the user, and so does an expansion in a command that removes
+# or overwrites files. So do -c and --config-env of git and a git command that runs another command. A write of
+# core.hooksPath that names the directory $3 of the Git hooks turns the hooks on and passes. It prints the kind of the
+# first refusal, or ask <kind> for a question. For each fetch from a remote whose URL the caller checks, it prints fetch
+# <remote>, or fetch :all for the default or all remotes. For a branch that tracks a start point, it prints track
+# <start point>.
 refusals() {
     awk -v common="$1" -v real="$2" -v hooks="$3" -v cwd="$4" -v home="$HOME" '
         function plain(path) { sub(/^\.\//, "", path); sub(/\/+$/, "", path); return path }
@@ -209,6 +222,24 @@ refusals() {
             enabling = tolower(p[1]) == "core.hookspath" && k == 2 && plain(p[2]) == plain(hooks)
             return enabling ? "" : "config"
         }
+        function runs(command, first,    j) {
+            for (j = first; j <= m; j++) {
+                if (command == "rebase" && w[j] ~ /^(-x|--exec)(=|$)/) return 1
+                if (command == "difftool" && w[j] ~ /^(-x|--extcmd)(=|$)/) return 1
+                if (command == "bisect" && w[j] == "run") return 1
+                if (command == "submodule" && w[j] == "foreach") return 1
+            }
+            return 0
+        }
+        function tracks(first,    j, tracked) {
+            tracked = 0; start = ""
+            for (j = first; j <= m; j++) {
+                if (w[j] ~ /^(-t|--track)(=|$)/ || w[j] ~ /^-[a-zA-Z]*t[a-zA-Z]*$/ && w[j] !~ /^--/) tracked = 1
+                else if (w[j] ~ /^(-b|-B|-c|-C|--orphan)$/) j++
+                else if (w[j] !~ /^-/) start = w[j]
+            }
+            return tracked
+        }
         function branch(first,    j, remotes, deleting) {
             for (j = first; j <= m; j++) {
                 if (w[j] ~ /^(-u|--set-upstream-to|--set-upstream|--unset-upstream)(=|$)/) return "upstream"
@@ -235,9 +266,14 @@ refusals() {
                     refused = "config"; exit
                 }
                 if (tolower(w[i]) ~ /^--config-env=(alias\.|include|core\.hookspath)/) { refused = "config"; exit }
-                if (w[i] ~ /^(-C|-c|--git-dir|--work-tree|--namespace|--config-env)$/) { i++; continue }
+                if (w[i] ~ /^(-c|--config-env)(=|$)/ || w[i] ~ /^-c./) { asked = "option"; exit }
+                if (w[i] ~ /^(-C|--git-dir|--work-tree|--namespace)$/) { i++; continue }
                 if (w[i] ~ /^-/) continue
                 command = w[i]; break
+            }
+            if (runs(command, i + 1)) { asked = "runs"; exit }
+            if ((command == "branch" || command == "switch" || command == "checkout") && tracks(i + 1)) {
+                print "track " start
             }
             if (command == "config") { kind = config(i + 1); if (kind != "") { refused = kind; exit } }
             if (command == "branch") { kind = branch(i + 1); if (kind != "") { refused = kind; exit } }
@@ -260,6 +296,7 @@ refusals() {
         }
         END {
             if (refused != "") { print refused; exit }
+            if (asked != "") { print "ask " asked; exit }
             lower = tolower(all)
             named = lower ~ /git-(common-)?dir[^[:space:]]*\n\/code-slop|--git-path[[:space:]]+code-slop/
             count = split(all, lines, "\n"); dir = cwd; top = 0
@@ -280,16 +317,19 @@ refusals() {
                     (name ~ /^(sh|bash|zsh|dash)$/ && w[first + 1] ~ /code-slop\.sh$/) ||
                     (name == "mise" && lines[l] ~ /[[:space:]]code-slop([[:space:]]|$)/)
                 destroys = name == "find" && lines[l] ~ /-(delete|exec|execdir|ok|okdir|fprint|fls)/
+                removes = name ~ /^(rm|rmdir|mv|unlink|truncate|shred|dd|ln|cp)$/ || destroys
                 rest = lines[l]; gsub(/[0-9]*>[[:space:]]*\/dev\/null/, "", rest); sub(/[0-9]*>[[:space:]]*$/, "", rest)
                 touches = (dir != "?" && state(dir)) || (named && !cli && !reader(name))
                 maybe = dir == "?" && lines[l] ~ /code-slop/
+                target = 0
                 for (j = first + 1; j <= m; j++) {
-                    word = w[j]; sub(/^[0-9]*>+/, "", word)
+                    word = w[j]; written = target || word ~ /^[0-9]*>/; target = word ~ /^[0-9]*>+$/
+                    sub(/^[0-9]*>+/, "", word)
                     if (word == "" || word ~ /^-/) continue
                     if (word ~ /[$*?[]/) {
                         prefix = word; sub(/[$*?[].*$/, "", prefix); sub(/[^\/]*$/, "", prefix)
                         path = resolve(dir, prefix == "" ? "." : prefix)
-                        if (path == "?" || below(path)) maybe = 1
+                        if (path == "?" || below(path) || ((removes || written) && word ~ /[$]/)) maybe = 1
                         continue
                     }
                     path = resolve(dir, word)
@@ -342,7 +382,13 @@ reads, such as an alias or core.hooksPath, so that git could skip the hook pre-p
     fi
     common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
     found=$(printf '%s\n' "$texts" | refusals "$common" "$(canonical "$common" /)" "$(hookspath)" "$(eventdir)")
-    case $(printf '%s\n' "$found" | grep -E '^(config|upstream|remotes|state|state\?)$' | head -n 1) in
+    case $(printf '%s\n' "$found" | grep -E '^(config|upstream|remotes|state|state\?|ask .*)$' | head -n 1) in
+    'ask option')
+        ask "git has the option -c or --config-env, which can set a hook, an editor, or another command that pushes \
+without the hook pre-push, which checks the review records of a push." ;;
+    'ask runs')
+        ask "the git command runs another command, such as rebase --exec, bisect run, difftool --extcmd, or \
+submodule foreach, which can push without the hook pre-push, which checks the review records of a push." ;;
     config*)
         deny "the command writes alias.*, core.hooksPath, or an include of the configuration of Git, by which git \
 could push without the hook pre-push, which checks the review records of the push. Ask the user to change the \
@@ -362,6 +408,19 @@ and the records of the session. Only the CLI of code-slop writes there, such as 
 read, so it may write below the directory code-slop, which holds the review records. Only the CLI of code-slop \
 writes there." ;;
     esac
+    remotes=$(git -C "$(eventdir)" remote 2>/dev/null)
+    for start in $(printf '%s\n' "$found" | sed -n 's/^track //p'); do
+        tracked=
+        for remote in $remotes; do
+            case $start in "$remote"/* | refs/remotes/"$remote"/*) tracked=yes ;; esac
+        done
+        [ -n "$tracked" ] || deny "the command makes the branch $start, which is no branch of a remote, the upstream of a \
+branch. The guard reads the hook pre-push from the upstream on a remote. Track a branch of a remote, such as origin/main."
+    done
+    if printf '%s\n' "$found" | grep -q -x 'track '; then
+        deny "the command makes a branch track the current branch or another local branch. The guard reads the hook \
+pre-push from the upstream on a remote. Track a branch of a remote, such as origin/main."
+    fi
     for remote in $(printf '%s\n' "$found" | sed -n 's/^fetch //p'); do
         if [ "$remote" = :all ]; then
             urls=$(git -C "$(eventdir)" config --get-regexp '^remote\..*\.url$' 2>/dev/null | sed 's/^[^ ]* //')
@@ -407,16 +466,20 @@ eventroot() {
     fi
 }
 
-# Whether the CLI checks what a shell command changed, where the guard applies (ADR 016 of code-slop). It does when the
-# file guard holds a note that no output has given the user yet, or when the hooks of the worktree of the event differ
-# from its line in that file. It also does when a reflog of refs/remotes/ changed after that file, such as by a push.
+# Whether the CLI checks what a shell command changed (ADR 016 of code-slop). It does when a reflog of refs/remotes/
+# changed after the file guard, such as by a push. Where the guard applies, it also does when that file holds a note
+# that no output has given the user yet. It also does when the hooks of the worktree of the event differ from there.
 watched() {
     printf '%s' "$event" | grep -E -i -q '"tool_name" *: *"(bash|powershell)"' || return 1
-    guarded || return 1
+    common=$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
     state=$common/code-slop/guard
+    # A push after the last check counts by the rules of its old commit, also where the turn requires no records.
+    [ -f "$state" ] && [ -n "$(find "$common/logs/refs/remotes" -type f -newer "$state" 2>/dev/null | head -n 1)" ] &&
+        return 0
+    guarded || return 1
     [ -f "$state" ] || return 0
     tab=$(printf '\t')
-    grep -q "^note$tab" "$state" && return 0
+    grep -q -E "^(note|change)$tab" "$state" && return 0
     worktree=$(eventroot)
     [ "$(grep -F "hooks$tab$worktree$tab" "$state" | head -n 1)" = "hooks$tab$worktree$tab$(hooksstate "$worktree")" ] ||
         return 0

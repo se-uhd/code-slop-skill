@@ -51,14 +51,17 @@ internal class ShellLine private constructor(
 
     /**
      * A simple command: its [words], its standard input or null, the operator after it, and the [files] it reads.
-     * [environment] holds the changes of the environment before its name, such as `X=1` or `-u X` of `env`.
+     * [environment] holds the changes of the environment before its name, such as `X=1` or `-u X` of `env`. [depth] is
+     * the count of the subshells around it, and [writes] says whether it redirects its output into a file.
      */
     data class Command(
         val words: List<String>,
         val stdin: String?,
         val operator: String?,
         val files: ShellFiles,
-        val environment: List<String> = emptyList()
+        val environment: List<String> = emptyList(),
+        val depth: Int = 0,
+        val writes: Boolean = false
     ) {
         /** The name of the command without its directory and without leading assignments, such as `gh`. */
         val name: String
@@ -75,11 +78,14 @@ internal class ShellLine private constructor(
         fun source(name: String): String = if (name == "-" || name in STDIN) "the standard input" else "the file $name"
     }
 
-    private class Builder {
+    private class Builder(
+        val depth: Int = 0
+    ) {
         val words = mutableListOf<String>()
         var stdin: String? = null
         var operator: String? = null
         var pipedFrom: Builder? = null
+        var writes = false
     }
 
     private fun build(builder: Builder): Command =
@@ -87,7 +93,9 @@ internal class ShellLine private constructor(
             builder.words.toList(),
             builder.stdin ?: builder.pipedFrom?.let { ShellOutput.of(build(it)) },
             builder.operator,
-            files
+            files,
+            depth = builder.depth,
+            writes = builder.writes
         )
 
     private class Heredoc(
@@ -125,9 +133,9 @@ internal class ShellLine private constructor(
         private val nested: Boolean
     ) {
         private val commands = mutableListOf<Builder>()
-        private var current = Builder()
+        private var depth = if (nested) 1 else 0
+        private var current = Builder(depth)
         private var word: StringBuilder? = null
-        private var depth = 0
 
         fun run(): List<Builder> {
             while (!cursor.atEnd) {
@@ -152,7 +160,7 @@ internal class ShellLine private constructor(
         }
 
         private fun closes(c: Char): Boolean =
-            (c == ')' && nested && depth == 0).also { closing -> if (closing) cursor.pos++ }
+            (c == ')' && nested && depth == 1).also { closing -> if (closing) cursor.pos++ }
 
         private fun blank() {
             endWord()
@@ -193,7 +201,7 @@ internal class ShellLine private constructor(
                 val named = built.words.dropWhile(ASSIGNMENT::matches)
                 if (named.firstOrNull()?.substringAfterLast('/') == "tee") files.tee(named) { build(built).stdin }
             }
-            val next = Builder()
+            val next = Builder(depth)
             if (operator == "|" || operator == "|&") next.pipedFrom = current.takeIf { it.words.isNotEmpty() }
             current = next
         }
@@ -230,6 +238,7 @@ internal class ShellLine private constructor(
         val duplicate = operator.endsWith("&") && target?.all { it.isDigit() || it == '-' } != false
         val output = descriptor == null || descriptor == "1" || operator.startsWith("&")
         if (target != null && '>' in operator && !duplicate) {
+            command.writes = command.writes || target != "/dev/null"
             files.write(target, append = ">>" in operator) { if (output) ShellOutput.of(build(command)) else null }
         }
     }

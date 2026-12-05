@@ -35,15 +35,24 @@ object PushHooks {
     }
 
     /**
-     * The commit whose hook counts for a push to [remote] from [directory]: the upstream commit of the branch, or the
-     * default branch of the remote, each only when it holds `<path>/pre-push`, or null without one.
+     * The commit whose hook counts for a push to [remote] from [directory], or null without one. It is the upstream
+     * commit of the branch on a remote, or the default branch of the remote, each only when it holds `<path>/pre-push`.
      */
     fun reference(
         directory: Path,
         path: String,
         remote: String?
     ): String? {
-        val upstream = Git.run(directory, "rev-parse", "-q", "--verify", "@{upstream}")
+        // ADR-016 an upstream that is a local branch counts as none, since the agent can commit to it
+        val tracked =
+            Git
+                .run(
+                    directory,
+                    "rev-parse",
+                    "--symbolic-full-name",
+                    "@{upstream}"
+                )?.startsWith("refs/remotes/")
+        val upstream = Git.run(directory, "rev-parse", "-q", "--verify", "@{upstream}")?.takeIf { tracked == true }
         val name = remoteName(directory, remote)
         val defaults = name?.let { listOf("$it/HEAD", "$it/main", "$it/master") }.orEmpty()
         return (listOfNotNull(upstream) + defaults.mapNotNull { ref -> commit(directory, "refs/remotes/$ref") })

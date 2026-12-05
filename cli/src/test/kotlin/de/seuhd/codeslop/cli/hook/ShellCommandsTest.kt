@@ -102,6 +102,14 @@ class ShellCommandsTest {
     }
 
     @Test
+    fun `counts the subshells around each command and marks a command that redirects its output into a file`() {
+        val commands = resolve("(cd a; ls); git push > out.txt; bash -c \"cd b\"; echo x 2>&1").commands
+
+        assertThat(commands.map { it.depth }).containsExactly(1, 1, 0, 1, 0)
+        assertThat(commands.map { it.writes }).containsExactly(false, false, true, false, false)
+    }
+
+    @Test
     fun `parses the string of nested shells up to a depth of eight`() {
         val nested = (1..8).fold("gh pr view") { line, _ -> "bash -c ${quote(line)}" }
         val deeper = "bash -c ${quote(nested)}"

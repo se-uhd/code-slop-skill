@@ -197,4 +197,45 @@ class OutsidePushTest {
         assertThat(decided?.get("permissionDecision")).isNull()
         assertThat(decided?.get("additionalContext")).isNotNull()
     }
+
+    private fun covered() {
+        val base = reviews.head()
+        check(remote.toFile().isDirectory)
+        val reviewed = reviews.commit("src/app.sh", "echo two\n")
+        reviews.record(base, reviewed)
+        clone.write("src/app.sh", "echo two\n")
+        clone.commit("feat: say two\n\n- Say two")
+    }
+
+    @Test
+    fun `ends a change of the directory with its subshell, so that the push runs in the project`() {
+        covered()
+
+        val pushed = decision("claude", "(cd ${clone.root}); git push origin HEAD:main")
+
+        assertThat(pushed).isEqualTo("ask")
+    }
+
+    @Test
+    fun `O-N2 counts a command of a pipeline with an output redirection as one that changes a repository`() {
+        covered()
+        val head = clone.git("rev-parse", "HEAD")
+
+        val written =
+            decision(
+                "claude",
+                "echo $head > ${clone.root}/.git/refs/heads/main && git -C ${clone.root} push origin main"
+            )
+
+        assertThat(written).isEqualTo("ask")
+    }
+
+    @Test
+    fun `O-N3 compares the paths of URLs without regard to case`() {
+        uncovered()
+        reviews.repository.git("remote", "add", "gh", "git@example.invalid:Se-Uhd/Repo.git")
+
+        assertThat(decision("claude", "git -C ${clone.root} push https://example.invalid/se-uhd/repo main"))
+            .isEqualTo("deny")
+    }
 }

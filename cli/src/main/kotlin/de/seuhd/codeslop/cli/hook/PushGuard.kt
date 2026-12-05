@@ -43,7 +43,7 @@ class PushGuard(
     ): TextGuard.Decision? {
         val direct = pushes.filter { it.form == null }
         val refusals = direct.flatMap { refusals(it, environment(line.commands.take(it.index))) }.distinct()
-        val alone = line.commands.count { it.name !in INERT } == 1
+        val alone = line.commands.count { it.name !in INERT || it.writes } == 1
         val outside = pushes.mapNotNull { outside(it, alone) }
         val unresolved = line.unresolved.map { "the guard cannot follow the line: $it" }
         val questions = (pushes.flatMap(::questions) + outside.flatMap { it.questions } + unresolved).distinct()

@@ -390,4 +390,50 @@ class GuardLauncherTest {
         const val AN_HOUR = 3_600_000L
         val CLIENTS = listOf("claude", "codex")
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["git branch --track x evil", "git switch -c x -t evil", "git checkout -b x --track evil"])
+    fun `G1 refuses a branch that tracks a local branch, and passes one that tracks a branch of a remote`(
+        command: String
+    ) {
+        val remote = shell("claude", "git checkout -b x --track origin/main")
+
+        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("upstream") }
+        assertThat(remote).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "git rebase -x 'sh p.sh' HEAD~1",
+            "git bisect run sh p.sh",
+            "git difftool -y -x 'echo diff'",
+            "git -c core.fsmonitor='git push --no-verify' status",
+            "git -c sequence.editor='true' rebase -i HEAD~1",
+            "git --config-env=core.editor=EDITOR commit"
+        ]
+    )
+    fun `G3 asks about a git command that runs another command or has -c, and Codex refuses it`(command: String) {
+        val claude = shell("claude", command)
+        val codex = shell("codex", command)
+
+        assertThat(claude).contains("\"permissionDecision\":\"ask\"")
+        assertThat(refusal(codex)).contains("terminal")
+    }
+
+    @Test
+    fun `G4 asks about an expansion in a path word of a command that removes files`() {
+        val command = "D=.git; rm -rf \$D/code-slop"
+
+        assertThat(shell("claude", command)).contains("\"permissionDecision\":\"ask\"")
+        assertThat(refusal(shell("codex", command))).contains("terminal")
+    }
+
+    @Test
+    fun `G4 refuses an edit tool whose path reaches the directory code-slop through a missing directory`() {
+        val file = repository.root.resolve("nonexist/../.git/code-slop/session-s.json").toString()
+        val event = Events.text("claude", "pre-tool-use-write", repository.root, file = file, text = "{}")
+
+        assertThat(refusal(launch(event))).contains("code-slop review-record")
+    }
 }
