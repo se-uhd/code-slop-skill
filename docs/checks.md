@@ -405,7 +405,7 @@ and a limit below 0 are a failure of both commands.
 | `remotes` | none | the remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror |
 | `witnessed` | `false` | whether a record without the witness of the subagents of its review is refused |
 | `verify-lines` | 200 | the changed lines of production files that the fixes since the last full review may have in a verification pass |
-| `short-lines` | 30 | the changed lines since the last full review below which a short review suffices |
+| `short-lines` | 30 | the changed lines since the last full review, without the exempt changes, below which a short review suffices |
 | `remind-commits`, `remind-hours` | 5, 24 | the unpushed commits and the hours of the oldest one after which the reminder of ADR 016 names the review |
 
 An entry of `exempt` with `lines` exempts a change of the file only when each removed and added line matches the

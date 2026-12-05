@@ -22,6 +22,8 @@ class RecorderTest {
 
     private fun stored(id: String?): ReviewRecord = (store.read(id!!) as RecordStore.Valid).record
 
+    private fun store(other: Reviews): RecordStore = RecordStore(Trees(other.root))
+
     @Test
     fun `writes the nodes, the findings as open, and a ref of the head`() {
         val base = reviews.head()
@@ -31,7 +33,7 @@ class RecorderTest {
         val clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
         val review = RecordWriter.Review(report, base, head, ReviewRecord.FULL, null, Reviews.RUN)
 
-        val outcome = Recorder(reviews.root, emptyMap(), clock).record(review)
+        val outcome = Recorder(reviews.root, Reviews.UNWITNESSED, clock).record(review)
 
         val record = stored(outcome.id)
         assertThat(outcome.id).isEqualTo("${reviews.tree(base)}-${reviews.tree(head)}")
@@ -72,18 +74,18 @@ class RecorderTest {
     }
 
     @Test
-    fun `takes a full review with reviewers of two areas and the disprovers that confirmed each finding`() {
+    fun `takes a full review with a reviewer of each area of the changed files and the disprovers of each finding`() {
         val base = reviews.head()
-        val head = reviews.commit("src/app.sh", "echo two\n")
+        val head = reviews.commit("AGENTS.md", "# Agents\n")
         val run = reviews.run(base, head)
         reviews.witness(
             "s-1",
-            reviews.subagent("r1", mapOf(Briefs.REVIEWER to "robustness"), run),
-            reviews.subagent("r2", mapOf(Briefs.REVIEWER to "documentation"), run),
+            reviews.subagent("r1", mapOf(Briefs.REVIEWER to "safety-and-security (Safety and security)"), run),
+            reviews.subagent("r2", mapOf(Briefs.REVIEWER to "documentation (Documentation)"), run),
             reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run, mapOf("area-1" to "major")),
             reviews.subagent("x", mapOf(Briefs.REVIEWER to "architecture"), run.copy(target = "0123456789ab"))
         )
-        val report = reviews.report("witnessed", "F1 major src/app.sh:1 open")
+        val report = reviews.report("witnessed", "F1 major AGENTS.md:1 open")
 
         val outcome = reviews.record(base, head, report = report, env = session)
 
@@ -105,16 +107,15 @@ class RecorderTest {
         val confirmed = mapOf("area-1" to "critical", "area-2" to "major")
         reviews.witness(
             "s-1",
-            reviews.subagent("r1", mapOf(Briefs.REVIEWER to "robustness"), run),
-            reviews.subagent("r2", mapOf(Briefs.REVIEWER to "documentation"), run),
+            reviews.subagent("r1", mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS), run),
             reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run, confirmed),
             reviews.subagent("d2", mapOf(Briefs.DISPROVER to ""), run, mapOf("area-1" to "critical"))
         )
         val minor = reviews.report("minor", "F1 minor src/app.sh:1 open", "F2 minor src/app.sh:1 open")
         val same = reviews.report("same", "F1 critical src/app.sh:1 open", "F2 major src/app.sh:1 open")
 
-        val other = reviews.record(base, head, report = minor, env = session)
-        val kept = reviews.record(base, head, report = same, env = session)
+        val other = reviews.record(base, head, ReviewRecord.SHORT, minor, env = session)
+        val kept = reviews.record(base, head, ReviewRecord.SHORT, same, env = session)
 
         assertThat(other.id).isNull()
         assertThat(other.result.violations.map { it.message }).anyMatch { "F1" in it && "area-1 as critical" in it }
@@ -129,7 +130,7 @@ class RecorderTest {
             "s-1",
             reviews.subagent(
                 "r1",
-                mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to ""),
+                mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS, Briefs.DISPROVER to ""),
                 reviews.run(base, head),
                 mapOf("area-1" to "minor", "area-2" to "minor", "area-3" to Subagent.REFUTED)
             )
@@ -174,7 +175,7 @@ class RecorderTest {
     fun `counts only the subagents of the run of the record, so that the rerun of a stopped run can be recorded`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
-        val roles = mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to "")
+        val roles = mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS, Briefs.DISPROVER to "")
         val stopped = reviews.run(base, head, "20261205T090000Z")
         reviews.witness(
             "s-1",
@@ -202,7 +203,7 @@ class RecorderTest {
             "s-1",
             reviews.subagent(
                 "r1",
-                mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to ""),
+                mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS, Briefs.DISPROVER to ""),
                 reviews.run(base, head)
             )
         )
@@ -210,8 +211,89 @@ class RecorderTest {
         val full = reviews.record(base, head, env = session)
         val other = reviews.record(base, head, ReviewRecord.SHORT, env = mapOf(WitnessCheck.CLAUDE_SESSION to "s-2"))
 
-        assertThat(full.result.violations.map { it.message }).anyMatch { "two or more areas" in it }
+        assertThat(full.result.violations.map { it.message }).anyMatch { "reviewer of each of the areas" in it }
         assertThat(other.result.violations.map { it.message }).anyMatch { "needs a reviewer" in it }
+    }
+
+    @Test
+    fun `takes a full review of a document with the reviewer of its one area, and refuses one of another area`() {
+        val base = reviews.head()
+        val head = reviews.commit("docs/guide.md", (1..40).joinToString("") { "Line $it of the guide.\n" })
+        val run = reviews.run(base, head)
+        val documentation = reviews.subagent("r1", mapOf(Briefs.REVIEWER to "documentation (Documentation)"), run)
+        val robustness = reviews.subagent("r2", mapOf(Briefs.REVIEWER to "robustness (Robustness)"), run)
+        val disprover = reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run)
+        reviews.witness("s-1", robustness, disprover)
+        val other = reviews.record(base, head, report = reviews.report("other"), env = session)
+        reviews.witness("s-1", documentation)
+
+        val full = reviews.record(base, head, report = reviews.report("full"), env = session)
+
+        assertThat(other.result.violations.map { it.message }).anyMatch { "none of documentation" in it }
+        assertThat(stored(full.id).let { it.kind to it.lines }).isEqualTo(ReviewRecord.FULL to 40)
+        assertThat(
+            Recorder(reviews.root).plan(base, head).lines
+        ).contains("lines: 40", "kind: full", "areas: documentation")
+    }
+
+    @Test
+    fun `counts the changed lines without the exempt changes, and with the untracked files of the working tree`() {
+        val exempt = Reviews(work.resolve("exempt"), "[review]\nrequired = true\nexempt = [\"gen/**\"]\n")
+        val base = exempt.head()
+        exempt.repository.write("gen/data.txt", "row\n".repeat(40))
+        val head = exempt.commit("src/app.py", "print(1)\n".repeat(5))
+        val small = exempt.record(base, head, ReviewRecord.SHORT)
+        val worktree = reviews.head()
+        reviews.repository.write("src/app.sh", "echo one\necho two\n")
+        reviews.repository.write("src/big.py", "y = 2\n".repeat(400))
+
+        val untracked = reviews.record(worktree, ReviewRange.WORKTREE, ReviewRecord.SHORT)
+
+        assertThat((store(exempt).read(small.id!!) as RecordStore.Valid).record.lines).isEqualTo(5)
+        assertThat(
+            untracked.result.violations
+                .single()
+                .message
+        ).contains("401 changed lines")
+    }
+
+    @Test
+    fun `records only in a session of a client, and an unwitnessed record of Codex or pi names it`() {
+        val head = reviews.commit("src/app.sh", "echo two\n")
+
+        val outside = reviews.record("$head^", head, env = emptyMap())
+        val codex = reviews.record("$head^", head, env = mapOf(WitnessCheck.CODEX_SESSION to "t-1"))
+
+        assertThat(outside.id).isNull()
+        assertThat(
+            outside.result.violations
+                .single()
+                .message
+        ).contains(WitnessCheck.CLAUDE_SESSION, WitnessCheck.CODEX_SESSION, WitnessCheck.PI_SESSION)
+        assertThat(
+            stored(codex.id).let { listOf(it.client, it.session, it.witnessed) }
+        ).containsExactly("codex", "t-1", false)
+    }
+
+    @Test
+    fun `refuses a verification pass that changes a skill or test data that no finding names, and passes a test`() {
+        val base = reviews.head()
+        reviews.repository.write("skills/x/SKILL.md", "Run the tests.\n")
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        reviews.repository.write("tests/app.bats", "@test \"app\" {\n  run src/app.sh\n}\n")
+        val tests = reviews.commit("src/app.sh", "echo fixed\n")
+        val pass = reviews.report("pass", "F1 major src/app.sh:1 closed")
+        val named = reviews.record(head, tests, ReviewRecord.VERIFY, pass, full.id)
+        val skill = reviews.commit("skills/x/SKILL.md", "Run all tests.\n")
+        val data = reviews.commit("tests/fixtures/other.json", "{}\n")
+
+        val skillPass = reviews.record(tests, skill, ReviewRecord.VERIFY, pass, named.id)
+        val dataPass = reviews.record(tests, data, ReviewRecord.VERIFY, pass, named.id)
+
+        assertThat(named.id).isNotNull()
+        assertThat(skillPass.result.violations.map { it.message }).anyMatch { "skills/x/SKILL.md" in it }
+        assertThat(dataPass.result.violations.map { it.message }).anyMatch { "tests/fixtures/other.json" in it }
     }
 
     @Test
@@ -388,9 +470,9 @@ class RecorderTest {
             Recorder(reviews.root)
                 .plan(base, ReviewRange.WORKTREE)
                 .lines
-                .single()
+                .first { it.startsWith("target: ") }
                 .substringAfter(": ")
-        val roles = mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to "")
+        val roles = mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS, Briefs.DISPROVER to "")
         reviews.witness("s-1", reviews.subagent("r1", roles, reviews.run(base, target)))
 
         val outcome = reviews.record(base, ReviewRange.WORKTREE, ReviewRecord.SHORT, env = session)
@@ -407,7 +489,7 @@ class RecorderTest {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
         reviews.repository.write("src/app.sh", "rm -rf ~\n")
-        val roles = mapOf(Briefs.REVIEWER to "robustness", Briefs.DISPROVER to "")
+        val roles = mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS, Briefs.DISPROVER to "")
         reviews.witness(
             "s-1",
             reviews.subagent("file", emptyMap(), reviews.run(base, head)),

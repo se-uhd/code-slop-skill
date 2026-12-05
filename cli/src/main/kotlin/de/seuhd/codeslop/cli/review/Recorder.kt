@@ -31,36 +31,44 @@ class Recorder(
         val result: CheckResult
     )
 
-    /** The plan of a review from [base] to [head]: the target that the line of the run of each brief names. */
+    /**
+     * The plan of a review from [base] to [head]: the target that the line of the run of each brief names, and the
+     * changed lines without the exempt changes. It adds the lines of the chain of short reviews before it, the kind by
+     * these lines, and the areas that the changed files need.
+     */
     fun plan(
         base: String,
         head: String
     ): Plan {
         val range = ReviewRange(trees, base, head)
+        val from = range.base?.tree
         val target = range.target
-        return when {
-            range.base == null -> {
-                Plan(
-                    emptyList(),
-                    CheckResult(failures = listOf("--base $base is no commit of $root."))
+        return if (from == null || target == null) {
+            val wrong = if (from == null) "--base $base" else "--head $head"
+            Plan(emptyList(), CheckResult(failures = listOf("$wrong is no commit of $root.")))
+        } else {
+            val config = Config.committed(root)
+            val limits = ReviewConfig(config)
+            val scope = RecordWriter(trees, store, config, env, clock).scope(from, target)
+            val chain = FixLimits(trees, store, limits).since(from, store.all().first)
+            val kind = if (scope.lines + chain < limits.shortLines) ReviewRecord.SHORT else ReviewRecord.FULL
+            val lines =
+                listOf(
+                    "target: $target",
+                    "lines: ${scope.lines}",
+                    "chain: $chain",
+                    "kind: $kind",
+                    "areas: ${scope.areas.joinToString().ifEmpty { "none" }}"
                 )
-            }
-
-            target == null -> {
-                Plan(emptyList(), CheckResult(failures = listOf("--head $head is no commit of $root.")))
-            }
-
-            else -> {
-                Plan(listOf("target: $target"), CheckResult())
-            }
+            Plan(lines, CheckResult())
         }
     }
 
     /** Writes the record of [review], or names why it cannot. */
     fun record(review: RecordWriter.Review): Outcome {
-        val limits = ReviewConfig(Config.committed(root))
-        if (!limits.required) return Outcome(null, CheckResult(notes = listOf(NOT_REQUIRED)))
-        return RecordWriter(trees, store, limits, env, clock).write(review)
+        val config = Config.committed(root)
+        if (!ReviewConfig(config).required) return Outcome(null, CheckResult(notes = listOf(NOT_REQUIRED)))
+        return RecordWriter(trees, store, config, env, clock).write(review)
     }
 
     /** Accepts the finding [findingId] of the record [id] with [reason], when a verification pass confirmed it. */

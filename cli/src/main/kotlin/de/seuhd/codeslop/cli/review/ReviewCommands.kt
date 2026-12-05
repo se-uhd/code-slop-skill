@@ -1,6 +1,5 @@
 package de.seuhd.codeslop.cli.review
 
-import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.Options
 import de.seuhd.codeslop.cli.Terminal
 import de.seuhd.codeslop.cli.UsageException
@@ -82,7 +81,8 @@ object ReviewCommands {
 
     /**
      * `check-review --pre-push <remote> <url>` checks the refs of a push that `pre-push` gets on stdin, and
-     * `check-review <base>..<head>` a range. It runs the jar that the commit of the remote pins, when it is another.
+     * `check-review <base>..<head>` a range. For each ref, it runs the jar that the commit of its configuration pins,
+     * when that jar is another one.
      */
     fun check(
         terminal: Terminal,
@@ -111,21 +111,37 @@ object ReviewCommands {
         val url =
             options.positional.singleOrNull()
                 ?: throw UsageException("--pre-push takes the name and the URL of the remote")
-        val input = terminal.input.readBytes().toString(Charsets.UTF_8)
-        val updates = PushCheck.Update.parse(input)
-        val pin =
-            updates
-                .firstNotNullOfOrNull { update ->
-                    check.remotes
-                        .source(update, url)
-                        .config
-                        ?.let(pinned::at)
-                }?.takeIf { it.version != Cli.VERSION && env[DELEGATED] == null }
-        return if (pin == null) {
-            terminal.report(check.check(updates, url))
+        val updates = PushCheck.Update.parse(terminal.input.readBytes().toString(Charsets.UTF_8))
+        val byPin =
+            updates.groupBy { update ->
+                check.remotes
+                    .source(update, url)
+                    .config
+                    ?.let(pinned::at)
+                    ?.takeUnless { pinned.runs(it) || env[DELEGATED] != null }
+            }
+        val here = byPin[null]?.let { terminal.report(check.check(it, url)) } ?: CheckResult.EXIT_CLEAN
+        val arguments = listOf("--root", root.toString()) + args
+        val delegated =
+            byPin.mapNotNull { (pin, group) ->
+                pin?.let { pinnedCheck(it, group, pinned, arguments, terminal) }
+            }
+        return (delegated + here).max()
+    }
+
+    private fun pinnedCheck(
+        pin: PinnedJar.Pin,
+        group: List<PushCheck.Update>,
+        pinned: PinnedJar,
+        args: List<String>,
+        terminal: Terminal
+    ): Int {
+        val refs = group.joinToString { it.remoteRef }
+        val input = group.joinToString("") { "${it.localRef} ${it.local} ${it.remoteRef} ${it.remote}\n" }
+        return if (PinnedJar.checks(pin)) {
+            pinned.jar(pin)?.let { delegate(it, args, input, terminal) } ?: terminal.report(notInstalled(pin))
         } else {
-            pinned.jar(pin)?.let { delegate(it, listOf("--root", root.toString()) + args, input, terminal) }
-                ?: terminal.report(CheckResult(failures = listOf(notInstalled(pin))))
+            terminal.report(CheckResult(notes = listOf(unchecked(pin, refs))))
         }
     }
 
@@ -152,9 +168,22 @@ object ReviewCommands {
         return process.waitFor()
     }
 
-    private fun notInstalled(pin: PinnedJar.Pin): String =
-        "The commit of the remote pins code-slop ${pin.version}, whose jar is not installed, so the check did not " +
-            "run. Install it with mise, such as in a checkout of that commit with mise install."
+    private fun notInstalled(pin: PinnedJar.Pin): CheckResult =
+        CheckResult(
+            failures =
+                listOf(
+                    "The commit of the remote pins code-slop ${pin.version}, whose jar is not installed, so the " +
+                        "check did not run. Install it with mise, such as in a checkout of that commit with mise " +
+                        "install."
+                )
+        )
+
+    private fun unchecked(
+        pin: PinnedJar.Pin,
+        refs: String
+    ): String =
+        "code-slop: the commit of the remote pins code-slop ${pin.version}, before ${PinnedJar.FIRST_CHECK_REVIEW}, " +
+            "the first release with check-review, so the push of $refs is not checked."
 
     private val RECORD_OPTIONS =
         setOf("--root", "--report", "--base", "--head", "--kind", "--previous", "--run", "--accepted", "--fixed")

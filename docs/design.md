@@ -982,7 +982,12 @@ of each pushed tree. The skill chooses the kind of a review, which sets its suba
 for each area of the changed files and at least one disprover. A short review has one reviewer for all these areas and
 one disprover, and a range with fewer than `[review] short-lines` changed lines gets one. A verification pass has one
 subagent. The areas follow the changed files, so that a change of documents gets only the reviewer of the
-documentation, and a change that the check of a push exempts gets no review.
+documentation, and a change that the check of a push exempts gets no review. `review-record --plan` prints the changed
+lines and the areas as `review-record` counts them (`ReviewAreas`), so that the skill and the record agree: a test or
+test data needs the fixes at the root cause, and a text file or a file in `docs/` the documentation. `AGENTS.md`,
+`CLAUDE.md`, `SKILL.md`, and a text file in a directory `skills`, `rules`, `agents`, `prompts`, or `commands` need the
+safety and security and the documentation. A configuration, by its name or as TOML, YAML, JSON, XML, or a lock file,
+needs four areas, and any other file all seven.
 
 `--previous <record id>` runs the verification pass after a fix round. Its subagent reruns the reproduction of each open
 finding of the record on the new tree and states it as closed, closed in part, or open. It judges the reason of each
@@ -1406,21 +1411,25 @@ tree>`, with a number after a second record of the same trees. `--base empty` st
 of a whole repository before its first push. `review-record --plan --base <commit> --head <commit or worktree>` prints
 the plan of a review before its subagents start: the line `target:` gives the target of the line of the run of each
 brief, which is the head commit, or for the working tree the tree of its tracked, staged, and untracked files without
-the secret files. A record and the copy of its report are in `<git-common-dir>/code-slop/reviews/<id>/`
-(`RecordStore`), and the local ref `refs/code-slop/reviews/<id>` keeps the head from `git gc`. A record of the
-working tree takes the tree of the tracked and the staged files, through a copy of the index, as its head, a commit of
-that tree with HEAD as its parent for the ref, and the untracked files without the secret files of rule 3 of the review
-with the object ID of their content. The record holds a node for the base, for each commit of the range, and for the
-working tree, and each finding of section 3 of the report with the node from which its lines exist, which `git blame`
-gives. A finding of a line that the range did not change, or of a file without a line, exists from the base. In a
-repository without `[review] required = true` at HEAD, the command writes nothing and says so. The hash of the record
-and of its report are in `record.json`, and a record whose file or report changed afterwards counts as missing.
+the secret files. The plan also prints the changed lines without the exempt changes, with the untracked files, the lines
+of the chain of short reviews and verification passes before it since the last full review, the kind by these lines, and
+the areas that the changed files need. A record and the copy of its report are in
+`<git-common-dir>/code-slop/reviews/<id>/` (`RecordStore`), and the local ref `refs/code-slop/reviews/<id>` keeps the
+head from `git gc`. A record of the working tree takes the tree of the tracked and the staged files, through a copy of
+the index, as its head, a commit of that tree with HEAD as its parent for the ref, and the untracked files without the
+secret files of rule 3 of the review with the object ID of their content. The record holds a node for the base, for each
+commit of the range, and for the working tree, and each finding of section 3 of the report with the node from which its
+lines exist, which `git blame` gives. A finding of a line that the range did not change, or of a file without a line,
+exists from the base. In a repository without `[review] required = true` at HEAD, the command writes nothing and says
+so. The hash of the record and of its report are in `record.json`, and a record whose file or report changed afterwards
+counts as missing.
 
 `record.json` is JSON with one member on each line, so that a person and the skills read it: `id`, `kind`, `previous`
 (the record before a verification pass), `run` (the run ID), `time`, `nodes` (`commit` and `tree` of each node, the base
 first and the head last), `worktree` and `untracked` for a review of the working tree, `findings`, `witnessed`,
 `client`, `session`, `subagents` (the events of the witness), `cost` (`subagents`, `minutes`, and `tokens`, null where
-unknown), `lines` (the changed lines from the base to the head), `report` (the SHA-256 of `report.md`), and `hash`. Each
+unknown), `lines` (the changed lines from the base to the head without the exempt changes, with the untracked files of
+a review of the working tree), `report` (the SHA-256 of `report.md`), and `hash`. Each
 finding has `id`, `title`, `severity`, `places`, `state`, `node`, `record` (the record that found it), `acceptable` (a
 verification pass stated it as accepted), `reason` (of `--accepted`), and `fixed` (the commit of `--fixed`). The ref of
 the record points to the head commit, or to the commit of the reviewed working tree, which the next verification pass
@@ -1428,12 +1437,15 @@ takes as its base.
 
 `ReportFindings` reads the findings of a report: each heading `### F<n>. <title>` of section 3, with the lines
 `Severity:` (critical, major, or minor), `Files:` with the file and its lines, and `Status:` (open, closed, closed in
-part, or accepted), and the IDs that the reviewers gave the finding in the line `Areas:`, such as `robustness-1`. A
-line of a list, in bold, or continued on an indented line passes. Sections 6 and 8 hold no
-findings. A report with a finding that lacks a line, with an unknown value, or with an ID twice is refused.
-`cli/src/test/resources/variants/review/` holds one report of each kind, converted to this form: the review of
-code-slop 2026-12_rev3 as a full review, the review of its fix as a short review, and pass 2 of the SSH key scan of
-seuhd-infra as a verification pass.
+part, or accepted), and the IDs that the reviewers gave the finding in the line `Areas:`, such as `robustness-1`. A line
+of a list, in bold, or continued on an indented line passes, and the first line of each field counts. A fenced code
+block holds no heading and no line, so that quoted output with a line `## Summary` or `Status: 302 Found` changes no
+finding. A word of the line `Files:` in a code span is a path, such as `Makefile:12`, and a word outside one only with a
+line, a dot, or a slash. Sections 6 and 8 hold no findings. A report with a finding that lacks a line, with an unknown
+value, or with an ID twice is refused. `cli/src/test/resources/variants/review/` holds one report of each kind,
+converted to this form: the review of code-slop 2026-12_rev3 as a full review, the review of its fix as a short review,
+and pass 2 of the SSH key scan of seuhd-infra as a verification pass, and the findings of the Mac agent of seuhd-infra
+with fenced evidence.
 
 ### Witness
 
@@ -1455,22 +1467,24 @@ which no hook has recorded yet. The template `claude-settings.json` registers th
 them only with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists
 the part `review`, which the CLI writes at each prompt from the configuration of HEAD.
 
-`WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command. A subagent
-belongs to the review when its brief fills a role, its line of the run names the run ID of `--run`, the base, and the
-target of the plan, each commit or tree by a prefix of at least 7 characters, and its result is in no other record of
-the session. The run ID keeps the subagents of a stopped run out of its rerun. A review of the working tree compares the
-tree of the working tree at the time of the record with the target of the briefs, so that an edit after the subagents
-ended refuses the record. A full review needs reviewers of two or more areas and a disprover, a short review a reviewer
-and a disprover, also both in one subagent, and a verification pass a verifier. Each finding that a disprover confirmed
-is in the line `Areas:` of one finding of the report, with the severity that the disprover confirmed, and each finding
-of the report names a confirmed finding. The verifier states a verdict on each open finding of the previous record, the
-report gives the same states, and the record takes them from the verifier, also an acceptance. The report has as many
-new findings as the verifier. A refusal names each subagent of the session that the witness left out, with the reason,
-such as a prompt that holds the path of a brief instead of its text. Codex sends the brief encrypted, and pi passes no
-result to its extension, so a record of these clients and of a command outside a client has no witness. Such a record is
-`unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a record comes
-from the events: the subagents, the minutes from the first start to the last end, and the tokens where the client passes
-them.
+`WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command, of
+`CODEX_THREAD_ID` of Codex, or of `PI_SESSION_ID` of pi, and outside a session of these clients `review-record` records
+nothing. A subagent belongs to the review when its brief fills a role, its line of the run names the run ID of `--run`,
+the base, and the target of the plan, each commit or tree by a prefix of at least 7 characters, and its result is in no
+other record of the session. The run ID keeps the subagents of a stopped run out of its rerun. A review of the working
+tree compares the tree of the working tree at the time of the record with the target of the briefs, so that an edit
+after the subagents ended refuses the record. A full review needs a reviewer of each area that the changed files need,
+whose part of the areas names that area alone, and a disprover. A short review needs a reviewer whose part of the areas
+names each of these areas, and a disprover, also both in one subagent. A verification pass needs a verifier. Each
+finding that a disprover confirmed is in the line `Areas:` of one finding of the report, with the severity that the
+disprover confirmed, and each finding of the report names a confirmed finding. The verifier states a verdict on each
+open finding of the previous record, the report gives the same states, and the record takes them from the verifier, also
+an acceptance. The report has as many new findings as the verifier. A refusal names each subagent of the session that
+the witness left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends
+the brief encrypted, and pi passes no result to its extension, so a record of these clients has no witness. Such a
+record is `unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a
+record comes from the events: the subagents, the minutes from the first start to the last end, and the tokens where the
+client passes them.
 
 ### Findings and the fix round
 
@@ -1485,9 +1499,11 @@ the reviewed head as the fix, which the next verification pass checks, and leave
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
 review. A verification pass changes only the production files that a finding of the chain names, by at most
-`[review] verify-lines` lines since the head of the last full review. The tests, the test data in a directory such as
-`test` or `fixtures`, the changelog, and the documents count as part of the fix. Otherwise `review-record` asks for a
-full review.
+`[review] verify-lines` lines since the head of the last full review, without the exempt changes. The tests and the test
+data of a file that a finding names, the changelog, and the files in `docs/` count as part of the fix, and every other
+file, such as a skill, counts as production. A test or test data belongs to a named file when a part of its path
+contains the name of that file without its extension, such as `PushCheckTest.kt` for `PushCheck.kt`. Otherwise
+`review-record` asks for a full review.
 
 ### Check of a push
 
@@ -1499,9 +1515,11 @@ Only the first push of a repository, to a remote that advertises no refs, reads 
 table. A pushed commit is one that neither the commit of the ref, the default branch, nor a remote of `[review]
 remotes` has, so that a push to an old ref does not let its commits pass the next push of the default branch. When
 the clone lacks the commit of the ref or of the default branch, the check stops and asks for `git fetch`. When the
-commit of the configuration pins another version of code-slop in its mise configuration, the command runs the jar of
-that version from the data directory of mise, after the check of its checksum (`PinnedJar`), and fails when the jar is
-missing. A push of `refs/code-slop/` is refused.
+commit of the configuration of a ref pins another jar of code-slop in its mise configuration, by its version or by
+its checksum, the command runs that jar for the lines of this ref from the data directory of mise, after the check of
+its checksum (`PinnedJar`), and fails when the jar is missing. A pin of a release before 2026-12_rev4, the first with
+`check-review`, lets the push of its refs go with a note, so that a consumer can push the update of code-slop. A push
+of `refs/code-slop/` is refused.
 
 `Coverage` starts at the trees of the commits of the remote. A chain of records, linked by `--previous`, reaches from
 its first reached node each later node that no finding blocks. A finding blocks the nodes from its own node up to the

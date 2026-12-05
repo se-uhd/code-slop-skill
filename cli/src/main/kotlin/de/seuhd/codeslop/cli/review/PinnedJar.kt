@@ -1,5 +1,7 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.Cli
+import de.seuhd.codeslop.cli.checks.markdown.Versions
 import de.seuhd.codeslop.cli.config.Toml
 import de.seuhd.codeslop.cli.util.Git
 import de.seuhd.codeslop.cli.vendor.JarPin
@@ -13,7 +15,8 @@ import java.nio.file.Path
  */
 class PinnedJar(
     private val root: Path,
-    private val env: Map<String, String> = System.getenv()
+    private val env: Map<String, String> = System.getenv(),
+    private val running: Path? = running()
 ) {
     /** A pin: the version and the SHA-256 of the jar, or no checksum. */
     data class Pin(
@@ -46,6 +49,11 @@ class PinnedJar(
             }
         }
 
+    /** Whether [pin] names the running jar: its version, and its SHA-256 where the pin and the jar have one. */
+    fun runs(pin: Pin): Boolean =
+        pin.version == Cli.VERSION &&
+            (pin.checksum == null || running == null || JarPin.sha256(running) == pin.checksum)
+
     /** The installed jar of [pin] whose SHA-256 matches the pin, or null. */
     fun jar(pin: Pin): Path? =
         dataDirs()
@@ -70,8 +78,23 @@ class PinnedJar(
             "${env["HOME"] ?: "/nonexistent"}/.local/share/mise"
         ).filter { it.isNotBlank() }.map { Path.of(it) }
 
-    private companion object {
-        const val TOOL = "http:code-slop-cli"
+    companion object {
+        /** The first release of code-slop with `check-review`, before which a pin checks no push. */
+        const val FIRST_CHECK_REVIEW = "2026-12_rev4"
+
+        /** Whether the release of [pin] has `check-review`, which an unknown order of versions assumes. */
+        fun checks(pin: Pin): Boolean = (Versions.compare(pin.version, FIRST_CHECK_REVIEW) ?: 0) >= 0
+
+        private fun running(): Path? =
+            runCatching {
+                Path.of(
+                    PinnedJar::class.java.protectionDomain.codeSource.location
+                        .toURI()
+                )
+            }.getOrNull()
+                ?.takeIf { Files.isRegularFile(it) }
+
+        private const val TOOL = "http:code-slop-cli"
         private val CHECKSUM = Regex("""sha256:([0-9a-f]{64})""")
         private val CONFIGS =
             listOf(

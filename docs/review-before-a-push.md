@@ -36,8 +36,8 @@ apart to stay within the limit of its length.
   changed lines for new defects. Its result is a new record from the old head tree to the new one.
 * A full review is needed again only when the fix changes a production file that no finding names, or when the
   production files of the fixes since the last full review of the branch have more than `[review] verify-lines`
-  changed lines (default 200). The tests and test data of a named file, the changelog, and the documents count as part
-  of the fix.
+  changed lines (default 200). The tests and test data of a named file, the changelog, and the files in `docs/` count
+  as part of the fix.
 * A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
   acceptance that it does not confirm needs the permission of the maintainer: the hook asks before
   `review-record --accepted`, as `TextGuard` asks for a repeated text. A client without such a prompt, such as Codex,
@@ -87,7 +87,8 @@ apart to stay within the limit of its length.
 * `[review] exempt` adds paths with an optional pattern of lines, such as the version in `gradle.properties` without
   the other lines of that file.
 * A change of `[review]`, of `vendor.tsv`, or of a Git hook is never exempt.
-* A range below `[review] short-lines` changed lines (default 30) gets a short review. The limit holds over the chain
+* A range below `[review] short-lines` changed lines (default 30), without its exempt changes and with the untracked
+  files of a review of the working tree, gets a short review. The limit holds over the chain
   since the last full review of the branch, so that many small pushes do not cost less than one batch, and the check
   of a push applies it again, whatever the order of the records. A verification pass without open findings counts as a
   short review.

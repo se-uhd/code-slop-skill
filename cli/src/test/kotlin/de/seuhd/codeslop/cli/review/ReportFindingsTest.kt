@@ -5,7 +5,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * The findings of the reports of `variants/review/`. The review of code-slop 2026-12_rev3 is a full review, the review
- * of its fix a short review, and pass 2 of the SSH key scan of seuhd-infra a verification pass.
+ * of its fix a short review, and pass 2 of the SSH key scan of seuhd-infra a verification pass. The findings of the Mac
+ * agent of seuhd-infra quote their evidence in fenced blocks.
  */
 class ReportFindingsTest {
     private fun report(name: String): ReportFindings =
@@ -56,6 +57,19 @@ class ReportFindingsTest {
     }
 
     @Test
+    fun `skips fenced blocks, takes the first line of each field, and reads a root file without a dot`() {
+        val report = report("fenced-seuhd-infra-mac")
+
+        assertThat(report.problems).isEmpty()
+        assertThat(report.findings.map { "${it.id} ${it.severity} ${it.state} ${it.places.single()} ${it.ids}" })
+            .containsExactly(
+                "F1 major open mac/install.sh:40 [robustness-1]",
+                "F2 critical open mac/keys.sh:12-18 [robustness-2]",
+                "F3 major open Makefile:12 [safety-and-security-1]"
+            )
+    }
+
+    @Test
     fun `names a missing line, an unknown severity or state, a second finding of an ID, and a missing section`() {
         val text =
             "## 3. Findings\n\n### F1. A\n\n- Severity: major\n- Files: `a.kt:1`\n\n" +
@@ -72,5 +86,7 @@ class ReportFindingsTest {
         assertThat(ReportFindings.ofReport("# Review\n").problems.single()).contains("section 3")
         assertThat(ReportFindings.ofReport(text.replace("- Status: done", "- Status: open")).problems.last())
             .contains("two findings")
+        assertThat(ReportFindings.ofReport(text.replace("`a.kt:2`", "the parser")).problems[1])
+            .contains("F2", "the parser")
     }
 }
