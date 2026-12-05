@@ -142,7 +142,7 @@ class ExemptChanges(
         val before = change.removed.mapNotNull { COMPONENT.find(it.text)?.groupValues?.get(1) }
         val after = change.added.mapNotNull { COMPONENT.find(it.text)?.groupValues?.get(1) }
         val later = before.all { b -> after.all { a -> (Versions.compare(a, b) ?: 0) > 0 } }
-        return inside && later
+        return inside && after.isNotEmpty() && later
     }
 
     private fun inComponent(
