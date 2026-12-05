@@ -1638,17 +1638,18 @@ redirection of the standard input, where it names a file relative to the working
   maintainer accepts a finding, in a terminal;
 - an assignment of `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_COMMON_DIR`, or `GIT_EXEC_PATH` in a line
   that runs git, since each can bring an alias or `core.hooksPath` from another configuration;
-- a write of `alias.*`, `core.hooksPath`, `include.path`, or `includeIf.*` by `git config`, by `-c` or `--config-env`
-  of git, by `GIT_CONFIG_KEY_<n>` or `GIT_CONFIG_PARAMETERS`, and the text of a configuration file, such as `[alias]` or
+- a write of `alias.*`, `core.hooksPath`, `include.path`, or `includeIf.*` by `git config`, by `-c` or `--config-env` of
+  git, by `GIT_CONFIG_KEY_<n>` or `GIT_CONFIG_PARAMETERS`, and the text of a configuration file, such as `[alias]` or
   `hooksPath =`, in a command that writes, such as a redirection or `tee`. `git config core.hooksPath <dir>` with the
   directory of `[hook] git-hooks-path` turns the hooks on and passes, as `mise install` runs it;
 - a change of the upstream of a branch or of the remote of a push: `git branch -u`, `--set-upstream-to`,
   `--unset-upstream`, `--track` and `-t` of `git branch`, `switch`, and `checkout` with a start point that is no branch
   of a remote, and a write of `branch.<name>.remote`, `merge`, or `pushRemote` or of `remote.pushDefault`;
-- a write of `refs/remotes/` by `update-ref`, also with `--stdin`, by `symbolic-ref`, `git branch -d -r`, a
-  redirection, or a fetch or pull from a local path with a refspec of `refs/remotes/`, a fetch or pull from a remote
-  whose URL is a local path, and `git remote add` or `set-url` with a local path, because the guard reads the upstream
-  commit and the reflogs of `refs/remotes/` show each push;
+- a write of `refs/remotes/` by `update-ref`, also with `--stdin`, by `symbolic-ref`, `git branch -d -r`, a redirection,
+  or a fetch or pull from a local path with a refspec of `refs/remotes/`, where a name that is no remote with a URL
+  counts as a path, as Git reads it, a fetch or pull from a remote whose URL is a local path, and `git remote add` or
+  `set-url` with a local path, because the guard reads the upstream commit and the reflogs of `refs/remotes/` show each
+  push;
 - a command other than a reader such as `cat` or `ls`, git, or the CLI, or a redirection, whose words name a path below
   `<git-common-dir>/code-slop/`, by the path of each word after `cd`, `pushd`, and `popd`, and a destroying `find` that
   starts above that directory and names it. A pattern or an expansion below the Git directory, and an expansion in a
@@ -1656,8 +1657,12 @@ redirection of the standard input, where it names a file relative to the working
   CLI writes the records there.
 
 It asks the user about `-c` and `--config-env` on any command of git, since a setting such as `core.fsmonitor` or
-`sequence.editor` runs a command, and about a command of git that runs another command: `rebase -x` or `--exec`,
-`bisect run`, `difftool -x` or `--extcmd`, and `submodule foreach`, whatever that command is.
+`sequence.editor` runs a command. Only `-c` with a key that runs no command passes: `color.*`, `core.quotepath`,
+`log.*`, `advice.*`, `i18n.*`, and `column.*`. It also asks about a command of git that runs another command: `rebase
+-x` or `--exec`, `bisect run`, `difftool -x` or `--extcmd`, and `submodule foreach`, whatever that command is. And it
+asks about a line with git that sets `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `EDITOR`, `VISUAL`, `GIT_PAGER`, `PAGER`,
+`GIT_EXTERNAL_DIFF`, `GIT_SSH`, `GIT_SSH_COMMAND`, or `GIT_ASKPASS`, also with `export` or `env`, since git runs the
+value as a command. The values `true`, `:`, `cat`, and the empty value pass.
 
 Before an edit tool (`Edit`, `Write`, `MultiEdit`, `apply_patch`, and `edit` and `write` of pi), the launcher refuses a
 path below `<git-common-dir>/code-slop/`, by the real path of its deepest existing directory after the escapes of JSON
