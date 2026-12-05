@@ -1,14 +1,15 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import java.nio.file.Path
 import java.time.Clock
 
 /**
  * The command `review-record` (ADR 016): It writes the record of a review from its report and the witness of its
- * subagents ([RecordWriter]). The repository at [root] needs `[review] required = true` in the configuration of
- * HEAD, since a record serves only the check of a push.
+ * subagents ([RecordWriter]), and changes the state of a finding with `--accepted` and `--fixed`. The repository at
+ * [root] needs `[review] required = true` in the configuration of HEAD, since a record serves only the check of a push.
  */
 class Recorder(
     private val root: Path,
@@ -31,7 +32,87 @@ class Recorder(
         return RecordWriter(trees, store, limits, env, clock).write(review)
     }
 
+    /** Accepts the finding [findingId] of the record [id] with [reason], when a verification pass confirmed it. */
+    fun accept(
+        id: String,
+        findingId: String,
+        reason: String
+    ): CheckResult =
+        change(id, findingId) { record, finding ->
+            when {
+                reason.trim().split(WORDS).size < 2 -> {
+                    refused(id, "$findingId needs a reason of at least two words.")
+                }
+
+                !finding.acceptable -> {
+                    refused(id, unconfirmed(findingId))
+                }
+
+                else -> {
+                    store.save(replace(record, finding.copy(state = ReportFindings.ACCEPTED, reason = reason.trim())))
+                    CheckResult(notes = listOf("$findingId of $id is accepted."))
+                }
+            }
+        }
+
+    /** Names [commit] as the fix of the finding [findingId] of the record [id] for the next verification pass. */
+    fun fix(
+        id: String,
+        findingId: String,
+        commit: String
+    ): CheckResult =
+        change(id, findingId) { record, finding ->
+            val fix = trees.commit(commit)
+            val head = if (record.worktree) record.head.commit?.let { trees.commit("$it^") } else record.head.commit
+            when {
+                fix == null -> {
+                    CheckResult(failures = listOf("$commit is no commit of $root."))
+                }
+
+                head == null || fix == head || !trees.isAncestor(head, fix) -> {
+                    refused(id, "$commit does not follow the reviewed head ${head?.take(SHORT)}.")
+                }
+
+                else -> {
+                    store.save(replace(record, finding.copy(fixed = fix)))
+                    val pass = "A verification pass closes it: adversarial-review-diff --previous $id."
+                    CheckResult(notes = listOf("$findingId of $id names the fix ${fix.take(SHORT)}. $pass"))
+                }
+            }
+        }
+
+    private fun change(
+        id: String,
+        findingId: String,
+        action: (ReviewRecord, RecordFinding) -> CheckResult
+    ): CheckResult {
+        val loaded = store.read(id)
+        val record = (loaded as? RecordStore.Valid)?.record
+        val finding = record?.findings?.firstOrNull { it.id == findingId }
+        return when {
+            loaded is RecordStore.Invalid -> CheckResult(failures = listOf("The review record $id ${loaded.reason}."))
+            record == null || finding == null -> refused(id, "has no finding $findingId.")
+            else -> action(record, finding)
+        }
+    }
+
+    private fun refused(
+        id: String,
+        message: String
+    ): CheckResult = CheckResult(violations = listOf(Violation(id, null, message)))
+
+    private fun replace(
+        record: ReviewRecord,
+        finding: RecordFinding
+    ): ReviewRecord = record.copy(findings = record.findings.map { if (it.id == finding.id) finding else it })
+
+    private fun unconfirmed(findingId: String): String =
+        "No verification pass of this record confirmed the acceptance of $findingId, so only the maintainer of the " +
+            "repository can accept it. Ask the maintainer, or fix the finding."
+
     private companion object {
+        const val SHORT = 12
+        private val WORDS = Regex("""\s+""")
         const val NOT_REQUIRED =
             "The configuration of HEAD has no [review] required = true, so the push needs no review record, and none " +
                 "was written."

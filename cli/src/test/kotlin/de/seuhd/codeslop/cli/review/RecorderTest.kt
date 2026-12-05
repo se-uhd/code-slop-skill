@@ -176,6 +176,88 @@ class RecorderTest {
     }
 
     @Test
+    fun `records a verification pass with the states of the verifier, and refuses other states and unnamed files`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo fixed\n")
+        reviews.witness(
+            "s-1",
+            reviews.subagent(
+                "v1",
+                mapOf(Briefs.VERIFIER to "repo"),
+                listOf(head, fix),
+                states = mapOf("F1" to "closed"),
+                added = 1
+            )
+        )
+        val other = reviews.report("other", "F1 major src/app.sh:1 open", "F2 minor src/app.sh:1 open")
+        val right = reviews.report("right", "F1 major src/app.sh:1 closed", "F2 minor src/app.sh:1 open")
+
+        val refused = reviews.record(head, fix, ReviewRecord.VERIFY, other, full.id, session)
+        val verified = reviews.record(head, fix, ReviewRecord.VERIFY, right, full.id, session)
+        val unnamed = reviews.commit("src/other.sh", "echo other\n")
+        val wider = reviews.record(fix, unnamed, ReviewRecord.VERIFY, right, verified.id)
+
+        assertThat(
+            refused.result.violations
+                .single()
+                .message
+        ).contains("verifier")
+        assertThat(stored(verified.id).findings.map { "${it.id} ${it.state} ${it.record == full.id}" })
+            .containsExactly("F1 closed true", "F2 open false")
+        assertThat(wider.result.violations.map { it.message }).anyMatch { "src/other.sh" in it && "full review" in it }
+    }
+
+    @Test
+    fun `accepts a finding only after a verification pass confirmed the acceptance, and names the maintainer else`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val full =
+            reviews.record(
+                base,
+                head,
+                report = reviews.report("full", "F1 minor src/app.sh:1 open", "F2 minor src/app.sh:1 open")
+            )
+        val fix = reviews.commit("docs/notes.md", "The reason.\n")
+        val pass =
+            reviews.record(
+                head,
+                fix,
+                ReviewRecord.VERIFY,
+                reviews.report("pass", "F1 minor src/app.sh:1 accepted", "F2 minor src/app.sh:1 open"),
+                full.id
+            )
+        val recorder = Recorder(reviews.root)
+
+        val refused = recorder.accept(pass.id!!, "F2", "the cost is too high")
+        val short = recorder.accept(pass.id, "F1", "cost")
+        val accepted = recorder.accept(pass.id, "F1", "the cost of the fix is too high")
+
+        assertThat(refused.violations.single().message).contains("maintainer")
+        assertThat(short.violations.single().message).contains("two words")
+        assertThat(accepted.violations).isEmpty()
+        assertThat(stored(pass.id).findings.first { it.id == "F1" }.let { it.blocks to it.reason })
+            .isEqualTo(false to "the cost of the fix is too high")
+    }
+
+    @Test
+    fun `names the commit of a fix only after the reviewed head`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 minor src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo three\n")
+        val recorder = Recorder(reviews.root)
+
+        val same = recorder.fix(full.id!!, "F1", head)
+        val later = recorder.fix(full.id, "F1", fix)
+
+        assertThat(same.violations.single().path).isEqualTo(full.id)
+        assertThat(later.violations).isEmpty()
+        assertThat(stored(full.id).findings.single().let { it.fixed to it.state }).isEqualTo(fix to "open")
+    }
+
+    @Test
     fun `records the tree of the tracked and staged files, and the untracked files without the secret files`() {
         val base = reviews.head()
         reviews.repository.write("src/app.sh", "echo two\n")
