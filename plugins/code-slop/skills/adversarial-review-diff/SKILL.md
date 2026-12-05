@@ -149,10 +149,11 @@ When no changed file needs an area, the change needs no review. Tell the user, a
    command refuses the report, tell the user its message, which names each subagent that it left out and the reason.
    When the findings of the report differ from the results of the subagents, correct the report to match these
    results, and run the command again. Never write below the folder `code-slop` of the Git directory with another
-   tool. Skip this step for a run that stopped, and for a pull request or a merge
-   request whose head is not a commit of the repository. A review without subagents, as in pi without pi-subagents,
-   gives a record without witnessed subagents (`unwitnessed`). The check of a push names such a record, and
-   `[review] witnessed = true` refuses it.
+   tool. Skip this step for a run that stopped, and for a pull request or a merge request whose head is not a commit of
+   the repository. Only Claude Code witnesses a review: Codex sends the brief of a subagent encrypted, and pi passes no
+   result of a subagent to its extension. A review in Codex or pi, also with subagents, therefore gives a record
+   without witnessed subagents (`unwitnessed`). The check of a push names such a record, and `[review] witnessed =
+   true` refuses it.
 
 9. **Answer.** Do step 8 of `adversarial-review`, and name the kind, the id of the record, and its cost, or why no
    record exists. For each finding that is open or closed in part, name the next step: Fix it and run a verification
