@@ -98,8 +98,10 @@ apart to stay within the limit of its length.
 
 * With `[review] required = true`, `code-slop vendor` copies a `pre-push` hook into `[hook] git-hooks-path`, and
   `vendor --check` requires the `postinstall` of mise that sets `core.hooksPath`, so that `mise install` turns the hook
-  on. A repository with its own `pre-push` calls `check-review` there. code-slop itself adds `.githooks/pre-push` by
-  hand, and it runs `check-review` with the jar of the last release, not with the jar of the working tree.
+  on. A repository with its own `pre-push` calls the copy `code-slop-pre-push` that `vendor` writes next to it.
+  code-slop itself adds `.githooks/pre-push` by hand, and it runs `check-review` with the jar of a release, not with the
+  jar of the working tree. It lets a push go unchecked only while the commit of the remote pins a release before the
+  first one with `check-review`.
 * The guard of the agent does not compute the range. It allows a push only in the form `git [-C <dir>] push <options>
   [<remote> <refspec>...]`, without `--no-verify`, `--mirror`, a ref of `refs/code-slop/`, an assignment of the
   environment, or another global option, and only while Git would run the vendored `pre-push`. It gives every other

@@ -9,11 +9,18 @@ internal class PushHook(
     private val layout: Layout,
     private val hooks: String?
 ) {
-    fun violations(expected: Map<String, String>): List<Violation> {
-        val hook = layout.prePush
-        val own = hook != null && hook !in expected && copies.isFile(hook) && CHECK_REVIEW !in copies.text(hook)
-        val message = "does not run code-slop $CHECK_REVIEW, which [review] required = true needs."
-        return listOfNotNull(Violation(hook.orEmpty(), null, message).takeIf { own }) + postinstall()
+    /** The violations of the hooks, where [expected] holds the files of `vendor` ([Vendor.files]). */
+    fun violations(expected: Map<String, String>): List<Violation> = listOfNotNull(ownHook(expected)) + postinstall()
+
+    private fun ownHook(expected: Map<String, String>): Violation? {
+        val hook = layout.prePush?.takeIf { it !in expected && copies.isFile(it) } ?: return null
+        val name = Layout.CALLED_PRE_PUSH
+        val calls = copies.text(hook).lines().any { name in COMMENT.replace(it, "") }
+        val message =
+            "does not call $name, the hook of code-slop vendor next to it, outside a comment, so check-review checks " +
+                "no push, which [review] required = true needs. Add a call that passes the arguments and the " +
+                "standard input of the hook: \"$(dirname \"$0\")/$name\" \"$@\" || exit 1"
+        return Violation(hook, null, message).takeUnless { calls }
     }
 
     private fun postinstall(): List<Violation> {
@@ -38,7 +45,7 @@ internal class PushHook(
     }
 
     private companion object {
-        const val CHECK_REVIEW = "check-review"
+        private val COMMENT = Regex("""(^|\s)#.*""")
         private val MISE_CONFIGS =
             listOf(
                 "mise.toml",

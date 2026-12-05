@@ -28,6 +28,9 @@ internal class Layout(
     /** The hook `pre-push` that runs `check-review` (ADR 016), in the directory of the Git hooks. */
     val prePush: String? = hooks?.takeIf { it.isNotEmpty() }?.let { "${it.trimEnd('/')}/$PRE_PUSH" }
 
+    /** The copy of the hook `pre-push` next to an own hook `pre-push` of the repository, which the own hook calls. */
+    val calledPrePush: String? = prePush?.let { "${it.substringBeforeLast('/')}/$CALLED_PRE_PUSH" }
+
     /** The directories of the copies of the skills, one for each client that reads its own directory. */
     val skillsDirs: List<String> =
         ((vendor.value("skills-dir") as? String)?.let(::listOf) ?: vendor.strings("skills-dir") ?: DEFAULT_SKILLS_DIRS)
@@ -101,17 +104,13 @@ internal class Layout(
 
     val directories: List<String> = skillsDirs.flatMap { dir -> skills.map { "$dir/$it" } } + CATALOG
 
+    /**
+     * Whether `vendor` writes [path] in this configuration or in an earlier one. A hook `pre-push` counts in any
+     * directory, so that `vendor` deletes the hook of a manifest from before a change of `[review]` or of `[hook]`.
+     */
     fun manages(path: String): Boolean =
-        path in
-            setOfNotNull(
-                launcher,
-                runner,
-                piExtension,
-                prePush,
-                DEFAULT_LAUNCHER,
-                DEFAULT_RUNNER,
-                DEFAULT_PI_EXTENSION
-            ) ||
+        path in setOfNotNull(launcher, runner, piExtension, DEFAULT_LAUNCHER, DEFAULT_RUNNER, DEFAULT_PI_EXTENSION) ||
+            isPushHook(path) ||
             path in lineEndings || path in lineEndingsOf(listOf(DEFAULT_LAUNCHER, DEFAULT_RUNNER)) ||
             path.startsWith("$CATALOG/") ||
             skillsDirs.any { dir -> (bundled + DEFAULT_SKILLS).any { path.startsWith("$dir/$it/") } }
@@ -167,10 +166,18 @@ internal class Layout(
         private val DEFAULT_SKILLS_DIRS = listOf(".claude/skills", ".agents/skills")
         private const val DEFAULT_RUNNER = ".claude/hooks/code-slop.sh"
         const val PRE_PUSH = "pre-push"
+
+        /** The name of the copy of the hook `pre-push` that an own hook `pre-push` of the repository calls. */
+        const val CALLED_PRE_PUSH = "code-slop-pre-push"
         private const val RUNNER_NAME = "code-slop.sh"
         private val TEMPLATE_PATH = Regex("[A-Za-z0-9._/-]+")
         private const val DEFAULT_PI_EXTENSION = ".pi/extensions/code-slop.ts"
         private val DEFAULT_SKILLS = listOf("review-tests", "review-tests-diff")
         private val SIBLING = Regex("""<skill-dir>/\.\./([a-z0-9][a-z0-9-]*)""")
+
+        private val PUSH_HOOKS = setOf(PRE_PUSH, CALLED_PRE_PUSH)
+
+        /** Whether [path] names a hook `pre-push` that `vendor` writes, in any directory. */
+        fun isPushHook(path: String): Boolean = path.substringAfterLast('/') in PUSH_HOOKS
     }
 }

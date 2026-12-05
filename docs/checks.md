@@ -400,7 +400,7 @@ and a limit below 0 are a failure of both commands.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `required` | `false` | whether each push needs a review record, and `vendor` writes the hook `pre-push` |
+| `required` | `false` | whether each push needs a review record, and `vendor` writes the hook `pre-push`, or `code-slop-pre-push` for an own `pre-push` to call |
 | `exempt` | none | paths whose changes need no review, as globs or as `{ path = "<glob>", lines = "<pattern>" }` |
 | `remotes` | none | the remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror |
 | `witnessed` | `false` | whether a record without the witness of the subagents of its review is refused |

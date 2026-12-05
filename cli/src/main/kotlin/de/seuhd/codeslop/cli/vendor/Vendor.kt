@@ -31,28 +31,38 @@ class Vendor(
     private val layout = Layout(config.table("vendor"), plugin, version, hooks.takeIf { required })
     private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
     private val copies = Copies(this.root)
+    private val pushHook = PushHook(copies, layout, hooks.takeIf { required })
 
-    /** The files that this version writes, by their path relative to the root, without a `pre-push` of its own. */
-    fun files(): Map<String, String> = withoutOwnHook(contents.files(contents.languages()))
+    /**
+     * The files that this version writes, by their path relative to the root. Next to an own hook `pre-push` of the
+     * repository, the hook of code-slop is [Layout.calledPrePush], which the own hook calls.
+     */
+    fun files(): Map<String, String> = withOwnHook(contents.files(contents.languages()))
 
-    private fun withoutOwnHook(files: Map<String, String>): Map<String, String> =
-        layout.prePush
-            ?.takeIf { hook ->
-                val manifest = Manifest.read(root, layout.manifest, layout::manages)
-                copies.isFile(hook) && hook !in manifest.hashes && copies.hash(hook) != files[hook]?.let(Copies::sha256)
-            }?.let { files - it } ?: files
+    private fun withOwnHook(files: Map<String, String>): Map<String, String> {
+        val hook = layout.prePush?.takeIf { it in files && copies.isFile(it) } ?: return files
+        val text = files.getValue(hook)
+        val manifest = Manifest.read(root, layout.manifest, layout::manages)
+        val own = hook !in manifest.hashes && copies.hash(hook) != Copies.sha256(text)
+        val called = layout.calledPrePush
+        return if (own && called != null) (files - hook + (called to text)).toSortedMap() else files
+    }
 
     /**
      * Writes the files and the manifest, deletes the files of the previous manifest that this version drops, and names
-     * each file that it writes or deletes. It refuses to replace an edited copy or, without `force`, a foreign file.
-     * A copy that holds the text of this version is no edit, as after a run that stopped before the manifest.
+     * each file that it writes or deletes, and each violation of [PushHook]. It refuses to replace an edited copy or,
+     * without `force`, a foreign file. A copy with the text of this version is no edit, as after a stopped run.
      */
     fun write(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
         val manifest = Manifest.read(root, layout.manifest, layout::manages)
         val files = files()
         val refusals = refusals(manifest, files)
-        return if (refusals.isEmpty()) replace(manifest, files) else CheckResult(violations = refusals)
+        return if (refusals.isEmpty()) {
+            replace(manifest, files) + CheckResult(notes = pushHook.violations(files).map(Violation::toString))
+        } else {
+            CheckResult(violations = refusals)
+        }
     }
 
     /**
@@ -63,7 +73,7 @@ class Vendor(
     fun check(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
         val manifest = Manifest.read(root, layout.manifest, layout::manages)
-        val expected = withoutOwnHook(contents.files(layout.languages ?: manifest.languages ?: contents.languages()))
+        val expected = withOwnHook(contents.files(layout.languages ?: manifest.languages ?: contents.languages()))
         val links =
             links(
                 buildSet {
@@ -88,9 +98,7 @@ class Vendor(
                 addAll(findings.outdated(expected))
                 addAll(added.keys.map { Violation(it, null, ADDED) })
                 addAll(findings.languages(contents))
-                addAll(jarPin.violations(version))
                 addAll(ignored)
-                addAll(PushHook(copies, layout, hooks.takeIf { required }).violations(expected))
             }
         val registrations =
             layout.launcher
@@ -103,7 +111,8 @@ class Vendor(
                         config
                     ).violations()
                 }.orEmpty()
-        return CheckResult(violations = violations.distinctBy { it.path to it.line } + registrations)
+        val configuration = jarPin.violations(version) + pushHook.violations(expected)
+        return CheckResult(violations = violations.distinctBy { it.path to it.line } + configuration + registrations)
     }
 
     private fun replace(

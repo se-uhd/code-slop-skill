@@ -1,12 +1,75 @@
 #!/bin/sh
-# Checks each push with code-slop check-review of the last release, which mise.toml pins as http:code-slop-cli. The jar
-# of this checkout does not run it, so that an uncommitted change of the check cannot decide its own push (ADR 016). Git
-# runs the hook in the root of the worktree, with the name and the URL of the remote as arguments and a line for each
-# pushed ref on stdin. A release without check-review cannot check a push, so the hook names it and lets the push go.
+# Checks each push with code-slop check-review of a release, which mise.toml pins as http:code-slop-cli. The jar of this
+# checkout does not run it, so that an uncommitted change of the check cannot decide its own push (ADR 016). Git runs
+# the hook in the root of the worktree, with the name and the URL of the remote as arguments and a line for each pushed
+# ref on stdin. check-review takes its rules and its release from the commit of the remote, for a new ref from the
+# default branch of the remote, and without such a commit in this clone from the worktree, and the hook reads the pins
+# of the same commits. Only when each of them pins no release or one before 2026-12_rev4, the first with check-review,
+# does the push go unchecked, with a note. Otherwise the runner runs check-review, and a missing jar, a wrong checksum,
+# or a missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote
+# stops the push with a note.
 unset CODE_SLOP_JAR
 runner=plugins/code-slop/hooks/code-slop.sh
-if ! sh "$runner" check-review --help >/dev/null 2>&1; then
-    echo "code-slop: the release that mise.toml pins has no check-review, so this push is not checked." >&2
+first=2026-12_rev4
+updates=$(cat)
+
+# The version of code-slop that mise.toml of the commit $1 pins, or of the worktree without $1: nothing without a pin,
+# and "unknown" for a pin that is no inline table, so that the hook checks such a push.
+pinned() {
+    line=$(if [ -n "$1" ]; then git show "$1:mise.toml"; else cat mise.toml; fi 2>/dev/null |
+        grep -m 1 '^[^#]*http:code-slop-cli')
+    [ -n "$line" ] || return 0
+    version=$(printf '%s\n' "$line" | sed -n -E 's/.*[{,[:space:]]version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
+    printf '%s\n' "${version:-unknown}"
+}
+
+# Whether the version $1 comes before the first release with check-review, in the order of CalVer: YYYY-MM, then
+# YYYY-MM_rev1 and the later revisions. No pin comes before every release.
+before() {
+    awk -v version="$1" -v first="$first" '
+        function key(v, rev) {
+            rev = v ~ /_rev[0-9]+$/ ? substr(v, index(v, "_rev") + 4) : 0
+            sub(/_rev[0-9]+$/, "", v)
+            return sprintf("%s %09d", v, rev)
+        }
+        BEGIN { exit !(version == "" || key(version) < key(first)) }'
+}
+
+# The commit $1 when it is no zero ID and this clone has it.
+known() {
+    case $1 in *[!0]*) git cat-file -e "$1^{commit}" 2>/dev/null && printf '%s\n' "$1" ;; esac
+}
+
+pushed=
+checked=
+head=
+while read -r _ local _ remote; do
+    case $local in *[!0]*) pushed=yes ;; *) continue ;; esac
+    commit=$(known "$remote")
+    if [ -z "$commit" ]; then
+        [ -n "$head" ] || head=$(git ls-remote "$2" HEAD | cut -f 1)
+        commit=$(known "$head")
+    fi
+    version=$(pinned "$commit")
+    if ! before "$version"; then
+        checked=$version
+        break
+    fi
+done <<EOF
+$updates
+EOF
+
+if [ -z "$checked" ]; then
+    [ -z "$pushed" ] || echo "code-slop: the commit of the remote pins no release of code-slop or one before $first," \
+        "the first with check-review, so this push is not checked." >&2
     exit 0
 fi
-exec sh "$runner" check-review --pre-push "$1" "$2"
+own=$(pinned "")
+if before "$own"; then
+    echo "code-slop: the commit of the remote pins code-slop $checked, whose check-review checks this push, but" \
+        "mise.toml pins ${own:-no release}, which has no check-review. Pin $checked or later, and run mise install." >&2
+    exit 1
+fi
+exec sh "$runner" check-review --pre-push "$1" "$2" <<EOF
+$updates
+EOF

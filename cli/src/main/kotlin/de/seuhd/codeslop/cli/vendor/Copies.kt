@@ -59,7 +59,7 @@ internal class Copies(
         private const val EXECUTABLE = "rwxr-xr-x"
         private const val HEX = "%02x"
 
-        fun isScript(path: String): Boolean = path.endsWith(".sh") || path.substringAfterLast('/') == Layout.PRE_PUSH
+        fun isScript(path: String): Boolean = path.endsWith(".sh") || Layout.isPushHook(path)
 
         fun sha256(text: String): String = sha256(text.toByteArray())
 
