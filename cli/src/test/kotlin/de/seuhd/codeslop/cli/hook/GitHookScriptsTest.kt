@@ -88,6 +88,38 @@ class GitHookScriptsTest {
     }
 
     @Test
+    fun `stops a new branch with a note to fetch when the clone lacks the default branch, also without a pin`() {
+        own(remote = BEFORE)
+        java(exitCode = 0)
+        val other = work.resolve("other")
+        repository.git("clone", "-q", remote.toString(), other.toString())
+        Repository(other).apply {
+            write("other.txt", "a commit that the first clone lacks\n")
+            commit()
+            git("push", "-q", "--no-verify", "origin", "main")
+        }
+        val lacking = Repository(other).git("rev-parse", "HEAD")
+        repository.write("mise.toml", "[tools]\njava = 'temurin-25'\n")
+
+        val (code, output) = push(repository.root, "main:feature")
+
+        assertThat(code).isNotZero()
+        assertThat(output).contains("code-slop:", lacking).doesNotContain("java ")
+    }
+
+    @Test
+    fun `an own pre-push that calls the copy of vendor lets a push go once vendor keeps it as a hook that exits 0`() {
+        script(".githooks/code-slop-pre-push", plugin("hooks/pre-push-stub"))
+        vendored("pre-push" to "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/code-slop-pre-push\" \"${'$'}@\" || exit 1\n")
+        java(exitCode = 2)
+
+        val (code, output) = push(repository.root, "main")
+
+        assertThat(code).isZero()
+        assertThat(output).doesNotContain("java ")
+    }
+
+    @Test
     fun `checks a push from a linked worktree with the release that the worktree pins`() {
         own(remote = FIRST)
         java(exitCode = 0)

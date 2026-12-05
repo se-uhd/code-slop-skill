@@ -1566,9 +1566,14 @@ With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook
 decides the push. `vendor --check` fails without a `[hooks] postinstall` of mise that sets `core.hooksPath` to that
 directory, so that `mise install` turns the hook on. A repository with its own `pre-push` keeps it: `vendor` writes
 the hook of code-slop next to it as `code-slop-pre-push`, which the own hook calls with its arguments and its standard
-input. `vendor --check` fails when no line of the own hook names `code-slop-pre-push` outside a comment, and `vendor`
-prints this violation as a note. `vendor` manages a hook of these two names in any directory, so that it deletes the
-hook of the previous manifest after `[review] required` is turned off or `[hook] git-hooks-path` changes.
+input. `vendor --check` fails when the own hook does not run `code-slop-pre-push` as a command, which it reads with
+`ShellCommands` of the hook dispatcher, so that a comment or the argument of `echo` that names the file does not count.
+`vendor` prints this violation as a note. A form check cannot tell whether the call runs and whether its exit code
+stops the push, and review-before-a-push.md names this limit. Without `[review] required = true`, `vendor` keeps
+`code-slop-pre-push` as a hook that exits 0 while the own hook calls it (`hooks/pre-push-stub` of the plugin), so that
+the own hook does not fail on a missing file, and it deletes the file once the own hook no longer calls it. `vendor`
+manages a hook of these two names in any directory, so that it deletes the hook of the previous manifest after
+`[review] required` is turned off or `[hook] git-hooks-path` changes.
 
 Git sets `GIT_DIR` for a hook in a linked worktree, and `git -C <dir> rev-parse --show-toplevel` then prints `<dir>`.
 The runner therefore finds the root from its own directory without the `GIT_DIR` and the `GIT_WORK_TREE` of its
@@ -1577,10 +1582,12 @@ pushes and commits from a linked worktree with the hooks of this section and the
 (`cli/src/test/resources/variants/hooks/`).
 
 This repository has `.githooks/pre-push` by hand, which runs the `check-review` of the release that `mise.toml` pins as
-`http:code-slop-cli`, not the jar of the checkout. The hook reads the pins that `check-review` reads: the pin of the
-commit of the remote, for a new ref the pin of the default branch of the remote, and the pin of the worktree when the
-clone has neither commit. When each of them pins no release or one before 2026-12_rev4, the first with
-`check-review`, the push goes unchecked with a note. Otherwise the hook runs `check-review` and exits with its code, so
-that a missing jar, a jar that differs from its checksum, or a missing Java stops the push with the note of the runner.
-A worktree that pins an older release than the remote stops the push with a note as well. `[review] required = true`
-in `config/code-slop.toml` takes effect with the first push after the pin of 2026-12_rev4 reaches the remote.
+`http:code-slop-cli`, not the jar of the checkout. The hook reads the pins of the commits from which `check-review`
+reads (`RemoteCommits`): the commit of the ref and the default branch of the remote, and the worktree only for the
+first push to a remote without refs. When the clone lacks one of these commits, the hook stops the push with a note to
+fetch, as `check-review` does, so that a change of the worktree cannot decide such a push. When each of them pins no
+release or one before 2026-12_rev4, the first with `check-review`, the push goes unchecked with a note. Otherwise the
+hook runs `check-review` and exits with its code, so that a missing jar, a jar that differs from its checksum, or a
+missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote stops
+the push with a note as well. `[review] required = true` in `config/code-slop.toml` takes effect with the first push
+after the pin of 2026-12_rev4 reaches the remote.

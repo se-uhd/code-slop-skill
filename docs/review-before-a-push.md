@@ -103,10 +103,15 @@ apart to stay within the limit of its length.
 
 * With `[review] required = true`, `code-slop vendor` copies a `pre-push` hook into `[hook] git-hooks-path`, and
   `vendor --check` requires the `postinstall` of mise that sets `core.hooksPath`, so that `mise install` turns the hook
-  on. A repository with its own `pre-push` calls the copy `code-slop-pre-push` that `vendor` writes next to it.
-  code-slop itself adds `.githooks/pre-push` by hand, and it runs `check-review` with the jar of a release, not with the
-  jar of the working tree. It lets a push go unchecked only while the commit of the remote pins a release before the
-  first one with `check-review`.
+  on. A repository with its own `pre-push` calls the copy `code-slop-pre-push` that `vendor` writes next to it, and
+  without `required` the copy exits 0. code-slop itself adds `.githooks/pre-push` by hand, and it runs `check-review`
+  with the jar of a release, not with the jar of the working tree. It lets a push go unchecked only while the commits
+  of the remote pin a release before the first one with `check-review`, and it stops a push when the clone lacks one of
+  them.
+* `vendor --check` reads the call of `code-slop-pre-push` in an own hook by its form: a command that runs the file
+  counts, also in a branch or a function that never runs, and a comment, a string, or a call through a variable does
+  not. It cannot tell whether the call runs and whether its exit code stops the push. Within the threat model of ADR
+  016, it guards against an own hook that forgets the call, not against one that skips it on purpose.
 * The guard of the agent does not compute the range. It allows a push only in the form `git [-C <dir>] push <options>
   [<remote> <refspec>...]`, without `--no-verify`, `--mirror`, a ref of `refs/code-slop/`, an assignment of the
   environment, or another global option, and only while Git would run the vendored `pre-push`. It gives every other
