@@ -10,6 +10,11 @@ in the README. Every release is also a Git tag.
 - The heuristic writing rule `plain-negation` (`G.no-plus-noun` of ai-slop) gives the review skills each `no` before a
   noun phrase after a verb such as `has` or `needs`, after `there is`, or after `with`, as in `has no effect on`.
 
+### Changed
+
+- `rules/ai-slop/` copies the rules of ai-slop-skill 2026-12_rev1, where the example of `G.no-prose-listicle` negates
+  the verb ("The service does not offer an API with scoped access.").
+
 ## [2026-12_rev3] - 2026-12-05
 
 ### Added
