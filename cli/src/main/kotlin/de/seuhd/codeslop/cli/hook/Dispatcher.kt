@@ -123,7 +123,6 @@ class Dispatcher(
     }
 
     private fun postToolUse(event: HookEvent): HookOutput {
-        val watched = reviews.afterShell(event)
         val result =
             if (event.tool in SHELLS) {
                 event.command
@@ -146,7 +145,7 @@ class Dispatcher(
                     sum + edits(root, config, existing, worktrees.named(root, files))
                 }
             }
-        return HookOutput.of(result + CheckResult(notes = watched), event.name, watched)
+        return reviews.afterTool(event, result)
     }
 
     private fun headMoved(

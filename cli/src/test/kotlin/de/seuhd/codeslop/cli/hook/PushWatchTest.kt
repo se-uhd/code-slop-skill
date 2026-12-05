@@ -1,13 +1,18 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.review.Reviews
+import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.isolatedGit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 
 /**
  * The check of what the guard could not see (ADR 016), with the events of Claude Code and Codex. After each shell
@@ -17,27 +22,41 @@ class PushWatchTest {
     @TempDir
     lateinit var work: Path
 
-    private val reviews by lazy {
-        Reviews(work).apply {
+    private val reviews by lazy { fixture(work, "[review]\nrequired = true\n") }
+
+    private fun fixture(
+        dir: Path,
+        config: String
+    ): Reviews =
+        Reviews(dir, config).apply {
             repository.write(".githooks/pre-push", "#!/bin/sh\nexit 0\n").toFile().setExecutable(true)
             repository.commit("chore: add the hook\n\n- Add the hook pre-push")
             repository.git("config", "core.hooksPath", ".githooks")
             remote()
             repository.git("push", "-q", "-u", "origin", "main")
         }
-    }
 
+    // ADR-016 the project is the worktree of the launcher of the session, which may differ from the working directory
     private fun handle(
         client: String,
         name: String,
-        command: String = "ls"
+        command: String = "ls",
+        cwd: Path = reviews.root,
+        project: Path = reviews.root
     ): Map<*, *> {
-        val event = Events.parse(client, name, reviews.root, command = command)
-        val output = Dispatcher(reviews.root).handle(event).stdout
-        return if (output.isEmpty()) emptyMap<String, Any>() else Json.parse(output) as Map<*, *>
+        val stdout = Dispatcher(project).handle(Events.parse(client, name, cwd, command = command)).stdout
+        return if (stdout.isEmpty()) emptyMap<String, Any>() else Json.parse(stdout) as Map<*, *>
     }
 
     private fun shell(client: String): Map<*, *> = handle(client, "post-tool-use-bash")
+
+    private fun push(vararg args: String) = reviews.repository.git("push", "-q", "--no-verify", *args)
+
+    private fun worktree(name: String): Path {
+        val dir = work.resolve(name)
+        reviews.repository.git("worktree", "add", "-q", "-b", name, dir.toString())
+        return dir.toRealPath()
+    }
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex"])
@@ -55,6 +74,80 @@ class PushWatchTest {
         assertThat(again).isEmpty()
     }
 
+    @Test
+    fun `keeps one state of the hooks for each worktree, so that sessions in two worktrees get no note`() {
+        val side = worktree("side")
+        handle("claude", "user-prompt-submit")
+        handle("codex", "user-prompt-submit", cwd = side, project = side)
+
+        val main = shell("claude")
+        val linked = handle("codex", "post-tool-use-bash", cwd = side, project = side)
+        val mainAgain = shell("claude")
+
+        assertThat(listOf(main, linked, mainAgain)).containsOnly(emptyMap<String, Any>())
+    }
+
+    @Test
+    fun `names a change of the hooks in the linked worktree of the working directory of the event`() {
+        val side = worktree("side")
+        handle("claude", "user-prompt-submit")
+        side.resolve(".githooks/pre-push").toFile().setExecutable(false)
+
+        val after = handle("claude", "post-tool-use-bash", "chmod -x .githooks/pre-push", side)
+
+        assertThat(after["systemMessage"].toString()).contains("$side/.githooks", "pre-push")
+    }
+
+    @Test
+    fun `names a change of the hooks at the end of a turn and one between two turns`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+        val stop = handle("claude", "stop")
+        reviews.repository.git("config", "core.hooksPath", ".githooks")
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "--unset", "core.hooksPath")
+
+        handle("codex", "user-prompt-submit")
+        val next = shell("codex")
+
+        assertThat(stop["systemMessage"].toString()).contains("/tmp/elsewhere")
+        assertThat(next["systemMessage"].toString()).contains(reviews.root.resolve(".git/hooks").toString())
+    }
+
+    @Test
+    fun `names no change after which Git runs the vendored hook, as the postinstall of mise sets it`() {
+        reviews.repository.git("config", "--unset", "core.hooksPath")
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", ".githooks")
+
+        val after = handle("claude", "post-tool-use-bash", "git config core.hooksPath .githooks")
+
+        assertThat(after).isEmpty()
+    }
+
+    @Test
+    fun `names the changes of the hooks of the consumers and of the reviews of ADR 016 as the variant names them`() {
+        val rows =
+            checkNotNull(javaClass.getResource("/variants/hooks/hooks-changes.txt"))
+                .readText()
+                .lines()
+                .filter { it.isNotBlank() && !it.startsWith("#") }
+                .map { it.split('\t') }
+
+        val outcomes =
+            rows.mapIndexed { index, (_, before, command) ->
+                val row = fixture(work.resolve("row-$index"), "[review]\nrequired = true\n")
+                if (before == "-") row.repository.git("config", "--unset", "core.hooksPath")
+                val dispatcher = Dispatcher(row.root)
+                dispatcher.handle(Events.parse("claude", "user-prompt-submit", row.root))
+                run(row.root, command)
+                val event = Events.parse("claude", "post-tool-use-bash", row.root, command = command)
+                if (dispatcher.handle(event).stdout.isEmpty()) "none" else "note"
+            }
+
+        assertThat(outcomes).isEqualTo(rows.map { it.first() })
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex"])
     fun `names a push without a review record from the reflog after a shell command and not again at the end`(
@@ -62,7 +155,7 @@ class PushWatchTest {
     ) {
         handle(client, "user-prompt-submit")
         val head = reviews.commit("src/app.sh", "echo unreviewed\n")
-        reviews.repository.git("push", "-q", "--no-verify", "origin", "main")
+        push("origin", "main")
 
         val after = shell(client)
         val stop = handle(client, "stop")
@@ -71,16 +164,102 @@ class PushWatchTest {
         assertThat(stop).isEmpty()
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex"])
+    fun `keeps the note of a push until an output with exit code 0 gives it to the user, also at the end`(
+        client: String
+    ) {
+        val checked = fixture(work.resolve("checked"), "[review]\nrequired = true\n\n[commit]\nbody = \"bullets\"\n")
+        val dispatcher = Dispatcher(checked.root)
+        val event = { name: String, command: String -> Events.parse(client, name, checked.root, command = command) }
+        dispatcher.handle(event("user-prompt-submit", ""))
+        val head = checked.commit("src/app.sh", "echo unreviewed\n", message = "stuff")
+        checked.repository.git("push", "-q", "--no-verify", "origin", "main")
+
+        val refused = dispatcher.handle(event("post-tool-use-bash", "git commit -m stuff && git push --no-verify"))
+        val stop = dispatcher.handle(event("stop", "")).stdout
+        val next = dispatcher.handle(event("post-tool-use-bash", "ls")).stdout
+
+        assertThat(refused.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(refused.stderr).contains(head.take(12))
+        assertThat((Json.parse(stop) as Map<*, *>)["systemMessage"].toString()).contains(head.take(12))
+        assertThat(next).isEmpty()
+    }
+
     @Test
     fun `checks the push of a new branch from the default branch of the remote`() {
         handle("claude", "user-prompt-submit")
         reviews.repository.git("checkout", "-q", "-b", "feat")
         val head = reviews.commit("src/app.sh", "echo branch\n")
-        reviews.repository.git("push", "-q", "--no-verify", "origin", "feat")
+        push("origin", "feat")
 
         val after = shell("codex")
 
         assertThat(after["systemMessage"].toString()).contains("refs/remotes/origin/feat", head.take(12))
+    }
+
+    @Test
+    fun `names the first push to a remote and a new ref of a remote without a default branch`() {
+        handle("claude", "user-prompt-submit")
+        val mirror = work.resolve("mirror.git")
+        Files.createDirectories(mirror)
+        Repository.bare(mirror)
+        reviews.repository.git("remote", "add", "mirror", mirror.toString())
+        val head = reviews.commit("src/app.sh", "echo mirrored\n")
+        push("mirror", "main:develop")
+        val first = shell("claude")
+        push("mirror", "main:topic")
+
+        val topic = shell("claude")
+
+        assertThat(first["systemMessage"].toString()).contains("refs/remotes/mirror/develop", head.take(12))
+        assertThat(topic["systemMessage"].toString()).contains("refs/remotes/mirror/topic", "refs/heads/topic")
+    }
+
+    @Test
+    fun `leaves alone a push of commits that the default branch of the remote has`() {
+        handle("claude", "user-prompt-submit")
+        push("origin", "main:stable")
+        val head = reviews.commit("src/app.sh", "echo once\n")
+        push("origin", "main")
+        val main = shell("claude")
+        push("origin", "main:stable")
+
+        val stable = shell("claude")
+
+        assertThat(main["systemMessage"].toString()).contains("refs/remotes/origin/main", head.take(12))
+        assertThat(stable).isEmpty()
+    }
+
+    @Test
+    fun `names a push after its reflog was deleted and created again between two checks`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("checkout", "-q", "-b", "feat")
+        reviews.commit("src/app.sh", "echo first\n")
+        push("origin", "feat")
+        reviews.commit("src/app.sh", "echo second\n")
+        push("origin", "feat")
+        shell("claude")
+        push("origin", "--delete", "feat")
+        val head = reviews.commit("src/app.sh", "echo third\n")
+        push("origin", "feat")
+
+        val after = shell("claude")
+
+        assertThat(after["systemMessage"].toString()).contains("refs/remotes/origin/feat", head.take(12))
+    }
+
+    @Test
+    fun `checks a push where the upstream commit requires review records and HEAD turns them off`() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: pause reviews\n\n- Pause the reviews")
+        handle("claude", "user-prompt-submit")
+        val head = reviews.commit("src/app.sh", "echo paused\n")
+        push("origin", "HEAD:refs/heads/paused")
+
+        val after = shell("claude")
+
+        assertThat(after["systemMessage"].toString()).contains("refs/remotes/origin/paused", head.take(12))
     }
 
     @Test
@@ -93,7 +272,7 @@ class PushWatchTest {
         val covered = shell("claude")
         handle("claude", "stop")
         val head = reviews.commit("src/app.sh", "echo three\n")
-        reviews.repository.git("push", "-q", "--no-verify", "origin", "main")
+        push("origin", "main")
 
         handle("codex", "user-prompt-submit")
         val stop = handle("codex", "stop")
@@ -105,11 +284,26 @@ class PushWatchTest {
     @Test
     fun `starts the check at the first prompt after the pushes that came before it`() {
         reviews.commit("src/app.sh", "echo early\n")
-        reviews.repository.git("push", "-q", "--no-verify", "origin", "main")
+        push("origin", "main")
 
         handle("claude", "user-prompt-submit")
         val after = shell("claude")
 
         assertThat(after).isEmpty()
+    }
+
+    private fun run(
+        root: Path,
+        command: String
+    ) {
+        val builder = ProcessBuilder("sh", "-c", command).directory(root.toFile())
+        builder.environment().putAll(isolatedGit(root, emptyList()).environment())
+        val process = builder.redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor(TIMEOUT, TimeUnit.SECONDS) && process.exitValue() == 0) { "$command: $output" }
+    }
+
+    private companion object {
+        const val TIMEOUT = 60L
     }
 }

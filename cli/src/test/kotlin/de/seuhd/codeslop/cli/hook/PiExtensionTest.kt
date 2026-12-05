@@ -244,6 +244,19 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `shows the user the message of the hook after a call, such as about a push without a review record`() {
+        val note = "code-slop: a push moved refs/remotes/origin/main without a review record"
+        val post =
+            """{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"$note"},""" +
+                """"systemMessage":"$note"}"""
+
+        val result = run(toolResult("bash"), environment = mapOf("FAKE_POST" to post)).results.single()
+
+        assertThat(result["notes"] as List<*>).containsExactly("warning: $note")
+        assertThat(result["result"].toString()).contains(note)
+    }
+
+    @Test
     fun `passes a brief of a subagent tool to the launcher with --session and no other call`() {
         val agent = run(toolCall("Agent", "{\"prompt\":\"Fix it\",\"description\":\"x\"}"), toolCall("read", "{}"))
 

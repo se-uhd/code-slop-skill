@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.hook
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.review.RecordStore
+import de.seuhd.codeslop.cli.review.ReviewRecord
 import de.seuhd.codeslop.cli.review.Reviews
 import de.seuhd.codeslop.cli.review.Trees
 import org.assertj.core.api.Assertions.assertThat
@@ -69,15 +70,58 @@ class ReminderTest {
     }
 
     @Test
-    fun `stays silent below the limits and without review records required`() {
+    fun `stays silent below the limits and where neither the turn nor the upstream commit requires records`() {
         commits(4)
 
         val below = stop("claude")
         reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: stop the reviews\n\n- Stop the reviews")
+        reviews.repository.git("push", "-q", "origin", "main")
         commits(5)
         val off = stop("codex")
 
         assertThat(listOf(below, off)).containsOnly(emptyMap<String, Any>())
+    }
+
+    @Test
+    fun `notes the unpushed commits where the upstream commit requires records and HEAD turns them off`() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: pause reviews\n\n- Pause the reviews")
+        commits(4)
+
+        val note = stop("claude")
+
+        assertThat(note["systemMessage"].toString()).contains("5 commits", "adversarial-review-diff")
+    }
+
+    @Test
+    fun `names the failure of the check instead of the coverage, for an upstream commit with a wrong key`() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = true\nshort-lines = \"thirty\"\n")
+        reviews.repository.commit("chore: set short lines\n\n- Set the short lines")
+        reviews.repository.git("push", "-q", "origin", "main")
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = true\nshort-lines = 30\n")
+        reviews.repository.commit("fix: correct short lines\n\n- Correct the short lines")
+        commits(4)
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains("5 commits", "short-lines").doesNotContain("cover them")
+    }
+
+    @Test
+    fun `names the commit of a fix that the branch lacks instead of the coverage`() {
+        val base = reviews.head()
+        commits(4)
+        val head = reviews.commit("src/app.sh", "echo defect\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        reviews.repository.git("checkout", "-q", "-b", "fix")
+        val fix = reviews.commit("src/app.sh", "echo fixed\n")
+        reviews.record(head, fix, ReviewRecord.VERIFY, reviews.report("pass", "F1 major src/app.sh:1 closed"), full.id)
+        reviews.repository.git("checkout", "-q", "main")
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains("5 commits", "F1", fix.take(12)).doesNotContain("cover them")
     }
 
     @Test

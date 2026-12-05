@@ -1,12 +1,13 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import java.nio.file.Path
 
 /**
  * The hooks of ADR 016 in a turn that requires review records: the [PushGuard] before a shell command, and the
- * [PushWatch] at the start of a turn and after a shell command. The guard applies also where only the upstream commit
- * of the branch requires the records, so that a commit of the agent cannot turn it off. [worktrees] are the worktrees.
+ * [PushWatch] at the start of a turn and after a shell command. They apply also where only the upstream commit of the
+ * branch requires the records, so that a commit of the agent cannot turn them off. [worktrees] are the worktrees.
  */
 class ReviewHooks(
     private val worktrees: Worktrees
@@ -17,11 +18,20 @@ class ReviewHooks(
         return if (event.tool in SHELLS) root?.let { guard(event, it) } else null
     }
 
-    /** The notes after the shell command of [event]: a change of the hooks and each push without a review record. */
-    fun afterShell(event: HookEvent): List<String> {
-        val root = if (event.tool in SHELLS) project(event.cwd) else null
-        val config = root?.let { worktrees.session(it, event.sessionId).read().config(it) }
-        return if (root != null && config?.bool(REQUIRED) == true) PushWatch(root).notes() else emptyList()
+    /**
+     * The output after the tool call of [event] with the [result] of its checks. After a shell command, it adds the
+     * notes of the [PushWatch] of the worktree of the event for the agent and the user. A note stays in the state of
+     * the [PushWatch] until an output with exit code 0 gives it to the user as `systemMessage`.
+     */
+    fun afterTool(
+        event: HookEvent,
+        result: CheckResult
+    ): HookOutput {
+        val watch = if (event.tool in SHELLS) watch(event) else null
+        val notes = watch?.notes().orEmpty()
+        val output = HookOutput.of(result + CheckResult(notes = notes), event.name, notes)
+        if (output.exitCode == CheckResult.EXIT_CLEAN) watch?.shown(notes)
+        return output
     }
 
     /** Records the state of the hooks at the start of a turn in [root], whose configuration [config] is the turn's. */
@@ -29,7 +39,14 @@ class ReviewHooks(
         root: Path,
         config: Config
     ) {
-        if (config.bool(REQUIRED) == true) PushWatch(project(root) ?: root).start()
+        if (required(root, config)) PushWatch(root, config).start()
+    }
+
+    /** The [PushWatch] of the worktree of [event], or null in a turn that requires no review records. */
+    fun watch(event: HookEvent): PushWatch? {
+        val root = worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of) ?: return null
+        val config = worktrees.session(root, event.sessionId).read().config(root)
+        return if (required(root, config)) PushWatch(root, config) else null
     }
 
     private fun guard(
@@ -37,16 +54,20 @@ class ReviewHooks(
         root: Path
     ): TextGuard.Decision? {
         val record = worktrees.session(root, event.sessionId).read()
-        val required =
-            record.config(root).bool(REQUIRED) == true || Config.committed(root, UPSTREAM).bool(REQUIRED) == true
+        val required = required(root, record.config(root))
         return if (required) PushGuard(worktrees, root, record::config).decide(event) else null
     }
 
-    private fun project(dir: Path): Path? = worktrees.project?.let(worktrees::of) ?: worktrees.of(dir)
-
-    private companion object {
-        const val REQUIRED = "review.required"
+    companion object {
+        /** The upstream commit of the branch, whose configuration the hooks of ADR 016 read beside the turn's. */
         const val UPSTREAM = "@{upstream}"
+        private const val REQUIRED = "review.required"
         private val SHELLS = setOf("bash", "powershell")
+
+        /** Whether [config] of the turn or the upstream commit of the branch of [root] requires review records. */
+        fun required(
+            root: Path,
+            config: Config
+        ): Boolean = config.bool(REQUIRED) == true || Config.committed(root, UPSTREAM).bool(REQUIRED) == true
     }
 }

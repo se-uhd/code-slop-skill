@@ -411,8 +411,9 @@ and a limit below 0 are a failure of both commands.
 An entry of `exempt` with `lines` exempts a change of the file only when each removed and added line matches the
 pattern, such as `{ path = "gradle.properties", lines = "^version=" }` for the version without the thresholds of PIT.
 A change of the configuration of code-slop, of the manifest of `vendor`, or of a Git hook is never exempt, and neither
-is a file that an entry does not name. The reminder that reads `remind-commits` and `remind-hours` is not implemented
-yet, and the keys are checked already.
+is a file that an entry does not name. Where the configuration of the turn or of the upstream commit of the branch
+requires records, the Stop hook reminds of the unpushed commits after `remind-commits` and `remind-hours`
+([design.md](design.md#reminder-of-a-push)).
 
 ## Writing report, glossary, and tropes
 

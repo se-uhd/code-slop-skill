@@ -1702,31 +1702,49 @@ ADR 016 accepts these limits, and the check of the reflogs names such a push aft
 
 ### Check after a shell command
 
-What the guard cannot see, `PushWatch` names afterwards in a turn that requires review records. The state file `guard`
-in `<git-common-dir>/code-slop/` holds the state of the hooks on its first line: the directory that `git rev-parse
---git-path hooks` names, and the hash of `pre-push` and of `code-slop-pre-push`, or `-` for a missing hook. The other
-lines hold the count of the lines of each reflog of `refs/remotes/` that the check has read. The parallel sessions of a
-repository share the file, so that one of them names each push.
+What the guard cannot see, `PushWatch` names afterwards where the guard applies: The configuration of the turn or of
+the upstream commit of the branch requires review records, so that a commit of the agent cannot turn the check off. The
+state file `guard` in `<git-common-dir>/code-slop/` holds a line for each worktree with the state of its hooks: the
+directory that `git rev-parse --git-path hooks` names, and the hash of `pre-push` and of `code-slop-pre-push`, or `-`
+for a missing hook. Further lines hold the last entry that the check has read of each reflog of `refs/remotes/`, by its
+new commit and its time, and each note that no output has given the user yet. The parallel sessions of a repository
+share the file, also in different worktrees.
 
-- At each prompt of the user, the hook writes the state of the hooks and keeps the counts, so that a push between two
-  turns is named in the next one. Without a state file, the counts start at the length of each reflog.
-- After each shell command, the launcher starts the JVM only when the state of the hooks differs from the first line or
-  a reflog of `refs/remotes/` changed after the state file. A change of the hooks becomes a note for the agent and the
-  user. Each new entry `update by push` of a reflog goes to the check of `check-review` from its old to its new commit,
-  or from the default branch of the remote for a new ref, and an uncovered push becomes such a note as well.
-- At the end of a turn, the Stop hook names the uncovered pushes in `systemMessage` only, beside a block of the Stop
-  guard, and they are not findings of ADR 003.
+- At each prompt of the user, the hook writes the state of the hooks of every worktree and keeps the entries of the
+  reflogs, so that a push between two turns is named in the next one. Without a state file, the check starts at the
+  last entry of each reflog.
+- After each shell command and at the end of a turn, the hook compares the hooks of the worktree of the working
+  directory of the event, or of the project outside of it. At a prompt, it compares the hooks of each worktree. A change
+  becomes a note when `PushHooks` says that Git no longer runs the vendored hook, so `git config core.hooksPath
+  .githooks`, which AGENTS.md and the postinstall of mise run, passes without one
+  (`cli/src/test/resources/variants/hooks/hooks-changes.txt`).
+- Each entry `update by push` after the last read entry of a reflog goes to the check of `check-review`
+  (`PushReflogs`). A reflog that was deleted and created again lacks that entry, and its entries from the time of that
+  entry on count as new. The pushes of one remote at the same time form one push, and the refs of the remote before it
+  are the refs of `refs/remotes/<remote>/` that it did not move, the old commit of each ref that it moved, and `HEAD` by
+  its target. From these refs, the range starts as `RemoteCommits` starts it for `pre-push`: after the old commit of the
+  ref and the default branch, at the empty tree for the first push to a remote without refs, and with a note that the
+  range is unknown for a new ref of a remote without a default branch.
+- After each shell command, the launcher starts the JVM only when the state file holds a note, the state of the hooks
+  of the worktree of the event differs from its line, or a reflog of `refs/remotes/` changed after the state file. A
+  note goes to the agent and to the user. It stays in the state file until an output with exit code 0 gives it as
+  `systemMessage`, because Claude Code reads no JSON with exit code 2 or 1. At the end of a turn, the Stop hook gives
+  each note in `systemMessage` only, beside a block of the Stop guard, and the notes are not findings of ADR 003. The pi
+  extension shows the `systemMessage` after a tool call with `ctx.ui.notify`.
 
 A push to a URL, a push from another clone, and a write of a ref file leave no entry in these reflogs.
 
 ### Reminder of a push
 
-At the end of a turn with `[review] required = true` in the configuration of the turn, `Reminder` notes that the
-current branch of the worktree waits for a review and a push: at least `[review] remind-commits` commits (default 5)
-that the upstream commit, or without one any remote-tracking ref, lacks, or an oldest such commit older than `[review]
-remind-hours` (default 24). The note names the range from the upstream commit, or from the parent of the oldest
+At the end of a turn with `[review] required = true` in the configuration of the turn or of the upstream commit of the
+branch, as for the guard, `Reminder` notes that the current branch of the worktree waits for a review and a push: at
+least `[review] remind-commits` commits (default 5) that the upstream commit, or without one any remote-tracking ref,
+lacks, or an oldest such commit older than `[review] remind-hours` (default 24). Of two configurations that require
+records, the lower limits count. The note names the range from the upstream commit, or from the parent of the oldest
 unpushed commit, to HEAD, the commands of the review or of the verification pass that `check-review` would name for
-that range, and the cost of the newest record. Without such a command, it says that the records cover the commits.
+that range, each other violation and failure of that check, such as a commit of a fix that the branch lacks or a wrong
+key of `[review]`, and the cost of the newest record. Only without violations and failures does it say that the records
+cover the commits.
 
 The note appears once per branch and session, and again when the count of unpushed commits reaches twice the count of
 the last note or 24 hours after the last note. `<git-common-dir>/code-slop/reminders.json` keeps the count, the time,

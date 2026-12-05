@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
@@ -217,22 +218,66 @@ class GuardLauncherTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["claude", "codex"])
-    fun `starts the JVM after a shell command only when the hooks or a reflog of refs-remotes changed`(client: String) {
+    fun `starts the JVM after a shell command only when the hooks, a reflog of refs-remotes, or a note changed`(
+        client: String
+    ) {
         val event = Events.text(client, "post-tool-use-bash", repository.root, command = "ls")
         val guard = repository.root.resolve(".git/code-slop/guard")
 
         val unknown = launch(event)
-        repository.write(".git/code-slop/guard", "hooks ${PushWatch(repository.root).hooks()}\n")
-        Files.setLastModifiedTime(guard, FileTime.fromMillis(System.currentTimeMillis() - AN_HOUR))
+        startWatch()
         val same = launch(event)
-        repository.write(".git/logs/refs/remotes/origin/main", "0 1 T <t@x> 0 +0000\tupdate by push\n")
+        val reflog = repository.write(".git/logs/refs/remotes/origin/main", "0 1 T <t@x> 0 +0000\tupdate by push\n")
         val pushed = launch(event)
-        repository.write(".git/code-slop/guard", "hooks ${PushWatch(repository.root).hooks()}\n")
+        Files.setLastModifiedTime(reflog, FileTime.fromMillis(System.currentTimeMillis() - 2 * AN_HOUR))
+        startWatch()
+        val read = launch(event)
         repository.git("config", "core.hooksPath", "/tmp/elsewhere")
         val changed = launch(event)
+        repository.git("config", "--unset", "core.hooksPath")
+        val restored = launch(event)
+        Files.writeString(guard, Files.readString(guard) + "note\tcode-slop: a push\n")
+        Files.setLastModifiedTime(guard, FileTime.fromMillis(System.currentTimeMillis() - AN_HOUR))
+        val noted = launch(event)
 
-        assertThat(listOf(unknown, pushed, changed)).allSatisfy { assertThat(it).startsWith("code-slop:") }
-        assertThat(same).isEmpty()
+        assertThat(listOf(unknown, pushed, changed, noted)).allSatisfy { assertThat(it).startsWith("code-slop:") }
+        assertThat(listOf(same, read, restored)).containsOnly("")
+    }
+
+    @Test
+    fun `compares the hooks of the worktree of the event after a shell command, each with its own state`() {
+        repository.write(".githooks/pre-push", "#!/bin/sh\nexit 0\n").toFile().setExecutable(true)
+        repository.commit()
+        repository.git("config", "core.hooksPath", ".githooks")
+        val side = work.resolve("side")
+        repository.git("worktree", "add", "-q", "-b", "side", side.toString())
+        val inSide = Events.text("claude", "post-tool-use-bash", side.toRealPath(), command = "ls")
+        val inMain = Events.text("claude", "post-tool-use-bash", repository.root, command = "ls")
+
+        startWatch()
+        val same = listOf(launch(inSide), launch(inMain))
+        side.resolve(".githooks/pre-push").toFile().setExecutable(false)
+        val changed = launch(inSide)
+        val main = launch(inMain)
+
+        assertThat(same + main).containsOnly("")
+        assertThat(changed).startsWith("code-slop:")
+    }
+
+    @Test
+    fun `starts the JVM after a shell command where the upstream commit requires review records and HEAD does not`() {
+        repository.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        repository.git("branch", "-q", "--set-upstream-to", "origin/main")
+        repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        repository.commit()
+        val event = Events.text("claude", "post-tool-use-bash", repository.root, command = "ls")
+
+        val upstream = launch(event)
+        repository.git("branch", "-q", "--unset-upstream")
+        val neither = launch(event)
+
+        assertThat(upstream).startsWith("code-slop:")
+        assertThat(neither).isEmpty()
     }
 
     @ParameterizedTest
@@ -331,6 +376,13 @@ class GuardLauncherTest {
         val outputs = commands.map { shell("claude", it) }
 
         assertThat(outputs).containsOnly("")
+    }
+
+    // ADR-016 the state file of PushWatch, older than any reflog that the test writes afterwards
+    private fun startWatch() {
+        PushWatch(repository.root, Config.committed(repository.root)).start()
+        val guard = repository.root.resolve(".git/code-slop/guard")
+        Files.setLastModifiedTime(guard, FileTime.fromMillis(System.currentTimeMillis() - AN_HOUR))
     }
 
     private companion object {
