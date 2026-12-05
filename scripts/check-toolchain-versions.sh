@@ -13,7 +13,7 @@
 #  5. Gradle verifies the signatures and checksums of the dependencies, strictly in CI and leniently locally. A script
 #     that a workflow runs passes the arguments of the script to each Gradle call and adds strict verification in CI.
 #  6. mise.toml pins each tool to its exact version, not to a prefix such as `9.9`, and the wrapper properties name the
-#     Gradle of mise.toml for IntelliJ and Qodana.
+#     Gradle of mise.toml for IntelliJ and Qodana. A release of code-slop has an exact name such as `2026-12_rev3`.
 #
 # It prints GitHub Actions error annotations.
 set -euo pipefail
@@ -121,7 +121,8 @@ echo "No trusted key is pinned to a version."
 # patch builds with other tools than CI.
 loose=$(sed -n '/^\[tools\]/,/^\[/p' mise.toml | grep -Ev '^[[:space:]]*(#|\[|$)' |
     sed -n "s/^\([^=]*\)= *{\{0,1\} *\(version *= *\)\{0,1\}[\"']\([^\"']*\)[\"'].*/\1 \3/p" |
-    awk '{ version = $NF; sub(/^[a-z]+-/, "", version); if (version !~ /^[0-9]+[.][0-9]+[.][0-9]+/) print }')
+    awk '{ version = $NF; sub(/^[a-z]+-/, "", version)
+        if (version !~ /^[0-9]+[.][0-9]+[.][0-9]+/ && version !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9](_rev[0-9]+)?$/) print }')
 [ -z "$loose" ] || fail "mise.toml pins a prefix instead of an exact version: $(printf '%s' "$loose" | tr '\n' ' ')"
 gradle=$(sed -n "s/^gradle *= *[\"']\([^\"']*\)[\"'].*/\1/p" mise.toml)
 [ -f gradle/wrapper/gradle-wrapper.properties ] || fail "gradle/wrapper/gradle-wrapper.properties is missing"
