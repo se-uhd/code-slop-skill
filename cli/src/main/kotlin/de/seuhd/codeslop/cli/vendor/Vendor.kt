@@ -32,7 +32,7 @@ class Vendor(
     private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
     private val copies = Copies(this.root)
     private val pushHook = PushHook(copies, layout, hooks.takeIf { required })
-    private val hookDir = hooks.trimEnd('/').takeIf { it.isNotEmpty() && RepositoryPaths.problem(it) == null }
+    private val hookDir = hooks.trimEnd('/').takeIf { RepositoryPaths.problem(it) == null }
 
     /**
      * The files that this version writes, by their path relative to the root. Next to an own hook `pre-push` of the
@@ -91,7 +91,7 @@ class Vendor(
                     addAll(layout.directories)
                 }
             )
-        val clear = { path: String -> links.none { path == it.path || path.startsWith("${it.path}/") } }
+        val clear = { path: String -> links.firstOrNull { path == it.path || path.startsWith("${it.path}/") } == null }
         val added = added(manifest, clear).associateWith { if (copies.isFile(it)) copies.hash(it) else null }
         val findings = Findings(layout, copies, manifest, version)
         val ignored =
@@ -120,8 +120,15 @@ class Vendor(
                         config
                     ).violations()
                 }.orEmpty()
-        val configuration = jarPin.violations(version) + pushHook.violations(expected)
-        return CheckResult(violations = violations.distinctBy { it.path to it.line } + configuration + registrations)
+        return CheckResult(
+            violations =
+                buildList {
+                    addAll(violations.distinctBy { it.path to it.line })
+                    addAll(jarPin.violations(version))
+                    addAll(pushHook.violations(expected))
+                    addAll(registrations)
+                }
+        )
     }
 
     private fun replace(

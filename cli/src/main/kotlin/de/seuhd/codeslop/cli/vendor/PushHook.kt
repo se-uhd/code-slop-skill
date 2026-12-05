@@ -25,25 +25,23 @@ internal class PushHook(
         return Violation(hook, null, message).takeUnless { calls(copies.text(hook)) }
     }
 
-    private fun postinstall(): List<Violation> {
-        val dir = hooks?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: return emptyList()
-        val found =
-            MISE_CONFIGS.filter(copies::isFile).any { file ->
-                val value =
-                    runCatching {
-                        (
-                            Toml.parse(
-                                copies.text(file)
-                            )["hooks"] as? Map<*, *>
-                        )?.get("postinstall")
-                    }.getOrNull()
-                val commands = (value as? List<*>)?.filterIsInstance<String>() ?: listOfNotNull(value as? String)
-                commands.any { "core.hooksPath" in it && dir in it }
-            }
-        val message =
-            "has no [hooks] postinstall that sets core.hooksPath to $dir, so mise install does not turn on the hook " +
-                "pre-push. Add: postinstall = \"git config core.hooksPath $dir\""
-        return listOfNotNull(Violation("mise.toml", null, message).takeIf { !found })
+    private fun postinstall(): List<Violation> =
+        hooks
+            ?.trimEnd('/')
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { dir ->
+                val commands = MISE_CONFIGS.filter(copies::isFile).flatMap(::commands)
+                val message =
+                    "has no [hooks] postinstall that sets core.hooksPath to $dir, so mise install does not turn on " +
+                        "the hook pre-push. Add: postinstall = \"git config core.hooksPath $dir\""
+                val found = commands.firstOrNull { "core.hooksPath" in it && dir in it } != null
+                listOfNotNull(Violation("mise.toml", null, message).takeIf { !found })
+            }.orEmpty()
+
+    private fun commands(file: String): List<String> {
+        val table = runCatching { Toml.parse(copies.text(file))["hooks"] as? Map<*, *> }.getOrNull()
+        val value = table?.get("postinstall")
+        return (value as? List<*>)?.filterIsInstance<String>() ?: listOfNotNull(value as? String)
     }
 
     companion object {

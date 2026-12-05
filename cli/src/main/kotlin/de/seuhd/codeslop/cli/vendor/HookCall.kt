@@ -27,7 +27,8 @@ internal class HookCall(
             val words = words(command)
             val reserved = words.takeWhile { it in RESERVED }
             val body = bodies[index]
-            depth += reserved.count { it in OPENERS } - reserved.count { it in CLOSERS }
+            depth += reserved.filter { it in OPENERS }.size
+            depth -= reserved.filter { it in CLOSERS }.size
             val live = skip == null
             if (live && body.firstOrNull() == "set") errexit = afterSet(body.drop(1), errexit)
             val result =
@@ -49,7 +50,7 @@ internal class HookCall(
             return when (commands[index].operator) {
                 "&", "|", AND -> false
                 OR -> next.firstOrNull() == "exit" && next.getOrNull(1) != "0"
-                else -> bodies[index].firstOrNull() == "exec" || errexit || bodies.drop(index + 1).all { it.isEmpty() }
+                else -> bodies[index].firstOrNull() == "exec" || errexit || bodies.drop(index + 1).flatten().isEmpty()
             }
         }
 
@@ -76,10 +77,10 @@ internal class HookCall(
         options: List<String>,
         before: Boolean
     ): Boolean =
-        options.foldIndexed(before) { index, on, option ->
+        (options + "").zipWithNext().fold(before) { on, (option, next) ->
             when {
-                option == "-o" && options.getOrNull(index + 1) == ERREXIT -> true
-                option == "+o" && options.getOrNull(index + 1) == ERREXIT -> false
+                option == "-o" && next == ERREXIT -> true
+                option == "+o" && next == ERREXIT -> false
                 SHORT_ERREXIT.matches(option) -> option.startsWith("-")
                 else -> on
             }
@@ -87,22 +88,22 @@ internal class HookCall(
 
     private fun runs(body: List<String>): Boolean {
         val words = body.dropWhile { it in WRAPPERS }
-        val name = words.firstOrNull()?.substringAfterLast('/') ?: return false
+        val name = words.firstOrNull()?.substringAfterLast('/')
         return name == Layout.CALLED_PRE_PUSH || (name in SHELLS && script(words.drop(1)))
     }
 
     private fun script(arguments: List<String>): Boolean {
         var index = 0
-        var string = false
-        while (index < arguments.size && arguments[index].length > 1 && arguments[index][0] in "-+") {
-            string = string || STRING_OPTION.matches(arguments[index])
+        while (OPTION.matches(arguments.getOrNull(index).orEmpty())) {
+            if (STRING_OPTION.matches(arguments[index])) return false
             index += if (arguments[index] in VALUED) 2 else 1
         }
-        return !string && arguments.getOrNull(index)?.substringAfterLast('/') == Layout.CALLED_PRE_PUSH
+        return arguments.getOrNull(index)?.substringAfterLast('/') == Layout.CALLED_PRE_PUSH
     }
 
     private fun ends(body: List<String>): Boolean =
-        body.firstOrNull() == "exit" || (body.firstOrNull() == "exec" && body.drop(1).any { !REDIRECTION.matches(it) })
+        body.firstOrNull() == "exit" ||
+            (body.firstOrNull() == "exec" && body.drop(1).firstOrNull { !REDIRECTION.matches(it) } != null)
 
     private companion object {
         private const val AND = "&&"
@@ -112,10 +113,16 @@ internal class HookCall(
         private val REDIRECTION = Regex("""[0-9]*[<>].*""")
         private val OPENERS = setOf("if", "while", "until", "for", "select", "case", "{")
         private val CLOSERS = setOf("fi", "done", "esac", "}")
-        private val RESERVED = OPENERS + CLOSERS + setOf("!", "then", "else", "elif", "do")
+        private val RESERVED =
+            buildSet {
+                addAll(OPENERS)
+                addAll(CLOSERS)
+                addAll(listOf("!", "then", "else", "elif", "do"))
+            }
         private val TRUE = setOf("true", ":")
         private val WRAPPERS = setOf("exec", "command", "builtin", "nohup", "time")
         private val SHELLS = setOf("sh", "bash", "dash", "ksh", "zsh")
+        private val OPTION = Regex("""[-+].+""")
         private val STRING_OPTION = Regex("""-[^-]*c.*""")
         private const val ERREXIT = "errexit"
         private val SHORT_ERREXIT = Regex("""[-+][A-Za-z]*e[A-Za-z]*""")
