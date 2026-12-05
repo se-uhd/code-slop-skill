@@ -97,17 +97,17 @@ class PushCheck(
             } ?: ReviewConfig(Config.EMPTY)
         val excluded = source.commits + review.remotes.flatMap { remotes.advertised(it).values.filter(trees::exists) }
         val pushed = if (review.required) revList(update.local, excluded) else emptyList()
-        val exempt = ExemptChanges(trees, configs.ifEmpty { listOf(Config.EMPTY) }, review)
-        return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, exempt, review)
+        return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, configs, review)
     }
 
     private fun covered(
         update: Update,
         pushed: List<String>,
         excluded: List<String>,
-        exempt: ExemptChanges,
+        configs: List<Config>,
         review: ReviewConfig
     ): CheckResult {
+        val exempt = ExemptChanges(trees, configs, review)
         val (valid, invalid) = store.all()
         val witnessed = if (review.witnessed) valid.filter { it.witnessed } else valid
         val limits = FixLimits(trees, store, review)

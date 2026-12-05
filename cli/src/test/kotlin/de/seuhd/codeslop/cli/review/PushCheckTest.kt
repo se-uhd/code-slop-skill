@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.support.Repository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
@@ -28,6 +29,22 @@ class PushCheckTest {
     }
 
     private fun CheckResult.messages(): List<String> = violations.map { it.message }
+
+    private fun check(
+        other: Reviews,
+        bare: Path,
+        update: PushCheck.Update
+    ): CheckResult = PushCheck(other.root).check(listOf(update), bare.toString())
+
+    private fun pushed(
+        name: String,
+        config: String
+    ): Pair<Reviews, Path> {
+        val other = Reviews(work.resolve(name), config)
+        val bare = other.remote()
+        other.repository.git("push", "-q", "origin", "main")
+        return other to bare
+    }
 
     private fun connect(): String {
         check(remote.toFile().isDirectory)
@@ -145,6 +162,39 @@ class PushCheckTest {
     }
 
     @Test
+    fun `keeps a tree with an open finding of a second review uncovered beside a closed finding of the first`() {
+        val base = connect()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        reviews.record(head, fix, ReviewRecord.VERIFY, reviews.report("pass", "F1 major src/app.sh:1 closed"), full.id)
+        val report = reviews.report("second", "F2 minor src/app.sh:1 open")
+        val second = reviews.record(base, head, report = report, run = "20261205T110000Z")
+
+        val result = push(fix)
+
+        assertThat(second.id).isNotNull()
+        assertThat(result.messages()).anyMatch { "F2" in it && "--previous ${second.id}" in it }
+    }
+
+    @Test
+    fun `blocks a finding that a later pass opens again only from the commits of that pass`() {
+        val base = connect()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        val closed = reviews.report("pass", "F1 major src/app.sh:1 closed")
+        val pass = reviews.record(head, fix, ReviewRecord.VERIFY, closed, full.id)
+        val back = reviews.commit("tests/app.bats", "@test \"app\" { true; }\n")
+        val reopened = reviews.report("again", "F1 major src/app.sh:1 open")
+        val again = reviews.record(fix, back, ReviewRecord.VERIFY, reopened, pass.id)
+
+        assertThat(again.id).isNotNull()
+        assertThat(push(fix).violations).isEmpty()
+        assertThat(push(back).messages()).anyMatch { "F1" in it && "--previous ${again.id}" in it }
+    }
+
+    @Test
     fun `refuses short reviews whose chain has short-lines or more lines, also when they were written backwards`() {
         val base = connect()
         val commits = listOf(base) + (0 until 4).map { reviews.commit("src/m$it.sh", "echo $it\n".repeat(10)) }
@@ -217,6 +267,56 @@ class PushCheckTest {
     }
 
     @Test
+    fun `covers a rebase of the commit of a closed finding together with the commit of its fix`() {
+        val base = connect()
+        git.git("switch", "-q", "-c", "feature")
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo 1\n")
+        reviews.record(head, fix, ReviewRecord.VERIFY, reviews.report("pass", "F1 major src/app.sh:1 closed"), full.id)
+        git.git("switch", "-q", "main")
+        val upstream = reviews.commit("src/up.sh", "echo up\n")
+        git.git("push", "-q", "origin", "main")
+        git.git("switch", "-q", "feature")
+        git.git("rebase", "-q", "main")
+
+        val result = push()
+
+        assertThat(result.violations).isEmpty()
+        assertThat(result.notes).anyMatch { "rebased onto ${upstream.take(12)}" in it }
+    }
+
+    @Test
+    fun `covers two reviews in a row without a rebase, also when the store lists the later review first`() {
+        val base = connect()
+        val middle = reviews.commit("src/lib.sh", "echo lib 1\n")
+        reviews.commit("src/app.sh", "echo two\n")
+        reviews.record(base, middle)
+        reviews.record(middle, reviews.head())
+
+        val result = push()
+
+        assertThat(reviews.tree(middle)).isLessThan(reviews.tree(base))
+        assertThat(result.violations).isEmpty()
+        assertThat(result.notes).hasSize(2).noneMatch { "rebased" in it }
+    }
+
+    @Test
+    fun `covers an amended commit of a reviewed working tree that replaces the commit of the remote`() {
+        val base = connect()
+        val first = reviews.commit("src/app.sh", "echo two\n")
+        git.git("push", "-q", "origin", "main")
+        git.write("src/app.sh", "echo three\n")
+        reviews.record(first, ReviewRange.WORKTREE)
+        git.git("commit", "-q", "--amend", "--no-verify", "--no-edit", "-a")
+
+        val result = push()
+
+        assertThat(git.git("rev-parse", "HEAD^")).isEqualTo(base)
+        assertThat(result.violations).isEmpty()
+    }
+
+    @Test
     fun `covers a merge of the remote into a reviewed branch, an empty commit, and a squash`() {
         val base = connect()
         git.git("switch", "-q", "-c", "feature")
@@ -247,6 +347,35 @@ class PushCheckTest {
 
         assertThat(before.violations).hasSize(1)
         assertThat(after.violations).isEmpty()
+    }
+
+    @Test
+    fun `checks the first push from the first pushed commit that has the review table`() {
+        val plain = Reviews(work.resolve("first"), "[commit]\n")
+        val bare = plain.remote()
+        plain.commit("code-slop.toml", "[review]\nrequired = true\n")
+        val head = plain.commit("src/app.sh", "echo two\n")
+
+        val result = check(plain, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", ZERO))
+
+        assertThat(result.messages().single()).contains(head.take(12))
+    }
+
+    @Test
+    fun `passes a new ref of a commit that the remote has, and the deletion of a ref that the clone lacks`() {
+        val head = connect()
+
+        val copy = push(head, "refs/heads/copy")
+        val deletion =
+            PushCheck(reviews.root).check(
+                listOf(PushCheck.Update("(delete)", ZERO, "refs/heads/gone", "1".repeat(40))),
+                remote.toString()
+            )
+
+        assertThat(listOf(copy, deletion)).allSatisfy {
+            assertThat(it.violations).isEmpty()
+            assertThat(it.failures).isEmpty()
+        }
     }
 
     @Test
@@ -411,6 +540,63 @@ class PushCheckTest {
 
         assertThat(exempt.repository.git("rev-list", "--parents", "-n", "1", merge).split(' ')).hasSize(3)
         assertThat(result.violations).isEmpty()
+    }
+
+    @Test
+    fun `covers a review that starts at an exempt change of the push, and names no rebase`() {
+        val config = "[review]\nrequired = true\nexempt = [{ path = \"gradle.properties\", lines = \"^version=\" }]\n"
+        val (exempt, bare) = pushed("start", config)
+        val old = exempt.head()
+        val version = exempt.commit("gradle.properties", "version=2\n")
+        val head = exempt.commit("src/app.sh", "echo two\n")
+        exempt.record(version, head)
+
+        val result = check(exempt, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", old))
+
+        assertThat(result.violations).isEmpty()
+        assertThat(result.notes).noneMatch { "rebased" in it }
+    }
+
+    @Test
+    fun `leaves out the commits of a remote of review remotes, such as the upstream of a fork`() {
+        val (fork, bare) = pushed("fork", "[review]\nrequired = true\nremotes = [\"upstream\"]\n")
+        val old = fork.head()
+        val upstream = Files.createDirectories(work.resolve("upstream.git"))
+        Repository.bare(upstream)
+        fork.repository.git("remote", "add", "upstream", upstream.toString())
+        val head = fork.commit("src/app.sh", "echo upstream\n")
+        fork.repository.git("push", "-q", "upstream", "main")
+
+        val result = check(fork, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", old))
+
+        assertThat(result.violations).isEmpty()
+    }
+
+    @Test
+    fun `fails when the commit of the remote has a review table with an invalid limit`() {
+        val (broken, bare) = pushed("broken", "[review]\nrequired = true\nshort-lines = -1\n")
+        val old = broken.head()
+        val head = broken.commit("src/app.sh", "echo two\n")
+
+        val result = check(broken, bare, PushCheck.Update("refs/heads/main", head, "refs/heads/main", old))
+
+        assertThat(result.exitCode).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(result.failures.single()).contains(old.take(12), "short-lines")
+    }
+
+    @Test
+    fun `asks for a short review below short-lines lines since the parent of the run, and a full one from there`() {
+        remote
+        val big = reviews.commit("src/big.sh", "echo big\n".repeat(40))
+        git.git("push", "-q", "origin", "main")
+        val below = reviews.commit("src/below.sh", "echo below\n".repeat(29))
+        val short = push()
+        git.git("push", "-q", "origin", "main")
+        val at = reviews.commit("src/at.sh", "echo at\n".repeat(30))
+        val full = push()
+
+        assertThat(short.messages().single()).contains("short review", "$big..$below")
+        assertThat(full.messages().single()).contains("full review", "$below..$at")
     }
 
     @Test

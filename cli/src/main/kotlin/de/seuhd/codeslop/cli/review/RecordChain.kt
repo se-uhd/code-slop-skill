@@ -24,14 +24,17 @@ class RecordChain(
     val nodes: List<Node> = records.first().nodes + records.drop(1).flatMap { it.nodes.drop(1) }
 
     private val offsets: Map<String, Int> =
-        records
-            .runningFold(0) { offset, record -> offset + record.nodes.size - 1 }
-            .zip(records)
-            .associate { (offset, record) -> record.id to offset }
+        buildMap {
+            var offset = 0
+            for (record in records) {
+                put(record.id, offset)
+                offset += record.nodes.size - 1
+            }
+        }
 
     private val last = records.last()
 
-    private val blocks: List<Block> = last.findings.flatMap(::blocks).filter { it.from < it.until }
+    private val blocks: List<Block> = last.findings.flatMap(::blocks)
 
     /** The findings that the last record gives as open, each with the nodes that it blocks to the end. */
     val open: List<Block> get() = blocks.filter { it.open }
@@ -60,7 +63,7 @@ class RecordChain(
         record: ReviewRecord,
         finding: RecordFinding
     ): Int {
-        val offset = offsets[record.id] ?: 0
+        val offset = offsets.getValue(record.id)
         return if (record.id == finding.record || record == records.first()) {
             (offsets[finding.record] ?: offset) + finding.node
         } else {
@@ -75,7 +78,7 @@ class RecordChain(
     fun blocks(index: Int): List<Block> = blocks.filter { index >= it.from && index < it.until }
 
     /** The index of the head node of [record], which is a record of this chain. */
-    fun head(record: ReviewRecord): Int = (offsets[record.id] ?: 0) + record.nodes.lastIndex
+    fun head(record: ReviewRecord): Int = offsets.getValue(record.id) + record.nodes.lastIndex
 
     /** Whether [tree] is the tree of [node], or of a reviewed working tree with some of its untracked files. */
     fun matches(

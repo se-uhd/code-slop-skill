@@ -16,8 +16,11 @@ class PinnedJarTest {
     private val reviews by lazy { Reviews(work) }
     private val data by lazy { work.resolve("mise") }
 
-    private fun install(version: String): Path {
-        val jar = data.resolve("installs/http-code-slop-cli/$version/code-slop-cli-$version.jar")
+    private fun install(
+        version: String,
+        dir: Path = data
+    ): Path {
+        val jar = dir.resolve("installs/http-code-slop-cli/$version/code-slop-cli-$version.jar")
         Files.createDirectories(jar.parent)
         return Files.writeString(jar, "jar $version")
     }
@@ -80,5 +83,37 @@ class PinnedJarTest {
             .containsOnly("2027-01")
         assertThat(jars.stricter(listOf(old, plain))).isNull()
         assertThat(jars.stricter(listOf(old))?.version).isEqualTo("2026-12_rev3")
+    }
+
+    @Test
+    fun `takes the later of two releases with check-review in either order`() {
+        val earlier = reviews.commit("mise.toml", pin("2099-01", "5".repeat(64)))
+        val later = reviews.commit("mise.toml", pin("2099-02", "6".repeat(64)))
+        val jars = PinnedJar(reviews.root, emptyMap())
+
+        assertThat(listOf(listOf(earlier, later), listOf(later, earlier)).map { jars.stricter(it)?.version })
+            .containsExactly("2099-02", "2099-02")
+    }
+
+    @Test
+    fun `finds the jar in the data directory of mise below LOCALAPPDATA or HOME`() {
+        val local = install("2099-03", work.resolve("local/mise"))
+        val home = install("2099-04", work.resolve("home/.local/share/mise"))
+        val windows = PinnedJar(reviews.root, mapOf("LOCALAPPDATA" to work.resolve("local").toString()))
+        val unix = PinnedJar(reviews.root, mapOf("HOME" to work.resolve("home").toString()))
+
+        assertThat(windows.jar(PinnedJar.Pin("2099-03", null))).isEqualTo(local)
+        assertThat(unix.jar(PinnedJar.Pin("2099-04", null))).isEqualTo(home)
+    }
+
+    @Test
+    fun `finds no jar in the folder of a version that holds no jar of code-slop-cli`() {
+        val dir = Files.createDirectories(data.resolve("installs/http-code-slop-cli/2099-05"))
+        Files.writeString(dir.resolve("code-slop-cli-2099-05.jar.part"), "part")
+        Files.writeString(dir.resolve("other.jar"), "other")
+
+        val jar = PinnedJar(reviews.root, mapOf("MISE_DATA_DIR" to data.toString())).jar(PinnedJar.Pin("2099-05", null))
+
+        assertThat(jar).isNull()
     }
 }

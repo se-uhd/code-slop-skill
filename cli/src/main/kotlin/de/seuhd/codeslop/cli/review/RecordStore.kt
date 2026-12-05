@@ -6,6 +6,7 @@ import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import kotlin.io.path.listDirectoryEntries
 
 /**
  * The review records of a repository in `<git-common-dir>/code-slop/reviews/<id>/`, outside the worktrees, so that
@@ -38,7 +39,7 @@ class RecordStore(
     /** The records whose report and content have the hashes of the record, and the others with the reason. */
     fun all(): Pair<List<ReviewRecord>, List<Invalid>> {
         if (!Files.isDirectory(dir)) return emptyList<ReviewRecord>() to emptyList()
-        val ids = Files.list(dir).use { folders -> folders.map { it.fileName.toString() }.sorted().toList() }
+        val ids = dir.listDirectoryEntries().map { it.fileName.toString() }.sorted()
         val records = mutableListOf<ReviewRecord>()
         val invalid = mutableListOf<Invalid>()
         for (id in ids) {

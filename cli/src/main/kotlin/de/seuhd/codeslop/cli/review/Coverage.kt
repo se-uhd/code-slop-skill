@@ -32,7 +32,7 @@ class Coverage(
         val block: RecordChain.Block
     )
 
-    private class Deferred(
+    private data class Deferred(
         val chain: RecordChain,
         val blocks: List<RecordChain.Block>
     )
@@ -73,7 +73,7 @@ class Coverage(
         val trees: MutableSet<String>,
         val used: MutableSet<RecordChain> = linkedSetOf(),
         val rebased: MutableList<String> = mutableListOf(),
-        val deferred: MutableMap<String, List<Deferred>> = linkedMapOf(),
+        val deferred: MutableMap<String, MutableSet<Deferred>> = linkedMapOf(),
         val origins: MutableMap<String, Pair<RecordChain, Int>> = linkedMapOf()
     )
 
@@ -113,10 +113,11 @@ class Coverage(
             chain.nodes.indices.firstOrNull { index -> reached.trees.any { chain.matches(index, it) } } ?: return false
         var changed = false
         for (index in (first + 1) until chain.nodes.size) {
+            if (chain.nodes[index].tree in open) continue
             val matched = pushed.filter { chain.matches(index, it) } + chain.nodes[index].tree
             val blocks = chain.blocks(index)
-            if (blocks.isNotEmpty() || chain.nodes[index].tree in open) {
-                if (blocks.none { it.open }) defer(matched, Deferred(chain, blocks), reached)
+            if (blocks.isNotEmpty()) {
+                defer(matched, Deferred(chain, blocks), reached)
             } else if (reached.trees.addAll(matched)) {
                 changed = true
                 reached.used += chain
@@ -130,13 +131,7 @@ class Coverage(
         deferred: Deferred,
         reached: Reached
     ) {
-        if (deferred.blocks.isEmpty()) return
-        for (tree in trees) {
-            val known = reached.deferred[tree].orEmpty()
-            if (known.none { it.chain == deferred.chain && it.blocks == deferred.blocks }) {
-                reached.deferred[tree] = known + deferred
-            }
-        }
+        for (tree in trees) reached.deferred.getOrPut(tree) { linkedSetOf() } += deferred
     }
 
     private fun exempted(
@@ -191,8 +186,7 @@ class Coverage(
         chains.asSequence().flatMap { chain ->
             (1 until chain.nodes.size).asSequence().flatMap { index ->
                 val blocks = chain.blocks(index)
-                val head =
-                    chain.nodes[index].commit?.takeIf { blocks.none { it.open } && chain.nodes[index].tree !in open }
+                val head = chain.nodes[index].commit?.takeIf { chain.nodes[index].tree !in open }
                 val froms = listOfNotNull(chain.nodes[0].commit, chain.nodes[index - 1].commit).distinct()
                 froms.asSequence().flatMap { from ->
                     bases.asSequence().mapNotNull { base -> head?.let { Rebase(chain, base, from, index, it, blocks) } }
@@ -200,23 +194,11 @@ class Coverage(
             }
         }
 
-    private fun open(): Map<String, List<Open>> {
-        val closed =
-            chains
-                .flatMap { chain ->
-                    chain.records
-                        .last()
-                        .findings
-                        .filter { !it.blocks }
-                        .map { it.record to it.id }
-                }.toSet()
-        return chains
+    private fun open(): Map<String, List<Open>> =
+        chains
             .flatMap { chain ->
-                chain.open
-                    .filter { (it.finding.record to it.finding.id) !in closed }
-                    .flatMap { block ->
-                        (block.from until block.until).map { chain.nodes[it].tree to Open(chain, block) }
-                    }
+                chain.open.flatMap { block ->
+                    (block.from until block.until).map { chain.nodes[it].tree to Open(chain, block) }
+                }
             }.groupBy({ it.first }, { it.second })
-    }
 }
