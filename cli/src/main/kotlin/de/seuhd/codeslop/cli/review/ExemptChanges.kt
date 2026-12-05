@@ -17,7 +17,7 @@ class ExemptChanges(
     private val trees: Trees,
     private val configs: List<Config>,
     private val review: ReviewConfig = configs.map { ReviewConfig(it) }.reduce(ReviewConfig::stricter),
-    private val vendored: () -> Map<String, String> = {
+    vendored: () -> Map<String, String> = {
         configs
             .map { Vendor(trees.root, it, version = VERSION).files() }
             .reduce { kept, other -> kept.filter { (path, text) -> other[path] == text } }

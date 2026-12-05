@@ -10,7 +10,7 @@ package de.seuhd.codeslop.cli.review
  */
 class Coverage(
     private val trees: Trees,
-    private val records: List<ReviewRecord>,
+    records: List<ReviewRecord>,
     private val exempt: (String, String) -> Boolean
 ) {
     /**

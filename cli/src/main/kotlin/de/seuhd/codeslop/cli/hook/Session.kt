@@ -76,11 +76,16 @@ class Session(
             val config = file?.let { (name, text) -> Config.parse(root, name, text) } ?: Config.EMPTY
             val posts = config.bool("hook.posts") == true
             val parts =
-                listOfNotNull(
-                    "posts".takeIf { posts },
-                    "post-tools".takeIf { posts && PostTool.of(config).isNotEmpty() }
-                ) + SESSION_PARTS.filter { config.bool("session.$it") == true } +
-                    listOfNotNull(REVIEW_PART.takeIf { config.bool("review.required") == true })
+                buildList {
+                    addAll(
+                        listOfNotNull(
+                            "posts".takeIf { posts },
+                            "post-tools".takeIf { posts && PostTool.of(config).isNotEmpty() }
+                        )
+                    )
+                    addAll(SESSION_PARTS.filter { config.bool("session.$it") == true })
+                    addAll(listOfNotNull(REVIEW_PART.takeIf { config.bool("review.required") == true }))
+                }
             return copy(
                 starts = heads,
                 configs = configs + (root.toString() to Committed(file?.first, file?.second)),

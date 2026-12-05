@@ -41,8 +41,11 @@ class ReviewRange(
     fun nodes(): List<Node> {
         val start = checkNotNull(base)
         val commits = last?.let { trees.commits(start.commit ?: trees.emptyTree, it) }.orEmpty()
-        return listOf(start) + commits.map { Node(it, checkNotNull(trees.tree(it))) } +
-            listOfNotNull(head.takeIf { worktree })
+        return buildList {
+            add(start)
+            addAll(commits.map { Node(it, checkNotNull(trees.tree(it))) })
+            addAll(listOfNotNull(head.takeIf { worktree }))
+        }
     }
 
     /**
