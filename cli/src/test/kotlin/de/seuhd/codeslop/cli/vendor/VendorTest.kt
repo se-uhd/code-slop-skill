@@ -116,7 +116,7 @@ class VendorTest {
             listOf(
                 "#!/bin/sh\n# TODO: call code-slop check-review here\nexit 0\n",
                 "#!/bin/sh\nmake lint # then $CALLED\nexit 0\n",
-                $$"#!/bin/sh\nmake lint && code-slop check-review --pre-push \"$@\"\n",
+                "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"$@\"\n",
                 "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
                 $$"#!/bin/sh\nexit 0\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
                 $$"#!/bin/sh\nfalse && \"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
@@ -128,7 +128,7 @@ class VendorTest {
                 $$"#!/bin/sh\nmake lint && \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n",
                 $$"#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$$CALLED \"$@\"\n",
                 $$"#!/bin/sh\nsh \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n" +
-                    $$"git lfs pre-push \"$@\"\n"
+                    "git lfs pre-push \"$@\"\n"
             ).map { checked(required, it) }
 
         assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\n")
@@ -308,6 +308,16 @@ class VendorTest {
     }
 
     @Test
+    fun `names an event of the launcher that the settings of Claude Code do not register`() {
+        write("hooks/claude-settings.json", STOP_HOOK)
+        vendor().write()
+
+        val check = vendor().check()
+
+        assertThat(check.violations.map { it.path }).containsExactly(".claude/settings.json")
+    }
+
+    @Test
     fun `leaves out a launcher that the configuration turns off`() {
         vendor(config = config("pi-extension" to "", "skills" to listOf("review-tests"))).write()
 
@@ -440,6 +450,8 @@ class VendorTest {
             ".claude/skills/review-tests-diff/SKILL.md",
             ".claude/skills/review-tests-diff/NEW.md"
         )
+        assertThat(check.violations.single { it.path.endsWith("SKILL.md") }.message)
+            .contains(".claude/skills/review-tests-diff/NEW.md")
         assertThat(write.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(file(".claude/skills/review-tests/references/extra.md")).exists()
     }
@@ -623,5 +635,7 @@ class VendorTest {
 
     private companion object {
         const val CALLED = "code-slop-pre-push"
+        const val STOP_HOOK =
+            """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":".claude/hooks/code-slop-hook.sh"}]}]}}"""
     }
 }

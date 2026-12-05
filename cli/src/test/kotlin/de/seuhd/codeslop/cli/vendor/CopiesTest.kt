@@ -44,4 +44,16 @@ class CopiesTest {
         copies.delete(".claude/skills/review-tests/SKILL.md")
         assertThat(root.resolve(".claude")).doesNotExist()
     }
+
+    @Test
+    fun `writes a script executable and another copy not, below a root that a symbolic link names`() {
+        val copies = Copies(Files.createSymbolicLink(work.resolve("link"), root))
+
+        copies.write(".claude/hooks/code-slop.sh", "#!/bin/sh\nexit 0\n")
+        copies.write(".claude/skills/review-tests/SKILL.md", "# review\n")
+
+        assertThat(copies.list(".claude/hooks")).containsExactly(".claude/hooks/code-slop.sh")
+        assertThat(Files.isExecutable(root.resolve(".claude/hooks/code-slop.sh"))).isTrue()
+        assertThat(Files.isExecutable(root.resolve(".claude/skills/review-tests/SKILL.md"))).isFalse()
+    }
 }

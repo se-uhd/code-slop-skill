@@ -21,7 +21,10 @@ class HookCallTest {
             $$"exec 2>&1\n\"$$DIR/$$CALLED\" \"$@\"",
             $$"set -eu\n\"$$DIR/$$CALLED\" \"$@\"\necho \"other checks passed\"",
             $$"set -o errexit\n\"$$DIR/$$CALLED\" \"$@\"\necho \"other checks passed\"",
-            $$"\"$$DIR/$$CALLED\" \"$@\" || exit\necho \"other checks passed\""
+            $$"\"$$DIR/$$CALLED\" \"$@\" || exit\necho \"other checks passed\"",
+            $$"if [ -z \"$SKIP\" ]; then \"$$DIR/$$CALLED\" \"$@\"; fi",
+            $$"LC_ALL=C \"$$DIR/$$CALLED\" \"$@\"",
+            $$"bash -o errexit \"$$DIR/$$CALLED\" \"$@\""
         ]
     )
     fun `counts a call by its path, through exec or a shell, and after a conditional exit`(body: String) {
@@ -44,7 +47,11 @@ class HookCallTest {
             $$"\"$$DIR/$$CALLED\" \"$@\" | tee push.log",
             $$"\"$$DIR/$$CALLED\" \"$@\" || exit 0\necho \"other checks passed\"",
             $$"set -e\n\"$$DIR/$$CALLED\" \"$@\" && echo passed\necho \"other checks passed\"",
-            $$"set -e\nset +e\n\"$$DIR/$$CALLED\" \"$@\"\necho \"other checks passed\""
+            $$"set -e\nset +e\n\"$$DIR/$$CALLED\" \"$@\"\necho \"other checks passed\"",
+            $$"set -e\nset +o errexit\n\"$$DIR/$$CALLED\" \"$@\"\necho \"other checks passed\"",
+            $$"set -e\n\"$$DIR/$$CALLED\" \"$@\" | tee push.log",
+            $$"if [ -n \"$SKIP\" ]; then :; fi\nexit 0\n\"$$DIR/$$CALLED\" \"$@\"",
+            $$"sh -c \"$$DIR/$$CALLED\" \"$@\""
         ]
     )
     fun `refuses a name in a comment or a string, a dead call, and a call whose exit code does not stop the push`(
