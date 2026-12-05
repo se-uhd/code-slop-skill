@@ -32,20 +32,29 @@ class Vendor(
     private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
     private val copies = Copies(this.root)
     private val pushHook = PushHook(copies, layout, hooks.takeIf { required })
+    private val hookDir = hooks.trimEnd('/').takeIf { it.isNotEmpty() && RepositoryPaths.problem(it) == null }
 
     /**
      * The files that this version writes, by their path relative to the root. Next to an own hook `pre-push` of the
-     * repository, the hook of code-slop is [Layout.calledPrePush], which the own hook calls.
+     * repository, the hook of code-slop is `code-slop-pre-push`, which the own hook calls. Without `[review] required`,
+     * it is a hook that exits 0 while the own hook calls it ([PushHook.calls]).
      */
     fun files(): Map<String, String> = withOwnHook(contents.files(contents.languages()))
 
     private fun withOwnHook(files: Map<String, String>): Map<String, String> {
-        val hook = layout.prePush?.takeIf { it in files && copies.isFile(it) } ?: return files
-        val text = files.getValue(hook)
+        val dir = hookDir ?: return files
+        val hook = "$dir/${Layout.PRE_PUSH}"
         val manifest = Manifest.read(root, layout.manifest, layout::manages)
-        val own = hook !in manifest.hashes && copies.hash(hook) != Copies.sha256(text)
-        val called = layout.calledPrePush
-        return if (own && called != null) (files - hook + (called to text)).toSortedMap() else files
+        val written = files[hook]?.let(Copies::sha256)
+        val own = copies.isFile(hook) && hook !in manifest.hashes && copies.hash(hook) != written
+        val called =
+            when {
+                !own -> null
+                required -> files[hook]
+                PushHook.calls(copies.text(hook)) -> plugin.read(PUSH_STUB)
+                else -> null
+            }
+        return called?.let { (files - hook + ("$dir/${Layout.CALLED_PRE_PUSH}" to it)).toSortedMap() } ?: files
     }
 
     /**
@@ -209,6 +218,7 @@ class Vendor(
         const val MANIFEST = "$DATA_DIR/vendor.tsv"
         internal const val RUN = "Run code-slop vendor."
         private const val DEFAULT_HOOKS = ".githooks"
+        private const val PUSH_STUB = "hooks/pre-push-stub"
         internal const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
         private const val FOREIGN =
             "exists, and code-slop vendor did not write it. Move it away, or replace it with code-slop vendor --force."

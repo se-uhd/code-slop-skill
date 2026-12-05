@@ -28,9 +28,6 @@ internal class Layout(
     /** The hook `pre-push` that runs `check-review` (ADR 016), in the directory of the Git hooks. */
     val prePush: String? = hooks?.takeIf { it.isNotEmpty() }?.let { "${it.trimEnd('/')}/$PRE_PUSH" }
 
-    /** The copy of the hook `pre-push` next to an own hook `pre-push` of the repository, which the own hook calls. */
-    val calledPrePush: String? = prePush?.let { "${it.substringBeforeLast('/')}/$CALLED_PRE_PUSH" }
-
     /** The directories of the copies of the skills, one for each client that reads its own directory. */
     val skillsDirs: List<String> =
         ((vendor.value("skills-dir") as? String)?.let(::listOf) ?: vendor.strings("skills-dir") ?: DEFAULT_SKILLS_DIRS)

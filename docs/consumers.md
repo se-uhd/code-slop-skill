@@ -34,8 +34,8 @@ The step fails in these cases:
 - the URL of `http:code-slop-cli` in `mise.toml` names another version than its `version` key, because the jar then
   has another name or prints another version;
 - the jar that runs is not the version or the checksum that `mise.toml` pins;
-- with `[review] required = true`, the hook `pre-push` of `vendor` is missing, an own `pre-push` does not call the copy
-  `code-slop-pre-push` next to it outside a comment, or no `[hooks] postinstall` of mise sets `core.hooksPath` to
+- with `[review] required = true`, the hook `pre-push` of `vendor` is missing, an own `pre-push` does not run the copy
+  `code-slop-pre-push` next to it as a command, or no `[hooks] postinstall` of mise sets `core.hooksPath` to
   `[hook] git-hooks-path` ([design.md](design.md#hook-of-git));
 - `.claude/settings.json` or `.codex/hooks.json` lacks a registration of the launcher for an event that it needs, or
   registers it for an event that it does not handle. The message holds the snippet to add, and `[vendor]

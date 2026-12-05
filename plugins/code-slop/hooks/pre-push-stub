@@ -1,0 +1,6 @@
+#!/bin/sh
+# Written by code-slop vendor as code-slop-pre-push in a repository without [review] required = true, because the own
+# hook pre-push of the repository calls it. Such a repository needs no review record for a push, so this hook lets each
+# push go. code-slop vendor deletes it when the own hook no longer calls it, and with [review] required = true it writes
+# the hook that runs code-slop check-review in its place (ADR 016 of code-slop).
+exit 0
