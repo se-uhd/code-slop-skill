@@ -113,8 +113,8 @@ class Coverage(
             chain.nodes.indices.firstOrNull { index -> reached.trees.any { chain.matches(index, it) } } ?: return false
         var changed = false
         for (index in (first + 1) until chain.nodes.size) {
-            if (chain.nodes[index].tree in open) continue
             val matched = pushed.filter { chain.matches(index, it) } + chain.nodes[index].tree
+            if (matched.any { it in open }) continue
             val blocks = chain.blocks(index)
             if (blocks.isNotEmpty()) {
                 defer(matched, Deferred(chain, blocks), reached)

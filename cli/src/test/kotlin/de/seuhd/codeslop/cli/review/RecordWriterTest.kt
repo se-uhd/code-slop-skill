@@ -41,6 +41,24 @@ class RecordWriterTest {
     }
 
     @Test
+    fun `gives a finding the base when one of its places has no line or no blame, whatever its other places`() {
+        val base = reviews.commit("README.md", "# App\n")
+        reviews.commit("src/lib.sh", "echo lib\n")
+        val head = reviews.commit("src/app.sh", "echo one\necho two\necho three\n")
+        val report =
+            reviews.report(
+                "places",
+                "F1 major README.md,src/app.sh:3 open",
+                "F2 minor src/gone.sh:1,src/app.sh:3 open",
+                "F3 minor src/app.sh:3 open"
+            )
+
+        val outcome = reviews.record(base, head, report = report)
+
+        assertThat(stored(outcome.id).findings.map { "${it.id} ${it.node}" }).containsExactly("F1 0", "F2 0", "F3 2")
+    }
+
+    @Test
     fun `refuses a short review whose reviewer leaves out an area of the changed files`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")

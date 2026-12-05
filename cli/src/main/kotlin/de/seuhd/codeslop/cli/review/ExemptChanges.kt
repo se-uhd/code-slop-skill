@@ -137,27 +137,28 @@ class ExemptChanges(
                 .text(to, VERIFICATION)
                 ?.lines()
                 .orEmpty()
-        val inside =
-            change.removed.all { inComponent(old, it.number) } && change.added.all { inComponent(new, it.number) }
-        val before = change.removed.mapNotNull { COMPONENT.find(it.text)?.groupValues?.get(1) }
-        val after = change.added.mapNotNull { COMPONENT.find(it.text)?.groupValues?.get(1) }
-        val later = before.all { b -> after.all { a -> (Versions.compare(a, b) ?: 0) > 0 } }
-        return inside && after.isNotEmpty() && later
+        val oldVersions = versions(old)
+        val newVersions = versions(new)
+        val removed = change.removed.map { it.number }.toSet()
+        val added = change.added.map { it.number }.toSet()
+        return change.removed.all { line ->
+            moved(old, line.number, removed) { name, version -> newVersions[name].orEmpty().any { later(it, version) } }
+        } &&
+            change.added.all { line ->
+                moved(new, line.number, added) { name, version ->
+                    oldVersions[name].orEmpty().let { olds -> olds.isNotEmpty() && olds.all { later(version, it) } }
+                }
+            }
     }
 
-    private fun inComponent(
+    private fun moved(
         lines: List<String>,
-        number: Int
+        number: Int,
+        changed: Set<Int>,
+        moves: (String, String) -> Boolean
     ): Boolean {
-        val above = lines.take(number).asReversed()
-        val opening = above.indexOfFirst { OPENING.containsMatchIn(it) }
-        val closing =
-            above
-                .withIndex()
-                .drop(1)
-                .firstOrNull { "</component>" in it.value }
-                ?.index ?: Int.MAX_VALUE
-        return opening in 0 until closing && COMPONENT.containsMatchIn(above[opening])
+        val (opening, match) = component(lines, number) ?: return false
+        return opening in changed && moves(match.groupValues[1], match.groupValues[2])
     }
 
     companion object {
@@ -175,9 +176,33 @@ class ExemptChanges(
             )
         private val PIN = Regex("""^\s*["']?http:code-slop-cli["']?\s*=\s*\{.*\bversion\s*=\s*["']([^"']+)["']""")
         private val CHECKSUM = Regex("""\bchecksum\s*=\s*["']sha256:[0-9a-f]{64}["']""")
-        private val COMPONENT = Regex("""<component group="de\.seuhd\.codeslop" name="[^"]+" version="([^"]+)"""")
+        private val COMPONENT = Regex("""<component group="de\.seuhd\.codeslop" name="([^"]+)" version="([^"]+)"""")
         private val OPENING = Regex("""<component\s""")
         private const val VERSION_MARK = "<version>"
         private const val CHECKSUM_MARK = "checksum = <checksum>"
+
+        private fun versions(lines: List<String>): Map<String, List<String>> =
+            lines.mapNotNull(COMPONENT::find).groupBy({ it.groupValues[1] }, { it.groupValues[2] })
+
+        private fun later(
+            version: String,
+            other: String
+        ): Boolean = (Versions.compare(version, other) ?: 0) > 0
+
+        private fun component(
+            lines: List<String>,
+            number: Int
+        ): Pair<Int, MatchResult>? {
+            val above = lines.take(number).asReversed()
+            val opening = above.indexOfFirst { OPENING.containsMatchIn(it) }
+            val closing =
+                above
+                    .withIndex()
+                    .drop(1)
+                    .firstOrNull { "</component>" in it.value }
+                    ?.index ?: Int.MAX_VALUE
+            val match = above.getOrNull(opening)?.let(COMPONENT::find)
+            return match?.takeIf { opening < closing }?.let { number - opening to it }
+        }
     }
 }

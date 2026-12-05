@@ -249,6 +249,22 @@ class PushCheckTest {
     }
 
     @Test
+    fun `keeps a commit with an open finding uncovered that a reviewed working tree matches with its untracked file`() {
+        val base = connect()
+        git.write("src/app.sh", "echo two\n")
+        git.write("src/new.sh", "echo new\n")
+        reviews.record(base, ReviewRange.WORKTREE)
+        git.commit("feat: add the new script\n\n- Add the script")
+        val head = reviews.head()
+        val report = reviews.report("open", "F1 major src/app.sh:1 open")
+        val open = reviews.record(base, head, report = report, run = "20261205T110000Z")
+
+        val result = push()
+
+        assertThat(result.messages()).anyMatch { "F1" in it && "--previous ${open.id}" in it }
+    }
+
+    @Test
     fun `covers a rebase onto the new commits of the remote and names the new base`() {
         val base = connect()
         git.git("switch", "-q", "-c", "feature")
