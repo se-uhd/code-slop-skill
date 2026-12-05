@@ -79,7 +79,7 @@ class VendorTest {
 
     @Test
     fun `writes the hook pre-push with review required, and needs the postinstall of mise that turns it on`() {
-        write("hooks/pre-push", "#!/bin/sh\nexec sh \"${'$'}root/.claude/hooks/code-slop.sh\" check-review\n")
+        write("hooks/pre-push", $$"#!/bin/sh\nexec sh \"$root/.claude/hooks/code-slop.sh\" check-review\n")
         val required =
             Config(
                 mapOf(
@@ -116,9 +116,9 @@ class VendorTest {
             listOf(
                 "#!/bin/sh\n# TODO: call code-slop check-review here\nexit 0\n",
                 "#!/bin/sh\nmake lint # then $CALLED\nexit 0\n",
-                "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"${'$'}@\"\n",
+                $$"#!/bin/sh\nmake lint && code-slop check-review --pre-push \"$@\"\n",
                 "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
-                "#!/bin/sh\nexit 0\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n",
+                $$"#!/bin/sh\nexit 0\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
                 "#!/bin/sh\nfalse && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n",
                 "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\necho \"other checks passed\"\n",
                 "#!/bin/sh\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" &\n"
