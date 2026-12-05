@@ -388,6 +388,32 @@ class PushCheckTest {
     }
 
     @Test
+    fun `covers a merge of the remote whose own change is exempt from any reached parent, not only the first`() {
+        val exempt =
+            Reviews(
+                work.resolve("merge"),
+                "[review]\nrequired = true\nexempt = [{ path = \"gradle.properties\", lines = \"^version=\" }]\n"
+            )
+        val base = exempt.commit("gradle.properties", "version=1\n")
+        val bare = exempt.remote()
+        exempt.repository.git("push", "-q", "origin", "main")
+        exempt.repository.git("switch", "-q", "-c", "feature")
+        val feature = exempt.commit("src/lib.sh", "echo lib\n")
+        exempt.record(base, feature)
+        exempt.repository.git("switch", "-q", "main")
+        val upstream = exempt.commit("gradle.properties", "version=2\n")
+        exempt.repository.git("push", "-q", "origin", "main")
+        exempt.repository.git("merge", "-q", "--no-ff", "--no-commit", "feature")
+        val merge = exempt.commit("gradle.properties", "version=3\n", "chore: merge the feature")
+        val update = PushCheck.Update("refs/heads/main", merge, "refs/heads/main", upstream)
+
+        val result = PushCheck(exempt.root).check(listOf(update), bare.toString())
+
+        assertThat(exempt.repository.git("rev-list", "--parents", "-n", "1", merge).split(' ')).hasSize(3)
+        assertThat(result.violations).isEmpty()
+    }
+
+    @Test
     fun `refuses a push of the refs of the records, and names a commit of the remote that the clone lacks`() {
         remote
         val head = reviews.commit("src/app.sh", "echo two\n")
