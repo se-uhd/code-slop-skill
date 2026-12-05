@@ -1573,14 +1573,17 @@ With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook
 decides the push. `vendor --check` fails without a `[hooks] postinstall` of mise that sets `core.hooksPath` to that
 directory, so that `mise install` turns the hook on. A repository with its own `pre-push` keeps it: `vendor` writes
 the hook of code-slop next to it as `code-slop-pre-push`, which the own hook calls with its arguments and its standard
-input. `vendor --check` fails when the own hook does not run `code-slop-pre-push` as a command, which it reads with
-`ShellCommands` of the hook dispatcher, so that a comment or the argument of `echo` that names the file does not count.
-`vendor` prints this violation as a note. A form check cannot tell whether the call runs and whether its exit code
-stops the push, and review-before-a-push.md names this limit. Without `[review] required = true`, `vendor` keeps
-`code-slop-pre-push` as a hook that exits 0 while the own hook calls it (`hooks/pre-push-stub` of the plugin), so that
-the own hook does not fail on a missing file, and it deletes the file once the own hook no longer calls it. `vendor`
-manages a hook of these two names in any directory, so that it deletes the hook of the previous manifest after
-`[review] required` is turned off or `[hook] git-hooks-path` changes.
+input. `vendor --check` fails when the own hook does not run `code-slop-pre-push` as a command before the script
+ends (`HookCall`). It reads the top-level commands of the script with `ShellCommands` of the language adapters and
+follows the reserved words of compound commands: A call by the path, through `exec`, `sh`, or `bash` counts, and a
+comment, the argument of `echo`, a call after an unconditional `exit` or `exec`, and a call behind `false &&` or
+`true ||` do not. `vendor` prints this violation as a note, which says that the call comes before a command that reads
+the standard input, such as `git lfs pre-push`, because `check-review` reads the refs from it. A form check cannot tell
+whether the call runs and whether its exit code stops the push, and review-before-a-push.md names these limits.
+Without `[review] required = true`, `vendor` keeps `code-slop-pre-push` as a hook that exits 0 while the own hook calls
+it (`hooks/pre-push-stub` of the plugin), so that the own hook does not fail on a missing file, and it deletes the file
+once the own hook no longer calls it. `vendor` manages a hook of these two names in any directory, so that it deletes
+the hook of the previous manifest after `[review] required` is turned off or `[hook] git-hooks-path` changes.
 
 Git sets `GIT_DIR` for a hook in a linked worktree, and `git -C <dir> rev-parse --show-toplevel` then prints `<dir>`.
 The runner therefore finds the root from its own directory without the `GIT_DIR` and the `GIT_WORK_TREE` of its

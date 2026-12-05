@@ -110,12 +110,15 @@ apart to stay within the limit of its length.
   with the jar of a release, not with the jar of the working tree. It lets a push go unchecked only while the commits
   of the remote pin a release before the first one with `check-review`, and it stops a push when the clone lacks one of
   them.
-* `vendor --check` reads the call of `code-slop-pre-push` in an own hook by its form: a command that runs the file
-  counts, also in a branch or a function that never runs, and a comment, a string, or a call through a variable does
-  not. It cannot tell whether the call runs and whether its exit code stops the push. Within the threat model of ADR
-  016, it guards against an own hook that forgets the call, not against one that skips it on purpose. `check-review`
-  refuses a call without a line on its standard input, because Git gives `pre-push` a line for each pushed ref, so
-  that an own hook that reads the input first, such as `git lfs pre-push`, does not let every push go unchecked.
+* `vendor --check` reads the call of `code-slop-pre-push` in an own hook by its form. A command that runs the file by
+  its path, through `exec`, or through `sh` or `bash` counts. A comment, a string, a call after an unconditional `exit`
+  or `exec` of the script, and a call that `false &&` or `true ||` skips do not. The check has these limits: A call in
+  a branch or a function that never runs, such as `if false`, counts, a call after an `exit` in a group or a subshell
+  counts as dead, and a call through a variable does not count. It cannot tell whether the exit code of the call stops
+  the push. Within the threat model of ADR 016, it guards against an own hook that forgets the call, not against one
+  that skips it on purpose. `check-review` refuses a call without a line on its standard input, because Git gives
+  `pre-push` a line for each pushed ref, so that an own hook that reads the input first, such as `git lfs pre-push`,
+  does not let every push go unchecked. The note of `vendor` says to call `code-slop-pre-push` before such a command.
 * The guard of the agent does not compute the range. It allows a push only in the form `git [-C <dir>] push <options>
   [<remote> <refspec>...]`, without `--no-verify`, `--mirror`, a ref of `refs/code-slop/`, an assignment of the
   environment, or another global option, and only while Git would run the vendored `pre-push`. It gives every other

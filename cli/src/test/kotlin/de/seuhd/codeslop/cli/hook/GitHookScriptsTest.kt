@@ -120,6 +120,20 @@ class GitHookScriptsTest {
     }
 
     @Test
+    fun `an own pre-push that runs the copy of vendor through sh passes the refs on to check-review`() {
+        script(".githooks/code-slop-pre-push", plugin("hooks/pre-push"))
+        vendored(
+            "pre-push" to "#!/bin/sh\nsh \"${'$'}(dirname \"${'$'}0\")/code-slop-pre-push\" \"${'$'}@\" || exit 1\n"
+        )
+        java(exitCode = 2)
+
+        val (code, output) = push(repository.root, "main")
+
+        assertThat(code).isNotZero()
+        assertThat(output).contains(checkReview(), "refs/heads/main ")
+    }
+
+    @Test
     fun `checks a push from a linked worktree with the release that the worktree pins`() {
         own(remote = FIRST)
         java(exitCode = 0)
