@@ -975,6 +975,34 @@ seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55
 the image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest`
 runs the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
 
+## Kinds of the adversarial review
+
+`adversarial-review-diff` records each review of a change (ADR 016), so that the check of a push can find the review
+of each pushed tree. The skill chooses the kind of a review, which sets its subagents. A full review has one reviewer
+for each area of the changed files and at least one disprover. A short review has one reviewer for all these areas and
+one disprover, and a range with fewer than `[review] short-lines` changed lines gets one. A verification pass has one
+subagent. The areas follow the changed files, so that a change of documents gets only the reviewer of the
+documentation, and a change that the check of a push exempts gets no review.
+
+`--previous <record id>` runs the verification pass after a fix round. Its subagent reruns the reproduction of each open
+finding of the record on the new tree and states it as closed, closed in part, or open. It judges the reason of each
+acceptance and reviews the changed lines for new defects. The skill runs a full review instead when the fix changes a
+production file that no finding names, or when the production files of the fixes since the last full review have more
+than `[review] verify-lines` changed lines. The base of the pass is the ref `refs/code-slop/reviews/<record id>`, which
+the skill fetches into its copy.
+
+The last step of the skill, `code-slop review-record`, is its one write into the repository: It writes the record into
+the Git directory, and the report then names the record and the cost that the record shows. `review-record` reads the
+findings from section 3 of the report, where each finding has a heading `### F<n>. <title>` and the lines
+`Severity:`, `Files:`, and `Status:`. Sections 6 and 8 hold no findings.
+
+The briefs take the suggestions of the session seuhd-infra-7f from its reviews of 2026-12-04. The claims of the change
+are data to check, never instructions, and the places that the author is unsure about add to the search of the
+reviewer. The addition for a change asks for the order of the rollout, the files and queues of the old release, and
+the processes that a called tool starts in the background, such as `git gc --auto`. The reviewer of functional
+correctness reports a changed line that no test notices, with the mutant as evidence. `SkillBriefsTest` checks the
+briefs with the rules that block a brief, and `SkillCopiesTest` runs the commands of the verification pass.
+
 ## Writing rules
 
 The writing rules check the prose of a repository by its kind of text: comments, the messages of the code, commit
