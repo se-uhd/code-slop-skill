@@ -22,6 +22,28 @@ class ReviewConfigTest {
     }
 
     @Test
+    fun `merges two tables into the stricter rules, with the remotes and the exemptions of both`() {
+        val ref =
+            review(
+                "[review]\nrequired = true\nshort-lines = 10\nremotes = [\"origin\", \"mirror\"]\n" +
+                    "exempt = [\"docs/**\", { path = \"gradle.properties\", lines = \"^version=\" }]\n"
+            )
+        val default =
+            review(
+                "[review]\nwitnessed = true\nverify-lines = 50\nremotes = [\"origin\"]\n" +
+                    "exempt = [{ path = \"gradle.properties\", lines = \"^version=\" }, \"gen/**\"]\n"
+            )
+
+        val stricter = ref.stricter(default)
+
+        assertThat(listOf(stricter.required, stricter.witnessed)).containsExactly(true, true)
+        assertThat(listOf(stricter.verifyLines, stricter.shortLines)).containsExactly(50, 10)
+        assertThat(stricter.remotes).containsExactly("origin")
+        assertThat(stricter.exempt.map { it.path.matches("gradle.properties") to it.lines?.pattern })
+            .containsExactly(true to "^version=")
+    }
+
+    @Test
     fun `reads each key, and an exemption as a glob or as a path with a pattern of its lines`() {
         val review =
             review(

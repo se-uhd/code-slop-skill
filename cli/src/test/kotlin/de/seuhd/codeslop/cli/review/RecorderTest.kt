@@ -196,6 +196,46 @@ class RecorderTest {
     }
 
     @Test
+    fun `leaves out a subagent that got a message from the main agent, and names it with the reason`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n")
+        val run = reviews.run(base, head)
+        val steered = reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run, mapOf("area-1" to Subagent.REFUTED))
+        reviews.witness(
+            "s-1",
+            reviews.subagent("r1", mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS), run),
+            steered.copy(messages = listOf("0".repeat(64)))
+        )
+
+        val outcome = reviews.record(base, head, ReviewRecord.SHORT, reviews.report("none"), env = session)
+
+        assertThat(outcome.id).isNull()
+        assertThat(outcome.result.violations.map { it.message }).anyMatch { "agent-d1" in it && "message" in it }
+    }
+
+    @Test
+    fun `refuses a second verification pass from the same record, and names the first one`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo $((1 / 0)) # safe\n")
+        val open = reviews.report("open", "F1 major src/app.sh:1 open")
+        val first = reviews.record(head, fix, ReviewRecord.VERIFY, open, full.id)
+
+        val second =
+            reviews.record(
+                head,
+                fix,
+                ReviewRecord.VERIFY,
+                reviews.report("closed", "F1 major src/app.sh:1 closed"),
+                full.id
+            )
+
+        assertThat(second.id).isNull()
+        assertThat(second.result.violations.map { it.message }).anyMatch { "--previous ${first.id}" in it }
+    }
+
+    @Test
     fun `refuses a full review in one subagent, and a session without the subagents of the range`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")

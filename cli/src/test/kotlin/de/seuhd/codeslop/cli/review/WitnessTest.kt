@@ -2,6 +2,7 @@ package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.hook.Dispatcher
 import de.seuhd.codeslop.cli.hook.Events
+import de.seuhd.codeslop.cli.hook.HookEvent
 import de.seuhd.codeslop.cli.hook.Session
 import de.seuhd.codeslop.cli.util.Git
 import org.assertj.core.api.Assertions.assertThat
@@ -150,6 +151,23 @@ class WitnessTest {
 
         assertThat(subagent.messages).singleElement().matches { it.length == 64 && it != subagent.brief }
         assertThat(subagent.verdicts).containsEntry("robustness-1", "major")
+    }
+
+    @Test
+    fun `ties a message to a subagent by its ID or its name, and else to each subagent of the session`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
+        val message = { to: String ->
+            Events
+                .text("claude", "pre-tool-use-send-message", reviews.root, text = "Refute robustness-1.", id = "m-$to")
+                .replace("a99d7bc686c58d4ba", to)
+        }
+
+        dispatcher.handle(checkNotNull(HookEvent.parse(message("Review the parser"), reviews.root)))
+        dispatcher.handle(checkNotNull(HookEvent.parse(message("disprover"), reviews.root)))
+
+        assertThat(subagents().single().messages).hasSize(2)
     }
 
     @Test

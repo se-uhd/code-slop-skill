@@ -190,6 +190,9 @@ class ReviewCommandsTest {
 
         assertThat(push.first).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(push.third).contains(head.take(12))
+        val empty = run("check-review", "--pre-push", "origin", bare.toString(), input = "")
+        assertThat(empty.first).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(empty.third).contains("pre-push")
         assertThatThrownBy { run("check-review", "main") }.isInstanceOf(UsageException::class.java)
         assertThatThrownBy {
             run(

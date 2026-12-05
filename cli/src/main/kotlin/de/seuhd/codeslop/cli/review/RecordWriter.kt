@@ -21,7 +21,7 @@ class RecordWriter(
     private val clock: Clock
 ) {
     private val limits = ReviewConfig(config)
-    private val exempt = ExemptChanges(trees, config)
+    private val exempt = ExemptChanges(trees, listOf(config))
 
     /** The changed lines of a review and the areas that its changed files need. */
     data class Scope(
@@ -121,7 +121,16 @@ class RecordWriter(
     ): List<Violation> {
         val fixes = FixLimits(trees, store, limits, exempt::reviewed)
         val chain = "ends at the tree ${previous?.head?.tree?.take(SHORT)}, not at the base of this pass."
-        return listOfNotNull(previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) }) +
+        val passed = previous?.let { record -> store.all().first.firstOrNull { it.previous == record.id } }
+        val next =
+            passed?.let {
+                "has the verification pass ${it.id} already, so the next pass starts from that record: " +
+                    "--previous ${it.id}."
+            }
+        return listOfNotNull(
+            previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) },
+            next?.let { Violation(checkNotNull(previous).id, null, it) }
+        ) +
             (if (review.kind == ReviewRecord.SHORT) fixes.short(base.tree, lines) else emptyList()) +
             previous?.let { fixes.verify(it, target) }.orEmpty()
     }
