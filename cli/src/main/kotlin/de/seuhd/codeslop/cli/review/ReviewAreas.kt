@@ -62,7 +62,7 @@ class ReviewAreas(
             ALL.filter { (key, title) -> words(key, title).containsMatchIn(text) }.keys
 
         private fun words(vararg names: String): Regex =
-            Regex("""(?<![\w-])(?:${names.joinToString("|") { Regex.escape(it) }})(?![\w-])""", IGNORE_CASE)
+            Regex("""(?<![\w-])${names.joinToString("|", "(?:", ")") { Regex.escape(it) }}(?![\w-])""", IGNORE_CASE)
 
         private val IGNORE_CASE = RegexOption.IGNORE_CASE
         private const val SAFETY = "safety-and-security"

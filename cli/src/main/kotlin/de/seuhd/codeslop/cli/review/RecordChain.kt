@@ -24,13 +24,7 @@ class RecordChain(
     val nodes: List<Node> = records.first().nodes + records.drop(1).flatMap { it.nodes.drop(1) }
 
     private val offsets: Map<String, Int> =
-        buildMap {
-            var offset = 0
-            for (record in records) {
-                put(record.id, offset)
-                offset += record.nodes.size - 1
-            }
-        }
+        records.map { it.id }.zip(records.runningFold(0) { offset, record -> offset + record.nodes.size - 1 }).toMap()
 
     private val last = records.last()
 
