@@ -217,6 +217,32 @@ class PushCheckTest {
     }
 
     @Test
+    fun `passes a change that the exemptions of the configuration cover line by line, and refuses another line`() {
+        val exempt =
+            Reviews(
+                work.resolve("exempt"),
+                "[review]\nrequired = true\nexempt = [{ path = \"gradle.properties\", lines = \"^version=\" }]\n"
+            )
+        exempt.commit("gradle.properties", "version=1\nthreshold=90\n")
+        val bare = exempt.remote()
+        exempt.repository.git("push", "-q", "origin", "main")
+        val old = exempt.head()
+        exempt.commit("gradle.properties", "version=2\nthreshold=90\n")
+        val version =
+            PushCheck(
+                exempt.root
+            ).check(listOf(PushCheck.Update("refs/heads/main", exempt.head(), "refs/heads/main", old)), bare.toString())
+        exempt.commit("gradle.properties", "version=2\nthreshold=80\n")
+        val threshold =
+            PushCheck(
+                exempt.root
+            ).check(listOf(PushCheck.Update("refs/heads/main", exempt.head(), "refs/heads/main", old)), bare.toString())
+
+        assertThat(version.violations).isEmpty()
+        assertThat(threshold.messages().single()).contains(exempt.head().take(12))
+    }
+
+    @Test
     fun `refuses a push of the refs of the records, and names a commit of the remote that the clone lacks`() {
         remote
         val head = reviews.commit("src/app.sh", "echo two\n")

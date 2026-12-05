@@ -5,15 +5,37 @@ import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.tests.TestFiles
 
 /**
- * The limits of a verification pass (ADR 016): It changes only the production files that a finding of the chain names,
- * by at most `[review] verify-lines` lines since the last full review. The tests, the test data, the changelog, and
- * the documents count as part of a fix.
+ * The limits of the cheap reviews (ADR 016): A short review covers fewer than `[review] short-lines` changed lines over
+ * its chain since the last full review. A verification pass changes only the production files that a finding of the
+ * chain names, by at most `[review] verify-lines` lines since the last full review. The tests, the test data, the
+ * changelog, and the documents count as part of a fix.
  */
 class FixLimits(
     private val trees: Trees,
     private val store: RecordStore,
     private val limits: ReviewConfig
 ) {
+    /** The violation of a short review from the tree [base] with [lines] changed lines, or none. */
+    fun short(
+        base: String,
+        lines: Int
+    ): List<Violation> {
+        val records = store.all().first
+        var total = lines
+        var tree = base
+        var prior = records.filter { it.head.tree == tree }.maxByOrNull { it.time }
+        while (prior != null && prior.kind != ReviewRecord.FULL) {
+            val time = prior.time
+            total += prior.lines
+            tree = prior.base.tree
+            prior = records.filter { it.head.tree == tree && it.time < time }.maxByOrNull { it.time }
+        }
+        val message =
+            "The change has $total changed lines since the last full review, and a short review covers fewer than " +
+                "[review] short-lines = ${limits.shortLines}. Run a full review."
+        return listOfNotNull(Violation(KIND, null, message).takeIf { total >= limits.shortLines })
+    }
+
     /** The violations of a verification pass after [previous] up to the tree [head]. */
     fun verify(
         previous: ReviewRecord,

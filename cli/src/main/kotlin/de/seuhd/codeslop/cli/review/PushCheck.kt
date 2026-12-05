@@ -103,13 +103,14 @@ class PushCheck(
             }
         val excluded = advertised + review.remotes.flatMap { advertised(it).values.filter(trees::exists) }
         val pushed = if (review.required) revList(update.local, excluded) else emptyList()
-        return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, review)
+        return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, config, review)
     }
 
     private fun covered(
         update: Update,
         pushed: List<String>,
         excluded: List<String>,
+        config: Config,
         review: ReviewConfig
     ): CheckResult {
         val (valid, invalid) = store.all()
@@ -124,7 +125,7 @@ class PushCheck(
             ).distinct()
         val roots = pushed.any { trees.parents(it).isEmpty() }
         val starts = boundary.mapNotNull(trees::tree).toSet() + listOfNotNull(trees.emptyTree.takeIf { roots })
-        val result = Coverage(trees, records) { _, _ -> false }.check(starts, boundary, pushed)
+        val result = Coverage(trees, records, ExemptChanges(trees, config)::exempt).check(starts, boundary, pushed)
         return PushReport(trees, update.remoteRef, review).report(pushed, result) +
             CheckResult(
                 notes =
