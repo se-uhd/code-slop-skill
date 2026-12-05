@@ -155,12 +155,14 @@ reports = true
 replies = true
 ```
 
-The registrations follow the parts. `vendor --check` needs `PreToolUse` of `claude-settings.json` and
-`codex-hooks.json` only with `posts = true`, and the handlers of Codex with `--session` only when `[session]` switches
-a part on. Claude Code runs the parts of `[session]` from the hooks of the plugin, so a repository adds nothing to
-`.claude/settings.json` for them. A tool of `post-tools` also needs a `PreToolUse` group with a matcher for the tool,
-such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`, and `vendor --check`
-fails without it. In pi, `name` matches the name under which the extension of the MCP server registers the tool.
+The registrations follow the parts. `vendor --check` needs the group `Bash` of `PreToolUse` of `claude-settings.json`
+and `codex-hooks.json` only with `posts = true` or `[review] required = true`, the groups of the edit tools of
+`PreToolUse` (`Edit|Write|MultiEdit` and `apply_patch`) only with `[review] required = true`, for the guard of a push,
+and the handlers of Codex with `--session` only when `[session]` switches a part on. Claude Code runs the parts of
+`[session]` from the hooks of the plugin, so a repository adds nothing to `.claude/settings.json` for them. A tool of
+`post-tools` also needs a `PreToolUse` group with a matcher for the tool, such as `"matcher":
+"mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`, and `vendor --check` fails without it.
+In pi, `name` matches the name under which the extension of the MCP server registers the tool.
 
 Coffee Kitty sets none of `stop-texts`, `posts`, and `[session]`, and keeps the commit check that it has, so the agent
 of a student gets feedback after an edit and nothing new blocks (K1 of the architecture).

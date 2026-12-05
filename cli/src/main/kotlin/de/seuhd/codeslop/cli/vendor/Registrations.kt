@@ -15,6 +15,8 @@ internal class Registrations(
     private val agents: List<String>,
     private val config: Config = Config.EMPTY
 ) {
+    private val required = config.bool("review.required") == true
+
     fun violations(): List<Violation> =
         FILES.filterKeys { it in agents }.values.flatMap { (path, template) ->
             val text = plugin.read("hooks/$template").replace(Layout.DEFAULT_LAUNCHER, launcher)
@@ -93,11 +95,16 @@ internal class Registrations(
 
             // ADR-016 the start and the end of a subagent, which the witness of a review record needs
             event == "SubagentStop" || matcher(entry).orEmpty().any { it in WITNESS_TOOLS } -> {
-                config.bool("review.required") == true
+                required
+            }
+
+            // ADR-016 the guard of a push and of the review records before a shell command and an edit tool
+            event == "PreToolUse" && matcher(entry).orEmpty().any { it in EDIT_TOOLS } -> {
+                required
             }
 
             event == "PreToolUse" -> {
-                config.bool("hook.posts") == true
+                config.bool("hook.posts") == true || required
             }
 
             else -> {
@@ -133,6 +140,7 @@ internal class Registrations(
         private const val SESSION_FLAG = "--session"
         private val SESSION_PARTS = listOf("briefs", "reports", "replies")
         private val WITNESS_TOOLS = setOf("Agent", "SendMessage", "SubagentHandback")
+        private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "apply_patch")
         private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),
