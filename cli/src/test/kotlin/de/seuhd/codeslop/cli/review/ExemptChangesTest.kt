@@ -1,6 +1,8 @@
 package de.seuhd.codeslop.cli.review
 
+import de.seuhd.codeslop.cli.Cli
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.vendor.Vendor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -66,6 +68,7 @@ class ExemptChangesTest {
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2026-12_rev3"))).isFalse()
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2027-01", checksum = "none"))).isFalse()
         assertThat(exempt("mise.toml", pin("2027-01"), pin("2027-01").replace("'25'", "'26'"))).isFalse()
+        assertThat(exempt("mise.toml", pin("2027-01"), pin("2027-01", "sha256:${"b".repeat(64)}"))).isFalse()
     }
 
     @Test
@@ -88,6 +91,51 @@ class ExemptChangesTest {
         assertThat(
             exempt(file, component("2027-01"), component("2027-01").replace("value=\"1\"", "value=\"2\""))
         ).isFalse()
+    }
+
+    @Test
+    fun `refuses a component of code-slop at an earlier or the same version, or beside a change of another one`() {
+        val file = "gradle/verification-metadata.xml"
+        val other = { text: String -> text.replace(OTHER_LINE, "$OTHER_LINE\n      <sha256 value=\"2\"/>") }
+        val renamed = component("2027-01").replace("name=\"code-slop-models\"", "name=\"code-slop-detekt\"")
+
+        assertThat(exempt(file, component("2026-12_rev4"), component("2026-12_rev3"))).isFalse()
+        assertThat(exempt(file, component("2027-01"), renamed)).isFalse()
+        assertThat(exempt(file, component("2026-12_rev3"), other(component("2026-12_rev4")))).isFalse()
+        assertThat(exempt(file, other(component("2026-12_rev3")), component("2026-12_rev4"))).isFalse()
+    }
+
+    @Test
+    fun `exempts the deletion of a file in the data directory that this version does not write, and not its edit`() {
+        val stale = ".claude/code-slop/catalog/old.toml"
+        val from = commit(stale, "old\n")
+        val edited = commit(stale, "edited\n")
+        reviews.repository.git("rm", "-q", stale)
+        reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: delete $stale\n\n- Delete it")
+        val deleted = reviews.head()
+
+        val exempt = ExemptChanges(Trees(reviews.root), listOf(Config.committed(reviews.root, from))) { emptyMap() }
+
+        assertThat(exempt.exempt(edited, deleted)).isTrue()
+        assertThat(exempt.exempt(from, edited)).isFalse()
+    }
+
+    @Test
+    fun `exempts only the copies that the configurations of both commits vendor with the same text`() {
+        val config = { text: String ->
+            Config.parse(reviews.root, "code-slop.toml", "[review]\nrequired = true\n$text")
+        }
+        val both = config("")
+        val claude = config("[vendor]\nskills-dir = \".claude/skills\"\n")
+        val texts = Vendor(reviews.root, both, version = Cli.VERSION).files()
+        val change = { path: String, configs: List<Config> ->
+            val from = commit(path, "# old\n")
+            ExemptChanges(Trees(reviews.root), configs).exempt(from, commit(path, checkNotNull(texts[path])))
+        }
+
+        assertThat(change(SKILL.replace("<dir>", ".claude/skills"), listOf(both, claude))).isTrue()
+        assertThat(change(SKILL.replace("<dir>", ".agents/skills"), listOf(both, claude))).isFalse()
+        assertThat(change(SKILL.replace("<dir>", ".agents/skills"), listOf(both))).isTrue()
     }
 
     @Test
@@ -127,6 +175,8 @@ class ExemptChangesTest {
     }
 
     private companion object {
+        const val OTHER_LINE = "<sha256 value=\"1\"/>"
+        const val SKILL = "<dir>/review-tests/SKILL.md"
         const val RELEASE =
             "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar"
     }
