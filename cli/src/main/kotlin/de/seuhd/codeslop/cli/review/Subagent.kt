@@ -36,8 +36,8 @@ data class Subagent(
 ) {
     /** Whether the brief names [run], with a prefix of at least 7 characters for each commit or tree. */
     fun belongsTo(run: Briefs.Run): Boolean {
-        val named = this.run ?: return false
-        return named.id == run.id && same(named.base, run.base) && same(named.target, run.target)
+        val named = this.run
+        return named != null && named.id == run.id && same(named.base, run.base) && same(named.target, run.target)
     }
 
     /** This subagent with its result [text]: its hash, and the verdicts, the states, and the new findings in it. */
@@ -46,7 +46,7 @@ data class Subagent(
         val states = STATE.findAll(text).associate { it.groupValues[1] to it.groupValues[2].lowercase() }
         val added =
             NEW.findAll(text).associate { match ->
-                val body = text.substring(match.range.last + 1).let { rest -> rest.substring(0, end(rest)) }
+                val body = HEADING.split(text.substring(match.range.last + 1), 2).first()
                 match.groupValues[1] to
                     SEVERITY
                         .find(body)
@@ -59,7 +59,7 @@ data class Subagent(
             result = Witness.sha256(text),
             verdicts = verdicts.takeIf { it.isNotEmpty() },
             states = states.takeIf { it.isNotEmpty() },
-            added = added.takeIf { states.isNotEmpty() || it.isNotEmpty() }
+            added = added.takeIf { it.isNotEmpty() }
         )
     }
 
@@ -111,8 +111,6 @@ data class Subagent(
                 else -> CONFIRMED
             }
         }
-
-        private fun end(rest: String): Int = HEADING.find(rest)?.range?.first ?: rest.length
 
         /** The subagent of the JSON object [value], or null when it has no call. */
         fun of(value: Any?): Subagent? {

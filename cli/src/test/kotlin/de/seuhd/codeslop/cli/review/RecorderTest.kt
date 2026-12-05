@@ -201,16 +201,20 @@ class RecorderTest {
         val head = reviews.commit("src/app.sh", "echo two\n")
         val run = reviews.run(base, head)
         val steered = reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run, mapOf("area-1" to Subagent.REFUTED))
+        val running = reviews.subagent("d2", mapOf(Briefs.DISPROVER to ""), run, mapOf("area-1" to Subagent.REFUTED))
         reviews.witness(
             "s-1",
             reviews.subagent("r1", mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS), run),
-            steered.copy(messages = listOf("0".repeat(64)))
+            steered.copy(messages = listOf("0".repeat(64))),
+            running.copy(result = null)
         )
 
         val outcome = reviews.record(base, head, ReviewRecord.SHORT, reviews.report("none"), env = session)
 
         assertThat(outcome.id).isNull()
-        assertThat(outcome.result.violations.map { it.message }).anyMatch { "agent-d1" in it && "message" in it }
+        assertThat(outcome.result.violations.map { it.message })
+            .anyMatch { "agent-d1" in it && "message" in it }
+            .anyMatch { "agent-d2" in it && "no result" in it }
     }
 
     @Test
@@ -517,7 +521,7 @@ class RecorderTest {
         val refused = recorder.accept(pass.id!!, "F2", "the cost is too high")
         val short = recorder.accept(pass.id, "F1", "cost")
         val inSession = agents.map { it.accept(pass.id, "F2", "the maintainer takes the risk", maintainer = true) }
-        val accepted = recorder.accept(pass.id, "F1", "the cost of the fix is too high")
+        val accepted = recorder.accept(pass.id, "F1", "too costly")
         val maintainer = recorder.accept(pass.id, "F2", "the maintainer takes the risk", maintainer = true)
 
         assertThat(listOf(refused) + inSession).allSatisfy { result ->
@@ -527,9 +531,11 @@ class RecorderTest {
         }
         assertThat(short.violations.single().message).contains("two words")
         assertThat(listOf(accepted, maintainer)).allSatisfy { assertThat(it.violations).isEmpty() }
+        assertThat(accepted.notes.single()).doesNotContain("maintainer")
+        assertThat(maintainer.notes.single()).contains("maintainer")
         assertThat(stored(pass.id).findings.map { listOf(it.id, it.blocks, it.maintainer, it.reason) })
             .containsExactly(
-                listOf("F1", false, false, "the cost of the fix is too high"),
+                listOf("F1", false, false, "too costly"),
                 listOf("F2", false, true, "the maintainer takes the risk")
             )
     }

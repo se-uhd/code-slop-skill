@@ -30,24 +30,24 @@ class Witness(
         session: Session
     ) {
         val now = Instant.now(clock).toString()
-        when {
-            event.name == "PreToolUse" && event.tool == START -> {
+        when (event.name) {
+            "PreToolUse" if event.tool == START -> {
                 start(event, now)?.let { started -> session.update { it.copy(subagents = put(it.subagents, started)) } }
             }
 
-            event.name == "PreToolUse" && event.tool == HANDBACK -> {
+            "PreToolUse" if event.tool == HANDBACK -> {
                 ended(session, event.agentId, Handovers.report(event), now)
             }
 
-            event.name == "PreToolUse" && event.tool == MESSAGE -> {
+            "PreToolUse" if event.tool == MESSAGE -> {
                 message(event, session)
             }
 
-            event.name in AFTER && event.tool == START -> {
+            in AFTER if event.tool == START -> {
                 returned(event, session, now)
             }
 
-            event.name == "SubagentStop" -> {
+            "SubagentStop" -> {
                 ended(session, event.agentId, event.lastMessage, now)
             }
         }
@@ -97,7 +97,7 @@ class Witness(
                 merged = merged.copy(states = early.states, added = early.added)
             }
             if (text != null) merged = merged.copy(end = now).withResult(text)
-            record.copy(subagents = put(record.subagents - listOfNotNull(early), merged))
+            record.copy(subagents = put(record.subagents - setOfNotNull(early), merged))
         }
     }
 
