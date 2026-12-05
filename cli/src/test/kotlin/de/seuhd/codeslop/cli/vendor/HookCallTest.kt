@@ -1,0 +1,48 @@
+package de.seuhd.codeslop.cli.vendor
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+
+/** The form of the call of `code-slop-pre-push` in an own hook `pre-push`, which `vendor --check` reads. */
+class HookCallTest {
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "\"$DIR/$CALLED\" \"\$@\" || exit 1",
+            "exec \"$DIR/$CALLED\" \"\$@\"",
+            "sh \"$DIR/$CALLED\" \"\$@\" || exit 1",
+            "bash -e -- \"$DIR/$CALLED\" \"\$@\"",
+            "make lint\nif [ -n \"\$SKIP\" ]; then exit 0; fi\n\"$DIR/$CALLED\" \"\$@\"",
+            "[ -z \"\$CI\" ] || exit 0\n\"$DIR/$CALLED\" \"\$@\"",
+            "false && echo skipped\n\"$DIR/$CALLED\" \"\$@\"",
+            "false && make lint || \"$DIR/$CALLED\" \"\$@\"",
+            "exec 2>&1\n\"$DIR/$CALLED\" \"\$@\""
+        ]
+    )
+    fun `counts a call by its path, through exec or a shell, and after a conditional exit`(body: String) {
+        assertThat(HookCall("#!/bin/sh\n$body\n").found()).isTrue()
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "# \"$DIR/$CALLED\" \"\$@\"",
+            "echo \"skipping $CALLED for now\"; exit 0",
+            "exit 0\n\"$DIR/$CALLED\" \"\$@\"",
+            "exec git lfs pre-push \"\$@\"\n\"$DIR/$CALLED\" \"\$@\"",
+            "false && \"$DIR/$CALLED\" \"\$@\"",
+            "false && make lint && \"$DIR/$CALLED\" \"\$@\"",
+            "true || \"$DIR/$CALLED\" \"\$@\"",
+            "sh -c 'echo $CALLED'"
+        ]
+    )
+    fun `refuses a name in a comment or a string, and a call after an exit or behind false and true`(body: String) {
+        assertThat(HookCall("#!/bin/sh\n$body\n").found()).isFalse()
+    }
+
+    private companion object {
+        const val CALLED = Layout.CALLED_PRE_PUSH
+        const val DIR = "\$(dirname \"\$0\")"
+    }
+}

@@ -117,12 +117,16 @@ class VendorTest {
                 "#!/bin/sh\n# TODO: call code-slop check-review here\nexit 0\n",
                 "#!/bin/sh\nmake lint # then $CALLED\nexit 0\n",
                 "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"${'$'}@\"\n",
-                "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n"
+                "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
+                "#!/bin/sh\nexit 0\n\"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n",
+                "#!/bin/sh\nfalse && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\"\n"
             ).map { checked(required, it) }
         val calls =
             listOf(
                 "#!/bin/sh\nmake lint && \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" || exit 1\n",
-                "#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$CALLED \"${'$'}@\"\n"
+                "#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$CALLED \"${'$'}@\"\n",
+                "#!/bin/sh\nsh \"${'$'}(dirname \"${'$'}0\")/$CALLED\" \"${'$'}@\" || exit 1\n" +
+                    "git lfs pre-push \"${'$'}@\"\n"
             ).map { checked(required, it) }
 
         assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\n")
@@ -134,7 +138,7 @@ class VendorTest {
             .allSatisfy {
                 assertThat(it.path).isEqualTo("tools/hooks/pre-push")
                 assertThat(it.message).contains(CALLED)
-            }.hasSize(5)
+            }.hasSize(7)
         assertThat(calls.flatMap { it.violations }).isEmpty()
     }
 
