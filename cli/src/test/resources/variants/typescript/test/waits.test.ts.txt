@@ -1,0 +1,38 @@
+// The waits of the launcher connection, as test/launcher/waits.test.ts of pi-mattermost at c98c2b3: each test mocks the
+// timers anew, and the socket of the test of the welcome closes after the reset and clears its ping timer, which
+// removed the poll timer of the test of the projects (row 805 of its REVIEW.md).
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+
+test("without options, the launcher connects again after 1 s and then after 2 s", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N11 order-dependent-tests
+  try {
+    mock.timers.tick(1_000);
+    await until(() => reads === 2);
+    assert.equal(reads, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("without options, a connection without welcome closes after 30 s", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N12 order-dependent-tests
+  try {
+    mock.timers.tick(30_000);
+    await until(() => closed);
+    assert.equal(closed, true);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("without options, the launcher reads its projects every 5 s and sends a change", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N13 order-dependent-tests
+  try {
+    mock.timers.tick(5_000);
+    await until(() => polls === 1);
+    assert.equal(polls, 1);
+  } finally {
+    mock.timers.reset();
+  }
+});

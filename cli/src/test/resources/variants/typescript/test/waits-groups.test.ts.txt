@@ -1,0 +1,27 @@
+// The waits of waits.test.ts in two groups that each share a mock of their own: the after() of the first group resets
+// the mock, and the before() of the second group starts a new one. In Node 24.22.3, the test of the second group lost
+// its timer when it cleared a timer of the first group after the reset.
+import assert from "node:assert/strict";
+import { after, before, describe, it, mock } from "node:test";
+
+describe("without options, the launcher", () => {
+  before(() => mock.timers.enable({ apis: ["setTimeout", "setInterval"] })); // variant N14 order-dependent-tests
+  after(() => mock.timers.reset());
+
+  it("connects again after 1 s and then after 2 s", async () => {
+    mock.timers.tick(1_000);
+    await until(() => reads === 2);
+    assert.equal(reads, 2);
+  });
+});
+
+describe("without options, the launcher with projects", () => {
+  before(() => mock.timers.enable({ apis: ["setTimeout", "setInterval"] })); // variant N15 order-dependent-tests
+  after(() => mock.timers.reset());
+
+  it("reads its projects every 5 s and sends a change", async () => {
+    mock.timers.tick(5_000);
+    await until(() => polls === 1);
+    assert.equal(polls, 1);
+  });
+});

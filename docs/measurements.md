@@ -137,7 +137,7 @@ The scans with `main` (0fbbea07) and with the change gave these errors of the ru
 | Repository | Before | After | New findings |
 | --- | --- | --- | --- |
 | seuhd-infra 4cbe332 | 0 | 12 | 11 in `tests/mac-agent.bats`, and `PLUGIN_MANIFEST_MAX_BYTES` in `tests/mattermost.bats` |
-| pi-mattermost 884d422 | 7 | 20 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` in `test/launcher/launcher.test.ts` (13) |
+| pi-mattermost 0c55796 | 7 | 20 | `WATCH_FOR_MS` and `WATCH_EVERY_MS` in `test/launcher/launcher.test.ts` (13) |
 | campus-coffee-consumption 81822893 | 7 | 16 | `SHOW_DELAY_MS` of the loading bar (9) |
 | pi-mail a5f0f13 | 1 | 2 | `PENDING_MS` of the mailbox journal (1) |
 | coffee-kitty 8fc0cdb | 0 | 0 | |
@@ -162,7 +162,7 @@ consumers without their baselines. `main` and `mac-commands` of seuhd-infra were
 | Repository | Data files and the production files that name them | Errors | Candidates |
 | --- | --- | --- | --- |
 | seuhd-infra 1181d5c | `mac/products.tsv` (`mac/agent.sh`, `bin/mac-check`) | 22 | 43 |
-| pi-mattermost 27b00b9 | `protocol/schema.json` (`src/protocol/validate.ts`), `package.json` (`tools/check_refs.py`) | 13 | 17 |
+| pi-mattermost 6762f95 | `protocol/schema.json` (`src/protocol/validate.ts`), `package.json` (`tools/check_refs.py`) | 13 | 17 |
 | pi-mail 91dfacc | `scripts/repo/markdown-limits.json` (`scripts/repo/check-markdown.mjs`), `local/config.example.json` (`scripts/install.mjs`) | 374 | 119 |
 | campus-coffee-consumption 02fd3d99 | `frontend/src-gen/api-docs.json`, `frontend/package.json`, and 9 files of the tools of the frontend (`application/build.gradle.kts`), `config/repository-advisories-allowlist.json` (`scripts/check-repository-advisories.py`) | 194 | 83 |
 | mattermost-plugins 50fc5a6 | `internal/lectureperiods/lecture-periods.json` (messages of `calendar/server/terms.go`), `pi/server/protocol/schema.json` (`schema.go`) | 182 | 229 |
@@ -206,7 +206,7 @@ baselines, gave the same findings by rule in each repository:
 | --- | --- | --- |
 | seuhd-infra `main` 43c4eca | 14 `boundary-from-production-constant`, 8 `repeats-production-text` | 11 `compares-incidental-prose`, 7 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 1 `proof-by-absent-log-line`, 24 `uncontrolled-clock-or-locale` |
 | seuhd-infra `mac-commands` 1181d5c | the same | 10 `compares-incidental-prose`, the others the same |
-| pi-mattermost 27b00b9 | 13 `boundary-from-production-constant` | 1 `double-discards-needed-data`, 9 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 6 `uncontrolled-clock-or-locale` |
+| pi-mattermost 6762f95 | 13 `boundary-from-production-constant` | 1 `double-discards-needed-data`, 9 `double-reads-arguments-by-position`, 1 `fixed-sleep`, 6 `uncontrolled-clock-or-locale` |
 | pi-mail 91dfacc | 1 `boundary-from-production-constant`, 2 `fixed-sleep`, 371 `repeats-production-text` | 92 `compares-incidental-prose`, 12 `double-reads-arguments-by-position`, 5 `fixed-sleep`, 10 `uncontrolled-clock-or-locale` |
 | campus-coffee-consumption 02fd3d99 | 194 `repeats-production-text` | 10 `compares-incidental-prose`, 13 `swallowed-failure`, 19 `uncontrolled-clock-or-locale`, 41 `weak-assertion-of-known-value` |
 | mattermost-plugins 20a0eab | 5 `fixed-sleep`, 172 `repeats-production-text`, 5 `sets-unit-configuration` | 114 `compares-incidental-prose`, 5 `double-discards-needed-data`, 110 `uncontrolled-clock-or-locale` |
@@ -219,6 +219,34 @@ at 1181d5c with the probes of the review gave the three findings that the review
 `jq -e -n '"x" as $x | $x == $x'` is `always-passing-test`, and a check whose expected value runs `report` or `command`
 of the module, as lines 1189 and 1407 of `tests/mac-agent.bats` with their sides swapped, is a candidate of
 `expected-from-code-under-test`.
+
+## Mocked timers of node:test
+
+A reset of a mock of the timers of `node:test` leaves each pending timer at its old place in the queue
+([design.md](design.md#test-scanner)), which pi-mattermost found on 2026-12-03 (row 805 of its `REVIEW.md`).
+`scan-tests --candidates` with `main` (120ed781) and with the change, with the configuration and the baseline of each
+repository, gave these errors of `order-dependent-tests`, and the other findings stayed the same:
+
+| Repository | `main` | Change |
+| --- | --- | --- |
+| pi-mattermost bed5d95 | 0 | 6, in `test/extension/prompts.test.ts` |
+| pi-mail f7cb248 | 0 | 0 |
+| campus-coffee-consumption 82908810 | 0 | 0 |
+| mattermost-plugins 5f6ff05 | 0 | 0 |
+
+Only pi-mattermost mocks the timers of `node:test`. campus-coffee-consumption uses the fake timers of Vitest, and the
+tests of pi-mail and mattermost-plugins mock no timers. The six findings have the pattern of the rule and are
+justified: Each of six tests of `prompts.test.ts` enables the module-wide mock and resets it in its `finally`, and
+each test stops its prompts, which clears their timers, before the reset, as the first fix of the rule says. A probe
+that wraps the mocked `clearTimeout` and `clearInterval` found no clear of a timer of an earlier mock in the 22 tests of
+the file. A test that fails before the stop leaves its timers pending, and no later code clears them, so no test of the
+file loses a timer now. An exemption comment that names `prompts.stop()` allows the file. The probe found such a clear
+when the test of `download.test.ts` and the stall test ran in one process: The HTTP client of `fetch` cleared a timer
+of the download when its socket closed during the stall test. At c98c2b3 of pi-mattermost, the scanner reports the
+three tests of `test/launcher/waits.test.ts`, which row 805 describes, and after f3a9556, which shares one mock, none.
+The count of the mocks of a file instead of its tests, with the names of the imports of `node:test` and two runs for a
+call in a loop, gave the same errors in the four repositories on 2026-12-05, since none of them enables a mock in a hook
+of a group, under an alias, or in a loop.
 
 ## Configuration of the consumers
 

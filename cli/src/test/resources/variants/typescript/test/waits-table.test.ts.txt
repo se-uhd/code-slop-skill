@@ -1,0 +1,13 @@
+// The waits of waits.test.ts as a table: the loop declares one test, which runs once for each row and starts a mock of
+// its own in each run. In Node 24.22.3, the second run lost its timer when it cleared a timer of the first run.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+for (const [name, ms] of [["connects again", 1_000], ["closes without welcome", 30_000]] as const) {
+  test(`without options, the launcher ${name} after ${ms} ms`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N18 order-dependent-tests
+    t.mock.timers.tick(ms);
+    await until(() => done);
+    assert.equal(done, true);
+  });
+}

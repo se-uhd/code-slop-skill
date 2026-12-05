@@ -261,6 +261,16 @@ class CommentCheckTest {
     }
 
     @Test
+    fun `an avoided word in the second of two doc comments on consecutive lines fails on its own line`() {
+        val code = "/** One. */\n/**\n * The gate.\n */\nconst a = 1;\n"
+        val toml =
+            "[comments]\nlanguages = [\"typescript\"]\nrules = [\"no-avoided-words-in-comments\"]\n\n" +
+                "[vocabulary.avoid]\ngate = \"check\"\n"
+
+        assertThat(check(mapOf("src/a.ts" to code), toml)).containsExactly("src/a.ts:3 no-avoided-words-in-comments")
+    }
+
+    @Test
     fun `a rule of comments rules that check-comments does not know is a failure of the check`() {
         val result =
             result(

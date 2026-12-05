@@ -188,6 +188,57 @@ read the comments of every language that code-slop reads, and the comment rules 
 `[comments] languages` names. The copies of `.claude/code-slop/catalog/` stay out as copies of `vendor`, and the
 configuration `.claude/code-slop/code-slop.toml` is a file of TOML of the repository.
 
+### Line length of comments
+
+`short-comment-lines` reads its maximum from `[comments] max-line-length`, as `short-doc-comment` reads `max-doc-lines`,
+and without the key it reports nothing, so that a repository that sets no maximum keeps its result. The maximum is not
+the `max_line_length` of `.editorconfig`: The table of a check holds every setting of the check, and `.editorconfig`
+would be a second place with globs and sections of its own. It would also set no maximum where the rule is needed. On
+2026-12-04, the `.editorconfig` of coffee-kitty and campus-coffee-consumption set a maximum only for Kotlin, whose lines
+ktlint checks already, and the other consumers had none. One maximum applies to every language of
+`[comments] languages`.
+
+The rule counts the whole line of the file, with the indentation and the code before a comment, because a formatter
+limits the whole line as well. It counts code points, as `[commit]` does by default, so a tab is one character, and it
+counts no line end, so the carriage return of a Windows line end is none. The maximum belongs to the lines of a file
+and not to a kind of comment, so a doc comment and a pointer follow the same maximum, and a line with several comments,
+such as `call(/* force = */ true) // see the note`, gives one violation. `LongCommentLines` therefore checks the lines
+of the comment groups of a file together. It looks up the text of a line by the line number in
+`CommentGroup.textLines`, which the extractor sets: Two doc comments on consecutive lines form one group, and the lines
+`/**` and `*/` of the second one hold no text, so the index of a text line is no offset from the first one. A comment
+of a program in a string, such as an awk program in a shell script, is a line of the script as well: The program keeps
+the lines and the offsets of the script, so the rule counts the line from its start in the script, with the maximum of
+the script, in a file whose language `[comments] languages` names.
+
+A line passes when no change of its comments can shorten it: a license notice, a directive, which is no comment for the
+comment rules, and a comment text of one word. A directive passes also after code, because its tool reads it on the line
+of the code, and a move above the code changes what it applies to, as for `# zizmor: ignore[...]`, `//
+eslint-disable-line`, and the version after the commit of a pinned action, which Dependabot reads and updates on that
+line. The YAML profile names that version as a directive, so `LongCommentLines` has no case of its own for it. A comment
+of one word passes also after code, because it is often a marker of a tool that the profiles cannot list in full, such
+as `# v4` and `# tag=v4.2.3` after a pinned action, `/* @__PURE__ */` of a bundler, `# gitleaks:allow`, and `//
+NOSONAR`, and its tool reads it on the line of the code. A link is the exception: After code, it can move to a line of
+its own above the code, so it passes only without code before it. Any other comment after code can move as well, so such
+a line fails above the maximum. The first line of a pointer to an external constraint holds the prefix, the link, and
+the first word of the reason, which `comment-is-a-pointer` requires on one line, so it passes when it holds no more, as
+the pointer to the manual of bats in `tests/nas-cert-check.bats` of seuhd-infra. `CommentRules.externalPointerStart`
+decides for both rules which line starts such a pointer: the first line of the text of a comment that is no doc comment,
+where `pointers` names `external`. `CommentRules.holdsOnlyLinkAndWord` decides whether that line holds only the prefix,
+the link, and one word, with the prefix of the repository. A later line of a comment with the prefix starts no pointer,
+and a wrap shortens it. An exemption comment exempts a line that has to stay long, such as a table in a comment.
+
+With 120 characters, the rule finds the four comments of the catalogs that pull request #61 wrapped, and on 2026-12-04
+two comments of the workflows of code-slop. In the languages of their `[comments] languages`, it found 2 lines in
+seuhd-infra, 15 in pi-mattermost, 200 in pi-mail, 98 of them after the code of a test, and 12 in mattermost-plugins. On
+2026-12-05, the rule that checks each line once by its line number found the same lines as before in the six consumers
+with 120 characters, because none of them has a long line with several comments, with a line end of Windows, in the
+second of two doc comments on consecutive lines, with the prefix of an external pointer on a later line of its comment,
+or with a directive, a link, or an external pointer after code. With 80 characters, it found one more line, the link
+after `management:` in `application.yaml` of campus-coffee-consumption, while the 19 versions after the commit of a
+pinned action in campus-coffee-consumption and coffee-kitty and the two `zizmor: ignore` directives after
+`workflow_run:` of campus-coffee-consumption pass as directives. `cli/src/test/resources/variants/comment-lines/` and
+`directives-after-code/` hold such lines.
+
 ## Version of code-slop in a repository
 
 A repository pins one version in one place: the tool `http:code-slop-cli` of its `mise.toml`, with the URL of the jar
@@ -373,7 +424,15 @@ commit holds two, and the baseline guard reports the second file as a `change-we
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
 `[commit]`, `[markdown]`, `[comments]`, or `[tests]`, with `config.table("markdown")` or a dotted key such as
-`config.int("markdown.line-length")`.
+`config.int("markdown.line-length")`. The getters of a type, `string`, `int`, `bool`, `strings`, `table`, and `tables`,
+throw a `ConfigException` that names the key with its table and the value when the value has another type, such as
+`[comments] max-line-length is "120", which is no integer.`, so that a value of the wrong type cannot turn a setting
+off. `value` does the same for a part of a dotted key that is no table. The command line reports the exception with exit
+code 1, as it reports two configuration files. A key that takes two types, such as `max-sentence-words` of `[writing]`
+or `skills-dir` of `[vendor]`, reads `value` first and then the getter of its type. `Loosening` reads the configuration
+of a base revision with `Config.lenient`, whose getters give null for a value of another type, as the getters did before
+this check, so that the comparison treats such a value of the base as absent and goes on when the working tree corrects
+it.
 
 ### Avoided words
 
@@ -742,6 +801,39 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   `for (let i = 0; i < 100 && emitted.length === 0; i++)`. The clauses of Go and of the arithmetic `for ((...))` of
   the shell follow the same rule, and a loop over a count, such as `for (let i = 0; i < cases.length; i++)`, polls
   nothing.
+- `order-dependent-tests` of `node:test` finds a file that starts a mock of the timers two or more times in a run
+  (`NodeTestMockTimers`). Each `mock.timers.enable` or `t.mock.timers.enable` starts a mock, because a second enable
+  before the reset fails with `ERR_INVALID_STATE`, and the end of a test resets the mock of its context. A test or a
+  subtest starts one mock, a `beforeEach` or `afterEach` one for each test of its group, test, or file, and the code of
+  a `before`, of a group, or of the file one. A `before` and an `after` in each of two groups thus start two mocks, and
+  one `before` of the file over all tests starts one. A test, a hook, a group, or an enable in a loop, such as `for`,
+  `for...of`, or `while`, or in the callback of `forEach`, `map`, or `flatMap`, runs in each pass, so its enable counts
+  twice, and one test in such a loop gives a finding. A `do` loop with the condition `false` runs once, and a member
+  named like a loop, such as `Symbol.for(...)`, is no loop. A skipped test or group, such as `it.skip`, `describe.skip`,
+  or `{ skip: true }`, counts as well, because a skip is temporary and the test runs again once the skip is gone. The
+  imports of `node:test` name `mock` and the tests, also under an alias, such as `mock` in
+  `import { mock as nodeMock } from "node:test"`, and a name that no import binds stands for itself. A call of a member
+  is a test, a group, or a hook only on the default export `test`, such as `test.describe`, or on the context of an
+  enclosing test or hook, which is the first parameter of its function, such as `t.test` and `t.beforeEach`. The call
+  `pattern.test(...)` of a regular expression is thus no test. `reset()` of a mock empties its queue with `shift`, which
+  leaves each pending timer at its old place, and only `tick` and the mocked `clearTimeout` set the place to none
+  (`reset` and `#clearTimer` in `lib/internal/test_runner/mock/mock_timers.js`, `removeAt` in
+  `lib/internal/priority_queue.js`). A timer that a test clears after its reset, such as the ping timer of a socket that
+  closes late, thus removes the timer at that place in the queue of the next mock. In Node 22.20.0, 24.22.3, and
+  26.13.1, a test that cleared a timer of the test before it lost its own timer with the module-wide mock, with the mock
+  of the context, with `beforeEach`, and in subtests, and it kept its timer with one mock of the file in `before` and
+  `after`, with one test that mocks the timers, and with a timer that the earlier test cleared before its reset. In Node
+  24.22.3, the test of the second of two groups that each enable the mock in `before` and reset it in `after` lost its
+  timer as well, and so did a test after a test whose `before` hook enables the mock of its context, a test with the
+  mock of the file after a test with a mock of its context, and the second run of one test in a `for...of` loop. No
+  issue of Node and no part of its documentation named the behavior on 2026-12-04. Whether a timer outlives its test
+  depends on the code under test, so the rule is heuristic and counts its findings against the baseline
+  ([measurements.md](measurements.md#mocked-timers-of-nodetest)). The first fix keeps the state of each test apart: Each
+  test stops the code under test, so that it clears each timer, before the reset, and an exemption comment names the
+  call that stops it. One mock of the file from `before` to `after` is the second fix, and then each test clears its
+  timers as well, because without a reset between the tests a pending timer of an earlier test can fire when a later
+  test advances the clock. The third fix gives each such test a file of its own, which `node --test` runs in a process
+  of its own.
 - `code-slop: follows <path>#<function> sha256:<hash>` in a test marks a test-side copy of a production function.
   The scan fails when the function changes, until someone reviews the copy and runs `--update-follows`.
 
@@ -762,13 +854,13 @@ turns off, `exclude` narrows, or `min-words` raises above its default the `reaso
 nothing, and a full scan prints each excluded path, each decision about a rule, and the searches, with their reasons. A
 scan also fails on a table `[tests.rules.<key>]` with a key that is no rule of the test scanner, so that a misspelled
 key does not leave its rule on without a message. `heuristics = "report"` prints the findings of the heuristic rules
-with a baseline, `repeats-production-text` and `checks-calls-not-outcome`, as notes that neither fail a scan nor count
-against the baseline, and the Stop hook blocks only on the other findings. The default `"baseline"` counts them as
-errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash that runs the Bats tests, and
-`ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that Bash is older than 4.1, which
-ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that runs the files of the glob,
-such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob that matches a file decides,
-and the other files run with the Bash of `[tests.bats] bash`.
+with a baseline, `repeats-production-text`, `checks-calls-not-outcome`, and `order-dependent-tests`, as notes that
+neither fail a scan nor count against the baseline, and the Stop hook blocks only on the other findings. The default
+`"baseline"` counts them as errors, which the baseline tolerates up to its counts. `[tests.bats] bash` names the Bash
+that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` in the middle of a test only when that
+Bash is older than 4.1, which ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that
+runs the files of the glob, such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob
+that matches a file decides, and the other files run with the Bash of `[tests.bats] bash`.
 
 ### Functions of the tests
 
@@ -839,6 +931,11 @@ The profiles that exist miss these forms too:
 - `undiscovered-test` of Go does not report an example without `// Output:`, which `go test` compiles but does not run,
   because such an example often only documents the API, as two examples of cobra do.
 - `checks-calls-not-outcome` misses the counts of Sinon, such as `sinon.assert.callCount`.
+- `order-dependent-tests` misses a mock of the timers of `node:test` that a function of the file enables for each test
+  that calls it, such as `withTimers(() => ...)`, because the code of a function counts as one mock of the file. It
+  also misses a name of `mock` that `require` binds, such as `const { mock: nodeMock } = require("node:test")`, because
+  only an `import` binds a name of a module. It counts a mock in a `for` or `while` loop whose body ends each pass with
+  a `break` twice, although such a loop runs once.
 - `repeats-production-text` reads a string in the arguments of a call inside a compared value as a test input when the
   call is no search, no builder of a value, and no matcher of a chain. A helper of the tests that searches the output,
   such as `heading("Title")` in `expect(heading("Title")).toBeTruthy()`, thus gives an input, unless

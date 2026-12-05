@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2030,SC2031,SC2034,SC2329  # Variables and stub functions are used by the sourced libraries, and a test does not see the values of another.
+
+# Looks up the address of the NAS, checks every port, and sends one DM with the problems, the new certificate, or both, or logs variant shell-doc short-comment-lines
+# that nothing is wrong.
+check_nas() {
+    local port dir
+    # External: https://bats-core.readthedocs.io/en/stable/writing-tests.html#file-descriptor-3-read-this-if-bats-hangs bats
+    # waits for every process that holds its descriptor 3
+    openssl s_server -accept "127.0.0.1:$port" -cert "$dir/server-$port.pem" -key "$dir/server-$port.key" &
+}

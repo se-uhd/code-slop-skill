@@ -24,6 +24,7 @@ class CommentRules(
         policy.adrDirectory ?: CommentPolicy.ADR_DIRECTORIES.firstOrNull { root.resolve(it).isDirectory() }
     private val adrFolder = adrDirectory?.let { RepositoryPaths.resolve(root, it, "[comments] adr-directory") }
     private val external = Regex("^" + Regex.escape(policy.externalPrefix) + """https?://\S+ \S""")
+    private val linkAndWord = Regex("^" + Regex.escape(policy.externalPrefix) + """https?://\S+\s+\S+\s*$""")
     private val adrIds: Set<String> by lazy { adrIds() }
     private val anchors = mutableMapOf<String, Set<String>>()
 
@@ -31,11 +32,26 @@ class CommentRules(
     fun check(group: CommentGroup): String? {
         val lines = group.text
         return when {
-            (group.directive && policy.directiveExemptsGroup) || lines.isEmpty() -> null
+            exempt(group) || lines.isEmpty() -> null
             group.isDoc -> if ("short-doc-comment" in policy.rules) doc(group, lines) else null
-            else -> pointer(lines)
+            else -> pointer(lines, externalPointerStart(group) != null)
         }
     }
+
+    /**
+     * The line of the file that starts the pointer to an external constraint of [group], with the prefix, the link, and
+     * the first word of the reason, or null when [group] is no such pointer.
+     */
+    fun externalPointerStart(group: CommentGroup): Int? {
+        val first = group.lines.indices.firstOrNull { !group.directives[it] && !group.exemptions[it] }
+        val pointer = !exempt(group) && !group.isDoc && "external" in policy.pointers
+        return first?.takeIf { pointer && external.containsMatchIn(group.lines[it]) }?.let { group.textLines[it] }
+    }
+
+    /** Whether [text], the start of a pointer to an external constraint, holds only the link and the first word. */
+    fun holdsOnlyLinkAndWord(text: String): Boolean = linkAndWord.containsMatchIn(text)
+
+    private fun exempt(group: CommentGroup): Boolean = group.directive && policy.directiveExemptsGroup
 
     private fun doc(
         group: CommentGroup,
@@ -51,9 +67,11 @@ class CommentRules(
         }
     }
 
-    private fun pointer(lines: List<String>): String? {
-        val first = lines.firstOrNull().orEmpty()
-        val external = "external" in policy.pointers && this.external.containsMatchIn(first)
+    private fun pointer(
+        lines: List<String>,
+        external: Boolean
+    ): String? {
+        val first = lines.first()
         val broken = if (external || "comment-is-a-pointer" !in policy.rules) null else target(first)
         val exemption = EXEMPTION.containsMatchIn(first)
         val max = if (policy.onePointerLine && !external && !exemption) 1 else policy.maxPointerLines
@@ -163,8 +181,6 @@ class CommentRules(
             .toSet()
     }
 
-    private fun key(id: String): String = if (id.all(Char::isDigit)) id.trimStart('0').ifEmpty { "0" } else id
-
     companion object {
         private val ADR = Regex("""^ADR[- ](\d+)\b""")
         private val EXEMPTION = Regex("""code-slop:\s*allow(?:-file)?\b""")
@@ -175,6 +191,8 @@ class CommentRules(
         private val FENCE = Regex("""^\s*(```|~~~)""")
         private val HEADING = Regex("""^#{1,6}\s+(.*?)\s*#*\s*$""")
         private val NOT_SLUG = Regex("""[^\p{L}\p{N}\s_-]""")
+
+        private fun key(id: String): String = if (id.all(Char::isDigit)) id.trimStart('0').ifEmpty { "0" } else id
 
         /** The anchors of the headings of a Markdown file, as GitHub derives them. */
         fun slugs(markdown: String): Set<String> {

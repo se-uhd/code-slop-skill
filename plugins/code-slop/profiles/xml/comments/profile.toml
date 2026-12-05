@@ -1,8 +1,8 @@
 # How the comment rules show in XML, such as a property list of launchd. A doc comment is the comment at the start of a
 # file, after the XML declaration and the document type, or directly above an element. It describes the element as a
-# comment above a key of TOML or YAML does. XML defines no doc comment, and the XML files of the consumers state in a comment
-# above an element what the element configures. A comment after an element on its line, in the text of an element, or
-# above a blank line is no doc comment.
+# comment above a key of TOML or YAML does. XML defines no doc comment, and the XML files of the consumers state in a
+# comment above an element what the element configures. A comment after an element on its line, in the text of an
+# element, or above a blank line is no doc comment.
 title = "Comments in XML"
 kind = "comments"
 doc-markers = []

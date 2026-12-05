@@ -55,7 +55,7 @@ class CommentExtractor(
                     trailing = file.codeLines[line - 1].take(column).isNotBlank(),
                     directives = lines.map { directive },
                     exemptions = lines.indices.map { line + dropped + it in exempt },
-                    textLine = line + dropped,
+                    textLines = lines.indices.map { line + dropped + it },
                     indents = texts.map { it.second }
                 )
             }
@@ -146,6 +146,7 @@ class CommentExtractor(
                         lines = last.lines + comment.lines,
                         directives = last.directives + comment.directives,
                         exemptions = last.exemptions + comment.exemptions,
+                        textLines = last.textLines + comment.textLines,
                         indents = last.indents + comment.indents
                     )
             } else {

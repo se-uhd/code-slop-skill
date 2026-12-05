@@ -1679,6 +1679,41 @@ test('rejects an empty order', async () => {
 })
 ```
 
+### order-dependent-tests
+
+Bad:
+
+```typescript
+test('connects again after 1 s', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.timers.tick(1_000)
+})
+describe('the projects', () => {
+  before(() => mock.timers.enable({ apis: ['setInterval'] }))
+  after(() => mock.timers.reset())
+  test('reads the projects every 5 s', () => mock.timers.tick(5_000))
+})
+```
+
+Good:
+
+```typescript
+before(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }))
+after(() => mock.timers.reset())
+test('connects again after 1 s', (t) => {
+  const connection = connect()
+  t.after(() => connection.close())
+  mock.timers.tick(1_000)
+})
+describe('the projects', () => {
+  test('reads the projects every 5 s', (t) => {
+    const launcher = start()
+    t.after(() => launcher.stop())
+    mock.timers.tick(5_000)
+  })
+})
+```
+
 ## typescript/playwright: Playwright Test
 
 The profile applies to a test file that matches `@playwright/test`.

@@ -5,8 +5,8 @@
 # - Each night, and on a manual run on main, every job runs PIT over all of its classes. It keeps the report and its
 #   commit in the cache of main, under a key over the settings of PIT and the toolchain.
 # - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
-#   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches of
-#   its own merge ref, which its later runs would restore first. Without such a report, or for a change that no class
+#   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches
+#   of its own merge ref, which its later runs would restore first. Without such a report, or for a change that no class
 #   explains, such as a resource or a build file, the job runs PIT over every class of the job.
 # - The release (release.yml) runs every job in full and publishes only when all of them pass.
 # - One job of each run downloads the dependencies of Gradle, and the jobs of PIT read them from an artifact of the run

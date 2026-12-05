@@ -1,0 +1,25 @@
+// The waits of waits.test.ts with the mock of node:test under an alias: each test still starts a mock of its own.
+import assert from "node:assert/strict";
+import { mock as nodeMock, test } from "node:test";
+
+test("without options, the launcher connects again after 1 s and then after 2 s", async () => {
+  nodeMock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N16 order-dependent-tests
+  try {
+    nodeMock.timers.tick(1_000);
+    await until(() => reads === 2);
+    assert.equal(reads, 2);
+  } finally {
+    nodeMock.timers.reset();
+  }
+});
+
+test("without options, a connection without welcome closes after 30 s", async () => {
+  nodeMock.timers.enable({ apis: ["setTimeout", "setInterval"] }); // variant N17 order-dependent-tests
+  try {
+    nodeMock.timers.tick(30_000);
+    await until(() => closed);
+    assert.equal(closed, true);
+  } finally {
+    nodeMock.timers.reset();
+  }
+});

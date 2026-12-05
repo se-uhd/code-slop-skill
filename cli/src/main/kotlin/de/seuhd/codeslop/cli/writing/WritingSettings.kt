@@ -9,7 +9,8 @@ import de.seuhd.codeslop.cli.config.Config
  */
 object WritingSettings {
     /** The words of a sentence of `max-sentence-words`, as a number or as `{ words = <n>, reason = "<reason>" }`. */
-    fun maxSentenceWords(table: Config): Int? = table.int(MAX_WORDS) ?: table.table(MAX_WORDS).int("words")
+    fun maxSentenceWords(table: Config): Int? =
+        if (table.value(MAX_WORDS) is Map<*, *>) table.table(MAX_WORDS).int("words") else table.int(MAX_WORDS)
 
     /** The problems of the types of [table], with [max] as the maximum of a sentence that needs no reason. */
     fun problems(

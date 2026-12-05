@@ -1,0 +1,8 @@
+logging:
+  file:
+    name: campus-coffee-consumption.log
+management: # https://docs.spring.io/spring-boot/reference/actuator/endpoints.html variant yaml-link-after-code short-comment-lines
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, env

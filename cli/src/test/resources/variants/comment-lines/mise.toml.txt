@@ -1,0 +1,4 @@
+[tools]
+java = 'temurin-25.0.5.1+2.0.LTS'
+node = '26.13.1' # builds the Angular frontend (the Gradle node integration uses this node); Angular 22 requires Node >= 22.22.3 / >= 24.15.0 / >= 26.0.0 variant toml-after-code short-comment-lines
+python = '3.15.2' # required by some gcloud components

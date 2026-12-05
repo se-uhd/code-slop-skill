@@ -26,7 +26,8 @@ internal class Layout(
 
     /** The directories of the copies of the skills, one for each client that reads its own directory. */
     val skillsDirs: List<String> =
-        (vendor.strings("skills-dir") ?: vendor.string("skills-dir")?.let(::listOf) ?: DEFAULT_SKILLS_DIRS).distinct()
+        ((vendor.value("skills-dir") as? String)?.let(::listOf) ?: vendor.strings("skills-dir") ?: DEFAULT_SKILLS_DIRS)
+            .distinct()
     val parts: List<String> = vendor.strings("catalog") ?: listOf("rules", PROFILES, MUTATION)
     val languages: List<String>? = vendor.strings("languages")
     private val skillFiles = plugin.list("skills")

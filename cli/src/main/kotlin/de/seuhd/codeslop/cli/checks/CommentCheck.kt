@@ -16,6 +16,7 @@ import de.seuhd.codeslop.cli.checks.comments.CommentPolicy
 import de.seuhd.codeslop.cli.checks.comments.CommentRules
 import de.seuhd.codeslop.cli.checks.comments.CommentSyntax
 import de.seuhd.codeslop.cli.checks.comments.Contracts
+import de.seuhd.codeslop.cli.checks.comments.LongCommentLines
 import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.tests.Scanner
@@ -91,6 +92,8 @@ class CommentCheck : Check {
                 ?: AvoidedWords(emptyMap())
         private val writing = WritingChecks(request.config, request.root)
         private val directives = policy.directivePatterns()
+        private val long =
+            policy.maxLineLength?.takeIf { LINE_LENGTH in policy.rules }?.let { LongCommentLines(it, rules) }
         private val writingBesideAvoidedWords by lazy {
             WritingChecks(request.config, request.root, vocabularyKinds = setOf(TextKind.COMMENT))
         }
@@ -104,10 +107,17 @@ class CommentCheck : Check {
             val allowances by lazy { CommentExemptions(file, groups, exemptionComment) }
             val own =
                 if (commented) {
-                    groups.filterNot { it.license }.flatMap { group ->
-                        listOfNotNull(rules.check(group)?.let { Violation(file.path, group.line, it) }) +
-                            if (words.isEmpty) emptyList() else vocabulary(file, group, words, allowances)
-                    } + contracts(file, syntax, groups, allowances)
+                    val checked = groups.filterNot { it.license }
+                    buildList {
+                        checked.forEach { group ->
+                            rules.check(group)?.let { add(Violation(file.path, group.line, it)) }
+                            if (!words.isEmpty) addAll(vocabulary(file, group, words, allowances))
+                        }
+                        long?.let { lines ->
+                            addAll(lines.violations(file, checked) { allowances.covers(LINE_LENGTH, it) })
+                        }
+                        addAll(contracts(file, syntax, groups, allowances))
+                    }
                 } else {
                     emptyList()
                 }
@@ -151,12 +161,12 @@ class CommentCheck : Check {
         group.lines
             .withIndex()
             .filterNot { (index, _) ->
-                group.directives[index] || group.code[index] || allowances.covers(AVOIDED_WORDS, group.textLine + index)
+                group.directives[index] || group.code[index] || allowances.covers(AVOIDED_WORDS, group.textLines[index])
             }.flatMap { (index, line) ->
                 words.find(line).map {
                     Violation(
                         file.path,
-                        group.textLine + index,
+                        group.textLines[index],
                         "the comment uses \"${it.word}\", which the repository avoids. Use instead: " +
                             "${it.instead} (no-avoided-words-in-comments)."
                     )
@@ -166,6 +176,7 @@ class CommentCheck : Check {
     private companion object {
         const val AVOIDED_WORDS = "no-avoided-words-in-comments"
         const val CONTRACT = "contract-has-doc-comment"
+        const val LINE_LENGTH = LongCommentLines.RULE
         const val NOTHING =
             "check-comments checks nothing, because code-slop.toml names no languages in [comments] languages and no " +
                 "comment in [writing] kinds."

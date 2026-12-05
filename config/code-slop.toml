@@ -1,10 +1,14 @@
 # The configuration of code-slop for its own repository (docs/checks.md). The other checks keep their defaults.
 
-# check-comments applies only `no-avoided-words-in-comments` to the comments of these languages, because detekt checks
-# the comment rules of the Kotlin code (ADR 006) and the scripts keep the header comments that describe them.
+# check-comments applies only `no-avoided-words-in-comments` and `short-comment-lines` to the comments of these
+# languages, because detekt checks the comment rules of the Kotlin code (ADR 006) and the scripts keep the header
+# comments that describe them. A line with a comment has at most 120 characters, as a line of the Kotlin code and of
+# a Markdown file. The limit covers the catalogs and the workflows as well, whose formats have no formatter that wraps
+# a comment.
 [comments]
-languages = ["kotlin", "shell", "python", "typescript"]
-rules = ["no-avoided-words-in-comments"]
+languages = ["kotlin", "shell", "python", "typescript", "toml", "yaml"]
+rules = ["no-avoided-words-in-comments", "short-comment-lines"]
+max-line-length = 120
 
 # The format of the commit messages of AGENTS.md. The body is required and holds 1 to 5 bullets after an optional
 # summary of one sentence. The scope has lowercase letters, digits, and hyphens, a line has at most 72 characters, and

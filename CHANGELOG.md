@@ -5,6 +5,28 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev3] - 2026-12-05
+
+### Added
+
+- `short-comment-lines` of `check-comments` reports a line with a comment longer than `[comments] max-line-length`.
+  Without the key, it reports nothing. code-slop sets 120 and checks its TOML and YAML comments as well.
+- `order-dependent-tests` of `node:test` reports a file with two or more mocks of the timers: A reset leaves a pending
+  timer in the queue, so a late `clearTimeout` removes a timer of a later test.
+
+### Changed
+
+- `order-dependent-tests` is heuristic with a baseline, and its fix starts with stopping the code under test before the
+  reset of a test double.
+- A value of the wrong type in `code-slop.toml`, such as `max-line-length = "120"`, fails each check that reads the key
+  with exit code 1 and names the key, where the checks ignored it before.
+
+### Fixed
+
+- A member named like a loop, such as `Symbol.for(...)`, is no loop, so the code after it is no body of a loop for
+  `fixed-sleep` and the other rules that read the loops.
+- `no-avoided-words-in-comments` reports a word in the second of two doc comments on consecutive lines on its own line.
+
 ## [2026-12_rev2] - 2026-12-04
 
 ### Added
