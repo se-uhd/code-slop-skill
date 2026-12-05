@@ -63,7 +63,7 @@ class RecordWriter(
         val (findings, missing) = findings(id, report.findings, previous, nodes, range)
         val violations =
             report.problems.map { Violation(review.report, null, "$it.") } +
-                limits(previous, base, head) + witness.violations + missing
+                limits(review, previous, base, head, lines) + witness.violations + missing
         return if (violations.isNotEmpty()) {
             Recorder.Outcome(null, CheckResult(violations = violations))
         } else {
@@ -91,13 +91,16 @@ class RecordWriter(
     }
 
     private fun limits(
+        review: Review,
         previous: ReviewRecord?,
         base: Node,
-        head: Node
+        head: Node,
+        lines: Int
     ): List<Violation> {
         val fixes = FixLimits(trees, store, limits)
         val chain = "ends at the tree ${previous?.head?.tree?.take(SHORT)}, not at the base of this pass."
         return listOfNotNull(previous?.takeIf { it.head.tree != base.tree }?.let { Violation(it.id, null, chain) }) +
+            (if (review.kind == ReviewRecord.SHORT) fixes.short(base.tree, lines) else emptyList()) +
             previous?.let { fixes.verify(it, head.tree) }.orEmpty()
     }
 

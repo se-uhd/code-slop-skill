@@ -389,6 +389,30 @@ which holds its texts as constants and as functions that return a template.
 A key that the table does not know, a value that is no array of strings, and a pattern of `calls` or `variables` that is
 no regular expression are failures of `check-messages`.
 
+## `[review]`
+
+`check-review` refuses a push whose commits no review record covers, as ADR 016 and
+[design.md](design.md#review-records-and-the-check-of-a-push) describe, and `review-record` writes the records. Both
+read the table of the commit of the remote for a push and of HEAD for a record. Without `required = true`, the check
+passes each push, and `review-record` writes no record. A key that the table does not know, a value of the wrong type,
+and a limit below 0 are a failure of both commands.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `required` | `false` | whether each push needs a review record, and `vendor` writes the hook `pre-push` |
+| `exempt` | none | paths whose changes need no review, as globs or as `{ path = "<glob>", lines = "<pattern>" }` |
+| `remotes` | none | the remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror |
+| `witnessed` | `false` | whether a record without the witness of the subagents of its review is refused |
+| `verify-lines` | 200 | the changed lines of production files that the fixes since the last full review may have in a verification pass |
+| `short-lines` | 30 | the changed lines since the last full review below which a short review suffices |
+| `remind-commits`, `remind-hours` | 5, 24 | the unpushed commits and the hours of the oldest one after which the reminder of ADR 016 names the review |
+
+An entry of `exempt` with `lines` exempts a change of the file only when each removed and added line matches the
+pattern, such as `{ path = "gradle.properties", lines = "^version=" }` for the version without the thresholds of PIT.
+A change of the configuration of code-slop, of the manifest of `vendor`, or of a Git hook is never exempt, and neither
+is a file that an entry does not name. The reminder that reads `remind-commits` and `remind-hours` is not implemented
+yet, and the keys are checked already.
+
 ## Writing report, glossary, and tropes
 
 `code-slop writing [--kinds <kinds>] [--range <range>] [--max-count <n>] [--candidates] [<path>...]` prints the

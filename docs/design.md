@@ -1442,7 +1442,8 @@ accepts it with a reason of two or more words. Without the confirmation of a ver
 and names the maintainer, whose permission ADR 016 asks for. `--fixed <record> <finding> <commit>` names a commit after
 the reviewed head as the fix, which the next verification pass checks, and leaves the state as it is.
 
-A verification pass changes only the production files that a finding of the chain names, by at most
+A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
+review. A verification pass changes only the production files that a finding of the chain names, by at most
 `[review] verify-lines` lines since the head of the last full review. The tests, the test data in a directory such as
 `test` or `fixtures`, the changelog, and the documents count as part of the fix. Otherwise `review-record` asks for a
 full review.
@@ -1459,7 +1460,8 @@ that version from the data directory of mise, after the check of its checksum (`
 missing. A push of `refs/code-slop/` is refused, and a remote commit that the clone lacks gives a note to fetch.
 
 `Coverage` starts at the trees of the commits of the remote. A chain of records, linked by `--previous`, reaches from
-its first reached node each later node up to the first node of an open finding. A rebase or a merge reaches the tree that `git merge-tree --write-tree
+its first reached node each later node up to the first node of an open finding. An exempt change reaches the tree of a
+pushed commit from the tree of its parent. A rebase or a merge reaches the tree that `git merge-tree --write-tree
 --merge-base` gives for the change of a chain from its first node, or for one reviewed commit, onto a commit of the
 remote, when no conflict was resolved, and the output names that commit as not reviewed together with the change. A
 pushed commit is covered when its tree is reached, so a prefix of a reviewed range, a merge, an empty commit, a squash,
@@ -1468,3 +1470,9 @@ reviewed working tree also covers a commit that adds some of its untracked files
 names each run of uncovered commits with the command of the review, short or full by its changed lines, each open
 finding with the command of the verification pass, and the records of the push with their cost. Exit code 2 refuses
 the push.
+
+`ExemptChanges` exempts a change of a tree when each changed file is a copy of `vendor` with the text that this jar
+writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum, a line
+of a component of code-slop in `gradle/verification-metadata.xml` that moves to a later version, or a file of
+`[review] exempt` whose changed lines match its pattern. A change of the configuration of code-slop, of the manifest of
+`vendor`, or of a file in the directory of the Git hooks is never exempt.

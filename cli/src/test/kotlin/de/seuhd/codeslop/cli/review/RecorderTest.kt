@@ -176,6 +176,23 @@ class RecorderTest {
     }
 
     @Test
+    fun `refuses a short review of short-lines or more lines over the chain since the last full review`() {
+        val base = reviews.head()
+        val first = reviews.commit("src/app.sh", (1..20).joinToString("") { "echo $it\n" })
+        val second = reviews.commit("src/lib.sh", (1..15).joinToString("") { "echo $it\n" })
+
+        val short = reviews.record(base, first, ReviewRecord.SHORT)
+        val chained = reviews.record(first, second, ReviewRecord.SHORT)
+
+        assertThat(short.id).isNotNull()
+        assertThat(
+            chained.result.violations
+                .single()
+                .message
+        ).contains("36 changed lines", "short-lines = 30")
+    }
+
+    @Test
     fun `records a verification pass with the states of the verifier, and refuses other states and unnamed files`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")
