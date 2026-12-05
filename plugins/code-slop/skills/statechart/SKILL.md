@@ -3,7 +3,7 @@ name: statechart
 description: "Model a flow of an app in TLA+, check its rules with TLC, and draw it as a PlantUML statechart for a stakeholder to review. Use when the user asks to model, check, or draw a flow, a workflow, or a state machine of an app, such as an order or a booking, to review a requirement as states and steps, to check a rule in every state, to show a bug as a path through states, or to find out why the replay test of a model fails, also when the user asks only for a chart of the states. The commands that write and check a chart need the JVM library code-slop-models in any JVM build, and without it, the skill runs TLC by hand. For the stored classes and the limits of their values, use domain-model."
 license: MIT
 metadata:
-  version: "2026-12_rev2"
+  version: "2026-12_rev3"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

@@ -3,7 +3,7 @@ name: domain-model
 description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use when a stored class or one of its properties changes in an app with a domain model, when the user asks where the layers of an app state different limits for a value, such as the length of a name in the API and in the database, or to review or draw the domain as a class diagram. The commands that write and check a diagram need the JVM library code-slop-models, and without it, the skill runs the Alloy Analyzer by hand. For a flow of states and steps, use statechart."
 license: MIT
 metadata:
-  version: "2026-12_rev2"
+  version: "2026-12_rev3"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
