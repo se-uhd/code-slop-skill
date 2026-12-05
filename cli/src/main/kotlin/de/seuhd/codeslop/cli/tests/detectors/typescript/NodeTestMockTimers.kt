@@ -79,7 +79,7 @@ private class NodeTestCalls(
 
     private fun passes(index: Int): Int {
         val iterated = tokens.enclosings(index).any { tokens.isWord(it - 1, *ITERATIONS) }
-        return if (iterated || file.loops.encloses(tokens[index].start)) 2 else 1
+        return if (iterated || file.loops.repeats(tokens[index].start)) 2 else 1
     }
 
     private fun scope(hook: Int): Set<Int> {
