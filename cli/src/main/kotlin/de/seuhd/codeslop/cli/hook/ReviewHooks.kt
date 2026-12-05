@@ -39,14 +39,17 @@ class ReviewHooks(
         root: Path,
         config: Config
     ) {
-        if (required(root, config)) PushWatch(root, config).start()
+        if (required(root, config) || PushWatch.audited(root)) PushWatch(root, config).start()
     }
 
-    /** The [PushWatch] of the worktree of [event], or null in a turn that requires no review records. */
+    /**
+     * The [PushWatch] of the worktree of [event], or null in a turn that requires no review records and in a repository
+     * that the check has never seen. Where the check ran before, it reads each new push by the rules of its old commit.
+     */
     fun watch(event: HookEvent): PushWatch? {
         val root = worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of) ?: return null
         val config = worktrees.session(root, event.sessionId).read().config(root)
-        return if (required(root, config)) PushWatch(root, config) else null
+        return if (required(root, config) || PushWatch.audited(root)) PushWatch(root, config) else null
     }
 
     private fun guard(

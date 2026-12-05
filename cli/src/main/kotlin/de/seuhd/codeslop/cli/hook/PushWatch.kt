@@ -46,10 +46,14 @@ class PushWatch(
             val hooks = worktrees().associate { it.toString() to hooks(it) }
             val changed =
                 hooks.mapNotNull { (worktree, now) ->
-                    state?.hooks?.get(worktree)?.let { changed(Path.of(worktree), it, now) }
+                    state
+                        ?.hooks
+                        ?.get(worktree)
+                        ?.let { changed(Path.of(worktree), it, now) }
+                        ?.let { worktree to it }
                 }
             val logs = state?.logs ?: PushReflogs(root, common).lasts
-            write(State(hooks, logs, (state?.notes.orEmpty() + changed).distinct()))
+            write(State(hooks, logs, state?.notes.orEmpty(), state?.changes.orEmpty() + changed))
         }
 
     /**
@@ -61,27 +65,51 @@ class PushWatch(
         StateFiles.locked(dir, LOCK) {
             val state = read()
             val now = hooks()
-            val changed = state?.hooks?.get(root.toString())?.let { changed(root, it, now) }
+            val changed =
+                state
+                    ?.hooks
+                    ?.get(root.toString())
+                    ?.takeIf { guarded }
+                    ?.let { changed(root, it, now) }
             val reflogs = PushReflogs(root, common)
             val pushes = state?.let { reflogs.notes(it.logs) }.orEmpty()
+            // ADR-016 a change of the hooks from the start of the turn counts only while Git still skips the hook
+            val changes = state?.changes.orEmpty().filterKeys { broken(Path.of(it)) }
             val notes = (state?.notes.orEmpty() + listOfNotNull(changed) + pushes).distinct()
-            write(State(state?.hooks.orEmpty() + (root.toString() to now), reflogs.lasts, notes))
-            notes
+            write(State(state?.hooks.orEmpty() + (root.toString() to now), reflogs.lasts, notes, changes))
+            (changes.values + notes).distinct()
         }
 
     /** Removes the [notes] that an output gave the user as `systemMessage` from the state file. */
     fun shown(notes: List<String>) {
         if (notes.isEmpty()) return
         StateFiles.locked(dir, LOCK) {
-            read()?.let { write(it.copy(notes = it.notes - notes.toSet())) }
+            read()?.let { state ->
+                write(
+                    state.copy(
+                        notes = state.notes - notes.toSet(),
+                        changes =
+                            state.changes.filterValues {
+                                it !in
+                                    notes
+                            }
+                    )
+                )
+            }
         }
     }
 
     private data class State(
         val hooks: Map<String, String>,
         val logs: Map<String, PushReflogs.Last>,
-        val notes: List<String>
+        val notes: List<String>,
+        val changes: Map<String, String> = emptyMap()
     )
+
+    private val guarded: Boolean by lazy { ReviewHooks.required(root, config) }
+
+    private fun broken(worktree: Path): Boolean =
+        Files.isDirectory(worktree) && PushHooks.problem(worktree, worktree, config, null) != null
 
     private fun changed(
         worktree: Path,
@@ -110,14 +138,20 @@ class PushWatch(
                 .mapNotNull { line -> line[3].toLongOrNull()?.let { line[1] to PushReflogs.Last(line[2], it) } }
                 .toMap()
         val notes = fields.filter { it.size == NOTE_FIELDS && it[0] == NOTE_KEY }.map { unescape(it[1]) }
-        return State(hooks, logs, notes)
+        val changes =
+            fields.filter { it.size == HOOK_FIELDS && it[0] == CHANGE_KEY }.associate {
+                it[1] to
+                    unescape(it[2])
+            }
+        return State(hooks, logs, notes, changes)
     }
 
     private fun write(state: State) {
         val lines =
             state.hooks.map { (worktree, hooks) -> "$HOOKS_KEY\t$worktree\t$hooks" } +
                 state.logs.map { (log, last) -> "$LOG_KEY\t$log\t${last.commit}\t${last.time}" } +
-                state.notes.map { "$NOTE_KEY\t${escape(it)}" }
+                state.notes.map { "$NOTE_KEY\t${escape(it)}" } +
+                state.changes.map { (worktree, note) -> "$CHANGE_KEY\t$worktree\t${escape(note)}" }
         StateFiles.replace(file, lines.joinToString("") { "$it\n" })
     }
 
@@ -138,15 +172,20 @@ class PushWatch(
             }
         }
 
-    private companion object {
-        const val FILE = "guard"
-        const val LOCK = "guard.lock"
-        const val HOOKS_KEY = "hooks"
-        const val LOG_KEY = "log"
-        const val NOTE_KEY = "note"
-        const val HOOK_FIELDS = 3
-        const val LOG_FIELDS = 4
-        const val NOTE_FIELDS = 2
+    companion object {
+        /** Whether the check has a state file in the repository of [root], so that it checked a turn before. */
+        fun audited(root: Path): Boolean =
+            Files.isRegularFile(Session.stateDir(Git.commonDir(root) ?: root.resolve(".git")).resolve(FILE))
+
+        private const val FILE = "guard"
+        private const val LOCK = "guard.lock"
+        private const val HOOKS_KEY = "hooks"
+        private const val LOG_KEY = "log"
+        private const val NOTE_KEY = "note"
+        private const val CHANGE_KEY = "change"
+        private const val HOOK_FIELDS = 3
+        private const val LOG_FIELDS = 4
+        private const val NOTE_FIELDS = 2
         private val HOOKS = listOf("pre-push", "code-slop-pre-push")
     }
 }

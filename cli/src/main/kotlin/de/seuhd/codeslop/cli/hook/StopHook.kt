@@ -63,9 +63,10 @@ class StopHook(
                 }
             }
         // ADR-016 the notes for the user only, which the Stop guard of ADR 003 never counts as findings
-        val watch = if (ReviewHooks.required(root, config)) PushWatch(root, config) else null
+        val required = ReviewHooks.required(root, config)
+        val watch = if (required || PushWatch.audited(root)) PushWatch(root, config) else null
         val pushes = watch?.notes().orEmpty()
-        val user = pushes + listOfNotNull(watch?.let { Reminder(root).note(config, event.sessionId) })
+        val user = pushes + listOfNotNull(Reminder(root).takeIf { required }?.note(config, event.sessionId))
         val output = HookOutput(CheckResult.EXIT_CLEAN, withUser(json, user)?.let(Json::write).orEmpty())
         watch?.shown(pushes)
         return output
