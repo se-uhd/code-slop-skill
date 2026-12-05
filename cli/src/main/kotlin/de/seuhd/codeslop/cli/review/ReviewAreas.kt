@@ -23,25 +23,19 @@ class ReviewAreas(
         val directories = path.split('/').dropLast(1)
         val extension = name.substringAfterLast('.', "").lowercase()
         return when {
-            testFiles.isTest(path) || directories.any { it in TEST_DIRECTORIES } -> {
+            testFiles.isTest(path) || directories.intersect(TEST_DIRECTORIES).isNotEmpty() -> {
                 setOf(FIXES)
             }
 
-            name in AGENT_FILES || (extension in TEXTS && directories.any { it in AGENT_DIRECTORIES }) -> {
+            name in AGENT_FILES || (extension in TEXTS && directories.intersect(AGENT_DIRECTORIES).isNotEmpty()) -> {
                 setOf(SAFETY, DOCUMENTATION)
             }
 
-            CONFIGURATION_NAMES.any { name.startsWith(it) } || directories.take(2) == WORKFLOWS -> {
+            CONFIGURATION_NAME.containsMatchIn(name) || directories.take(2) == WORKFLOWS -> {
                 CONFIGURATION
             }
 
-            extension in TEXTS || directories.firstOrNull() in DOCUMENTS ||
-                DOCUMENT_NAMES.any {
-                    name.startsWith(
-                        it
-                    )
-                }
-            -> {
+            extension in TEXTS || directories.firstOrNull() in DOCUMENTS || DOCUMENT_NAME.containsMatchIn(name) -> {
                 setOf(DOCUMENTATION)
             }
 
@@ -65,11 +59,10 @@ class ReviewAreas(
 
         /** The areas that [text] names by their key or their title, such as the part of the areas of a brief. */
         fun named(text: String): Set<String> =
-            ALL
-                .filter { (key, title) -> listOf(key, title).any { word(it).containsMatchIn(text) } }
-                .keys
+            ALL.filter { (key, title) -> words(key, title).containsMatchIn(text) }.keys
 
-        private fun word(name: String): Regex = Regex("""(?<![\w-])${Regex.escape(name)}(?![\w-])""", IGNORE_CASE)
+        private fun words(vararg names: String): Regex =
+            Regex("""(?<![\w-])(?:${names.joinToString("|") { Regex.escape(it) }})(?![\w-])""", IGNORE_CASE)
 
         private val IGNORE_CASE = RegexOption.IGNORE_CASE
         private const val SAFETY = "safety-and-security"
@@ -82,10 +75,10 @@ class ReviewAreas(
         private val AGENT_DIRECTORIES = setOf("skills", "rules", "agents", "prompts", "commands")
         private val TEXTS = setOf("md", "markdown", "mdc", "rst", "adoc", "txt")
         private val DOCUMENTS = setOf("docs", "doc")
-        private val DOCUMENT_NAMES = listOf("README", "CHANGELOG", "LICENSE", "CONTRIBUTING", "NOTICE")
+        private val DOCUMENT_NAME = Regex("""^(?:README|CHANGELOG|LICENSE|CONTRIBUTING|NOTICE)""")
         private val WORKFLOWS = listOf(".github", "workflows")
-        private val CONFIGURATION_NAMES =
-            listOf("requirements", "Dockerfile", "Containerfile", "docker-compose", ".gitlab-ci", ".tool-versions")
+        private val CONFIGURATION_NAME =
+            Regex("""^(?:requirements|Dockerfile|Containerfile|docker-compose|\.gitlab-ci|\.tool-versions)""")
         private val CONFIGURATION_EXTENSIONS =
             setOf("toml", "yaml", "yml", "json", "jsonc", "xml", "properties", "ini", "cfg", "conf", "lock")
     }

@@ -1484,8 +1484,8 @@ whose part of the areas names that area alone, and a disprover. A short review n
 names each of these areas, and a disprover, also both in one subagent. A verification pass needs a verifier. Each
 finding that a disprover confirmed is in the line `Areas:` of one finding of the report, with the severity that the
 disprover confirmed, and each finding of the report names a confirmed finding. The verifier states a verdict on each
-open finding of the previous record, the report gives the same states, and the record takes them from the verifier, also
-an acceptance. Each new finding of the verifier is in the line `Areas:` of one new finding of the report, by its ID
+open finding of the previous record, and the report gives the same states, also an acceptance, which the record takes.
+Each new finding of the verifier is in the line `Areas:` of one new finding of the report, by its ID
 `new-<n>` and with its severity, as a finding of a disprover is. A subagent that got a message from the main agent
 counts as no witness, because its result is not its own. A refusal names each subagent of the session that the witness
 left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends the brief

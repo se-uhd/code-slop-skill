@@ -87,7 +87,7 @@ class WitnessTest {
         send("user-prompt-submit")
         send("pre-tool-use-agent", text = template("the disproving pass"))
         send("subagent-stop")
-        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n### robustness-2: refuted\n")
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n### robustness-2: refuted\n$PART")
 
         val subagent = subagents().single()
 
@@ -97,7 +97,8 @@ class WitnessTest {
         assertThat(subagent.verdicts).containsExactlyEntriesOf(
             mapOf(
                 "robustness-1" to "major",
-                "robustness-2" to "refuted"
+                "robustness-2" to "refuted",
+                "robustness-3" to Subagent.CONFIRMED
             )
         )
         assertThat(listOf(subagent.agent, subagent.tokens, subagent.millis))
@@ -127,6 +128,64 @@ class WitnessTest {
     }
 
     @Test
+    fun `records the result of a subagent in the background from the last message of SubagentStop`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent-async", text = template("the disproving pass"))
+        handle(
+            Events
+                .text("claude", "subagent-stop", reviews.root)
+                .replace("\"agent_type\"", "\"last_assistant_message\":\"### robustness-1: refuted\\n\",\"agent_type\"")
+        )
+
+        val subagent = subagents().single()
+
+        assertThat(subagent.verdicts).containsExactlyEntriesOf(mapOf("robustness-1" to "refuted"))
+        assertThat(subagent.end).isEqualTo("2026-12-05T10:00:00Z")
+    }
+
+    @Test
+    fun `sums the tokens of the usage of a call in the foreground that gives no total`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        handle(
+            Events
+                .text("claude", "post-tool-use-agent", reviews.root, command = "### robustness-1: refuted\n")
+                .replace("\"totalTokens\":42000", USAGE)
+        )
+
+        assertThat(subagents().single().tokens).isEqualTo(42000L)
+    }
+
+    @Test
+    fun `keeps each field of a subagent in the session record, and Claude Code as the client of one without it`() {
+        val subagent =
+            Subagent(
+                call = "call-1",
+                agent = "a-1",
+                client = "codex",
+                name = "Review the parser",
+                brief = "b".repeat(64),
+                roles = mapOf(Briefs.REVIEWER to "robustness (Robustness)"),
+                run = Briefs.Run("20261205T100000Z", BASE, TARGET),
+                start = "2026-12-05T10:00:00Z",
+                end = "2026-12-05T10:01:00Z",
+                result = "r".repeat(64),
+                verdicts = mapOf("robustness-1" to "major"),
+                states = mapOf("F1" to "closed"),
+                added = mapOf("new-1" to "minor"),
+                messages = listOf("m".repeat(64)),
+                tokens = 42000,
+                millis = 61000
+            )
+
+        reviews.witness("s-claude", subagent)
+
+        assertThat(subagents()).containsExactly(subagent)
+        assertThat(Subagent.of(mapOf("call" to "call-2"))?.client).isEqualTo("claude")
+    }
+
+    @Test
     fun `replaces the result of a subagent that SendMessage continued with its last result`() {
         send("user-prompt-submit")
         send("pre-tool-use-agent", text = template("the disproving pass"))
@@ -153,12 +212,16 @@ class WitnessTest {
         assertThat(subagent.verdicts).containsEntry("robustness-1", "major")
     }
 
+    private fun handle(text: String) {
+        dispatcher.handle(checkNotNull(HookEvent.parse(text, reviews.root)))
+    }
+
     private fun message(to: String) {
         val text =
             Events
                 .text("claude", "pre-tool-use-send-message", reviews.root, text = "Refute robustness-1.", id = "m-$to")
                 .replace("a99d7bc686c58d4ba", to)
-        dispatcher.handle(checkNotNull(HookEvent.parse(text, reviews.root)))
+        handle(text)
     }
 
     @Test
@@ -177,6 +240,21 @@ class WitnessTest {
     }
 
     @Test
+    fun `ties a message to a subagent by its recipient when the call has no field to`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
+
+        handle(
+            Events
+                .text("claude", "pre-tool-use-send-message", reviews.root, text = "Refute robustness-1.", id = "m-1")
+                .replace("\"to\":\"a99d7bc686c58d4ba\",", "")
+        )
+
+        assertThat(subagents().single().messages).hasSize(1)
+    }
+
+    @Test
     fun `ties a message for no known agent to each subagent without an ID and a name`() {
         send("user-prompt-submit")
         send("pre-tool-use-agent", text = template("the disproving pass"))
@@ -185,7 +263,7 @@ class WitnessTest {
             Events
                 .text("claude", "pre-tool-use-agent", reviews.root, text = template("a reviewer"), id = "call-2")
                 .replace(Regex(""""description":"[^"]*","""), "")
-        dispatcher.handle(checkNotNull(HookEvent.parse(unnamed, reviews.root)))
+        handle(unnamed)
 
         message("disprover")
 
@@ -206,5 +284,8 @@ class WitnessTest {
     private companion object {
         const val BASE = "1a2b3c4d5e6f0011223344556677889900aabbcc"
         const val TARGET = "9f8e7d6c5b4a"
+        const val PART = "### robustness-3: confirmed in part\n"
+        const val USAGE =
+            "\"usage\":{\"input_tokens\":30000,\"output_tokens\":2000,\"cache_read_input_tokens\":10000}"
     }
 }

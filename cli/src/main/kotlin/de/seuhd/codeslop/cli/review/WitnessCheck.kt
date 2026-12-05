@@ -18,14 +18,12 @@ class WitnessCheck(
     private val limits: ReviewConfig,
     private val env: Map<String, String>
 ) {
-    /** The subagents of the witness, its client, session, cost, and the states of a verifier, or the violations. */
+    /** The subagents of the witness, its client, session, and cost, or the violations. */
     data class Result(
         val subagents: List<Subagent> = emptyList(),
         val client: String? = null,
         val session: String? = null,
         val cost: Cost = Cost.UNKNOWN,
-        /** The state of each finding of the previous record that the verifier gave, or null without a verifier. */
-        val states: Map<String, String>? = null,
         val violations: List<Violation> = emptyList()
     )
 
@@ -86,9 +84,8 @@ class WitnessCheck(
             } else {
                 (reviewers + disprovers).distinct()
             }
-        val states = verifier?.states.orEmpty().takeIf { kind == ReviewRecord.VERIFY }
         return if (problems.isEmpty()) {
-            Result(subagents, CLAUDE, session, cost(subagents), states)
+            Result(subagents, CLAUDE, session, cost(subagents))
         } else {
             val range = "run ${run.id}, ${run.base.take(SHORT)}..${run.target.take(SHORT)}"
             val left = reasons.mapNotNull { (agent, reason) -> reason?.let { "${agent.agent ?: agent.call}: $it" } }
@@ -190,8 +187,7 @@ class WitnessCheck(
             .flatMap { it.verdicts.orEmpty().entries }
             .groupBy({ it.key }, { it.value })
             .forEach { (id, verdicts) ->
-                val verdict = verdicts.distinct().singleOrNull()
-                when (verdict) {
+                when (val verdict = verdicts.distinct().singleOrNull()) {
                     null -> problems += "The disprovers give $id the verdicts ${verdicts.distinct().joinToString()}"
                     Subagent.REFUTED -> Unit
                     Subagent.CONFIRMED -> problems += "The disprover confirms $id without a severity"
