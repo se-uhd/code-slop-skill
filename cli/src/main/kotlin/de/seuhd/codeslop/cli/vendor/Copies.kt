@@ -20,6 +20,8 @@ internal class Copies(
 
     fun hash(path: String): String = sha256(Files.readAllBytes(file(path)))
 
+    fun text(path: String): String = Files.readString(file(path))
+
     fun isExecutable(path: String): Boolean = Files.isExecutable(file(path))
 
     fun isCurrent(
@@ -57,7 +59,7 @@ internal class Copies(
         private const val EXECUTABLE = "rwxr-xr-x"
         private const val HEX = "%02x"
 
-        fun isScript(path: String): Boolean = path.endsWith(".sh")
+        fun isScript(path: String): Boolean = path.endsWith(".sh") || path.substringAfterLast('/') == Layout.PRE_PUSH
 
         fun sha256(text: String): String = sha256(text.toByteArray())
 

@@ -41,6 +41,8 @@ re-publish a release. A release with a wrong asset gets a successor with the nex
    timestamps of the entries), so a build of the release commit with the versions of `mise.toml` gives the same bytes.
    A difference means that the build depends on the machine. Keep the release, find the cause, and publish the fix as
    the next revision of the version (step 2).
+8. Set the pin of `http:code-slop-cli` in `mise.toml` of this repository to the new version and the checksum of
+   `code-slop-cli`, so that the Git hook `.githooks/pre-push` checks the next pushes with the new release (ADR 016).
 
 ## Update of a consumer
 
@@ -51,7 +53,8 @@ In each repository that uses code-slop:
 2. Set the version and the checksum of each jar that the build uses in `gradle/verification-metadata.xml`.
 3. Run `mise install`, then `code-slop vendor` (the jar of `mise where http:code-slop-cli`), which replaces the copied
    skills, hooks, and catalogs and fails when someone edited a copy.
-4. Run `gradle build`, and commit the changed files as one commit.
+4. Run `gradle build`, and commit the changed files as one commit. With `[review] required = true`, the push of this
+   commit needs a review, because a change of `vendor.tsv` and of a Git hook is never exempt (ADR 016).
 
 To test a build before its release, run `gradle localRelease` in code-slop-skill, point `CODE_SLOP_JAR` to
 `build/release/<version>/code-slop-cli-<version>.jar`, and pass

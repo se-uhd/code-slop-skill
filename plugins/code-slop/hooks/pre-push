@@ -1,0 +1,7 @@
+#!/bin/sh
+# Written by code-slop vendor in a repository with [review] required = true. Git runs this hook before a push, with the
+# name and the URL of the remote as arguments and a line for each pushed ref on stdin. code-slop check-review refuses
+# the push when the review records do not cover each pushed commit, and names the review that is missing (ADR 016 of
+# code-slop). The runner finds Java and the jar that the mise configuration pins.
+root=$(git rev-parse --show-toplevel) || exit 1
+exec sh "$root/.claude/hooks/code-slop.sh" check-review --pre-push "$1" "$2"

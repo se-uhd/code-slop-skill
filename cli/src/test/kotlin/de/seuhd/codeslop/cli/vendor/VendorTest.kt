@@ -78,6 +78,58 @@ class VendorTest {
     }
 
     @Test
+    fun `writes the hook pre-push with review required, and needs the postinstall of mise that turns it on`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec sh \"${'$'}root/.claude/hooks/code-slop.sh\" check-review\n")
+        val required =
+            Config(
+                mapOf(
+                    "review" to mapOf("required" to true),
+                    "vendor" to mapOf("runner" to "tools/code-slop.sh", "launcher" to "tools/code-slop-hook.sh")
+                )
+            )
+
+        vendor(config = required).write()
+        val withoutPostinstall = vendor(config = required).check()
+        repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath .githooks\"\n")
+        val withPostinstall = vendor(config = required).check()
+
+        assertThat(Files.isExecutable(file(".githooks/pre-push"))).isTrue()
+        assertThat(file(".githooks/pre-push")).content().contains("tools/code-slop.sh").doesNotContain(".claude/hooks")
+        assertThat(withoutPostinstall.violations.map { it.path to it.message }).singleElement().satisfies({
+            assertThat(it.first).isEqualTo("mise.toml")
+            assertThat(it.second).contains("core.hooksPath .githooks")
+        })
+        assertThat(withPostinstall.violations).isEmpty()
+        assertThat(vendor().files().keys).noneMatch { it.endsWith("pre-push") }
+    }
+
+    @Test
+    fun `keeps a pre-push of the repository, which has to run check-review`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        repository.write("mise.toml", "[hooks]\npostinstall = [\"git config core.hooksPath tools/hooks\"]\n")
+        val required =
+            Config(
+                mapOf(
+                    "review" to mapOf("required" to true),
+                    "hook" to mapOf("git-hooks-path" to "tools/hooks")
+                )
+            )
+        repository.write("tools/hooks/pre-push", "#!/bin/sh\nmake lint\n")
+
+        vendor(config = required).write()
+        val without = vendor(config = required).check()
+        repository.write(
+            "tools/hooks/pre-push",
+            "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"${'$'}@\"\n"
+        )
+        val with = vendor(config = required).check()
+
+        assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\nmake lint")
+        assertThat(without.violations.single().path).isEqualTo("tools/hooks/pre-push")
+        assertThat(with.violations).isEmpty()
+    }
+
+    @Test
     fun `chooses the language of a test file with a name that Git quotes`() {
         repository.git("rm", "-q", "src/test/kotlin/ATest.kt")
         repository.write("src/test/kotlin/ÄpfelTest.kt", "class ÄpfelTest\n")

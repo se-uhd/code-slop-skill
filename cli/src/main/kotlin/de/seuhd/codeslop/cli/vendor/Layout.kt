@@ -10,7 +10,8 @@ import kotlin.io.path.invariantSeparatorsPathString
 internal class Layout(
     vendor: Config,
     plugin: Resources,
-    version: String
+    version: String,
+    hooks: String? = null
 ) {
     val manifest: String = vendor.string("manifest") ?: Vendor.MANIFEST
     val launcher: String? = vendor.string("launcher").orDefault(DEFAULT_LAUNCHER)
@@ -23,6 +24,9 @@ internal class Layout(
 
     val lineEndings: Map<String, List<String>> = lineEndingsOf(listOfNotNull(launcher, runner))
     val piExtension: String? = vendor.string("pi-extension").orDefault(DEFAULT_PI_EXTENSION)
+
+    /** The hook `pre-push` that runs `check-review` (ADR 016), in the directory of the Git hooks. */
+    val prePush: String? = hooks?.takeIf { it.isNotEmpty() }?.let { "${it.trimEnd('/')}/$PRE_PUSH" }
 
     /** The directories of the copies of the skills, one for each client that reads its own directory. */
     val skillsDirs: List<String> =
@@ -62,6 +66,14 @@ internal class Layout(
                 }
             )
             addAll(
+                listOfNotNull(
+                    (
+                        "[review] required = true needs a directory of the Git hooks in [hook] git-hooks-path " +
+                            "for the hook pre-push."
+                    ).takeIf { hooks?.isEmpty() == true }
+                )
+            )
+            addAll(
                 missingSkills.map { (skill, read) ->
                     "[vendor] skills names \"$skill\", which reads the files of \"$read\". Add \"$read\" to the list."
                 }
@@ -90,7 +102,16 @@ internal class Layout(
     val directories: List<String> = skillsDirs.flatMap { dir -> skills.map { "$dir/$it" } } + CATALOG
 
     fun manages(path: String): Boolean =
-        path in setOfNotNull(launcher, runner, piExtension, DEFAULT_LAUNCHER, DEFAULT_RUNNER, DEFAULT_PI_EXTENSION) ||
+        path in
+            setOfNotNull(
+                launcher,
+                runner,
+                piExtension,
+                prePush,
+                DEFAULT_LAUNCHER,
+                DEFAULT_RUNNER,
+                DEFAULT_PI_EXTENSION
+            ) ||
             path in lineEndings || path in lineEndingsOf(listOf(DEFAULT_LAUNCHER, DEFAULT_RUNNER)) ||
             path.startsWith("$CATALOG/") ||
             skillsDirs.any { dir -> (bundled + DEFAULT_SKILLS).any { path.startsWith("$dir/$it/") } }
@@ -113,6 +134,9 @@ internal class Layout(
 
     /** [text], a template of the plugin, with the configured launcher in place of [DEFAULT_LAUNCHER]. */
     fun withLauncher(text: String): String = launcher?.let { text.replace(DEFAULT_LAUNCHER, it) } ?: text
+
+    /** [text], a template of the plugin, with the configured runner in place of the default one. */
+    fun withRunner(text: String): String = runner?.let { text.replace(DEFAULT_RUNNER, it) } ?: text
 
     private fun runnerOf(launcher: String): String =
         if ('/' in launcher) "${launcher.substringBeforeLast('/')}/$RUNNER_NAME" else RUNNER_NAME
@@ -142,6 +166,7 @@ internal class Layout(
         // .agents/skills, the project directory of the Agent Skills (docs/design.md, version of code-slop)
         private val DEFAULT_SKILLS_DIRS = listOf(".claude/skills", ".agents/skills")
         private const val DEFAULT_RUNNER = ".claude/hooks/code-slop.sh"
+        const val PRE_PUSH = "pre-push"
         private const val RUNNER_NAME = "code-slop.sh"
         private val TEMPLATE_PATH = Regex("[A-Za-z0-9._/-]+")
         private const val DEFAULT_PI_EXTENSION = ".pi/extensions/code-slop.ts"

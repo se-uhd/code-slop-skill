@@ -1,0 +1,12 @@
+#!/bin/sh
+# Checks each push with code-slop check-review of the last release, which mise.toml pins as http:code-slop-cli. The jar
+# of this checkout does not run it, so that an uncommitted change of the check cannot decide its own push (ADR 016). Git
+# runs the hook in the root of the worktree, with the name and the URL of the remote as arguments and a line for each
+# pushed ref on stdin. A release without check-review cannot check a push, so the hook names it and lets the push go.
+unset CODE_SLOP_JAR
+runner=plugins/code-slop/hooks/code-slop.sh
+if ! sh "$runner" check-review --help >/dev/null 2>&1; then
+    echo "code-slop: the release that mise.toml pins has no check-review, so this push is not checked." >&2
+    exit 0
+fi
+exec sh "$runner" check-review --pre-push "$1" "$2"
