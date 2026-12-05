@@ -26,8 +26,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
   the reviewer of the area checks.
 - `profiles/<language>/` holds what the general rules leave to a language: the doc comments and the messages in
   `profiles/<language>/comments/profile.toml`, and the test frameworks and their native tools in the other profiles.
-- `references/briefs.md` holds the briefs of the reviewers and of the disproving pass, and
-  `references/report-template.md` the report.
+- `references/briefs.md` holds the briefs of the reviewers, of the disproving pass, and of the verification pass of
+  `adversarial-review-diff`, and `references/report-template.md` the report.
 
 The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
 or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that
@@ -45,9 +45,11 @@ or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slo
 A subagent knows only its brief, so every brief repeats these rules.
 
 1. **Read-only.** Do not edit, commit, check out, stash, fetch, or add a worktree in the repository, and do not run its
-   build there, because a build writes its output. Outside the repository, write only the report with the `.gitignore`
-   of its folder, the files of the scratch directory, and the caches of the build tools. Set `TMPDIR` to a folder of
-   the scratch directory.
+   build there, because a build writes its output. The one exception is the last step of `adversarial-review-diff`:
+   The session runs `code-slop review-record`, which writes the record of the review into the Git directory of the
+   repository. A subagent never runs it. Outside the repository, write only the report with the `.gitignore` of its
+   folder, the files of the scratch directory, and the caches of the build tools. Set `TMPDIR` to a folder of the
+   scratch directory.
 2. **No effect outside the machine.** Do not push, post, comment, approve, deploy, or send a message, do not change
    anything on another system, and do not call a production system. A network access only reads, such as a pull
    request, its commits, or the dependencies of a build. A reproduction runs in a scratch copy, with local fakes in

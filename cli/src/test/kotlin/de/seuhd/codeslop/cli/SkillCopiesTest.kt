@@ -14,7 +14,8 @@ import kotlin.io.path.readText
  * The confirmation of `review-tests` and `review-tests-diff` runs the tests on a copy with a Git directory of its own.
  * A container that gets only the copy can then run them, as seuhd-infra runs its tests in a container of
  * `tests/Dockerfile`. The checkout of the user is a linked worktree as in seuhd-infra on 2026-12-03: a branch with a
- * commit that `main` lacks, a changed test, an untracked fixture, and an ignored log. It stays as it was.
+ * commit that `main` lacks, a changed test, an untracked fixture, and an ignored log. It stays as it was. The
+ * verification pass of `adversarial-review-diff` brings the head of a review record into such a copy.
  */
 class SkillCopiesTest {
     @TempDir
@@ -133,6 +134,26 @@ class SkillCopiesTest {
         sh(block("review-tests-diff", "ls-files"), root)
 
         assertThat(git(copy, "status", "--porcelain")).isEmpty()
+    }
+
+    @Test
+    fun `the verification pass diffs the fix round against the head of the review record in the copy`() {
+        val root = checkout()
+        val reviewed = git(root, "rev-parse", "HEAD")
+        val record = "${git(root, "rev-parse", "HEAD~1^{tree}")}-${git(root, "rev-parse", "HEAD^{tree}")}"
+        git(root, "update-ref", "refs/code-slop/reviews/$record", reviewed)
+        Files.writeString(root.resolve("mac/agent.sh"), "CACHE_SECONDS=21600\nRETRY_SECONDS=600\n")
+        git(root, "commit", "-q", "--no-verify", "-m", "fix: retry after ten minutes", "mac/agent.sh")
+        val before = state(root)
+
+        sh(block("adversarial-review", "git clone"), root)
+        sh("record=$record\n${block("adversarial-review-diff", "refs/code-slop/reviews")}", root)
+
+        assertThat(git(scratch.resolve("base"), "rev-parse", "refs/code-slop/reviews/$record")).isEqualTo(reviewed)
+        assertThat(scratch.resolve("change.diff").readText())
+            .contains("-RETRY_SECONDS=3600", "+RETRY_SECONDS=600")
+            .doesNotContain("mac-agent.bats")
+        assertThat(state(root)).isEqualTo(before)
     }
 
     private companion object {

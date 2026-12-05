@@ -21,6 +21,8 @@ refuse them (`docs/checks.md`).
 | mutation adapter | implementation that reads the report of one mutation testing tool into mutants and their killing tests | `MutationAdapter`, `Mutant`, `MutationReport` | `docs/design.md`, Layers |
 | adversarial review | review that tries to break the code of a repository or of a change in each area and reports only the defects that a reproduction or the exact lines show and that a second pass fails to disprove | `adversarial-review`, `adversarial-review-diff` | `plugins/code-slop/skills/adversarial-review/SKILL.md` |
 | area | group of the general rules of `rules/review.toml` that one reviewer of an adversarial review checks, with the evidence that a finding of the group needs | `[[group]]` in `plugins/code-slop/rules/review.toml` | `plugins/code-slop/skills/adversarial-review/SKILL.md` |
+| kind of review | category of an adversarial review of a change by the subagents that it needs: full (a reviewer for each area of the changed files and at least one disprover), short (one reviewer and one disprover), or verify (one subagent) | `--kind full\|short\|verify` of `code-slop review-record` | `plugins/code-slop/skills/adversarial-review-diff/SKILL.md` |
+| verification pass | adversarial review of a fix round in one subagent that reruns the reproduction of each open finding of a review on the new tree and reviews the changed lines for new defects | `adversarial-review-diff --previous <record id>` | `plugins/code-slop/skills/adversarial-review-diff/SKILL.md` |
 
 ## Test scanner
 
