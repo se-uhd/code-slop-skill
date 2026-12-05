@@ -382,9 +382,9 @@ user to run it in a terminal."
     return 0
 }
 
-# The state of the hooks of a push in the worktree $1, as the CLI writes it into the first line of the file guard. It
-# names the directory in which Git looks for the hooks, and the hash of pre-push and code-slop-pre-push, or - for a
-# missing hook.
+# The state of the hooks of a push in the worktree $1, as the CLI writes it into the line of the worktree in the file
+# guard. It names the directory in which Git looks for the hooks, and the hash of pre-push and code-slop-pre-push, or -
+# for a missing hook.
 hooksstate() {
     used=$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null)
     state=$used
@@ -396,15 +396,29 @@ hooksstate() {
     printf '%s\n' "$state"
 }
 
-# Whether the CLI checks what a shell command changed in a turn that requires review records (ADR 016 of code-slop).
-# It does when the state of the hooks differs from the first line of the file guard, or when a reflog of refs/remotes/
-# changed after that file, such as by a push.
+# The root of the worktree of the working directory of the event, as the CLI picks it. It is the root of the worktree of
+# the launcher when that directory is outside the repository of the common Git directory $common.
+eventroot() {
+    dirs=$(git -C "$(eventdir)" rev-parse --path-format=absolute --show-toplevel --git-common-dir 2>/dev/null)
+    if [ -n "$dirs" ] && [ "$(printf '%s\n' "$dirs" | sed -n 2p)" = "$common" ]; then
+        printf '%s\n' "$dirs" | sed -n 1p
+    else
+        git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null
+    fi
+}
+
+# Whether the CLI checks what a shell command changed, where the guard applies (ADR 016 of code-slop). It does when the
+# file guard holds a note that no output has given the user yet, or when the hooks of the worktree of the event differ
+# from its line in that file. It also does when a reflog of refs/remotes/ changed after that file, such as by a push.
 watched() {
     printf '%s' "$event" | grep -E -i -q '"tool_name" *: *"(bash|powershell)"' || return 1
-    witness || return 1
+    guarded || return 1
     state=$common/code-slop/guard
     [ -f "$state" ] || return 0
-    [ "$(head -n 1 "$state")" = "hooks $(hooksstate "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)")" ] ||
+    tab=$(printf '\t')
+    grep -q "^note$tab" "$state" && return 0
+    worktree=$(eventroot)
+    [ "$(grep -F "hooks$tab$worktree$tab" "$state" | head -n 1)" = "hooks$tab$worktree$tab$(hooksstate "$worktree")" ] ||
         return 0
     [ -n "$(find "$common/logs/refs/remotes" -type f -newer "$state" 2>/dev/null | head -n 1)" ]
 }

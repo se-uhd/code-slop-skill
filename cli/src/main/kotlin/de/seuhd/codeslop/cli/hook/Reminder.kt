@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.review.PushCheck
@@ -17,6 +18,7 @@ import java.time.Instant
  * at least `[review] remind-commits` unpushed commits, or an oldest unpushed commit older than `[review] remind-hours`.
  * It appears once per branch and session, and again when the count of unpushed commits doubles or 24 hours after the
  * last note. The file `reminders.json` in the directory of code-slop keeps this state for the parallel sessions.
+ * The turn or the upstream commit of the branch turns the note on, as it turns on the guard.
  */
 class Reminder(
     private val root: Path,
@@ -25,12 +27,18 @@ class Reminder(
     private val dir: Path = Session.stateDir(Git.commonDir(root) ?: root.resolve(".git"))
     private val file: Path = dir.resolve(FILE)
 
-    /** The note for the session [sessionId] with the configuration [config] of the turn, or null without one. */
+    /**
+     * The note for the session [sessionId] with the configuration [config] of the turn, or null without one. The
+     * limits are the lower ones of the turn and of the upstream commit, of each that requires review records.
+     */
     fun note(
         config: Config,
         sessionId: String?
     ): String? {
-        val review = runCatching { ReviewConfig(config) }.getOrNull()?.takeIf { it.required }
+        val review =
+            listOf(config, Config.committed(root, ReviewHooks.UPSTREAM))
+                .mapNotNull { runCatching { ReviewConfig(it) }.getOrNull()?.takeIf(ReviewConfig::required) }
+                .reduceOrNull(ReviewConfig::stricter)
         val pending = review?.let(::pending)?.takeIf { shown(it.branch, it.count, Session.name(sessionId)) }
         return pending?.let(::text)
     }
@@ -60,19 +68,17 @@ class Reminder(
         val base = pending.base
         val count = pending.count
         val range = "${base.take(SHORT)}..HEAD"
-        val check = runCatching { PushCheck(root).range("$base..HEAD") }.getOrNull()
+        val check =
+            runCatching { PushCheck(root).range("$base..HEAD") }
+                .getOrElse { CheckResult(failures = listOf("the check of the review records failed: $it")) }
         val commands =
-            check
-                ?.violations
-                ?.flatMap { violation -> COMMAND.findAll(violation.message).map { it.value }.toList() }
-                ?.distinct()
-                .orEmpty()
-        val next =
-            if (commands.isEmpty()) {
-                "The review records cover them, so push them."
-            } else {
-                "Review them before the push: ${commands.joinToString(", then ")}."
-            }
+            check.violations
+                .flatMap { violation -> COMMAND.findAll(violation.message).map { it.value }.toList() }
+                .distinct()
+        val problems = check.violations.map { it.message }.filterNot(COMMAND::containsMatchIn) + check.failures
+        val review = commands.joinToString(", then ").takeIf { it.isNotEmpty() }?.let { "Review them first: $it." }
+        val fix = problems.joinToString("; ").takeIf { it.isNotEmpty() }?.let { "Fix these problems first: $it." }
+        val next = listOfNotNull(review, fix).joinToString(" ").ifEmpty { COVERED }
         val records = RecordStore(Trees(root)).all().first
         val cost = records.maxByOrNull { it.time }?.let { "The last review cost ${it.cost}." }.orEmpty()
         val commits = if (count == 1) "1 commit that is not pushed" else "$count commits that are not pushed"
@@ -131,6 +137,7 @@ class Reminder(
         const val SHORT = 12
         const val AGAIN_HOURS = 24L
         const val MAX_SESSIONS = 20
+        const val COVERED = "The review records cover them, so push them."
         private val COMMAND = Regex("""adversarial-review-diff (--previous )?\S+""")
     }
 }

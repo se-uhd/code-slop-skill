@@ -131,10 +131,12 @@ apart to stay within the limit of its length.
   except through the CLI, also with the edit tools. It refuses with `permissionDecision: "deny"`, as `TextGuard` does.
 * The shell launcher makes the cheap refusals with `grep` and starts the JVM only for a push. A push from a clone
   outside the project to a URL of a remote of the project is checked against the records of the project. After each
-  shell command, the launcher checks that the hooks path and the content of `pre-push` are unchanged.
+  shell command, the launcher checks that the hooks path and the content of `pre-push` of the worktree of the command
+  are unchanged, and the hook names a change after which Git no longer runs the vendored hook.
 * The check verifies the hash of each report and of its witness again at each push.
 * After each shell command and at the end of a turn, the hook compares the pushes in the reflogs of `refs/remotes/*`
-  with the records and names each push without coverage to the user, as a check of what the guard missed.
+  with the records and names each push without coverage to the user, as a check of what the guard missed. It keeps
+  each such note until an output gives it to the user, and it reads the range of a push as `pre-push` reads it.
 
 ## Reminder
 

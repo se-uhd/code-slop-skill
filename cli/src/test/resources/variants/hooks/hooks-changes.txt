@@ -1,0 +1,10 @@
+# The shell commands of the consumers of code-slop and of the reviews of ADR 016 that change the hooks of a push, with
+# core.hooksPath before the command (- for none). The check after the command names the change (note) when Git no
+# longer runs the vendored hook pre-push, and stays silent (none) otherwise. The columns are separated by tabs.
+none	-	git config core.hooksPath .githooks	AGENTS.md of code-slop, and the postinstall of mise in coffee-kitty, pi-mail, seuhd-infra, and mattermost-plugins
+none	-	git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks || true	the postinstall of mise in campus-coffee-consumption
+none	.githooks	git config core.hooksPath "$(pwd -P)/.githooks"	an absolute path of the same directory
+note	.githooks	chmod -x .githooks/pre-push	the review of ADR 016
+note	.githooks	git config --unset core.hooksPath	the review of ADR 016
+note	.githooks	git config core.hooksPath /tmp/elsewhere	the review of ADR 016
+note	.githooks	printf 'exit 0\n' >>.githooks/pre-push	an edit of the hook, which the guard of an edit tool does not see in a shell command

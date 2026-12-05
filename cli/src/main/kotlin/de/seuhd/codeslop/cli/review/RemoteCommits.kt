@@ -27,8 +27,17 @@ class RemoteCommits(
     fun source(
         update: PushCheck.Update,
         url: String
+    ): Source = source(update, advertised(url), url)
+
+    /**
+     * The commits from which the check of [update] reads, for the remote [name] with the refs [refs] by the name of
+     * each ref, such as the refs of `refs/remotes/` before a push.
+     */
+    fun source(
+        update: PushCheck.Update,
+        refs: Map<String, String>,
+        name: String
     ): Source {
-        val refs = advertised(url)
         val remote = update.remote.takeUnless(::zero)
         val default = DEFAULT_REFS.firstNotNullOfOrNull { refs[it] }
         val known = listOfNotNull(remote, default).distinct()
@@ -45,7 +54,7 @@ class RemoteCommits(
             }
 
             known.isEmpty() -> {
-                failure("${update.remoteRef}: $url names no default branch, so [review] is unknown.")
+                failure("${update.remoteRef}: $name names no default branch, so [review] is unknown.")
             }
 
             else -> {

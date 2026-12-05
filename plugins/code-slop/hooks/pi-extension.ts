@@ -10,7 +10,8 @@
  *   with ctx.ui.confirm, and without a UI the call runs with the reason as a note. A systemMessage, such as about a
  *   text that went through with findings, goes to the user with ctx.ui.notify.
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error.
- *   Notes (additionalContext on stdout) are appended without the mark, as is the note of the hook before the call.
+ *   Notes (additionalContext on stdout) are appended without the mark, as is the note of the hook before the call. A
+ *   systemMessage, such as about a push without a review record, goes to the user with ctx.ui.notify.
  * - Before pi ends a run, a systemMessage of the hook goes to the user with ctx.ui.notify, also beside a block. A
  *   block of the hook ({"decision": "block"}) adds its reason as a message and continues the run. The extension sets
  *   stop_hook_active after its own block and clears it only on input of the user, not when another extension
@@ -213,6 +214,8 @@ export default function (pi: ExtensionAPI) {
 					? context.trim()
 					: "";
 		if (result) warnOnFailure(result, ctx);
+		const message = result?.code === 0 ? json(result.stdout)?.systemMessage : undefined;
+		if (typeof message === "string" && ctx.hasUI) ctx.ui.notify(message, "warning");
 		const added = [before, after].filter((part): part is string => Boolean(part));
 		if (added.length === 0) return undefined;
 		return {
