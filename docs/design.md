@@ -776,8 +776,9 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   a `before`, of a group, or of the file one. A `before` and an `after` in each of two groups thus start two mocks, and
   one `before` of the file over all tests starts one. A test, a hook, a group, or an enable in a loop, such as `for`,
   `for...of`, or `while`, or in the callback of `forEach`, `map`, or `flatMap`, runs in each pass, so its enable counts
-  twice, and one test in such a loop gives a finding. A skipped test or group, such as `it.skip`, `describe.skip`, or
-  `{ skip: true }`, counts as well, because a skip is temporary and the test runs again once the skip is gone. The
+  twice, and one test in such a loop gives a finding. A `do` loop with the condition `false` runs once, and a member
+  named like a loop, such as `Symbol.for(...)`, is no loop. A skipped test or group, such as `it.skip`, `describe.skip`,
+  or `{ skip: true }`, counts as well, because a skip is temporary and the test runs again once the skip is gone. The
   imports of `node:test` name `mock` and the tests, also under an alias, such as `mock` in
   `import { mock as nodeMock } from "node:test"`, and a name that no import binds stands for itself. A call of a member
   is a test, a group, or a hook only on the default export `test`, such as `test.describe`, or on the context of an
@@ -901,7 +902,8 @@ The profiles that exist miss these forms too:
 - `order-dependent-tests` misses a mock of the timers of `node:test` that a function of the file enables for each test
   that calls it, such as `withTimers(() => ...)`, because the code of a function counts as one mock of the file. It
   also misses a name of `mock` that `require` binds, such as `const { mock: nodeMock } = require("node:test")`, because
-  only an `import` binds a name of a module.
+  only an `import` binds a name of a module. It counts a mock in a `for` or `while` loop whose body ends each pass with
+  a `break` twice, although such a loop runs once.
 - `repeats-production-text` reads a string in the arguments of a call inside a compared value as a test input when the
   call is no search, no builder of a value, and no matcher of a chain. A helper of the tests that searches the output,
   such as `heading("Title")` in `expect(heading("Title")).toBeTruthy()`, thus gives an input, unless

@@ -338,6 +338,24 @@ class NodeTestMockTimersTest {
     }
 
     @Test
+    fun `passes one test after a call of Symbol for and in a do loop with false, which runs once`() {
+        val symbol =
+            """
+            const key = Symbol.for("launcher")
+            test("connects again after 1 s", (t) => t.mock.timers.enable())
+            """.trimIndent()
+        val once =
+            """
+            do {
+              test("connects again after 1 s", (t) => t.mock.timers.enable());
+            } while (false);
+            """.trimIndent()
+
+        assertThat(lines(symbol)).isEmpty()
+        assertThat(lines(once)).isEmpty()
+    }
+
+    @Test
     fun `passes a loop of tests without a mock next to one test with a mock`() {
         val text =
             """

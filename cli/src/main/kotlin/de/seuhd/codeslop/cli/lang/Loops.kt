@@ -12,9 +12,15 @@ class Loops(
 ) {
     private val loops: List<LoopFinder.Loop> = LoopFinder(tokens).find().sortedBy { it.range.first }
     private val innermost = IntArray(tokens.size) { -1 }
+    private val repeated = BooleanArray(tokens.size)
 
     init {
-        loops.forEachIndexed { id, loop -> loop.range.forEach { if (it in innermost.indices) innermost[it] = id } }
+        loops.forEachIndexed { id, loop ->
+            loop.range.filter { it in innermost.indices }.forEach {
+                innermost[it] = id
+                repeated[it] = repeated[it] || !loop.once
+            }
+        }
     }
 
     /** Whether the innermost loop around [offset], with its header, is a polling loop. */
@@ -23,16 +29,21 @@ class Loops(
         return loop >= 0 && loops[loop].polling
     }
 
-    /** Whether a loop of any kind, with its header, encloses [offset], so that the code there can run twice or more. */
-    fun encloses(offset: Int): Boolean = innermost.getOrElse(tokens.indexAt(offset)) { -1 } >= 0
+    /**
+     * Whether a loop that can run twice or more, with its header, encloses [offset]. A `do` loop with the condition
+     * `false` runs once. A loop whose body ends each pass with a `break` counts as a loop that can run twice.
+     */
+    fun repeats(offset: Int): Boolean = repeated.getOrElse(tokens.indexAt(offset)) { false }
 }
 
 private class LoopFinder(
     private val tokens: Tokens
 ) {
+    /** A loop in [range]. [once] marks a `do` loop with the condition `false`, which runs once. */
     data class Loop(
         val range: IntRange,
-        val polling: Boolean
+        val polling: Boolean,
+        val once: Boolean = false
     )
 
     private val bodies = LoopBodies(tokens)
@@ -51,23 +62,22 @@ private class LoopFinder(
     private fun braced(index: Int): Loop? {
         val token = tokens[index]
         val swift = language == "swift"
+        val member = tokens.isSymbol(index - 1, ".")
         return when {
+            member -> if (token.isWord("forEach", "forEachIndexed", "onEach")) lambda(index) else null
             token.isWord("while") && !doWhileTail(index) -> conditional(index, polling = true, parenthesized = !swift)
             token.isWord("for") -> conditional(index, polling = false, parenthesized = !swift)
             token.isWord(if (swift) "repeat" else "do") -> doLoop(index)
-            lambdaLoop(index) -> lambda(index)
+            token.isWord("repeat") -> lambda(index)
             else -> null
         }
     }
 
     private fun doLoop(index: Int): Loop? =
-        bodies.body(index + 1)?.let { Loop(index..it.last, !bodies.once(it) && !falseTail(it.last)) }
-
-    private fun lambdaLoop(index: Int): Boolean {
-        val member = tokens.isSymbol(index - 1, ".")
-        return (tokens.isWord(index, "repeat") && !member) ||
-            (tokens.isWord(index, "forEach", "forEachIndexed", "onEach") && member)
-    }
+        bodies.body(index + 1)?.let {
+            val once = falseTail(it.last)
+            Loop(index..it.last, !bodies.once(it) && !once, once)
+        }
 
     private fun conditional(
         index: Int,
