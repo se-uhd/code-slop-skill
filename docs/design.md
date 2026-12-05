@@ -1476,3 +1476,12 @@ writes, a line of the pin of code-slop in a mise configuration that moves to a l
 of a component of code-slop in `gradle/verification-metadata.xml` that moves to a later version, or a file of
 `[review] exempt` whose changed lines match its pattern. A change of the configuration of code-slop, of the manifest of
 `vendor`, or of a file in the directory of the Git hooks is never exempt.
+
+### Hook of Git
+
+With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook] git-hooks-path`, which runs
+`check-review` through the runner, and `vendor --check` fails without a `[hooks] postinstall` of mise that sets
+`core.hooksPath` to that directory, so that `mise install` turns the hook on. A repository with its own `pre-push`
+keeps it, and `vendor --check` fails when it does not run `check-review`. This repository has `.githooks/pre-push` by
+hand, which runs the `check-review` of the release that `mise.toml` pins as `http:code-slop-cli`, not the jar of the
+checkout. A release without the command lets the push go with a note.

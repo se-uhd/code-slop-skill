@@ -12,10 +12,10 @@ import java.nio.file.Path
 /**
  * Copies the skills, one shared copy of the catalogs that they read, the hook launcher, and the pi extension of the
  * plugin into a repository that does not install the plugin. A manifest records the SHA-256 of each copy.
- * [check] fails when a copy was edited, deleted, renamed, or added, or differs from what this version of code-slop
- * writes. It also fails when the jar that runs is not the one that `mise.toml` pins ([JarPin]), and when Git ignores a
- * copy, which a clone then lacks. [write] and [check] read and write only the paths below the root that [Layout]
- * manages, and never through a symbolic link.
+ * [check] fails when a copy was edited, deleted, renamed, or added, or differs from this version. It also fails when
+ * the jar that runs is not the one that `mise.toml` pins ([JarPin]), and when Git ignores a copy. With
+ * `[review] required = true`, it also writes the hook `pre-push` ([PushHook]). [write] and [check] read and write only
+ * the paths below the root that [Layout] manages, and never through a symbolic link.
  */
 class Vendor(
     root: Path,
@@ -26,12 +26,21 @@ class Vendor(
     private val jarPin: JarPin = JarPin(root)
 ) {
     private val root: Path = root.toRealPath()
-    private val layout = Layout(config.table("vendor"), plugin, version)
+    private val required = config.bool("review.required") == true
+    private val hooks = config.string("hook.git-hooks-path") ?: DEFAULT_HOOKS
+    private val layout = Layout(config.table("vendor"), plugin, version, hooks.takeIf { required })
     private val contents = Contents(this.root, plugin, layout, TestFiles(this.root, config))
     private val copies = Copies(this.root)
 
-    /** The files that this version writes, by their path relative to the root. */
-    fun files(): Map<String, String> = contents.files(contents.languages())
+    /** The files that this version writes, by their path relative to the root, without a `pre-push` of its own. */
+    fun files(): Map<String, String> = withoutOwnHook(contents.files(contents.languages()))
+
+    private fun withoutOwnHook(files: Map<String, String>): Map<String, String> =
+        layout.prePush
+            ?.takeIf { hook ->
+                val manifest = Manifest.read(root, layout.manifest, layout::manages)
+                copies.isFile(hook) && hook !in manifest.hashes && copies.hash(hook) != files[hook]?.let(Copies::sha256)
+            }?.let { files - it } ?: files
 
     /**
      * Writes the files and the manifest, deletes the files of the previous manifest that this version drops, and names
@@ -54,7 +63,7 @@ class Vendor(
     fun check(): CheckResult {
         if (layout.problems.isNotEmpty()) return CheckResult(failures = layout.problems)
         val manifest = Manifest.read(root, layout.manifest, layout::manages)
-        val expected = contents.files(layout.languages ?: manifest.languages ?: contents.languages())
+        val expected = withoutOwnHook(contents.files(layout.languages ?: manifest.languages ?: contents.languages()))
         val links =
             links(
                 buildSet {
@@ -81,6 +90,7 @@ class Vendor(
                 addAll(findings.languages(contents))
                 addAll(jarPin.violations(version))
                 addAll(ignored)
+                addAll(PushHook(copies, layout, hooks.takeIf { required }).violations(expected))
             }
         val registrations =
             layout.launcher
@@ -189,6 +199,7 @@ class Vendor(
         /** The manifest of the vendored copies, unless `[vendor] manifest` names another path. */
         const val MANIFEST = "$DATA_DIR/vendor.tsv"
         internal const val RUN = "Run code-slop vendor."
+        private const val DEFAULT_HOOKS = ".githooks"
         internal const val EDITED = "was edited after code-slop vendor wrote it. Restore it, or change it in code-slop."
         private const val FOREIGN =
             "exists, and code-slop vendor did not write it. Move it away, or replace it with code-slop vendor --force."
