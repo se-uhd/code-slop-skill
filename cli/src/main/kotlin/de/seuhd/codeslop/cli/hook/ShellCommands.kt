@@ -46,8 +46,8 @@ internal class ShellCommands private constructor(
             in WRAPPERS -> unwrap(command, WRAPPERS.getValue(name), rest, env)
             "xargs" -> Xargs(rest).commands(command).forEach { run(command.copy(words = it, stdin = null), it, env) }
             in SHELLS -> shell(command, name, rest, env)
-            "eval" -> nested(rest.joinToString(" "), "the string of eval", env)
-            in SOURCES -> found(command, words, env).also { script(rest.firstOrNull(), env) }
+            "eval" -> nested(rest.joinToString(" "), "the string of eval", env, command.depth)
+            in SOURCES -> found(command, words, env).also { script(rest.firstOrNull(), env, command.depth) }
             else -> found(command, words, env)
         }
     }
@@ -55,13 +55,14 @@ internal class ShellCommands private constructor(
     // ADR-016 a script file that the line runs in a shell, which the guard of a push reads as the launcher does
     private fun script(
         file: String?,
-        environment: List<String>
+        environment: List<String>,
+        subshells: Int
     ) {
         val text = file?.let { files.read(it) }
         when {
             file == null -> Unit
             text == null -> unresolved += "the line runs the script $file, which code-slop cannot read"
-            else -> nested(text, "the script $file", environment)
+            else -> nested(text, "the script $file", environment, subshells)
         }
     }
 
@@ -146,18 +147,34 @@ internal class ShellCommands private constructor(
         if (words.getOrNull(index) == "--") index++
         val operand = words.getOrNull(index)
         when {
-            string && operand != null -> nested(operand, "the string of $name -c", environment)
-            string -> Unit
-            operand != null -> script(operand, environment)
-            command.stdin != null -> nested(command.stdin, "the standard input of $name", environment)
-            else -> unresolved += "the line runs the standard input of $name, which code-slop cannot read"
+            string -> {
+                operand?.let { nested(it, "the string of $name -c", environment, command.depth + 1) }
+            }
+
+            operand != null -> {
+                script(operand, environment, command.depth + 1)
+            }
+
+            command.stdin != null -> {
+                nested(
+                    command.stdin,
+                    "the standard input of $name",
+                    environment,
+                    command.depth + 1
+                )
+            }
+
+            else -> {
+                unresolved += "the line runs the standard input of $name, which code-slop cannot read"
+            }
         }
     }
 
     private fun nested(
         line: String,
         what: String,
-        environment: List<String>
+        environment: List<String>,
+        subshells: Int
     ) {
         if (depth >= MAX_DEPTH) {
             unresolved += "the line nests more than $MAX_DEPTH shells"
@@ -165,7 +182,13 @@ internal class ShellCommands private constructor(
             unresolved += "$what comes from an expansion"
         } else {
             val result = ShellCommands(files, depth + 1).resolve(line)
-            commands += result.commands.map { it.copy(environment = environment + it.environment) }
+            commands +=
+                result.commands.map {
+                    it.copy(
+                        environment = environment + it.environment,
+                        depth = subshells + it.depth
+                    )
+                }
             unresolved += result.unresolved
         }
     }
@@ -180,7 +203,7 @@ internal class ShellCommands private constructor(
         if (ShellLine.MARK in name) unresolved += "the name of a command comes from an expansion"
         val path = words.first().takeIf { '/' in it && !it.startsWith("/") }
         path?.let { files.read(it) }?.takeIf { SHELL_SCRIPT.containsMatchIn(it.lineSequence().first()) }?.let {
-            nested(it, "the script $path", environment)
+            nested(it, "the script $path", environment, command.depth + 1)
         }
         if (name !in TOOLS && name !in PRINTERS) {
             val index = words.indexOfFirst { it.substringAfterLast('/') in ENTRIES }

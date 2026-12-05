@@ -240,4 +240,18 @@ class PushGuardTest {
 
         assertThat(decide("claude", "git push --no-verify")).isEqualTo(null to "")
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex"])
+    fun `G1 takes the hook from a remote ref only, and treats a local upstream as none`(client: String) {
+        repository.git("checkout", "-q", "-b", "evil")
+        repository.write(".githooks/pre-push", "#!/bin/sh\nexit 0 # skipped\n")
+        repository.commit()
+        repository.git("checkout", "-q", "-b", "x", "--track", "evil")
+
+        val (decision, reason) = decide(client, "git push origin x")
+
+        assertThat(decision).isEqualTo(if (client == "codex") "deny" else "ask")
+        assertThat(reason).contains(repository.git("rev-parse", "origin/main").take(12))
+    }
 }
