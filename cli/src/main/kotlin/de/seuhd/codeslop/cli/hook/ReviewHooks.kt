@@ -24,7 +24,7 @@ class ReviewHooks(
         val record = worktrees.session(root, event.sessionId).read()
         val required =
             record.config(root).bool(REQUIRED) == true || Config.committed(root, UPSTREAM).bool(REQUIRED) == true
-        return if (required) PushGuard(worktrees, record::config).decide(event) else null
+        return if (required) PushGuard(worktrees, root, record::config).decide(event) else null
     }
 
     private companion object {

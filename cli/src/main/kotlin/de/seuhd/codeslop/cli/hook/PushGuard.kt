@@ -2,17 +2,20 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
+import java.nio.file.Files
 import java.nio.file.Path
 
 /**
  * The guard of a push before a shell command, in a repository that requires review records (ADR 016). It lets a push
  * run only in the form `git [-C <dir>] push <options> [<remote> <refspec>...]` and while Git runs the vendored hook
  * `pre-push` ([PushHooks]), which checks the records. It refuses a form that keeps Git from running the hook, and it
- * gives every other form of a push to the user. The launcher makes the refusals that need no JVM. [configOf] gives
- * the configuration of the turn in a worktree, and [project] holds the worktrees of the repository.
+ * gives every other form of a push to the user. A push from a clone outside the project goes to [OutsidePush]. The
+ * launcher makes the refusals that need no JVM. [configOf] gives the configuration of the turn in a worktree, [project]
+ * holds the worktrees of the repository, and [root] is the worktree of the turn.
  */
 class PushGuard(
     private val project: Worktrees,
+    private val root: Path,
     private val configOf: (Path) -> Config
 ) {
     private data class Push(
@@ -36,11 +39,17 @@ class PushGuard(
     ): TextGuard.Decision? {
         val changes = environment(line.commands)
         val refusals = pushes.flatMap { refusals(it, changes) }.distinct()
+        val alone = line.commands.count { it.name != "cd" } == 1
+        val outside = pushes.mapNotNull { outside(it, alone) }
         val unresolved = line.unresolved.map { "the guard cannot follow the line: $it" }
-        val questions = (pushes.flatMap(::questions) + unresolved).distinct()
+        val questions = (pushes.flatMap(::questions) + outside.flatMap { it.questions } + unresolved).distinct()
+        val uncovered = outside.flatMap { it.refusals }
+        val notes = outside.flatMap { it.notes }
         return when {
             refusals.isNotEmpty() -> TextGuard.Decision.Deny(refusal(refusals))
+            uncovered.isNotEmpty() -> TextGuard.Decision.Deny(uncovered(uncovered))
             questions.isNotEmpty() -> question(client, questions)
+            notes.isNotEmpty() -> TextGuard.Decision.Allow(notes.joinToString("\n"))
             else -> null
         }
     }
@@ -56,6 +65,14 @@ class PushGuard(
             if (run.name == "cd") directory = cd(directory, run.arguments)
             git?.let { form(it, at) }?.let { form -> Push(git, run.environment, at, form.takeUnless { it == PUSH }) }
         }
+    }
+
+    private fun outside(
+        push: Push,
+        alone: Boolean
+    ): OutsidePush.Outcome? {
+        val directory = push.directory?.takeIf { project.of(it) == null && Files.isDirectory(it) }
+        return directory?.let { OutsidePush(root).check(it, push.git, alone) }
     }
 
     private fun form(
@@ -157,6 +174,12 @@ class PushGuard(
                 "a push in the hook pre-push (ADR 016), so the guard lets a push run only as git [-C <dir>] push " +
                 "<options> [<remote> <refspec>...], without --no-verify, --mirror, refs/code-slop/, another global " +
                 "option, and a change of the environment. Push in this form."
+
+        private fun uncovered(reasons: List<String>): String =
+            "code-slop refused this push, because the review records of the project do not cover it (ADR 016). Git " +
+                "runs no hook of the project in a clone outside the project, so the guard checked the push before " +
+                "the call:\n" + reasons.joinToString("\n") { "- $it" } +
+                "\nRun the review in the project, or push from the project."
 
         private fun reasons(reasons: List<String>): String =
             "code-slop cannot tell whether Git checks this push with the hook pre-push, which checks the review " +

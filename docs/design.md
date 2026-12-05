@@ -1661,6 +1661,15 @@ git-hooks-path` of the worktree or of the main worktree, as `GitHooks` reads it,
 are executable and have the blobs of the upstream commit of the branch, or of HEAD when the upstream commit has no hook.
 An edit of the hook, a commit that changes it, and a hooks path elsewhere thus go to the user.
 
+A push from a clone outside the project to a URL of a remote of the project, by the fetch and the push URLs of each
+remote, gets the check of the project (`OutsidePush`), because Git runs the hooks of that clone. The guard reads the
+updates of the push as Git does: each refspec `[+]<src>[:<dst>]` with a commit as its source, or the current branch
+without a refspec. It fetches the pushed commits into the project without a ref, takes the commits of the remote from
+`git ls-remote`, and runs the check of `check-review` on the updates. Uncovered commits refuse the push with the output
+of the check, and covered ones let it run with the records as a note. A pattern, a deletion, `--all`, `--tags`,
+`--mirror`, and a line with another command than the push and `cd` go to the user, since the commits could change
+between the check and the push.
+
 The guard does not see a push in a script file, a task of mise or make, an alias or a function of the profile of the
 shell, and a string of `eval` or `sh -c` that comes from an expansion. ADR 016 accepts these limits, and the check of
 the reflogs names such a push afterwards.
