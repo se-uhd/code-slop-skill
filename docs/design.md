@@ -1498,18 +1498,20 @@ them.
 
 A finding of a full or a short review starts as `open`, whatever the report says. A verification pass (`--kind verify
 --previous <record>`) starts at the head of the previous record, and a record has at most one, so that a second pass
-cannot override the verdicts of the first, and the refusal names the pass to continue from. It carries each finding of
-the chain with the state of its report, and adds its new findings, numbered after the highest ID of the chain, as
-`open`. The last record that states a finding decides its state, so that a verification pass that finds a closed defect
-again opens it again. A finding that the report does not state keeps its state. A finding that the verification pass
-states as `accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of
-two or more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which
-stands for the permission of the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the
-record. Until part 2 of ADR 016 adds the prompt of the hook before each command with that option, the command refuses
-`--maintainer` while `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer
-runs it, in a terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record>
-<finding> <commit>` names a commit after the reviewed head as the fix, which the next verification pass checks, and
-leaves the state as it is.
+cannot override the verdicts of the first, and the refusal names the pass to continue from. While the store holds a
+record that changed after `review-record` wrote it, or a ref of `refs/code-slop/reviews/` without its record, which can
+each be such a pass, the command records no verification pass and names them. It carries each finding of the chain with
+the state of its report, and adds its new findings, numbered after the highest ID of the chain, as `open`. The last
+record that states a finding decides its state, so that a verification pass that finds a closed defect again opens it
+again. A finding that the report does not state keeps its state. A finding that the verification pass states as
+`accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or
+more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which stands
+for the permission of the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. Until
+part 2 of ADR 016 adds the prompt of the hook before each command with that option, the command refuses `--maintainer`
+while `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer runs it, in a
+terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record> <finding> <commit>`
+names a commit after the reviewed head as the fix, which the next verification pass checks, and leaves the state as it
+is.
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
 review. A verification pass changes only the tests, the test data, and the production files that an open finding of the

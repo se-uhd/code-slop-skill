@@ -236,6 +236,31 @@ class RecorderTest {
     }
 
     @Test
+    fun `refuses a verification pass while the store holds a changed record or the ref of a deleted one`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo $((1 / 0))\n")
+        val full = reviews.record(base, head, report = reviews.report("full", "F1 major src/app.sh:1 open"))
+        val fix = reviews.commit("src/app.sh", "echo $((1 / 0)) # safe\n")
+        val open = reviews.report("open", "F1 major src/app.sh:1 open")
+        val first = checkNotNull(reviews.record(head, fix, ReviewRecord.VERIFY, open, full.id).id)
+        val folder = Git.commonDir(reviews.root)!!.resolve("code-slop/reviews/$first")
+        val closed = reviews.report("closed", "F1 major src/app.sh:1 closed")
+        Files.writeString(
+            folder.resolve("record.json"),
+            Files.readString(folder.resolve("record.json")).replace("open", "opened")
+        )
+
+        val changed = reviews.record(head, fix, ReviewRecord.VERIFY, closed, full.id)
+        folder.toFile().deleteRecursively()
+        val deleted = reviews.record(head, fix, ReviewRecord.VERIFY, closed, full.id)
+
+        assertThat(listOf(changed, deleted)).allSatisfy { outcome ->
+            assertThat(outcome.id).isNull()
+            assertThat(outcome.result.violations.map { it.message }).anyMatch { first in it }
+        }
+    }
+
+    @Test
     fun `refuses a full review in one subagent, and a session without the subagents of the range`() {
         val base = reviews.head()
         val head = reviews.commit("src/app.sh", "echo two\n")

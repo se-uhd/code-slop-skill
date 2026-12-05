@@ -34,9 +34,10 @@ apart to stay within the limit of its length.
 * A finding starts as `open`. A verification pass closes it: `adversarial-review-diff --previous <record>` gives each
   open finding and the diff from the reviewed head tree to the new tree to one subagent. The subagent reruns the
   reproduction of each finding on the new tree, states each as `closed`, `closed in part`, or `open`, and reviews the
-  changed lines for new defects. Its result is a new record from the old head tree to the new one. A record has at
-  most one verification pass, so that a second pass cannot override the verdicts of the first; the next pass starts
-  from the record of the last one.
+  changed lines for new defects. Its result is a new record from the old head tree to the new one. A record has at most
+  one verification pass, so that a second pass cannot override the verdicts of the first; the next pass starts from the
+  record of the last one. A changed record or a ref of a deleted one stops each pass until it is restored or removed,
+  since it can be such a pass.
 * A full review is needed again only when the fix changes a production file that no open finding names, or when the
   tests, the test data, and the production files of the fixes since the last full review of the branch have more than
   `[review] verify-lines` changed lines (default 200). The changelog and the files in `docs/` count as part of the fix
