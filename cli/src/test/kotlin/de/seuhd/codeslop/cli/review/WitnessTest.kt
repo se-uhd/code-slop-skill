@@ -153,21 +153,43 @@ class WitnessTest {
         assertThat(subagent.verdicts).containsEntry("robustness-1", "major")
     }
 
-    @Test
-    fun `ties a message to a subagent by its ID or its name, and else to each subagent of the session`() {
-        send("user-prompt-submit")
-        send("pre-tool-use-agent", text = template("the disproving pass"))
-        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
-        val message = { to: String ->
+    private fun message(to: String) {
+        val text =
             Events
                 .text("claude", "pre-tool-use-send-message", reviews.root, text = "Refute robustness-1.", id = "m-$to")
                 .replace("a99d7bc686c58d4ba", to)
-        }
+        dispatcher.handle(checkNotNull(HookEvent.parse(text, reviews.root)))
+    }
 
-        dispatcher.handle(checkNotNull(HookEvent.parse(message("Review the parser"), reviews.root)))
-        dispatcher.handle(checkNotNull(HookEvent.parse(message("disprover"), reviews.root)))
+    @Test
+    fun `ties a message to a subagent by its ID or its name, and not to it for another agent`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
 
+        message("a-helper-of-the-session")
+        val other = subagents().single().messages
+        message("a99d7bc686c58d4ba")
+        message("Review the parser")
+
+        assertThat(other).isEmpty()
         assertThat(subagents().single().messages).hasSize(2)
+    }
+
+    @Test
+    fun `ties a message for no known agent to each subagent without an ID and a name`() {
+        send("user-prompt-submit")
+        send("pre-tool-use-agent", text = template("the disproving pass"))
+        send("post-tool-use-agent", command = "### robustness-1: confirmed as major\n")
+        val unnamed =
+            Events
+                .text("claude", "pre-tool-use-agent", reviews.root, text = template("a reviewer"), id = "call-2")
+                .replace(Regex(""""description":"[^"]*","""), "")
+        dispatcher.handle(checkNotNull(HookEvent.parse(unnamed, reviews.root)))
+
+        message("disprover")
+
+        assertThat(subagents().map { it.call to it.messages.size }).containsExactly("call-1" to 0, "call-2" to 1)
     }
 
     @Test

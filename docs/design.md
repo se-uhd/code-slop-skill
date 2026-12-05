@@ -1463,14 +1463,15 @@ two runs has no run. From the result, the witness keeps the verdict of a disprov
 on each finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the ID and the
 severity of each of its new findings (`### new-<n>.` and its line `Severity:`). Each end of a subagent replaces its
 result, so that the last result of a subagent that `SendMessage` continued counts, and the witness keeps the SHA-256 of
-each text of `SendMessage` with the subagent of its ID or of its name, which the call of `Agent` gave, or with each
-subagent of the session when it names none of them. Claude Code passes the brief in `PreToolUse` of `Agent`, the agent
-ID, the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in `SubagentHandback`,
-`PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of `Agent` in the fixtures follow the fields `agentId`,
-`content`, `totalDurationMs`, and `totalTokens` of the tool result, which no hook has recorded yet. The template
-`claude-settings.json` registers these events, also `SendMessage`, and `vendor --check` needs them only with `[review]
-required = true`. The launcher starts the JVM for them only where the record of the turn lists the part `review`, which
-the CLI writes at each prompt from the configuration of HEAD.
+each text of `SendMessage` with the subagent of its ID or of its name, which the call of `Agent` gave, or, when it names
+no subagent of the session, with each subagent without an agent ID and a name, so that a message to another agent leaves
+the reviewers alone and a gap in the mapping still fails closed. Claude Code passes the brief in `PreToolUse` of
+`Agent`, the agent ID, the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in
+`SubagentHandback`, `PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of `Agent` in the fixtures follow the
+fields `agentId`, `content`, `totalDurationMs`, and `totalTokens` of the tool result, which no hook has recorded yet.
+The template `claude-settings.json` registers these events, also `SendMessage`, and `vendor --check` needs them only
+with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists the part
+`review`, which the CLI writes at each prompt from the configuration of HEAD.
 
 `WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command, of
 `CODEX_THREAD_ID` of Codex, or of `PI_SESSION_ID` of pi, and outside a session of these clients `review-record` records
