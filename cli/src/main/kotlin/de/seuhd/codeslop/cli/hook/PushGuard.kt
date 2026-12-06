@@ -163,7 +163,12 @@ class PushGuard(
 
     private fun questions(push: Push): List<String> {
         // ADR-016 the subcommand of a push never holds the mark of an expansion, since form() takes no such subcommand
-        val words = push.git.directories + push.git.globals + push.git.arguments
+        val words =
+            buildList {
+                addAll(push.git.directories)
+                addAll(push.git.globals)
+                addAll(push.git.arguments)
+            }
         val directory = push.directory
         val repository = directory?.takeIf { Files.isDirectory(it) && Git.commonDir(it) != null }
         val unknown =
