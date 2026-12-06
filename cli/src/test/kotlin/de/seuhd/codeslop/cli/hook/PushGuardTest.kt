@@ -138,6 +138,20 @@ class PushGuardTest {
     }
 
     @Test
+    fun `asks about an alias at the depth limit that names another alias, and not about 9 aliases that end in log`() {
+        (0..9).forEach { repository.git("config", "alias.a$it", "a${it + 1}") }
+        repository.git("config", "alias.a10", "push --no-verify")
+        (0..8).forEach { repository.git("config", "alias.c$it", "c${it + 1}") }
+        repository.git("config", "alias.c9", "log")
+        (0..7).forEach { repository.git("config", "alias.b$it", "b${it + 1}") }
+        repository.git("config", "alias.b8", "log")
+
+        val decisions = listOf("git a0", "git c0", "git b0").map { decide("claude", it).first }
+
+        assertThat(decisions).containsExactly("ask", "ask", null)
+    }
+
+    @Test
     fun `asks before a push while Git does not run the hook pre-push or the hook differs from the remote`() {
         repository.git("config", "--unset", "core.hooksPath")
         val off = decide("claude", "git push")
