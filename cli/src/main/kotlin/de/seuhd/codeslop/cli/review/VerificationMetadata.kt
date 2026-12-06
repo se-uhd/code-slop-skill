@@ -4,10 +4,9 @@ import de.seuhd.codeslop.cli.checks.markdown.Versions
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import org.xml.sax.ErrorHandler
 import org.xml.sax.InputSource
 import org.xml.sax.SAXException
-import org.xml.sax.SAXParseException
+import org.xml.sax.helpers.DefaultHandler
 import java.io.IOException
 import java.io.StringReader
 import javax.xml.parsers.DocumentBuilderFactory
@@ -100,7 +99,8 @@ class VerificationMetadata private constructor(
             factory.isNamespaceAware = true
             factory.setFeature(DISALLOW_DOCTYPE, true)
             val builder = factory.newDocumentBuilder()
-            builder.setErrorHandler(Strict)
+            // ADR-016 a fatal error ends the parse, as in the reader of Gradle, and the parser prints no error
+            builder.setErrorHandler(DefaultHandler())
             val document =
                 try {
                     builder.parse(InputSource(StringReader(text)))
@@ -136,14 +136,5 @@ class VerificationMetadata private constructor(
 
         private fun Element.children(name: String): List<Element> =
             childList().filterIsInstance<Element>().filter { it.localName == name }
-    }
-
-    // ADR-016 an error of the parser makes the file not exempt, and the parser does not print the error
-    private object Strict : ErrorHandler {
-        override fun warning(exception: SAXParseException) = Unit
-
-        override fun error(exception: SAXParseException) = throw exception
-
-        override fun fatalError(exception: SAXParseException) = throw exception
     }
 }
