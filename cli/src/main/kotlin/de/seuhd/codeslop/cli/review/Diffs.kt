@@ -9,16 +9,10 @@ class Diffs(
     private val root = trees.root
     private val emptyTree get() = trees.emptyTree
 
-    /** A changed line: its number in the old or the new version of its file, and its text. */
-    data class Line(
-        val number: Int,
-        val text: String
-    )
-
-    /** The lines that a diff removes from a file and adds to it. */
+    /** The texts of the lines that a diff removes from a file and adds to it. */
     data class Change(
-        val removed: List<Line>,
-        val added: List<Line>
+        val removed: List<String>,
+        val added: List<String>
     )
 
     /** The changed lines of each file from the tree [from] to the tree [to]: the added and the removed lines. */
@@ -38,36 +32,25 @@ class Diffs(
             .orEmpty()
 
     /**
-     * The lines of [path] that the diff from [from] to [to] removes and adds. A line ends at a line feed, as in Git,
-     * and loses the carriage return before it. A carriage return in the line stays in its text.
+     * The lines of [path] that the diff from [from] to [to] removes and adds. A changed line is in a hunk, so that the
+     * header of a file does not count. A line ends at a line feed, as in Git, and loses the carriage return before it.
+     * A carriage return in the line stays in its text.
      */
     fun change(
         from: String,
         to: String,
         path: String
     ): Change {
-        val removed = mutableListOf<Line>()
-        val added = mutableListOf<Line>()
-        var old = 0
-        var new = 0
+        val removed = mutableListOf<String>()
+        val added = mutableListOf<String>()
+        var inHunk = false
         val diff = Git.run(root, "diff", "--no-renames", "-U0", from, to, "--", path).orEmpty()
         for (line in diff.split('\n').map { it.removeSuffix("\r") }) {
-            val hunk = HUNK.find(line)
             when {
-                hunk != null -> {
-                    old = hunk.groupValues[1].toInt()
-                    new = hunk.groupValues[2].toInt()
-                }
-
-                line.startsWith("---") || line.startsWith("+++") -> {}
-
-                line.startsWith("-") -> {
-                    removed += Line(old++, line.substring(1))
-                }
-
-                line.startsWith("+") -> {
-                    added += Line(new++, line.substring(1))
-                }
+                line.startsWith("diff ") -> inHunk = false
+                line.startsWith("@@") -> inHunk = true
+                inHunk && line.startsWith("-") -> removed += line.substring(1)
+                inHunk && line.startsWith("+") -> added += line.substring(1)
             }
         }
         return Change(removed, added)
@@ -117,7 +100,6 @@ class Diffs(
 
     private companion object {
         const val NUMSTAT_FIELDS = 3
-        private val HUNK = Regex("""^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@""")
         private val BLAME = Regex("""^([0-9a-f]{40,64}) \d+ \d+""")
     }
 }
