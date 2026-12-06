@@ -140,12 +140,15 @@ internal class ShellCommands private constructor(
     ) {
         var index = 0
         var string = false
+        var input = false
         while (index < words.size && shellOption(words[index])) {
             if (words[index].matches(STRING_OPTION)) string = true
-            index += if (words[index] in SHELL_VALUED) 2 else 1
+            if (words[index].matches(INPUT_OPTION)) input = true
+            index += if (words[index].matches(VALUED_OPTION)) 2 else 1
         }
-        if (words.getOrNull(index) == "--") index++
-        val operand = words.getOrNull(index)
+        if (words.getOrNull(index) in OPTION_ENDS) index++
+        // ADR-016 with -s, the shell reads the standard input, and the words after the options are its arguments
+        val operand = words.getOrNull(index)?.takeUnless { input && !string }
         when {
             string -> {
                 operand?.let { nested(it, "the string of $name -c", environment, command.depth + 1) }
@@ -244,7 +247,9 @@ internal class ShellCommands private constructor(
         private val SOURCES = setOf("source", ".")
         private val DEFINITIONS = setOf("function", "case", "alias")
         private val SHELL_SCRIPT = Regex("""^#!\S*[/\s](bash|sh|zsh|dash|ksh)\b""")
-        private val SHELL_VALUED = setOf("-o", "+o", "-O", "+O", "--rcfile", "--init-file")
+        private val VALUED_OPTION = Regex("""[-+][^-]*[oO].*|--rcfile|--init-file""")
+        private val INPUT_OPTION = Regex("""-[^-]*s.*""")
+        private val OPTION_ENDS = setOf("--", "-")
         private val PRINTERS = setOf("echo", "printf", "print", "which", "type", "whereis", "man", "help", "grep", "rg")
         private val WRAPPERS =
             listOf(
