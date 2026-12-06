@@ -133,27 +133,71 @@ eventdir() {
 # The simple commands of the shell command of the event, one on each line, without the quotes and the backslashes of
 # the shell. A redirection to another file descriptor, such as 2>&1, is left out. A newline, ;, &, |, a parenthesis,
 # and a backtick end a command. The text of each script file that a command runs follows, so that the guard reads it as
-# well. Such a file is a regular file relative to the working directory of the event. Its name is the first word of a
-# command, the word after sh, bash, zsh, dash, ksh, source, or a dot, or the file of a redirection of the standard
-# input.
+# well. Such a file is a regular file relative to the working directory of the event. It is the file operand of sh,
+# bash, zsh, dash, or ksh after their options and after - or --, or the file of --rcfile or --init-file. Without a file
+# operand or with -s, it is the standard input of such a shell. An option with o or O takes the next word. The string
+# of -c and the words of a here-string to such a shell are a command of their own. A file is also the word after source
+# or a dot, and a first word with a slash that is no binary program.
 segments() {
     line=$(printf '%s' "$event" | grep -o -E "$command" | head -n 1 | sed -E -e 's/^"command" *: *"//' \
         -e 's/\\[\\"]//g' -e 's/\\n/;/g' -e 's/\\[rt]/ /g' -e "s/[\$]'//g" -e "s/'//g" -e 's/[0-9]*>&[0-9-]*//g')
     printf '%s\n' "$line" | tr ';&|()`' '\n\n\n\n\n\n'
     dir=$(eventdir)
-    printf '%s\n' "$line" | tr ';&|()`' '\n\n\n\n\n\n' | awk '{
-        n = split($0, w, /[[:space:]]+/); i = 1
-        while (i <= n && (w[i] == "" || w[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/)) i++
-        for (j = i; j <= n; j++) {
-            if (w[j] == "<" && j < n) print w[j + 1]
-            else if (w[j] ~ /^<[^<(]/) print substr(w[j], 2)
+    printf '%s\n' "$line" | tr ';&|()`' '\n\n\n\n\n\n' | awk '
+        function follow(a, k, i,    string, stdin, words) {
+            while (i <= k && a[i] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) i++
+            if (i > k) return
+            if (a[i] ~ /(^|\/)(sh|bash|zsh|dash|ksh)$/) {
+                for (i++; i <= k && a[i] ~ /^[-+]./ && a[i] != "--"; i++) {
+                    if (a[i] ~ /^-[^-]*c/) string = 1
+                    if (a[i] ~ /^-[^-]*s/) stdin = 1
+                    if (a[i] ~ /^--(rcfile|init-file)$/ && i < k) print "read " a[i + 1]
+                    if (a[i] ~ /^([-+][^-]*[oO]|--rcfile|--init-file)/) i++
+                }
+                if (i <= k && (a[i] == "--" || a[i] == "-")) i++
+                if (string) follow(a, k, i)
+                else if (i <= k && !stdin) print "read " a[i]
+                else if (hm > 0) { words = hm; hm = 0; follow(h, words, 1) }
+                else if (input != "") print "read " input
+            } else if (a[i] == "source" || a[i] == ".") {
+                if (i < k) print "read " a[i + 1]
+            } else if (a[i] ~ /\//) print "run " a[i]
         }
-        if (w[i] ~ /(^|\/)(sh|bash|zsh|dash|ksh|source|\.)$/) { i++; while (i <= n && w[i] ~ /^-/) i++ }
-        if (i <= n) print w[i] }' |
-        while IFS= read -r file; do
+        {
+            n = split($0, w, /[[:space:]]+/); m = 0; hm = 0; input = ""
+            for (j = 1; j <= n; j++) {
+                if (w[j] == "") continue
+                if (w[j] ~ /^[0-9]*<<</) {
+                    rest = substr(w[j], index(w[j], "<<<") + 3)
+                    if (rest != "") h[++hm] = rest
+                    for (j++; j <= n; j++) if (w[j] != "") h[++hm] = w[j]
+                } else if (w[j] ~ /^[0-9]*(<|<<|<>|>|>>)$/) {
+                    if (w[j] ~ /^0?<$/ && j < n) input = w[j + 1]
+                    j++
+                } else if (w[j] ~ /^[0-9]*[<>]/) {
+                    if (w[j] ~ /^0?<[^<>(]/) input = substr(w[j], index(w[j], "<") + 1)
+                } else v[++m] = w[j]
+            }
+            follow(v, m, 1)
+        }' |
+        while IFS=' ' read -r kind file; do
             case $file in /*) ;; *) file=${dir:-.}/$file ;; esac
-            [ -f "$file" ] && sed -e "s/[\"']//g" -e 's/\\//g' -e 's/[0-9]*>&[0-9-]*//g' "$file" 2>/dev/null | tr '|&;()`' '\n\n\n\n\n\n'
+            [ -f "$file" ] && { [ "$kind" = read ] || ! binary "$file"; } &&
+                sed -e "s/[\"']//g" -e 's/\\//g' -e 's/[0-9]*>&[0-9-]*//g' "$file" 2>/dev/null | tr '|&;()`' '\n\n\n\n\n\n'
         done
+}
+
+# Whether a shell runs the file $1 as a binary program, such as git-push in the directory of git --exec-path, and not
+# as a script. The file does not start with #!, and, as bash decides, its first 80 bytes hold a null byte before the
+# first line feed. A shell reads a file after sh, source, or a dot as a script whatever its bytes.
+binary() {
+    head -c 80 "$1" 2>/dev/null | od -A n -v -t x1 | awk '
+        { for (i = 1; i <= NF; i++) bytes[++n] = $i }
+        END {
+            if (bytes[1] == "23" && bytes[2] == "21") exit 1
+            for (i = 1; i <= n && bytes[i] != "0a"; i++) if (bytes[i] == "00") exit 0
+            exit 1
+        }'
 }
 
 # The refusals of the guard that need no JVM, for the simple commands of a shell command on stdin, which run in the

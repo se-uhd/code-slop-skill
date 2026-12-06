@@ -1629,9 +1629,13 @@ goes to the user and never passes: Claude Code and pi ask with `permissionDecisi
 gets a refusal that names the terminal.
 
 The launcher reads the simple commands of the line without the quotes and the backslashes of the shell, split at `;`,
-`&`, `|`, a parenthesis, a backtick, and a newline, together with the text of each script file that a command runs: the
-first word of a command, the word after `sh`, `bash`, `zsh`, `dash`, `ksh`, `source`, or `.`, and the file of a
-redirection of the standard input, where it names a file relative to the working directory. It refuses:
+`&`, `|`, a parenthesis, a backtick, and a newline, together with the text of each script file that a command runs:
+the file operand of `sh`, `bash`, `zsh`, `dash`, or `ksh` after their options and after `-` or `--`, the file of
+`--rcfile` or `--init-file`, the standard input of such a shell without a file operand or with `-s`, the word after
+`source` or `.`, and a first word with a slash, where it names a file relative to the working directory. An option
+with `o` or `O`, such as `-euo pipefail`, takes the next word. The string of `-c` and the words of a here-string to
+such a shell are a command of their own. A first word without `#!` and with a null byte before the first line feed in
+its first 80 bytes is a binary program, as bash decides, and the launcher does not read it. It refuses:
 
 - `review-record` with `--maintainer`, and a change of `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID`
   by `env -u`, `env -i` and its forms `env -` and `env -iv`, `exec -c`, `unset`, or an assignment, so that only the

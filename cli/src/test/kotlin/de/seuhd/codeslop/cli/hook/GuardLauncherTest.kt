@@ -367,6 +367,57 @@ class GuardLauncherTest {
         assertThat(shell("claude", command)).startsWith("code-slop:").contains("jar")
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = [0, 79])
+    fun `G2 reads no binary program, which has a null byte before the first line feed in its first 80 bytes`(
+        offset: Int
+    ) {
+        repository.write("program", " ".repeat(offset) + "\u0000\n" + UPSTREAM)
+
+        assertThat(CLIENTS.map { shell(it, "./program") }).containsOnly("")
+    }
+
+    @Test
+    fun `G2 reads a script with a null byte after its first line feed or after its first 80 bytes`() {
+        repository.write("second", "\n\u0000\n" + UPSTREAM)
+        repository.write("late", " ".repeat(BASH_SAMPLE) + "\u0000\n" + UPSTREAM)
+
+        val refusals = listOf("./second", "./late").flatMap { file -> CLIENTS.map { refusal(shell(it, file)) } }
+
+        assertThat(refusals).allSatisfy { assertThat(it).contains("upstream") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "sh ./program", "bash -o posix program", "bash -euo pipefail program", "sh -oe pipefail program",
+            "sh -- program", ". ./program", "source ./program", "sh < program", "sh - < program", "sh -s x < program",
+            "bash --rcfile program -i", "sh -c '. ./program'", "bash -ec 'sh < program'", "./script"
+        ]
+    )
+    fun `G2 reads a file with a null byte that a shell reads as a script, and a file with a shebang`(command: String) {
+        repository.write("program", "\u0000\n" + UPSTREAM)
+        repository.write("script", "#!/bin/sh\u0000\n" + UPSTREAM)
+
+        assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("upstream") }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "sh -c ./program", "bash -lc ./program", "wc -c < test", "sha256sum <test", "test -f x",
+            "bash <<< 'cat test'"
+        ]
+    )
+    fun `G2 reads no file that a shell does not read as a script, such as the input of wc or a name of the PATH`(
+        command: String
+    ) {
+        repository.write("program", "\u0000\n" + UPSTREAM)
+        repository.write("test", UPSTREAM)
+
+        assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
+    }
+
     @Test
     fun `refuses nothing in a repository that requires no review records`() {
         repository.write("code-slop.toml", "[review]\nrequired = false\n")
@@ -388,6 +439,8 @@ class GuardLauncherTest {
     private companion object {
         const val TIMEOUT = 30L
         const val AN_HOUR = 3_600_000L
+        const val BASH_SAMPLE = 80
+        const val UPSTREAM = "git config branch.main.merge refs/heads/other\n"
         val CLIENTS = listOf("claude", "codex")
     }
 
