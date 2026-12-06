@@ -7,16 +7,17 @@ import java.nio.file.Path
 /**
  * The keys of the configuration that remove findings: the entries of `[tests] exclude`, a rule that `enabled` turns
  * off, `exclude` narrows, or `min-words` raises, and the searches of `[tests.searches]`. Each needs a reason of at
- * least two words, so that the decision shows in a review. The [notes] name it in a full scan, and [violations] fail a
- * scan for a decision without its reason. They also fail a scan for a table `[tests.rules.<key>]` with a key outside
- * [rules], the keys of the test scanner, and for another problem of `[tests.searches]`. Each glob of `[tests] data`
- * among [unmatchedData] names no data file and fails a scan as well.
+ * least two words, which the [notes] name in a full scan. The [violations] fail a scan for a decision without its
+ * reason and for an unknown key of `[tests]`, `[tests.rules]`, or `[tests] conventions`. They also fail it for a
+ * convention that only `enabled` turns on, a problem of `[tests.searches]`, and a glob of [unmatchedData] without a
+ * file.
  */
 class Decisions(
     root: Path,
     config: Config,
     rules: Set<String>,
-    unmatchedData: List<String> = emptyList()
+    unmatchedData: List<String> = emptyList(),
+    conventions: Set<String> = emptySet()
 ) {
     private val source = config.source?.let { root.relativize(it).toString() } ?: Config.FILE_NAMES.first()
 
@@ -39,6 +40,7 @@ class Decisions(
                 .sorted()
                 .partition { it in rules }
         unknown.forEach { violations += "$source: [tests.rules.$it] names no rule of the test scanner." }
+        violations += settings(config, conventions)
         unmatchedData.forEach {
             violations += "$source: [tests] data lists \"$it\", which names no file of tab-separated values, " +
                 "comma-separated values, or JSON."
@@ -55,6 +57,23 @@ class Decisions(
                 violations += "$source: [tests.rules.$id] $decision without a reason. Add reason = \"...\"."
             }
         }
+    }
+
+    private fun settings(
+        config: Config,
+        conventions: Set<String>
+    ): List<String> {
+        val named = config.strings(Scanner.CONVENTIONS).orEmpty()
+        val keys = (config.table("tests").values.keys - KEYS).sorted()
+        val enabled = conventions.filter { config.table("tests.rules.$it").bool("enabled") == true && it !in named }
+        return keys.map { "$source: [tests] has no setting $it, only ${KEYS.joinToString(", ")}." } +
+            named.filter { it !in conventions }.map {
+                "$source: [tests] conventions names $it, which is no rule of a convention of the test scanner."
+            } +
+            enabled.map {
+                "$source: [tests.rules.$it] enabled = true does not turn on a convention. " +
+                    "Name it in [tests] conventions."
+            }
     }
 
     private fun decisions(
@@ -75,6 +94,8 @@ class Decisions(
         private const val MIN_REASON_WORDS = 2
         private const val INCIDENTAL_PROSE = "compares-incidental-prose"
         private const val INCIDENTAL_PROSE_MIN_WORDS = 5
+        private val KEYS =
+            listOf("include", "exclude", "data", "baseline", "heuristics", "conventions", "rules", "searches", "bats")
 
         /** The `min-words` of the rules that have the option, without a configuration. */
         val MIN_WORDS =

@@ -40,7 +40,8 @@ data class Example(
 
 /**
  * Runs the examples of a profile through [Scanner] in a directory, as a test file at the example path of its language
- * adapter, after the header of the profile. The scanner then selects the profiles as it does in a repository.
+ * adapter, after the header of the profile. The scanner then selects the profiles as it does in a repository, and the
+ * configuration follows the convention of a rule that states one.
  */
 class ExampleScan(
     private val profiles: List<Profile>,
@@ -67,8 +68,11 @@ class ExampleScan(
             Files.createDirectories(dir.resolve(file).parent)
             Files.writeString(dir.resolve(file), text)
         }
+        val rule = example.detector.rule
+        val convention = catalog[rule]?.config?.string("convention") != null
+        val config = if (convention) Config(mapOf("tests" to mapOf("conventions" to listOf(rule)))) else Config.EMPTY
         val scanner =
-            Scanner(dir, Config.EMPTY, catalog, profiles, listOf(example.detector), languages, files.map { it.first })
+            Scanner(dir, config, catalog, profiles, listOf(example.detector), languages, files.map { it.first })
         val result = scanner.scan(listOf(path), Baseline(emptyMap()))
         return (result.errors + result.candidates).filter { it.rule == example.detector.rule }.map { it.line }
     }

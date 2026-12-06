@@ -51,7 +51,8 @@ class InstructionsTest {
                 "[[rule]]\nid = \"R1\"\ntitle = \"One line\"\nprinciple = \"\"\"\nThe first line \\\n" +
                 "goes on \\\"here\\\" and \\u2014 there.\\\n\"\"\"\npatterns = ['^x']\n" +
                 "fix = 'A literal \\u2014 string.'\nexemption = \"\"\"The same line.\"\"\"\n" +
-                "rationale = '''\nA literal \\ block.\n'''\n[rule.table]\nfix = \"Not a field of a rule.\"\n"
+                "rationale = '''\nA literal \\ block.\n'''\njudgment = \"A review decides.\"\n" +
+                "[rule.table]\nfix = \"Not a field of a rule.\"\n"
 
         val passages = Instructions.passages("rules/a.toml", text)
 
@@ -62,7 +63,8 @@ class InstructionsTest {
             13 to listOf("The first line", "goes on \"here\" and — there."),
             17 to listOf("A literal \\u2014 string."),
             18 to listOf("The same line."),
-            20 to listOf("A literal \\ block.")
+            20 to listOf("A literal \\ block."),
+            22 to listOf("A review decides.")
         )
     }
 

@@ -12,7 +12,7 @@ places:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
+| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references, and a deterministic rule can name the cases that it leaves to a review in `judgment`. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the globs of its file names, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, the languages whose tests run its code (`testedThrough`), the syntax of comments and string literals, the head of a declaration of a named function, and the files that a file loads by a path. A format of configuration files, such as TOML, is a language too. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
@@ -863,6 +863,10 @@ that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` 
 Bash is older than 4.1, which ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that
 runs the files of the glob, such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob
 that matches a file decides, and the other files run with the Bash of `[tests.bats] bash`.
+`conventions` of `[tests]` names the rules of a convention of the tests that the repository follows, which the scanner
+runs only then. A key of a rule without a convention fails the scan, and so do another key of `[tests]` and
+`enabled = true` for a rule of a convention that `conventions` does not name. `change-weakens-test` reports a convention
+that a change drops.
 
 ### Functions of the tests
 

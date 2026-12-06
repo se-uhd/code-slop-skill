@@ -134,6 +134,17 @@ class LooseningTest {
     }
 
     @Test
+    fun `finds each convention that the repository no longer follows`() {
+        val base = "[tests]\nconventions = [\"controller-test-mocks-services\", \"other-convention\"]\n"
+        val current = "[tests]\nconventions = [\"other-convention\"]\n"
+
+        assertThat(
+            changes(base, current)
+        ).containsExactly("drops controller-test-mocks-services from [tests] conventions")
+        assertThat(changes(current, base)).isEmpty()
+    }
+
+    @Test
     fun `passes a configuration that checks as much or more`() {
         val base = "[tests]\nexclude = [\"models/**\"]\n[tests.rules.fixed-sleep]\nexclude = [\"a/**\"]\n"
         val current =
