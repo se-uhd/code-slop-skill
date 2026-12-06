@@ -17,7 +17,8 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 - `gradle build` compiles with warnings as errors. It runs ktlint, detekt with type resolution, the tests, the check of
   the coverage minimums, and CPD. It also runs `scanTests` (the test scanner over the tests of the repository),
   `checkMarkdown`, `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run
-  it before every commit. `gradle ktlintFormat` applies the fixes of ktlint.
+  it before every commit. `gradle ktlintFormat` applies the fixes of ktlint. The test classes run in one JVM for every
+  second processor, and `-PtestForks=<n>` sets the number (ADR 017).
 - CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011). PIT runs each night over
   every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). The jobs of PIT run
   Gradle offline from the dependencies that one job of the run downloads, so a dependency that only PIT reads has to be
