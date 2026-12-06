@@ -37,7 +37,10 @@ class Diffs(
             }?.toMap()
             .orEmpty()
 
-    /** The lines of [path] that the diff from [from] to [to] removes and adds. */
+    /**
+     * The lines of [path] that the diff from [from] to [to] removes and adds. A line ends at a line feed, as in Git,
+     * and loses the carriage return before it. A carriage return in the line stays in its text.
+     */
     fun change(
         from: String,
         to: String,
@@ -47,7 +50,8 @@ class Diffs(
         val added = mutableListOf<Line>()
         var old = 0
         var new = 0
-        for (line in Git.run(root, "diff", "--no-renames", "-U0", from, to, "--", path).orEmpty().lines()) {
+        val diff = Git.run(root, "diff", "--no-renames", "-U0", from, to, "--", path).orEmpty()
+        for (line in diff.split('\n').map { it.removeSuffix("\r") }) {
             val hunk = HUNK.find(line)
             when {
                 hunk != null -> {
