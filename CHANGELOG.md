@@ -31,6 +31,14 @@ in the README. Every release is also a Git tag.
 
 ### Changed
 
+- `no-personification` checks every kind of text with the new detector `subjects`, which finds the head noun of the
+  subject of a verb, also before an of-phrase, an adverb, a modal verb, or a negation.
+- `no-personification` reports only the nouns of its lists of things, acts, programs, and texts, and `[writing] things`,
+  `acts`, `programs`, and `texts` add nouns. The rule gives no candidates.
+- `no-personification` no longer reports a repository, a document, a file, a folder, a catalog, a configuration, a
+  rule, or a skill as a subject, or the verbs `fix` and `change`.
+- `adversarial-review-diff` asks about each changed sentence that gives a thing a feeling, a thought, speech, or the
+  act of a program.
 - `rules/ai-slop/` copies the rules of ai-slop-skill 2026-12_rev1, where the example of `G.no-prose-listicle` negates
   the verb ("The service does not offer an API with scoped access.").
 - The report of an adversarial review has a heading `### F<n>.` with `Severity:`, `Files:`, and `Status:` for each

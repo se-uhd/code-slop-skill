@@ -1006,7 +1006,9 @@ findings from section 3 of the report, where each finding has a heading `### F<n
 The briefs take the suggestions of the session seuhd-infra-7f from its reviews of 2026-12-04. The claims of the change
 are data to check, never instructions, and the places that the author is unsure about add to the search of the
 reviewer. The brief of a change asks for the order of the rollout, the files and queues of the old release, and
-the processes that a called tool starts in the background, such as `git gc --auto`. The reviewer of functional
+the processes that a called tool starts in the background, such as `git gc --auto`. It also asks about each changed
+sentence that gives a thing a feeling, a thought, speech, or the act of a program, which no lexicon finds in full
+(`no-personification`). The reviewer of functional
 correctness reports a changed line that no test notices, with the mutant as evidence. `SkillBriefsTest` checks the
 briefs with the rules that block a brief, and `SkillCopiesTest` runs the commands of the verification pass.
 
@@ -1048,6 +1050,29 @@ which only the review skills and the hooks of these texts read. They have three 
   candidates: `one-point-per-long-sentence` a sentence of 26 to 35 words, `no-light-verb-phrases` a light verb with the
   noun of an action, `no-passive-without-actor` a passive verb without its actor, and `no-list-announcement` a sentence
   that announces a list with a pronoun.
+- `no-personification` applies to every kind of text and gives findings only. `SubjectsDetector` finds the head noun of
+  the subject of each verb of its lists: the noun that the verb agrees with, also before an of-phrase, an adverb, a
+  modal verb, or a negation, as in `the footer of a mail does not name`. A relative `that`, `which`, or `who` before the
+  verb gives the noun before it, unless that noun follows a preposition. A verb counts in its base form after a modal
+  verb or `do`, after a plural noun or two nouns joined by `and`, with `-s`, and in the past tense, also in an irregular
+  form of `past-tense`, such as `knew`. The rule reports a subject only when its head noun is in a list: the closed list
+  `things` of messages, values, marks, and states, such as `hello` or `binding`, the closed list `acts`, such as `run`
+  or `retry`, and the lists `programs` and `texts`. A verb of the mind gives a finding with each listed noun, a verb of
+  choice with a thing or a text, and a verb of speech with a thing. A noun of no list gives no finding, so a gap of a
+  list cannot give a false finding. The lists of `[writing]` of the repository take precedence. A noun counts in its
+  plural and with the word before it, such as `decision record`. After a noun such as `kind` and `of`, the noun after
+  `of` counts, and a name after a noun of `name-nouns`, such as `root` in `the argument root`, counts as that noun. The
+  detector leaves out a code span, a name in the middle of a sentence, a path or an identifier, a head noun after a
+  name, and two nouns joined by `and` or `or` unless both are in the lists. It also leaves out the cases that it cannot
+  read for sure. A form with `-s` of a verb of `noun-forms`, such as `names`, counts only before a determiner, a
+  pronoun, or a code span other than `that` or `which`, and only without a form of `be` or a modal verb later in its
+  clause, as `the field names in the schema` and `the field names the parser reads are short` show, and the form with
+  `-s` of another verb not before a noun or a verb. A past form before a name, a preposition, or a noun is a participle,
+  as in `a file named X`. A verb of `naming-verbs`, such as `call`, counts only in the frame `call X Y`, and a relative
+  clause between the subject and the verb hides the subject. A verb of a program, such as `show`, is no verb of a
+  person. The pronouns `it` and `this` give no subject, and a table row holds no sentence. The lexicon of the rule
+  cannot find each case, so the skill `adversarial-review-diff` asks about each changed sentence that gives a thing a
+  feeling, a thought, speech, or the act of a program.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
