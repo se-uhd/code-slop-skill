@@ -94,11 +94,32 @@ class ShellCommandsTest {
     @Test
     fun `follows a script file that sh, source, a dot, a redirection, or its path with a shebang runs`() {
         val scripts = mapOf("p.sh" to "#!/bin/sh\ngh pr view\n", "./p.sh" to "#!/bin/sh\ngh pr view\n")
-        val lines = listOf("sh p.sh", "source p.sh", ". p.sh", "sh -s < p.sh", "./p.sh")
+        val lines =
+            listOf(
+                "sh p.sh",
+                "source p.sh",
+                ". p.sh",
+                "sh -s < p.sh",
+                "./p.sh",
+                "bash -euo pipefail p.sh",
+                "sh -oe pipefail p.sh",
+                "sh - p.sh",
+                "sh - < p.sh",
+                "sh -s x < p.sh"
+            )
 
         val found = lines.map { line -> ShellCommands.of(line) { scripts[it] }.commands.map { it.words } }
 
         assertThat(found).allSatisfy { assertThat(it).contains(listOf("gh", "pr", "view")) }
+    }
+
+    @Test
+    fun `reads the standard input of a shell with -s, and not its arguments`() {
+        val scripts = mapOf("p.sh" to "gh pr view\n", "input.sh" to "ls\n")
+
+        val found = ShellCommands.of("sh -s p.sh < input.sh") { scripts[it] }.commands.map { it.words }
+
+        assertThat(found).contains(listOf("ls")).doesNotContain(listOf("gh", "pr", "view"))
     }
 
     @Test
