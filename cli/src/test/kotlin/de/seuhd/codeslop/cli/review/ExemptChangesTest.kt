@@ -196,7 +196,7 @@ class ExemptChangesTest {
     }
 
     @Test
-    fun `refuses a changed line with a carriage return before its end, and accepts the line ends of Windows`() {
+    fun `refuses a changed line with a carriage return before its end or against the pattern, also after -- or ++`() {
         val exempt = { path: String, before: String, after: String ->
             val from = commit(path, before)
             val to = commit(path, after)
@@ -214,6 +214,8 @@ class ExemptChangesTest {
         assertThat(exempt("gradle.properties", "version=2\n", "version=3\rorg.gradle.jvmargs=-javaagent:x.jar\n"))
             .isFalse()
         assertThat(exempt("gradle.properties", windows("version=3\n"), windows("version=4\n"))).isTrue()
+        assertThat(exempt("gradle.properties", "version=4\n", "version=5\n++x\n")).isFalse()
+        assertThat(exempt("gradle.properties", "version=5\n--x\n", "version=6\n")).isFalse()
         assertThat(exempt("mise.toml", windows(pin("2026-12_rev3")), windows(pin("2026-12_rev4")))).isTrue()
         assertThat(exempt("mise.toml", pin("2026-12_rev4"), pin("2026-12_rev5").replace(" }\n", " }\r[env]\n")))
             .isFalse()

@@ -87,7 +87,7 @@ class ExemptChanges(
 
             else -> {
                 change(from, to, path)?.let { (removed, added) ->
-                    (removed + added).all { pattern.containsMatchIn(it.text) }
+                    (removed + added).all { pattern.containsMatchIn(it) }
                 } == true
             }
         }
@@ -100,7 +100,7 @@ class ExemptChanges(
         rule: (List<String>, List<String>) -> Boolean
     ): Boolean {
         val change = change(from, to, path) ?: return false
-        return rule(change.removed.map { it.text }, change.added.map { it.text })
+        return rule(change.removed, change.added)
     }
 
     // ADR-016 Git ends a line only at a line feed, and a reader of the file can also end it at a carriage return
@@ -110,7 +110,7 @@ class ExemptChanges(
         path: String
     ): Diffs.Change? =
         trees.diffs.change(from, to, path).takeIf { change ->
-            (change.removed + change.added).none { '\r' in it.text }
+            (change.removed + change.added).none { '\r' in it }
         }
 
     private fun pin(
