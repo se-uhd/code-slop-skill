@@ -166,9 +166,9 @@ class GuardLauncherTest {
             "git config --get core.hooksPath",
             "git config core.hooksPath .githooks",
             "cat .git/code-slop/reviews/r/record.json",
-            "java -jar \"\$JAR\" review-record --root . --report r.md --base a --head b --kind short",
+            $$"java -jar \"$JAR\" review-record --root . --report r.md --base a --head b --kind short",
             "git fetch /tmp/other main",
-            "echo \$CLAUDE_CODE_SESSION_ID"
+            $$"echo $CLAUDE_CODE_SESSION_ID"
         ]
     )
     fun `passes a command that changes nothing of the check`(command: String) {
@@ -314,7 +314,7 @@ class GuardLauncherTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["rm -rf .git/code-sl*", "rm -rf .git/\$DIR"])
+    @ValueSource(strings = ["rm -rf .git/code-sl*", $$"rm -rf .git/$DIR"])
     fun `G4 asks about a pattern or an expansion below the Git directory, and refuses it in Codex`(command: String) {
         val claude = shell("claude", command)
         val codex = shell("codex", command)
@@ -476,7 +476,7 @@ class GuardLauncherTest {
 
     @Test
     fun `G4 asks about an expansion in a path word of a command that removes files`() {
-        val command = "D=.git; rm -rf \$D/code-slop"
+        val command = $$"D=.git; rm -rf $D/code-slop"
 
         assertThat(shell("claude", command)).contains("\"permissionDecision\":\"ask\"")
         assertThat(refusal(shell("codex", command))).contains("terminal")

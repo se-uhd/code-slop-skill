@@ -243,7 +243,7 @@ internal class ShellCommands private constructor(
         private val SHELLS = setOf("bash", "sh", "zsh", "dash", "ksh")
         private val SOURCES = setOf("source", ".")
         private val DEFINITIONS = setOf("function", "case", "alias")
-        private val SHELL_SCRIPT = Regex("""^#!\S*(/|\s)(bash|sh|zsh|dash|ksh)\b""")
+        private val SHELL_SCRIPT = Regex("""^#!\S*[/\s](bash|sh|zsh|dash|ksh)\b""")
         private val SHELL_VALUED = setOf("-o", "+o", "-O", "+O", "--rcfile", "--init-file")
         private val PRINTERS = setOf("echo", "printf", "print", "which", "type", "whereis", "man", "help", "grep", "rg")
         private val WRAPPERS =

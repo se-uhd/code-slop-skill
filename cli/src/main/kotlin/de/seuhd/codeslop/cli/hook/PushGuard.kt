@@ -46,7 +46,12 @@ class PushGuard(
         val alone = line.commands.count { it.name !in INERT || it.writes } == 1
         val outside = pushes.mapNotNull { outside(it, alone) }
         val unresolved = line.unresolved.map { "the guard cannot follow the line: $it" }
-        val questions = (pushes.flatMap(::questions) + outside.flatMap { it.questions } + unresolved).distinct()
+        val questions =
+            buildList {
+                pushes.flatMapTo(this, ::questions)
+                outside.flatMapTo(this) { it.questions }
+                addAll(unresolved)
+            }.distinct()
         val uncovered = outside.flatMap { it.refusals }
         val notes = outside.flatMap { it.notes }
         return when {
@@ -155,7 +160,13 @@ class PushGuard(
     }
 
     private fun questions(push: Push): List<String> {
-        val words = push.git.directories + push.git.globals + listOfNotNull(push.git.subcommand) + push.git.arguments
+        val words =
+            buildList {
+                addAll(push.git.directories)
+                addAll(push.git.globals)
+                push.git.subcommand?.let(::add)
+                addAll(push.git.arguments)
+            }
         val directory = push.directory
         val repository = directory?.takeIf { Files.isDirectory(it) && Git.commonDir(it) != null }
         val unknown =
@@ -242,21 +253,25 @@ class PushGuard(
         private fun nested(git: GitCommand): String? {
             val args = git.arguments
             val exec = args.indexOfFirst { it == "-x" || it == "--exec" }
-            return when {
-                git.subcommand == "rebase" && exec >= 0 -> {
-                    args.getOrNull(exec + 1)
+            return when (git.subcommand) {
+                "rebase" -> {
+                    if (exec >= 0) {
+                        args.getOrNull(exec + 1)
+                    } else {
+                        args.firstOrNull { it.startsWith("--exec=") }?.substringAfter('=')
+                    }
                 }
 
-                git.subcommand == "rebase" -> {
-                    args.firstOrNull { it.startsWith("--exec=") }?.substringAfter('=')
+                "bisect" -> {
+                    args.drop(1).joinToString(" ").takeIf { args.firstOrNull() == "run" }
                 }
 
-                git.subcommand == "bisect" && args.firstOrNull() == "run" -> {
-                    args.drop(1).joinToString(" ")
-                }
-
-                git.subcommand == "submodule" && "foreach" in args -> {
-                    args.dropWhile { it != "foreach" }.drop(1).joinToString(" ")
+                "submodule" -> {
+                    args
+                        .dropWhile { it != "foreach" }
+                        .drop(1)
+                        .joinToString(" ")
+                        .takeIf { "foreach" in args }
                 }
 
                 else -> {
