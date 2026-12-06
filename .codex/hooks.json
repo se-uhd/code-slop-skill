@@ -32,6 +32,17 @@
             "statusMessage": "Checking the text that the command posts"
           }
         ]
+      },
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$root/plugins/code-slop/hooks/code-slop-hook.sh\" ] || exit 0; CODE_SLOP_JAR=\"$root/cli/build/libs\" exec sh \"$root/plugins/code-slop/hooks/code-slop-hook.sh\"",
+            "timeout": 120,
+            "statusMessage": "Checking the files that the patch writes"
+          }
+        ]
       }
     ],
     "PostToolUse": [

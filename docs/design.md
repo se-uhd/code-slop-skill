@@ -1204,7 +1204,8 @@ another extension of pi continues it, continues the count. Each block either cha
 limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
 `cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3 at the start of the
 turn, while the agent commits any of these limits in the turn: the guard ends a turn with new findings only at the
-limit of the session record.
+limit of the session record. The model also lets the hook add the note of ADR 016 for the user beside either decision
+([Reminder](#reminder-of-a-push)), an output that no action reads, so that the note changes no state of the guard.
 
 ## Hooks of the texts
 
@@ -1286,9 +1287,10 @@ defines, a `case` statement, a command whose name comes from an expansion, and a
 comes from one. Such a refusal is a blocking finding of `TextGuard` below, with the command in the hash, so the
 identical command again goes to the user, or runs with a note in Codex.
 
-The parser does not follow a script file that a line runs (`bash script.sh`, `source`), a command on another host
-(`ssh`), `watch`, an alias or a function of the profile of the shell, which the line does not show, or a program in
-another language that posts.
+The parser follows a script file of the shell that a line runs and that it can read, through `sh`, `source`, `.`, a
+redirection, or its path with a shebang of a shell, and it names a script that it cannot read. It does not follow a
+command on another host (`ssh`), `watch`, an alias or a function of the profile of the shell, which the line does not
+show, or a program in another language that posts.
 
 An MCP tool posts the text of the input fields that `[[hook.post-tools]]` names, with `name`, a regular expression
 that matches the whole tool name in any case, and `fields` (default `["text"]`). Its registration needs a matcher for
@@ -1331,7 +1333,8 @@ Claude Code registers `PreToolUse` with the matcher `Bash` and one handler witho
 handler for each shell command as well. The launcher exits without the JVM unless the command, read without the quotes
 and backslashes of the shell, names `gh` or `glab`, `merge_request.` or `pushOption`, the API of GitHub or GitLab, or
 the verb of a post after any name, such as `$GH pr comment`, so that a line without a posting tool costs a few
-milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true`.
+milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true` or `[review] required = true`
+([Guard of a push](#guard-of-a-push)).
 
 ### Briefs, reports, and replies
 
@@ -1506,12 +1509,13 @@ record that states a finding decides its state, so that a verification pass that
 again. A finding that the report does not state keeps its state. A finding that the verification pass states as
 `accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or
 more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which stands
-for the permission of the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. Until
-part 2 of ADR 016 adds the prompt of the hook before each command with that option, the command refuses `--maintainer`
-while `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, so that only the maintainer runs it, in a
-terminal. A refusal tells the agent to ask the maintainer and names no command. `--fixed <record> <finding> <commit>`
-names a commit after the reviewed head as the fix, which the next verification pass checks, and leaves the state as it
-is.
+for the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. The maintainer runs
+that command in a terminal, the place that Claude Code chose so that no agent runs it: it refuses `--maintainer` while
+`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, and the guard of the hooks refuses a shell
+command that holds `review-record` with `--maintainer` or that changes one of these variables ([Guard of a
+push](#guard-of-a-push)). A refusal tells the agent to ask the maintainer to run the command in a terminal. `--fixed
+<record> <finding> <commit>` names a commit after the reviewed head as the fix, which the next verification pass checks,
+and leaves the state as it is.
 
 A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
 review. A verification pass changes only the tests, the test data, and the production files that an open finding of the
@@ -1614,3 +1618,158 @@ hook runs `check-review` and exits with its code, so that a missing jar, a jar t
 missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote stops
 the push with a note as well. `[review] required = true` in `config/code-slop.toml` takes effect with the first push
 after the pin of 2026-12_rev4 reaches the remote.
+
+### Guard of a push
+
+With `[review] required = true` in the configuration of the turn or of the upstream commit of the branch, so that a
+commit of the agent cannot turn it off, the hooks guard each shell command before the call. ADR 016 gives the forms. The
+launcher makes the refusals that need no JVM with `grep` and `awk`, and the CLI checks a push (`PushGuard`). A refusal
+is `permissionDecision: "deny"` with its reason, as `TextGuard` refuses a text. A form that the guard does not model
+goes to the user and never passes: Claude Code and pi ask with `permissionDecision: "ask"`, and Codex, which cannot ask,
+gets a refusal that names the terminal.
+
+The launcher reads the simple commands of the line without the quotes and the backslashes of the shell, split at `;`,
+`&`, `|`, a parenthesis, a backtick, and a newline, together with the text of each script file that a command runs:
+the file operand of `sh`, `bash`, `zsh`, `dash`, or `ksh` after their options and after `-` or `--`, the file of
+`--rcfile` or `--init-file`, the standard input of such a shell without a file operand or with `-s`, the word after
+`source` or `.`, and a first word with a slash, where it names a file relative to the working directory. An option
+with `o` or `O`, such as `-euo pipefail`, takes the next word. The string of `-c` and the words of a here-string to
+such a shell are a command of their own. A first word without `#!` and with a null byte before the first line feed in
+its first 80 bytes is a binary program, as bash decides, and the launcher does not read it. It refuses:
+
+- `review-record` with `--maintainer`, and a change of `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID`
+  by `env -u`, `env -i` and its forms `env -` and `env -iv`, `exec -c`, `unset`, or an assignment, so that only the
+  maintainer accepts a finding, in a terminal;
+- an assignment of `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_COMMON_DIR`, or `GIT_EXEC_PATH` in a line
+  that runs git, since each can bring an alias or `core.hooksPath` from another configuration;
+- a write of `alias.*`, `core.hooksPath`, `include.path`, or `includeIf.*` by `git config`, by `-c` or `--config-env` of
+  git, by `GIT_CONFIG_KEY_<n>` or `GIT_CONFIG_PARAMETERS`, and the text of a configuration file, such as `[alias]` or
+  `hooksPath =`, in a command that writes, such as a redirection or `tee`. `git config core.hooksPath <dir>` with the
+  directory of `[hook] git-hooks-path` turns the hooks on and passes, as `mise install` runs it;
+- a change of the upstream of a branch or of the remote of a push: `git branch -u`, `--set-upstream-to`,
+  `--unset-upstream`, `--track` and `-t` of `git branch`, `switch`, and `checkout` with a start point that is no branch
+  of a remote, and a write of `branch.<name>.remote`, `merge`, or `pushRemote` or of `remote.pushDefault`;
+- a write of `refs/remotes/` by `update-ref`, also with `--stdin`, by `symbolic-ref`, `git branch -d -r`, a redirection,
+  or a fetch or pull from a local path with a refspec of `refs/remotes/`, where a name that is no remote with a URL
+  counts as a path, as Git reads it, a fetch or pull from a remote whose URL is a local path, and `git remote add` or
+  `set-url` with a local path, because the guard reads the upstream commit and the reflogs of `refs/remotes/` show each
+  push;
+- a command other than a reader such as `cat` or `ls`, git, or the CLI, or a redirection, whose words name a path below
+  `<git-common-dir>/code-slop/`, by the path of each word after `cd`, `pushd`, and `popd`, and a destroying `find` that
+  starts above that directory and names it. A pattern or an expansion below the Git directory, and an expansion in a
+  path word of a command that removes or overwrites files, such as `rm $D/code-slop`, go to the user, so that only the
+  CLI writes the records there.
+
+It asks the user about `-c` and `--config-env` on any command of git, since a setting such as `core.fsmonitor` or
+`sequence.editor` runs a command. Only `-c` with a key that runs no command passes: `color.*`, `core.quotepath`,
+`log.*`, `advice.*`, `i18n.*`, and `column.*`. It also asks about a command of git that runs another command: `rebase
+-x` or `--exec`, `bisect run`, `difftool -x` or `--extcmd`, and `submodule foreach`, whatever that command is. And it
+asks about a line with git that sets `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `EDITOR`, `VISUAL`, `GIT_PAGER`, `PAGER`,
+`GIT_EXTERNAL_DIFF`, `GIT_SSH`, `GIT_SSH_COMMAND`, or `GIT_ASKPASS`, also with `export` or `env`, since git runs the
+value as a command. The values `true`, `:`, `cat`, and the empty value pass.
+
+Before an edit tool (`Edit`, `Write`, `MultiEdit`, `apply_patch`, and `edit` and `write` of pi), the launcher refuses a
+path below `<git-common-dir>/code-slop/`, by the real path of its deepest existing directory after the escapes of JSON
+such as `\u002e` and without `.` and `..`, also in the part that does not exist, and a write of `alias`, `hooksPath`, or
+`include` into a configuration file of Git. The templates register `PreToolUse` for these tools, and `vendor --check`
+needs them, and the group `Bash` of `PreToolUse`, with `[review] required = true`.
+
+The launcher starts the JVM for a line with the word `push`, `send-pack`, or `http-push`, also as the program
+`git-push`, or with git where an alias of the repository names one of these words or runs the shell with `!`.
+`PushGuard` reads the line with `ShellCommands`, which keeps the changes of the environment of each command
+(`ShellLine.Command.environment`) and follows a script file that `sh`, `source`, `.`, a redirection, or its path with a
+shebang of a shell runs. It follows `cd`, `pushd`, `popd`, `cd -`, and `-C` (`ShellDirectories`), where a change in a
+subshell or a pipeline ends with it (`ShellLine.Command.depth`), resolves an alias,
+and takes a program `git-<subcommand>` as `git <subcommand>`. It refuses a push with an assignment of the environment,
+a change of the environment of the shell before the push (an assignment alone, `export`, `declare`, `typeset`, `local`,
+`readonly`, `unset`, `source`, `.`, or `set -a`), a global option other than `-C`, `--no-verify` or a prefix of it such
+as `--no-veri`, `--mirror`, a refspec of `refs/code-slop/`, also as `code-slop/<name>` or as a pattern such as
+`refs/*`, and a refspec whose destination is below `refs/remotes/`. Every other form of a push goes to the user: an
+alias, `send-pack`, a push that `git rebase --exec`, `git bisect run`, or `git submodule foreach` runs, an option that
+git push(1) does not name, a word from an expansion, a directory from an expansion or from a change that the guard does
+not follow, a directory that is no repository at the time of the decision, such as a clone of the same line, a line
+that the parser cannot follow and that names a push, and a push while Git would not run the vendored hook.
+
+Git runs the vendored hook (`PushHooks`) when `git rev-parse --git-path hooks` in the directory of the push names the
+directory of `[hook] git-hooks-path` of the worktree or of the main worktree, as `GitHooks` reads it, and `pre-push` and
+`code-slop-pre-push` are executable and have the blobs of the upstream commit of the branch on a remote, or of the
+default branch of the remote of the push (`refs/remotes/<remote>/HEAD`, `main`, or `master`). Without either, the push
+goes to the user. An edit of the hook, a commit that changes it, and a hooks path elsewhere thus go to the user. The
+guard knows the project by its common Git directory, so a push from the Git directory itself, where Git resolves a
+relative `core.hooksPath` against that directory, counts as a push of the project.
+
+A push from a clone outside the project to a URL of a remote of the project gets the check of the project
+(`OutsidePush`), because Git runs the hooks of that clone. A clone without a worktree counts by its Git directory. The
+guard compares the URLs in one form (`GitUrls`), in lowercase: a URL of a host by the host and the path without `.git`,
+whatever the scheme, the user, and the port, and a local path, also with `file://`, by its real path, resolved against
+the directory of the push. It reads each push URL of the remote, and a URL of the line after `insteadOf`. The guard
+reads the updates of the push as Git does: each refspec `[+]<src>[:<dst>]` with a commit as its source, or the current
+branch without a refspec when `push.default` is `simple` or `current` and the remote names no `push` refspec. It fetches
+the pushed commits into the project without a ref, takes the commits of the remote from `git ls-remote`, and runs the
+check of `check-review` on the updates. Uncovered commits refuse the push with the output of the check, and covered ones
+let it run with the records as a note. A pattern, a deletion, `--all`, `--tags`, `--mirror`, another `push.default` or a
+`push` refspec of the remote, and a line with a command that can change a repository go to the user, since the commits
+could change between the check and the push. A command that only reads, such as `tail` in a pipeline, does not count,
+unless it redirects its output into a file (`ShellLine.Command.writes`).
+
+The guard does not see a push in a script that it cannot read, a task of mise or make, an alias or a function of the
+profile of the shell, and a string of `eval` or `sh -c` that comes from an expansion, unless the line names a push.
+ADR 016 accepts these limits, and the check of the reflogs names such a push afterwards.
+
+### Check after a shell command
+
+What the guard cannot see, `PushWatch` names afterwards where the guard applies: The configuration of the turn or of
+the upstream commit of the branch requires review records, so that a commit of the agent cannot turn the check off.
+Where the state file exists from an earlier turn, the check also reads each new push of a turn without records, and it
+decides each push by the rules of its old commit, so that a push that turns the records off is still named. The
+state file `guard` in `<git-common-dir>/code-slop/` holds a line for each worktree with the state of its hooks: the
+directory that `git rev-parse --git-path hooks` names, and the hash of `pre-push` and of `code-slop-pre-push`, or `-`
+for a missing hook. Further lines hold the last entry that the check has read of each reflog of `refs/remotes/`, by its
+new commit and its time, and each note that no output has given the user yet. The worktrees, the states of the hooks,
+and the notes have `\\`, `\n`, `\r`, and `\t` for a backslash, a line feed, a carriage return, and a tab, so that each
+stays on its line. The parallel sessions of a repository share the file, also in different worktrees.
+
+- At each prompt of the user, the hook writes the state of the hooks of every worktree and keeps the entries of the
+  reflogs, so that a push between two turns is named in the next one. Without a state file, the check starts at the
+  last entry of each reflog. A change of the hooks that the prompt finds is checked again before an output shows it,
+  so that hooks that the user restored before the first command give no note.
+- After each shell command and at the end of a turn, the hook compares the hooks of the worktree of the working
+  directory of the event, or of the project outside of it. At a prompt, it compares the hooks of each worktree. A change
+  becomes a note when `PushHooks` says that Git no longer runs the vendored hook, so `git config core.hooksPath
+  .githooks`, which AGENTS.md and the postinstall of mise run, passes without one
+  (`cli/src/test/resources/variants/hooks/hooks-changes.txt`).
+- Each entry `update by push` after the last read entry of a reflog goes to the check of `check-review`
+  (`PushReflogs`). A reflog that was deleted and created again lacks that entry, and its entries from the time of that
+  entry on count as new. The pushes of one remote at the same time form one push, and the refs of the remote before it
+  are the refs of `refs/remotes/<remote>/` that it did not move, the old commit of each ref that it moved, and `HEAD` by
+  its target. From these refs, the range starts as `RemoteCommits` starts it for `pre-push`: after the old commit of the
+  ref and the default branch, at the empty tree for the first push to a remote without refs, and with a note that the
+  range is unknown for a new ref of a remote without a default branch.
+- After each shell command, the launcher starts the JVM when a reflog of `refs/remotes/` changed after the state file,
+  and where the guard applies also when the state file holds a note or the state of the hooks of the worktree of the
+  event differs from its line, after the same escapes. A note goes to the agent and to the user. It stays in the state
+  file until an output with exit code 0 gives it as `systemMessage`, because Claude Code reads no JSON with exit code 2
+  or 1. At the end of a turn, the Stop hook gives each note in `systemMessage` only, beside a block of the Stop guard,
+  and the notes are not findings of ADR 003. The pi extension shows the `systemMessage` after a tool call with
+  `ctx.ui.notify`.
+
+A push to a URL, a push from another clone, and a write of a ref file leave no entry in these reflogs.
+
+### Reminder of a push
+
+At the end of a turn with `[review] required = true` in the configuration of the turn or of the upstream commit of the
+branch, as for the guard, `Reminder` notes that the current branch of the worktree waits for a review and a push: at
+least `[review] remind-commits` commits (default 5) that the upstream commit, or without one any remote-tracking ref,
+lacks, or an oldest such commit older than `[review] remind-hours` (default 24). Of two configurations that require
+records, the lower limits count. The note names the range from the upstream commit, or from the parent of the oldest
+unpushed commit, to HEAD, the commands of the review or of the verification pass that `check-review` would name for
+that range, each other violation and failure of that check, such as a commit of a fix that the branch lacks or a wrong
+key of `[review]`, and the cost of the newest record. Only without violations and failures does it say that the records
+cover the commits.
+
+The note appears once per branch and session, and again when the count of unpushed commits reaches twice the count of
+the last note or 24 hours after the last note. `<git-common-dir>/code-slop/reminders.json` keeps the count, the time,
+and the sessions of the last note of each branch, so that parallel sessions share it. The note goes only into
+`systemMessage`, also beside a block of the Stop guard, and is never a finding of ADR 003. `SubagentStop` goes only to
+the witness, so a subagent never shows it.
+

@@ -7,7 +7,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Agent|SendMessage|SubagentHandback",
+        "matcher": "Bash|Agent|SendMessage|SubagentHandback|Edit|Write|MultiEdit",
         "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
       }
     ],

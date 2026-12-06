@@ -214,12 +214,46 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `passes an edit and a write to the launcher before the call, which guards the review records`() {
+        val calls = listOf(toolCall("edit", "{\"path\":\".git/code-slop/x\"}"), toolCall("write", "{\"path\":\"a\"}"))
+
+        val run = run(*calls.toTypedArray(), environment = mapOf("FAKE_PRE" to pre("deny")))
+
+        assertThat(run.events.map { it["tool_name"] }).containsExactly("edit", "write")
+        assertThat(run.results.map { (it["result"] as? Map<*, *>)?.get("block") }).containsExactly(true, true)
+    }
+
+    @Test
+    fun `shows the user the message of the hook at the end of a run, also beside a block`() {
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val stop = """{"decision":"block","reason":"fix the test","systemMessage":"code-slop: push the branch"}"""
+
+        val result = run(settle, stop = "$stop\n").results.single()
+
+        assertThat((result["result"] as Map<*, *>)["continue"]).isEqualTo(true)
+        assertThat(result["notes"] as List<*>).containsExactly("warning: code-slop: push the branch")
+    }
+
+    @Test
     fun `shows the user the message of the hook before a call, such as about a text that went through`() {
         val message = """{"systemMessage":"code-slop: a report went through"}"""
 
         val notes = run(toolCall(), environment = mapOf("FAKE_PRE" to message)).results.single()["notes"] as List<*>
 
         assertThat(notes).containsExactly("warning: code-slop: a report went through")
+    }
+
+    @Test
+    fun `shows the user the message of the hook after a call, such as about a push without a review record`() {
+        val note = "code-slop: a push moved refs/remotes/origin/main without a review record"
+        val post =
+            """{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"$note"},""" +
+                """"systemMessage":"$note"}"""
+
+        val result = run(toolResult("bash"), environment = mapOf("FAKE_POST" to post)).results.single()
+
+        assertThat(result["notes"] as List<*>).containsExactly("warning: $note")
+        assertThat(result["result"].toString()).contains(note)
     }
 
     @Test

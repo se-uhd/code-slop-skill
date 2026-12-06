@@ -3,16 +3,19 @@
  * run. It passes an event of the form of Claude Code to the launcher code-slop-hook.sh, as .claude/settings.json and
  * .codex/hooks.json do for Claude Code and Codex, with "client": "pi".
  *
- * - Before a bash or powershell call, the hook checks a text that the command posts. Before a call of any other tool
- *   that is not built into pi, it checks the text of a tool of [[hook.post-tools]], whose name matches the name of the
- *   tool in pi. A refusal ({"permissionDecision": "deny"}) blocks the call with its reason. A question ("ask") goes to
- *   the user with ctx.ui.confirm, and without a UI the call runs with the reason as a note. A systemMessage, such as
- *   about a text that went through with findings, goes to the user with ctx.ui.notify.
+ * - Before a bash or powershell call, the hook checks a text that the command posts and guards a push, and before an
+ *   edit or a write it guards the review records (ADR 016 of code-slop). Before a call of any other tool that is not
+ *   built into pi, it checks the text of a tool of [[hook.post-tools]], whose name matches the name of the tool in pi.
+ *   A refusal ({"permissionDecision": "deny"}) blocks the call with its reason. A question ("ask") goes to the user
+ *   with ctx.ui.confirm, and without a UI the call runs with the reason as a note. A systemMessage, such as about a
+ *   text that went through with findings, goes to the user with ctx.ui.notify.
  * - After a tool call, violations (exit code 2) are appended to the tool result, which is then marked as an error.
- *   Notes (additionalContext on stdout) are appended without the mark, as is the note of the hook before the call.
- * - Before pi ends a run, a block of the hook ({"decision": "block"}) adds its reason as a message and continues the
- *   run. The extension sets stop_hook_active after its own block and clears it only on input of the user, not when
- *   another extension continues the run, just as Claude Code keeps it until the next prompt. The hook then counts its
+ *   Notes (additionalContext on stdout) are appended without the mark, as is the note of the hook before the call. A
+ *   systemMessage, such as about a push without a review record, goes to the user with ctx.ui.notify.
+ * - Before pi ends a run, a systemMessage of the hook goes to the user with ctx.ui.notify, also beside a block. A
+ *   block of the hook ({"decision": "block"}) adds its reason as a message and continues the run. The extension sets
+ *   stop_hook_active after its own block and clears it only on input of the user, not when another extension
+ *   continues the run, just as Claude Code keeps it until the next prompt. The hook then counts its
  *   blocks across such runs, so that it cannot keep the agent running forever (ADR 003).
  * - The launcher with --session gets the parts of a session that a repository switches on in [session] of its
  *   code-slop.toml. These are the briefs of the subagent tools, and the last reply of the agent at the end of a run.
@@ -35,6 +38,8 @@ const TOOLS = new Set(["bash", "powershell", "edit", "write"]);
 // The tools of pi that post no text, and the subagent tools whose call hands a brief to a subagent.
 const BUILT_IN = new Set(["read", "edit", "write", "grep", "find", "ls"]);
 const BRIEFS = new Set(["Agent", "steer_subagent", "subagent"]);
+// The edit tools of pi, whose write below the directory code-slop of the Git directory the launcher refuses (ADR 016).
+const GUARDED = new Set(["edit", "write"]);
 
 interface HookResult {
 	code: number | null;
@@ -168,7 +173,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("tool_call", async (event, ctx) => {
 		const brief = BRIEFS.has(event.toolName);
-		if (BUILT_IN.has(event.toolName)) return undefined;
+		if (BUILT_IN.has(event.toolName) && !GUARDED.has(event.toolName)) return undefined;
 		const hookEvent = {
 			hook_event_name: "PreToolUse",
 			session_id: ctx.sessionManager.getSessionId(),
@@ -209,6 +214,8 @@ export default function (pi: ExtensionAPI) {
 					? context.trim()
 					: "";
 		if (result) warnOnFailure(result, ctx);
+		const message = result?.code === 0 ? json(result.stdout)?.systemMessage : undefined;
+		if (typeof message === "string" && ctx.hasUI) ctx.ui.notify(message, "warning");
 		const added = [before, after].filter((part): part is string => Boolean(part));
 		if (added.length === 0) return undefined;
 		return {
@@ -231,6 +238,7 @@ export default function (pi: ExtensionAPI) {
 		warnOnFailure(result, ctx);
 		const output = json(result.stdout);
 		warnOnFailure(await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]), ctx);
+		if (typeof output?.systemMessage === "string" && ctx.hasUI) ctx.ui.notify(output.systemMessage, "warning");
 		if (output?.decision === "block" && typeof output.reason === "string") {
 			stopHookActive = true;
 			return {
@@ -238,7 +246,6 @@ export default function (pi: ExtensionAPI) {
 				continue: true,
 			};
 		}
-		if (typeof output?.systemMessage === "string" && ctx.hasUI) ctx.ui.notify(output.systemMessage, "warning");
 		return undefined;
 	});
 }

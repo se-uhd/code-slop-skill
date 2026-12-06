@@ -43,12 +43,12 @@ apart to stay within the limit of its length.
   `[review] verify-lines` changed lines (default 200). The changelog and the files in `docs/` count as part of the fix
   without their lines.
 * A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
-  acceptance that it does not confirm needs the permission of the maintainer: `review-record --accepted` then needs the
-  option `--maintainer`, and the record names that the maintainer accepted the finding. Part 2 adds the prompt of the
-  hook before each command with that option, as `TextGuard` asks for a repeated text. Until then, `review-record`
-  refuses the option in a session of Claude Code, Codex, or pi, and the maintainer runs it in a terminal. A client
-  without such a prompt, such as Codex, refuses the command with `deny` and names the command that the user runs in a
-  terminal. The maintainer decided this on 2026-12-05.
+  acceptance that it does not confirm needs the maintainer, as the maintainer decided on 2026-12-05:
+  `review-record --accepted` then needs the option `--maintainer`, and the record names that the maintainer accepted
+  the finding. Claude Code chose a terminal outside the session of an agent as the place of that command, so that no
+  agent can run it. `review-record` refuses the option in a session of Claude Code, Codex, or pi, and the guard of the
+  agent refuses a shell command that holds `review-record` with `--maintainer`, also in a script file that it can
+  read, and a command that changes the variables by which `review-record` tells a session from a terminal.
 * The last record of a chain gives the state of each finding, and the last record that states a finding decides it, so
   that a verification pass can open a closed finding again.
 
@@ -89,10 +89,11 @@ apart to stay within the limit of its length.
 ## Exempt changes
 
 * A change of the tree is exempt when each of its changes is one that the update of a consumer makes: a vendored file
-  whose content `vendor --check` of the jar pinned at the remote commit accepts, and a later version and its checksums
-  in the lines of the pin of code-slop in `mise.toml` and `gradle/verification-metadata.xml`. The rest of the line of
-  the pin stays as it is, so that the URL stays the one of the releases of code-slop, and `mise install` checks the jar
-  against the checksum.
+  whose content `vendor --check` of the jar pinned at the remote commit accepts, a later version and its checksum in
+  the line of the pin of code-slop in a mise configuration, and later versions of the components of code-slop in
+  `gradle/verification-metadata.xml`. The rest of the line of the pin stays as it is, so that the URL stays the one of
+  the releases of code-slop, and `mise install` checks the jar against the checksum. In the verification metadata, the
+  check compares the XML nodes and not the lines, and the rest of the file stays equal (see `docs/design.md`).
 * `[review] exempt` adds paths with an optional pattern of lines, such as the version in `gradle.properties` without
   the other lines of that file.
 * A change of `[review]`, of `vendor.tsv`, or of a Git hook is never exempt.
@@ -131,10 +132,12 @@ apart to stay within the limit of its length.
   except through the CLI, also with the edit tools. It refuses with `permissionDecision: "deny"`, as `TextGuard` does.
 * The shell launcher makes the cheap refusals with `grep` and starts the JVM only for a push. A push from a clone
   outside the project to a URL of a remote of the project is checked against the records of the project. After each
-  shell command, the launcher checks that the hooks path and the content of `pre-push` are unchanged.
+  shell command, the launcher checks that the hooks path and the content of `pre-push` of the worktree of the command
+  are unchanged, and the hook names a change after which Git no longer runs the vendored hook.
 * The check verifies the hash of each report and of its witness again at each push.
 * After each shell command and at the end of a turn, the hook compares the pushes in the reflogs of `refs/remotes/*`
-  with the records and names each push without coverage to the user, as a check of what the guard missed.
+  with the records and names each push without coverage to the user, as a check of what the guard missed. It keeps
+  each such note until an output gives it to the user, and it reads the range of a push as `pre-push` reads it.
 
 ## Reminder
 

@@ -1,0 +1,21 @@
+# The pushes of the consumers of code-slop and of the reviews of ADR 016, with the decision of the guard in Claude
+# Code: allow, ask, or deny. Codex refuses each push that Claude Code asks about. The columns are separated by tabs.
+allow	git push origin main 2026-12_rev4	the release of code-slop (docs/release.md)
+allow	git push --tags	llm-guidelines-website
+allow	git push --atomic origin main pi/v1.2.3	pi-mattermost
+allow	git push --atomic origin pi-phase1:main pi/v1.2.3	pi-mattermost
+allow	git push -o merge_request.title=Fix origin feat	ai-slop-skill
+allow	git push gitlab mirror-sync:main	the mirrors of the Overleaf projects of the maintainer
+ask	git -C "$case_dir/seed" push -q origin main	campus-coffee-consumption
+deny	git push --no-verify origin main	the review of ADR 016
+deny	git -c core.hooksPath=/dev/null push	the review of ADR 016
+deny	git --config-env=core.hooksPath=HOOKS push	the review of ADR 016
+deny	git -c include.path=/tmp/alias.cfg push	the review of ADR 016
+deny	HOME=/tmp/home git push	the review of ADR 016
+deny	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push	the review of ADR 016
+deny	git push --mirror origin	the review of ADR 016
+deny	/usr/lib/git-core/git-push --no-verify origin main	the review of part 2 of ADR 016 (G3)
+ask	git rebase -x "git push origin main" HEAD~1	the review of part 2 of ADR 016 (G3)
+ask	git -C .git push origin main	the review of part 2 of ADR 016 (O3)
+deny	git push . HEAD:refs/remotes/origin/main	the review of part 2 of ADR 016 (O7)
+allow	git push origin main; unset X	the review of part 2 of ADR 016 (G6)

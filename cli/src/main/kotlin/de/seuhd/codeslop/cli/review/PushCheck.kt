@@ -45,7 +45,14 @@ class PushCheck(
     fun check(
         updates: List<Update>,
         url: String
-    ): CheckResult = updates.fold(CheckResult()) { sum, update -> sum + update(update, url) }
+    ): CheckResult = updates.fold(CheckResult()) { sum, update -> sum + update(update) { remotes.source(update, url) } }
+
+    /** Checks [update] of a push to the remote [name], which had the refs [refs] by the name of each ref before it. */
+    fun check(
+        update: Update,
+        refs: Map<String, String>,
+        name: String
+    ): CheckResult = update(update) { remotes.source(update, refs, name) }
 
     /** Checks the commits of the range `<base>..<head>`, with the configuration of the base. */
     fun range(range: String): CheckResult {
@@ -60,7 +67,7 @@ class PushCheck(
 
     private fun update(
         update: Update,
-        url: String
+        read: () -> RemoteCommits.Source
     ): CheckResult {
         val refs = listOf(update.localRef, update.remoteRef).any { it.startsWith(LOCAL_PREFIX) }
         return when {
@@ -73,7 +80,7 @@ class PushCheck(
             }
 
             else -> {
-                val source = remotes.source(update, url)
+                val source = read()
                 source.failure?.let { CheckResult(failures = listOf(it)) } ?: check(update, source)
             }
         }
