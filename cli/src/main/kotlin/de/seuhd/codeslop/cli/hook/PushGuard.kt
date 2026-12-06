@@ -123,11 +123,13 @@ class PushGuard(
                 .split(Regex("""\s+"""))
                 .firstOrNull()
                 .orEmpty()
+        // ADR-016 an alias at the depth limit that names another alias goes to the user, since the guard does not
+        // follow the chain to its end
         return when {
             value.startsWith("!") -> value.takeIf { SHELL_PUSH.containsMatchIn(it) }
             first == PUSH || first in PLUMBING -> value
             depth < MAX_ALIASES -> alias(directory, first, depth + 1)
-            else -> null
+            else -> value.takeIf { Git.run(directory, "config", "--get", "alias.$first") != null }
         }
     }
 
@@ -160,13 +162,8 @@ class PushGuard(
     }
 
     private fun questions(push: Push): List<String> {
-        val words =
-            buildList {
-                addAll(push.git.directories)
-                addAll(push.git.globals)
-                push.git.subcommand?.let(::add)
-                addAll(push.git.arguments)
-            }
+        // ADR-016 the subcommand of a push never holds the mark of an expansion, since form() takes no such subcommand
+        val words = push.git.directories + push.git.globals + push.git.arguments
         val directory = push.directory
         val repository = directory?.takeIf { Files.isDirectory(it) && Git.commonDir(it) != null }
         val unknown =
