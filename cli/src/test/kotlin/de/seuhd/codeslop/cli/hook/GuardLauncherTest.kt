@@ -372,15 +372,15 @@ class GuardLauncherTest {
     fun `G2 reads no binary program, which has a null byte before the first line feed in its first 80 bytes`(
         offset: Int
     ) {
-        repository.write("program", " ".repeat(offset) + "\u0000\n" + UPSTREAM)
+        repository.write("program", " ".repeat(offset) + "\u0000\n$UPSTREAM")
 
         assertThat(CLIENTS.map { shell(it, "./program") }).containsOnly("")
     }
 
     @Test
     fun `G2 reads a script with a null byte after its first line feed or after its first 80 bytes`() {
-        repository.write("second", "\n\u0000\n" + UPSTREAM)
-        repository.write("late", " ".repeat(BASH_SAMPLE) + "\u0000\n" + UPSTREAM)
+        repository.write("second", "\n\u0000\n$UPSTREAM")
+        repository.write("late", " ".repeat(BASH_SAMPLE) + "\u0000\n$UPSTREAM")
 
         val refusals = listOf("./second", "./late").flatMap { file -> CLIENTS.map { refusal(shell(it, file)) } }
 
@@ -396,8 +396,8 @@ class GuardLauncherTest {
         ]
     )
     fun `G2 reads a file with a null byte that a shell reads as a script, and a file with a shebang`(command: String) {
-        repository.write("program", "\u0000\n" + UPSTREAM)
-        repository.write("script", "#!/bin/sh\u0000\n" + UPSTREAM)
+        repository.write("program", "\u0000\n$UPSTREAM")
+        repository.write("script", "#!/bin/sh\u0000\n$UPSTREAM")
 
         assertThat(CLIENTS.map { refusal(shell(it, command)) }).allSatisfy { assertThat(it).contains("upstream") }
     }
@@ -412,7 +412,7 @@ class GuardLauncherTest {
     fun `G2 reads no file that a shell does not read as a script, such as the input of wc or a name of the PATH`(
         command: String
     ) {
-        repository.write("program", "\u0000\n" + UPSTREAM)
+        repository.write("program", "\u0000\n$UPSTREAM")
         repository.write("test", UPSTREAM)
 
         assertThat(CLIENTS.map { shell(it, command) }).containsOnly("")
