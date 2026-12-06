@@ -222,6 +222,40 @@ class ExemptChangesTest {
     }
 
     @Test
+    fun `refuses a change without lines or with a changed mode, also with the diff settings of the user`() {
+        val config =
+            Config.parse(
+                reviews.root,
+                "code-slop.toml",
+                "[review]\nexempt = [{ path = \"*.properties\", lines = \"^version=\" }, " +
+                    "{ path = \"CHANGELOG*\", lines = \"^## \" }]\n"
+            )
+        val exempt = { from: String, to: String ->
+            ExemptChanges(Trees(reviews.root), listOf(config)) { emptyMap() }.exempt(from, to)
+        }
+        val base = commit("gradle.properties", "version=1\n")
+        val binary = commit("gradle.properties", "version=1\n\u0000x\n")
+        val empty = commit("sub/new.properties", "")
+        reviews.repository.git("update-index", "--chmod=+x", "sub/new.properties")
+        reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: run new.properties\n\n- Run it")
+        val executable = reviews.head()
+        reviews.repository.git("config", "diff.external", "true")
+        reviews.repository.git("config", "color.ui", "always")
+        reviews.repository.git("config", "core.quotePath", "true")
+        val app = commit("sub/app.properties", "version=1\n")
+        val version = commit("sub/app.properties", "version=2\n")
+        val threshold = commit("sub/app.properties", "threshold=80\n")
+        val changelog = commit("docs/CHANGELOG-\u00fc.md", "## 1\n")
+
+        assertThat(exempt(base, binary)).isFalse()
+        assertThat(exempt(binary, empty)).isFalse()
+        assertThat(exempt(empty, executable)).isFalse()
+        assertThat(exempt(app, version)).isTrue()
+        assertThat(exempt(version, threshold)).isFalse()
+        assertThat(exempt(changelog, commit("docs/CHANGELOG-\u00fc.md", "## 1\nevil\n"))).isFalse()
+    }
+
+    @Test
     fun `exempts the deletion of a file in the data directory that this version does not write, and not its edit`() {
         val stale = ".claude/code-slop/catalog/old.toml"
         val from = commit(stale, "old\n")
