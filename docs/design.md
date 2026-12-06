@@ -1725,8 +1725,9 @@ decides each push by the rules of its old commit, so that a push that turns the 
 state file `guard` in `<git-common-dir>/code-slop/` holds a line for each worktree with the state of its hooks: the
 directory that `git rev-parse --git-path hooks` names, and the hash of `pre-push` and of `code-slop-pre-push`, or `-`
 for a missing hook. Further lines hold the last entry that the check has read of each reflog of `refs/remotes/`, by its
-new commit and its time, and each note that no output has given the user yet. The parallel sessions of a repository
-share the file, also in different worktrees.
+new commit and its time, and each note that no output has given the user yet. The worktrees, the states of the hooks,
+and the notes have `\\`, `\n`, `\r`, and `\t` for a backslash, a line feed, a carriage return, and a tab, so that each
+stays on its line. The parallel sessions of a repository share the file, also in different worktrees.
 
 - At each prompt of the user, the hook writes the state of the hooks of every worktree and keeps the entries of the
   reflogs, so that a push between two turns is named in the next one. Without a state file, the check starts at the
@@ -1746,11 +1747,11 @@ share the file, also in different worktrees.
   range is unknown for a new ref of a remote without a default branch.
 - After each shell command, the launcher starts the JVM when a reflog of `refs/remotes/` changed after the state file,
   and where the guard applies also when the state file holds a note or the state of the hooks of the worktree of the
-  event differs from its line. A
-  note goes to the agent and to the user. It stays in the state file until an output with exit code 0 gives it as
-  `systemMessage`, because Claude Code reads no JSON with exit code 2 or 1. At the end of a turn, the Stop hook gives
-  each note in `systemMessage` only, beside a block of the Stop guard, and the notes are not findings of ADR 003. The pi
-  extension shows the `systemMessage` after a tool call with `ctx.ui.notify`.
+  event differs from its line, after the same escapes. A note goes to the agent and to the user. It stays in the state
+  file until an output with exit code 0 gives it as `systemMessage`, because Claude Code reads no JSON with exit code 2
+  or 1. At the end of a turn, the Stop hook gives each note in `systemMessage` only, beside a block of the Stop guard,
+  and the notes are not findings of ADR 003. The pi extension shows the `systemMessage` after a tool call with
+  `ctx.ui.notify`.
 
 A push to a URL, a push from another clone, and a write of a ref file leave no entry in these reflogs.
 

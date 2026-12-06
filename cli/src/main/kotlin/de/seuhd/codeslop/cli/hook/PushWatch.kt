@@ -139,7 +139,10 @@ class PushWatch(
     private fun read(): State? {
         val lines = runCatching { Files.readAllLines(file) }.getOrNull() ?: return null
         val fields = lines.map { it.split('\t') }
-        val hooks = fields.filter { it.size == HOOK_FIELDS && it[0] == HOOKS_KEY }.associate { it[1] to it[2] }
+        val hooks =
+            fields.filter { it.size == HOOK_FIELDS && it[0] == HOOKS_KEY }.associate {
+                unescape(it[1]) to unescape(it[2])
+            }
         val logs =
             fields
                 .filter { it.size == LOG_FIELDS && it[0] == LOG_KEY }
@@ -148,8 +151,7 @@ class PushWatch(
         val notes = fields.filter { it.size == NOTE_FIELDS && it[0] == NOTE_KEY }.map { unescape(it[1]) }
         val changes =
             fields.filter { it.size == HOOK_FIELDS && it[0] == CHANGE_KEY }.associate {
-                it[1] to
-                    unescape(it[2])
+                unescape(it[1]) to unescape(it[2])
             }
         return State(hooks, logs, notes, changes)
     }
@@ -157,16 +159,16 @@ class PushWatch(
     private fun write(state: State) {
         val lines =
             buildList {
-                state.hooks.mapTo(this) { (worktree, hooks) -> "$HOOKS_KEY\t$worktree\t$hooks" }
+                state.hooks.mapTo(this) { (worktree, hooks) -> "$HOOKS_KEY\t${escape(worktree)}\t${escape(hooks)}" }
                 state.logs.mapTo(this) { (log, last) -> "$LOG_KEY\t$log\t${last.commit}\t${last.time}" }
                 state.notes.mapTo(this) { "$NOTE_KEY\t${escape(it)}" }
-                state.changes.mapTo(this) { (worktree, note) -> "$CHANGE_KEY\t$worktree\t${escape(note)}" }
+                state.changes.mapTo(this) { (worktree, note) -> "$CHANGE_KEY\t${escape(worktree)}\t${escape(note)}" }
             }
         StateFiles.replace(file, lines.joinToString("") { "$it\n" })
     }
 
-    private fun escape(note: String): String =
-        note
+    private fun escape(text: String): String =
+        text
             .replace("\\", "\\\\")
             .replace("\n", "\\n")
             .replace("\r", "\\r")

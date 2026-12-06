@@ -118,8 +118,8 @@ class PushWatchTest {
     }
 
     @Test
-    fun `keeps the text of a change between two turns in the state file, also with a backslash in a path`() {
-        val odd = work.toRealPath().resolve("odd\\hooks").toString()
+    fun `keeps the text of a change between two turns, also with a backslash or a line break in a path`() {
+        val odd = work.toRealPath().resolve("odd\\\t\r\nhooks").toString()
         handle("claude", "user-prompt-submit")
         reviews.repository.git("config", "core.hooksPath", odd)
         handle("codex", "user-prompt-submit")
@@ -127,6 +127,30 @@ class PushWatchTest {
         val next = shell("codex")
 
         assertThat(next["systemMessage"].toString()).contains(odd)
+    }
+
+    @Test
+    fun `names the hooks before a change, also with a backslash or a line break in their path`() {
+        val odd = work.toRealPath().resolve("odd\\\t\r\nhooks").toString()
+        reviews.repository.git("config", "core.hooksPath", odd)
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+
+        val next = shell("claude")
+
+        assertThat(next["systemMessage"].toString()).contains("from $odd|")
+    }
+
+    @Test
+    fun `names a change of the hooks in a worktree whose path has a tab`() {
+        val tabbed = fixture(work.resolve("tab\tbed"), "[review]\nrequired = true\n")
+        val watch = PushWatch(tabbed.root, Config.committed(tabbed.root))
+        watch.start()
+        tabbed.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+
+        val notes = watch.notes()
+
+        assertThat(notes).anySatisfy { assertThat(it).contains("/tmp/elsewhere") }
     }
 
     @Test
