@@ -117,6 +117,19 @@ class RegistrationsTest {
     }
 
     @Test
+    fun `needs the hook before a shell command for posts, and the hook before an edit tool only for reviews`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        write(".claude/settings.json", Json.write(mapOf("hooks" to (claude["hooks"] as Map<*, *>) - "PreToolUse")))
+
+        val matchers =
+            violations(listOf("claude"), "[hook]\nposts = true\n").map { violation ->
+                (Json.parse(violation.message.substringAfter(": ")) as Map<*, *>)["matcher"]
+            }
+
+        assertThat(matchers).containsExactly("Bash")
+    }
+
+    @Test
     fun `needs the hooks of the start and the end of a subagent in Claude Code only where reviews are required`() {
         val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
         val hooks =
