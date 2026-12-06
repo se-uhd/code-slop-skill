@@ -7,6 +7,10 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
+- `[tests] conventions` turns on the rules of a convention of the tests, and the field `judgment` of a rule lists the
+  cases that its detector leaves to a review.
+- A scan refuses a key of `[tests]` that it does not know, and `enabled = true` for a rule of a convention that
+  `[tests] conventions` does not name.
 - The heuristic writing rule `plain-negation` (`G.no-plus-noun` of ai-slop) gives the review skills each `no` before a
   noun phrase after a verb such as `has` or `needs`, after `there is`, or after `with`, as in `has no effect on`.
 - `review-record` writes the record of an adversarial review with its trees, findings, cost, and witnessed subagents,

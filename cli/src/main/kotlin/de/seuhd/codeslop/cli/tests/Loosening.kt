@@ -10,9 +10,10 @@ import java.nio.file.Path
 /**
  * `change-weakens-test` for the configuration: what the configuration [current] of the working tree checks less than
  * the configuration of a base revision. Each change is a rule, a test file, a data file, or a form of the exemption
- * comment that the scan no longer checks. It can also be a search of `[tests.searches]` that removes findings, or a
- * hook that no longer runs. A value of the wrong type in the base is absent, as [Config.lenient] reads it.
- * `scan-tests --check-baseline-against` and the hooks report it.
+ * comment that the scan no longer checks. It can also be a search of `[tests.searches]` that removes findings, a
+ * convention of `[tests] conventions` that the repository no longer follows, or a hook that no longer runs. A value of
+ * the wrong type in the base is absent, as [Config.lenient] reads it. `scan-tests --check-baseline-against` and the
+ * hooks report it.
  */
 class Loosening(
     base: Config,
@@ -43,6 +44,7 @@ class Loosening(
             addAll(added.map { "adds $it to [tests] exclude" })
             addAll(dropped(INCLUDE).map { "drops $it from [tests] include" })
             addAll(dropped(DataFiles.KEY).map { "drops $it from [tests] data" })
+            addAll(dropped(Scanner.CONVENTIONS).map { "drops $it from [tests] conventions" })
         }
     }
 

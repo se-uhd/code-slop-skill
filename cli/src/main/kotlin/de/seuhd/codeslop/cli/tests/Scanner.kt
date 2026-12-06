@@ -42,6 +42,12 @@ class Scanner(
             .filter { it.catalog == TESTS_CATALOG }
             .map { it.id }
             .toSet()
+    private val conventionRules =
+        catalog.rules
+            .filter { it.catalog == TESTS_CATALOG && it.config.string(CONVENTION) != null }
+            .map { it.id }
+            .toSet()
+    private val conventions = config.strings(CONVENTIONS).orEmpty().toSet()
     private val context = ScanContext(root, config, testFiles, profiles, files, languages)
     private val support = SupportFiles(testFiles, context)
 
@@ -108,7 +114,7 @@ class Scanner(
             }
         val order = compareBy<ScanFinding>({ it.path }, { it.line }, { it.rule })
         val failing = over.flatMap { it.value }.sortedWith(order)
-        val decisions = Decisions(root, config, testRules, context.data.unmatched())
+        val decisions = Decisions(root, config, testRules, context.data.unmatched(), conventionRules)
         val full = paths == null
         return ScanResult(
             failing,
@@ -215,7 +221,8 @@ class Scanner(
     ): Boolean {
         val ruleConfig = context.ruleConfig(rule)
         val excluded = ruleConfig.strings("exclude").orEmpty().any { Glob(it).matches(path) }
-        return ruleConfig.bool("enabled") != false && !excluded
+        val followed = rule !in conventionRules || rule in conventions
+        return ruleConfig.bool("enabled") != false && !excluded && followed
     }
 
     companion object {
@@ -223,6 +230,10 @@ class Scanner(
         const val EXEMPTION_COMMENT = "exemption-comment"
 
         private const val TESTS_CATALOG = "tests"
+        private const val CONVENTION = "convention"
+
+        /** The key of the rules of the conventions that the repository follows, such as a test of a controller. */
+        const val CONVENTIONS = "tests.conventions"
         private val STAND_INS = setOf("fixed-sleep", "uncontrolled-clock-or-locale")
 
         /**
