@@ -9,11 +9,42 @@ in the README. Every release is also a Git tag.
 
 - The heuristic writing rule `plain-negation` (`G.no-plus-noun` of ai-slop) gives the review skills each `no` before a
   noun phrase after a verb such as `has` or `needs`, after `there is`, or after `with`, as in `has no effect on`.
+- `review-record` writes the record of an adversarial review with its trees, findings, cost, and witnessed subagents,
+  and `check-review` refuses a push whose changes no chain of records covers (ADR 016).
+- `check-review` needs no record for a change of only copies of `vendor`, later pins of code-slop, and the paths and
+  lines of `[review] exempt`, and a review leaves such changes out.
+- With `[review] required = true`, `vendor` writes the Git hook `pre-push`, and `vendor --check` needs the `postinstall`
+  of mise that turns it on and the hooks of `Agent`, `SubagentStop`, and `PreToolUse`.
+- With `[review] required = true`, `vendor` writes `code-slop-pre-push` next to an own Git hook `pre-push`, and
+  `vendor --check` fails when that hook does not run it as a command.
+- `adversarial-review-diff --previous <record>` runs the verification pass of a fix round, and the skill ends with
+  `review-record` and picks a full or a short review and its reviewers by the changed files.
+- With `[review] required = true`, the hooks guard each push before a shell command, and a push from a clone outside
+  the project to a remote of the project gets the check of the records of the project.
+- With `[review] required = true`, the launcher refuses `review-record --maintainer` and a write of `alias.*`,
+  `core.hooksPath`, an include of the Git configuration, or a path below `<git-common-dir>/code-slop/`.
+- After each shell command and at the end of a turn, the hooks name a changed Git hook and each push that no review
+  record covers.
+- At the end of a turn, the Stop hook reminds of unpushed commits by `[review] remind-commits` and `remind-hours`.
+- The check of posts follows the script that `sh`, `source`, a dot, a redirection of the standard input, or a path with
+  a shebang runs.
 
 ### Changed
 
 - `rules/ai-slop/` copies the rules of ai-slop-skill 2026-12_rev1, where the example of `G.no-prose-listicle` negates
   the verb ("The service does not offer an API with scoped access.").
+- The report of an adversarial review has a heading `### F<n>.` with `Severity:`, `Files:`, and `Status:` for each
+  finding, and the briefs of a change hold its claims, the rollout, and mutants as evidence.
+- code-slop sets `[review] required = true`, and its `.githooks/pre-push` checks a push once the remote pins
+  2026-12_rev4.
+- The pi extension passes edits and writes to the launcher.
+
+### Fixed
+
+- The runner of the hooks finds the repository without the `GIT_DIR` of a linked worktree, so a commit and a push there
+  run the jar of the worktree instead of failing with a wrong cause.
+- For `sh -s` with arguments, `sh -`, and `sh -euo pipefail` without a script, the check of posts reads the standard
+  input, which it skipped.
 
 ## [2026-12_rev3] - 2026-12-05
 
