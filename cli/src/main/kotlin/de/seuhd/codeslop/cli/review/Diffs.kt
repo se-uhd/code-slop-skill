@@ -9,10 +9,14 @@ class Diffs(
     private val root = trees.root
     private val emptyTree get() = trees.emptyTree
 
-    /** The texts of the lines that a diff removes from a file and adds to it. */
+    /**
+     * The texts of the lines that a diff removes from a file and adds to it, and whether the diff changes the mode of
+     * the file or gives it a mode other than that of a regular file that is not executable.
+     */
     data class Change(
         val removed: List<String>,
-        val added: List<String>
+        val added: List<String>,
+        val mode: Boolean
     )
 
     /** The changed lines of each file from the tree [from] to the tree [to]: the added and the removed lines. */
@@ -21,8 +25,8 @@ class Diffs(
         to: String
     ): Map<String, Int> =
         Git
-            .run(root, "diff", "--no-renames", "--numstat", from, to)
-            ?.lines()
+            .run(root, "diff", *PLAIN, "--no-renames", "--numstat", "-z", from, to)
+            ?.split('\u0000')
             ?.mapNotNull { line ->
                 val fields = line.split('\t', limit = NUMSTAT_FIELDS)
                 if (fields.size < NUMSTAT_FIELDS) return@mapNotNull null
@@ -32,9 +36,9 @@ class Diffs(
             .orEmpty()
 
     /**
-     * The lines of [path] that the diff from [from] to [to] removes and adds. A changed line is in a hunk, so that the
-     * header of a file does not count. A line ends at a line feed, as in Git, and loses the carriage return before it.
-     * A carriage return in the line stays in its text.
+     * The lines of [path] that the diff from [from] to [to] removes and adds, with the bytes of a binary file as text.
+     * A changed line is in a hunk, so that the header of a file does not count. A line ends at a line feed, as in Git,
+     * and loses the carriage return before it. A carriage return in the line stays in its text.
      */
     fun change(
         from: String,
@@ -44,16 +48,21 @@ class Diffs(
         val removed = mutableListOf<String>()
         val added = mutableListOf<String>()
         var inHunk = false
-        val diff = Git.run(root, "diff", "--no-renames", "-U0", from, to, "--", path).orEmpty()
+        var mode = false
+        val diff =
+            Git
+                .run(root, "--literal-pathspecs", "diff", *PLAIN, "--text", "--no-renames", "-U0", from, to, "--", path)
+                .orEmpty()
         for (line in diff.split('\n').map { it.removeSuffix("\r") }) {
             when {
                 line.startsWith("diff ") -> inHunk = false
                 line.startsWith("@@") -> inHunk = true
                 inHunk && line.startsWith("-") -> removed += line.substring(1)
                 inHunk && line.startsWith("+") -> added += line.substring(1)
+                MODE.matches(line) -> mode = true
             }
         }
-        return Change(removed, added)
+        return Change(removed, added, mode)
     }
 
     /** The text of [path] in [revision], or null when it has no such file. */
@@ -100,6 +109,13 @@ class Diffs(
 
     private companion object {
         const val NUMSTAT_FIELDS = 3
+
+        // ADR-016 the diff that Git writes without the external program, the colors, and the text conversion of the
+        // configuration of the user
+        private val PLAIN = arrayOf("--no-ext-diff", "--no-color", "--no-textconv")
+
+        // ADR-016 a line of the header of a file that changes its mode, or that gives a mode other than 100644
+        private val MODE = Regex("""^(?:old mode|new mode) .*|^(?:new|deleted) file mode (?!100644$).*""")
         private val BLAME = Regex("""^([0-9a-f]{40,64}) \d+ \d+""")
     }
 }
