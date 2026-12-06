@@ -2,8 +2,8 @@
 # The last job of cli leaves out only the packages of the other jobs, so a new package runs there, and a package missing
 # from a list runs twice instead of not at all. scripts/pit-job.sh runs a job, also on a laptop.
 #
-# - Each night, and on a manual run on main, every job runs PIT over all of its classes. It keeps the report and its
-#   commit in the cache of main, under a key over the settings of PIT and the toolchain.
+# - Each night, and on a manual run on main, every job runs PIT over all of its classes. It keeps the report, its
+#   commit, and its mise.toml in the cache of main, under a key over the settings of PIT.
 # - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
 #   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches
 #   of its own merge ref, which its later runs would restore first. Without such a report, or for a change that no class
@@ -121,11 +121,12 @@ jobs:
           name: gradle-dependencies
           path: ${{ runner.temp }}/gradle-dependencies
 
-      # The key of a report: the job, the settings of PIT, the jobs, and the toolchain, and the run that wrote it.
+      # The key of a report: the job, the settings of PIT and of the jobs, and the run that wrote it. The report holds
+      # the mise.toml of its run, which scripts/pit-job.sh compares with that of the change.
       - name: Name the report of PIT
         id: key
         env:
-          PREFIX: pit-report-${{ matrix.id }}-${{ hashFiles('build-logic/**', 'gradle.properties', 'gradle/libs.versions.toml', 'mise.toml', '.github/workflows/pitest.yml', 'scripts/pit-job.sh') }}-
+          PREFIX: pit-report-${{ matrix.id }}-${{ hashFiles('build-logic/**', 'gradle.properties', 'gradle/libs.versions.toml', '.github/workflows/pitest.yml', 'scripts/pit-job.sh') }}-
         run: echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
 
       # ADR-011 the newest report on main, and only when no other ref has a cache of the same key, which the restore
