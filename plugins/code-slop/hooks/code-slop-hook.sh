@@ -512,6 +512,13 @@ hooksstate() {
     printf '%s\n' "$state"
 }
 
+# The text $1 as the state file of the guard holds it. As PushWatch of the CLI writes them, a backslash, a line feed, a
+# carriage return, and a tab become \\, \n, \r, and \t.
+escaped() {
+    printf '%s\n' "$1" | sed -e 's/\\/\\\\/g' -e "s/$(printf '\r')/\\\\r/g" -e "s/$(printf '\t')/\\\\t/g" |
+        awk '{ printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }'
+}
+
 # The root of the worktree of the working directory of the event, as the CLI picks it. It is the root of the worktree of
 # the launcher when that directory is outside the repository of the common Git directory $common.
 eventroot() {
@@ -538,8 +545,8 @@ watched() {
     tab=$(printf '\t')
     grep -q -E "^(note|change)$tab" "$state" && return 0
     worktree=$(eventroot)
-    [ "$(grep -F "hooks$tab$worktree$tab" "$state" | head -n 1)" = "hooks$tab$worktree$tab$(hooksstate "$worktree")" ] ||
-        return 0
+    entry=hooks$tab$(escaped "$worktree")$tab
+    [ "$(grep -F "$entry" "$state" | head -n 1)" = "$entry$(escaped "$(hooksstate "$worktree")")" ] || return 0
     [ -n "$(find "$common/logs/refs/remotes" -type f -newer "$state" 2>/dev/null | head -n 1)" ]
 }
 

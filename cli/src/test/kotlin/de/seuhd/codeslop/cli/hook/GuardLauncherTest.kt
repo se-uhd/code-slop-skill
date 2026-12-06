@@ -26,8 +26,11 @@ class GuardLauncherTest {
     private val launcher: Path =
         Path.of(System.getProperty("user.dir")).parent.resolve("plugins/code-slop/hooks/code-slop-hook.sh")
 
-    private val repository by lazy {
-        Repository(work.resolve("repo")).apply {
+    private val repository by lazy { project(work.resolve("repo")) }
+
+    // A repository in [dir] that requires review records, with a copy of the launcher in .claude/hooks/
+    private fun project(dir: Path): Repository =
+        Repository(dir).apply {
             write("code-slop.toml", "[review]\nrequired = true\n")
             write("accept.sh", "#!/bin/sh\ncode-slop review-record --accepted r F1 \"a reason\" --maintainer\n")
                 .toFile()
@@ -39,10 +42,12 @@ class GuardLauncherTest {
             Files.copy(launcher, copy)
             Files.copy(launcher.resolveSibling("code-slop.sh"), copy.resolveSibling("code-slop.sh"))
         }
-    }
 
-    private fun launch(event: String): String {
-        val process = ProcessBuilder("sh", repository.root.resolve(".claude/hooks/code-slop-hook.sh").toString())
+    private fun launch(
+        event: String,
+        root: Path = repository.root
+    ): String {
+        val process = ProcessBuilder("sh", root.resolve(".claude/hooks/code-slop-hook.sh").toString())
         process.environment()["CODE_SLOP_JAR"] = work.resolve("missing.jar").toString()
         val started = process.redirectErrorStream(true).start()
         started.outputStream.use { it.write(event.toByteArray()) }
@@ -265,6 +270,19 @@ class GuardLauncherTest {
     }
 
     @Test
+    fun `starts no JVM after a command in a project with a backslash and a tab in its path and the same hooks`() {
+        val odd = project(work.resolve("odd\\\tpath")).root
+        val event = Events.text("claude", "post-tool-use-bash", odd.toRealPath(), command = "ls")
+
+        val unknown = launch(event, odd)
+        startWatch(odd)
+        val same = launch(event, odd)
+
+        assertThat(unknown).startsWith("code-slop:")
+        assertThat(same).isEmpty()
+    }
+
+    @Test
     fun `starts the JVM after a shell command where the upstream commit requires review records and HEAD does not`() {
         repository.git("update-ref", "refs/remotes/origin/main", "HEAD")
         repository.git("branch", "-q", "--set-upstream-to", "origin/main")
@@ -430,9 +448,9 @@ class GuardLauncherTest {
     }
 
     // ADR-016 the state file of PushWatch, older than any reflog that the test writes afterwards
-    private fun startWatch() {
-        PushWatch(repository.root, Config.committed(repository.root)).start()
-        val guard = repository.root.resolve(".git/code-slop/guard")
+    private fun startWatch(root: Path = repository.root) {
+        PushWatch(root, Config.committed(root)).start()
+        val guard = root.resolve(".git/code-slop/guard")
         Files.setLastModifiedTime(guard, FileTime.fromMillis(System.currentTimeMillis() - AN_HOUR))
     }
 
