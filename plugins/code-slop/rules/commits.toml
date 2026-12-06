@@ -1,4 +1,5 @@
-# The general catalog of the rules for commit messages, which check-commit applies where a repository chooses a format.
+# The general catalog of the rules for commit messages, which check-commit applies where the configuration of a
+# repository sets a format.
 # The format is Conventional Commits 1.0.0, or a plain subject without a type: the subject says what changed, and an
 # optional body after a blank line says why. A repository can require a body and choose a body of bullets, in which an
 # optional sentence before the bullets summarizes the change and a decision record holds a longer argument.
@@ -38,7 +39,7 @@ id = "no-period-after-subject"
 title = "The subject does not end with a period"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "Where the repository asks for it, the subject is a title, not a sentence, and ends without a period."
+principle = "Where the configuration of the repository asks for it, the subject is a title, not a sentence, and ends without a period."
 rationale = "A period spends a character of the subject and differs from the rest of the history."
 fix = "Delete the period."
 exemption = "None."

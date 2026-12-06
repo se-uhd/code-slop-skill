@@ -29,20 +29,20 @@ line in the string can look like a comment or a pin.
 PIT runs without the full mutation matrix, so the report names only the first test that killed a mutant. This test is
 enough for the choice: A change makes a killed mutant survive only if it changes every test that kills the mutant, and
 the test that the report names is one of them. This holds while the tests do not depend on each other. A mutant that
-timed out names no test, so a change of any test chooses its class.
+timed out names no test, so the run of PIT for a change of any test covers its class.
 
 ## The report that a change may use
 
-A pull request must not choose its own report. GitHub scopes the cache by ref, as the documentation of [dependency
-caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) states: A run restores
-a cache of its own ref first, then one of the base branch of a pull request, then one of the default branch. A pull
-request writes its caches to its merge ref `refs/pull/<n>/merge`, and such a cache "cannot be restored by the base
-branch or other pull requests targeting that base branch". The documentation says that only re-runs of the pull request
-restore it, but the name of the ref is the same for every push of the pull request, and the decision does not depend on
-which of its runs restores it. Only runs of events such as `push`, `schedule`, and `workflow_dispatch` on the default
-branch write its cache, and only people with write access start them there. So a pull request can write a report to its
-merge ref in one commit and remove the step that wrote it in the next, and its later runs restore that report first.
-Therefore `pitest.yml`:
+The author of a pull request must not choose its report. GitHub scopes the cache by ref, as the documentation of
+[dependency caching](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) states: A
+run restores a cache of its own ref first, then one of the base branch of a pull request, then one of the default
+branch. A pull request writes its caches to its merge ref `refs/pull/<n>/merge`, and such a cache "cannot be restored by
+the base branch or other pull requests targeting that base branch". The documentation says that only re-runs of the pull
+request restore it, but the name of the ref is the same for every push of the pull request, and the decision does not
+depend on which of its runs restores it. Only runs of events such as `push`, `schedule`, and `workflow_dispatch` on the
+default branch write its cache, and only people with write access start them there. So a pull request can write a report
+to its merge ref in one commit and remove the step that wrote it in the next, and its later runs restore that report
+first. Therefore `pitest.yml`:
 
 * keeps a report only from a full run on `main` that passes, started by the night or by hand;
 * looks up the newest cache of the key of the report on `main` through the REST API (`scripts/pit-cache.sh`, with

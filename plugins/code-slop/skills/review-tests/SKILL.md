@@ -57,7 +57,7 @@ apply the deterministic rules by reading the code, with the examples of the prof
 4. **Judgment.** Go through the test files, all of them in a small repository and the files with the most production
    code behind them in a large one, and say which files you read. Apply the rules with the detection class `judgment` or
    `heuristic`. For every finding, read the production code, and give the evidence that the field `evidence` of its
-   group in `rules/tests.toml` names. A finding of `tests-that-cannot-fail` names a concrete change to the production
+   group in `rules/tests.toml` holds. A finding of `tests-that-cannot-fail` names a concrete change to the production
    code that breaks the behavior while the test passes. A finding of `coupled-to-implementation-details` names a
    refactoring that keeps the behavior and makes the test fail. For a finding of `repeats-production-text`, decide
    whether the text is a contract (a requirement, the API definition, a document) or incidental. Then decide whether the

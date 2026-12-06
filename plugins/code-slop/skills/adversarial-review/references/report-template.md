@@ -7,7 +7,7 @@ headings of the form `### F<n>.`.
 ## 1. Scope
 
 The status: `running`, `stopped`, or `complete`. The repository, the commit, and the state of the working tree, and for
-a diff the base, the target, and the count of changed files and lines. The scope also names these facts:
+a diff the base, the target, and the count of changed files and lines. The section Scope also names these facts:
 
 - the version of code-slop and the client;
 - for a diff, the kind of the review (`full`, `short`, or `verify`) and the reason for it, and for `verify` the id of
@@ -21,8 +21,8 @@ a diff the base, the target, and the count of changed files and lines. The scope
   in which the tools ran;
 - a stopped run that this run cleaned up, with the path of its scratch directory.
 
-After `code-slop review-record`, the scope of a diff also names the id of the record and the cost of the review as the
-record shows it, such as the time and the tokens of each subagent.
+After `code-slop review-record`, the section Scope of a diff also names the id of the record and the cost of the review
+from the record, such as the time and the tokens of each subagent.
 
 ## 2. Summary
 

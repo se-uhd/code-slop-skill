@@ -383,7 +383,7 @@ Exemption: `code-slop: allow undiscovered-test <reason>`
 - Not in `shell/bats`: Bats runs the files that the command names, which the scanner does not read.
 - Not in `swift/xctest`: A method whose name does not start with test can be a helper, so only the review can identify a
   forgotten test.
-- Not in `typescript`: The configuration of the runner decides which files are tests, which the scanner does not read.
+- Not in `typescript`: The configuration of the runner sets which files are tests, which the scanner does not read.
 
 ### assertion-not-awaited: An asynchronous assertion that nobody awaits
 
@@ -801,7 +801,7 @@ while the code is correct.
 
 ### fixed-wait-to-settle: A fixed wait
 
-The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` does not decide.
+The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` leaves out.
 
 Why: A slower machine fails the test, and a faster one wastes the time.
 
@@ -928,7 +928,7 @@ References:
 
 One test checks many behaviors, or has many assertions without a message.
 
-Why: A failure does not tell which behavior broke.
+Why: The failure message does not name the behavior that broke.
 
 Fix: Split the test into one test per behavior.
 
@@ -1050,9 +1050,9 @@ does not answer.
 
 Fix: Let the stubs and the fixtures read the table, or add a test or a fixture for each row.
 
-Detection: judgment. A scanner cannot tell which value of a row names the row, or what a test of the row needs, such as
-a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in six
-repositories. None of them was a row of a table without a test.
+Detection: judgment. A scanner cannot tell which value of a row identifies the row, or what a test of the row needs,
+such as a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in
+six repositories. None of them was a row of a table without a test.
 
 Exemption: `code-slop: allow data-row-without-test <reason>`
 

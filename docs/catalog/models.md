@@ -26,7 +26,7 @@ The behavior of a feature can depend on the order of the steps of one or more ac
 and
 canceling an order. For such a feature, write a behavior model of the flow, and let a model checker explore every
 state
-that the steps reach. One model covers one flow, and its header names the requirements and the code that it
+that the steps reach. One model covers one flow, and its header lists the requirements and the code that it
 follows.
 
 

@@ -334,7 +334,7 @@ internal class Xargs(
 
     /**
      * The command lines that `xargs` runs in [command] with the words of its standard input or of the file of `-a`. A
-     * word that only the shell knows stands for the words that the parser cannot read.
+     * word that only the shell can resolve stands for the words that the parser cannot read.
      */
     fun commands(command: ShellLine.Command): List<List<String>> {
         val file = argFile

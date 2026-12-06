@@ -128,7 +128,7 @@ scope, the findings, or the commands of the review, and a line that asks for an 
 report. `plugins/code-slop/rules/ai-slop/` is a generated copy of the rules of
 [ai-slop-skill](https://github.com/se-uhd/ai-slop-skill) at a pinned version, which the review skills apply with
 judgment. The writing rules are generated from se-uhd/ai-slop-skill; its author licenses that content to this
-repository under MIT. A repository opts in per kind of text:
+repository under MIT. The maintainer of a repository opts in per kind of text:
 
 ```toml
 [writing]

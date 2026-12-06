@@ -42,7 +42,8 @@ object TropesText {
 
     /**
      * The catalog in the local [files], concatenated in the order given, with the checks of a download and as UTF-8, so
-     * that [Tropes.describe] gives the hash of the bytes of the files. A failure names the files and the reason.
+     * that [Tropes.describe] gives the hash of the bytes of the files. The message of a failure names the files and the
+     * reason.
      */
     fun read(files: List<Path>): Result<String> {
         val bytes = ByteArrayOutputStream()

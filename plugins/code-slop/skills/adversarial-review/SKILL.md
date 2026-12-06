@@ -9,12 +9,12 @@ metadata:
 
 # Adversarial review of a repository
 
-With this skill, the agent tries to break the code of a repository and reports only the defects that it can show.
-One reviewer per area looks for defects without the findings of the other reviewers. Disprovers then try to disprove
-each finding, and the report lists the findings that survive, the most severe first. Each finding names the cause of
-its defect, and its fix removes that cause where it starts. The reviewers report a workaround, a shortcut, or a
-weakened check as a defect, and they never propose one as a fix. The agent changes nothing in the repository. It
-writes its report and works in scratch copies outside the repository.
+With this skill, the agent tries to break the code of a repository and reports only the defects that it can show. One
+reviewer per area looks for defects without the findings of the other reviewers. Disprover subagents then try to
+disprove each finding, and the report lists the findings that survive, the most severe first. Each finding names the
+cause of its defect, and its fix removes that cause where it starts. The reviewers report a workaround, a shortcut, or a
+weakened check as a defect, and they never propose one as a fix. The agent changes nothing in the repository. It writes
+its report and works in scratch copies outside the repository.
 
 ## Client and paths
 
@@ -42,7 +42,7 @@ or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slo
 
 ## Rules of the review
 
-A subagent knows only its brief, so every brief repeats these rules.
+A subagent gets only its brief, so every brief repeats these rules.
 
 1. **Read-only.** Do not edit, commit, check out, stash, fetch, or add a worktree in the repository, and do not run its
    build there, because a build writes its output. The one exception is the last step of `adversarial-review-diff`:
@@ -139,7 +139,7 @@ A subagent knows only its brief, so every brief repeats these rules.
 5. **Merge.** Merge the findings as the reviewers return them. Findings with the same cause at the same place become
    one, with the rule of the first area and the names of the others. A cause with effects at different places gives
    one finding per effect, each naming the shared cause and fix. Remove a finding that `checks.txt` already reports.
-   A finding without the evidence that its group names becomes a question of the report.
+   A finding without the evidence of its group becomes a question of the report.
 
 6. **Disproving pass.** Give the merged findings to new subagents with the disproving brief of
    `references/briefs.md`, because a reviewer tends to defend its own findings. Three disprovers check the findings by

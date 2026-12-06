@@ -59,7 +59,7 @@ hand, and tell the user that no check compares the diagram with the model (`diag
   `abstract sig Status {}` and `one sig OPEN, PAID, CANCELED extends Status {}`.
 - A field of a value sig, such as `Text`, `Number`, or `Bool`, stands for the values of a property at the limits of its
   rules. The one sigs of `Text` and `Number` name these values, such as `ShortText`, `LongestText`, `TooLongText`,
-  `BelowMin`, `Min`, `Max`, and `AboveMax`. A one sig can also name a value that the store refuses, such as
+  `BelowMin`, `Min`, `Max`, and `AboveMax`. A one sig can also stand for a value that the store refuses, such as
   `TextWithNul` for a text column of PostgreSQL. Do not use the built-in sig `String` for a property: The Alloy Analyzer
   has no string atom without a literal, so the class has no instance, and the class diagram fails.
 - The predicate `valid<Sig><Field>` states which of these values the code accepts for a property, and a function

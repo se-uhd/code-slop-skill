@@ -41,7 +41,7 @@ form that no release had.
   words, and the key of a group has 1 to 5 words, with one word only when the title of the group has one word, such as
   `robustness`.
 * The field `id` of each rule and each group of `plugins/code-slop/rules/<catalog>.toml` holds the key. The field
-  `group` of a rule names its group, and a rule of a catalog without groups has no field `group`. The rename keeps the
+  `group` of a rule holds its group, and a rule of a catalog without groups has no field `group`. The rename keeps the
   order of the rules, and the findings of the writing rules on one line keep the order of the catalog.
 * The catalog check refuses a key that breaks its form, a key that two rules or groups share or that a reference of
   `rules/references.toml` has, and a key with a common abbreviation of `define-abbreviations` in lowercase or with a

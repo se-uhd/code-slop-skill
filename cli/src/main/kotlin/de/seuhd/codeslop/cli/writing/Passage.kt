@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.writing
 
 /**
- * A kind of text, as the field `kinds` of a rule of `rules/writing.toml` names it. The files and the commits of a
+ * A kind of text, as the field `kinds` of a rule of `rules/writing.toml` holds it. The files and the commits of a
  * repository hold some kinds. The others are the texts of a session: what an agent posts, such as a pull request, what
  * it hands to a subagent or gets back from one, and what it replies.
  */

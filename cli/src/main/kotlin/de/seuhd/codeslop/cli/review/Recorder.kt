@@ -73,7 +73,7 @@ class Recorder(
 
     /**
      * Accepts the finding [findingId] of the record [id] with [reason], when a verification pass confirmed it or the
-     * [maintainer] accepts it in a terminal, outside a session of an agent. The record names it.
+     * [maintainer] accepts it in a terminal, outside a session of an agent. The record holds it.
      */
     fun accept(
         id: String,

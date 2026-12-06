@@ -29,14 +29,16 @@ data class WritingContext(
     /** The terms and variants of the glossary of the repository, which define the abbreviations among them. */
     val glossary: Set<String> = emptySet(),
     /** The keys of the rules of a convention that the repository follows, from `[writing] conventions`. */
-    val conventions: Set<String> = emptySet()
+    val conventions: Set<String> = emptySet(),
+    /** The nouns of `[writing] programs`, `things`, and `texts`, which take these classes in place of the rule's. */
+    val nouns: Map<NounClass, Set<String>> = emptyMap()
 ) {
     companion object {
         private const val GLOSSARY = "GLOSSARY.md"
 
         /**
-         * The context of the repository at [root] with [config]: its avoided words, the maximum and the conventions of
-         * `[writing]`, and the names of the glossary of `[vocabulary] glossary`, or of `GLOSSARY.md` without that key.
+         * The context of the repository at [root] with [config]: its avoided words, the maximum, the conventions, and
+         * the nouns of `[writing]`, and the names of the glossary of `[vocabulary] glossary` or of `GLOSSARY.md`.
          */
         fun of(
             config: Config,
@@ -57,7 +59,8 @@ data class WritingContext(
                 WritingSettings.maxSentenceWords(table),
                 vocabularyKinds = vocabularyKinds,
                 glossary = glossary.flatMap { it.names }.toSet(),
-                conventions = table.strings("conventions").orEmpty().toSet()
+                conventions = table.strings("conventions").orEmpty().toSet(),
+                nouns = NounClass.lists(table)
             )
         }
     }

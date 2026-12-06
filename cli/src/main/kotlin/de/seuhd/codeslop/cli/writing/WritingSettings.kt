@@ -3,7 +3,7 @@ package de.seuhd.codeslop.cli.writing
 import de.seuhd.codeslop.cli.config.Config
 
 /**
- * The types of the settings of `[writing]`. A key that the table does not know, a value of the wrong type, and a
+ * The types of the settings of `[writing]`. An unknown key, a value of the wrong type, and a
  * `max-sentence-words` above the maximum of the rule without a reason are problems. Each of them would turn a check
  * off or loosen it without a word in the configuration.
  */
@@ -22,25 +22,25 @@ object WritingSettings {
             addAll(
                 listOfNotNull(
                     "[writing] kinds is no array of strings, as in kinds = [\"comment\"].".takeUnless {
-                        table.value("kinds").let { kinds ->
-                            kinds == null ||
-                                (kinds is List<*> && kinds.all { it is String })
-                        }
+                        strings(table.value("kinds"))
                     },
                     "[writing] exclude is no array of tables.".takeUnless {
                         table.value("exclude").let { it == null || it is List<*> }
                     },
                     "[writing] conventions is no array of rule keys, as in conventions = [\"sentence-case-headings\"]."
-                        .takeUnless {
-                            table.value("conventions").let { ids ->
-                                ids == null || (ids is List<*> && ids.all { it is String })
-                            }
-                        },
+                        .takeUnless { strings(table.value("conventions")) },
                     maxWords(table.value(MAX_WORDS), max)
                 )
             )
+            addAll(
+                NounClass.entries.mapNotNull { it.key }.filterNot { strings(table.value(it)) }.map {
+                    "[writing] $it is no array of nouns, as in $it = [\"<noun>\"]."
+                }
+            )
             addAll(rules(table))
         }
+
+    private fun strings(value: Any?): Boolean = value == null || (value is List<*> && value.all { it is String })
 
     private fun maxWords(
         value: Any?,
@@ -87,5 +87,6 @@ object WritingSettings {
     private const val MAX_WORDS = "max-sentence-words"
     private const val MIN_REASON_WORDS = 2
     private val SPACE = Regex("""\s+""")
-    private val KEYS = listOf("kinds", "exclude", MAX_WORDS, "conventions", "rules")
+    private val KEYS =
+        listOf("kinds", "exclude", MAX_WORDS, "conventions", "rules") + NounClass.entries.mapNotNull { it.key }
 }

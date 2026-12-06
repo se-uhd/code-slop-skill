@@ -51,7 +51,8 @@ References:
 
 ### no-period-after-subject: The subject does not end with a period
 
-Where the repository asks for it, the subject is a title, not a sentence, and ends without a period.
+Where the configuration of the repository asks for it, the subject is a title, not a sentence, and ends without a
+period.
 
 Why: A period spends a character of the subject and differs from the rest of the history.
 

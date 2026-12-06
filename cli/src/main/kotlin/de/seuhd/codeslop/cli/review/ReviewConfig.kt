@@ -5,9 +5,9 @@ import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.util.Glob
 
 /**
- * The table `[review]` of `code-slop.toml` (ADR 016). Each key has the default of `docs/checks.md`, and a key that the
- * table does not know, a value of the wrong type, and a limit below 0 throw a [ConfigException] that names the key.
- * [stricter] merges the tables of two commits into the stricter rules of both.
+ * The table `[review]` of `code-slop.toml` (ADR 016). Each key has the default of `docs/checks.md`, and an unknown key,
+ * a value of the wrong type, and a limit below 0 throw a [ConfigException] that names the key. [stricter] merges the
+ * tables of two commits into the stricter rules of both.
  */
 class ReviewConfig private constructor(
     /** Whether the check of a push needs a review record. */
