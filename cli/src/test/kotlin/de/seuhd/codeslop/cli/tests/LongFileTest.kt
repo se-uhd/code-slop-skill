@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.tests
 
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -10,8 +11,9 @@ import java.nio.file.Path
 import java.time.Duration
 
 /**
- * A test file of 50,000 lines scans in less than 5 seconds, so that a hook that scans a changed file synchronously ends
- * before a client gives up on it. Each case is a form that took quadratic time in the second adversarial review.
+ * A test file of 50,000 lines scans in less than 5 seconds of CPU time, so that a hook that scans a changed file
+ * synchronously ends before a client gives up on it. Each case is a form that took quadratic time in the second
+ * adversarial review.
  */
 class LongFileTest {
     @TempDir
@@ -35,18 +37,16 @@ class LongFileTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("forms")
-    fun `scans a test file of 50,000 lines in less than 5 seconds`(form: Form) {
+    fun `scans a test file of 50,000 lines in less than 5 seconds of CPU time`(form: Form) {
         val file = root.resolve(form.path)
         Files.createDirectories(file.parent)
         Files.writeString(file, form.text())
         val scanner = Scanner(root, Config.EMPTY, files = listOf(form.path))
 
-        val start = System.nanoTime()
-        val result = scanner.scan(listOf(form.path), Baseline(emptyMap()))
-        val elapsed = Duration.ofNanos(System.nanoTime() - start)
+        val (result, work) = withCpuTime { scanner.scan(listOf(form.path), Baseline(emptyMap())) }
 
         assertThat(result.failures).isEmpty()
-        assertThat(elapsed).isLessThan(Duration.ofSeconds(MAX_SECONDS))
+        assertThat(work).isLessThan(Duration.ofSeconds(MAX_SECONDS))
     }
 
     companion object {

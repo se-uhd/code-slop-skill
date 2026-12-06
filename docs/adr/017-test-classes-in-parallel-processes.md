@@ -48,4 +48,8 @@ below its temporary folder.
 * A test that writes outside its temporary folder, or changes a file of the checkout, can fail when another class reads
   that file at the same time. A new test keeps its files in its folder of `@TempDir`.
 * A runner of CI with 4 processors runs 2 JVMs.
+* The other JVMs lengthen the time on the clock. In the first run of CI with 2 JVMs, two scans of `LongFileTest` took
+  more than 5 seconds, which they take less than 2 seconds for on a laptop. A test that bounds the work of the code
+  therefore measures the CPU time of its thread (`withCpuTime`), and keeps a wide limit on the clock against a hang. A
+  test of a timeout, such as the end of a Git call that runs too long, keeps the time on the clock.
 * PIT keeps its own processes and the number of threads of `-PpitThreads` (ADR 011).
