@@ -20,6 +20,11 @@ lower, as `mutation --tool pit --targets` chooses them:
 
 These classes have to meet the thresholds. Without the report, or after a change that no class explains, such as a
 resource, a build file, or a test file with a class that other tests can use, the job runs over all of its classes.
+A change of `mise.toml` counts unless it changes only comment lines, blank lines, and the pins in the table `[tools]`
+of the tools that no build or test starts: the checks of the workflows and the release of code-slop that
+`.githooks/pre-push` runs. The full run keeps its `mise.toml` next to the report for this comparison, so the new pin of
+that release after each release keeps the report. A change of a file with a multi-line string always counts, since a
+line in the string can look like a comment or a pin.
 
 PIT runs without the full mutation matrix, so the report names only the first test that killed a mutant. This test is
 enough for the choice: A change makes a killed mutant survive only if it changes every test that kills the mutant, and
@@ -47,7 +52,7 @@ Therefore `pitest.yml`:
   merge ref replaces Java or Gradle.
 
 The artifact of the newest night run would come from `main` too, but the cache keeps the key over the settings of PIT
-and the toolchain and needs no search over the runs. The choice also checks the report, and it runs over all classes of
+and needs no search over the runs. The choice also checks the report, and it runs over all classes of
 the job unless each of these holds:
 
 * the commit of the full run is an ancestor of the base branch of the pull request (`--base`), or of `HEAD` for a push;
