@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.tests
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.support.Repository
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Duration
 
 class ScannerTest {
     @TempDir
@@ -364,19 +366,22 @@ class ScannerTest {
     }
 
     @Test
-    @Timeout(LINEAR_SECONDS)
+    @Timeout(HANG_SECONDS)
     fun `finds the loops of a long file in one pass`() {
         repository.write("tests/long.bats", "@test \"x\" {\n" + "  sleep 1\n".repeat(LINES) + "}\n")
         repository.write(path, "fun a() {\n" + "    Thread.sleep(1)\n".repeat(LINES) + "}\n")
 
-        val result = Scanner(repository.root, Config.EMPTY).scan(listOf("tests/long.bats", path))
+        val (result, work) =
+            withCpuTime { Scanner(repository.root, Config.EMPTY).scan(listOf("tests/long.bats", path)) }
 
         assertThat(result.errors).hasSize(2 * LINES)
+        assertThat(work).isLessThan(Duration.ofSeconds(LINEAR_SECONDS))
     }
 
     private companion object {
         const val LINES = 20_000
         const val LINEAR_SECONDS = 20L
+        const val HANG_SECONDS = 120L
     }
 
     @Test
