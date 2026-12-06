@@ -18,13 +18,9 @@ class PushReflogs(
 ) {
     private val logs: Path = common.resolve("logs").resolve(REMOTES)
     private val entries: Map<String, List<Entry>> = read()
-    private val remotes: List<String> by lazy {
-        Git
-            .run(root, "remote")
-            ?.lines()
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
-    }
+
+    // Without remotes, the list holds an empty name, which starts no path of a reflog
+    private val remotes: List<String> by lazy { Git.run(root, "remote")?.lines().orEmpty() }
 
     /** The last entry of each reflog, by its path below `logs/refs/remotes/`. */
     val lasts: Map<String, Last> =

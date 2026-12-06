@@ -8,7 +8,10 @@ import java.nio.file.StandardOpenOption
 
 /** The files of the state of the hooks in the directory of code-slop, which the hooks of parallel calls share. */
 object StateFiles {
-    /** Runs [action] under the lock on the file [lock] of the directory [dir], which it creates. */
+    /**
+     * Runs [action] under the lock on the file [lock] of the directory [dir], which it creates. The lock lasts until
+     * the channel of the file closes.
+     */
     fun <T> locked(
         dir: Path,
         lock: String,
@@ -16,7 +19,8 @@ object StateFiles {
     ): T {
         Files.createDirectories(dir)
         return FileChannel.open(dir.resolve(lock), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
-            channel.lock().use { action() }
+            channel.lock()
+            action()
         }
     }
 
