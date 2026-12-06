@@ -2,10 +2,12 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
+import de.seuhd.codeslop.cli.review.Briefs
 import de.seuhd.codeslop.cli.review.RecordStore
 import de.seuhd.codeslop.cli.review.ReviewRecord
 import de.seuhd.codeslop.cli.review.Reviews
 import de.seuhd.codeslop.cli.review.Trees
+import de.seuhd.codeslop.cli.review.WitnessCheck
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -170,6 +172,84 @@ class ReminderTest {
         assertThat(blocked["decision"]).isEqualTo("block")
         assertThat(blocked["reason"].toString()).doesNotContain("unpushed", "not pushed")
         assertThat(blocked["systemMessage"].toString()).contains("not pushed")
+    }
+
+    @Test
+    fun `notes the commits of a branch without an upstream that no remote has, from the commit before them`() {
+        val base = reviews.head()
+        reviews.repository.git("checkout", "-q", "-b", "topic")
+        commits(5)
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains("topic", "5 commits", "${base.take(12)}..HEAD")
+    }
+
+    @Test
+    fun `notes an unpushed commit from the hour that remind-hours names`() {
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = true\nremind-hours = 2\n")
+        reviews.repository.commit("chore: remind after two hours\n\n- Remind after two hours")
+        val config = Config.committed(reviews.root)
+        val committed = reviews.repository.git("log", "-1", "--format=%ct").toLong()
+        val due = Instant.ofEpochSecond(committed).plus(Duration.ofHours(2))
+
+        val early = Reminder(reviews.root) { due.minusSeconds(1) }.note(config, "s-1")
+        val note = Reminder(reviews.root) { due }.note(config, "s-1")
+
+        assertThat(early).isNull()
+        assertThat(note).contains("2 hours")
+    }
+
+    @Test
+    fun `notes again from the second that is 24 hours after the last note`() {
+        commits(5)
+        val config = Config.committed(reviews.root)
+        val first = Instant.now()
+        Reminder(reviews.root) { first }.note(config, "s-1")
+        val next = first.plus(Duration.ofDays(1))
+
+        val early = Reminder(reviews.root) { next.minusSeconds(1) }.note(config, "s-1")
+        val again = Reminder(reviews.root) { next }.note(config, "s-1")
+
+        assertThat(early).isNull()
+        assertThat(again).isNotNull()
+    }
+
+    @Test
+    fun `tells the user to push the unpushed commits that the review records cover`() {
+        val base = reviews.head()
+        commits(5)
+        reviews.record(base, reviews.head())
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains("5 commits", "cover them")
+    }
+
+    @Test
+    fun `names the cost of the newer of two reviews`() {
+        val base = reviews.head()
+        commits(2)
+        val middle = reviews.head()
+        val run = reviews.run(base, middle)
+        reviews.witness(
+            "s-1",
+            reviews.subagent("r1", mapOf(Briefs.REVIEWER to Reviews.ALL_AREAS), run),
+            reviews.subagent("d1", mapOf(Briefs.DISPROVER to ""), run)
+        )
+        val session = mapOf(WitnessCheck.CLAUDE_SESSION to "s-1")
+        val witnessed = reviews.record(base, middle, ReviewRecord.SHORT, env = session)
+        commits(3)
+        val newer = reviews.record(middle, reviews.head())
+        val store = RecordStore(Trees(reviews.root))
+        val (older, last) =
+            listOf(witnessed, newer).map { outcome ->
+                (store.read(checkNotNull(outcome.id)) as RecordStore.Valid).record.cost.toString()
+            }
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains(last).doesNotContain(older)
     }
 
     private companion object {

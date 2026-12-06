@@ -110,9 +110,37 @@ class PushWatchTest {
 
         handle("codex", "user-prompt-submit")
         val next = shell("codex")
+        val again = shell("codex")
 
         assertThat(stop["systemMessage"].toString()).contains("/tmp/elsewhere")
         assertThat(next["systemMessage"].toString()).contains(reviews.root.resolve(".git/hooks").toString())
+        assertThat(again).isEmpty()
+    }
+
+    @Test
+    fun `keeps the text of a change between two turns in the state file, also with a backslash in a path`() {
+        val odd = work.toRealPath().resolve("odd\\hooks").toString()
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", odd)
+        handle("codex", "user-prompt-submit")
+
+        val next = shell("codex")
+
+        assertThat(next["systemMessage"].toString()).contains(odd)
+    }
+
+    @Test
+    fun `names no change of the hooks in a turn whose branch requires no review records, also after a check`() {
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("checkout", "-q", "-b", "paused")
+        reviews.repository.write("code-slop.toml", "[review]\nrequired = false\n")
+        reviews.repository.commit("chore: pause reviews\n\n- Pause the reviews")
+        handle("claude", "user-prompt-submit")
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+
+        val after = shell("claude")
+
+        assertThat(after).isEmpty()
     }
 
     @Test
@@ -225,7 +253,8 @@ class PushWatchTest {
 
         val topic = shell("claude")
 
-        assertThat(first["systemMessage"].toString()).contains("refs/remotes/mirror/develop", head.take(12))
+        assertThat(first["systemMessage"].toString())
+            .contains("refs/remotes/mirror/develop", head.take(12), "adversarial-review-diff")
         assertThat(topic["systemMessage"].toString()).contains("refs/remotes/mirror/topic", "refs/heads/topic")
     }
 
