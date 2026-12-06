@@ -186,6 +186,16 @@ class ReminderTest {
     }
 
     @Test
+    fun `counts the commits that the upstream commit lacks, also where another remote ref has them`() {
+        commits(5)
+        reviews.repository.git("push", "-q", "origin", "main:backup")
+
+        val note = stop("claude")["systemMessage"].toString()
+
+        assertThat(note).contains("5 commits")
+    }
+
+    @Test
     fun `notes an unpushed commit from the hour that remind-hours names`() {
         reviews.repository.write("code-slop.toml", "[review]\nrequired = true\nremind-hours = 2\n")
         reviews.repository.commit("chore: remind after two hours\n\n- Remind after two hours")
