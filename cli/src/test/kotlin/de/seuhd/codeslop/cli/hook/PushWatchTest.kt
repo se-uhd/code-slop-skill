@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.check.CheckResult
+import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.review.Reviews
 import de.seuhd.codeslop.cli.support.Repository
@@ -112,6 +113,18 @@ class PushWatchTest {
 
         assertThat(stop["systemMessage"].toString()).contains("/tmp/elsewhere")
         assertThat(next["systemMessage"].toString()).contains(reviews.root.resolve(".git/hooks").toString())
+    }
+
+    @Test
+    fun `names a change of the hooks of a root that Git lists under another path, such as a symbolic link`() {
+        val link = Files.createSymbolicLink(work.resolve("link"), reviews.root)
+        val watch = PushWatch(link, Config.committed(link))
+        watch.start()
+        reviews.repository.git("config", "core.hooksPath", "/tmp/elsewhere")
+
+        val notes = watch.notes()
+
+        assertThat(notes).anySatisfy { assertThat(it).contains(link.toString(), "/tmp/elsewhere") }
     }
 
     @Test
