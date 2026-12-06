@@ -72,6 +72,11 @@ files instead.
 | comments-narrate-test-steps | Comments that narrate the steps of a test | judgment |  |
 | endpoint-without-access-rule | An endpoint without its access rule | judgment |  |
 | untested-documented-status | Documented statuses that no test exercises | judgment |  |
+| system-test-checks-back-door | A system test checks a result through a back door | deterministic | kotlin/jvm |
+| system-test-calls-back-door | A system test runs its action through a back door | deterministic | kotlin/jvm |
+| unit-test-starts-infrastructure | A unit test starts the application, a container, a database, or a server | deterministic | kotlin/jvm |
+| integration-test-mocks-subject | An integration test mocks the component that it integrates | deterministic | kotlin/jvm |
+| controller-test-mocks-services | A unit test of a controller with mocked services | deterministic, convention | kotlin/jvm |
 
 ## tests-that-cannot-fail: Tests that cannot fail
 
@@ -984,6 +989,144 @@ Why: Mutation testing shows such a test as one that kills no mutant.
 Fix: Assert the result, or delete the test.
 
 Exemption: `code-slop: allow runs-code-without-checking <reason>`
+
+## tests-at-wrong-level: Tests at the wrong level
+
+Evidence of a finding: The lines that set the level of the test, such as its name, its folder, or the start of the
+application. The finding also names the line of the check, the action, the mock, or the started dependency that does not
+fit that level.
+
+### system-test-checks-back-door: A system test checks a result through a back door
+
+A system test checks a value that it reads from a component of the application or from a store, such as a database, and
+not through the interface of the clients. A component is a port of the domain or of the data, or another component of
+the production code that the framework injects. A system test lies in a folder `system` or `systemtest`, or has a name
+that ends in `SystemTest` or `SystemTests` after the name of a production class. A test without another level that
+starts the application on a port and sends requests is a system test as well. A call that only prepares the state is no
+check, such as the seed data, and neither is a wait for a state.
+
+Why: The back door reads the state that the code wrote, so a bug of the interface passes the test, such as a wrong
+mapping of a response. A change of the internals fails the test while the behavior stays the same.
+
+Fix: Read the result with a request, as a client does. Keep the back door only where no request can show the result, and
+give the reason in the documentation comment of the test, which then names it a gray-box test.
+
+Judgment: Whether the reason of a gray-box test holds. A value that comes from a component and from a request, and a
+check through a helper of another file, need a reader as well.
+
+Exemption: A documentation comment of the test or of its class that has the word gray-box and a reason before or after
+it. Examples of a reason are a fault that a spy injects, a state or a race that no request can make, and startup code
+without an interface. A comment that only names the back door, such as the component or the database, declares no
+gray-box test.
+
+- Not in `go`: A test of Go builds the components of the application itself, without a framework that injects them, so
+  the review judges whether a value comes through the interface.
+- Not in `shell/bats`: A test runs the script as a client does, and a file that the script writes is a part of its
+  interface, which the review judges.
+- Not in `swift/xctest`: A test of an app reads its state through `@testable import` by design, and the review judges
+  whether a test is a system test.
+- Not in `typescript`: A test imports the modules of the application without a framework that injects them, so the
+  review judges whether a value comes through the interface.
+
+### system-test-calls-back-door: A system test runs its action through a back door
+
+The action under test of a system test is a call of a component of the application and not a request, such as a step of
+a scenario that calls a service of the domain. The scanner reports only a test that sends no request, and a call of a
+component before the action prepares the state and is no finding.
+
+Why: The test skips the interface, so a bug in the mapping, the validation, or the access rules of the endpoint passes
+the test.
+
+Fix: Send the request that a client sends. Keep the call only where no request can run the action, and give the reason
+in the documentation comment of the test, which then names it a gray-box test.
+
+Judgment: An action through a component after a request that prepares the state, and whether the reason of a gray-box
+test holds.
+
+Exemption: A documentation comment of the test or of its class that has the word gray-box and a reason before or after
+it, such as startup code without an interface.
+
+- Not in `go`: A test of Go builds the components of the application itself, without a framework that injects them, so
+  the review judges which call is the action.
+- Not in `shell/bats`: A test runs the script as a client does, and a test that sources the script calls its functions
+  by design, which the review judges.
+- Not in `swift/xctest`: A test of an app reads its state through `@testable import` by design, and the review judges
+  whether a test is a system test.
+- Not in `typescript`: A test imports the modules of the application without a framework that injects them, so the
+  review judges which call is the action.
+
+### unit-test-starts-infrastructure: A unit test starts the application, a container, a database, or a server
+
+A unit test starts the framework of the application, a container, a database, or the application as a server on a port,
+also through its superclass. A slice of the framework and an annotation that carries the start count too. A unit test
+has `Unit` in its name or lies in a folder `unit`. A test without a marker of another level is a unit test as well. A
+name that ends in `IntegrationTest` or `SystemTest` after the name of a production class is such a marker. A folder or a
+source set such as `integration`, a tag, and the first sentence of the documentation comment of the class are markers as
+well. A server with an HTTP client marks a test without another level as a system test. A folder that mirrors a package
+of the production code names no level. A stub of a remote service that the test serves itself is a double and no
+finding.
+
+Why: The name hides a slow test that needs the infrastructure. A developer runs it as a unit test and waits, and a build
+that runs the unit tests first gives no fast feedback.
+
+Fix: Replace the dependency with a double, or name the level of the test, such as `OrderRepositoryIntegrationTest`.
+
+Judgment: A start through a helper of another file, such as a shared container that a class of utilities starts.
+
+Exemption: `code-slop: allow unit-test-starts-infrastructure <reason>`
+
+- Not in `go`: A test of Go marks its level with a build tag or with `testing.Short`, which the scanner does not read,
+  and the review judges it.
+- Not in `shell/bats`: A test of a script starts the programs that the script calls, and the review judges the level of
+  the test.
+- Not in `swift/xctest`: The scheme of a test target decides the level of its tests, which the scanner does not read,
+  and the review judges it.
+- Not in `typescript`: The configuration of the runner decides the level of a test, which the scanner does not read, and
+  the review judges it.
+
+### integration-test-mocks-subject: An integration test mocks the component that it integrates
+
+An integration test replaces the component that its name names with a mock, such as a mock of `OrderService` in
+`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it lies in a
+folder `integration`.
+
+Why: The test checks the mock instead of the component, so it passes while the component is broken.
+
+Fix: Run the real component, and mock only what lies outside the integration, such as a remote service.
+
+Judgment: A mock of another component that the integration needs, such as the repository of a data service.
+
+Exemption: `code-slop: allow integration-test-mocks-subject <reason>`
+
+- Not in `go`: The name of a test of Go names a function and no integrated component, so the review judges what a double
+  replaces.
+- Not in `shell/bats`: A stub on the path replaces a program by its name, and the review judges what it replaces.
+- Not in `swift/xctest`: XCTest has no doubles.
+- Not in `typescript`: A mock of a module replaces an import by its path, which the scanner does not resolve, and the
+  review judges it.
+
+### controller-test-mocks-services: A unit test of a controller with mocked services
+
+A unit test runs a controller through a mock of the web layer, which handles the request without a server, and it
+replaces the services of the production code with mocks.
+
+Why: The mocks repeat the assumptions of the test about the services, so the test misses the bugs between the web layer
+and the services. A system test finds them.
+
+Fix: Test the controller through a request to the running application, in a system test.
+
+Convention: the test of a controller through a request to the running application, without mocked services. The scanner
+reports a finding only where `[tests] conventions` names the rule.
+
+Exemption: `code-slop: allow controller-test-mocks-services <reason>`
+
+- Not in `go`: A test of a handler runs it with a recorder of the standard library, and the review judges whether the
+  repository follows the convention.
+- Not in `shell/bats`: A script has no controllers.
+- Not in `swift/xctest`: A controller of an app is a view controller, which a test drives without mocked services of a
+  server.
+- Not in `typescript`: A test of a handler follows the framework of the server, and the review judges whether the
+  repository follows the convention.
 
 ## changes-that-weaken-tests: Changes that weaken tests
 

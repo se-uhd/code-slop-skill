@@ -128,6 +128,221 @@ fun total(prices: List<Int>): Int {
 }
 '''
 
+[[rule]]
+id = "system-test-checks-back-door"
+bad = '''
+/** The system tests of orders, which read the orders through [OrderService]. */
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `an order adds a line`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+good = '''
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `an order adds a line`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
+    }
+
+    /** A gray-box test, because no request lists the orders that a failed payment left open. */
+    @Test
+    fun `a failed payment leaves the order open`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+production-path = "src/main/kotlin/OrderService.kt"
+production = '''
+interface OrderService {
+    fun all(): List<String>
+
+    fun add(name: String)
+}
+'''
+
+[[rule]]
+id = "system-test-calls-back-door"
+bad = '''
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Test
+    fun `an order adds a line`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+good = '''
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `an order adds a line`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
+    }
+
+    /** A gray-box test, because the import of the orders runs only at startup and has no request. */
+    @Test
+    fun `the import adds an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+production-path = "src/main/kotlin/OrderService.kt"
+production = '''
+interface OrderService {
+    fun all(): List<String>
+
+    fun add(name: String)
+}
+'''
+
+[[rule]]
+id = "unit-test-starts-infrastructure"
+bad = '''
+@SpringBootTest
+class OrderServiceTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Test
+    fun `adds an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+good = '''
+class OrderServiceTest {
+    private val orders = OrderService(InMemoryOrders())
+
+    @Test
+    fun `adds an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+
+@SpringBootTest
+class OrderServiceIntegrationTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Test
+    fun `stores an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+
+[[rule]]
+id = "integration-test-mocks-subject"
+bad = '''
+@SpringBootTest
+class OrderServiceIntegrationTest {
+    @MockitoBean
+    lateinit var orders: OrderService
+
+    @Test
+    fun `stores an order`() {
+        whenever(orders.all()).thenReturn(listOf("tea"))
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+good = '''
+@SpringBootTest
+class OrderServiceIntegrationTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @MockitoBean
+    lateinit var payments: PaymentClient
+
+    @Test
+    fun `stores an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+'''
+
+[[rule]]
+id = "controller-test-mocks-services"
+bad = '''
+@WebMvcTest(OrderController::class)
+class OrderControllerTest {
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    @MockitoBean
+    lateinit var orders: OrderService
+
+    @Test
+    fun `lists the orders`() {
+        whenever(orders.all()).thenReturn(listOf("tea"))
+
+        mockMvc.perform(get("/orders")).andExpect(status().isOk)
+    }
+}
+'''
+good = '''
+class OrderSystemTest {
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `lists the orders`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
+    }
+}
+'''
+production-path = "src/main/kotlin/OrderService.kt"
+production = '''
+interface OrderService {
+    fun all(): List<String>
+}
+'''
+
 [[not-applicable]]
 id = "sets-unit-configuration"
 reason = "A Kotlin unit receives its settings through its constructor, so a test that sets one passes it as an argument, and the review judges it."

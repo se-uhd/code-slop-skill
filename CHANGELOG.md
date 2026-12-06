@@ -7,6 +7,12 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
+- The rules `system-test-checks-back-door` and `system-test-calls-back-door` find a system test of Kotlin that checks a
+  result or runs its action through a component of the application or the database instead of a request.
+- The rules `unit-test-starts-infrastructure` and `integration-test-mocks-subject` find a unit test that starts the
+  application, a container, or a database, and an integration test that mocks the component of its name.
+- The convention `controller-test-mocks-services` finds a unit test of a controller with mocked services where
+  `[tests] conventions` names it.
 - `[tests] conventions` turns on the rules of a convention of the tests, and the field `judgment` of a rule lists the
   cases that its detector leaves to a review.
 - A scan refuses a key of `[tests]` that it does not know, and `enabled = true` for a rule of a convention that

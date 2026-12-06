@@ -51,6 +51,14 @@ another behavior than the assertion checks, and a second test of the same case.\
 """
 
 [[group]]
+id = "tests-at-wrong-level"
+title = "Tests at the wrong level"
+evidence = """
+The lines that set the level of the test, such as its name, its folder, or the start of the application. The finding \
+also names the line of the check, the action, the mock, or the started dependency that does not fit that level.\
+"""
+
+[[group]]
 id = "changes-that-weaken-tests"
 title = "Changes that weaken tests"
 evidence = """
@@ -769,4 +777,117 @@ detection = "judgment"
 principle = '''The statuses that the API definition documents for an endpoint differ from the statuses that the tests exercise.'''
 rationale = '''A documented status that no test exercises can be wrong, and an exercised status that is not documented surprises a client.'''
 fix = '''Keep each documented status in one place, such as a response annotation, and test each one.'''
+references = []
+
+[[rule]]
+id = "system-test-checks-back-door"
+group = "tests-at-wrong-level"
+title = "A system test checks a result through a back door"
+detection = "deterministic"
+principle = """
+A system test checks a value that it reads from a component of the application or from a store, such as a \
+database, and not through the interface of the clients. A component is a port of the domain or of the data, or \
+another component of the production code that the framework injects. A system test lies in a folder `system` or \
+`systemtest`, or has a name that ends in `SystemTest` or `SystemTests` after the name of a production class. A test \
+without another level that starts the application on a port and sends requests is a system test as well. A call \
+that only prepares the state is no check, such as the seed data, and neither is a wait for a state.\
+"""
+rationale = """
+The back door reads the state that the code wrote, so a bug of the interface passes the test, such as a wrong mapping \
+of a response. A change of the internals fails the test while the behavior stays the same.\
+"""
+fix = """
+Read the result with a request, as a client does. Keep the back door only where no request can show the result, and \
+give the reason in the documentation comment of the test, which then names it a gray-box test.\
+"""
+exemption = """
+A documentation comment of the test or of its class that has the word gray-box and a reason before or after it. \
+Examples of a reason are a fault that a spy injects, a state or a race that no request can make, and startup code \
+without an interface. A comment that only names the back door, such as the component or the database, declares no \
+gray-box test.\
+"""
+judgment = """
+Whether the reason of a gray-box test holds. A value that comes from a component and from a request, and a check \
+through a helper of another file, need a reader as well.\
+"""
+references = []
+
+[[rule]]
+id = "system-test-calls-back-door"
+group = "tests-at-wrong-level"
+title = "A system test runs its action through a back door"
+detection = "deterministic"
+principle = """
+The action under test of a system test is a call of a component of the application and not a request, such as a \
+step of a scenario that calls a service of the domain. The scanner reports only a test that sends no request, and a \
+call of a component before the action prepares the state and is no finding.\
+"""
+rationale = '''The test skips the interface, so a bug in the mapping, the validation, or the access rules of the endpoint passes the test.'''
+fix = """
+Send the request that a client sends. Keep the call only where no request can run the action, and give the reason in \
+the documentation comment of the test, which then names it a gray-box test.\
+"""
+exemption = """
+A documentation comment of the test or of its class that has the word gray-box and a reason before or after it, \
+such as startup code without an interface.\
+"""
+judgment = """
+An action through a component after a request that prepares the state, and whether the reason of a gray-box test \
+holds.\
+"""
+references = []
+
+[[rule]]
+id = "unit-test-starts-infrastructure"
+group = "tests-at-wrong-level"
+title = "A unit test starts the application, a container, a database, or a server"
+detection = "deterministic"
+principle = """
+A unit test starts the framework of the application, a container, a database, or the application as a server on a \
+port, also through its superclass. A slice of the framework and an annotation that carries the start count too. A \
+unit test has `Unit` in its name or lies in a folder `unit`. A test without a marker of another level is a unit test \
+as well. A name that ends in `IntegrationTest` or `SystemTest` after the name of a production class is such a \
+marker. A folder or a source set such as `integration`, a tag, and the first sentence of the documentation comment \
+of the class are markers as well. A server with an HTTP client marks a test without another level as a system \
+test. A folder that mirrors a package of the production code names no level. A stub of a remote service that the \
+test serves itself is a double and no finding.\
+"""
+rationale = """
+The name hides a slow test that needs the infrastructure. A developer runs it as a unit test and waits, and a build \
+that runs the unit tests first gives no fast feedback.\
+"""
+fix = '''Replace the dependency with a double, or name the level of the test, such as `OrderRepositoryIntegrationTest`.'''
+judgment = '''A start through a helper of another file, such as a shared container that a class of utilities starts.'''
+references = []
+
+[[rule]]
+id = "integration-test-mocks-subject"
+group = "tests-at-wrong-level"
+title = "An integration test mocks the component that it integrates"
+detection = "deterministic"
+principle = """
+An integration test replaces the component that its name names with a mock, such as a mock of `OrderService` in \
+`OrderServiceIntegrationTest`. An integration test has a name that ends in `IntegrationTest` or `IT`, or it lies in a \
+folder `integration`.\
+"""
+rationale = '''The test checks the mock instead of the component, so it passes while the component is broken.'''
+fix = '''Run the real component, and mock only what lies outside the integration, such as a remote service.'''
+judgment = '''A mock of another component that the integration needs, such as the repository of a data service.'''
+references = []
+
+[[rule]]
+id = "controller-test-mocks-services"
+group = "tests-at-wrong-level"
+title = "A unit test of a controller with mocked services"
+detection = "deterministic"
+convention = "the test of a controller through a request to the running application, without mocked services"
+principle = """
+A unit test runs a controller through a mock of the web layer, which handles the request without a server, and it \
+replaces the services of the production code with mocks.\
+"""
+rationale = """
+The mocks repeat the assumptions of the test about the services, so the test misses the bugs between the web layer \
+and the services. A system test finds them.\
+"""
+fix = '''Test the controller through a request to the running application, in a system test.'''
 references = []

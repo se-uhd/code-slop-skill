@@ -863,10 +863,64 @@ that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` 
 Bash is older than 4.1, which ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that
 runs the files of the glob, such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob
 that matches a file decides, and the other files run with the Bash of `[tests.bats] bash`.
-`conventions` of `[tests]` names the rules of a convention of the tests that the repository follows, which the scanner
-runs only then. A key of a rule without a convention fails the scan, and so do another key of `[tests]` and
-`enabled = true` for a rule of a convention that `conventions` does not name. `change-weakens-test` reports a convention
-that a change drops.
+`conventions` of `[tests]` names the rules of a convention of the tests that the repository follows, such as
+`controller-test-mocks-services`, which the scanner runs only then. A key of a rule without a convention fails the scan,
+and so do another key of `[tests]` and `enabled = true` for a rule of a convention that `conventions` does not name.
+`change-weakens-test` reports a convention that a change drops.
+
+### Levels of the tests
+
+Five rules of the group `tests-at-wrong-level` read the level of a test of Kotlin, with the detectors of `kotlin/jvm`,
+because a system test that extends a base class of another file often imports nothing of its framework.
+`KotlinIndex` lists the types and the top-level functions of the Kotlin and Java files of the repository, so that a
+detector reads the superclasses of a test class in other files and the annotations that a test imports. A value goes
+into the helpers of a test class and its superclasses, and not into a function that a test imports from another file.
+A file that imports an HTTP client, or a file of the repository that does, sends requests (`KotlinIndex.sendsRequests`),
+also in the production code. The level of a class comes from the
+names of the class, its superclasses, and its file, from `@Tag`, from the first sentence of the KDoc of a class, such
+as `The integration test of ...`, and from its folders (`Levels`):
+
+- A unit test has `Unit` in a name or lies in a folder `unit`, or has no marker of another level.
+- A system test has a name that ends in `SystemTest` or `SystemTests`, or lies in a folder `system` or `systemtest`.
+  A test without another level whose class or superclass has `@SpringBootTest` with `RANDOM_PORT` or `DEFINED_PORT`
+  and sends requests is a system test as well, and so is a class of steps of Cucumber in the folder of a configuration
+  of the context of Cucumber with such a port, or below it.
+- An integration test has a name that ends in `IntegrationTest`, `IT`, or `ITCase`, or lies in a folder `integration`
+  or `it`. A folder of a source set counts too, such as `src/integrationTest` or `src/intTest`.
+- A name reads only after the longest name of a production class at its start, so `PaymentSystemTest` of a class
+  `PaymentSystem` names no level, and `UnitPriceSystemTest` of a class `UnitPrice` names a system test.
+- A folder that mirrors a directory of the production code of its module names a package and no level, such as the
+  folder `system` of `data/src/test/kotlin/x/system` next to `data/src/main/kotlin/x/system`.
+
+`Origins` follows a value of a test to its origins: a component, a store, or a request. A component is a property or a
+parameter of the constructor that Spring injects, also through a spy, whose type the production code declares, or the
+context of the application. A mock is no component, because the test gives its values. A store is a type of JDBC, such
+as `DataSource`, `DriverManager`, or a template of another store, such as `MongoTemplate`, and a request is a call of an
+HTTP client or of a file that sends requests. The value of an expression comes from the start of each chain at its top
+level and from the lambdas and the arguments of each link of the chain. It goes through local values, also through `+=`
+and `add`, through an assignment to a property in the same function, through the parameters of lambdas, and through the
+`return` of a helper of the class or its superclasses. The effect of a statement is each call in it and in the helpers
+that it calls.
+
+- `system-test-checks-back-door` reports an assertion of a system test whose checked value has a component or a store
+  as origin and no request. The checked value is the argument of `assertThat`, the argument `actual` or the second
+  argument of `assertEquals`, or the block of `assertThrows`. An assertion in a wait of Awaitility checks no result.
+- `system-test-calls-back-door` reads the action of a test that sends no request as the last statement before its last
+  assertion, or as the block of an assertion such as `assertThatThrownBy`, and reports it when its effect calls a
+  component. A step `@When` of Cucumber is a test.
+- Both rules pass the setup, such as `@BeforeEach`, a step `@Given`, and a private helper that only the setup calls.
+  They also pass a test whose KDoc, or the KDoc of its class, has the word `gray-box` and a reason of at least two
+  words before or after it. A KDoc that only names the back door, such as `OrderService` or a table, declares no
+  gray-box test. Whether the reason holds is the part `judgment` of the rule.
+- `unit-test-starts-infrastructure` reports a unit test that starts Spring, also with a server on a port, through a
+  slice such as `@JsonTest`, or through an annotation of the repository that carries `@SpringBootTest`, Testcontainers,
+  or a database, also through a superclass or in a `@Nested` class. A stub server that the test serves itself is a
+  double, and a slice of the web layer, such as `@WebMvcTest`, is the subject of `controller-test-mocks-services`.
+- `integration-test-mocks-subject` reports a mock of the class that the name of an integration test names, or of its
+  implementation with the suffix `Impl`.
+- `controller-test-mocks-services` states a convention, so the scanner runs it only where `[tests] conventions` names
+  it. A test of a controller through MockMvc or `WebTestClient` with a mock of a type of the production code is a
+  finding there.
 
 ### Functions of the tests
 

@@ -27,12 +27,17 @@ de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5TrivialAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.Junit5UnknownReturn
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmClock
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmConstraintConstant
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmControllerTestMocksServices
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmFileWrite
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmIntegrationTestMocksSubject
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmReflection
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatching
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmRunCatchingAssertion
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSleep
 de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSourceText
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSystemActionThroughBackDoor
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmSystemCheckThroughBackDoor
+de.seuhd.codeslop.cli.tests.detectors.kotlin.JvmUnitTestStartsInfrastructure
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoInteractions
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockitoVerifyWithoutCall
 de.seuhd.codeslop.cli.tests.detectors.kotlin.MockkInteractions
