@@ -146,6 +146,26 @@ reason = "The configuration of the runner sets which files are tests, which the 
 id = "swallowed-failure"
 reason = "An empty catch around an assertion is rare, and the review judges it."
 
+[[not-applicable]]
+id = "system-test-checks-back-door"
+reason = "A test imports the modules of the application without a framework that injects them, so the review judges whether a value comes through the interface."
+
+[[not-applicable]]
+id = "system-test-calls-back-door"
+reason = "A test imports the modules of the application without a framework that injects them, so the review judges which call is the action."
+
+[[not-applicable]]
+id = "unit-test-starts-infrastructure"
+reason = "The configuration of the runner decides the level of a test, which the scanner does not read, and the review judges it."
+
+[[not-applicable]]
+id = "integration-test-mocks-subject"
+reason = "A mock of a module replaces an import by its path, which the scanner does not resolve, and the review judges it."
+
+[[not-applicable]]
+id = "controller-test-mocks-services"
+reason = "A test of a handler follows the framework of the server, and the review judges whether the repository follows the convention."
+
 [diff]
 assertions = ['\bassert(?:\.\w+)*\s*\(']
 build-files = ["package.json", ".nycrc*", "stryker.config.*", "codecov.yml", "codecov.yaml"]

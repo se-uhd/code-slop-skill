@@ -1,0 +1,295 @@
+package de.seuhd.codeslop.cli.tests.detectors.kotlin
+
+import de.seuhd.codeslop.cli.lang.Chain
+import de.seuhd.codeslop.cli.lang.DeclaredFunction
+import de.seuhd.codeslop.cli.lang.SourceFile
+import de.seuhd.codeslop.cli.lang.enclosings
+import de.seuhd.codeslop.cli.lang.inside
+import de.seuhd.codeslop.cli.lang.statementEnd
+import de.seuhd.codeslop.cli.lang.word
+
+internal enum class Kind { COMPONENT, DATABASE, REQUEST }
+
+internal data class Origin(
+    val kind: Kind
+) {
+    companion object {
+        val REQUEST = Origin(Kind.REQUEST)
+    }
+}
+
+internal enum class Mode { VALUE, EFFECT }
+
+internal class Origins(
+    private val index: KotlinIndex
+) {
+    val scopes = Scopes(index)
+    private val memo = mutableMapOf<Triple<String, IntRange, Mode>, Set<Origin>>()
+    private val active = mutableSetOf<Triple<String, IntRange, Mode>>()
+    private val values = mutableMapOf<String, Values>()
+    private var cycles = 0
+
+    fun value(
+        file: SourceFile,
+        range: IntRange
+    ): Set<Origin> = of(file, range, Mode.VALUE)
+
+    fun effect(
+        file: SourceFile,
+        range: IntRange
+    ): Set<Origin> = of(file, range, Mode.EFFECT)
+
+    private fun of(
+        file: SourceFile,
+        range: IntRange,
+        mode: Mode
+    ): Set<Origin> {
+        val key = Triple(file.path, range, mode)
+        val known = memo[key] ?: if (key in active) emptySet<Origin>().also { cycles++ } else null
+        if (known != null) return known
+        active += key
+        val before = cycles
+        val tokens = file.tokens
+        val starts =
+            starts(file, range).filter {
+                mode == Mode.EFFECT ||
+                    tokens.enclosings(it).none { e ->
+                        e in range
+                    }
+            }
+        val result = starts.flatMap { chain(file, it, mode) }.toSet()
+        active -= key
+        if (cycles == before) memo[key] = result
+        return result
+    }
+
+    fun starts(
+        file: SourceFile,
+        range: IntRange
+    ): List<Int> {
+        val tokens = file.tokens
+        return range.filter { index ->
+            tokens.word(index) != null && Chain.starts(tokens, index) && tokens[index].text !in KEYWORDS &&
+                !tokens.isWord(index - 1, *DECLARING) && !tokens.isSymbol(index + 1, "=") &&
+                !tokens.isSymbol(index - 1, "@")
+        }
+    }
+
+    fun chain(
+        file: SourceFile,
+        start: Int,
+        mode: Mode
+    ): Set<Origin> {
+        val tokens = file.tokens
+        val chain = Chain.at(tokens, start) ?: return emptySet()
+        val links = chain.links.dropWhile { it.name in CURRENT && chain.links.size > 1 }
+        val requests = chain.links.any { it.called && it.name in REQUEST_LINKS }
+        val first = links.first()
+        val parts =
+            if (mode == Mode.VALUE) {
+                chain.links.flatMap { link ->
+                    chain.arguments(link) +
+                        listOfNotNull(link.lambda?.let { tokens.inside(it) })
+                }
+            } else {
+                emptyList()
+            }
+        val request = listOfNotNull(Origin.REQUEST.takeIf { requests })
+        return name(file, first, links.size > 1, mode) + parts.flatMap { of(file, it, mode) } + request
+    }
+
+    private fun name(
+        file: SourceFile,
+        link: Chain.Link,
+        accessed: Boolean,
+        mode: Mode
+    ): Set<Origin> {
+        val at = link.index
+        val scope = scopes.scope(file, at)
+        if (link.called) called(file, link, scope, mode)?.let { return it }
+        val body = scopes.function(file, at)?.let { scopes.body(file, it) } ?: IntRange.EMPTY
+        val known = values.getOrPut(file.path) { Values(file) }
+        val locals = known.of(body, link.name, at, link.called)
+        val member = scope.firstNotNullOfOrNull { type -> scopes.member(type, link.name)?.let { type to it } }
+        val value = mode == Mode.VALUE
+        return when {
+            locals.isNotEmpty() -> {
+                if (value) locals.flatMap { of(file, it, mode) }.toSet() else emptySet()
+            }
+
+            member != null -> {
+                val stored = if (value) known.stored(body, link.name, at) else emptyList()
+                member(member.first, member.second, accessed, mode) + stored.flatMap { of(file, it, mode) }
+            }
+
+            else -> {
+                imported(file, link.name, accessed || link.called)
+            }
+        }
+    }
+
+    private fun called(
+        file: SourceFile,
+        link: Chain.Link,
+        scope: List<KotlinClass>,
+        mode: Mode
+    ): Set<Origin>? {
+        val helper =
+            scope.firstNotNullOfOrNull { type ->
+                type.functions.firstOrNull { it.name == link.name }?.let { type.file to it }
+            }
+        val owned = helper ?: scopes.topLevel(file, link.name)?.let { file to it }
+        return owned?.let { (owner, function) -> of(owner, function, mode) }
+    }
+
+    private fun of(
+        file: SourceFile,
+        function: DeclaredFunction,
+        mode: Mode
+    ): Set<Origin> {
+        val tokens = file.tokens
+        val body = scopes.body(file, function)
+        val block = tokens.isSymbol(body.first, "{")
+        return if (mode == Mode.VALUE && block) {
+            body
+                .filter { tokens.isWord(it, "return") && it + 1 in body && tokens.line(it + 1) == tokens.line(it) }
+                .flatMap { of(file, (it + 1)..tokens.statementEnd(it + 1, body.last - 1), mode) }
+                .toSet()
+        } else {
+            of(file, body, mode)
+        }
+    }
+
+    private fun member(
+        type: KotlinClass,
+        member: Member,
+        accessed: Boolean,
+        mode: Mode
+    ): Set<Origin> {
+        val simple = member.type?.substringAfterLast('.')
+        val declared = member.type?.let { index.declaring(type.file, it) }
+        val bean = accessed && (member in type.parameters || member.annotations.any { it in BEANS })
+        val component = simple == CONTEXT || (declared != null && index.production(declared))
+        val request = simple in CLIENT_TYPES || (declared != null && index.sendsRequests(declared))
+        return buildSet {
+            if (bean && simple in DATABASE_TYPES) add(Origin(Kind.DATABASE))
+            if (bean && component) add(Origin(Kind.COMPONENT))
+            if (request) add(Origin.REQUEST)
+            member.initializer?.takeIf { mode == Mode.VALUE }?.let { addAll(of(type.file, it, mode)) }
+        }
+    }
+
+    private fun imported(
+        file: SourceFile,
+        name: String,
+        used: Boolean
+    ): Set<Origin> {
+        val qualified = index.qualify(file, name)
+        val declared = index.declaring(qualified)
+        return buildSet {
+            if (used && (qualified == DRIVER_MANAGER || name in DATABASE_TYPES)) add(Origin(Kind.DATABASE))
+            val requests = declared != null && declared != file.path && index.sendsRequests(declared)
+            if (name in CLIENT_TYPES || requests) add(Origin.REQUEST)
+        }
+    }
+
+    companion object {
+        private const val DRIVER_MANAGER = "java.sql.DriverManager"
+        private val CURRENT = setOf("this", "super")
+        private val DECLARING = arrayOf("val", "var", "fun", "class", "object", "interface", "package", "import")
+        private val KEYWORDS =
+            setOf(
+                "val",
+                "var",
+                "fun",
+                "if",
+                "else",
+                "when",
+                "for",
+                "while",
+                "do",
+                "try",
+                "catch",
+                "finally",
+                "return",
+                "throw",
+                "is",
+                "in",
+                "as",
+                "true",
+                "false",
+                "null",
+                "object",
+                "class",
+                "interface",
+                "break",
+                "continue",
+                "package",
+                "import"
+            )
+
+        private val BEANS =
+            setOf("Autowired", "Inject", "Resource", "PersistenceContext", "MockitoSpyBean", "SpyBean", "SpykBean")
+
+        private const val CONTEXT = "ApplicationContext"
+
+        private val DATABASE_TYPES =
+            setOf(
+                "DataSource",
+                "JdbcTemplate",
+                "NamedParameterJdbcTemplate",
+                "JdbcOperations",
+                "JdbcClient",
+                "Connection",
+                "EntityManager",
+                "EntityManagerFactory",
+                "DSLContext",
+                "MongoTemplate",
+                "ReactiveMongoTemplate",
+                "MongoClient",
+                "MongoDatabase",
+                "MongoCollection",
+                "RedisTemplate",
+                "StringRedisTemplate",
+                "ReactiveRedisTemplate",
+                "CassandraTemplate",
+                "CqlSession",
+                "ElasticsearchOperations",
+                "ElasticsearchTemplate",
+                "Neo4jTemplate",
+                "Neo4jClient",
+                "R2dbcEntityTemplate",
+                "DatabaseClient",
+                "CouchbaseTemplate"
+            )
+
+        private val CLIENT_TYPES =
+            setOf(
+                "RestTestClient",
+                "WebTestClient",
+                "TestRestTemplate",
+                "RestTemplate",
+                "RestClient",
+                "WebClient",
+                "MockMvc",
+                "MockMvcTester",
+                "HttpClient",
+                "OkHttpClient"
+            )
+
+        private val REQUEST_LINKS =
+            setOf(
+                "exchange",
+                "perform",
+                "retrieve",
+                "getForEntity",
+                "getForObject",
+                "postForEntity",
+                "postForObject",
+                "postForLocation",
+                "patchForObject",
+                "exchangeToMono",
+                "exchangeToFlux"
+            )
+    }
+}

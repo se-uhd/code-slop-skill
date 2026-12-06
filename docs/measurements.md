@@ -248,6 +248,37 @@ The count of the mocks of a file instead of its tests, with the names of the imp
 call in a loop, gave the same errors in the four repositories on 2026-12-05, since none of them enables a mock in a hook
 of a group, under an alias, or in a loop.
 
+## Levels of the tests
+
+The rules of `tests-at-wrong-level` ([design.md](design.md#levels-of-the-tests)) ran on 2026-12-07 on the parents of
+the commits that moved the checks of the system tests to the API, coffee-kitty 31c4185 and campus-coffee-consumption
+3db80335, and on `main`, coffee-kitty 6668409 and campus-coffee-consumption c3674af4. The counts are errors:
+
+| Rule | coffee-kitty 31c4185 | coffee-kitty 6668409 | campus 3db80335 | campus c3674af4 |
+| --- | --- | --- | --- | --- |
+| `system-test-checks-back-door` | 13 | 0 | 90 | 9 |
+| `system-test-calls-back-door` | 0 | 0 | 2 | 0 |
+| `unit-test-starts-infrastructure` | 0 | 0 | 2 | 2 |
+| `integration-test-mocks-subject` | 0 | 0 | 0 | 0 |
+| `controller-test-mocks-services` | 0 | 0 | 0 | 0 |
+
+In coffee-kitty, the 13 errors are the 13 checks that 70cc9f8 moved to the API, each of which read the result through a
+service of the domain. In campus-coffee-consumption, the errors include the six checks of the three tests that fb8db1c2
+moved to the API, and 84 checks of tests that the later commits moved to the API or labeled gray-box. Two checks of a
+block that calls a service give no error, because an argument of the call comes from a helper of a file that sends
+requests, so the value comes from a component and from a request, which the judgment of the rule covers. On `main`, the
+two errors of `unit-test-starts-infrastructure` are two tests of a migration that start a container of a database and
+have no marker of another level in their names or their KDoc. Neither repository has a test of a controller with
+MockMvc and a mock, also with the convention named, or a mock in an integration test.
+
+A gray-box test declares itself with the word `gray-box` and a reason before or after it. On `main` of
+campus-coffee-consumption, the nine errors of `system-test-checks-back-door` are the checks of three classes that the
+rules of the tests of the repository list as gray-box tests of the database, but whose KDoc gives a reason without the
+word `gray-box`, so the repository fixes them in their KDoc. When a KDoc that names the back door, such as a table or a
+type of component, counted as the declaration, these nine checks passed, and so did 22 checks at 3db80335. Of those, a
+later commit moved 18 checks of the event log to the API, so such a KDoc hides true findings. A seed of the tests, a
+cleaner of the database, and a second connection that only waits for a lock gave no finding.
+
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the

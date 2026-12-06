@@ -364,6 +364,26 @@ reason = "Bats has no assertion builders."
 # status, such as `run -1 grep`, and `grep`, `cmp`, or `diff` at the start of a line, unless a pipe, `&&`, or `|| true`
 # follows it. A `grep` in a pipe or in a command substitution checks nothing. A skip is the command `skip`, not a
 # variable of that name, such as `skip=$(say skipped)`.
+[[not-applicable]]
+id = "system-test-checks-back-door"
+reason = "A test runs the script as a client does, and a file that the script writes is a part of its interface, which the review judges."
+
+[[not-applicable]]
+id = "system-test-calls-back-door"
+reason = "A test runs the script as a client does, and a test that sources the script calls its functions by design, which the review judges."
+
+[[not-applicable]]
+id = "unit-test-starts-infrastructure"
+reason = "A test of a script starts the programs that the script calls, and the review judges the level of the test."
+
+[[not-applicable]]
+id = "integration-test-mocks-subject"
+reason = "A stub on the path replaces a program by its name, and the review judges what it replaces."
+
+[[not-applicable]]
+id = "controller-test-mocks-services"
+reason = "A script has no controllers."
+
 [diff]
 assertions = [
     '^[ \t]*\[\[?[ \t]',
