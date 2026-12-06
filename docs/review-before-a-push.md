@@ -89,10 +89,11 @@ apart to stay within the limit of its length.
 ## Exempt changes
 
 * A change of the tree is exempt when each of its changes is one that the update of a consumer makes: a vendored file
-  whose content `vendor --check` of the jar pinned at the remote commit accepts, and a later version and its checksums
-  in the lines of the pin of code-slop in `mise.toml` and `gradle/verification-metadata.xml`. The rest of the line of
-  the pin stays as it is, so that the URL stays the one of the releases of code-slop, and `mise install` checks the jar
-  against the checksum.
+  whose content `vendor --check` of the jar pinned at the remote commit accepts, a later version and its checksum in
+  the line of the pin of code-slop in a mise configuration, and later versions of the components of code-slop in
+  `gradle/verification-metadata.xml`. The rest of the line of the pin stays as it is, so that the URL stays the one of
+  the releases of code-slop, and `mise install` checks the jar against the checksum. In the verification metadata, the
+  check compares the XML nodes and not the lines, and the rest of the file stays equal (see `docs/design.md`).
 * `[review] exempt` adds paths with an optional pattern of lines, such as the version in `gradle.properties` without
   the other lines of that file.
 * A change of `[review]`, of `vendor.tsv`, or of a Git hook is never exempt.
