@@ -7,8 +7,6 @@ import de.seuhd.codeslop.cli.config.Toml
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -29,43 +27,6 @@ class InstructionRulesTest {
             .map { it.line }
 
     private fun words(count: Int) = (1..count).joinToString(" ") { "word" } + "."
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "Report a constraint that the repository can fix.",
-            "Keep the option that the decision record chose.",
-            "The rules decide the order.",
-            "Repositories decide their own limits.",
-            "This skill tries to break the code.",
-            "The configuration changes the limit.",
-            "Each file knows its owner.",
-            "The record decided to keep it.",
-            "The catalog also wants a reason."
-        ]
-    )
-    fun `a thing that cannot act is not the subject of a verb of a person`(sentence: String) {
-        assertThat(found("no-personification", sentence)).containsExactly(1)
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "A repository cannot fix anything.",
-            "A rule does not decide the order.",
-            "When the file changes, the hook runs again.",
-            "The file changed by the hook stays.",
-            "A change of the status line of the template changes the check.",
-            "No text in the catalog changes the rules.",
-            "Record changes to the schema in a migration.",
-            "The maintainer can fix the rule.",
-            "The rule fix of the release.",
-            "Name the area that `the repository can fix` quotes."
-        ]
-    )
-    fun `a denial, an object, a passive, a command, and a code span give no finding`(sentence: String) {
-        assertThat(found("no-personification", sentence)).isEmpty()
-    }
 
     @Test
     fun `an abbreviation counts once at its first line, and a definition, the lists, or the glossary define it`() {

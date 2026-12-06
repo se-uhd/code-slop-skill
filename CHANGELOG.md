@@ -232,7 +232,7 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
-- Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
+- Each group of `rules/tests.toml` states in `evidence` what a review shows for a finding of its rules, as the groups
   of `rules/review.toml` do.
 - `SkillBriefsTest` checks each brief in the references of a skill with the rules that block a brief.
 - `[markdown] exclude` lists the globs of the Markdown files that `check-markdown` leaves out, also of files that Git
@@ -278,11 +278,11 @@ in the README. Every release is also a Git tag.
 ### Added
 
 - Each rule and group of the catalogs has a key of words, such as `fixed-sleep`, which findings, exemption
-  comments, baselines, and configurations name, and the field `group` names the group of a rule (ADR 015).
+  comments, baselines, and configurations name, and the field `group` holds the group of a rule (ADR 015).
 - `catalog --check` refuses a key of a wrong form, a key that two rules share, a rule without its group, a list
   `blocking` with an unknown rule, and a name in the form of an old rule ID in the files of the plugin.
 - The writing rules of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
-  of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
+  of tropes.fyi, and the maintainer of a repository opts in per kind with `[writing] kinds` (ADR 014).
 - The kind `instruction` covers the skills, `AGENTS.md`, `CLAUDE.md`, the rules of `.claude/`, and the prose fields of
   the catalogs. `check-markdown` and `catalog --check` apply its rules when `[writing] kinds` names it.
 - `sentence-within-word-limit` limits the sentences of instructions and briefs to 35 words, and `no-personification`
@@ -604,7 +604,7 @@ in the README. Every release is also a Git tag.
   `companion`, `init`, or `typealias`, so a constant of a companion object keeps its class.
 - `assertion-not-awaited` of `node:test` finds the `await` of `assert.rejects` over several lines, such as in
   `await Promise.all([...])`, and only in the statement of the assertion, as its other detectors do.
-- `sets-unit-configuration` of Go knows a variable of a `var (...)` block also after a call on an earlier line of the
+- `sets-unit-configuration` of Go finds a variable of a `var (...)` block also after a call on an earlier line of the
   block, which hid the block before.
 - `always-passing-test` treats grouping parentheses such as `(x + 1) * 2` as no call, and a pattern detector finds code
   after an import on the same line, such as `import ...; test.only(...)`.

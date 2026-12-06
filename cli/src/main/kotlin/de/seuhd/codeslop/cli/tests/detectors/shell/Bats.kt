@@ -420,7 +420,7 @@ class BatsSleep :
 
 /**
  * `fixed-sleep` as a candidate: a sleep in the background, such as `( sleep 1; unlock ) &`, which acts on the code
- * under test after a delay while the test waits for it. The delay decides whether the code sees the event in time.
+ * under test after a delay while the test waits for it. Whether the code sees the event in time depends on the delay.
  */
 class BatsDelayedAction :
     CommandDetector(

@@ -5,8 +5,8 @@
 # detection: "deterministic" (the scanner decides), "heuristic" (the scanner reports candidates for a review, or counts
 # them against the baseline when baseline is true), or "judgment" (only a review finds the cases). detection-reason says
 # why a rule has a weaker class than the first draft of the catalog gave it.
-# Every rule accepts the exemption comment "code-slop: allow <key> <reason>", and the field exemption names a stricter
-# form. The field evidence of a group names what a review shows for a finding of a rule of the group.
+# Every rule accepts the exemption comment "code-slop: allow <key> <reason>", and the field `exemption` holds a
+# stricter form. The field `evidence` of a group holds what a review shows for a finding of a rule of the group.
 
 [[group]]
 id = "tests-that-cannot-fail"
@@ -281,7 +281,7 @@ id = "data-row-without-test"
 group = "missing-tests"
 title = "A row of a data file of the production code has no test"
 detection = "judgment"
-detection-reason = '''A scanner cannot tell which value of a row names the row, or what a test of the row needs, such as a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in six repositories. None of them was a row of a table without a test.'''
+detection-reason = '''A scanner cannot tell which value of a row identifies the row, or what a test of the row needs, such as a fixture of a feed. A rule that took a row as tested when a test named one of its values reported 332 rows in six repositories. None of them was a row of a table without a test.'''
 principle = '''A row of a table that the production code reads has no test that exercises it, such as a program with the option that prints its version. A stub or a fixture that holds the values of one row instead of reading the table hides such a row.'''
 rationale = '''A new or changed row passes every test while the code fails on it, such as a program with an option that the stub does not answer.'''
 fix = '''Let the stubs and the fixtures read the table, or add a test or a fixture for each row.'''
@@ -583,7 +583,7 @@ group = "flaky-tests"
 title = "A fixed wait"
 detection = "judgment"
 principle = """
-The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` does not decide.\
+The test waits a fixed time for an absence or for a state to settle, which the rule `fixed-sleep` leaves out.\
 """
 rationale = '''A slower machine fails the test, and a faster one wastes the time.'''
 fix = '''Wait for an observable event, or prove the absence with a later event.'''
@@ -673,7 +673,7 @@ group = "test-design"
 title = "An eager test"
 detection = "judgment"
 principle = '''One test checks many behaviors, or has many assertions without a message.'''
-rationale = '''A failure does not tell which behavior broke.'''
+rationale = '''The failure message does not name the behavior that broke.'''
 fix = '''Split the test into one test per behavior.'''
 references = ["testsmells"]
 

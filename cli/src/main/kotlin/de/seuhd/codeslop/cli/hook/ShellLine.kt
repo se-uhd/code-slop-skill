@@ -283,7 +283,7 @@ internal class ShellLine private constructor(
         /** [text] with [UNKNOWN] for each expansion. */
         fun shown(text: String): String = text.replace(MARK, UNKNOWN)
 
-        /** Whether [text] consists of expansions only, so that only a shell knows it. */
+        /** Whether [text] consists of expansions only, so that only a shell can resolve it. */
         fun unknown(text: String): Boolean = MARK in text && text.replace(MARK, "").isBlank()
 
         /** A word that assigns a variable, such as `GH_REPO=o/r`, before the name of a command. */

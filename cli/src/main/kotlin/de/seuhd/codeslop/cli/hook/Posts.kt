@@ -34,7 +34,7 @@ data class Found(
     companion object {
         /**
          * The text [value] of the option [label], or the reason why code-slop cannot read it. [value] is null when
-         * code-slop cannot read its [source], and an expansion when only the shell knows it.
+         * code-slop cannot read its [source], and an expansion when only the shell can resolve it.
          */
         fun of(
             label: String,

@@ -29,7 +29,7 @@ files instead.
 | no-summary-announcement | A comment or a commit message does not announce a summary | deterministic | `check-comments`, `check-commit` |
 | no-figurative-jargon | The text uses plain words instead of figurative jargon | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-stock-phrases | The text uses none of the stock phrases of ai-slop | deterministic, convention | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
-| no-personification | A verb of a person has a person, a role, or a program as its subject | deterministic | `check-markdown` |
+| no-personification | A verb of a person has a subject that can do its act | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-negative-parallelism | The text does not correct a claim that nobody made | heuristic |  |
 | no-punchy-fragments | The text does not break into short fragments | heuristic |  |
 | no-collaborative-we | A comment does not narrate the code as we | heuristic |  |
@@ -392,8 +392,8 @@ References:
 The text states the point without a lead-in such as `it is worth noting that` or a sentence adverb such as
 `importantly,`.
 
-Why: The lead-in announces that the next words matter, which every sentence of the text claims anyway, and it connects
-the point to nothing. ai-slop counts it as padding in G.sentence-padding.
+Why: With the lead-in, the text announces that the next words matter, which every sentence of the text claims anyway,
+and it connects the point to nothing. ai-slop counts it as padding in G.sentence-padding.
 
 Fix: Delete the lead-in, and connect the point to the sentence before it where it needs a connection.
 
@@ -472,21 +472,27 @@ References:
 
 - ai-slop-skill, rules-general.md (G.phrases-to-avoid)
 
-### no-personification: A verb of a person has a person, a role, or a program as its subject
+### no-personification: A verb of a person has a subject that can do its act
 
-The subject of a verb that needs a person is a person, a role, or a program that does the act. A repository, a document,
-a record, a file, a folder, a catalog, a configuration, or a rule does not `fix`, `change`, `choose`, `decide`, `want`,
-`know`, `think`, `try`, `prefer`, `remember`, `forget`, or `promise`. A program may run, return, fail, refuse, check, or
-report. A document may state, list, name, describe, or show.
+A thing, such as a header, a value, a binding, or a message of a protocol, does not `know`, `decide`, or `name`. A
+program or an act, such as a run, does not `know` or `want`, and a text does not `know` or `decide`. A verb of the mind
+needs a person or a role, a verb of choice a person, a role, or a program, and a verb of speech also takes a text. This
+holds also after an of-phrase, as in `the footer of a mail does not name`, and in a denial. The rule reports only the
+subjects of its lists, so a noun of no list gives no finding.
 
-Why: A record or a repository cannot act, so the sentence hides the person or the program that acts. An agent that
-follows the instruction then guesses who fixes or who decides. ai-slop asks for the plain mechanism instead of
-personification in G.no-figurative-language.
+Why: Only a person thinks, and only a person or a program chooses. A sentence that gives such an act to a thing hides
+the person or the program that acts, and a reader has to guess the mechanism. ai-slop asks for the plain mechanism
+instead of personification in G.no-figurative-language.
 
-Fix: Name the person, the role, or the program that acts, as in `a constraint that the maintainer can fix`. For a
-document, use a verb of a document, as in `the option that the decision record names`.
+Fix: Name the person or the program that does the act, as in `the hook writes the price into the footer`, or use a verb
+of the thing, as in `the footer holds the price`. A repository adds its own nouns in `[writing] things`, `acts`,
+`programs`, and `texts`.
 
-Exemption: A code span and a quotation keep their words.
+Exemption: A code span and a quotation keep their words. A subject of no list gives no finding. So does a code span, a
+capitalized name in the middle of a sentence, a path, an identifier, and a head noun after a name. Two nouns joined by
+`and` or `or` give a finding only when both are in the lists. The pronouns `it` and `this` give no subject, and a
+relative `that` gives the noun before it. A verb of a program, such as `clear`, `keep`, or `show`, is no verb of a
+person.
 
 References:
 
@@ -545,7 +551,8 @@ References:
 The text states the effect of a change, with a measurement where it has one, instead of an intensifier such as
 `dramatically` or `critical`.
 
-Why: The intensifier claims an importance that the text does not show, and every change of a generated log is critical.
+Why: With the intensifier, the text claims an importance that it does not show, and every change of a generated log is
+critical.
 
 Fix: State the effect or the measurement, or drop the intensifier.
 
@@ -663,8 +670,8 @@ References:
 
 ### no-bold-item-openings: A list does not bold the first words of every item
 
-A list bolds the lead-in of an item only when the lead-in names the item, such as the term that the item defines. It
-does not bold the first words of most of its items.
+A list bolds the lead-in of an item only when the lead-in is the name of the item, such as the term that the item
+defines. It does not bold the first words of most of its items.
 
 Why: Bold on the first words of every item is how generated documentation formats a list, and the bold then marks
 nothing. ai-slop describes the exception in G.no-excess-bold.

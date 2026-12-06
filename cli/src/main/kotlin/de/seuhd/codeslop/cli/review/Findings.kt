@@ -57,7 +57,7 @@ data class Finding(
  * The findings of a review report: the headings `### F<n>. <title>` of its section 3, each with the first lines
  * `Severity:`, `Files:`, and `Status:`, and the IDs of the reviewers in the line `Areas:`. A fenced code block, such as
  * quoted output, holds no heading and no line. Sections 6 and 8 hold no findings. [problems] names each finding that
- * lacks a line or has a value that this format does not know.
+ * lacks a line or has a value that this format does not define.
  */
 class ReportFindings private constructor(
     val findings: List<Finding>,

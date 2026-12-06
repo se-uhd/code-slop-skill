@@ -86,7 +86,7 @@ new version ([release.md](release.md)).
 
 ## Take the avoided words from the glossary
 
-A repository with a glossary in the format of ai-slop can name it in `code-slop.toml`, so that the checks refuse the
+A glossary in the format of ai-slop can join the configuration in `code-slop.toml`, so that the checks refuse the
 words of its table of vocabulary to avoid whose scope starts with `Retired` ([checks.md](checks.md)):
 
 ```toml

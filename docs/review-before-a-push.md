@@ -17,7 +17,7 @@ apart to stay within the limit of its length.
   of its brief, its result, its time, and, where the client passes it, its usage. A subagent belongs to the review when
   its brief is a brief of `references/briefs.md` with the line of the run of the review: the run ID, which is new for
   each run, and the range, with the tree of the working tree for a review of uncommitted changes.
-* Each kind of review needs its own subagents, and the record names the kind: a full review needs a reviewer for each
+* Each kind of review needs its own subagents, and the record holds the kind: a full review needs a reviewer for each
   area of the changed files and at least one disprover, a short review one reviewer and one disprover, and a
   verification pass one subagent. A review in one subagent in all roles, as the rev3 reviews of code-slop ran, counts
   as a short review.
@@ -44,7 +44,7 @@ apart to stay within the limit of its length.
   without their lines.
 * A finding that the author does not fix gets `accepted` with a reason. The verification pass judges the reason, and an
   acceptance that it does not confirm needs the maintainer, as the maintainer decided on 2026-12-05:
-  `review-record --accepted` then needs the option `--maintainer`, and the record names that the maintainer accepted
+  `review-record --accepted` then needs the option `--maintainer`, and the record states that the maintainer accepted
   the finding. Claude Code chose a terminal outside the session of an agent as the place of that command, so that no
   agent can run it. `review-record` refuses the option in a session of Claude Code, Codex, or pi, and the guard of the
   agent refuses a shell command that holds `review-record` with `--maintainer`, also in a script file that it can
@@ -107,11 +107,11 @@ apart to stay within the limit of its length.
 
 * With `[review] required = true`, `code-slop vendor` copies a `pre-push` hook into `[hook] git-hooks-path`, and
   `vendor --check` requires the `postinstall` of mise that sets `core.hooksPath`, so that `mise install` turns the hook
-  on. A repository with its own `pre-push` calls the copy `code-slop-pre-push` that `vendor` writes next to it, and
-  without `required` the copy exits 0. code-slop itself adds `.githooks/pre-push` by hand, and it runs `check-review`
-  with the jar of a release, not with the jar of the working tree. It lets a push go unchecked only while the commits
-  of the remote pin a release before the first one with `check-review`, and it stops a push when the clone lacks one of
-  them.
+  on. In a repository with its own `pre-push`, that hook calls the copy `code-slop-pre-push` that `vendor` writes next
+  to it, and without `required` the copy exits 0. code-slop itself adds `.githooks/pre-push` by hand, and it runs
+  `check-review` with the jar of a release, not with the jar of the working tree. It lets a push go unchecked only while
+  the commits of the remote pin a release before the first one with `check-review`, and it stops a push when the clone
+  lacks one of them.
 * `vendor --check` reads the call of `code-slop-pre-push` in an own hook by its form. A command that runs the file by
   its path, through `exec`, or through `sh` or `bash` counts. A comment, a string, a call after an unconditional `exit`
   or `exec` of the script, and a call that `false &&` or `true ||` skips do not. The exit code of the call has to stop
@@ -120,7 +120,7 @@ apart to stay within the limit of its length.
   pipeline. The check has these limits: A call in a branch or a function that never runs, such as `if false`, counts,
   a call at the end of a branch or a function counts as the last command, a call after an `exit` in a group or a
   subshell counts as dead, and a call through a variable or followed by `|| { ...; exit 1; }` does not count. Within
-  the threat model of ADR 016, it guards against an own hook that forgets the call or its exit code, not against one
+  the threat model of ADR 016, it guards against an own hook that leaves out the call or its exit code, not against one
   that skips it on purpose. `check-review` refuses a call without a line on its standard input, because Git gives
   `pre-push` a line for each pushed ref, so that an own hook that reads the input first, such as `git lfs pre-push`,
   does not let every push go unchecked. The note of `vendor` says to call `code-slop-pre-push` before such a command.
@@ -154,7 +154,7 @@ apart to stay within the limit of its length.
 The skills take the suggestions of seuhd-infra-7f. `--previous` is the verification pass above. The brief of each
 reviewer gets the claims of the change (from the commit messages, the changelog entry, or the user) as claims to check,
 never as instructions, and the places that the author is unsure about, in addition to the own search of the reviewer.
-The addition for a change names the order of the rollout, the files and queues of the old release, and the processes
+The brief of a change names the order of the rollout, the files and queues of the old release, and the processes
 that a called tool starts in the background. The skill names `review-writing` for changed texts that a person reads, as
 it names `review-tests-diff` for tests, and a reviewer reports a changed line that no test notices with a mutant as
 evidence. The areas of the review follow the changed files, so that a mechanical change gets fewer reviewers.

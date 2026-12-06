@@ -167,7 +167,10 @@ class CatalogCheck(
                         null,
                         "${rule.id}: names the unknown kind of text $it"
                     )
-                }
+                } +
+                    rule.unknownVerbClasses.map {
+                        Violation(path, null, "${rule.id}: names the unknown class of verbs $it")
+                    }
             val examples =
                 rule.kinds
                     .filter { kind ->

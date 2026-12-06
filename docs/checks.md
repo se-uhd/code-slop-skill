@@ -314,7 +314,7 @@ instructions among the Markdown files: a `SKILL.md`, the files under the `refere
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
-words is a problem of the configuration, and so is a key that the table does not know, a value of the wrong type, such
+words is a problem of the configuration, and so is an unknown key, a value of the wrong type, such
 as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
 comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
@@ -386,7 +386,7 @@ which holds its texts as constants and as functions that return a template.
 | `variables` | none | patterns of the names of the variables whose values are messages, such as `MESSAGES` |
 | `files` | none | globs of the files of `languages` whose string literals are all messages, such as `src/*/texts.ts` |
 
-A key that the table does not know, a value that is no array of strings, and a pattern of `calls` or `variables` that is
+An unknown key, a value that is no array of strings, and a pattern of `calls` or `variables` that is
 no regular expression are failures of `check-messages`.
 
 ## `[review]`
@@ -395,8 +395,8 @@ no regular expression are failures of `check-messages`.
 [design.md](design.md#review-records-and-the-check-of-a-push) describe, and `review-record` writes the records. Both
 read the tables of the commit of the remote and of the default branch of the remote for a push, with the stricter value
 of each key, and the table of HEAD for a record. Without `required = true`, the check
-passes each push, and `review-record` writes no record. A key that the table does not know, a value of the wrong type,
-and a limit below 0 are a failure of both commands.
+passes each push, and `review-record` writes no record. An unknown key, a value of the wrong type, and a limit below 0
+are a failure of both commands.
 
 | Key | Default | Meaning |
 | --- | --- | --- |

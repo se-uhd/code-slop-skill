@@ -140,7 +140,7 @@ reason = "The runners run a test function whatever it returns."
 
 [[not-applicable]]
 id = "undiscovered-test"
-reason = "The configuration of the runner decides which files are tests, which the scanner does not read."
+reason = "The configuration of the runner sets which files are tests, which the scanner does not read."
 
 [[not-applicable]]
 id = "swallowed-failure"

@@ -130,8 +130,8 @@ The same review changed the measurement in these ways:
 `tests/mac-agent.bats` sources `mac/agent.sh` and computes its times from `CACHE_SECONDS`, `RETRY_SECONDS`,
 `BREW_SECONDS`, and `MAS_SECONDS`, and a changed constant passed all 55 tests. None of these names holds `MAX`, `MIN`,
 or `LIMIT`, so a unit of time in the plural at the end of a name of two or more parts now marks a limit in every
-language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit in the singular names an instant or a
-factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
+language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit in the singular stands for an instant or
+a factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
 The scans with `main` (0fbbea07) and with the change gave these errors of the rule:
 
 | Repository | Before | After | New findings |
@@ -214,7 +214,7 @@ baselines, gave the same findings by rule in each repository:
 
 Only seuhd-infra has modules of jq. Its tests compare no text that only a module spells out, have no `jq -e`, and
 run a module only for the actual value of a check, in the five calls of `tests/mac-agent.bats`. A copy of seuhd-infra
-at 1181d5c with the probes of the review gave the three findings that the review expected: a sentence of
+at 1181d5c with the probes of the review gave the three findings that the reviewers expected: a sentence of
 `lib/mac-report.jq` in a check of a test is `repeats-production-text` instead of `compares-incidental-prose`,
 `jq -e -n '"x" as $x | $x == $x'` is `always-passing-test`, and a check whose expected value runs `report` or `command`
 of the module, as lines 1189 and 1407 of `tests/mac-agent.bats` with their sides swapped, is a candidate of
@@ -508,7 +508,7 @@ meant:
 - `no-first-person-voice` and `no-self-announcement` find the first person and the announcement of a change also in the
   commits of people, such as `I could never reproduce this myself` of rbenv and `This patch adds` of cobra. Both rules
   state what a commit message says, so these hits are meant.
-- Two hits name the words of a style guide without a mark: `notably,` (`no-worth-noting-phrases`) in
+- Two hits are words of a style guide without a mark: `notably,` (`no-worth-noting-phrases`) in
   `rules-general.md:53` and `landscape` (`no-ornate-nouns`) in `rules-rationale.md:117` of ai-slop-skill. A style guide
   that lists the words that it restricts goes into `[writing] exclude`, as the copy of ai-slop in this repository does.
 
@@ -710,8 +710,51 @@ hit, as the old IDs of code-slop did.
 | briefs, with the glossary of code-slop | | 56 | 3: `NUL`, `DOT`, and `A256GCM` |
 
 Each false hit is a name that a glossary can define, as the glossary of code-slop defines `PIT` and `TLC`. No consumer
-names `instruction` in `[writing] kinds`, so the hits of its instructions fail no check, and its briefs get the
-glossary of the repository.
+has `instruction` in `[writing] kinds`, so the hits of its instructions fail no check, and its briefs get the glossary
+of the repository.
+
+## Subjects of the verbs of a person
+
+On 2026-12-06, `code-slop writing` of the branch `feat/personification` ran read-only over the comments, documents,
+instructions, and messages of five repositories. A true finding gives a thing a feeling, a thought, a choice, or speech,
+or a program a feeling or a thought, as the principle of `no-personification` states. The repository holds the counts
+only, and no text of these repositories.
+
+The first versions of the rule counted each noun of no list as a thing. Eight samples of 30 findings each had from 1 to
+14 false findings, and nearly each one was a noun of a text or a program that the lists lacked, such as `source`,
+`hint`, or `instance`. Each fix of a list found the next gap, so the rule now reports a noun only from its lists of
+things, acts, programs, and texts. These versions also gave 1,951 candidates in the five repositories and 294 in
+code-slop, which the rule no longer gives.
+
+| Text | Commit | Findings | False |
+| --- | --- | --- | --- |
+| pi-mattermost | 9fe4c7e | 24 | 0 |
+| mattermost-plugins, with `[writing] kinds` in a copy of its configuration | 952ca11 | 59 | 0 |
+| campus-coffee-consumption | c3674af4 | 12 | 0 |
+| pi-mail | 8dda33b | 13 | 0 |
+| seuhd-infra | 9352bc4 | 2 | 0 |
+| 112 briefs of the session, with `check-text --kind brief` | | 3 | 0 |
+| code-slop | | 0 | 0 |
+
+Each of the 110 findings of the five repositories was judged, not a sample. A true finding follows the classes of the
+rule, so a setting, a field, or a location counts as a thing, and a session or a build as a program or an act. One
+finding is a denial in a report of a request of a reader, which the rule counts as its principle states.
+
+| Version of the rule | Judged | False | Cause and fix |
+| --- | --- | --- | --- |
+| Closed list, sample 1 | 30 | 1 | `call` before `the` and a code span, the call of a function |
+| Closed list, sample 2 | 24 | 1 | A relative clause with `than` between the subject and the verb |
+| After the review of the change | 110, every finding | 0 | |
+
+The review of the change removed the nouns that also name a person, such as `client`, `server`, or `agent`, moved
+`record` and `update` to the texts, and put `run`, `retry`, `build`, and other acts into a class of their own. It
+counts a form with `-s` that is also a plural noun, such as `names`, only before a determiner, a pronoun, or a code
+span, and `call` only in the frame `call X Y`. Of the 43 cases of pi-mattermost and mattermost-plugins that a review
+marked as personification, at 302db69 and 325ed95 and before, the rule finds 10. It misses 13 in rows of tables, 7
+acts such as `clears`, 4 with a code span as the subject, 2 with an act, such as `run`, as the subject of a verb of
+speech, 2 with a noun of no list, such as `prompt`, 2 in messages that no check reads, 1 with `names` before `as`, 1
+bare noun after `that`, and 1 name of a test. The other 34 cases, which the review marked as no personification, give
+no finding.
 
 ## Comment rules on third-party code
 

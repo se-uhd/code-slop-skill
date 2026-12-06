@@ -82,7 +82,7 @@ lower, as `mutation --tool pit --targets` chooses them (`docs/mutation-testing.m
 thresholds. Without a report that the choice can trust, or after a change that no class explains, such as a build file,
 the job runs over all of its classes. The full runs do not need the full mutation matrix: The report then names only the
 first test that killed a mutant, and a change makes a killed mutant survive only if it changes every test that kills it,
-the named one included. A timed-out mutant names no test, so a change of any test chooses its class.
+the named one included. A timed-out mutant names no test, so the run of PIT for a change of any test covers its class.
 
 A change uses only a report that a full run on `main` wrote, because GitHub restores a cache of the merge ref of a pull
 request before one of `main`, and the pull request can write caches of its merge ref. A pull request that changes a

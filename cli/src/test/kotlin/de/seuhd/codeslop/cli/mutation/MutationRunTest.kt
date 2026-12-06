@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * `mutation-run.sh` of the shell sampler, which calls its runner in the jar. A stand-in of `java` prints its arguments,
- * and a stand-in of `mise` knows no jar.
+ * and a stand-in of `mise` finds no jar.
  */
 class MutationRunTest {
     @TempDir

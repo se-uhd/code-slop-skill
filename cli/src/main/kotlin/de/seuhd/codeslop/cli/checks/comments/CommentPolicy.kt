@@ -7,7 +7,7 @@ import java.util.regex.PatternSyntaxException
 /**
  * The settings of the comment rules from the table `[comments]` of `code-slop.toml`.
  *
- * @property languages the languages to check, which a repository names, or null when it names none
+ * @property languages the languages to check, which the configuration of a repository names, or null when it names none
  * @property rules the rules that the check applies, all of [RULES] by default
  * @property adrDirectory the folder of the decision records, or null to take the first of [ADR_DIRECTORIES] that exists
  * @property pointers the kinds of pointer that `comment-is-a-pointer` takes: `adr`, `adr-draft`, `doc`, and `external`
@@ -43,7 +43,7 @@ data class CommentPolicy(
         if (drafts && draftFlag) copy(pointers = pointers + "adr-draft") else this
 
     /**
-     * The problems of the table: a rule that `check-comments` does not know, `short-doc-comment` or
+     * The problems of the table: a rule that `check-comments` does not have, `short-doc-comment` or
      * `short-comment-lines` in [rules] without a limit, or a directive that is no pattern. [named] tells whether the
      * table names its rules.
      */

@@ -151,7 +151,7 @@ object Sources {
             open = null
         }
 
-        /** A row of a table: the header decides whether the table quotes words, and a separator holds no text. */
+        /** A row of a table: the header sets whether the table quotes words, and a separator holds no text. */
         fun row(
             line: Int,
             text: String,

@@ -185,7 +185,7 @@ Why: Agents read the files of a repository as context, so such a text can steer 
 Fix: Remove the text, and move an instruction that the maintainers intend into the instruction files for agents.
 
 Exemption: A file whose purpose is to instruct agents, such as `AGENTS.md`, a skill, a prompt, or the message of a hook,
-is no finding unless it hides an instruction that its purpose does not explain.
+is no finding unless it hides an instruction that does not serve its purpose.
 
 ## robustness: Robustness
 
@@ -200,7 +200,7 @@ nothing, and goes on.
 
 Why: An error without its cause costs the user a search, and a swallowed error hides the defect.
 
-Fix: Catch the error where the code knows its cause, name the cause in the message, and set the result.
+Fix: Catch the error at the place where its cause is known, name the cause in the message, and set the result.
 
 Exemption: A crash on a broken invariant of the program itself, which no input can cause, is no finding.
 
@@ -355,9 +355,9 @@ Exemption: A test that checks an internal on purpose, as the test catalog allows
 
 ### variants-use-extension-path: A new variant follows the extension path of the design
 
-A variant that the design expects, such as a new format, language, provider, or command, adds code at the place that the
-design names and changes no general code. A choice between the variants in the core, where the design promises a
-registry, is a finding.
+A variant that the design provides for, such as a new format, language, provider, or command, adds code at the place
+that the design names and changes no general code. A choice between the variants in the core, where the design calls for
+a registry, is a finding.
 
 Why: Each variant that changes the core makes the next one more expensive and risks the existing ones.
 
@@ -398,7 +398,7 @@ Exemption: None.
 
 A comment or a doc comment states what the code cannot: a contract, a reason, or a constraint from outside. Text that
 restates a signature, narrates the steps of a function, or copies a passage of another document is a finding. The
-comment catalog and the comment rules of the repository decide the details.
+comment catalog and the comment rules of the repository set the details.
 
 Why: Repeated text costs reading time and becomes wrong when the code changes, because no build fails on it.
 

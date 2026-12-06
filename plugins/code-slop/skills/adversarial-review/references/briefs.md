@@ -2,9 +2,9 @@
 
 Fill in each part in angle brackets, and give the brief to the subagent as it is, a reviewer with the examples of
 findings below it. The prompt of the subagent is the full text of the brief, never the path of a file that holds it. A
-subagent knows only its brief, so the brief names every path and repeats the rules of the review word for word. The
-hooks of code-slop count a subagent as part of a review of a change when its prompt is a brief of this file with the
-line of the run of that review. `../../adversarial-review-diff/references/briefs.md` holds that line.
+subagent gets only its brief, so the brief names every path and repeats the rules of the review word for word. The hooks
+of code-slop count a subagent as part of a review of a change when its prompt is a brief of this file with the line of
+the run of that review. `../../adversarial-review-diff/references/briefs.md` holds that line.
 
 ## Brief of a reviewer
 
@@ -34,7 +34,7 @@ Rules
 <the six rules of the review, word for word>
 
 What counts as a finding
-A finding needs the evidence that its group names: <the evidence of each of your groups>. The expected behavior comes
+A finding needs the evidence of its group: <the evidence of each of your groups>. The expected behavior comes
 from a requirement, a document, a decision record, the name of a test, or the contract of an interface, not from your
 taste. A suspected defect that depends on an intention that the repository does not state is a question. None of
 these is a finding:

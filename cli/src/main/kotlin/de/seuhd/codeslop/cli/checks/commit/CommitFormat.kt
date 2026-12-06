@@ -111,7 +111,7 @@ data class CommitFormat(
         /** A token and `: ` or ` #`, with `BREAKING CHANGE` as a token, as in the footers of Conventional Commits. */
         const val DEFAULT_TRAILER = """^(?:BREAKING CHANGE|[A-Za-z][A-Za-z0-9-]*)(?:: | #).+"""
 
-        /** Whether the configuration [config] of a repository chooses a format, with a table `[commit]`. */
+        /** Whether the configuration [config] of a repository sets a format, with a table `[commit]`. */
         fun chosen(config: Config): Boolean = config.value("commit") is Map<*, *>
 
         /**

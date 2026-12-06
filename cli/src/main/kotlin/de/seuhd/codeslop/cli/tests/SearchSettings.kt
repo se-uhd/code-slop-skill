@@ -6,7 +6,7 @@ import de.seuhd.codeslop.cli.config.Config
 /**
  * The searches of a repository in `[tests.searches]` of `code-slop.toml`, such as a helper of the tests that finds the
  * posts with a text. The table takes the keys `calls` and `present` of `[searches]` of a profile, and a `reason`, since
- * a search removes findings. A key that the table does not know, a value of the wrong type, a pattern that is no
+ * a search removes findings. An unknown key, a value of the wrong type, a pattern that is no
  * regular expression, and a search without a reason of at least two words are problems. They fail a scan.
  */
 object SearchSettings {

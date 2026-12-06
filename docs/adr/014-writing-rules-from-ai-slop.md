@@ -41,7 +41,8 @@ The third option.
 * `plugins/code-slop/rules/writing.toml` holds code-slop's own writing rules for the text of a repository, in its own
   words, each with the kinds of text where it applies, the trope that it follows, and examples per kind. A writing
   detector of a registry finds the cases of each deterministic and heuristic rule.
-* A repository opts in per kind of text with `[writing] kinds`. The checks of comments, Markdown files, and commit
+* The maintainer of a repository opts in per kind of text with `[writing] kinds`. The checks of comments, Markdown
+* files, and commit
   messages apply the rules of their kind, and `check-messages` those of the messages of the code. Without the table,
   nothing new fails, which keeps Coffee Kitty as it is (K1).
 * The word lists use the avoided words of `check-markdown` and `check-comments`, and the rows of the glossary that

@@ -42,7 +42,7 @@ commands.
   - the phrases that share the head noun of a term;
   - the compounds without an entry;
   - the definitions that a pattern marks as deficient.
-- Both read the comments of every language that code-slop knows, the Markdown files, the string literals with prose of
+- Both read the comments of every language that code-slop reads, the Markdown files, the string literals with prose of
   the files outside the tests, and the identifiers. `--exclude <glob>,<glob>` and `[glossary] exclude` keep files out,
   and `--glossary <file>` names another glossary.
 

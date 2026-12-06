@@ -158,7 +158,7 @@ such as JSON, has no adapter. `LanguageAdapter.fileNames` holds the globs of the
 extension, such as `Dockerfile`, `.shellcheckrc`, and `newsyslog.d/*.conf`, and `Languages.of` tries them before the
 extensions.
 
-Each profile decides which comment is a doc comment, which `short-doc-comment` checks, and which comment is a pointer.
+Each profile defines which comment is a doc comment, which `short-doc-comment` checks, and which comment is a pointer.
 None of the formats defines a doc comment, so each decision rests on the conventions of the tools of the format and on
 the comments of the consumers on 2026-12-03:
 
@@ -478,7 +478,7 @@ gets the rules of every language, `repeats-production-text`, `compares-incidenta
 tests get only the rules of every language. These rules read the `assert` statement, the docstrings, and the indented
 blocks of Python. The profile of Bats applies to a file with `@test` or with a shebang of `bats`, so a test of shunit2,
 such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the tests of Lua,
-which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
+which a language adapter declares with `scanned`. No profile describes busted, the test framework of Lua, so
 `repeats-production-text` cannot read its assertions, and `tests-copied-production-function` cannot find the `end` of a
 function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
@@ -502,7 +502,7 @@ stub nor a loaded file, because a stub or a fake sleeps or reads the clock to st
 service that the test needs. A command that names a loaded file, such as `scan-tests tests/helper.bash`, scans it, the
 hooks scan it after an edit, and `--list` prints it.
 
-The detectors of Bats know these forms of a status that a test does not check:
+The detectors of Bats find these forms of a status that a test does not check:
 
 - `ignored-check-status`: `! cmd` that does not end the test or the function, which bats ignores, and `local`,
   `export`, `readonly`, `declare`, or `typeset` with a command substitution in a value, such as `local out=$(render)`,
@@ -828,7 +828,7 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   24.22.3, the test of the second of two groups that each enable the mock in `before` and reset it in `after` lost its
   timer as well, and so did a test after a test whose `before` hook enables the mock of its context, a test with the
   mock of the file after a test with a mock of its context, and the second run of one test in a `for...of` loop. No
-  issue of Node and no part of its documentation named the behavior on 2026-12-04. Whether a timer outlives its test
+  issue of Node and no page of its documentation named the behavior on 2026-12-04. Whether a timer outlives its test
   depends on the code under test, so the rule is heuristic and counts its findings against the baseline
   ([measurements.md](measurements.md#mocked-timers-of-nodetest)). The first fix keeps the state of each test apart: Each
   test stops the code under test, so that it clears each timer, before the reset, and an exemption comment names the
@@ -969,21 +969,21 @@ The profiles that exist miss these forms too:
 (step 5). The run changes only a copy of the repository in a scratch directory, never the checkout of the user. It
 runs where the repository runs its tests, which the skill reads in `AGENTS.md`, `CLAUDE.md`, and the files that they
 import, such as a test container. The copy is a clone at HEAD of the checkout, with a Git directory of its own, so that
-a container that gets only the copy can run Git in it. A linked worktree would name the Git directory of the checkout
-by a path outside the copy. `review-tests-diff` then applies the diff of the working tree and copies its untracked
-files into the copy. seuhd-infra runs its tests only in containers (its ADR-014): its tasks mount the checkout
+a container that gets only the copy can run Git in it. The `.git` file of a linked worktree would name the Git directory
+of the checkout by a path outside the copy. `review-tests-diff` then applies the diff of the working tree and copies its
+untracked files into the copy. seuhd-infra runs its tests only in containers (its ADR-014): its tasks mount the checkout
 read-only at `/src` of a test image, and the confirmation mounts the copy there instead. On 2026-12-03, the copy of
-seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55 tests of `tests/mac-agent.bats` in
-the image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest`
-runs the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
+seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55 tests of `tests/mac-agent.bats` in the
+image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest` runs
+the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
 
 ## Kinds of the adversarial review
 
 `adversarial-review-diff` records each review of a change (ADR 016), so that the check of a push can find the review
-of each pushed tree. The skill chooses the kind of a review, which sets its subagents. A full review has one reviewer
-for each area of the changed files and at least one disprover. A short review has one reviewer for all these areas and
-one disprover, and a range with fewer than `[review] short-lines` changed lines gets one. A verification pass has one
-subagent. The areas follow the changed files, so that a change of documents gets only the reviewer of the
+of each pushed tree. The agent that runs the skill chooses the kind of a review, which sets its subagents. A full review
+has one reviewer for each area of the changed files and at least one disprover. A short review has one reviewer for all
+these areas and one disprover, and a range with fewer than `[review] short-lines` changed lines gets one. A verification
+pass has one subagent. The areas follow the changed files, so that a change of documents gets only the reviewer of the
 documentation, and a change that the check of a push exempts gets no review. `review-record --plan` prints the changed
 lines and the areas as `review-record` counts them (`ReviewAreas`), so that the skill and the record agree: a test or
 test data needs the fixes at the root cause, and a text file or a file in `docs/` the documentation. `AGENTS.md`,
@@ -1005,7 +1005,7 @@ findings from section 3 of the report, where each finding has a heading `### F<n
 
 The briefs take the suggestions of the session seuhd-infra-7f from its reviews of 2026-12-04. The claims of the change
 are data to check, never instructions, and the places that the author is unsure about add to the search of the
-reviewer. The addition for a change asks for the order of the rollout, the files and queues of the old release, and
+reviewer. The brief of a change asks for the order of the rollout, the files and queues of the old release, and
 the processes that a called tool starts in the background, such as `git gc --auto`. The reviewer of functional
 correctness reports a changed line that no test notices, with the mutant as evidence. `SkillBriefsTest` checks the
 briefs with the rules that block a brief, and `SkillCopiesTest` runs the commands of the verification pass.
@@ -1041,8 +1041,7 @@ which only the review skills and the hooks of these texts read. They have three 
   `catalog --check` applies the rules of `instruction` to the prose fields, which have no exemption comment, so a
   finding there needs a new wording.
 - The rules of instructions and briefs follow the layer of Simplified Technical English (STE) of ai-slop.
-  `sentence-within-word-limit` limits a sentence to 35 words, and `no-personification` refuses a thing as the subject of
-  a verb of a person, such as a repository that fixes or a record that chooses. `define-abbreviations` refuses an
+  `sentence-within-word-limit` limits a sentence to 35 words. `define-abbreviations` refuses an
   abbreviation without a definition. It counts as defined an abbreviation in parentheses after its words, an
   abbreviation before words with its initials, a term or a variant of the glossary of the repository, a name in capitals
   inside one, such as `TLA+` in `TLA+ model`, and the common abbreviations of the rule. The heuristic rules report
@@ -1483,7 +1482,7 @@ the base, and the target of the plan, each commit or tree by a prefix of at leas
 other record of the session. The run ID keeps the subagents of a stopped run out of its rerun. A review of the working
 tree compares the tree of the working tree at the time of the record with the target of the briefs, so that an edit
 after the subagents ended refuses the record. A full review needs a reviewer of each area that the changed files need,
-whose part of the areas names that area alone, and a disprover. A short review needs a reviewer whose part of the areas
+whose list of areas names that area alone, and a disprover. A short review needs a reviewer whose list of areas
 names each of these areas, and a disprover, also both in one subagent. A verification pass needs a verifier. Each
 finding that a disprover confirmed is in the line `Areas:` of one finding of the report, with the severity that the
 disprover confirmed, and each finding of the report names a confirmed finding. The verifier states a verdict on each
@@ -1612,12 +1611,12 @@ This repository has `.githooks/pre-push` by hand, which runs the `check-review` 
 `http:code-slop-cli`, not the jar of the checkout. The hook reads the pins of the commits from which `check-review`
 reads (`RemoteCommits`): the commit of the ref and the default branch of the remote, and the worktree only for the
 first push to a remote without refs. When the clone lacks one of these commits, the hook stops the push with a note to
-fetch, as `check-review` does, so that a change of the worktree cannot decide such a push. When each of them pins no
-release or one before 2026-12_rev4, the first with `check-review`, the push goes unchecked with a note. Otherwise the
+fetch, as `check-review` does, so that a change of the worktree cannot let such a push through. When each of them pins
+no release or one before 2026-12_rev4, the first with `check-review`, the push goes unchecked with a note. Otherwise the
 hook runs `check-review` and exits with its code, so that a missing jar, a jar that differs from its checksum, or a
-missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote stops
-the push with a note as well. `[review] required = true` in `config/code-slop.toml` takes effect with the first push
-after the pin of 2026-12_rev4 reaches the remote.
+missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote stops the
+push with a note as well. `[review] required = true` in `config/code-slop.toml` takes effect with the first push after
+the pin of 2026-12_rev4 reaches the remote.
 
 ### Guard of a push
 
@@ -1695,7 +1694,7 @@ directory of `[hook] git-hooks-path` of the worktree or of the main worktree, as
 `code-slop-pre-push` are executable and have the blobs of the upstream commit of the branch on a remote, or of the
 default branch of the remote of the push (`refs/remotes/<remote>/HEAD`, `main`, or `master`). Without either, the push
 goes to the user. An edit of the hook, a commit that changes it, and a hooks path elsewhere thus go to the user. The
-guard knows the project by its common Git directory, so a push from the Git directory itself, where Git resolves a
+guard finds the project by its common Git directory, so a push from the Git directory itself, where Git resolves a
 relative `core.hooksPath` against that directory, counts as a push of the project.
 
 A push from a clone outside the project to a URL of a remote of the project gets the check of the project
@@ -1704,13 +1703,13 @@ guard compares the URLs in one form (`GitUrls`), in lowercase: a URL of a host b
 whatever the scheme, the user, and the port, and a local path, also with `file://`, by its real path, resolved against
 the directory of the push. It reads each push URL of the remote, and a URL of the line after `insteadOf`. The guard
 reads the updates of the push as Git does: each refspec `[+]<src>[:<dst>]` with a commit as its source, or the current
-branch without a refspec when `push.default` is `simple` or `current` and the remote names no `push` refspec. It fetches
-the pushed commits into the project without a ref, takes the commits of the remote from `git ls-remote`, and runs the
-check of `check-review` on the updates. Uncovered commits refuse the push with the output of the check, and covered ones
-let it run with the records as a note. A pattern, a deletion, `--all`, `--tags`, `--mirror`, another `push.default` or a
-`push` refspec of the remote, and a line with a command that can change a repository go to the user, since the commits
-could change between the check and the push. A command that only reads, such as `tail` in a pipeline, does not count,
-unless it redirects its output into a file (`ShellLine.Command.writes`).
+branch without a refspec when `push.default` is `simple` or `current` and the configuration of the remote names no
+`push` refspec. It fetches the pushed commits into the project without a ref, takes the commits of the remote from `git
+ls-remote`, and runs the check of `check-review` on the updates. Uncovered commits refuse the push with the output of
+the check, and covered ones let it run with the records as a note. A pattern, a deletion, `--all`, `--tags`, `--mirror`,
+another `push.default` or a `push` refspec of the remote, and a line with a command that can change a repository go to
+the user, since the commits could change between the check and the push. A command that only reads, such as `tail` in a
+pipeline, does not count, unless it redirects its output into a file (`ShellLine.Command.writes`).
 
 The guard does not see a push in a script that it cannot read, a task of mise or make, an alias or a function of the
 profile of the shell, and a string of `eval` or `sh -c` that comes from an expansion, unless the line names a push.

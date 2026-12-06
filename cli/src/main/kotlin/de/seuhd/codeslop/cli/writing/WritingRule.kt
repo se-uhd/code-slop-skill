@@ -78,6 +78,33 @@ class WritingRule(
     /** The words that a convention writes in capitals, such as a method of HTTP, which are no abbreviations. */
     val capitals: Set<String> = config.strings("capitals").orEmpty().toSet()
 
+    /** The nouns of the lists `programs`, `things`, and `texts` of a rule of the detector `subjects`. */
+    val nouns: Map<NounClass, Set<String>> = NounClass.lists(config)
+
+    private val verbTable: Map<String, List<String>> = lists(config.value("verbs"))
+
+    /** The verbs of each class of the table `verbs`, such as `mind = ["know"]`, in their base form. */
+    val verbs: Map<VerbClass, List<String>> =
+        verbTable.mapNotNull { (key, verbs) -> VerbClass.of(key)?.let { it to verbs } }.toMap()
+
+    /** The keys of the table `verbs` that name no class of verbs, which the catalog check reports. */
+    val unknownVerbClasses: List<String> = verbTable.keys.filter { VerbClass.of(it) == null }
+
+    /**
+     * The past tense of each verb of [verbs] whose past tense does not end in a plain `-ed`, and its past participle
+     * when that differs, as in `know = ["knew", "known"]`.
+     */
+    val pastTense: Map<String, List<String>> = lists(config.value("past-tense"))
+
+    /** The verbs of [verbs] that count only in the frame `call X Y`, which gives a name. */
+    val namingVerbs: Set<String> = config.strings("naming-verbs").orEmpty().toSet()
+
+    /** The verbs of [verbs] whose form with `-s` is also a plural noun, such as `names`. */
+    val nounForms: Set<String> = config.strings("noun-forms").orEmpty().toSet()
+
+    /** The nouns of the lists after which a name stands, as `root` in `the argument root`. */
+    val nameNouns: Set<String> = config.strings("name-nouns").orEmpty().toSet()
+
     /** The examples of the rule, each with its kind of text and a bad and a good text. */
     val examples: List<Example> =
         (config.value("examples") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map {
@@ -105,6 +132,11 @@ class WritingRule(
             "$message ($id: $title)",
             candidate = candidate || detection == Detection.HEURISTIC || passage.kind in candidateKinds
         )
+
+    private fun lists(table: Any?): Map<String, List<String>> =
+        (table as? Map<*, *>).orEmpty().entries.associate { (key, values) ->
+            key.toString() to (values as? List<*>).orEmpty().map { it.toString() }
+        }
 
     private fun ranges(key: String): List<IntRange> =
         config.strings(key).orEmpty().map { range ->
