@@ -51,7 +51,8 @@ class PushGuardTest {
         "claude, git push -u origin HEAD:refs/heads/feat",
         "codex, cd sub && git push --force-with-lease origin main",
         "claude, git -C sub push -o ci.skip origin main",
-        "codex, git status && git push"
+        "codex, git status && git push",
+        "claude, set -e && git push origin main"
     )
     fun `lets a push in the allowed form run while Git runs the hook pre-push`(
         client: String,
@@ -65,6 +66,7 @@ class PushGuardTest {
         "claude, git push --no-verify, --no-verify",
         "codex, git push --no-veri origin main, --no-veri",
         "claude, git push --mirror origin, --mirror",
+        "codex, git push --m origin, --m",
         "codex, git push origin refs/code-slop/reviews/r:refs/code-slop/reviews/r, refs/code-slop/",
         "claude, git push origin code-slop/reviews/r, refs/code-slop/",
         "codex, git push origin 'refs/*:refs/*', refs/code-slop/",
@@ -74,6 +76,8 @@ class PushGuardTest {
         "codex, env HOME=/tmp/home git push, HOME=",
         "claude, export HOME=/tmp/home; git push, export HOME",
         "codex, GIT_CONFIG_GLOBAL=/tmp/g; git push, GIT_CONFIG_GLOBAL",
+        "claude, set -a; git push, set -a",
+        "codex, set -o allexport && git push, allexport",
         "claude, git -c core.hooksPath=/dev/null push, -c core.hooksPath",
         "codex, git -c include.path=/tmp/alias.cfg push, -c include.path",
         "claude, git --config-env=core.hooksPath=HOOKS push, --config-env",
@@ -117,8 +121,20 @@ class PushGuardTest {
         val codex = decide("codex", command)
 
         assertThat(claude.first).isEqualTo("ask")
+        assertThat(claude.second).contains("claude -p")
         assertThat(codex.first).isEqualTo("deny")
         assertThat(codex.second).contains("terminal")
+    }
+
+    @Test
+    fun `asks about an alias that runs a push through another alias, and names the push`() {
+        repository.git("config", "alias.up", "pu")
+        repository.git("config", "alias.pu", "push --force origin")
+
+        val (decision, reason) = decide("claude", "git up")
+
+        assertThat(decision).isEqualTo("ask")
+        assertThat(reason).contains("push --force origin")
     }
 
     @Test
@@ -187,8 +203,10 @@ class PushGuardTest {
         "PATH=/opt/git/libexec/git-core:/usr/bin git-push origin main, deny",
         "git rebase -x \"git push --no-verify origin main\" HEAD~1, ask",
         "git rebase --exec=\"git push origin main\" HEAD~1, ask",
+        "git rebase HEAD~1 -x \"git push origin main\", ask",
         "git bisect run git push origin main, ask",
-        "git submodule foreach git push --no-verify, ask"
+        "git submodule foreach git push --no-verify, ask",
+        "git submodule foreach 'git push origin main', ask"
     )
     fun `G3 checks a push that Git runs itself`(
         command: String,
@@ -196,6 +214,14 @@ class PushGuardTest {
     ) {
         assertThat(decide("claude", command).first).isEqualTo(expected)
         assertThat(decide("codex", command).first).isEqualTo("deny")
+    }
+
+    @Test
+    fun `G3 names the command that git submodule foreach runs, without the words before foreach`() {
+        val (decision, reason) = decide("claude", "git submodule --quiet foreach 'git push origin main'")
+
+        assertThat(decision).isEqualTo("ask")
+        assertThat(reason).contains("git push origin main").doesNotContain("foreach")
     }
 
     @ParameterizedTest

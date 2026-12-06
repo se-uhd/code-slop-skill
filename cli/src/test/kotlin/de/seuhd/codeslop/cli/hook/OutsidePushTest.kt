@@ -78,15 +78,19 @@ class OutsidePushTest {
         Files.createDirectories(other)
         Repository.bare(other)
         clone.git("remote", "add", "other", other.toString())
+        reviews.repository.git("remote", "add", "gh", "git@example.invalid:se-uhd/repo.git")
         clone.write("src/app.sh", "echo outside\n")
         clone.commit("feat: say outside\n\n- Say outside")
 
         val pattern = decide("claude", "git -C ${clone.root} push origin 'refs/heads/*:refs/heads/*'")
+        val every = decide("claude", "git -C ${clone.root} push --all origin")
         val combined = decide("claude", "git -C ${clone.root} commit --allow-empty -m x && git -C ${clone.root} push")
         val elsewhere = decide("claude", "git -C ${clone.root} push other main")
+        val host = decide("claude", "git -C ${clone.root} push https://example.invalid/se-uhd/other main")
 
-        assertThat(listOf(pattern, combined).map { it?.get("permissionDecision") }).containsOnly("ask")
+        assertThat(listOf(pattern, every, combined).map { it?.get("permissionDecision") }).containsOnly("ask")
         assertThat(elsewhere).isNull()
+        assertThat(host).isNull()
     }
 
     private fun uncovered() {
@@ -100,22 +104,25 @@ class OutsidePushTest {
     ): Any? = decide(client, command)?.get("permissionDecision")
 
     @Test
-    fun `O1 checks a push to a remote of the project in another form of its URL`() {
+    fun `O1 checks a push to a remote of the project in another form of its URL, and names a local one by its path`() {
         uncovered()
         reviews.repository.git("remote", "add", "gh", "git@example.invalid:se-uhd/repo.git")
         clone.git("config", "url.$remote.insteadOf", "proj:")
+        val link = Files.createSymbolicLink(work.resolve("link.git"), remote)
         val forms =
             listOf(
                 "git -C ${clone.root} push https://EXAMPLE.invalid/se-uhd/repo main",
                 "git -C ${clone.root} push ssh://git@example.invalid:22/se-uhd/repo.git main",
                 "git -C ${clone.root} push proj: main",
-                "git -C ${clone.root} push ../remote.git main",
+                "git -C ${clone.root} push $link main",
                 "cd ${clone.root} && git push file://$remote main"
             )
 
-        val decisions = forms.map { decision("claude", it) }
+        val relative = decide("claude", "git -C ${clone.root} push ../remote.git main")
+        val decisions = forms.map { decision("claude", it) } + relative?.get("permissionDecision")
 
         assertThat(decisions).containsOnly("deny")
+        assertThat(relative?.get("permissionDecisionReason").toString()).contains(remote.toRealPath().toString())
     }
 
     @ParameterizedTest
@@ -145,17 +152,39 @@ class OutsidePushTest {
         uncovered()
         val other = Files.createDirectories(work.resolve("other.git"))
         Repository.bare(other)
+        clone.git("remote", "set-url", "origin", other.toString())
         clone.git("config", "--add", "remote.origin.pushurl", other.toString())
         clone.git("config", "--add", "remote.origin.pushurl", remote.toString())
         val urls = decision("claude", "git -C ${clone.root} push origin main")
         clone.git("config", "remote.origin.push", "refs/heads/main:refs/heads/main")
-        val configured = decision("claude", "git -C ${clone.root} push origin")
+        val configured = listOf("push origin", "push").map { decision("claude", "git -C ${clone.root} $it") }
         clone.git("config", "--unset", "remote.origin.push")
         clone.git("config", "push.default", "matching")
         val matching = decision("claude", "git -C ${clone.root} push origin")
 
         assertThat(urls).isEqualTo("deny")
-        assertThat(listOf(configured, matching)).containsOnly("ask")
+        assertThat(configured + matching).containsOnly("ask")
+    }
+
+    @Test
+    fun `O4 takes the remote of a push without one from the configuration of the branch and of the clone`() {
+        uncovered()
+        val other = Files.createDirectories(work.resolve("other.git"))
+        Repository.bare(other)
+        clone.git("remote", "rename", "origin", "proj")
+        clone.git("remote", "add", "origin", other.toString())
+        val push = "git -C ${clone.root} push"
+        val upstream = decision("claude", push)
+        clone.git("config", "branch.main.remote", "origin")
+        val elsewhere = decision("claude", push)
+        clone.git("config", "remote.pushDefault", "proj")
+        val pushDefault = decision("claude", push)
+        clone.git("config", "--unset", "remote.pushDefault")
+        clone.git("config", "branch.main.pushRemote", "proj")
+        val pushRemote = decision("claude", push)
+
+        assertThat(listOf(upstream, pushDefault, pushRemote)).containsOnly("deny")
+        assertThat(elsewhere).isNull()
     }
 
     @ParameterizedTest
@@ -173,13 +202,46 @@ class OutsidePushTest {
     }
 
     @Test
-    fun `O6 follows pushd and cd - to the directory of a push`() {
+    fun `O6 follows pushd, popd, and cd - to the directory of a push`() {
         uncovered()
 
         val pushd = decision("claude", "pushd ${clone.root} && git push origin main")
+        val popd = decision("claude", "cd ${clone.root} && pushd ${reviews.root} && popd && git push origin main")
         val back = decision("claude", "cd ${clone.root} && cd ${reviews.root} && cd - && git push origin main")
 
-        assertThat(listOf(pushd, back)).containsOnly("deny")
+        assertThat(listOf(pushd, popd, back)).containsOnly("deny")
+    }
+
+    @Test
+    fun `names the branch of the remote that a refspec writes by its full name`() {
+        uncovered()
+
+        val decided = decide("claude", "git -C ${clone.root} push origin HEAD:feature")
+
+        assertThat(decided?.get("permissionDecisionReason").toString()).contains("refs/heads/feature")
+    }
+
+    @Test
+    fun `asks about a push from a clone outside whose commits the project cannot fetch`() {
+        val dir = work.resolve("sha256")
+        reviews.repository.git("init", "-q", "-b", "main", "--object-format=sha256", dir.toString())
+        val other =
+            Repository(dir).apply {
+                git("remote", "add", "origin", remote.toString())
+                write("src/app.sh", "echo other\n")
+                commit("feat: say other\n\n- Say other")
+            }
+
+        assertThat(decision("claude", "git -C ${other.root} push origin main")).isEqualTo("ask")
+    }
+
+    @Test
+    fun `refuses an outside push from a branch that points to a ref of refs-code-slop`() {
+        covered()
+        clone.git("update-ref", "refs/code-slop/reviews/r", "HEAD")
+        clone.git("symbolic-ref", "refs/heads/records", "refs/code-slop/reviews/r")
+
+        assertThat(decision("claude", "git -C ${clone.root} push origin records:main")).isEqualTo("deny")
     }
 
     @ParameterizedTest
