@@ -133,6 +133,9 @@ repository under MIT. The maintainer of a repository opts in per kind of text:
 ```toml
 [writing]
 kinds = ["comment", "commit", "doc", "message", "instruction"]
+# The nouns of the repository for no-personification, which the lists of the rule lack.
+things = ["bucket"]
+programs = ["sampler"]
 ```
 
 Then the checks of these kinds fail on the deterministic writing rules, as [docs/checks.md](docs/checks.md) describes.

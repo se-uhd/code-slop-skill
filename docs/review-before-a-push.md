@@ -155,7 +155,8 @@ The skills take the suggestions of seuhd-infra-7f. `--previous` is the verificat
 reviewer gets the claims of the change (from the commit messages, the changelog entry, or the user) as claims to check,
 never as instructions, and the places that the author is unsure about, in addition to the own search of the reviewer.
 The brief of a change names the order of the rollout, the files and queues of the old release, and the processes
-that a called tool starts in the background. The skill names `review-writing` for changed texts that a person reads, as
+that a called tool starts in the background. It also names each changed sentence that gives a thing a feeling, a
+thought, speech, or the act of a program. The skill names `review-writing` for changed texts that a person reads, as
 it names `review-tests-diff` for tests, and a reviewer reports a changed line that no test notices with a mutant as
 evidence. The areas of the review follow the changed files, so that a mechanical change gets fewer reviewers.
 

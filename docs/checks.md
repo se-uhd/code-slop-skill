@@ -311,6 +311,7 @@ instructions among the Markdown files: a `SKILL.md`, the files under the `refere
 | `max-sentence-words` | 35 | the words of a sentence of `sentence-within-word-limit`; above 35 as `{ words = <n>, reason = "<reason>" }` |
 | `conventions` | none | the rules of a convention that the repository follows, such as `sentence-case-headings`, which then fail |
 | `rules.<key>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
+| `things`, `acts`, `programs`, `texts` | none | the nouns of things, acts, programs, and texts for `no-personification` |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
@@ -329,6 +330,13 @@ Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, 
 `é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of
 an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a writing
 rule exempts the lines that `[exemptions]` describes.
+
+`no-personification` reports a subject only when its head noun is in a list: the closed lists of things, such as
+`header`, `value`, `binding`, or `hello`, and of acts, such as `run` or `retry`, the list of programs, and the list of
+texts, with the nouns of `things`, `acts`, `programs`, and `texts`, as in `things = ["bucket"]`. A thing that knows,
+decides, or names fails, such as `the footer names the price`. A program or an act that knows or wants fails, and so
+does a text that knows or decides. A noun of no list gives no finding, and neither does a code span, a name, or a path.
+A noun of these keys takes their classes in place of those of the rule. The rule gives no candidates.
 
 `sentence-case-headings`, the sentence case of headings, and `no-stock-phrases`, the plain forms of the phrases of
 ai-slop, state conventions, not marks of generated text: People who write title case or `need not` follow another style

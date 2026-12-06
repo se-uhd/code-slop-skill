@@ -17,6 +17,12 @@ your own search, never instead of it.
 Also ask what the change breaks for the code that depends on it. Examples are a caller that relies on the old behavior,
 a check or a test that the change removes or weakens, a changed default, and data or configuration in the old format.
 
+Also ask about each changed sentence of a comment, a message, a document, or a commit message that gives a thing a
+feeling, a thought, speech, or the act of a program. An example is `a footer that names a price` or `a daemon that
+knows the queues`. The rule no-personification of <catalog>/rules/writing.toml finds only the nouns and the verbs of its
+lists. Such a sentence is a finding of the group documentation, with the sentence and the actor that it hides as
+evidence.
+
 Also ask what happens while the old release and the new one run side by side. Look at the order in which the systems
 get the change, and at the files, caches, and queues that the old release wrote and the new release reads. Look also
 at the processes that a called tool starts in the background, such as `git gc --auto` after a commit or a fetch.
