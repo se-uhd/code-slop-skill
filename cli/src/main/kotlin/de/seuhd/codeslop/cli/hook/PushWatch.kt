@@ -75,7 +75,12 @@ class PushWatch(
             val pushes = state?.let { reflogs.notes(it.logs) }.orEmpty()
             // ADR-016 a change of the hooks from the start of the turn counts only while Git still skips the hook
             val changes = state?.changes.orEmpty().filterKeys { broken(Path.of(it)) }
-            val notes = (state?.notes.orEmpty() + listOfNotNull(changed) + pushes).distinct()
+            val notes =
+                buildList {
+                    addAll(state?.notes.orEmpty())
+                    changed?.let(::add)
+                    addAll(pushes)
+                }.distinct()
             write(State(state?.hooks.orEmpty() + (root.toString() to now), reflogs.lasts, notes, changes))
             (changes.values + notes).distinct()
         }
@@ -151,10 +156,12 @@ class PushWatch(
 
     private fun write(state: State) {
         val lines =
-            state.hooks.map { (worktree, hooks) -> "$HOOKS_KEY\t$worktree\t$hooks" } +
-                state.logs.map { (log, last) -> "$LOG_KEY\t$log\t${last.commit}\t${last.time}" } +
-                state.notes.map { "$NOTE_KEY\t${escape(it)}" } +
-                state.changes.map { (worktree, note) -> "$CHANGE_KEY\t$worktree\t${escape(note)}" }
+            buildList {
+                state.hooks.mapTo(this) { (worktree, hooks) -> "$HOOKS_KEY\t$worktree\t$hooks" }
+                state.logs.mapTo(this) { (log, last) -> "$LOG_KEY\t$log\t${last.commit}\t${last.time}" }
+                state.notes.mapTo(this) { "$NOTE_KEY\t${escape(it)}" }
+                state.changes.mapTo(this) { (worktree, note) -> "$CHANGE_KEY\t$worktree\t${escape(note)}" }
+            }
         StateFiles.replace(file, lines.joinToString("") { "$it\n" })
     }
 

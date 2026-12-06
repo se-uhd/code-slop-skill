@@ -70,7 +70,7 @@ class OutsidePush(
 
     private fun projectUrls(name: String): List<String> =
         listOf(listOf("--all"), listOf("--push", "--all")).flatMap { args ->
-            Git.run(project, *(listOf("remote", "get-url") + args + name).toTypedArray())?.lines().orEmpty()
+            Git.run(project, "remote", "get-url", *args.toTypedArray(), name)?.lines().orEmpty()
         }
 
     private fun urls(
