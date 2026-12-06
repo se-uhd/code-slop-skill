@@ -1565,12 +1565,17 @@ manifest of `vendor` and each directory of the Git hooks that one of them names,
 with the same text. It exempts a change of a tree when each changed file is a copy of `vendor` with the text that this
 jar writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum and
 keeps the rest of the line, so that the URL stays the one of the releases of code-slop and `mise install` checks the jar
-against the checksum, a line of a component of code-slop in `gradle/verification-metadata.xml` that moves to a later
-version, or a file of `[review] exempt` whose changed lines match its pattern. Each component decides for its own lines:
-An added line needs a component whose opening line is added, with a version after each version of that component
-before the change, and a removed line one whose opening line is removed while a later version stays. A changed checksum
-of a component that keeps its version is thus never exempt. A change of the configuration of code-slop, of the manifest
-of `vendor`, or of a file in the directory of the Git hooks is never exempt.
+against the checksum, a change of `gradle/verification-metadata.xml` that moves components of code-slop to later
+versions, or a file of `[review] exempt` whose changed lines match its pattern. The check of
+`gradle/verification-metadata.xml` compares the nodes of both versions of the file and not their lines, so that the
+layout of the lines cannot hide an element: The rest of the file stays equal, with its XML declaration, and a component
+that keeps its version stays equal. A removed component needs a later version of its name. An added component needs at
+least one version of its name before the change and a version after each of them, and it has only the elements that
+Gradle writes in a component. The text of an element has no reference, because Gradle reads such a text in parts and
+keeps the last part. In a mise configuration and in a file of `[review] exempt` with a pattern of lines, a changed line
+with a carriage return before its end is never exempt, because a reader of the file can end the line there. A change of
+the configuration of code-slop, of the manifest of `vendor`, or of a file in the directory of the Git hooks is never
+exempt.
 
 ### Hook of Git
 

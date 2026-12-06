@@ -86,9 +86,9 @@ class ExemptChanges(
             }
 
             else -> {
-                trees.diffs.change(from, to, path).let { (removed, added) ->
+                change(from, to, path)?.let { (removed, added) ->
                     (removed + added).all { pattern.containsMatchIn(it.text) }
-                }
+                } == true
             }
         }
     }
@@ -99,9 +99,19 @@ class ExemptChanges(
         path: String,
         rule: (List<String>, List<String>) -> Boolean
     ): Boolean {
-        val change = trees.diffs.change(from, to, path)
+        val change = change(from, to, path) ?: return false
         return rule(change.removed.map { it.text }, change.added.map { it.text })
     }
+
+    // ADR-016 Git ends a line only at a line feed, and a reader of the file can also end it at a carriage return
+    private fun change(
+        from: String,
+        to: String,
+        path: String
+    ): Diffs.Change? =
+        trees.diffs.change(from, to, path).takeIf { change ->
+            (change.removed + change.added).none { '\r' in it.text }
+        }
 
     private fun pin(
         removed: List<String>,
@@ -126,39 +136,9 @@ class ExemptChanges(
         from: String,
         to: String
     ): Boolean {
-        val change = trees.diffs.change(from, to, VERIFICATION)
-        val old =
-            trees.diffs
-                .text(from, VERIFICATION)
-                ?.lines()
-                .orEmpty()
-        val new =
-            trees.diffs
-                .text(to, VERIFICATION)
-                ?.lines()
-                .orEmpty()
-        val oldVersions = versions(old)
-        val newVersions = versions(new)
-        val removed = change.removed.map { it.number }.toSet()
-        val added = change.added.map { it.number }.toSet()
-        return change.removed.all { line ->
-            moved(old, line.number, removed) { name, version -> newVersions[name].orEmpty().any { later(it, version) } }
-        } &&
-            change.added.all { line ->
-                moved(new, line.number, added) { name, version ->
-                    oldVersions[name].orEmpty().let { olds -> olds.isNotEmpty() && olds.all { later(version, it) } }
-                }
-            }
-    }
-
-    private fun moved(
-        lines: List<String>,
-        number: Int,
-        changed: Set<Int>,
-        moves: (String, String) -> Boolean
-    ): Boolean {
-        val (opening, match) = component(lines, number) ?: return false
-        return opening in changed && moves(match.groupValues[1], match.groupValues[2])
+        val old = trees.diffs.text(from, VERIFICATION)?.let(VerificationMetadata::parse)
+        val new = trees.diffs.text(to, VERIFICATION)?.let(VerificationMetadata::parse)
+        return old != null && new != null && old.moves(new)
     }
 
     companion object {
@@ -176,33 +156,7 @@ class ExemptChanges(
             )
         private val PIN = Regex("""^\s*["']?http:code-slop-cli["']?\s*=\s*\{.*\bversion\s*=\s*["']([^"']+)["']""")
         private val CHECKSUM = Regex("""\bchecksum\s*=\s*["']sha256:[0-9a-f]{64}["']""")
-        private val COMPONENT = Regex("""<component group="de\.seuhd\.codeslop" name="([^"]+)" version="([^"]+)"""")
-        private val OPENING = Regex("""<component\s""")
         private const val VERSION_MARK = "<version>"
         private const val CHECKSUM_MARK = "checksum = <checksum>"
-
-        private fun versions(lines: List<String>): Map<String, List<String>> =
-            lines.mapNotNull(COMPONENT::find).groupBy({ it.groupValues[1] }, { it.groupValues[2] })
-
-        private fun later(
-            version: String,
-            other: String
-        ): Boolean = (Versions.compare(version, other) ?: 0) > 0
-
-        private fun component(
-            lines: List<String>,
-            number: Int
-        ): Pair<Int, MatchResult>? {
-            val above = lines.take(number).asReversed()
-            val opening = above.indexOfFirst { OPENING.containsMatchIn(it) }
-            val closing =
-                above
-                    .withIndex()
-                    .drop(1)
-                    .firstOrNull { "</component>" in it.value }
-                    ?.index ?: Int.MAX_VALUE
-            val match = above.getOrNull(opening)?.let(COMPONENT::find)
-            return match?.takeIf { opening < closing }?.let { number - opening to it }
-        }
     }
 }
