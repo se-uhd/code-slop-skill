@@ -126,7 +126,10 @@ class PushWatch(
     }
 
     private fun worktrees(): List<Path> =
-        (Git.worktreeHeads(root).keys.map(Path::of) + root).distinct().filter { Files.isDirectory(it) }
+        buildList {
+            Git.worktreeHeads(root).keys.mapTo(this, Path::of)
+            add(root)
+        }.distinct().filter { Files.isDirectory(it) }
 
     private fun read(): State? {
         val lines = runCatching { Files.readAllLines(file) }.getOrNull() ?: return null
