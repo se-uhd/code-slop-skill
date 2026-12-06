@@ -10,8 +10,8 @@ class Diffs(
     private val emptyTree get() = trees.emptyTree
 
     /**
-     * The texts of the lines that a diff removes from a file and adds to it, and whether the diff changes the mode of
-     * the file or gives it a mode other than that of a regular file that is not executable.
+     * The texts of the lines that a diff removes from a file and adds to it. [mode] is true when the diff changes the
+     * mode of the file, or when the file has a mode other than 100644.
      */
     data class Change(
         val removed: List<String>,
@@ -51,7 +51,7 @@ class Diffs(
         var mode = false
         val diff =
             Git
-                .run(root, "--literal-pathspecs", "diff", *PLAIN, "--text", "--no-renames", "-U0", from, to, "--", path)
+                .run(root, "--literal-pathspecs", "diff", *PLAIN, *SINGLE, from, to, "--", path)
                 .orEmpty()
         for (line in diff.split('\n').map { it.removeSuffix("\r") }) {
             when {
@@ -110,12 +110,18 @@ class Diffs(
     private companion object {
         const val NUMSTAT_FIELDS = 3
 
-        // ADR-016 the diff that Git writes without the external program, the colors, and the text conversion of the
-        // configuration of the user
-        private val PLAIN = arrayOf("--no-ext-diff", "--no-color", "--no-textconv")
+        // ADR-016 the diff of the whole tree that Git writes without the external program, the colors, the text
+        // conversion, and the submodules that the configuration of the user or .gitmodules leaves out
+        private val PLAIN =
+            arrayOf("--no-ext-diff", "--no-color", "--no-textconv", "--ignore-submodules=none", "--no-relative")
+
+        // ADR-016 the lines of one file, with the bytes of a binary file as text and a submodule as its commits
+        private val SINGLE = arrayOf("--text", "--submodule=short", "--no-renames", "-U0")
 
         // ADR-016 a line of the header of a file that changes its mode, or that gives a mode other than 100644
-        private val MODE = Regex("""^(?:old mode|new mode) .*|^(?:new|deleted) file mode (?!100644$).*""")
+        private val MODE =
+            Regex("""^(?:old mode|new mode) .*|^(?:new|deleted) file mode (?!100644$).*|^index \S+ (?!100644$)\d+$""")
+
         private val BLAME = Regex("""^([0-9a-f]{40,64}) \d+ \d+""")
     }
 }

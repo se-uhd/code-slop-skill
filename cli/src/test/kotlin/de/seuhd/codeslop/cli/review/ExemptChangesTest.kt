@@ -256,6 +256,72 @@ class ExemptChangesTest {
     }
 
     @Test
+    fun `reads each changed line and mode whatever the Git settings, the attributes, and the name of the file`() {
+        val config =
+            Config.parse(
+                reviews.root,
+                "code-slop.toml",
+                "[review]\nexempt = [{ path = \"*.properties\", lines = \"^version=\" }, " +
+                    "{ path = \"CHANGELOG*\", lines = \"^## \" }]\n"
+            )
+        val exempt = { from: String, to: String ->
+            ExemptChanges(Trees(reviews.root), listOf(config)) { emptyMap() }.exempt(from, to)
+        }
+        val executable = { path: String, text: String ->
+            reviews.repository.write(path, text)
+            reviews.repository.git("add", path)
+            reviews.repository.git("update-index", "--chmod=+x", path)
+            reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: change $path\n\n- Change it")
+            reviews.head()
+        }
+        listOf("core.fileMode" to "false", "core.quotePath" to "true", "diff.up.textconv" to "tr a-z A-Z")
+            .forEach { (key, value) -> reviews.repository.git("config", key, value) }
+        commit(".gitattributes", "*.properties diff=up\n")
+        val plain = commit("run.properties", "version=1\n")
+        val chmodded = executable("run.properties", "version=2\n")
+        val changed = executable("run.properties", "version=3\n")
+        val added = executable("bin.properties", "version=1\n")
+        reviews.repository.git("rm", "-q", "bin.properties")
+        reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: delete bin.properties\n\n- Delete it")
+        val deleted = reviews.head()
+        val changelog = commit("docs/CHANGELOG-\u00fc.md", "## 1\n")
+        val entry = commit("docs/CHANGELOG-\u00fc.md", "## 1\n## 2\n")
+        val text = commit("app.properties", "version=1\n")
+        val upper = commit("app.properties", "version=2\n")
+        val nul = commit("app.properties", "version=3\u0000\n")
+        val magic = commit(":(x)a.properties", "version=1\n")
+        val literal = commit(":(x)a.properties", "version=2\n")
+
+        assertThat(exempt(plain, chmodded)).isFalse()
+        assertThat(exempt(chmodded, changed)).isFalse()
+        assertThat(exempt(changed, added)).isFalse()
+        assertThat(exempt(added, deleted)).isFalse()
+        assertThat(exempt(changelog, entry)).isTrue()
+        assertThat(exempt(text, upper)).isTrue()
+        assertThat(exempt(upper, nul)).isTrue()
+        assertThat(exempt(magic, literal)).isTrue()
+    }
+
+    @Test
+    fun `refuses a change of a submodule that the Git settings leave out of the diff`() {
+        val exempt =
+            ExemptChanges(Trees(reviews.root), listOf(Config.parse(reviews.root, "code-slop.toml", ""))) {
+                emptyMap()
+            }
+        reviews.repository.git("config", "diff.ignoreSubmodules", "all")
+        commit("mise.toml", pin("2026-12_rev3"))
+        reviews.repository.git("update-index", "--add", "--cacheinfo", "160000,${"1".repeat(GITLINK)},lib")
+        reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: add lib\n\n- Add it")
+        val linked = reviews.head()
+        reviews.repository.git("update-index", "--cacheinfo", "160000,${"2".repeat(GITLINK)},lib")
+        reviews.repository.write("mise.toml", pin("2026-12_rev4"))
+        reviews.repository.git("add", "mise.toml")
+        reviews.repository.git("commit", "-q", "--no-verify", "-m", "build: move lib\n\n- Move it")
+
+        assertThat(exempt.exempt(linked, reviews.head())).isFalse()
+    }
+
+    @Test
     fun `exempts the deletion of a file in the data directory that this version does not write, and not its edit`() {
         val stale = ".claude/code-slop/catalog/old.toml"
         val from = commit(stale, "old\n")
@@ -326,6 +392,7 @@ class ExemptChangesTest {
 
     private companion object {
         const val OTHER_LINE = "<sha256 value=\"1\"/>"
+        const val GITLINK = 40
         const val ROOT = "<verification-metadata xmlns=\"https://schema.gradle.org/dependency-verification\">\n"
         const val END = "</verification-metadata>\n"
         const val SKILL = "<dir>/review-tests/SKILL.md"
