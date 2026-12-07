@@ -6,16 +6,28 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * The modes `--targets` and `--list-unmutated` of `mutation --tool pit`. `--targets` prints the classes of a change
- * that PIT mutates ([PitTargets]): a list for `-PpitTargets`, `none`, or `all` with the reason on stderr.
- * `--list-unmutated` prints the classes of the group without a mutant in the report of a full run, one per line.
+ * The modes `--targets`, `--list-unmutated`, and `--list-shard` of `mutation --tool pit`. `--targets` prints the
+ * classes of a change that PIT mutates ([PitTargets]): a list for `-PpitTargets`, `none`, or `all` with the reason on
+ * stderr. With `--shard <index>/<count>`, it prints the classes of that shard instead ([ShardSplit]).
+ * `--list-unmutated` prints the classes of the group without a mutant in the report of a full run, and `--list-shard`
+ * the classes of a shard.
  */
 object TargetsCommand {
     private val OPTIONS =
-        setOf("--since", "--base", "--project", "--include", "--exclude", "--ignore", "--unmutated", "--root")
+        setOf(
+            "--since",
+            "--base",
+            "--project",
+            "--include",
+            "--exclude",
+            "--ignore",
+            "--unmutated",
+            "--shard",
+            "--root"
+        )
 
     /** The modes, which [PitAdapter] adds to `code-slop mutation`. */
-    val modes: List<MutationMode> = listOf(Targets, Unmutated)
+    val modes: List<MutationMode> = listOf(Targets, Unmutated, Shards)
 
     private object Targets : MutationMode {
         override val flag = "--targets"
@@ -29,6 +41,13 @@ object TargetsCommand {
         override val options = OPTIONS
 
         override fun run(request: MutationMode.Request) = listUnmutated(request)
+    }
+
+    private object Shards : MutationMode {
+        override val flag = "--list-shard"
+        override val options = OPTIONS
+
+        override fun run(request: MutationMode.Request) = listShard(request)
     }
 
     private fun targets(request: MutationMode.Request) {
@@ -57,17 +76,66 @@ object TargetsCommand {
             } else {
                 selection.decide(parsed, changes, list(values, "--include"), list(values, "--exclude"), unmutated)
             }
-        when (decision) {
-            is PitTargets.Decision.All -> {
-                request.err.println("code-slop: PIT runs over every class of the group, because ${decision.reason}.")
-                request.out.println("all")
-            }
-
-            is PitTargets.Decision.Classes -> {
-                request.out.println(decision.classes.joinToString(",").ifEmpty { "none" })
-            }
+        if (decision is PitTargets.Decision.All) {
+            request.err.println("code-slop: PIT runs over every class of the group, because ${decision.reason}.")
         }
+        val shard = shard(values)
+        val printed =
+            when {
+                shard != null -> {
+                    val chosen = (decision as? PitTargets.Decision.Classes)?.classes ?: group(request, root)
+                    ShardSplit(PitTargets.mainClasses(root, project(request)), parsed).classesOf(chosen, shard)
+                }
+
+                decision is PitTargets.Decision.Classes -> {
+                    decision.classes
+                }
+
+                else -> {
+                    null
+                }
+            }
+        request.out.println(printed?.joinToString(",")?.ifEmpty { "none" } ?: "all")
     }
+
+    private fun listShard(request: MutationMode.Request) {
+        val root = root(request)
+        val shard = shard(request.values) ?: Shard(1, 1)
+        val report =
+            request.report
+                .takeIf {
+                    Files.isRegularFile(it)
+                }?.let { runCatching { PitAdapter().parse(it) }.getOrNull() }
+        val classes =
+            ShardSplit(
+                PitTargets.mainClasses(root, project(request)),
+                report
+            ).classesOf(group(request, root), shard)
+        request.out.println(classes.joinToString(",").ifEmpty { "none" })
+    }
+
+    // ADR-011 a shard of 1 is the whole group, so the choice keeps its answer all
+    private fun shard(values: Map<String, String>): Shard? =
+        values["--shard"]
+            ?.let {
+                Shard.parse(it) ?: throw MutationModeException("--shard names <index>/<count>, such as 2/3, not $it")
+            }?.takeIf { it.count > 1 }
+
+    private fun group(
+        request: MutationMode.Request,
+        root: Path
+    ): List<String> {
+        val main = PitTargets.mainClasses(root, project(request))
+        val include = list(request.values, "--include")
+        val exclude = list(request.values, "--exclude")
+        return main.topLevels
+            .flatMap(main::within)
+            .map { it.name }
+            .filter { allowed(it, include, exclude) }
+            .sorted()
+    }
+
+    private fun project(request: MutationMode.Request): String = request.values["--project"].orEmpty()
 
     private fun listUnmutated(request: MutationMode.Request) {
         val root = root(request)
@@ -82,7 +150,7 @@ object TargetsCommand {
     }
 
     private fun root(request: MutationMode.Request): Path =
-        request.root("--targets and --list-unmutated run in a Git repository, or with --root")
+        request.root("the modes of PIT run in a Git repository, or with --root")
 
     private fun list(
         values: Map<String, String>,

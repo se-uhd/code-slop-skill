@@ -238,11 +238,17 @@ class PitTargets(
             val dir = root.resolve(project)
             return PitTargets(
                 project,
-                ClassIndex.read(MAIN_CLASSES.map(dir::resolve)),
+                mainClasses(root, project),
                 ClassIndex.read(TEST_CLASSES.map(dir::resolve)),
                 ignored.map(::Glob)
             )
         }
+
+        /** The main classes of the subproject [project] of the repository [root], from the class files of its build. */
+        fun mainClasses(
+            root: Path,
+            project: String
+        ): ClassIndex = ClassIndex.read(MAIN_CLASSES.map(root.resolve(project)::resolve))
 
         /** The files of the worktree [root] that differ from the commit [since], or null when Git does not know it. */
         fun changes(
@@ -283,13 +289,13 @@ class PitTargets(
 
 private fun Mutant.detected(): Boolean = status == MutantStatus.KILLED || status == MutantStatus.TIMED_OUT
 
-private fun allowed(
+internal fun allowed(
     name: String,
     include: List<String>,
     exclude: List<String>
 ): Boolean {
-    val included = include.isEmpty() || include.any { classGlob(it).matches(name) }
-    return included && exclude.none { classGlob(it).matches(name) }
+    val included = include.isEmpty() || include.firstOrNull { classGlob(it).matches(name) } != null
+    return included && exclude.firstOrNull { classGlob(it).matches(name) } == null
 }
 
 private fun classGlob(glob: String): Regex =
