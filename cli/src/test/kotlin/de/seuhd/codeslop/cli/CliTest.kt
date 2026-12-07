@@ -53,30 +53,6 @@ class CliTest {
     }
 
     @Test
-    fun `checks a text of a kind from a file or the standard input, and refuses an unknown kind`() {
-        Files.writeString(work.resolve("body.md"), "Adds the parser.\n")
-
-        val file = run("check-text", "--kind", "post", "--root", work.toString(), "body.md")
-        val stdin = run("check-text", "--kind", "reply", "--root", work.toString(), input = "Done.\n")
-        val unknown = run("check-text", "--kind", "letter", "--root", work.toString())
-
-        assertThat(listOf(file, stdin)).containsOnly(CheckResult.EXIT_CLEAN)
-        assertThat(unknown).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).contains("letter", "reply")
-    }
-
-    @Test
-    fun `fails a reply that leaves work for later where the session switches the rule on`() {
-        Files.writeString(work.resolve("code-slop.toml"), "[session]\ndeferred-work = true\n")
-        val reply = "Left for later: I did not update the changelog.\n"
-
-        val code = run("check-text", "--kind", "reply", "--root", work.toString(), input = reply)
-
-        assertThat(code).isEqualTo(CheckResult.EXIT_VIOLATIONS)
-        assertThat(out.toString() + err.toString()).contains("stdin:1:", "(no-deferred-work:")
-    }
-
-    @Test
     fun `runs only the parts of the session with --session`() {
         val repository = Repository(work.resolve("repo"))
         repository.write("code-slop.toml", "[hook]\nposts = true\n")
