@@ -52,6 +52,15 @@ class TextGuardTest {
     }
 
     @Test
+    fun `names the kind of the refused text`() {
+        val brief = guard().decide(SessionText.BRIEF, listOf(Text("brief", "Check — now.")), blocking, "claude", "a")
+        val post = guard().decide(SessionText.POST, texts, blocking, client = "claude", toolUseId = "b")
+
+        assertThat((brief as TextGuard.Decision.Deny).reason).contains("brief")
+        assertThat((post as TextGuard.Decision.Deny).reason).doesNotContain("brief")
+    }
+
+    @Test
     fun `lets a report through with a note when only the lines without its blocking findings changed`() {
         val dash = TextFindings(listOf(Violation("report", 1, "uses a typed dash (no-typographic-characters)")))
         val report = { body: String, id: String ->

@@ -31,17 +31,19 @@ class Implementations(
             else -> false
         }
 
-    private fun declarations(subproject: String): Set<String> {
-        val sources =
-            root?.resolve("$subproject/src/main/kotlin")?.takeIf { Files.isDirectory(it) } ?: return emptySet()
-        return Files.walk(sources).use { files ->
-            files
-                .filter { it.isRegularFile() && it.extension == "kt" }
-                .toList()
-                .flatMap { file -> DECLARATION.findAll(file.readText()).map { it.groupValues[1] }.toList() }
-                .toSet()
-        }
-    }
+    private fun declarations(subproject: String): Set<String> =
+        root
+            ?.resolve("$subproject/src/main/kotlin")
+            ?.takeIf { Files.isDirectory(it) }
+            ?.let { sources ->
+                Files.walk(sources).use { files ->
+                    files
+                        .filter { it.isRegularFile() && it.extension == "kt" }
+                        .toList()
+                        .flatMap { file -> DECLARATION.findAll(file.readText()).map { it.groupValues[1] }.toList() }
+                        .toSet()
+                }
+            }.orEmpty()
 
     private companion object {
         const val PROFILES = "profiles"

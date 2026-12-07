@@ -199,6 +199,17 @@ class WritingTextsTest {
     }
 
     @Test
+    fun `reads a title as one line of text, so an exemption comment in it exempts nothing`() {
+        val comment = "<!-- code-slop: allow no-typographic-characters the label of a product -->"
+
+        val title = check(SessionText.POST, Text("title", "$comment A $DASH B", markdown = false))
+        val body = check(SessionText.POST, Text("body", "$comment\nA $DASH B\n"))
+
+        assertThat(title.blocking).hasSize(1)
+        assertThat(body.blocking).isEmpty()
+    }
+
+    @Test
     fun `refuses an exemption comment without a reason`() {
         val findings =
             check(SessionText.POST, Text("body", "<!-- code-slop: allow no-typographic-characters -->\nA $DASH B\n"))
