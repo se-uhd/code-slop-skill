@@ -216,6 +216,8 @@ class Call(
     val rest: List<Chain.Link> get() = chain.links.drop(position + 1)
 
     companion object {
+        private val TYPE_PARAMETER_ENDS = setOf("{", "}", "(", ")", ";", "=")
+
         private val DECLARATIONS =
             setOf(
                 "fun",
@@ -274,8 +276,25 @@ class Call(
             index: Int
         ): Boolean {
             val receiver = if (tokens.isSymbol(index - 1, ")")) tokens.partner(index - 1) else -1
-            return tokens.getOrNull(index - 1)?.text in DECLARATIONS ||
+            return tokens.getOrNull(beforeTypeParameters(tokens, index - 1))?.text in DECLARATIONS ||
                 (receiver > 0 && tokens.isWord(receiver - 1, "func"))
+        }
+
+        private fun beforeTypeParameters(
+            tokens: Tokens,
+            end: Int
+        ): Int {
+            var depth = 0
+            var position = end
+            while (position >= 0) {
+                val token = tokens[position]
+                val angles = token.kind == Token.Kind.SYMBOL && token.text.all { it == '<' || it == '>' }
+                if (!angles && (position == end || token.text in TYPE_PARAMETER_ENDS)) break
+                if (angles) depth += token.text.count { it == '>' } - token.text.count { it == '<' }
+                if (angles && depth <= 0) return if (depth == 0 && position < end) position - 1 else end
+                position--
+            }
+            return end
         }
 
         /**
