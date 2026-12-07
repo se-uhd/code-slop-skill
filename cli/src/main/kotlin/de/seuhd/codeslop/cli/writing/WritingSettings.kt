@@ -33,7 +33,7 @@ object WritingSettings {
                 )
             )
             addAll(
-                NounClass.entries.mapNotNull { it.key }.filterNot { strings(table.value(it)) }.map {
+                NounClass.entries.map { it.key }.filterNot { strings(table.value(it)) }.map {
                     "[writing] $it is no array of nouns, as in $it = [\"<noun>\"]."
                 }
             )
@@ -88,5 +88,8 @@ object WritingSettings {
     private const val MIN_REASON_WORDS = 2
     private val SPACE = Regex("""\s+""")
     private val KEYS =
-        listOf("kinds", "exclude", MAX_WORDS, "conventions", "rules") + NounClass.entries.mapNotNull { it.key }
+        buildSet {
+            addAll(listOf("kinds", "exclude", MAX_WORDS, "conventions", "rules"))
+            addAll(NounClass.entries.map { it.key })
+        }
 }

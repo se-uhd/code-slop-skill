@@ -12,7 +12,7 @@ import de.seuhd.codeslop.cli.writing.WritingRule
  * The verbs of a person whose subject cannot do their act (rule `no-personification`). The subject is the head noun
  * that the verb agrees with, also before an of-phrase, an adverb, a modal verb, or a negation. The lists of the rule
  * and of `[writing]` sort it into a program, a thing, an act, or a text, and a noun of no list, a code span, and a
- * name give no finding. A name has a capital in the middle of a sentence, also elsewhere in the [passages].
+ * name give no finding. A name has a capital in the middle of a sentence, also elsewhere in the text.
  */
 class SubjectsDetector : WritingDetector {
     override val name = "subjects"
@@ -76,7 +76,11 @@ internal class Lexicon(
         val singulars = singulars(words.last())
         val compounds = words.getOrNull(words.size - 2)?.let { modifier -> singulars.map { "$modifier $it" } }
         val parts = singulars.map { it.substringAfterLast('-') }
-        return (compounds.orEmpty() + singulars + parts).firstNotNullOfOrNull { nouns[it] }
+        return buildList {
+            addAll(compounds.orEmpty())
+            addAll(singulars)
+            addAll(parts)
+        }.firstNotNullOfOrNull { nouns[it] }
     }
 
     fun judge(

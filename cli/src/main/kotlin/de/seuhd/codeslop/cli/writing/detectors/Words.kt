@@ -87,7 +87,10 @@ internal val ADVERBS =
             "first sometimes rarely seldom ever mostly generally typically normally merely further therefore thus " +
             "hence instead likewise rather longer too soon later alone out up off down away back here there"
     )
-private val FUNCTION_WORDS = DETERMINERS + NUMBERS + PREPOSITIONS + CONJUNCTIONS + PRONOUNS + AUXILIARIES + ADVERBS
+private val FUNCTION_WORDS =
+    buildSet {
+        listOf(DETERMINERS, NUMBERS, PREPOSITIONS, CONJUNCTIONS, PRONOUNS, AUXILIARIES, ADVERBS).forEach(::addAll)
+    }
 internal val NOUN_FOLLOWERS = AUXILIARIES + words("of and or")
 internal val BE_FORMS = words("is are was were be been being am isn't aren't wasn't weren't")
 internal val RELATIVES = setOf("that", "which", "who")
