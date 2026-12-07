@@ -36,7 +36,9 @@ internal class Scopes(
     private fun superOf(type: KotlinClass): KotlinClass? {
         val name = type.superclass ?: return null
         val file = index.declaring(type.file, name)?.let { index.file(it) }
-        return file?.let { index.classes(it).firstOrNull { it.name == name.substringAfterLast('.') } }
+        return file?.let { declaring ->
+            index.classes(declaring).firstOrNull { it.name == name.substringAfterLast('.') }
+        }
     }
 
     /**

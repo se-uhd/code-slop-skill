@@ -66,14 +66,16 @@ class Decisions(
         val named = config.strings(Scanner.CONVENTIONS).orEmpty()
         val keys = (config.table("tests").values.keys - KEYS).sorted()
         val enabled = conventions.filter { config.table("tests.rules.$it").bool("enabled") == true && it !in named }
-        return keys.map { "$source: [tests] has no setting $it, only ${KEYS.joinToString(", ")}." } +
-            named.filter { it !in conventions }.map {
+        return buildList {
+            keys.mapTo(this) { "$source: [tests] has no setting $it, only ${KEYS.joinToString(", ")}." }
+            named.filter { it !in conventions }.mapTo(this) {
                 "$source: [tests] conventions names $it, which is no rule of a convention of the test scanner."
-            } +
-            enabled.map {
+            }
+            enabled.mapTo(this) {
                 "$source: [tests.rules.$it] enabled = true does not turn on a convention. " +
                     "Name it in [tests] conventions."
             }
+        }
     }
 
     private fun decisions(

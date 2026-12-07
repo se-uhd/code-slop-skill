@@ -305,12 +305,12 @@ class LevelEdgesTest {
             )
         ).containsExactly(3)
         assertThat(starts(PATH_UNIT, nested)).containsExactly(1)
-        assertThat(listOf("JsonTest", "RestClientTest").map { starts(PATH_UNIT, "@$it\n" + UNIT) })
+        assertThat(listOf("JsonTest", "RestClientTest").map { starts(PATH_UNIT, "@$it\n$UNIT") })
             .allSatisfy { assertThat(it).containsExactly(1) }
         assertThat(starts(PATH_UNIT, UNIT.replace("class PaymentTest", "class PaymentTest : Middle()"), chain))
             .containsExactly(1)
         assertThat(starts(PATH_UNIT, UNIT.replace("class PaymentTest", "class PaymentTest : Unknown()"))).isEmpty()
-        assertThat(starts(PATH_UNIT, "@ExtendWith\n" + UNIT)).isEmpty()
+        assertThat(starts(PATH_UNIT, "@ExtendWith\n$UNIT")).isEmpty()
         assertThat(starts(PATH_UNIT, both)).containsExactly(1)
     }
 

@@ -96,7 +96,11 @@ internal class Origins(
                 emptyList()
             }
         val request = listOfNotNull(Origin.REQUEST.takeIf { requests })
-        return name(file, first, links.size > 1, mode) + parts.flatMap { of(file, it, mode) } + request
+        return buildSet {
+            addAll(name(file, first, links.size > 1, mode))
+            parts.flatMapTo(this) { of(file, it, mode) }
+            addAll(request)
+        }
     }
 
     private fun name(
