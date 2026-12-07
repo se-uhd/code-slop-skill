@@ -139,6 +139,7 @@ class TropesTest {
 
         assertThat(TropesText.looksLikeCatalog("\u0085\u3000\n# T\n$headings")).isTrue()
         assertThat(TropesText.looksLikeCatalog("\u200b# T\n$headings")).isFalse()
+        assertThat(TropesText.trimStart("\u0085\u3000")).isEmpty()
         assertThat(TropesText.looksLikeCatalog("# T\n${headings.replace("## Trope 5", "## \u00a0Trope 5")}")).isFalse()
         assertThat(TropesText.headings("## a\r## b\u0085## c\u2028## d\r\n## e")).isEqualTo(2)
         assertThat(TropesText.headings("## \u00a0a\n## \tb\n## \n##c\n ## d\n## \u200be")).isEqualTo(1)

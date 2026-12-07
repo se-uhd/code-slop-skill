@@ -11,8 +11,9 @@ internal class Clause(
     private val lexicon: Lexicon,
     names: Set<String>
 ) {
-    private val words =
-        text.split(SPACE).filter { it.isNotEmpty() }.mapIndexed { index, raw -> Word(raw, index, names) }
+    // ADR-011 the text is a trimmed sentence of Prose.sentences that is not empty, so the split at white space gives no
+    // empty word. A filter of empty words would leave a mutant that no test can kill
+    private val words = text.split(SPACE).mapIndexed { index, raw -> Word(raw, index, names) }
     private val phrases = Phrases(words, lexicon)
 
     fun cases(): List<Case> =
@@ -28,11 +29,13 @@ internal class Clause(
         verb: Verb
     ): Case? {
         val predicate = predicate(index, verb) ?: return null
+        val rest = words.drop(index + 1)
         return phrases
             .subject(predicate.head, antecedent = predicate.antecedent)
             ?.takeIf {
-                agrees(it, verb, predicate) && verbal(index, verb, predicate, phrases.relative(it)) &&
-                    (!verb.naming || naming(index, it))
+                agrees(it, verb, predicate) &&
+                    verbal(rest, words[index].closes, verb, predicate, phrases.relative(it)) &&
+                    (!verb.naming || naming(rest, it))
             }?.let { phrase ->
                 val subject = subjectOf(phrase, predicate.head)
                 val other = phrases.coordinated(phrase)?.let { subjectOf(it, it.head).classes }
@@ -67,24 +70,23 @@ internal class Clause(
     }
 
     private fun verbal(
-        index: Int,
+        rest: List<Word>,
+        closes: Boolean,
         verb: Verb,
         predicate: Predicate,
         relative: Boolean
     ): Boolean {
-        val next = words.getOrNull(index + 1)
-        val stop = next == null || words[index].closes
-        val opens = opensObject(words, index, verb, predicate.antecedent)
+        val next = rest.firstOrNull()?.takeUnless { closes }
         return when (verb.form) {
-            Form.PAST -> !verb.ambiguous || ((!stop || relative) && !participle(index))
-            Form.PRESENT -> if (stop) relative && !verb.nounForm else opens
-            Form.BASE -> predicate.modal || (!stop && opens)
+            Form.PAST -> !verb.ambiguous || ((next != null || relative) && !participle(rest))
+            Form.PRESENT -> if (next == null) relative && !verb.nounForm else opens(next, rest, verb, predicate)
+            Form.BASE -> predicate.modal || (next != null && opens(next, rest, verb, predicate))
         }
     }
 
-    private fun participle(index: Int): Boolean {
-        val next = words.getOrNull(index + 1) ?: return false
-        val after = words.getOrNull(index + 2)
+    private fun participle(rest: List<Word>): Boolean {
+        val next = rest.firstOrNull() ?: return false
+        val after = rest.getOrNull(1)
         val preposition =
             next.lower in PREPOSITIONS && (next.lower != "to" || after == null || after.determiner || after.label)
         return preposition || next.label || (next.content && !next.adjectival)
@@ -102,13 +104,12 @@ internal class Clause(
         }
 
     private fun naming(
-        index: Int,
+        rest: List<Word>,
         phrase: Phrase
     ): Boolean {
-        val frame = words.drop(index + 1).takeWhile { it.lower !in PREPOSITIONS && it.lower !in COORDINATORS }
-        val end = frame.indexOfFirst { it.closes }.let { if (it < 0) frame.size else it + 1 }
+        val frame = untilClose(rest.takeWhile { it.lower !in PREPOSITIONS && it.lower !in COORDINATORS })
         val starts =
-            frame.take(end).withIndex().count { (position, word) ->
+            frame.withIndex().count { (position, word) ->
                 val previous = frame.getOrNull(position - 1)
                 (word.determiner || word.pronoun || word.label) &&
                     (previous == null || previous.content || previous.pronoun)
@@ -151,22 +152,19 @@ internal class Clause(
     }
 }
 
-private fun opensObject(
-    words: List<Word>,
-    index: Int,
+private fun opens(
+    next: Word,
+    rest: List<Word>,
     verb: Verb,
-    antecedent: Boolean
-): Boolean {
-    val next = words.getOrNull(index + 1) ?: return false
-    return if (verb.nounForm) next.startsObject && (antecedent || !verbFollows(words, index)) else next.opensObject
-}
+    predicate: Predicate
+): Boolean = if (verb.nounForm) next.startsObject && (predicate.antecedent || !verbFollows(rest)) else next.opensObject
 
-private fun verbFollows(
-    words: List<Word>,
-    index: Int
-): Boolean {
-    val rest = words.drop(index + 1)
-    val clause = rest.takeWhile { it.lower !in RELATIVES && it.lower !in CONJUNCTIONS }
-    val end = clause.indexOfFirst { it.closes }.let { if (it < 0) clause.size else it + 1 }
-    return clause.take(end).any { it.lower in BE_FORMS || it.lower in MODALS }
+private fun verbFollows(rest: List<Word>): Boolean =
+    untilClose(rest.takeWhile { it.lower !in RELATIVES && it.lower !in CONJUNCTIONS }).any {
+        it.lower in BE_FORMS || it.lower in MODALS
+    }
+
+private fun untilClose(words: List<Word>): List<Word> {
+    val end = words.indexOfFirst { it.closes }
+    return if (end < 0) words else words.take(end + 1)
 }

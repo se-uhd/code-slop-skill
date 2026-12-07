@@ -20,7 +20,7 @@ internal class Word(
     val number = (lower.isNotEmpty() && lower.all(Char::isDigit)) || lower in NUMBERS
     val label = placeholder || name || number
     val pronoun = lower in PRONOUNS
-    val identifier = !placeholder && IDENTIFIER.containsMatchIn(raw.trimEnd { it in CLOSING })
+    val identifier = !placeholder && IDENTIFIER.containsMatchIn(raw)
     val determiner = lower in DETERMINERS || genitive || number
     val plural = !placeholder && !name && !function && lower.endsWith("s") && SINGULAR_ENDINGS.none(lower::endsWith)
     val content = !closes && !function

@@ -53,11 +53,9 @@ internal class Phrases(
         words.getOrNull(head)?.takeIf(::noun)?.let {
             var start = head
             while (head - start < MAX_PHRASE && joins(start - 1) && !words[start].determiner) start--
-            if (start < head && words[start].lower in RELATIVES && words.getOrNull(start - 1)?.content == true) {
-                start++
-            }
+            if (words[start].lower in RELATIVES && words.getOrNull(start - 1)?.content == true) start++
             if (words[start].determiner && words.getOrNull(start - 1)?.lower in PREDETERMINERS) start--
-            Phrase(start, head, determined = start < head && determines(words[start], words[head])).takeIf { phrase ->
+            Phrase(start, head, determined = determines(words[start], words[head])).takeIf { phrase ->
                 (phrase.start until head).none { index -> words[index].plural } &&
                     !(words[phrase.start].lower in SINGULAR_DETERMINERS && words[head].plural)
             }
@@ -69,13 +67,13 @@ internal class Phrases(
     ): Boolean = determiner.determiner && (!determiner.number || determiner.lower in SINGULAR_NUMBERS || head.plural)
 
     private fun noun(word: Word): Boolean =
-        (!word.function || word.placeholder) && word.lower.any(Char::isLetter) && word.lower !in ATTRIBUTIVE &&
+        !word.function && word.lower !in ATTRIBUTIVE &&
             lexicon.verb(word.lower)?.form.let { it == null || it == Form.BASE } && !word.adjectival
 
     private fun joins(index: Int): Boolean {
         val word = words.getOrNull(index) ?: return false
         return !word.closes && !words[index + 1].opens &&
-            (word.determiner || !word.function || word.placeholder || word.lower in ATTRIBUTIVE)
+            (word.determiner || !word.function || word.lower in ATTRIBUTIVE)
     }
 
     private companion object {
