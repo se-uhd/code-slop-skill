@@ -5,13 +5,14 @@
 # report once for all shards of a group, so that they compute the same split. scripts/pit-job.sh runs a shard, also on
 # a laptop.
 #
-# - Each night, and on a manual run on main, every shard runs PIT over all of its classes. The job reports merges the
-#   reports of the shards of each group and keeps it, with its commit and its mise.toml, in the cache of main, under a
-#   key over the settings of PIT.
+# - Each night, and on a manual run on main, every shard runs PIT over all of its classes, and the job reads records the
+#   files that each test class reads (ADR 020). The job reports merges the reports of the shards of each group. It keeps
+#   the report with the record of the reads, its commit, and its mise.toml in the cache of main, under a key over the
+#   settings of PIT.
 # - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
-#   affect, as ADR 011 lists them. It restores only a report that a run on main wrote: A pull request can write caches
-#   of its own merge ref, which its later runs would restore first. A shard fails when it cannot restore the report that
-#   the job find named. Without such a report, or for a change that no class explains, such as a resource or a build
+#   affect, as ADR 011 and ADR 020 describe them. It restores only a report that a run on main wrote: A pull request can
+#   write caches of its own merge ref, which its later runs would restore first. A shard fails when it cannot restore
+#   the report that the job find named. Without such a report, or for a change that no class explains, such as a build
 #   file, the shards run PIT over every class of the group.
 # - The release (release.yml) runs every job in full and publishes only when all of them pass.
 # - One job of each run downloads the dependencies of Gradle, and the jobs of PIT read them from an artifact of the run
@@ -245,11 +246,47 @@ jobs:
           name: pitest-${{ matrix.id }}-${{ matrix.shard || 1 }}
           path: "*/build/reports/pitest/"
 
+  # ADR-020 the record of the reads of the tests of each subproject, once for all shards, while they run
+  reads:
+    name: Record the reads of the tests
+    needs: dependencies
+    if: >-
+      ${{ !cancelled() && needs.dependencies.result != 'failure' && inputs.mode != 'changed' &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gradle-dependencies
+          path: ${{ runner.temp }}/gradle-dependencies
+
+      - name: Record the reads of the tests
+        env:
+          PIT_DEPENDENCIES: ${{ runner.temp }}/gradle-dependencies/modules-2.tar
+        run: scripts/pit-job.sh reads ":cli:pitest :detekt:pitest :models:pitest"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pit-reads
+          path: build/pit-reads/
+          if-no-files-found: error
+          retention-days: 1
+
   # ADR-011 the report of each group, merged from the reports of its shards, under a new key, so that the newest one
   # wins
   reports:
     name: Keep the report of PIT (${{ matrix.id }})
-    needs: pitest
+    needs: [pitest, reads]
     if: >-
       ${{ !cancelled() && inputs.mode != 'changed' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
@@ -282,6 +319,13 @@ jobs:
         with:
           pattern: pit-part-${{ matrix.id }}-*
           path: build/pit-parts
+
+      # ADR-020 without the record of the reads, the report of the group stays without it, as in the old format
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: pit-reads
+          path: build/pit-reads
 
       - name: Merge the reports of the shards
         env:
