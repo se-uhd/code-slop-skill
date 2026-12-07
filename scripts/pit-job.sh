@@ -3,6 +3,8 @@
 #
 #   scripts/pit-job.sh <full|changed> "<tasks>" ["<packages>"] ["<excluded packages>"]
 #   scripts/pit-job.sh merge "<tasks>" <shards>
+#   scripts/pit-job.sh reads "<tasks>"
+#   scripts/pit-job.sh local "<tasks>" "<classes>"
 #   scripts/pit-job.sh dependencies <archive>
 #
 # <tasks> are the PIT tasks of the job, such as ":cli:pitest" or ":detekt:pitest :models:pitest". The packages of cli
@@ -16,13 +18,19 @@
 #   later changes. The report names the first test that killed a mutant, which is enough for the choice of the classes
 #   of a change (docs/mutation-testing.md).
 # - changed runs PIT over the classes that the change since the commit in build/pit-reports/ can affect, as
-#   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
-#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job. A
-#   change of mise.toml affects no class when it changes only comment lines, blank lines, and the pins of
-#   $unreadTools.
+#   `code-slop mutation --targets` chooses them from the report and the record of the reads. The commit has to be an
+#   ancestor of PIT_BASE (default HEAD), such as the base branch of a pull request. With the record, PIT runs only the
+#   test classes that can cover these classes. Without a report, it runs PIT over every class of the job with every
+#   test. A change of mise.toml in comment lines, blank lines, and the pins of $unreadTools affects only the tests that
+#   read it, and any other change of mise.toml affects every class.
 # - merge joins the reports that the <shards> shards of a full run of the job keep in build/pit-parts/<shard>/ into the
 #   report of the job in build/pit-reports/, which CI keeps for the runs of later changes. It fails unless all shards
-#   split by the same report and no class ran in two shards.
+#   split by the same report and no class ran in two shards. It adds the record of the reads of each subproject from
+#   build/pit-reads/ when that folder holds it.
+# - reads runs the tests of each subproject once more in the task testReads, which records the files that each test
+#   class reads and the classes that it loads. It writes the record of the reads to build/pit-reads/ (ADR 018).
+# - local runs PIT over <classes>, globs such as "de.seuhd.codeslop.cli.mutation.pit.PitTargets*", with the test
+#   classes that load one of them. It records the reads of the tests of this checkout first, in build/pit-local/.
 # - dependencies downloads the dependencies that the Gradle runs of the other modes read, without a run of PIT, and
 #   packs the dependency cache of Gradle into <archive>. One job of a CI run does this for its jobs of PIT. These jobs
 #   read the archive that PIT_DEPENDENCIES names and run Gradle offline, so that they send no request to Maven Central
@@ -39,7 +47,8 @@ mode=$1 tasks=$2 packages=${3:-} excluded=${4:-}
 reports=build/pit-reports
 shard=${PIT_SHARD:-1/1}
 subprojects=(cli detekt models)
-# The files that no class, test, or build of a subproject reads, so that a change of them affects no mutant.
+# The files that no build of a subproject reads. The record of the reads shows which of them the tests read, and a
+# change of the others affects no mutant.
 unread='docs/**,.github/**,scripts/**,README.md,CHANGELOG.md,GLOSSARY.md,AGENTS.md,CLAUDE.md,LICENSE,qodana.yaml'
 # The tools of mise.toml that no build, test, or run of PIT starts or reads: the checks of the workflows, and the
 # release of code-slop that .githooks/pre-push runs, whose pin moves after each release. Each has its pin on one line.
@@ -73,9 +82,11 @@ if [ -n "${PIT_DEPENDENCIES:-}" ]; then
 fi
 read -r -a taskList <<< "$tasks"
 projects=()
+traceTasks=()
 for task in "${taskList[@]}"; do
     project=${task#:}
     projects+=("${project%:pitest}")
+    traceTasks+=(":${project%:pitest}:testReads")
 done
 
 globs() {
@@ -194,8 +205,42 @@ if [ "$mode" = merge ]; then
             echo '</mutations>'
         } > "$reports/$project.xml"
         cat "${parts[@]/%/$project.unmutated}" | sort -u > "$reports/$project.unmutated"
+        [ ! -f "build/pit-reads/$project.reads" ] || cp "build/pit-reads/$project.reads" "$reports/"
     done
     cp "${parts[0]}commit" "${parts[0]}mise.toml" "$reports/"
+    exit 0
+fi
+
+# Writes the record of the reads of each subproject to $1/<project>.reads, from a new run of testReads.
+recordReads() {
+    local project
+    gradle :cli:shadowJar "${traceTasks[@]}" ${gradleArgs[@]+"${gradleArgs[@]}"}
+    mkdir -p "$1"
+    for project in "${projects[@]}"; do
+        code_slop mutation --tool pit --list-reads --project "$project" "$project/build/test-reads" > "$1/$project.reads"
+    done
+}
+
+if [ "$mode" = reads ]; then
+    recordReads build/pit-reads
+    exit 0
+fi
+
+# The tests of a run of PIT for -PpitTests: the test classes in $1 that load a class of the globs $3 in the subproject
+# $2, or every test when the list is empty.
+pitTests() {
+    local tests
+    tests=$(code_slop mutation --tool pit --list-tests --project "$2" --include "$3" "$1")
+    [ -z "$tests" ] || echo "-PpitTests=$tests"
+}
+
+if [ "$mode" = local ]; then
+    classes=$packages
+    recordReads build/pit-local
+    for project in "${projects[@]}"; do
+        testProperty=$(pitTests "build/pit-local/$project.reads" "$project" "$classes")
+        pit ":$project:pitest" "-PpitTargets=$classes" ${testProperty:+"$testProperty"}
+    done
     exit 0
 fi
 
@@ -227,7 +272,7 @@ if [ "$mode" = full ]; then
 fi
 
 if [ "$mode" != changed ]; then
-    echo "pit-job.sh: the mode is full, changed, merge, or dependencies, not $mode" >&2
+    echo "pit-job.sh: the mode is full, changed, merge, reads, local, or dependencies, not $mode" >&2
     exit 64
 fi
 
@@ -242,7 +287,8 @@ if [ ! -s "$reports/commit" ]; then
 fi
 
 commit=$(cat "$reports/commit")
-# A change of mise.toml that keeps the settings of the report, such as a new pin of code-slop, affects no class.
+# A change of mise.toml that keeps the settings of the report, such as a new pin of code-slop, changes no build, so it
+# affects only the tests that read mise.toml.
 unchangedMise=
 if [ -s "$reports/mise.toml" ] && sameMise mise.toml "$reports/mise.toml"; then
     unchangedMise=,mise.toml
@@ -254,9 +300,17 @@ for project in "${projects[@]}"; do
         [ "$subproject" = "$project" ] || others+=("$subproject/**")
     done
     ignored="$unread$unchangedMise,$(IFS=,; echo "${others[*]-}")"
+    # The record shows how a changed file reaches the tests, but not how new settings of mise.toml, such as a new JDK,
+    # change the build. Without the record, the choice runs every class after such a change of mise.toml.
+    reads=()
+    if [ -n "$unchangedMise" ] && [ -f "$reports/$project.reads" ]; then reads=(--reads "$reports/$project.reads"); fi
+    testsFile=$(mktemp)
     targets=$(code_slop mutation --tool pit --targets --since "$commit" --base "${PIT_BASE:-HEAD}" \
         --project "$project" --include "$included" --exclude "$left" --ignore "$ignored" --shard "$shard" \
-        --unmutated "$reports/$project.unmutated" "$reports/$project.xml")
+        --unmutated "$reports/$project.unmutated" ${reads[@]+"${reads[@]}"} --tests-file "$testsFile" \
+        "$reports/$project.xml")
+    tests=$(cat "$testsFile")
+    rm -f "$testsFile"
     case "$targets" in
         none)
             if [ "$shard" = 1/1 ]; then
@@ -270,7 +324,7 @@ for project in "${projects[@]}"; do
             ;;
         *)
             echo "PIT over $(tr ',' '\n' <<< "$targets" | wc -l | tr -d ' ') classes of $project that the change affects."
-            pit ":$project:pitest" "-PpitTargets=$targets"
+            pit ":$project:pitest" "-PpitTargets=$targets" ${tests:+"-PpitTests=$tests"}
             ;;
     esac
 done

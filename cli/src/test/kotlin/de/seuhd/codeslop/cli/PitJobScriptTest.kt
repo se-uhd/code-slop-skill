@@ -12,8 +12,9 @@ import java.util.concurrent.TimeUnit
 /**
  * `scripts/pit-job.sh` in `/bin/bash` with stubs on the `PATH`, since a `bash` of a version manager can put its own
  * `java` first. The `gradle` records each run and reports a lost minion in as many runs as the test asks for. `java`
- * records each call of code-slop and prints the classes of the test, `none` by default, and `git` names a commit. Each
- * run passes `--rerun` after each PIT task, so that Gradle runs PIT again instead of taking the task as up to date.
+ * records each call of code-slop, prints the classes of the test, `none` by default, and writes its test classes to
+ * the file of `--tests-file`. `git` names a commit. Each run passes `--rerun` after each PIT task, so that Gradle
+ * runs PIT again instead of taking the task as up to date.
  */
 class PitJobScriptTest {
     @TempDir
@@ -42,6 +43,7 @@ class PitJobScriptTest {
         mode: String = "changed",
         lostRuns: Int = 0,
         printed: String = "none",
+        tests: String = "",
         shard: String? = null,
         third: String? = null,
         key: String? = null
@@ -51,12 +53,20 @@ class PitJobScriptTest {
             $$"printf '%s\\n' \"$*\" >> \"$RUNS\"\n" +
                 $$"if [ \"$(grep -c '' \"$RUNS\")\" -le \"$LOST\" ]; then echo '$$LOST_MINION'; fi\n"
         )
-        stub("java", $$"printf '%s\\n' \"$@\" >> \"$CALLS\"\necho \"$PRINTED\"\n")
+        stub(
+            "java",
+            $$"printf '%s\\n' \"$@\" >> \"$CALLS\"\n" +
+                $$"next=\nfor arg in \"$@\"; do\n" +
+                $$"  if [ \"$next\" = tests ]; then printf '%s' \"$TESTS\" > \"$arg\"; fi\n" +
+                $$"  next=\n  if [ \"$arg\" = --tests-file ]; then next=tests; fi\n" +
+                $$"done\necho \"$PRINTED\"\n"
+        )
         stub("git", "echo $COMMIT\n")
+        val command =
+            listOf("/bin/bash", script.toString(), mode, ":detekt:pitest :models:pitest") + listOfNotNull(third)
         val process =
-            ProcessBuilder(
-                listOf("/bin/bash", script.toString(), mode, ":detekt:pitest :models:pitest") + listOfNotNull(third)
-            ).directory(checkout.toFile())
+            ProcessBuilder(command)
+                .directory(checkout.toFile())
                 .redirectErrorStream(true)
                 .apply {
                     environment().clear()
@@ -65,6 +75,7 @@ class PitJobScriptTest {
                     environment()["LOST"] = lostRuns.toString()
                     environment()["CALLS"] = calls.toString()
                     environment()["PRINTED"] = printed
+                    environment()["TESTS"] = tests
                     shard?.let { environment()["PIT_SHARD"] = it }
                     key?.let { environment()["PIT_REPORT_KEY"] = it }
                 }.start()
@@ -75,13 +86,17 @@ class PitJobScriptTest {
 
     private fun arguments(): List<List<String>> = Files.readAllLines(runs).map { it.split(' ') }
 
-    private fun reportOfFullRun(mise: String?) {
+    private fun reportOfFullRun(
+        mise: String?,
+        reads: Boolean = false
+    ) {
         Files.createDirectories(reports)
         Files.writeString(reports.resolve("commit"), "$COMMIT\n")
         mise?.let { Files.writeString(reports.resolve("mise.toml"), it) }
         listOf("detekt", "models").forEach {
             Files.writeString(reports.resolve("$it.xml"), "<mutations/>\n")
             Files.writeString(reports.resolve("$it.unmutated"), "")
+            if (reads) Files.writeString(reports.resolve("$it.reads"), "a.ReadTest\tdocs/design.md\n")
         }
     }
 
@@ -233,6 +248,7 @@ class PitJobScriptTest {
         assertThat(Files.readAllLines(reports.resolve("models.unmutated"))).containsExactly("a.B", "a.C")
         assertThat(reports.resolve("commit")).hasContent(COMMIT)
         assertThat(reports.resolve("mise.toml")).hasContent(MISE)
+        assertThat(reports.resolve("detekt.reads")).doesNotExist()
     }
 
     @Test
@@ -261,6 +277,84 @@ class PitJobScriptTest {
         assertThat(listOf(keys, twice)).containsOnly(1)
         assertThat(reports).doesNotExist()
         assertThat(run(mode = "merge", third = "2")).isZero()
+    }
+
+    @Test
+    fun `records the reads of the tests of each subproject, which a merge adds to the report of the job`() {
+        val exit = run(mode = "reads")
+        part("pit-part-cli-1", "<mutation status='KILLED'>a</mutation>", "", "a.B")
+        val merged = run(mode = "merge", third = "1")
+
+        assertThat(exit).isZero()
+        assertThat(arguments()).containsExactly(listOf(":cli:shadowJar") + TRACE_BOTH)
+        assertThat(Files.readAllLines(calls)).contains("detekt/build/test-reads", "models/build/test-reads")
+        assertThat(checkout.resolve("build/pit-reads/detekt.reads")).hasContent("none")
+        assertThat(merged).isZero()
+        assertThat(reports.resolve("models.reads")).hasContent("none")
+    }
+
+    @Test
+    fun `passes the record of the reads to the choice when the settings of mise toml stay`() {
+        reportOfFullRun(MISE, reads = true)
+        Files.writeString(checkout.resolve("mise.toml"), MISE.replace("2026-12_rev3", "2026-12_rev4"))
+
+        val exit = run(shard = "2/3")
+
+        assertThat(exit).isZero()
+        assertThat(
+            valuesOf("--reads")
+        ).containsExactly("build/pit-reports/detekt.reads", "build/pit-reports/models.reads")
+        assertThat(valuesOf("--shard")).containsExactly("2/3", "2/3")
+        assertThat(valuesOf("--tests-file")).hasSize(2)
+    }
+
+    @Test
+    fun `runs PIT over the chosen classes with the chosen test classes, or with every test without them`() {
+        reportOfFullRun(MISE, reads = true)
+        Files.writeString(checkout.resolve("mise.toml"), MISE)
+
+        val chosen = run(printed = "a.B", tests = "a.BTest,a.CTest")
+        val every = run(printed = "a.B")
+
+        assertThat(chosen).isZero()
+        assertThat(every).isZero()
+        assertThat(arguments().filter { it.first().endsWith(":pitest") }).containsExactly(
+            listOf(":detekt:pitest", "--rerun", "-PpitTargets=a.B", "-PpitTests=a.BTest,a.CTest"),
+            listOf(":models:pitest", "--rerun", "-PpitTargets=a.B", "-PpitTests=a.BTest,a.CTest"),
+            listOf(":detekt:pitest", "--rerun", "-PpitTargets=a.B"),
+            listOf(":models:pitest", "--rerun", "-PpitTargets=a.B")
+        )
+    }
+
+    @Test
+    fun `runs PIT locally over the given classes with the test classes that load them in a new record`() {
+        Files.writeString(checkout.resolve("mise.toml"), MISE)
+
+        val exit = run(mode = "local", printed = "a.BTest", third = "a.B*")
+
+        assertThat(exit).isZero()
+        assertThat(arguments()).containsExactly(
+            listOf(":cli:shadowJar") + TRACE_BOTH,
+            listOf(":detekt:pitest", "--rerun", "-PpitTargets=a.B*", "-PpitTests=a.BTest"),
+            listOf(":models:pitest", "--rerun", "-PpitTargets=a.B*", "-PpitTests=a.BTest")
+        )
+        assertThat(Files.readAllLines(calls).filter { it == "--list-tests" }).hasSize(2)
+        assertThat(checkout.resolve("build/pit-local/detekt.reads")).hasContent("a.BTest")
+        assertThat(run(mode = "local", printed = "", third = "a.B*")).isZero()
+        assertThat(arguments().last()).containsExactly(":models:pitest", "--rerun", "-PpitTargets=a.B*")
+    }
+
+    @Test
+    fun `leaves out the record of the reads after a change of the settings of mise toml or without a record`() {
+        reportOfFullRun(MISE, reads = true)
+        Files.writeString(checkout.resolve("mise.toml"), MISE.replace("1.7.4", "1.8.0"))
+        run()
+        Files.writeString(checkout.resolve("mise.toml"), MISE)
+        listOf("detekt", "models").forEach { Files.delete(reports.resolve("$it.reads")) }
+        run()
+
+        assertThat(valuesOf("--reads")).isEmpty()
+        assertThat(ignoredFiles()).hasSize(4)
     }
 
     @Test
@@ -341,6 +435,7 @@ class PitJobScriptTest {
         const val COMMIT = "0123456789abcdef0123456789abcdef01234567"
         const val KEY = "pit-report-cli-lang-0-1"
         val RERUN_BOTH = listOf(":detekt:pitest", "--rerun", ":models:pitest", "--rerun")
+        val TRACE_BOTH = listOf(":detekt:testReads", ":models:testReads")
         val MISE =
             """
             [tools]
