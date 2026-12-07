@@ -204,6 +204,115 @@ class SystemCheckThroughBackDoorTest {
     }
 
     @Test
+    fun `follows a helper with one return, a helper with an expression body, helpers that call each other, and JDBC`() {
+        val text =
+            """
+            fun twice(count: Int) = count + count
+
+            class OrderSystemTest {
+                @Autowired
+                lateinit var orders: OrderService
+
+                private fun size(): Int {
+                    return orders.all().size
+                }
+
+                private fun even(n: Int): Boolean = if (n == 0) orders.all().isEmpty() else odd(n - 1)
+
+                private fun odd(n: Int): Boolean = n != 0 && even(n - 1)
+
+                @Test
+                fun `an order adds a line`() {
+                    assertThat(twice(orders.all().size)).isEqualTo(2)
+                    assertThat(size()).isEqualTo(1)
+                    val template = JdbcTemplate(DriverManagerDataSource("jdbc:x"))
+                    assertThat(template.queryForObject("x", Int::class.java)).isEqualTo(1)
+                    assertThat(even(2)).isTrue()
+                    assertThat(odd(1)).isFalse()
+                }
+            }
+            """.trimIndent()
+
+        assertThat(lines("src/test/kotlin/OrderSystemTest.kt", text)).containsExactly(17, 18, 20, 21, 22)
+    }
+
+    @Test
+    fun `reads an assertion of an expression body and the local values of the innermost function`() {
+        val text =
+            """
+            class OrderSystemTest {
+                @Autowired
+                lateinit var orders: OrderService
+
+                @Autowired
+                lateinit var client: TestRestTemplate
+
+                @Test
+                fun `an order adds a line`() =
+                    assertThat(orders.all()).hasSize(1)
+
+                @Test
+                fun `an order has a name`() {
+                    val names = client.getForObject("/orders", Array<String>::class.java)!!.toList()
+                    fun check() {
+                        val names = orders.all()
+                        assertThat(names).contains("tea")
+                    }
+                    check()
+                }
+            }
+            """.trimIndent()
+
+        assertThat(lines("src/test/kotlin/OrderSystemTest.kt", text)).containsExactly(10, 17)
+    }
+
+    @Test
+    fun `passes the type of a local value, a named argument, an earlier statement, and a function of another class`() {
+        val client =
+            "package shop\n\nimport org.springframework.web.client.RestClient\n\nclass OrderResponse\n"
+        val text =
+            """
+            import shop.OrderResponse
+
+            class Stock(
+                private val dataSource: DataSource
+            ) {
+                fun rows(): Long = dataSource.connection.use { it.createStatement().executeQuery("x").getLong(1) }
+            }
+
+            class OrderSystemTest {
+                @Autowired
+                lateinit var orders: OrderService
+
+                @Test
+                fun `an order adds a line`() {
+                    val all: List<OrderResponse> = orders.all()
+                    assertThat(all).hasSize(1)
+                    for (line: OrderResponse in orders.all()) {
+                        assertThat(line).isNotNull()
+                    }
+                    var count = 0
+                    val total = Total(count = orders.all().size)
+                    val copy = all
+                    count = 1
+                    assertThat(count).isEqualTo(1)
+                    assertThat(copy).hasSize(1)
+                    assertThat(rows()).isEqualTo(1)
+                }
+            }
+            """.trimIndent()
+
+        val found =
+            lines(
+                "src/test/kotlin/OrderSystemTest.kt",
+                text,
+                mapOf("src/main/kotlin/shop/OrderClient.kt" to client)
+            )
+
+        assertThat(found).containsExactly(16, 18, 25)
+    }
+
+    @Test
     fun `passes a value that also comes from a request, through a link, a client type, or a file of requests`() {
         val requests =
             "package shop\n\nimport org.springframework.web.client.RestClient\n\nclass Requests {\n" +

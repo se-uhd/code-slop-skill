@@ -11,9 +11,10 @@ import de.seuhd.codeslop.cli.lang.word
 internal enum class Kind { COMPONENT, DATABASE, REQUEST }
 
 internal data class Origin(
-    val kind: Kind
+    private val kind: Kind
 ) {
     companion object {
+        val COMPONENT = Origin(Kind.COMPONENT)
         val REQUEST = Origin(Kind.REQUEST)
     }
 }
@@ -75,13 +76,13 @@ internal class Origins(
         }
     }
 
-    fun chain(
+    private fun chain(
         file: SourceFile,
         start: Int,
         mode: Mode
     ): Set<Origin> {
         val tokens = file.tokens
-        val chain = Chain.at(tokens, start) ?: return emptySet()
+        val chain = Chain.at(tokens, start)!!
         val links = chain.links.dropWhile { it.name in CURRENT && chain.links.size > 1 }
         val requests = chain.links.any { it.called && it.name in REQUEST_LINKS }
         val first = links.first()
@@ -152,8 +153,8 @@ internal class Origins(
         val block = tokens.isSymbol(body.first, "{")
         return if (mode == Mode.VALUE && block) {
             body
-                .filter { tokens.isWord(it, "return") && it + 1 in body && tokens.line(it + 1) == tokens.line(it) }
-                .flatMap { of(file, (it + 1)..tokens.statementEnd(it + 1, body.last - 1), mode) }
+                .filter { tokens.isWord(it, "return") && tokens.line(it + 1) == tokens.line(it) }
+                .flatMap { of(file, (it + 1)..tokens.statementEnd(it + 1, body.last), mode) }
                 .toSet()
         } else {
             of(file, body, mode)
@@ -173,7 +174,7 @@ internal class Origins(
         val request = simple in CLIENT_TYPES || (declared != null && index.sendsRequests(declared))
         return buildSet {
             if (bean && simple in DATABASE_TYPES) add(Origin(Kind.DATABASE))
-            if (bean && component) add(Origin(Kind.COMPONENT))
+            if (bean && component) add(Origin.COMPONENT)
             if (request) add(Origin.REQUEST)
             member.initializer?.takeIf { mode == Mode.VALUE }?.let { addAll(of(type.file, it, mode)) }
         }
