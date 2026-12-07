@@ -30,6 +30,10 @@ in the README. Every release is also a Git tag.
   a shebang runs.
 - `mutation --tool pit --list-shard --shard <index>/<count>` prints the classes of a shard of a group, split by their
   costs in a report of PIT, and `--targets --shard` the chosen classes of that shard (ADR 011).
+- `mutation --tool pit --list-reads` makes the record of the reads from the recordings of JFR of the task `testReads`:
+  the files of the checkout that each test class read and the main classes that it loaded (ADR 018).
+- `mutation --tool pit --targets --tests-file <file>` writes the test classes that can cover the chosen classes, and
+  `--list-tests` the test classes that load a class of a group, for `-PpitTests` of the build.
 
 ### Changed
 
@@ -42,6 +46,8 @@ in the README. Every release is also a Git tag.
 - The pi extension passes edits and writes to the launcher.
 - The jobs of PIT in CI run in 13 shards of about the same cost instead of 6 jobs. A full run took 89 minutes with the
   job of the dependencies and is expected to take about 36, and the shards of the groups take 10.5 to 33 minutes.
+- With `--reads <record>`, `mutation --tool pit --targets` counts a changed file outside the sources, such as a rule
+  file or a document, as a change of the test classes that read it (ADR 018).
 
 ### Fixed
 

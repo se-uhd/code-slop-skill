@@ -6,9 +6,9 @@
 # a laptop.
 #
 # - Each night, and on a manual run on main, every shard runs PIT over all of its classes, and the job reads records the
-#   files that each test class reads (ADR 018). The job reports merges the reports of the shards of each group and keeps
-#   it, with the record of the reads, its commit, and its mise.toml, in the cache of main, under a key over the settings
-#   of PIT.
+#   files that each test class reads (ADR 018). The job reports merges the reports of the shards of each group. It keeps
+#   the report with the record of the reads, its commit, and its mise.toml in the cache of main, under a key over the
+#   settings of PIT.
 # - The build of a pull request or of a push (build.yml) runs PIT over the classes that the change since that commit can
 #   affect, as ADR 011 and ADR 018 describe them. It restores only a report that a run on main wrote: A pull request can
 #   write caches of its own merge ref, which its later runs would restore first. A shard fails when it cannot restore

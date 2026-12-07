@@ -357,9 +357,10 @@ no threshold is lowered. CI runs PIT in parallel jobs over groups of packages, e
 `gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out. Each night, a job runs
 PIT over all of its classes and keeps the report in the cache of `main`. The build of a change runs PIT only over the
 classes that the change since that report can affect, which `mutation --tool pit --targets` chooses
-(`scripts/pit-job.sh`, `docs/mutation-testing.md`). A pull request restores only a report that a run on `main` wrote,
-and the choice runs over every class when the report does not come from the history of the base branch or does not
-cover the classes of its job.
+(`scripts/pit-job.sh`, `docs/mutation-testing.md`). The full run also keeps the record of the reads, the files that each
+test class read, so that a changed file outside the sources counts as a change of its readers (ADR 018). A pull request
+restores only a report that a run on `main` wrote, and the choice runs over every class when the report does not come
+from the history of the base branch or does not cover the classes of its job.
 
 ## Interface of the checks
 

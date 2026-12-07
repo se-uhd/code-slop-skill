@@ -77,6 +77,7 @@ refuse them (`docs/checks.md`).
 |---|---|---|---|
 | decision record (ADR) | record of one decision of a repository with its context, the considered options, and the consequences, after the template of Michael Nygard | `docs/adr/` | `docs/adr/template.md` |
 | PIT | mutation testing tool for the JVM that the build runs with the minimums of `gradle.properties` | `pitest`, `-PpitThreads` | `docs/mutation-testing.md` |
+| record of the reads | list of the files of the checkout that each test class of a subproject read and of the main classes that it loaded in a JVM of its own, from which PIT takes the effect of a changed file outside the sources and the test classes that it runs | `TestReads`, `testReads`, `--list-reads`, `<project>.reads` | `docs/adr/018-files-that-the-tests-read.md` |
 | CPD | copy-paste detector of PMD that fails the build on a duplicate of at least `cpdTokens` tokens in the production code | `cpd` | `docs/adr/007-measured-thresholds.md` |
 | TLA+ | language for models of the behavior of a system as states and steps | `cli/src/test/tla/` | `docs/adr/003-stop-hook-without-a-loop.md` |
 | TLC | model checker of TLA+ that explores every state of a model and reports each broken rule with a path to it | `checkModels`, `scripts/check-models.sh` | `docs/adr/003-stop-hook-without-a-loop.md` |
