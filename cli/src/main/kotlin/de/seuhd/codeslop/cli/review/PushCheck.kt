@@ -5,18 +5,21 @@ import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.config.ConfigException
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitFacts
 import java.nio.file.Path
 
 /**
  * The command `check-review` (ADR 016): For each ref of a push, it reads `[review]` from the commit of the remote that
  * [RemoteCommits] names. With `required = true`, it checks with [Coverage] that the review records cover each pushed
  * commit. A pushed commit is a commit that neither the ref, the default branch, nor a remote of `[review] remotes` has.
+ * The records are in the common Git directory that [facts] give.
  */
 class PushCheck(
-    private val root: Path
+    private val root: Path,
+    facts: GitFacts = GitFacts()
 ) {
     private val trees = Trees(root)
-    private val store = RecordStore(trees)
+    private val store = RecordStore(trees, facts)
 
     /** The commits of the remotes of the push, from which the check reads. */
     val remotes = RemoteCommits(trees)
@@ -102,7 +105,9 @@ class PushCheck(
                 if (e !is ConfigException) throw e
                 return CheckResult(failures = listOf("${commits.joinToString { it.take(SHORT) }}: ${e.message}"))
             } ?: ReviewConfig(Config.EMPTY)
-        val excluded = source.commits + review.remotes.flatMap { remotes.advertised(it).values.filter(trees::exists) }
+        val advertised = review.remotes.flatMap { remotes.advertised(it).values }
+        val known = trees.commits(advertised)
+        val excluded = source.commits + advertised.filter { known[it] != null }
         val pushed = if (review.required) revList(update.local, excluded) else emptyList()
         return if (pushed.isEmpty()) CheckResult() else covered(update, pushed, excluded, configs, review)
     }
@@ -127,6 +132,7 @@ class PushCheck(
                     boundary = true
                 ) + listOfNotNull(known(update.remote))
             ).distinct()
+        trees.load(boundary + pushed)
         val roots = pushed.any { trees.parents(it).isEmpty() }
         val starts = boundary.mapNotNull(trees::tree).toSet() + listOfNotNull(trees.emptyTree.takeIf { roots })
         val result = Coverage(trees, records, exempt::exempt).check(starts, boundary, pushed)
@@ -142,7 +148,7 @@ class PushCheck(
 
     private fun configured(commit: String): Boolean = Config.committed(root, commit).value(ReviewConfig.TABLE) != null
 
-    private fun known(commit: String): String? = commit.takeUnless(::zero)?.takeIf(trees::exists)
+    private fun known(commit: String): String? = commit.takeUnless(::zero)?.takeIf { trees.commit(it) != null }
 
     private fun revList(
         local: String,

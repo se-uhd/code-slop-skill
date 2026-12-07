@@ -1,6 +1,7 @@
 package de.seuhd.codeslop.cli.review
 
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitObjects
 import java.nio.file.Path
 
 /** The commits and the trees of the repository at [root] that the review records and the check read. */
@@ -13,8 +14,15 @@ class Trees(
 
     fun commit(revision: String): String? = Git.run(root, "rev-parse", "-q", "--verify", "$revision^{commit}")
 
+    /** The commit of each of [revisions], or null for one that names no commit, with one Git process for all. */
+    fun commits(revisions: Collection<String>): Map<String, String?> {
+        val commits = GitObjects.named(root, revisions.map { "$it^{commit}" })
+        return revisions.associateWith { commits["$it^{commit}"] }
+    }
+
     private val treeCache = mutableMapOf<String, String?>()
     private val entryCache = mutableMapOf<String, Map<String, String>>()
+    private val parentCache = mutableMapOf<String, List<String>>()
 
     fun tree(revision: String): String? =
         if (revision == emptyTree) {
@@ -23,12 +31,32 @@ class Trees(
             treeCache.getOrPut(revision) { Git.run(root, "rev-parse", "-q", "--verify", "$revision^{tree}") }
         }
 
+    /**
+     * Reads the parents and the tree of each of [commits] with one Git process each, so that [parents] and [tree] ask
+     * Git nothing for them. A commit never changes, so the trees keep them by its full object ID.
+     */
+    fun load(commits: Collection<String>) {
+        val ids = commits.filter { OBJECT.matches(it) }.distinct()
+        val asked = ids.filter { it !in parentCache }
+        val output =
+            asked.takeIf { it.isNotEmpty() }?.let {
+                Git.exec(root, listOf("rev-list", "--no-walk=unsorted", "--parents", "--stdin"), it.joinToString("\n"))
+            }
+        output?.takeIf { it.code == 0 }?.text?.lines()?.map { it.split(' ') }?.forEach {
+            parentCache[it.first()] = it.drop(1)
+        }
+        val missing = ids.filter { treeCache[it] == null }
+        val trees = GitObjects.named(root, missing.map { "$it^{tree}" })
+        missing.forEach { commit -> trees["$commit^{tree}"]?.let { treeCache[commit] = it } }
+    }
+
     /** The parents of [commit], the first parent first. */
     fun parents(commit: String): List<String> =
-        Git
+        parentCache[commit] ?: Git
             .run(root, "rev-list", "--parents", "-n", "1", commit)
             ?.split(' ')
             ?.drop(1)
+            ?.also { if (OBJECT.matches(commit)) parentCache[commit] = it }
             .orEmpty()
 
     /**
@@ -46,10 +74,17 @@ class Trees(
         return (pushed.keys - reviewed.keys).all { path -> pushed[path]?.substringAfterLast(' ') == untracked[path] }
     }
 
-    fun exists(commit: String): Boolean = commit(commit) != null
-
-    /** The first line of the message of [commit]. */
-    fun subject(commit: String): String = Git.run(root, "log", "-1", "--format=%s", commit).orEmpty()
+    /**
+     * The first line of the message of each of [commits], with one Git process for all that it names by their full
+     * object ID, and one more for each other revision, such as `HEAD`.
+     */
+    fun subjects(commits: Collection<String>): Map<String, String> {
+        val asked = commits.distinct()
+        val log = listOf("log", "--no-walk=unsorted", "--format=%H%x00%s") + asked
+        val lines = asked.takeIf { it.isNotEmpty() }?.let { Git.run(root, *log.toTypedArray()) }
+        val read = lines?.lines().orEmpty().associate { it.substringBefore('\u0000') to it.substringAfter('\u0000') }
+        return commits.associateWith { read[it] ?: Git.run(root, "log", "-1", "--format=%s", it).orEmpty() }
+    }
 
     /** The commits from [base] to [head] in the order of the history, oldest first, without [base]. */
     fun commits(
@@ -99,5 +134,6 @@ class Trees(
 
     companion object {
         private const val EMPTY_SHA1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+        private val OBJECT = Regex("[0-9a-f]{40}|[0-9a-f]{64}")
     }
 }

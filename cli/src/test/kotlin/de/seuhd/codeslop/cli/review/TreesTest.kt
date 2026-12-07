@@ -54,6 +54,42 @@ class TreesTest {
         assertThat(trees.matchesWithout(reviewed, reviews.tree(added), emptyMap())).isFalse()
     }
 
+    @Test
+    fun `gives the parents, the trees, the commits, and the subjects of many commits`() {
+        val base = reviews.head()
+        val head = reviews.commit("src/app.sh", "echo two\n", message = "feat: say two")
+        val trees = Trees(reviews.root)
+
+        trees.load(listOf(head, base, "HEAD", trees.emptyTree))
+        val commits = trees.commits(listOf("HEAD", "refs/heads/missing"))
+        val subjects = trees.subjects(listOf(head, "HEAD^"))
+
+        assertThat(
+            listOf(head, base, "HEAD").map(trees::parents)
+        ).containsExactly(listOf(base), emptyList(), listOf(base))
+        assertThat(listOf(head, trees.emptyTree).map(trees::tree)).containsExactly(reviews.tree(head), trees.emptyTree)
+        assertThat(commits).isEqualTo(mapOf("HEAD" to head, "refs/heads/missing" to null))
+        assertThat(subjects).isEqualTo(mapOf(head to "feat: say two", "HEAD^" to "chore: start"))
+        assertThat(trees.subjects(emptyList())).isEmpty()
+    }
+
+    @Test
+    fun `keeps the parents and the tree of a commit that it read, also after Git removed the commit`() {
+        val first = reviews.commit("src/app.sh", "echo two\n")
+        val second = reviews.commit("src/app.sh", "echo three\n")
+        val loaded = Trees(reviews.root).apply { load(listOf(second)) }
+        val asked = Trees(reviews.root).apply { parents(first) }
+        val tree = reviews.tree(second)
+        git.git("reset", "-q", "--hard", "HEAD~2")
+        git.git("reflog", "expire", "--expire=now", "--all")
+        git.git("gc", "-q", "--prune=now")
+
+        assertThat(loaded.parents(second)).containsExactly(first)
+        assertThat(loaded.tree(second)).isEqualTo(tree)
+        assertThat(asked.parents(first)).hasSize(1)
+        assertThat(Trees(reviews.root).parents(second)).isEmpty()
+    }
+
     private companion object {
         const val SHA256_LENGTH = 64
     }

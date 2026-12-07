@@ -17,7 +17,7 @@ class OutsidePush(
     private val project: Path,
     private val facts: GitFacts = GitFacts()
 ) {
-    private val pushCheck by lazy { PushCheck(project) }
+    private val pushCheck by lazy { PushCheck(project, facts) }
 
     /** The outcome for one push: [refusals] from the check, [questions] for the user, and [notes] for the agent. */
     data class Outcome(

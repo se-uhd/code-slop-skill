@@ -3,6 +3,7 @@ package de.seuhd.codeslop.cli.review
 import de.seuhd.codeslop.cli.hook.Session
 import de.seuhd.codeslop.cli.json.Json
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitFacts
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -11,16 +12,19 @@ import kotlin.io.path.listDirectoryEntries
 /**
  * The review records of a repository in `<git-common-dir>/code-slop/reviews/<id>/`, outside the worktrees, so that
  * `gradle clean`, `git clean`, and the next review keep them. Each folder holds `record.json` and the copy `report.md`
- * of the report, and the local ref `refs/code-slop/reviews/<id>` keeps the head of the review from `git gc`.
+ * of the report, and the local ref `refs/code-slop/reviews/<id>` keeps the head of the review from `git gc`. The
+ * common Git directory is the one that [facts] give.
  */
 class RecordStore(
-    private val trees: Trees
+    private val trees: Trees,
+    private val facts: GitFacts = GitFacts()
 ) {
     /** The root of the worktree of the store. */
     val root: Path get() = trees.root
 
-    private val dir: Path =
-        Session.stateDir(Git.commonDir(trees.root) ?: trees.root.resolve(".git")).resolve(FOLDER)
+    private val dir: Path by lazy {
+        Session.stateDir(facts.commonDir(trees.root) ?: trees.root.resolve(".git")).resolve(FOLDER)
+    }
 
     /** A record as the store reads it. */
     sealed interface Loaded

@@ -99,6 +99,18 @@ class GitProcessesTest {
     }
 
     @Test
+    fun `starts Git at most 25 times to refuse a push from a clone outside the project`() {
+        val reviews = Reviews(work)
+        val remote = reviews.remote().also { reviews.repository.git("push", "-q", "origin", "main") }
+        val clone = outside(remote)
+
+        val decision = decide(reviews.root, "git -C ${clone.root} push $remote main")
+
+        assertThat(decision.permission).isEqualTo("deny")
+        assertThat(decision.calls).hasSizeLessThanOrEqualTo(OUTSIDE)
+    }
+
+    @Test
     fun `refuses a push from a clone outside to a remote of the global configuration that pushes to the project`() {
         val reviews = Reviews(work)
         val remote = reviews.remote().also { reviews.repository.git("push", "-q", "origin", "main") }
@@ -125,5 +137,6 @@ class GitProcessesTest {
     private companion object {
         const val TIMEOUT = 60L
         const val IN_PROJECT = 9
+        const val OUTSIDE = 25
     }
 }

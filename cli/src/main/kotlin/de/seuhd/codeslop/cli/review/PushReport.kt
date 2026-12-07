@@ -73,7 +73,8 @@ class PushReport(
                 .values
                 .sum()
         val kind = if (lines + chained(start) < review.shortLines) "a short review" else "a full review"
-        val commits = run.joinToString { "${it.take(SHORT)} (${trees.subject(it)})" }
+        val subjects = trees.subjects(run)
+        val commits = run.joinToString { "${it.take(SHORT)} (${subjects.getValue(it)})" }
         val command = "adversarial-review-diff ${from ?: ReviewRange.EMPTY}..${run.last()}"
         return Violation(
             ref,
@@ -92,7 +93,7 @@ class PushReport(
                 "${block.finding.id} of the review record ${block.finding.record.take(SHORT)}, which " +
                     "${record.id.take(SHORT)} closed at ${record.head.commit?.take(SHORT)}"
             }
-        val subject = "${commit.take(SHORT)} (${trees.subject(commit)})"
+        val subject = "${commit.take(SHORT)} (${trees.subjects(listOf(commit)).getValue(commit)})"
         return Violation(ref, null, "$subject has the defect of $closed. Push the commit of the fix with it.")
     }
 

@@ -41,7 +41,8 @@ class RemoteCommits(
         val remote = update.remote.takeUnless(::zero)
         val default = DEFAULT_REFS.firstNotNullOfOrNull { refs[it] }
         val known = listOfNotNull(remote, default).distinct()
-        val lacking = known.filterNot(trees::exists).joinToString { it.take(SHORT) }
+        val commits = trees.commits(known)
+        val lacking = known.filter { commits[it] == null }.joinToString { it.take(SHORT) }
         return when {
             refs.isEmpty() && remote == null -> {
                 Source(emptyList())
