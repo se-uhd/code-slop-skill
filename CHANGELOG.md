@@ -5,6 +5,13 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Added
+
+- `mutation --tool pit --list-reads` makes the record of the reads from the recordings of JFR of the task `testReads`:
+  the files of the checkout that each test class read and the main classes that it loaded (ADR 020).
+- `mutation --tool pit --targets --tests-file <file>` writes the test classes that can cover the chosen classes, and
+  `--list-tests` the test classes that load a class of a group, for `-PpitTests` of the build.
+
 ### Changed
 
 - `rules/ai-slop/` copies the rules of ai-slop-skill 2026-12_rev3 and selects `G.mark-requirements` in both subsets, so
@@ -17,6 +24,8 @@ in the README. Every release is also a Git tag.
   allows a justified exception.
 - The descriptions of four detekt rules, `AGENTS.md`, the README, the skills, and the documents in `docs/` mark their
   requirements with a modal verb or an imperative.
+- With `--reads <record>`, `mutation --tool pit --targets` counts a changed file outside the sources, such as a rule
+  file or a document, as a change of the test classes that read it (ADR 020).
 
 ### Fixed
 

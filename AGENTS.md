@@ -19,13 +19,17 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   `checkMarkdown`, `checkComments`, `checkMessages`, `writingRulesCheck`, `catalogCheck`, and `checkModels` (TLC). Run
   it before every commit. `gradle ktlintFormat` applies the fixes of ktlint. The test classes run in one JVM for every
   second processor, and `-PtestForks=<n>` sets the number (ADR 017).
-- CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011). PIT runs each night over
-  every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). Each job runs in
-  shards of about the same cost, which `PIT_SHARD=<index>/<count>` of `scripts/pit-job.sh` selects. The jobs of PIT run
-  Gradle offline from the dependencies that one job of the run downloads, so a dependency that only PIT reads has to be
-  on a classpath of the task `downloadPitDependencies`. Further jobs of CI run the check of the workflows,
-  `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh`
-  before a push when Docker is available.
+- CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011). PIT runs each night over every
+  class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). Each job runs in shards of
+  about the same cost, which `PIT_SHARD=<index>/<count>` of `scripts/pit-job.sh` selects. During the shards of the
+  night, the job `reads` runs the tests once more in the task `testReads`, which records the files that each test class
+  reads. A change of a file outside the sources then counts as a change of the tests that read it, and PIT runs only the
+  test classes that load a chosen class (ADR 020). For a local run over some classes, `scripts/pit-job.sh local
+  ":cli:pitest" "<globs>"` records the reads first and runs only the test classes that load them, and `PIT_GRADLE_ARGS`
+  passes `-PpitThreads` and the daemon registry. The jobs of PIT run Gradle offline from the dependencies that one job
+  of the run downloads, so a dependency that only PIT reads has to be on a classpath of the task
+  `downloadPitDependencies`. Further jobs of CI run the check of the workflows, `scripts/check-toolchain-versions.sh`,
+  the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh` before a push when Docker is available.
 - After a change of a rule or a profile, run `gradle :cli:catalogDocs`, which writes `docs/catalog/`.
 - After a change of a dependency or a plugin, write `gradle/verification-metadata.xml` from an empty Gradle home:
   `GRADLE_USER_HOME=$(mktemp -d) gradle --write-verification-metadata pgp,sha256 --export-keys build`, and the same

@@ -1,9 +1,9 @@
 # Mutation testing in CI
 
 ADR 011 sets the minimums of PIT and splits its classes into the jobs of `.github/workflows/pitest.yml`. This document
-describes how the build of a change chooses the classes of a job, how a job splits its classes into shards, which
-report of a full run a change may use, where the jobs get the dependencies of Gradle, and how PIT counts a test that
-runs out of time.
+describes how the build of a change chooses the classes and the tests of a job, how a full run records the files that
+the tests read (ADR 020), how a job splits its classes into shards, which report of a full run a change may use, where
+the jobs get the dependencies of Gradle, and how PIT counts a test that runs out of time.
 
 ## The classes of a change
 
@@ -17,20 +17,85 @@ lower, as `mutation --tool pit --targets` chooses them:
   that moves to another file counts as changed, and a change of a test class also changes the test classes that extend
   or implement it, because they run its test methods;
 * the classes with a mutant that no test covers in the report, when a changed or new test class names them, because
-  such a test can turn the mutant into a survivor and lower the test strength.
+  such a test can turn the mutant into a survivor and lower the test strength;
+* for a changed file outside the sources, such as a resource, a rule of `plugins/code-slop/rules/`, or a document, the
+  classes of the two items above for each test class that reads the file, as the next section describes.
 
 These classes have to meet the thresholds. Without the report, or after a change that no class explains, such as a
-resource, a build file, or a test file with a class that other tests can use, the job runs over all of its classes.
-A change of `mise.toml` counts unless it changes only comment lines, blank lines, and the pins in the table `[tools]`
-of the tools that no build or test starts: the checks of the workflows and the release of code-slop that
-`.githooks/pre-push` runs. The full run keeps its `mise.toml` next to the report for this comparison, so the new pin of
-that release after each release keeps the report. A change of a file with a multi-line string always counts, since a
-line in the string can look like a comment or a pin.
+build file or a test file with a class that other tests can use, the job runs over all of its classes. A change of
+`mise.toml` changes the build unless it changes only comment lines, blank lines, and the pins in the table `[tools]` of
+the tools that no build or test starts: the checks of the workflows and the release of code-slop that
+`.githooks/pre-push` runs. Such a change counts only for the tests that read `mise.toml`. The full run keeps its
+`mise.toml` next to the report for this comparison, so the new pin of that release after each release keeps the report.
+A change of a file with a multi-line string always changes the build, since a line in the string can look like a
+comment or a pin.
 
 PIT runs without the full mutation matrix, so the report names only the first test that killed a mutant. This test is
 enough for the choice: A change makes a killed mutant survive only if it changes every test that kills the mutant, and
 the test that the report names is one of them. This holds while the tests do not depend on each other. A mutant that
-timed out names no test, so the run of PIT for a change of any test covers its class.
+timed out names no test, so the run of PIT for a change of any test covers its class. With the record of the reads, the
+run covers the class only when a changed test class, or a test class that reads a changed file, loads the class of the
+mutant, since a test class that does not load the class cannot run the mutant (ADR 020).
+
+## The files that the tests read
+
+A test can change its result only through its code or through the files that it reads, so a changed file has the
+effect of a change of each test class that reads it. While the shards of a full run on `main` run PIT, the job `reads`
+runs the tests of each subproject once more, in the task `testReads` of the build logic (`scripts/pit-job.sh reads`).
+The task starts a JVM for each test class (`forkEvery = 1`), so
+that a cache of an earlier class, such as the catalog of the rules, cannot hide a read. Each JVM writes a recording of
+JFR with the events `jdk.ClassLoad`, `jdk.FileRead`, and `jdk.ProcessStart`, without a threshold. The default settings
+of JDK 25 also limit `jdk.FileRead` to 100 events per second, so the settings of the task turn that limit off.
+
+`mutation --tool pit --list-reads` makes the record of the reads from the recordings, and the job `reports` adds it to
+the report of each group as `build/pit-reports/<project>.reads`. The record has a line for each test class and each file
+of the checkout that the class read, with the path from the root of the repository, and a line for each top-level main
+class that it loaded:
+
+* The test class of a recording is each loaded test class that no other loaded test class extends. Gradle starts a JVM
+  for each class file of the tests that is not anonymous, so a JVM of a helper class loads no test class and adds no
+  line. JFR records the load of a class that the JVM resolves, as with `Class.forName` of JUnit, but not a class that
+  the code gets from `ClassLoader.loadClass`.
+* A relative path starts at the folder of the subproject, the working directory of the tests in Gradle. JFR records
+  the path as the code gives it, and the system properties of a recording do not hold `user.dir`.
+* A file in `build/resources/main` or `build/resources/test` counts as its source in `src/main/resources` or
+  `src/test/resources`. The task `catalogData` copies `plugins/code-slop/` into the resources of the jar, so a file
+  without such a source counts as each file of the checkout with the same content and the same path below the
+  resources, such as `plugins/code-slop/rules/writing.toml` for `code-slop/rules/writing.toml`.
+* The record holds only the files that Git tracks or would add. The other files below `build` and the files outside
+  the checkout stay out.
+* A process can read any file. A test class that starts a process gets the line `*`, and each absolute path in the
+  command of the process counts as a file that the class reads, such as `scripts/pit-job.sh` for `PitJobScriptTest`.
+
+The build of a change passes the record to `--targets` with `--reads`. For a changed file outside the sources:
+
+* A file that test classes read has the effect of a change of these test classes and of the classes with the line `*`.
+* A new file has the effect of a change of the test classes that read a file in its folder or below it. Without such
+  a class, the parent folder counts, and so on up to the root.
+* A file that no test class reads and that `--ignore` names, such as a document, has the effect of a change of the test
+  classes with the line `*`.
+* Any other file, such as a build file, starts a full run, since the build reads it. The line `*` does not count here.
+* Without a record, such as with a report of an earlier full run, the choice stays as before: a file that `--ignore`
+  names affects no class, and any other file starts a full run. `scripts/pit-job.sh` passes no record after a change
+  of the settings of `mise.toml`, such as a new JDK, since the record does not show what a new build changes.
+
+## The tests that PIT runs
+
+PIT runs each test that it is given in its coverage stage, however few classes it mutates. A test class that does not
+load a class in its JVM cannot run the code of the class, so it can neither cover nor kill a mutant of it. A test class
+that loads no changed class and reads no changed file runs the code of the full run, so it loads the same classes. With
+the record, `--targets --tests-file <file>` writes the test classes that PIT runs, and `scripts/pit-job.sh` passes them
+to the build as `-PpitTests`, which sets `targetTests` of PIT:
+
+* the changed and new test classes, and the test classes that extend them;
+* the test classes that load a chosen class;
+* the test classes that load a class of a changed main file, or a class that the build no longer has, such as a class
+  of a deleted file;
+* the test classes that read a changed file, as the previous section counts them.
+
+Without a record, or when no test class loads a chosen class, PIT runs every test. For a local run over some classes,
+`scripts/pit-job.sh local ":cli:pitest" "<globs>"` runs `testReads`, makes the record of this checkout, and runs PIT
+over the classes of the globs with the test classes that load one of them (`mutation --tool pit --list-tests`).
 
 ## The shards of a job
 
@@ -71,7 +136,7 @@ of a full run keeps its part of the report as an artifact, with the key of the r
 `reports` downloads the parts of a group, and `scripts/pit-job.sh merge` joins them only when all parts name the same
 report and no class ran in two shards. The job keeps the report of the group only when each shard passed. A change
 restores this report, chooses the classes of the whole group with `--targets`, and its shard runs those of them that
-the split of the chosen classes gives it (`--shard`).
+the split of the chosen classes gives it (`--shard`), with the test classes that can cover them (ADR 020).
 
 ## The report that a change may use
 
@@ -195,6 +260,13 @@ The checks of a change miss these cases, and the run of the night finds the chan
 * A person who can delete caches (`actions: write`) can remove a cache of the merge ref between the restore and the
   second check. Such a person can also push branches and start workflows, which ADR 011 does not guard against.
 * A slowdown of more than 3 times during the mutants still counts a surviving mutant as detected.
+* A test that only lists a folder or checks whether a file exists reads no file. A new file counts by its folder, but
+  the deletion of a file that no test read counts for no test class.
+* A file that the build and the tests read counts only for the tests. A change of `gradle.properties`, of
+  `build-logic/`, or of the version catalog changes the key of the report, and a change of the settings of `mise.toml`
+  leaves out the record, but a change of another such file would not run every class.
+* A test that reads a main or test source as text, such as `DetectorPackagesTest`, does not count for a change of that
+  source, which chooses the classes of the source only.
 
 ## Costs
 
@@ -203,6 +275,9 @@ The checks of a change miss these cases, and the run of the night finds the chan
 * A pull request downloads the tools of mise in each job, and each job of PIT makes three calls of the REST API.
 * The jobs of PIT start only after the job that downloads the dependencies, in `build.yml` and `release.yml` after the
   job `build`, and do not run when it fails. Each of them downloads the archive of the dependencies.
+* A full run on `main` runs the tests once more in the job `reads`, with a JVM for each class file of the tests. In the
+  measurement of ADR 020, `testReads` of `cli` took 10 minutes on a laptop with 8 JVMs and wrote 210 MB of recordings,
+  which the job deletes with its checkout. The job runs while the shards run PIT.
 * A mutant that makes a fast test loop forever takes about 4 seconds instead of 2 before it counts as timed out. The
   122 timed-out mutants of the job `cli lang` in the measurement of ADR 011 add about 250 seconds of the time of the
   minions, about 40 seconds with 6 threads, to a run of 10329 seconds.
