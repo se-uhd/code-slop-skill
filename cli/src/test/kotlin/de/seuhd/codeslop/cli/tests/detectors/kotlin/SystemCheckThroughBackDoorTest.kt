@@ -124,11 +124,14 @@ class SystemCheckThroughBackDoorTest {
                     for (row in listOf(count())) {
                         assertThat(row).isEqualTo(1)
                     }
+                    DriverManager.getConnection("jdbc:x").use { connection: Connection ->
+                        assertThat(connection.isValid(1)).isTrue()
+                    }
                 }
             }
             """.trimIndent()
 
-        assertThat(lines("src/test/kotlin/OrderSystemTest.kt", text)).containsExactly(12, 14, 17)
+        assertThat(lines("src/test/kotlin/OrderSystemTest.kt", text)).containsExactly(12, 14, 17, 20)
     }
 
     @Test
@@ -298,6 +301,9 @@ class SystemCheckThroughBackDoorTest {
                     assertThat(count).isEqualTo(1)
                     assertThat(copy).hasSize(1)
                     assertThat(rows()).isEqualTo(1)
+                    val cached: OrderResponse by lazy { orders.all().first() }
+                    assertThat(cached).isNotNull()
+                    orders.all().forEach { name: kotlin.String -> assertThat(String::class).isNotNull() }
                 }
             }
             """.trimIndent()
@@ -309,7 +315,7 @@ class SystemCheckThroughBackDoorTest {
                 mapOf("src/main/kotlin/shop/OrderClient.kt" to client)
             )
 
-        assertThat(found).containsExactly(16, 18, 25)
+        assertThat(found).containsExactly(16, 18, 25, 28)
     }
 
     @Test

@@ -60,6 +60,8 @@ class SystemActionThroughBackDoorTest {
             .containsExactly(12)
         assertThat(lines(PATH, test("assertThatCode { orders.add(\"tea\") }.doesNotThrowAnyException()")))
             .containsExactly(12)
+        val thrown = "assertThatExceptionOfType(IllegalStateException::class.java).isThrownBy { orders.add(\"\") }"
+        assertThat(lines(PATH, test(thrown))).containsExactly(12)
     }
 
     @Test

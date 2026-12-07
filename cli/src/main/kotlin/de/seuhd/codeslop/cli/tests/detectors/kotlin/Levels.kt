@@ -7,6 +7,7 @@ import de.seuhd.codeslop.cli.lang.SourceFile
 import de.seuhd.codeslop.cli.lang.Token
 import de.seuhd.codeslop.cli.lang.Tokens
 import de.seuhd.codeslop.cli.lang.enclosing
+import de.seuhd.codeslop.cli.lang.enclosings
 import de.seuhd.codeslop.cli.lang.inside
 import de.seuhd.codeslop.cli.lang.lastBefore
 import de.seuhd.codeslop.cli.lang.qualified
@@ -77,10 +78,7 @@ internal class Levels private constructor(
     }
 
     private fun listening(type: KotlinClass): Boolean =
-        "SpringBootTest" in type.annotations &&
-            type.file.tokens.let { tokens ->
-                type.head.any { tokens.isWord(it, "RANDOM_PORT", "DEFINED_PORT") }
-            }
+        "SpringBootTest" in type.annotations && Infrastructure.onPort(type)
 
     private fun glue(file: SourceFile): Boolean {
         if (Kotlin.annotations(file).none { it.of(STEPS, CUCUMBER) }) return false
@@ -199,7 +197,8 @@ internal object Tests {
 
     /**
      * Whether [function] prepares or ends a test: a function of the setup, such as `@BeforeEach`, or a private helper
-     * that only such functions of [functions] call, also through a local function.
+     * that only such functions of [functions] call, also through a local function. A call belongs to the first of
+     * [functions] that holds it, which in the order of the code is the outermost one.
      */
     fun setup(
         file: SourceFile,
@@ -219,9 +218,7 @@ internal object Tests {
                         it.chain.links
                             .take(it.position)
                             .all { link -> link.name == "this" }
-                }.map { call ->
-                    functions.filter { tokens[call.link.index].start in it.body }.maxByOrNull { it.body.count() }
-                }
+                }.map { call -> functions.firstOrNull { tokens[call.link.index].start in it.body } }
         val helper =
             private && depth < MAX_CALLERS && callers.isNotEmpty() &&
                 callers.all { it != null && it != function && setup(file, it, functions, depth + 1) }
@@ -249,9 +246,10 @@ internal object Tests {
         val waits =
             file.calls
                 .filter { call -> call.simpleName in WAITS && call.chain.links.any { it.name in AWAIT } }
-                .flatMap { call -> call.arguments + listOfNotNull(call.link.lambda?.let { tokens.inside(it) }) }
+                .flatMap { call -> call.link.calls + listOfNotNull(call.link.lambda) }
+                .toSet()
         return file.calls
-            .filter { call -> waits.none { call.link.index in it } }
+            .filter { call -> tokens.enclosings(call.link.index).none { it in waits } }
             .mapNotNull { call -> checked(tokens, call).takeIf { it.isNotEmpty() }?.let { call to it } }
     }
 
@@ -373,7 +371,7 @@ internal object Mocks {
                 .map { it.type!! to tokens.line(it.index) }
         val calls =
             file.calls
-                .filter { it.simpleName in MOCK_CALLS && it.link.index in type.body }
+                .filter { it.simpleName in MOCK_CALLS && it.link.index in type }
                 .filter {
                     it.position == 0 || (
                         it.position == 1 && it.chain.links
@@ -459,13 +457,16 @@ internal object Infrastructure {
             file.calls
                 .filter { it.link.index in range }
                 .firstNotNullOfOrNull { call -> what(call)?.let { Started(it, call.link.index) } }
-        val served = spring != null && type.head.any { tokens.isWord(it, *PORTS) }
         return listOfNotNull(
-            spring?.let { Started(if (served) SERVED else SPRING, it.at) },
+            spring?.let { Started(if (onPort(type)) SERVED else SPRING, it.at) },
             containers?.let { Started(CONTAINERS, it.at) },
             called
         ).minByOrNull { it.index }
     }
+
+    /** Whether the annotations of [type] start the server of the application on a port, such as `RANDOM_PORT`. */
+    fun onPort(type: KotlinClass): Boolean =
+        type.file.tokens.let { tokens -> type.head.any { tokens.isWord(it, *PORTS) } }
 
     private fun spring(
         tokens: Tokens,
