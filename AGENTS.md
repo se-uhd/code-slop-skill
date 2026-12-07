@@ -20,7 +20,8 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   it before every commit. `gradle ktlintFormat` applies the fixes of ktlint. The test classes run in one JVM for every
   second processor, and `-PtestForks=<n>` sets the number (ADR 017).
 - CI also runs PIT in parallel jobs with the thresholds of `gradle.properties` (ADR 011). PIT runs each night over
-  every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). The jobs of PIT run
+  every class, and for a change over the classes that the change can affect (`scripts/pit-job.sh`). Each job runs in
+  shards of about the same cost, which `PIT_SHARD=<index>/<count>` of `scripts/pit-job.sh` selects. The jobs of PIT run
   Gradle offline from the dependencies that one job of the run downloads, so a dependency that only PIT reads has to be
   on a classpath of the task `downloadPitDependencies`. Further jobs of CI run the check of the workflows,
   `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh`

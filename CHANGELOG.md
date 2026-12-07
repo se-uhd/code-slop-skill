@@ -28,6 +28,8 @@ in the README. Every release is also a Git tag.
 - At the end of a turn, the Stop hook reminds of unpushed commits by `[review] remind-commits` and `remind-hours`.
 - The check of posts follows the script that `sh`, `source`, a dot, a redirection of the standard input, or a path with
   a shebang runs.
+- `mutation --tool pit --list-shard --shard <index>/<count>` prints the classes of a shard of a group, split by their
+  costs in a report of PIT, and `--targets --shard` the chosen classes of that shard (ADR 011).
 
 ### Changed
 
@@ -38,6 +40,8 @@ in the README. Every release is also a Git tag.
 - code-slop sets `[review] required = true`, and its `.githooks/pre-push` checks a push once the remote pins
   2026-12_rev4.
 - The pi extension passes edits and writes to the launcher.
+- The jobs of PIT in CI run in 13 shards of about the same cost instead of 6 jobs. A full run took 89 minutes with the
+  job of the dependencies and is expected to take about 36, and the shards of the groups take 10.5 to 33 minutes.
 
 ### Fixed
 
