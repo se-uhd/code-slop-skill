@@ -5,11 +5,11 @@
 # with the code of the command: 2 with the violations for the agent, 1 when a check failed, and 0 otherwise. Where the
 # turn requires review records, it passes the start, each message, and the end of each subagent, which the CLI records
 # as the witness of a review (ADR 016 of code-slop). With
-# --session, it runs the parts of a session instead, which are the briefs and reports of subagents and the replies, and
-# only where the configuration of the turn switches one on. It skips the events that no check needs without starting the
-# JVM. The runner code-slop.sh next to it finds Java and the jar that the mise configuration pins, also without mise on
-# the PATH. When they are missing or stale, it exits 1 with a note, which the client shows. docs/design.md of code-slop
-# describes the events.
+# --session, it runs the parts of a session instead, which are the briefs and reports of subagents, the replies, and the
+# rule no-deferred-work, and only where the configuration of the turn switches one on. It skips the events that no check
+# needs without starting the JVM. The runner code-slop.sh next to it finds Java and the jar that the mise configuration
+# pins, also without mise on the PATH. When they are missing or stale, it exits 1 with a note, which the client shows.
+# docs/design.md of code-slop describes the events.
 event=$(cat)
 runner=$(dirname "$0")/code-slop.sh
 
@@ -45,9 +45,9 @@ committed() {
 
 # A key of the table [session] that is true, also as a dotted key or in an inline table, as the CLI reads it.
 session='/^[[:space:]]*\[/ { table = ($0 ~ /^[[:space:]]*\[[[:space:]]*"?session"?[[:space:]]*\][[:space:]]*(#.*)?$/) }
-    table && /^[[:space:]]*"?(briefs|reports|replies)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
-    /^[[:space:]]*"?session"?[[:space:]]*\.[[:space:]]*"?(briefs|reports|replies)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
-    /^[[:space:]]*"?session"?[[:space:]]*=[[:space:]]*\{.*(briefs|reports|replies)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
+    table && /^[[:space:]]*"?(briefs|reports|replies|deferred-work)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
+    /^[[:space:]]*"?session"?[[:space:]]*\.[[:space:]]*"?(briefs|reports|replies|deferred-work)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
+    /^[[:space:]]*"?session"?[[:space:]]*=[[:space:]]*\{.*(briefs|reports|replies|deferred-work)"?[[:space:]]*=[[:space:]]*true/ { on = 1 }
     END { exit !on }'
 
 # A table [review] with required = true, also as a dotted key or in an inline table, as the CLI reads it.
@@ -606,7 +606,7 @@ if [ "${1:-}" = --session ]; then
     record=$(record "$(printf '%s\n' "$paths" | sed -n 2p)")
     prompt=$(printf '%s' "$event" | grep -E '"hook_event_name" *: *"UserPromptSubmit"')
     if grep -q '"checks":' "$record" 2>/dev/null; then
-        grep -E -q '"checks":\[[^]]*"(briefs|reports|replies)"' "$record" ||
+        grep -E -q '"checks":\[[^]]*"(briefs|reports|replies|deferred-work)"' "$record" ||
             { [ -n "$prompt" ] && committed "$root" "$session"; } ||
             exit 0
     else

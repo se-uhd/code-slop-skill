@@ -21,7 +21,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
 (the plugin) that contains `rules/writing.toml`. Resolve the files below relative to it:
 
 - `rules/writing.toml` holds the writing rules of code-slop. Each rule names its kinds of text, its
-  detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind.
+  detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind. The field
+  `judgment` of a rule holds the cases that its detector leaves to you.
 - `rules/ai-slop/ste.md` holds the rules of ai-slop for comments, messages, and commit messages, and
   `rules/ai-slop/general.md` the rules for Markdown documents and pull requests. Both are copies of ai-slop-skill at a
   pinned version, with the reason why code-slop selects each rule.

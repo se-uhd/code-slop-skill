@@ -31,13 +31,17 @@ enum class TextKind(
 /**
  * A piece of prose of one [kind], such as a comment group, a block of a Markdown file, a bullet of a commit message,
  * or a message that a program prints. [line] is the line of its first line in the file, or in the commit message.
+ * [indent] counts the spaces before the mark of a list item of a Markdown file, so that a nested item has more.
+ * [alert] tells whether the passage is the text of a GitHub alert, such as `> [!NOTE]`.
  */
 data class Passage(
     val kind: TextKind,
     val path: String,
     val line: Int,
     val lines: List<String>,
-    val role: Role = Role.TEXT
+    val role: Role = Role.TEXT,
+    val indent: Int = 0,
+    val alert: Boolean = false
 ) {
     /**
      * The part of a document that a passage is. A [Role.TITLE] is a heading of the first level. A table row and a
@@ -92,7 +96,11 @@ data class WritingFinding(
     val line: Int,
     val message: String,
     /** Whether a review judges the finding: a finding of a heuristic rule, or of a candidate kind of its rule. */
-    val candidate: Boolean = false
+    val candidate: Boolean = false,
+    /** The line of the label of the list of the finding, whose exemption comment exempts the finding too. */
+    val label: Int? = null,
+    /** Whether the passage names a reason why a step waits, which the hooks skip in an answer to their question. */
+    val reason: Boolean = false
 ) {
     override fun toString(): String = "$path:$line: $message"
 }

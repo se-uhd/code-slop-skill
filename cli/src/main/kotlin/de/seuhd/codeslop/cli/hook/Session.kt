@@ -37,7 +37,7 @@ class Session(
         val refusals: Map<String, Int> = emptyMap(),
         /** The outcome of each call by its `tool_use_id` and texts until the next prompt, for the hooks of one call. */
         val decisions: Map<String, String> = emptyMap(),
-        /** The line and the message of each finding in the last reply, which the next prompt gets as a note. */
+        /** The line and the message of each finding in the replies of a turn, which the next prompt gets as a note. */
         val reply: List<String> = emptyList(),
         /** The commit at HEAD of each worktree by its root at the last prompt of the user, which starts the turn. */
         val starts: Map<String, String> = emptyMap(),
@@ -231,7 +231,7 @@ class Session(
             sessionId?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(MAX_SESSION_LENGTH) ?: "default"
 
         /** The parts of `[session]` of `code-slop.toml`, each off by default. */
-        val SESSION_PARTS = listOf("briefs", "reports", "replies")
+        val SESSION_PARTS = listOf("briefs", "reports", "replies", "deferred-work")
 
         /** The part of `[review] required`, for which the hooks witness the subagents of a review (ADR 016). */
         const val REVIEW_PART = "review"

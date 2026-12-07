@@ -1,5 +1,5 @@
 {
-  "description": "The hook of code-slop notes HEAD at the start of a turn, checks a text that a command is about to post and guards a push before the tool call, checks a new commit or an edited file after a tool call, and checks the edited files at the end of a turn. With --session, it checks the reports of subagents and notes the findings in the replies, in a repository that switches these parts on in its code-slop.toml.",
+  "description": "The hook of code-slop notes HEAD at the start of a turn, checks a text that a command is about to post and guards a push before the tool call, checks a new commit or an edited file after a tool call, and checks the edited files at the end of a turn. With --session, it checks the reports of subagents and the replies, in a repository that switches these parts on in its code-slop.toml.",
   "hooks": {
     "UserPromptSubmit": [
       {

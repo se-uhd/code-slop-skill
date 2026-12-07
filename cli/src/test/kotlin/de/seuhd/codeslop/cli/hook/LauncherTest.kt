@@ -238,7 +238,8 @@ class LauncherTest {
             "[session]\nreplies = true\n",
             "[ \"session\" ]\n\"briefs\" = true\n",
             "session.reports = true\n",
-            "session = { briefs = true }\n"
+            "session = { briefs = true }\n",
+            "[session]\ndeferred-work = true\n"
         ]
     )
     fun `passes an event of the session with --session where HEAD switches a part on`(config: String) {
@@ -256,12 +257,13 @@ class LauncherTest {
         assertThat(result).isEqualTo(0 to "")
     }
 
-    @Test
-    fun `keeps the parts of the record of the turn after HEAD switches them off`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["replies", "deferred-work"])
+    fun `keeps the parts of the record of the turn after HEAD switches them off`(part: String) {
         val stop = """{"hook_event_name":"Stop","session_id":"s","last_assistant_message":"x"}"""
-        val record = """{"checks":["replies"]}"""
+        val record = """{"checks":["$part"]}"""
 
-        val result = run(stop, args = listOf("--session"), config = "[session]\nreplies = false\n", record = record)
+        val result = run(stop, args = listOf("--session"), config = "[session]\n$part = false\n", record = record)
 
         assertThat(result.second).startsWith("code-slop:")
     }

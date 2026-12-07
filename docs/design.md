@@ -63,8 +63,9 @@ files that the class serves, but not for a detector of a heuristic rule.
   language. A profile without markers also counts as covered when each other profile of its language covers the rule
   with a detector or an entry of its own;
 - every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
-  it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
-  tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
+  it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, `profiles`, the tool
+  that each profile names, or `check-text`, the check of the texts of a session. Each entry has to exist in the
+  checkout, and the vocabulary check skips the field and the lists of the detector `deferrals`;
 - every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
   adapter, after the `header` of the profile, so that the scanner selects the profiles as in a repository. The bad
@@ -1095,7 +1096,8 @@ which only the review skills and the hooks of these texts read. They have three 
   files under the `references/` of a skill, `AGENTS.md` and `CLAUDE.md` in any directory, and the Markdown files of
   `.claude/rules/`, `.claude/agents/`, and `.claude/commands/`. The prose fields of the rules and the groups of a
   catalog in `rules/<catalog>.toml` are instructions too, because the review skills follow them: `title`, `principle`,
-  `rationale`, `fix`, `exemption`, `detection-reason`, `candidate-reason`, and `evidence`. Every rule of `doc` also
+  `rationale`, `fix`, `exemption`, `detection-reason`, `candidate-reason`, `evidence`, and `judgment`, which names the
+  cases that the detector of a rule leaves to a review. Every rule of `doc` also
   names `instruction`, so an instruction gets the rules of documents and the rules below. An instruction in Markdown is
   also a document, and with both kinds in `[writing] kinds`, `check-markdown` reports each finding once.
   `catalog --check` applies the rules of `instruction` to the prose fields, which have no exemption comment, so a
@@ -1131,6 +1133,25 @@ which only the review skills and the hooks of these texts read. They have three 
   person. The pronouns `it` and `this` give no subject, and a table row holds no sentence. The lexicon of the rule
   cannot find each case, so the skill `adversarial-review-diff` asks about each changed sentence that gives a thing a
   feeling, a thought, speech, or the act of a program.
+- `no-deferred-work` applies to reports and replies, and only where `[session] deferred-work` is true (ADR 018). Its
+  findings are passages that the hooks ask the agent about (ADR 019), since whether a passage leaves work of the agent
+  for later is a question of the meaning. `DeferralsDetector` finds each sentence with a form of `patterns`, such as
+  `in a later PR`, `for now`, `follow-up`, `Next steps`, `remaining`, `TODO`, or `I did not check`, and each item under
+  a label with such a form. A label is a heading, or a paragraph or an item whose last line is in bold or ends with a
+  colon, and the items of a label in a list item are its nested items, by the indentation of `Passage`. A heading with a
+  form and without items is a finding itself. A form in italics, the text of a GitHub alert, a sentence of `patterns`
+  after reported speech of `reported`, such as `The issue says that` or `The template has this line:`, and a sentence
+  that answers the question in the words of `negations`, such as `No passage leaves work of my task`, give no finding. A
+  negation of another clause, as in `No test fails, and I'll fix the docs in a later PR`, exempts nothing. A finding of
+  a sentence or an item with a form of `reasons`, such as `needs your decision`, `needs your word`, or `waits for`,
+  carries `reason`, and `TextFindings` returns it in `reasons` too, which the question skips in an answer. A line of
+  `reported` with a colon at its end shows the text after it: the nested items of a list item, the rest of the text from
+  a heading, and otherwise the text up to the next paragraph that is not a label. The shown text gives no finding. A
+  checked or struck item gives no finding, and neither does an item of a label that is done in the words of `done`, such
+  as `done in a1b2c3`. The message of a finding quotes the passage as the writer wrote it, up to 160 characters, and an
+  item with the name of its label. A finding of an item carries the line of its label, so that an exemption comment
+  above the label exempts the list. The field `judgment` of the rule holds the texts that the review skills judge, such
+  as a step left undone without a form of the list.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
@@ -1283,7 +1304,10 @@ errors, under three limits:
 The guard keeps the count and a hash of the errors per session in `<common-dir>/code-slop/stop-<session>`, also after
 it lets a turn end, so that a run that goes on without a prompt, such as after the block of another Stop hook or when
 another extension of pi continues it, continues the count. Each block either changes the errors or counts toward the
-limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
+limit, so the agent continues at most `stop-blocks` times after a prompt. The Stop guard of a reply of ADR 018 is
+another Stop hook of this kind, with its own state and the same limit, so with both the agent continues at most twice
+`stop-blocks` times. With the question of ADR 019, that guard keeps a hash of each quoted passage instead, and it
+blocks again only for a passage that no block quoted since the prompt. ADR 003 records the decision, and
 `cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3 at the start of the
 turn, while the agent commits any of these limits in the turn: the guard ends a turn with new findings only at the
 limit of the session record. The model also lets the hook add the note of ADR 016 for the user beside either decision
@@ -1294,9 +1318,10 @@ limit of the session record. The model also lets the hook add the note of ADR 01
 The hooks check the texts that an agent writes with the deterministic writing rules, through the same checks as the
 build and with the same rules and exemptions. A heuristic finding never blocks and reaches the agent at most as a note,
 and the rules that need judgment stay in the review skills. The hooks refuse a text where it becomes visible to others
-and cannot be withdrawn, give feedback where the agent can still fix the text, and never block a reply to the user. A
+and cannot be withdrawn, give feedback where the agent can still fix the text, and block a reply to the user only for
+the question of `no-deferred-work`, whose answer is the work or one line and not a new wording (ADR 018 and ADR 019). A
 rule blocks a kind of text in a hook only when it had no false positive on texts of that kind in
-[measurements.md](measurements.md).
+[measurements.md](measurements.md), apart from that question, whose false candidate costs one short answer.
 
 Each part is off until the `code-slop.toml` of a repository switches it on. Nothing goes into the global settings of a
 user, and the hooks of the plugin do nothing in a project that does not switch a part on:
@@ -1310,6 +1335,7 @@ user, and the hooks of the plugin do nothing in a project that does not switch a
 | A brief of a subagent, refused once before the tool call | `[session] briefs = true` | Claude Code, pi |
 | The report of a subagent, which it rewrites | `[session] reports = true` | Claude Code, Codex |
 | A note about the last reply at the next prompt | `[session] replies = true` | all three |
+| A question about the passages of a reply or a report that name work for later | `[session] deferred-work = true` | all three, reports in Claude Code and Codex |
 
 Coffee Kitty switches on only the feedback after an edit and keeps its commit check, so no new part blocks a student
 (K1). [consumers.md](consumers.md#switch-on-the-hooks-of-the-texts) shows the configuration of each part.
@@ -1387,13 +1413,14 @@ pi.
 - Without blocking findings, the call runs, with the other findings and the failures as `additionalContext`.
 - With blocking findings, the hook refuses the call with `permissionDecision: "deny"` and a `permissionDecisionReason`
   that lists the findings and the exemption comment, and records the hash of the texts in the session record.
-- The identical texts again, or any texts after `stop-blocks` refusals since the last prompt: Claude Code gets
-  `"ask"` and shows the user its permission prompt. In `claude -p`, nobody can answer the prompt, so Claude Code
-  denies the call and gives the reason to the model. The pi extension asks with `ctx.ui.confirm`, and without a UI
-  lets the call run with the reason as a note. Codex 0.172 treats `"ask"` as a failed hook and runs the call without a
-  word, so Codex gets `additionalContext` with the findings instead, and the user gets them as `systemMessage`. The
-  refusal and the question say what the client does with the identical text, so that the agent of `claude -p`
-  rewrites the text or adds the exemption comment instead of waiting for a question that never comes.
+- The identical texts again, a report with the same blocking findings on the same lines of text, or any texts after
+  `stop-blocks` refusals since the last prompt: Claude Code gets `"ask"` and shows the user its permission prompt. In
+  `claude -p`, nobody can answer the prompt, so Claude Code denies the call and gives the reason to the model. The pi
+  extension asks with `ctx.ui.confirm`, and without a UI lets the call run with the reason as a note. Codex 0.172 treats
+  `"ask"` as a failed hook and runs the call without a word, so Codex gets `additionalContext` with the findings
+  instead, and the user gets them as `systemMessage`. The refusal and the question say what the client does with the
+  identical text, so that the agent of `claude -p` rewrites the text or adds the exemption comment instead of waiting
+  for a question that never comes.
 - The hooks of one call get the same decision by `tool_use_id` and the hash of the texts, because a client may run
   several handlers for one call, such as those of the repository and of the plugin. A later call that reuses the ID,
   as a model provider of pi may, gets a decision of its own.
@@ -1424,12 +1451,12 @@ milliseconds. `vendor --check` needs these registrations only with `[hook] posts
 check of the hooks of the repository. The plugin registers it for Claude Code in `plugins/code-slop/hooks/hooks.json`
 with `${CLAUDE_PLUGIN_ROOT}`. The launcher with `--session` takes the repository from `CLAUDE_PROJECT_DIR` or the
 working directory, and exits 0 without output and without the JVM unless the session record of the turn lists `briefs`,
-`reports`, or `replies` in `checks`, which the CLI writes at each prompt. At a prompt, and without a record of the
-session, the launcher reads the configuration file of HEAD instead, and it never reads the one of the working tree,
-which the agent may have changed in the turn. The runner then finds the jar that `mise.toml` of that repository pins,
-through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed), so its template
-`codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when `[session]` switches a
-part on. The vendored pi extension runs the launcher with `--session` for these events.
+`reports`, `replies`, or `deferred-work` in `checks`, which the CLI writes at each prompt. At a prompt, and without a
+record of the session, the launcher reads the configuration file of HEAD instead, and it never reads the one of the
+working tree, which the agent may have changed in the turn. The runner then finds the jar that `mise.toml` of that
+repository pins, through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed),
+so its template `codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when
+`[session]` switches a part on. The vendored pi extension runs the launcher with `--session` for these events.
 
 What the clients carry, from the events of `cli/src/test/resources/events/`, recorded on 2026-11-27:
 
@@ -1447,20 +1474,43 @@ What the clients carry, from the events of `cli/src/test/resources/events/`, rec
   "block", "reason": ...}` makes the subagent rewrite the report. At the limit, the report goes through, and the user
   gets the remaining findings as `systemMessage`, as at the end of a turn. The `SubagentStop` of Claude Code carries no
   `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
-- At `Stop`, the hook records the deterministic findings in the reply in the session record and prints nothing, so a
-  reply never blocks. At the next `UserPromptSubmit`, it adds them once as `additionalContext`, written as facts, as
-  the documentation of Claude Code advises for additional context: "code-slop: The previous reply has 3 findings of the
-  writing rules of this repository:", followed by one line for each finding with its lines. pi gets the same text as
-  a message of `before_agent_start`.
+- With `deferred-work`, a report gets the question of ADR 019 about its passages that name a later time or open work,
+  also where `reports` is off, which then leaves the other rules of reports out. `SubagentStop` asks through a Stop
+  guard of its own with the state `stop-<session>-<agent>-report`, beside the guard of the findings. Before
+  `SubagentHandback`, a refusal asks with the same guard, whose count goes on for the life of the subagent, and a
+  refusal of `TextGuard` for the other findings joins it in one reason. The question of a report asks for the whole
+  report again with each of the three answers, since the last message of a subagent is its report. `TextGuard` lets a
+  report through with a note when the lines of its blocking findings did not change since a refusal, so a report that
+  only adds the answer goes back. At the limit, the report goes back, and the user gets the passages that the guard did
+  not ask about under the words "a subagent handed back its report".
+- With `replies`, the hook records at `Stop` the deterministic findings in the reply in the session record, without the
+  passages of `no-deferred-work`, which the agent answered in the turn. A reply after a block, with `stop_hook_active`,
+  such as the answer to the question, adds its findings to those of the reply before it. At the next `UserPromptSubmit`,
+  it adds them once as `additionalContext`, written as facts, as the documentation of Claude Code advises for additional
+  context: "code-slop: The previous reply has 3 findings of the writing rules of this repository:", followed by one line
+  for each finding with its lines. pi gets the same text as a message of `before_agent_start`.
+- With `deferred-work`, a Stop guard of the reply decides at `Stop` on the findings of `no-deferred-work` in it, with
+  the state `stop-<session>-reply`, the limit `stop-blocks`, and `stop_hook_active` of the event (ADR 018). Its block
+  quotes each passage that no block quoted since the prompt and asks the question of ADR 019: do the work now, name the
+  reason, which is a decision or an action of the user, a rule that forbids the step now, or an input that does not
+  exist yet, or say in one line that no passage leaves work of the task. The question names the exemption comment of the
+  rule. In the answer, which is a reply after a block of the question, the guard skips the passages of `reasons`, such
+  as a sentence with `needs your decision`, `needs your word`, or `waits for`. An answer without a form, an answer that
+  names a reason, and a reply that repeats a quoted passage end the turn. At the limit, the turn ends, and the user gets
+  the passages that the guard did not ask about as `systemMessage`, under the words "the reply of the agent". The
+  findings of the other rules never block a reply. The pi extension continues a run on a block of the launcher with
+  `--session` as on a block of the hook, and it forgets the last reply on input of the user, so that a turn without a
+  text passes no reply of an earlier turn.
 
 The session record keeps for these parts the hash of every text that the hooks refused in the session (`refused`), the
 refusals of each kind since the last prompt (`refusals`), the outcome of each call until the next prompt (`decisions`),
-and the line and the message of each finding in the last reply (`reply`), in which a quote of more than four words, such
-as a heading, becomes its count of words. It keeps no text of a post, a brief, or a report. Each prompt deletes the
-records and the states of the Stop guard that nobody changed for 30 days, also in a repository with only the hooks of
-the plugin. For every hook, it keeps the commit at HEAD of each worktree (`starts`), the configuration file of HEAD
-(`configs`), and the parts that it switches on (`checks`) from the last prompt. With `[review] required = true`, it
-keeps the subagents of the session (`subagents`), without the text of a brief or a result.
+and the line and the message of each finding in the replies of the turn (`reply`), in which a quote of more than four
+words, such as a heading, becomes its count of words. It keeps no text of a post, a brief, or a report, and the state of
+a question keeps only a hash of each quoted passage. Each prompt deletes the records and the states of the Stop guard
+that nobody changed for 30 days, also in a repository with only the hooks of the plugin. For every hook, it keeps the
+commit at HEAD of each worktree (`starts`), the configuration file of HEAD (`configs`), and the parts that it switches
+on (`checks`) from the last prompt. With `[review] required = true`, it keeps the subagents of the session
+(`subagents`), without the text of a brief or a result.
 
 ### Rules of each kind of text
 
@@ -1477,13 +1527,15 @@ kind. The writing rules implement it as a service of `java.util.ServiceLoader` i
 | commit | `commit`: the commit format and the tropes of commits | yes | refused (`no-first-person-voice`) |
 | post: pull request, merge request, issue, comment, chat | `doc` and `pr`: the general subset and the tropes of pull requests | yes | allowed |
 | brief | `doc`: the general subset, and the rules of instructions: `sentence-within-word-limit`, `no-personification`, and `define-abbreviations`, and `one-point-per-long-sentence`, `no-light-verb-phrases`, `no-passive-without-actor`, and `no-list-announcement` as candidates | yes | allowed |
-| report, reply | `doc`: the general subset | yes | allowed |
+| report, reply | `doc`: the general subset, and `no-deferred-work` with `[session] deferred-work` | yes | allowed |
 
 `plugins/code-slop/hooks/texts.toml` lists for each kind the rules that refuse a text, from the measurement of
 [measurements.md](measurements.md#writing-rules-in-the-hooks). Every other deterministic finding is a note: the avoided
 words (`no-avoided-words-in-messages`) and the sentence case of headings (`sentence-case-headings`) in every kind, and
 the announcement of a pull request (`no-self-announcement`) in a post, because the measurement found false positives of
-them. The findings in a reply are notes in any case.
+them. The findings in a reply are notes, apart from those of `no-deferred-work`, which no list names: `TextFindings`
+returns them as `deferred`, only where `[session] deferred-work` is true, and the hooks ask the question of ADR 019
+about them. `check-text` fails on them as on the blocking findings.
 
 ## Review records and the check of a push
 

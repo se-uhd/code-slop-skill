@@ -52,6 +52,23 @@ class TextGuardTest {
     }
 
     @Test
+    fun `lets a report through with a note when only the lines without its blocking findings changed`() {
+        val dash = TextFindings(listOf(Violation("report", 1, "uses a typed dash (no-typographic-characters)")))
+        val report = { body: String, id: String ->
+            guard().decide(SessionText.REPORT, listOf(Text("report", body)), dash, "claude", id)
+        }
+
+        val first = report("Done — all.", "a")
+        val answered = report("Done — all.\n\nNo passage leaves work of my task.", "b")
+        val changed = report("Done — most.", "c")
+        val brief = guard().decide(SessionText.BRIEF, listOf(Text("report", "Done — all.\n\nMore.")), dash, "x", "d")
+
+        assertThat(first).isInstanceOf(TextGuard.Decision.Deny::class.java)
+        assertThat((answered as TextGuard.Decision.Allow).note).contains("(no-typographic-characters)")
+        assertThat(listOf(changed, brief)).allMatch { it is TextGuard.Decision.Deny }
+    }
+
+    @Test
     fun `refuses a changed text again, at most as often as the limit allows`() {
         val decisions =
             (1..4).map {

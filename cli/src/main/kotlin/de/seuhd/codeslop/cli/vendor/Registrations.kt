@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.PostTool
+import de.seuhd.codeslop.cli.hook.Session
 import de.seuhd.codeslop.cli.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -90,7 +91,7 @@ internal class Registrations(
     ): Boolean =
         when {
             session(entry) -> {
-                SESSION_PARTS.any { config.bool("session.$it") == true }
+                Session.SESSION_PARTS.any { config.bool("session.$it") == true }
             }
 
             // ADR-016 the start and the end of a subagent, which the witness of a review record needs
@@ -138,7 +139,6 @@ internal class Registrations(
 
     private companion object {
         private const val SESSION_FLAG = "--session"
-        private val SESSION_PARTS = listOf("briefs", "reports", "replies")
         private val WITNESS_TOOLS = setOf("Agent", "SendMessage", "SubagentHandback")
         private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "apply_patch")
         private val FILES =

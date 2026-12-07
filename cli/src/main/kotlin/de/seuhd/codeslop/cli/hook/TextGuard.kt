@@ -5,9 +5,10 @@ import java.security.MessageDigest
 /**
  * Decides on the texts that a tool call is about to post or to hand to another agent (docs/design.md). It refuses
  * texts with blocking findings, or texts that code-slop cannot read, once. The identical texts pass the next time: a
- * post after the user agreed, where the client can ask, and a brief or a report with a note. At most
- * [maxRefusals] refusals of one kind follow a prompt. The session record keeps the hashes of the session, the counts,
- * and the outcome of each call by its `tool_use_id` and texts. [exemption] is the exemption comment of the repository.
+ * post after the user agreed, where the client can ask, and a brief or a report with a note. A report also passes with
+ * changes outside the lines of its blocking findings. At most [maxRefusals] refusals of one kind follow a prompt. The
+ * session record keeps the hashes, the counts, and the outcome of each call by its `tool_use_id` and texts.
+ * [exemption] is the exemption comment of the repository.
  */
 class TextGuard(
     private val session: Session,
@@ -45,13 +46,15 @@ class TextGuard(
         unreadable: List<String> = emptyList()
     ): Decision {
         val hash = hash(kind, texts, unreadable)
+        val same = if (kind == SessionText.REPORT) same(kind, texts, findings, unreadable) else null
+        val hashes = listOfNotNull(hash, same)
         val key = toolUseId?.let { "$it:$hash" }
         val blocks = findings.blocking.isNotEmpty() || unreadable.isNotEmpty()
         var outcome = ALLOW
         session.update { record ->
             val earlier = key?.let(record.decisions::get)
-            outcome = earlier ?: outcome(record, kind, hash, blocks)
-            if (earlier == null) recorded(record, kind, hash, key, outcome) else record
+            outcome = earlier ?: outcome(record, kind, hashes, blocks)
+            if (earlier == null) recorded(record, kind, hashes, key, outcome) else record
         }
         return when (outcome) {
             DENY -> Decision.Deny(refusal(kind, findings, client, unreadable))
@@ -63,19 +66,19 @@ class TextGuard(
     private fun outcome(
         record: Session.Record,
         kind: SessionText,
-        hash: String,
+        hashes: List<String>,
         blocks: Boolean
     ): String =
         when {
             !blocks -> ALLOW
-            hash in record.refused || (record.refusals[kind.key] ?: 0) >= maxRefusals -> AGAIN
+            hashes.any { it in record.refused } || (record.refusals[kind.key] ?: 0) >= maxRefusals -> AGAIN
             else -> DENY
         }
 
     private fun recorded(
         record: Session.Record,
         kind: SessionText,
-        hash: String,
+        hashes: List<String>,
         key: String?,
         outcome: String
     ): Session.Record {
@@ -87,8 +90,8 @@ class TextGuard(
                 if (refused) {
                     buildList {
                         addAll(record.refused)
-                        remove(hash)
-                        add(hash)
+                        removeAll(hashes)
+                        addAll(hashes)
                     }
                 } else {
                     record.refused
@@ -171,9 +174,10 @@ class TextGuard(
                 "\nWrite the command so that its text is in the line or in a file that exists before the call, such " +
                     "as `gh pr comment <n> --body-file <file>`, and send it again."
             }
+        val unchanged = if (kind == SessionText.REPORT) "with the lines of these findings unchanged" else "unchanged"
         return "code-slop refused this ${kind.noun}, because " + problems.joinToString("\nAlso, ") + notes + rewrite +
             "\nRewrite the ${kind.noun} and send it again. For a justified case, add the HTML comment " +
-            "`<!-- $exemption -->` to the text. If the ${kind.noun} is right as it is, send it again unchanged. " +
+            "`<!-- $exemption -->` to the text. If the ${kind.noun} is right as it is, send it again $unchanged. " +
             then(kind, client)
     }
 
@@ -219,24 +223,31 @@ class TextGuard(
 
     private fun list(lines: List<String>): String = lines.joinToString("\n") { "- $it" }
 
+    // ADR-019 the hash of the blocking findings with the text of their lines, which an answer after a report keeps
+    private fun same(
+        kind: SessionText,
+        texts: List<Text>,
+        findings: TextFindings,
+        unreadable: List<String>
+    ): String {
+        val lines = texts.associate { it.label to it.body.lines() }
+        val found =
+            findings.blocking.map { finding ->
+                val line = finding.line?.let { lines[finding.path]?.getOrNull(it - 1) }
+                listOf(finding.path, finding.message, line.orEmpty()).joinToString("\u0000")
+            }
+        return digest(listOf(FINDINGS, kind.key) + found.sorted() + unreadable)
+    }
+
     private fun hash(
         kind: SessionText,
         texts: List<Text>,
         unreadable: List<String>
-    ): String =
-        MessageDigest
-            .getInstance("SHA-256")
-            .digest(
-                buildList {
-                    addAll(listOf(kind.key))
-                    addAll(texts.flatMap { listOf(it.label, it.body) })
-                    addAll(unreadable)
-                }.joinToString("\u0000")
-                    .toByteArray()
-            ).joinToString("") { "%02x".format(it) }
+    ): String = digest(listOf(kind.key) + texts.flatMap { listOf(it.label, it.body) } + unreadable)
 
     private companion object {
         const val MAX_DECISIONS = 20
+        const val FINDINGS = "findings"
         const val ALLOW = "allow"
         const val DENY = "deny"
         const val AGAIN = "again"
@@ -244,3 +255,9 @@ class TextGuard(
         const val PI = "pi"
     }
 }
+
+private fun digest(parts: List<String>): String =
+    MessageDigest
+        .getInstance("SHA-256")
+        .digest(parts.joinToString("\u0000").toByteArray())
+        .joinToString("") { "%02x".format(it) }

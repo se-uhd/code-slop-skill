@@ -11,7 +11,8 @@ import kotlin.io.path.readText
  * What the `checked-by` field of a deterministic rule outside the test catalog names. It names a check of the command
  * line, such as `check-comments`, or `detekt:<rule>`, a rule of the subproject `detekt`. `models:<name>` is a function
  * or a class of the subproject `models`, and `test:<path>` a test file of the repository. `profiles` is the tool of
- * each profile, and `diff` the check of the hooks that compares a change with HEAD (`Weakening`).
+ * each profile, and `diff` the check of the hooks that compares a change with HEAD (`Weakening`). `check-text` is the
+ * check of the texts of a session, which the hooks of the texts run as well.
  *
  * @param root the root of a checkout of code-slop-skill, or null when only the checks of the command line are known
  */
@@ -23,7 +24,7 @@ class Implementations(
     /** Whether [entry] names something that exists. */
     fun exists(entry: String): Boolean =
         when {
-            entry == PROFILES || entry == DIFF || Checks.byName(entry) != null -> true
+            entry == PROFILES || entry == DIFF || entry == CHECK_TEXT || Checks.byName(entry) != null -> true
             entry.startsWith(DETEKT) -> entry.removePrefix(DETEKT) in declarations.first
             entry.startsWith(MODELS) -> entry.removePrefix(MODELS) in declarations.second
             entry.startsWith(TEST) -> root?.resolve(entry.removePrefix(TEST))?.isRegularFile() == true
@@ -45,6 +46,7 @@ class Implementations(
     private companion object {
         const val PROFILES = "profiles"
         const val DIFF = "diff"
+        const val CHECK_TEXT = "check-text"
         const val DETEKT = "detekt:"
         const val MODELS = "models:"
         const val TEST = "test:"

@@ -53,6 +53,7 @@ files instead.
 | no-passive-without-actor | The text names the actor instead of a passive verb | heuristic |  |
 | no-list-announcement | A sentence before a list states its claim instead of announcing the list | heuristic |  |
 | define-abbreviations | An abbreviation has a definition | deterministic | `check-markdown` |
+| no-deferred-work | A reply or a report does the work now, or names why a step waits | deterministic | `check-text` |
 
 ## Rules
 
@@ -870,3 +871,43 @@ the glossary holds, such as `TLA+` in `TLA+ model`, is defined.
 References:
 
 - ai-slop-skill, rules-general.md (G.define-once)
+
+### no-deferred-work: A reply or a report does the work now, or names why a step waits
+
+An agent does the work that it finds in the scope of its task now. A reply or a report keeps a step for later only with
+a reason of this list, and it names the reason. The step needs a decision or an action that only the user can make or
+do, such as a password that the agent does not have. A rule of the user or of the repository forbids the step now, such
+as a push without the word of the user. The step needs an input that does not exist yet, such as the result of a CI run.
+
+Why: A list such as `Left for later:` or a sentence such as `I'll fix that in a later version` leaves work that the
+agent can do now, and the user has to ask for it again. An instruction in a file did not stop this habit. Word patterns
+cannot tell such a text from a plan that the user asked for or from a step that is done. The hooks therefore quote each
+passage that names a later time or open work, and the agent answers whether the passage leaves work for later before the
+text goes out.
+
+Fix: A finding is a question, and it never asks for a new wording of the text. If a quoted passage leaves work of the
+task for later, do the work now, or name the reason next to the step, such as `needs your decision`,
+`needs your word for the push`, or `waits for the CI run of #69`. If no quoted passage leaves work of the task, as with
+a plan that the user asked for or a step that is done, say so in one line. Never do a step that a rule forbids only to
+answer the question.
+
+Judgment: The detector finds each sentence with a form of `patterns`, such as `in a later PR`, `for now`, `follow-up`,
+`Next steps`, `remaining`, or `TODO`, and each item under a label with such a form. Whether the passage leaves work of
+the agent for later is a question of the meaning, so the agent answers it when the hooks ask (ADR 019). A text can leave
+work for later without a form of the list, as in `I did not run the e2e tests`, and a review judges such a text. A text
+can also ask whether to do work of its task instead of doing it, as with the question
+`Should I fix the other tests too?`, or call a problem fixed without a measurement before and after.
+
+Exemption: A form in italics, such as the title of an issue, gives no finding. Neither do a quotation, code, the text of
+an alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The text
+after a line of reported speech with a colon at its end, as in `The handover had this:` or `The draft of the email:`,
+gives no finding. An item with a check mark, as in `- [x]`, a struck item, and an item of a label that is done or added
+give no finding too. A sentence that answers the question, such as `No passage leaves work of my task`, gives no
+finding, and in the answer to the question, a sentence or an item that names a reason, such as `waits for`, gets no new
+question. The exemption comment `<!-- code-slop: allow no-deferred-work <reason> -->` directly above a sentence or the
+label of a list exempts it, but an answer to the question needs no comment.
+
+References:
+
+- ADR 018 of code-slop, the block of a reply
+- ADR 019 of code-slop, a question instead of a finding
