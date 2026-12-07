@@ -21,13 +21,17 @@ dependencies {
 
 val guide = rootProject.file("docs/models/jvm.md")
 
-tasks.test {
+// ADR-020 the task testReads runs the tests with the same flags and properties as the task test
+tasks.withType<Test>().configureEach {
     // External: https://openjdk.org/jeps/498 JDK 25 warns when the Kotlin compiler of GuideTest calls
     // sun.misc.Unsafe, and a forked test JVM does not inherit the flags of the Gradle daemon.
     jvmArgs("-Djava.awt.headless=true", "--sun-misc-unsafe-memory-access=allow", "--enable-native-access=ALL-UNNAMED")
+    systemProperty("guide", guide.absolutePath)
+}
+
+tasks.test {
     inputs.file(rootProject.file("mise.toml"))
     inputs.file(guide)
-    systemProperty("guide", guide.absolutePath)
 }
 
 tasks.jar {

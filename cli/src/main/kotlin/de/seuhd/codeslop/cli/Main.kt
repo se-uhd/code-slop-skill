@@ -209,10 +209,13 @@ class Cli(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
                         "[--project <dir>] [--shard <index>/<count>]\n" +
-                        "  [--include | --exclude | --ignore <glob>,...]]\n" +
+                        "  [--reads <file> [--tests-file <file>]] [--include | --exclude | --ignore <glob>,...]]\n" +
                         "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]\n" +
                         "[--list-shard --shard <index>/<count> [--project <dir>]\n" +
                         "  [--include | --exclude <glob>,...]]\n" +
+                        "[--list-reads [--project <dir>]] with a folder of recordings of JFR for <report>\n" +
+                        "[--list-tests [--project <dir>] [--include | --exclude <glob>,...]] with a record of the " +
+                        "reads for <report>\n" +
                         "[--run --tests <command> (--files <path>,... | --since <rev>) [--workers <n>] " +
                         "[--timeout <seconds>]]",
                     "summarize the report of a mutation tool",

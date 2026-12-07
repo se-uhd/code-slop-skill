@@ -45,6 +45,9 @@ class ClassIndex(
 
     fun hasTopLevel(name: String): Boolean = name in topLevels
 
+    /** The class of the build with the binary name [name], or null when the build has none. */
+    fun named(name: String): CompiledClass? = byName[name]
+
     /** The classes of the build that [name] holds: the class itself and its nested classes. */
     fun within(name: String): List<CompiledClass> = byName.values.filter { it.topLevel == name }
 
@@ -54,6 +57,12 @@ class ClassIndex(
     /** The top-level classes that [mutant] mutates. */
     fun topLevelsOf(mutant: Mutant): List<String> =
         mutant.unit?.let { listOf(it.substringBefore('$')) } ?: ofSource(mutant.file).map { it.topLevel }
+
+    /** The top-level classes [classes] and the top-level classes that extend or implement them or a class they hold. */
+    fun withSubtypes(classes: Set<String>): Set<String> {
+        val nested = classes.flatMap(::within).map { it.name }
+        return classes + subtypesOf(classes + nested).map { it.topLevel }
+    }
 
     /** The classes of the build that extend or implement one of [types], directly or through other classes. */
     fun subtypesOf(types: Set<String>): List<CompiledClass> =

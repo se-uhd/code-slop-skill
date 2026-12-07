@@ -51,6 +51,14 @@ class TargetsCommandTest {
 
     private fun printed(): List<String> = out.toString().lines().filter { it.isNotBlank() }
 
+    private fun copyTestClass(): Path {
+        val classes = Files.createDirectories(work.resolve("repo/cli/build/classes/kotlin/test"))
+        val copy = classes.resolve(TargetsCommandTest::class.java.name.replace('.', '/') + ".class")
+        Files.createDirectories(copy.parent)
+        Files.copy(Path.of(TargetsCommandTest::class.java.getResource("TargetsCommandTest.class")!!.toURI()), copy)
+        return classes
+    }
+
     private fun copyClassIndex(name: String) {
         val classes = Files.createDirectories(work.resolve("repo/cli/build/classes/kotlin/main/a"))
         Files.copy(Path.of(ClassIndex::class.java.getResource("ClassIndex.class")!!.toURI()), classes.resolve(name))
@@ -207,6 +215,83 @@ class TargetsCommandTest {
     fun `refuses a shard that is not a number of a number of shards`() {
         assertThat(run("--list-shard", "--shard", "3/2", report)).isEqualTo(CheckResult.EXIT_FAILURE)
         assertThat(err.toString()).contains("--shard")
+    }
+
+    @Test
+    fun `chooses the classes that the readers in the record of a changed file killed, and writes those readers`() {
+        copyClassIndex("Index.class")
+        copyTestClass()
+        val name = ClassIndex::class.java.name
+        val test = TargetsCommandTest::class.java.name
+        val killed =
+            Files.writeString(
+                work.resolve("killed.xml"),
+                "<mutations><mutation detected='true' status='KILLED'><sourceFile>ClassIndex.kt</sourceFile>" +
+                    "<mutatedClass>$name</mutatedClass><lineNumber>1</lineNumber><mutator>x.Math</mutator>" +
+                    "<killingTest>$test.[method:reads()]</killingTest></mutation></mutations>\n"
+            )
+        val record = Files.writeString(work.resolve("cli.reads"), "$test\tread\tdocs/design.md\n")
+        val tests = work.resolve("tests")
+        repository.write("docs/design.md", "# Design of the tool\n")
+        val options = arrayOf("--since", since, "--project", "cli", "--tests-file", tests.toString(), killed.toString())
+
+        targets("--reads", record.toString(), *options)
+        val chosen = Files.readString(tests)
+        targets(*options)
+        targets("--reads", work.resolve("missing.reads").toString(), *options)
+
+        assertThat(printed()).containsExactly(name, "all", "all")
+        assertThat(chosen).isEqualTo(test)
+        assertThat(tests).isEmptyFile()
+    }
+
+    @Test
+    fun `lists the test classes in a record that load a class of the group`() {
+        copyClassIndex("Index.class")
+        val record = Files.writeString(work.resolve("cli.reads"), "a.IndexTest\tload\t${ClassIndex::class.java.name}\n")
+
+        assertThat(run("--list-tests", "--project", "cli", "--include", "de.seuhd.*", record.toString()))
+            .isEqualTo(CheckResult.EXIT_CLEAN)
+        run("--list-tests", "--project", "cli", "--exclude", "de.seuhd.*", record.toString())
+
+        assertThat(out.toString().lines()).startsWith("a.IndexTest", "")
+        assertThat(run("--list-tests", work.resolve("missing.reads").toString())).isEqualTo(CheckResult.EXIT_FAILURE)
+    }
+
+    @Test
+    fun `lists the files of the checkout that the test class of each recording read`() {
+        val classes = copyTestClass()
+        val name = TargetsCommandTest::class.java.name
+        val recordings = Files.createDirectories(work.resolve("recordings"))
+        Files.writeString(recordings.resolve("notes.txt"), "no recording")
+        recordReads(recordings.resolve("1.jfr")) {
+            loadAnew(classes, name)
+            Files.readString(repository.root.resolve("docs/design.md"))
+        }
+
+        assertThat(run("--list-reads", "--project", "cli", recordings.toString())).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(printed()).containsExactly("$name\tread\tdocs/design.md")
+    }
+
+    @Test
+    fun `refuses a folder of recordings that is missing or holds a broken recording, and a root outside of Git`() {
+        val broken = Files.createDirectories(work.resolve("broken"))
+        Files.writeString(broken.resolve("1.jfr"), "no recording")
+        val empty = Files.createDirectories(work.resolve("empty"))
+
+        val codes =
+            listOf(
+                run("--list-reads", work.resolve("missing").toString()),
+                run("--list-reads", broken.toString()),
+                run("--list-reads", "--root", empty.toString(), empty.toString())
+            )
+
+        assertThat(codes).containsOnly(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString().lines().filter { it.isNotBlank() })
+            .hasSize(3)
+            .allMatch { it.startsWith("code-slop mutation:") }
+        assertThat(run("--list-reads", empty.toString())).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(out.toString()).isEmpty()
     }
 
     @Test

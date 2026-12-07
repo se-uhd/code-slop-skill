@@ -121,6 +121,34 @@ tasks.withType<Test>().configureEach {
             .get()
 }
 
+// ADR-020 the tests once more, each test class in a JVM of its own, so that a cache of an earlier class cannot hide a
+// read. Each JVM writes a recording of JFR with the classes that it loads, the files that it reads, and the processes
+// that it starts. The full runs of PIT make the record of the reads from these recordings (scripts/pit-job.sh)
+val testSources = the<SourceSetContainer>().named("test")
+val recordings = layout.buildDirectory.dir("test-reads")
+val recordingSettings = layout.buildDirectory.file("tmp/test-reads.jfc")
+tasks.register<Test>("testReads") {
+    group = "verification"
+    description = "Runs each test class in a JVM of its own and records the files that it reads with JFR."
+    testClassesDirs = testSources.get().output.classesDirs
+    classpath = testSources.get().runtimeClasspath
+    forkEvery = 1
+    val folder = recordings.get().asFile
+    val settings = recordingSettings.get().asFile
+    jvmArgs(
+        "-XX:StartFlightRecording:filename=$folder/%p.jfr,settings=$settings,dumponexit=true",
+        "-Xlog:jfr+startup=error"
+    )
+    doNotTrackState("Each run records the reads anew.")
+    extensions.configure<JacocoTaskExtension> { isEnabled = false }
+    doFirst {
+        folder.deleteRecursively()
+        folder.mkdirs()
+        settings.parentFile.mkdirs()
+        settings.writeText(RECORDING_SETTINGS)
+    }
+}
+
 dependencies {
     "testImplementation"(platform(libs.findLibrary("junit-bom").get()))
     "testImplementation"(libs.findLibrary("junit-jupiter").get())
