@@ -43,17 +43,7 @@ and when its minion dies (`RUN_ERROR`, `MEMORY_ERROR`), and the strict count tak
 | detekt and models, `detekt` | 168 | 95.2% | 95.8% | 95.2% | 95.8% | 0 | 0 | 198 s for both |
 | detekt and models, `models` | 680 | 91.6% | 93.3% | 88.8% | 90.4% | 14 | 5 | |
 
-Each of the 122 timed-out mutants of `cli lang` changes the step of a loop over the text or the tokens, as its source
-line shows. 44 mutants remove the call that moves the position, such as `pos++` or `quoted(form)` in `CLexer`,
-`ShellLexer`, and `Tokenizer`. 31 turn an addition into a subtraction or an increment into a decrement, 17 return 0 or
-an empty text for a position or a length, or `true` for whether a function read a token, and 30 negate or move the bound
-of the condition that chooses the branch with the step. The loop then never reaches the end of its input, and PIT ends
-the test at its timeout, as ADR 007 found for the lexers. 73 of these mutants also timed out in the run of this job on
-2026-11-27, with a timeout of 1.25 times the normal time plus 2 seconds, and 35 have no counterpart there. Most
-timed-out mutants of the other jobs are of the same kind, such as those in the parsers of shell lines and of TOML in
-`hook` and `config`, and `docs/mutation-testing.md` explains the errors of `models`. Alone, the root package of `cli`
-reaches a score of 83.2%, `glossary` 87.9%, `catalog` 88.6%, and `vendor` 89.9%, and `docs/measurements.md` lists the
-equivalent mutants.
+`docs/mutation-testing.md` describes the timed-out mutants of this measurement.
 
 ## Considered Options
 
@@ -67,22 +57,29 @@ equivalent mutants.
 
 The third option, as the maintainer decided on 2026-11-29. The coverage check of `gradle check` requires 90% of the
 lines, 80% of the branches, and a covered line in every function of each subproject. PIT fails below a mutation score of
-90% or a test strength of 90% in each of the six jobs (`gradle.properties`), counted as PIT counts them, so a timed-out
-mutant counts as detected. A timeout is how a test detects a mutant that makes a lexer or a parser loop forever, and
-this ADR records the strict count as well, so that a reader sees what it gives.
+90% or a test strength of 90% in each shard of the six jobs (`gradle.properties`), counted as PIT counts them, so a
+timed-out mutant counts as detected. A timeout is how a test detects a mutant that makes a lexer or a parser loop
+forever, and this ADR records the strict count as well, so that a reader sees what it gives.
 
 The jobs are `detekt` with `models`, and the packages `checks`, `tests`, and `lang` of `cli`, the group of `catalog`,
-`hook`, `mutation`, and `config`, and the other packages. Each job applies the thresholds to its own classes, which is
-at least as strict as one run over all of `cli`. The last job takes every class that the other jobs leave out
-(`-PpitExcluded`), so a new package runs there, and a package missing from a list runs twice instead of not at all.
+`hook`, `mutation`, and `config`, and the other packages. Each shard of a job has to reach the thresholds over its own
+classes, which is at least as strict as one run over the job or over all of `cli`. The last job takes every class that
+the other jobs leave out (`-PpitExcluded`), so a new package runs there, and a package missing from a list runs twice
+instead of not at all. Each job runs in shards of about the same cost, each a job of CI, which split its classes by the
+costs in its last report: the tests that the mutants of a class ran, plus 234 for each mutant that timed out, as a fit
+of the times of the jobs of the night run 47734587603 and of #69 gives. A class is the unit, since the package `lang`
+holds 2,428 of the 2,735 mutants of its job, and a class without a report costs its bytes. One job of a run names the
+report of each job for all of its shards, a shard that cannot restore it fails, and the merge of the reports of the
+shards fails unless they split by the same report and ran no class twice. A change chooses its classes from the merged
+report.
 
 Each night and before a release, every job runs PIT over all of its classes, and the night keeps the report of each job.
 The build of a change runs PIT only over the classes whose score or test strength the change since that report can
 lower, as `mutation --tool pit --targets` chooses them (`docs/mutation-testing.md`), and these classes have to meet the
 thresholds. Without a report that the choice can trust, or after a change that no class explains, such as a build file,
-the job runs over all of its classes. The full runs do not need the full mutation matrix: The report then names only the
-first test that killed a mutant, and a change makes a killed mutant survive only if it changes every test that kills it,
-the named one included. A timed-out mutant names no test, so a change of any test chooses its class.
+the shards of the job run over all of its classes. The full runs do not need the full mutation matrix: The report then
+names only the first test that killed a mutant, and a change makes a killed mutant survive only if it changes every test
+that kills it, the named one included. A timed-out mutant names no test, so a change of any test chooses its class.
 
 A change uses only a report that a full run on `main` wrote, because GitHub restores a cache of the merge ref of a pull
 request before one of `main`, and the pull request can write caches of its merge ref. A pull request that changes a
@@ -97,4 +94,6 @@ and once more after a lost minion. Leaving classes out would hide the lexers, wh
 * Some changes lower the score of an unchanged class only in the run of the night (`docs/mutation-testing.md`, Gaps).
 * The strict count of `cli lang` and `models` stays below 90% while their tests detect the mutants of loops by timeouts.
 * `cli lang` took 10329 s with 6 threads on the busy machine, and GitHub ends a job of a hosted runner after 6 hours.
+* `cli tests`, `cli lang`, and the group of `catalog` run in 3 shards and the other packages in 2, 13 jobs in all, with
+  about 32 minutes for the slowest shard instead of 86 minutes. Each shard repeats the setup and the coverage stage.
 * The values of ADR 007 no longer apply. After a merge, they are measured again here, and no threshold is lowered.
