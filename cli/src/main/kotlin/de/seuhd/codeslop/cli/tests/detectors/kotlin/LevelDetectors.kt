@@ -233,7 +233,9 @@ class JvmControllerTestMocksServices : Detector {
             .tests(file)
             .filter { type ->
                 levels.unit(type) &&
-                    (type.head + type.body).any { tokens.word(it)?.let { word -> resolved(file, word) } in MOCK_MVC }
+                    sequenceOf(type.head, type.body).flatten().any {
+                        tokens.word(it)?.let { word -> resolved(file, word) } in MOCK_MVC
+                    }
             }.mapNotNull { type ->
                 Mocks.of(type).firstOrNull { (mocked, _) ->
                     levels.index.declaring(file, mocked)?.let { levels.index.production(it) } == true

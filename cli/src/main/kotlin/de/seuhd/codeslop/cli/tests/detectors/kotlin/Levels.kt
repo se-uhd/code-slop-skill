@@ -36,7 +36,13 @@ internal class Levels private constructor(
                 .mapNotNull { type -> type.kdoc?.let { SENTENCE.find(it)?.value } }
                 .flatMap { DOCUMENTED.findAll(it) }
                 .mapNotNull { folder(it.groupValues[1]) }
-        val levels = names.mapNotNull { named(unowned(it)) } + tags + documented + folders(type.file.path)
+        val levels =
+            buildList {
+                names.mapNotNullTo(this) { named(unowned(it)) }
+                addAll(tags)
+                addAll(documented)
+                addAll(folders(type.file.path))
+            }
         return PRIORITY.firstOrNull { it in levels } ?: Level.NONE
     }
 
@@ -264,11 +270,29 @@ internal object Tests {
                 call.chain.arguments(link) + listOfNotNull(link.lambda?.let { tokens.inside(it) })
             }
         return when {
-            name.startsWith("assertThat") -> arguments + lambda + thrown
-            name in EXPECTED_FIRST -> listOfNotNull(actual ?: positional.getOrNull(1))
-            name in VALUE_FIRST -> listOfNotNull(actual ?: positional.firstOrNull())
-            name in BLOCKS -> arguments + lambda
-            else -> emptyList()
+            name.startsWith("assertThat") -> {
+                buildList {
+                    addAll(arguments)
+                    addAll(lambda)
+                    addAll(thrown)
+                }
+            }
+
+            name in EXPECTED_FIRST -> {
+                listOfNotNull(actual ?: positional.getOrNull(1))
+            }
+
+            name in VALUE_FIRST -> {
+                listOfNotNull(actual ?: positional.firstOrNull())
+            }
+
+            name in BLOCKS -> {
+                arguments + lambda
+            }
+
+            else -> {
+                emptyList()
+            }
         }
     }
 
