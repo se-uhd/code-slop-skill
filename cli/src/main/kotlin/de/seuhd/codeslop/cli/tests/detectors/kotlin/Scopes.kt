@@ -17,14 +17,16 @@ internal class Scopes(
         return tokens.indexAt(function.body.first) until tokens.indexAt(function.body.last + 1)
     }
 
-    /** The classes around the token at [at], from the innermost one outward, and the superclasses of the outermost. */
+    /**
+     * The classes around the token at [at], from the innermost one outward, and the superclasses of the outermost. The
+     * order of the code puts each class before the classes inside it.
+     */
     fun scope(
         file: SourceFile,
         at: Int
     ): List<KotlinClass> {
-        val enclosing = index.classes(file).filter { at in it }.sortedByDescending { it.body.first }
-        val outer = enclosing.lastOrNull() ?: return emptyList()
-        return enclosing + supers(outer)
+        val enclosing = index.classes(file).filter { at in it }.reversed()
+        return enclosing + enclosing.lastOrNull()?.let(::supers).orEmpty()
     }
 
     /** The superclasses of [type] that the repository declares, from the nearest one. */
@@ -37,13 +39,16 @@ internal class Scopes(
         return file?.let { index.classes(it).firstOrNull { it.name == name.substringAfterLast('.') } }
     }
 
-    /** The innermost function of [file] whose body holds the token at [at], or null. */
+    /**
+     * The innermost function of [file] whose body holds the token at [at], or null. The functions are in the order of
+     * the code, so the last one that holds the token lies inside the others.
+     */
     fun function(
         file: SourceFile,
         at: Int
     ): DeclaredFunction? {
         val offset = file.tokens[at].start
-        return index.functions(file).filter { offset in it.body }.minByOrNull { it.body.last - it.body.first }
+        return index.functions(file).lastOrNull { offset in it.body }
     }
 
     /** The function [name] of [file] outside its classes, or null. */

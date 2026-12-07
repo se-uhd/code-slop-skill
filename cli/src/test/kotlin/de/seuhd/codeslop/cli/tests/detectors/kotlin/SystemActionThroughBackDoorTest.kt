@@ -63,6 +63,37 @@ class SystemActionThroughBackDoorTest {
     }
 
     @Test
+    fun `reads the action before the last assertion, in an argument, and not in a block of an earlier assertion`() {
+        val checked = """assertThat(orders.all()).hasSize(1)"""
+        val block = "assertThatCode {\n    orders.add(\"tea\")\n}.doesNotThrowAnyException()"
+
+        assertThat(lines(PATH, test("check(orders.add(\"tea\").isNotEmpty())\n$checked"))).containsExactly(12)
+        assertThat(lines(PATH, test("assertThat(orders.all()).isEmpty()\norders.add(\"tea\")\n$checked")))
+            .containsExactly(13)
+        assertThat(lines(PATH, test("val name = \"tea\"\norders.add(name)\n$checked"))).containsExactly(13)
+        assertThat(lines(PATH, test("$block\n$checked"))).containsExactly(12)
+    }
+
+    @Test
+    fun `reads a block of an assertion as the expression body of a test`() {
+        val text =
+            """
+            class OrderSystemTest {
+                @Autowired
+                lateinit var orders: OrderService
+
+                @Test
+                fun `an empty name fails`() =
+                    assertThrows<IllegalStateException> {
+                        orders.add("")
+                    }
+            }
+            """.trimIndent()
+
+        assertThat(lines(PATH, text)).containsExactly(7)
+    }
+
+    @Test
     fun `passes a request as the action, a preparation before it, a neutral last statement, and a request outside`() {
         val checked = """assertThat(client.getForObject("/orders", Array<String>::class.java)).hasSize(1)"""
         val request = """client.postForEntity("/orders", "tea", String::class.java)"""

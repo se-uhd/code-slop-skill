@@ -14,22 +14,19 @@ internal object Locals {
     private const val CALL = 3
 
     /**
-     * The tokens of each value that the local value [name] of the function [body] gets before the token at [before]:
-     * its declaration, a loop over it, a destructuring, and an assignment, `+=`, or `add` after a declaration.
-     * [occurrences] holds the tokens of the file with the text [name].
+     * The tokens of each value that a local value gets at [earlier]: its declaration, a loop over it, a destructuring,
+     * and an assignment, `+=`, or `add` after a declaration. [earlier] holds the tokens of its name in the body of a
+     * function before the token to read.
      */
     fun of(
         tokens: Tokens,
-        body: IntRange,
-        name: String,
-        before: Int,
-        occurrences: List<Int> = body.filter { tokens.isWord(it, name) }
+        earlier: List<Int>
     ): List<IntRange> {
         val declared =
-            occurrences.filter { it in body && it < before && tokens.isWord(it, name) }.mapNotNull { at ->
+            earlier.mapNotNull { at ->
                 when {
                     tokens.isWord(at - 1, "val", "var") -> {
-                        assigned(tokens, at + 1, tokens.statementEnd(at - 1)) ?: IntRange.EMPTY
+                        assigned(tokens, at, tokens.statementEnd(at)) ?: IntRange.EMPTY
                     }
 
                     tokens.isSymbol(at - 1, "(") && tokens.isWord(at - 2, "for") -> {
@@ -45,20 +42,14 @@ internal object Locals {
                     }
                 }
             }
-        return if (declared.isEmpty()) emptyList() else declared + changes(tokens, body, name, before, occurrences)
+        return if (declared.isEmpty()) emptyList() else declared + changes(tokens, earlier)
     }
 
-    /** The tokens of each value that [name] gets before [before] in [body] by an assignment, `+=`, or `add`. */
+    /** The tokens of each value that an assignment, `+=`, or `add` at a token of [earlier] gives the name. */
     fun changes(
         tokens: Tokens,
-        body: IntRange,
-        name: String,
-        before: Int,
-        occurrences: List<Int> = body.filter { tokens.isWord(it, name) }
-    ): List<IntRange> =
-        occurrences
-            .filter { it in body && it < before && tokens.isWord(it, name) && local(tokens, it) }
-            .mapNotNull { changed(tokens, it) }
+        earlier: List<Int>
+    ): List<IntRange> = earlier.filter { local(tokens, it) }.mapNotNull { changed(tokens, it) }
 
     private fun changed(
         tokens: Tokens,
@@ -80,17 +71,17 @@ internal object Locals {
 
     private fun assigned(
         tokens: Tokens,
-        after: Int,
+        from: Int,
         end: Int
     ): IntRange? =
-        (after..end).firstOrNull { tokens.isSymbol(it, "=") || tokens.isWord(it, "by") }?.let { (it + 1)..end }
+        (from..end).firstOrNull { tokens.isSymbol(it, "=") || tokens.isWord(it, "by") }?.let { (it + 1)..end }
 
     private fun header(
         tokens: Tokens,
         open: Int
     ): IntRange? {
         val close = tokens.partner(open)
-        val keyword = (open + 1 until close).firstOrNull { tokens.isWord(it, "in") && tokens.enclosing(it) == open }
+        val keyword = (open until close).firstOrNull { tokens.isWord(it, "in") && tokens.enclosing(it) == open }
         return keyword?.let { (it + 1) until close }
     }
 
@@ -110,7 +101,7 @@ internal object Locals {
     ): IntRange? {
         val open = tokens.enclosing(at)!!
         return if (tokens.isWord(open - 1, "val", "var")) {
-            assigned(tokens, tokens.partner(open) + 1, tokens.statementEnd(open - 1))
+            assigned(tokens, open, tokens.statementEnd(open))
         } else {
             header(tokens, open - 1)
         }
@@ -174,6 +165,12 @@ internal class Values(
     private val words = tokens.indices.filter { tokens.word(it) != null }.groupBy { tokens[it].text }
     private val lambdas by lazy { Lambdas(file) }
 
+    private fun earlier(
+        body: IntRange,
+        name: String,
+        at: Int
+    ): List<Int> = words[name].orEmpty().filter { it in body && it < at }
+
     /**
      * The tokens of each value of the local value [name] before the token at [at] in [body], or else of the receiver
      * of the lambda that declares the parameter [name], unless the name is [called].
@@ -184,7 +181,7 @@ internal class Values(
         at: Int,
         called: Boolean
     ): List<IntRange> {
-        val locals = Locals.of(tokens, body, name, at, words[name].orEmpty())
+        val locals = Locals.of(tokens, earlier(body, name, at))
         return if (locals.isNotEmpty() || called) locals else listOfNotNull(lambdas.receiver(at, name))
     }
 
@@ -193,5 +190,5 @@ internal class Values(
         body: IntRange,
         name: String,
         at: Int
-    ): List<IntRange> = Locals.changes(tokens, body, name, at, words[name].orEmpty())
+    ): List<IntRange> = Locals.changes(tokens, earlier(body, name, at))
 }

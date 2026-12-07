@@ -58,7 +58,7 @@ class JvmSystemCheckThroughBackDoor : SystemTestDetector() {
             .distinct()
     }
 
-    private fun back(found: List<Origin>): Boolean = found.any { it.kind != Kind.REQUEST } && Origin.REQUEST !in found
+    private fun back(found: List<Origin>): Boolean = found.isNotEmpty() && Origin.REQUEST !in found
 
     private companion object {
         const val MESSAGE =
@@ -101,27 +101,18 @@ class JvmSystemActionThroughBackDoor : SystemTestDetector() {
         val tokens = file.tokens
         val own = checks.filter { it.first.link.index in body }
         val extents = own.map { it.first.chain.start..it.first.chain.end }
-        val starts = origins.starts(file, body)
-        val outside = starts.filter { start -> extents.none { start in it } }
         val statements =
-            outside
+            origins
+                .starts(file, body)
                 .filter { opens(tokens, it) }
                 .mapNotNull { start -> Chain.at(tokens, start)?.let { start to listOf(start..it.end) } }
-                .filter { (_, ranges) -> extents.none { it.first in ranges.first() } }
+                .filter { (start, ranges) -> extents.none { it.first <= ranges.first().last && start <= it.last } }
         val blocks = own.filter { Tests.block(it.first) }.map { it.first.chain.start to it.second }
-        val last = own.maxOfOrNull { it.first.chain.start } ?: (body.last + 1)
+        val last = own.maxOfOrNull { it.first.chain.start } ?: body.last
         val action =
             (statements.filter { it.first < last } + blocks.filter { it.first <= last }).maxByOrNull { it.first }
-        val effect =
-            action
-                ?.second
-                .orEmpty()
-                .flatMap { origins.effect(file, it) }
-                .toSet()
-        val component = effect.any { it.kind == Kind.COMPONENT } && Origin.REQUEST !in effect
-        return action?.first?.takeIf {
-            component && starts.none { start -> Origin.REQUEST in origins.chain(file, start, Mode.EFFECT) }
-        }
+        val effect = action?.second.orEmpty().flatMap { origins.effect(file, it) }
+        return action?.first?.takeIf { Origin.COMPONENT in effect && Origin.REQUEST !in origins.effect(file, body) }
     }
 
     private fun opens(
@@ -130,8 +121,7 @@ class JvmSystemActionThroughBackDoor : SystemTestDetector() {
     ): Boolean {
         val before = start - 1
         val declared = tokens.isSymbol(before, "=") && tokens.word(tokens.statementBefore(before).last()) in DECLARING
-        return before < 0 || declared || !tokens.continues(before, start) ||
-            OPENING.any { tokens.isSymbol(before, it) }
+        return declared || !tokens.continues(before, start) || OPENING.any { tokens.isSymbol(before, it) }
     }
 
     private companion object {
@@ -179,8 +169,7 @@ class JvmUnitTestStartsInfrastructure : Detector {
         file: SourceFile,
         type: KotlinClass,
         levels: Levels
-    ): Boolean =
-        levels.index.functions(file).any { file.tokens.indexAt(it.offset) in type.body && Tests.test(file, it) }
+    ): Boolean = levels.index.functions(file).any { file.tokens.indexAt(it.offset) in type && Tests.test(file, it) }
 
     private companion object {
         const val FIX =
