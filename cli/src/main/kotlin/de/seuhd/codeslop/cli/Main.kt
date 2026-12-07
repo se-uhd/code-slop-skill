@@ -208,8 +208,11 @@ class Cli(
                 Usage(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
-                        "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
+                        "[--project <dir>] [--shard <index>/<count>]\n" +
+                        "  [--include | --exclude | --ignore <glob>,...]]\n" +
                         "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]\n" +
+                        "[--list-shard --shard <index>/<count> [--project <dir>]\n" +
+                        "  [--include | --exclude <glob>,...]]\n" +
                         "[--run --tests <command> (--files <path>,... | --since <rev>) [--workers <n>] " +
                         "[--timeout <seconds>]]",
                     "summarize the report of a mutation tool",

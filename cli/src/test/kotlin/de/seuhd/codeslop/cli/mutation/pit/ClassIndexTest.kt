@@ -67,7 +67,8 @@ class ClassIndexTest {
 
     @Test
     fun `names a class by its binary name and its source file in the directory of its package`() {
-        val nested = ClassIndex.read(bytes($$"a.b.Outer$Inner", source = "Outer.kt"))
+        val file = bytes($$"a.b.Outer$Inner", source = "Outer.kt")
+        val nested = ClassIndex.read(file)
         val unnamed = ClassIndex.read(bytes("Top", source = "Top.kt"))
 
         assertThat(nested)
@@ -78,7 +79,8 @@ class ClassIndexTest {
                     test = false,
                     shared = false,
                     supertypes = listOf(OBJECT),
-                    references = setOf(OBJECT)
+                    references = setOf(OBJECT),
+                    size = file.size
                 )
             )
         assertThat(nested?.topLevel).isEqualTo("a.b.Outer")
@@ -201,6 +203,7 @@ class ClassIndexTest {
 
         assertThat(compiled?.source).isEqualTo("de/seuhd/codeslop/cli/mutation/pit/ClassIndexTest.kt")
         assertThat(compiled?.test).isTrue()
+        assertThat(compiled?.size?.toLong()).isEqualTo(Files.size(file))
     }
 
     @Test
@@ -289,7 +292,8 @@ class ClassIndexTest {
             test(model),
             shared(model),
             supertypes.map { it.asInternalName().replace('/', '.') },
-            references - name
+            references - name,
+            bytes.size
         )
     }
 
