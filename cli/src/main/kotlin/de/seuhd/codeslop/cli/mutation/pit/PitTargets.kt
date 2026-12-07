@@ -17,14 +17,15 @@ data class Change(
  * Chooses the classes of the subproject [project] that PIT mutates after a change, from the report of the full run and
  * the classes of the build ([main], [tests]). They are the classes of each changed main file and those in which a
  * changed or deleted test or one of its subclasses killed a mutant. A class with a mutant without a test counts when a
- * changed test names it. A change outside the sources, unless [ignored], needs the full run, and so does a test file
- * with a class that other tests can use (ADR 011).
+ * changed test names it. A changed file outside the sources counts as a change of the test classes that read it
+ * ([reads], ADR 018). Another such file, unless [ignored], needs the full run, as does a test file with a shared class.
  */
 class PitTargets(
     private val project: String,
     private val main: ClassIndex,
     private val tests: ClassIndex,
-    private val ignored: List<Glob> = emptyList()
+    private val ignored: List<Glob> = emptyList(),
+    private val reads: TestReads? = null
 ) {
     sealed interface Decision {
         /** Run PIT over every class of the group, because of [reason]. */
@@ -32,9 +33,13 @@ class PitTargets(
             val reason: String
         ) : Decision
 
-        /** Run PIT over [classes], the classes of the group that the change can affect, or over none. */
+        /**
+         * Run PIT over [classes], the classes of the group that the change can affect, or over none. PIT runs the
+         * top-level test classes [tests] that can cover them, or every test when the list is empty.
+         */
         data class Classes(
-            val classes: List<String>
+            val classes: List<String>,
+            val tests: List<String> = emptyList()
         ) : Decision
     }
 
@@ -55,14 +60,16 @@ class PitTargets(
 
     /**
      * The decision for [changes] since the full run of [report], for the classes that pass [include] and [exclude].
-     * [unmutated] lists the classes of the group in which the full run made no mutant.
+     * [unmutated] lists the classes of the group in which the full run made no mutant, and [pick] takes the chosen
+     * classes of a shard before the choice of the tests.
      */
     fun decide(
         report: MutationReport?,
         changes: List<Change>?,
         include: List<String> = emptyList(),
         exclude: List<String> = emptyList(),
-        unmutated: Set<String>? = null
+        unmutated: Set<String>? = null,
+        pick: (List<String>) -> List<String> = { it }
     ): Decision {
         val effects = changes?.mapNotNull(::effect)
         val full = effects?.filterIsInstance<Effect.Full>()?.firstOrNull()
@@ -79,8 +86,21 @@ class PitTargets(
             unmutated == null -> Decision.All("no list of the classes without mutants of the full run can be read")
             uncovered != null -> Decision.All("the full run reports no mutant of $uncovered and does not list it")
             full != null -> Decision.All(full.reason)
-            else -> Decision.Classes(classes(report, effects, include, exclude).distinct().sorted())
+            else -> chosen(pick(classes(report, effects, include, exclude).distinct().sorted()), effects)
         }
+    }
+
+    // ADR-018 a test class that loads no changed class and reads no changed file runs the code of the full run. So it
+    // loads the same classes, and it covers no chosen class that it does not load
+    private fun chosen(
+        classes: List<String>,
+        effects: List<Effect>
+    ): Decision.Classes {
+        if (reads == null) return Decision.Classes(classes)
+        val changed = effects.filterIsInstance<Effect.Mutated>().flatMap { it.classes }
+        val loaded = (classes + changed).map { it.substringBefore('$') }.toSet() + (reads.loaded - main.topLevels)
+        val named = tests.withSubtypes(effects.filterIsInstance<Effect.Tested>().flatMap { it.testClasses }.toSet())
+        return Decision.Classes(classes, (named + reads.loaders(loaded)).filter(tests::hasTopLevel).sorted())
     }
 
     /** The classes of the group without a mutant in [report], in the order of their names. */
@@ -102,7 +122,7 @@ class PitTargets(
         val tested = effects.filterIsInstance<Effect.Tested>()
         val reported = report.tests.mapNotNull(::testClass).toSet()
         val gone = reported.filterNot(tests::hasTopLevel)
-        val changedTests = withSubtypes(tested.flatMap { it.testClasses }.toSet() + gone)
+        val changedTests = tests.withSubtypes(tested.flatMap { it.testClasses }.toSet() + gone)
         // ADR-011 a test class of a new file killed no mutant of the report, unless the report names it after a move
         val killerChanged = tested.any { !it.added } || changedTests.any { it in reported }
         val killedIn =
@@ -136,11 +156,6 @@ class PitTargets(
         }.filter { allowed(it, include, exclude) }
     }
 
-    private fun withSubtypes(classes: Set<String>): Set<String> {
-        val nested = classes.flatMap(tests::within).map { it.name }
-        return classes + tests.subtypesOf(classes + nested).map { it.topLevel }
-    }
-
     private fun uncovered(
         report: MutationReport,
         changes: List<Change>,
@@ -161,8 +176,38 @@ class PitTargets(
         return when {
             mainSource != null -> mainEffect(change, mainSource)
             testSource != null -> testEffect(change, testSource)
+            reads != null -> readEffect(change, reads)
             ignored.any { it.matches(change.path) } -> null
             else -> Effect.Full("${change.path} changed, and no class shows what it affects")
+        }
+    }
+
+    // ADR-018 a changed file has the effect of a change of each test class that reads it. A new file has that of the
+    // test classes that read a file in its folder, and the test classes that start a process can read any file
+    private fun readEffect(
+        change: Change,
+        reads: TestReads
+    ): Effect? {
+        val readers =
+            reads.readers(change.path).ifEmpty {
+                if (change.status == ADDED) reads.nearest(change.path) else emptySet()
+            }
+        return when {
+            readers.isNotEmpty() -> {
+                Effect.Tested((readers + reads.processes).toList(), added = false)
+            }
+
+            ignored.none { it.matches(change.path) } -> {
+                Effect.Full("${change.path} changed, and the record shows no test that reads it")
+            }
+
+            reads.processes.isEmpty() -> {
+                null
+            }
+
+            else -> {
+                Effect.Tested(reads.processes.toList(), added = false)
+            }
         }
     }
 
@@ -209,10 +254,15 @@ class PitTargets(
     ): Boolean {
         val named = mutant.killingTests.ifEmpty { mutant.coveringTests }
         val classes = named.mapNotNull { testClass(it) }
-        return if (classes.isEmpty() || classes.size < named.size) {
-            killerChanged
-        } else {
-            classes.any(changedTests::contains)
+        return when {
+            classes.any(changedTests::contains) -> true
+
+            classes.isNotEmpty() && classes.size == named.size -> false
+
+            reads == null -> killerChanged
+
+            // ADR-018 a changed test class that does not load the class of a mutant cannot have detected it
+            else -> reads.loaders(main.topLevelsOf(mutant)).any(changedTests::contains)
         }
     }
 
@@ -233,22 +283,22 @@ class PitTargets(
         fun forProject(
             root: Path,
             project: String,
-            ignored: List<String> = emptyList()
-        ): PitTargets {
-            val dir = root.resolve(project)
-            return PitTargets(
-                project,
-                mainClasses(root, project),
-                ClassIndex.read(TEST_CLASSES.map(dir::resolve)),
-                ignored.map(::Glob)
-            )
-        }
+            ignored: List<String> = emptyList(),
+            reads: TestReads? = null
+        ): PitTargets =
+            PitTargets(project, mainClasses(root, project), testClasses(root, project), ignored.map(::Glob), reads)
 
         /** The main classes of the subproject [project] of the repository [root], from the class files of its build. */
         fun mainClasses(
             root: Path,
             project: String
         ): ClassIndex = ClassIndex.read(MAIN_CLASSES.map(root.resolve(project)::resolve))
+
+        /** The test classes of the subproject [project] of the repository [root], from the class files of its build. */
+        fun testClasses(
+            root: Path,
+            project: String
+        ): ClassIndex = ClassIndex.read(TEST_CLASSES.map(root.resolve(project)::resolve))
 
         /** The files of the worktree [root] that differ from the commit [since], or null when Git does not know it. */
         fun changes(
@@ -286,6 +336,12 @@ class PitTargets(
         }
     }
 }
+
+/** The top-level classes of the build that hold a class of the group of [include] and [exclude]. */
+fun ClassIndex.topLevelsIn(
+    include: List<String>,
+    exclude: List<String> = emptyList()
+): List<String> = topLevels.filter { top -> within(top).any { allowed(it.name, include, exclude) } }
 
 private fun Mutant.detected(): Boolean = status == MutantStatus.KILLED || status == MutantStatus.TIMED_OUT
 

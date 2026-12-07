@@ -29,7 +29,13 @@ configure<PitestPluginExtension> {
             .map { it.split(',') }
             .orElse(emptyList())
     )
-    targetTests.set(listOf("de.seuhd.codeslop.*"))
+    // ADR-018 every test, or -PpitTests=<class>,<class> for the test classes that can cover the classes of a change
+    targetTests.set(
+        providers
+            .gradleProperty("pitTests")
+            .map { it.split(',') }
+            .orElse(listOf("de.seuhd.codeslop.*"))
+    )
     // ADR-007 the test of the launcher starts a JVM for each case, and the test of the guide compiles its examples with
     // the classpath of Gradle, which the minions of PIT do not have
     excludedTestClasses.set(listOf("de.seuhd.codeslop.cli.hook.LauncherTest", "de.seuhd.codeslop.models.GuideTest"))

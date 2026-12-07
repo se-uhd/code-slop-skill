@@ -23,11 +23,12 @@ class PitAdapterTest {
     }
 
     @Test
-    fun `names PIT and pitest, and adds the modes that choose the classes of a change`() {
+    fun `names PIT and pitest, and adds the modes of the choice of the classes of a change and of its record`() {
         val adapter = PitAdapter()
 
         assertThat(adapter.names).contains("PIT", "pitest")
-        assertThat(adapter.modes.map { it.flag }).containsExactly("--targets", "--list-unmutated", "--list-shard")
+        assertThat(adapter.modes.map { it.flag })
+            .containsExactly("--targets", "--list-unmutated", "--list-shard", "--list-reads", "--list-tests")
     }
 
     @ParameterizedTest
