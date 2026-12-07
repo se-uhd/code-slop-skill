@@ -54,6 +54,8 @@ class TestLevelsTest {
 
         assertThat(starts.map { starts(PATH, "$it\n${unit("")}") }).allSatisfy { assertThat(it).containsExactly(1) }
         assertThat(calls.map { starts(PATH, unit(it)) }).allSatisfy { assertThat(it).containsExactly(4) }
+        assertThat(starts(PATH, "import org.springframework.boot.runApplication\n\n${unit("runApplication<Shop>()")}"))
+            .containsExactly(6)
         assertThat(
             starts(PATH, "import org.testcontainers.containers.PostgreSQLContainer\n\n${unit("PostgreSQLContainer()")}")
         ).containsExactly(6)

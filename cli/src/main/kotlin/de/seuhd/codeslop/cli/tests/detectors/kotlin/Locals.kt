@@ -33,12 +33,8 @@ internal object Locals {
                         header(tokens, at - 1)
                     }
 
-                    destructured(tokens, at) -> {
-                        destructuring(tokens, at)
-                    }
-
                     else -> {
-                        null
+                        destructuring(tokens, at)
                     }
                 }
             }
@@ -85,25 +81,23 @@ internal object Locals {
         return keyword?.let { (it + 1) until close }
     }
 
-    private fun destructured(
-        tokens: Tokens,
-        at: Int
-    ): Boolean {
-        val open = tokens.enclosing(at) ?: return false
-        val declared = tokens.isWord(open - 1, "val", "var")
-        val looped = tokens.isSymbol(open - 1, "(") && tokens.isWord(open - 2, "for")
-        return tokens.isSymbol(open, "(") && (declared || looped)
-    }
-
     private fun destructuring(
         tokens: Tokens,
         at: Int
     ): IntRange? {
-        val open = tokens.enclosing(at)!!
-        return if (tokens.isWord(open - 1, "val", "var")) {
-            assigned(tokens, open, tokens.statementEnd(open))
-        } else {
-            header(tokens, open - 1)
+        val open = tokens.enclosing(at)?.takeIf { tokens.isSymbol(it, "(") } ?: return null
+        return when {
+            tokens.isWord(open - 1, "val", "var") -> {
+                assigned(tokens, open, tokens.statementEnd(open))
+            }
+
+            tokens.isSymbol(open - 1, "(") && tokens.isWord(open - 2, "for") -> {
+                header(tokens, open - 1)
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -121,8 +115,8 @@ internal class Lambdas(
     private val parameters = mutableMapOf<Int, Set<String>>()
 
     /**
-     * The tokens of the receiver of the lambda around the token at [at] that declares the parameter [name], also as
-     * `it`, such as `orders.all()` of `orders.all().forEach { it }`, or null.
+     * The tokens before the call of the lambda around [at] that declares the parameter [name], also as `it`, or null
+     * without one: the receiver and its dot, such as `orders.all().` of `orders.all().forEach { it }`, or no tokens.
      */
     fun receiver(
         at: Int,
@@ -133,12 +127,12 @@ internal class Lambdas(
                 .enclosings(at)
                 .mapNotNull { calls[it] }
                 .firstOrNull { name in parameters.getOrPut(it.link.lambda!!) { parameters(it.link.lambda!!) } }
-        return call?.takeIf { it.position > 0 }?.let { it.chain.start until it.link.index - 1 }
+        return call?.let { it.chain.start until it.link.index }
     }
 
     private fun parameters(open: Int): Set<String> {
         val arrow =
-            (open + 1 until tokens.partner(open)).firstOrNull {
+            tokens.inside(open).firstOrNull {
                 tokens.isSymbol(it, "->") && tokens.enclosings(it).firstOrNull { e -> tokens.isSymbol(e, "{") } == open
             }
         val head = arrow?.let { (open + 1) until it }

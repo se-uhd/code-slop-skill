@@ -110,10 +110,76 @@ class LevelEdgesTest {
                 await().atMost(Duration.ofSeconds(5)).untilAsserted { assertThat(orders.all()).isNotEmpty() }
                 await().until { orders.all().isNotEmpty() }
                 shared()
+                poller.until { assertThat(orders.all()).isNotEmpty() }
                 """.trimIndent()
             )
 
-        assertThat(checks(PATH, text)).containsExactly(17)
+        assertThat(checks(PATH, text)).containsExactly(17, 37)
+    }
+
+    @Test
+    fun `reads a helper of the setup through this, an expression body, and an extension, not through a test`() {
+        val text =
+            system(
+                """
+                @BeforeEach
+                fun seed() = assertSeeded()
+
+                @AfterEach
+                fun clean() {
+                    this.assertCleaned()
+                    with(orders) { assertEmpty() }
+                }
+
+                private fun assertSeeded() {
+                    assertThat(orders.all()).isEmpty()
+                }
+
+                private fun assertCleaned() {
+                    assertThat(orders.all()).isEmpty()
+                }
+
+                private fun OrderService.assertEmpty() {
+                    assertThat(orders.all()).isEmpty()
+                }
+
+                private fun assertStored() {
+                    assertThat(orders.all()).hasSize(1)
+                }
+                """.trimIndent(),
+                "probe.assertSeeded()\nassertStored()"
+            )
+
+        assertThat(checks(PATH, text)).containsExactly(29)
+    }
+
+    @Test
+    fun `reads a helper of the setup through four private helpers and not through five`() {
+        val text =
+            system(
+                """
+                @BeforeEach
+                fun seed() = first()
+
+                private fun first() = second()
+
+                private fun second() = third()
+
+                private fun third() = fourth()
+
+                private fun fourth() {
+                    assertThat(orders.all()).isEmpty()
+                    fifth()
+                }
+
+                private fun fifth() {
+                    assertThat(orders.all()).isEmpty()
+                }
+                """.trimIndent(),
+                "orders.add(\"tea\")"
+            )
+
+        assertThat(checks(PATH, text)).containsExactly(22)
     }
 
     @Test
@@ -127,6 +193,8 @@ class LevelEdgesTest {
         assertThat(
             checks(PATH, system("", body, "/**\n * Gray-box.\n *\n * No request shows a failed payment.\n */\n"))
         ).isEmpty()
+        assertThat(checks(PATH, system("", body, "/** Gray-box: no endpoint. */\n"))).isEmpty()
+        assertThat(checks(PATH, system("", body, "/** Gray-box: internal. */\n"))).containsExactly(13)
         assertThat(checks(PATH, system("", body, "/** The tests are gray-box tests. */\n"))).containsExactly(13)
     }
 
@@ -148,6 +216,10 @@ class LevelEdgesTest {
                 lateinit var clock: Clock
 
                 private lateinit var stored: List<String>
+
+                private val names = mutableListOf<String>()
+
+                private fun fill() = names.add(orders.all().first()).also { assertThat(names).isNotEmpty() }
                 """.trimIndent(),
                 """
                 assertThat(mongo.getCollection("orders").countDocuments()).isEqualTo(1)
@@ -160,13 +232,14 @@ class LevelEdgesTest {
                 count = orders.all().size
                 assertThat(count).isEqualTo(1)
                 assertThat(this).isNotNull()
+                fill()
                 """.trimIndent(),
                 "import shop.LegacyOrders\n\n"
             )
         val java =
             mapOf("src/main/java/shop/LegacyOrders.java" to "package shop;\n\npublic interface LegacyOrders {\n}\n")
 
-        assertThat(checks(PATH, text, java)).containsExactly(25, 26, 28, 29, 33)
+        assertThat(checks(PATH, text, java)).containsExactly(25, 29, 30, 32, 33, 37)
     }
 
     @Test
@@ -182,6 +255,8 @@ class LevelEdgesTest {
             class OrderSystemTest {
                 @Autowired
                 lateinit var orders: OrderService
+
+                private val cached = orders.all()
 
                 private fun names(): List<String> {
                     if (orders.all().isEmpty()) {
@@ -205,6 +280,7 @@ class LevelEdgesTest {
                     assertThat(touch()).isNotNull()
                     assertThat(names()).hasSize(1)
                     repeat(1) { assertThat(it).isZero() }
+                    List(1) { cached -> assertThat(cached).isZero() }
                     assertThat(Pair(orders.all(), Probe.all())).isNotNull()
                     orders.all().forEach {
                         var n = 0
@@ -218,7 +294,7 @@ class LevelEdgesTest {
             }
             """.trimIndent()
 
-        assertThat(checks(PATH, text)).containsExactly(31, 33, 37, 40)
+        assertThat(checks(PATH, text)).containsExactly(33, 36, 40, 43)
     }
 
     @Test
