@@ -19,17 +19,13 @@ enum class NounClass(
     companion object {
         /** The nouns of each list of [config], such as `programs`, in lowercase. */
         fun lists(config: Config): Map<NounClass, Set<String>> =
-            entries
-                .mapNotNull { noun ->
-                    noun.key.let { key ->
-                        noun to
-                            config
-                                .strings(key)
-                                .orEmpty()
-                                .map(String::lowercase)
-                                .toSet()
-                    }
-                }.toMap()
+            entries.associateWith { noun ->
+                config
+                    .strings(noun.key)
+                    .orEmpty()
+                    .map(String::lowercase)
+                    .toSet()
+            }
     }
 }
 
