@@ -63,4 +63,13 @@ class PushHooksTest {
 
         assertThat(reference(work.resolve("mirror.git").toString())).isEqualTo(mirror).isNotEqualTo(origin)
     }
+
+    @Test
+    fun `takes the commit of an annotated tag that the default branch of the remote names`() {
+        val (origin, _) = remotes()
+        repository.git("tag", "-a", "-m", "release", "v1", origin)
+        repository.git("update-ref", "refs/remotes/origin/main", repository.git("rev-parse", "v1"))
+
+        assertThat(reference(null)).isEqualTo(origin)
+    }
 }

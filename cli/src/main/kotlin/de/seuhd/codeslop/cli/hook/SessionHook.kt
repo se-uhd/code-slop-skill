@@ -33,7 +33,7 @@ class SessionHook(
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
         // ADR-012 the configuration of HEAD at the last prompt, which no change in the turn can switch off
-        val config = session.read().config(root)
+        val config = worktrees.config(root, session.read())
         val on = { part: String -> config.bool("session.$part") == true }
         return when (event.name) {
             "PreToolUse" -> beforeTool(event, root, config, session, on)

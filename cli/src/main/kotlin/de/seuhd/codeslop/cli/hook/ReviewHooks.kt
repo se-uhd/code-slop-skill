@@ -39,7 +39,10 @@ class ReviewHooks(
         root: Path,
         config: Config
     ) {
-        if (required(root, config) || PushWatch.audited(root)) PushWatch(root, config).start()
+        val common = worktrees.commonDir(root)
+        if (required(root, config, worktrees::committed) || PushWatch.audited(root, common)) {
+            PushWatch(root, config, common).start()
+        }
     }
 
     /**
@@ -48,8 +51,10 @@ class ReviewHooks(
      */
     fun watch(event: HookEvent): PushWatch? {
         val root = worktrees.of(event.cwd) ?: worktrees.project?.let(worktrees::of) ?: return null
-        val config = worktrees.session(root, event.sessionId).read().config(root)
-        return if (required(root, config) || PushWatch.audited(root)) PushWatch(root, config) else null
+        val config = worktrees.config(root, worktrees.session(root, event.sessionId).read())
+        val required = required(root, config, worktrees::committed)
+        val common = worktrees.commonDir(root)
+        return if (required || PushWatch.audited(root, common)) PushWatch(root, config, common) else null
     }
 
     private fun guard(
@@ -57,8 +62,9 @@ class ReviewHooks(
         root: Path
     ): TextGuard.Decision? {
         val record = worktrees.session(root, event.sessionId).read()
-        val required = required(root, record.config(root))
-        return if (required) PushGuard(worktrees, root, record::config).decide(event) else null
+        val configOf = { tree: Path -> worktrees.config(tree, record) }
+        val required = required(root, configOf(root), worktrees::committed)
+        return if (required) PushGuard(worktrees, root, configOf).decide(event) else null
     }
 
     companion object {
@@ -67,10 +73,14 @@ class ReviewHooks(
         private const val REQUIRED = "review.required"
         private val SHELLS = setOf("bash", "powershell")
 
-        /** Whether [config] of the turn or the upstream commit of the branch of [root] requires review records. */
+        /**
+         * Whether [config] of the turn or the upstream commit of the branch of [root] requires review records. The
+         * function [committed] reads the configuration of a commit.
+         */
         fun required(
             root: Path,
-            config: Config
-        ): Boolean = config.bool(REQUIRED) == true || Config.committed(root, UPSTREAM).bool(REQUIRED) == true
+            config: Config,
+            committed: (Path, String) -> Config = Config::committed
+        ): Boolean = config.bool(REQUIRED) == true || committed(root, UPSTREAM).bool(REQUIRED) == true
     }
 }

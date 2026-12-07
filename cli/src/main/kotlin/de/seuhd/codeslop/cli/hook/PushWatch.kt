@@ -10,13 +10,13 @@ import java.nio.file.Path
  * a change of the hooks of a push that stops Git from running the vendored hook, and each push in the reflogs of
  * `refs/remotes/` without a review record ([PushReflogs]). The state file `guard` in the directory of code-slop holds
  * the state of the hooks of each worktree and the last entry that it read of each reflog. It also keeps each note that
- * no output has shown the user yet. Parallel sessions share the file.
+ * no output has shown the user yet. Parallel sessions share the file in the common Git directory [common].
  */
 class PushWatch(
     private val root: Path,
-    private val config: Config
-) {
+    private val config: Config,
     private val common: Path = Git.commonDir(root) ?: root.resolve(".git")
+) {
     private val dir: Path = Session.stateDir(common)
     private val file: Path = dir.resolve(FILE)
 
@@ -185,9 +185,14 @@ class PushWatch(
         }
 
     companion object {
-        /** Whether the check has a state file in the repository of [root], so that it checked a turn before. */
-        fun audited(root: Path): Boolean =
-            Files.isRegularFile(Session.stateDir(Git.commonDir(root) ?: root.resolve(".git")).resolve(FILE))
+        /**
+         * Whether the check has a state file in the repository of [root] with the common Git directory [common], so
+         * that it checked a turn before.
+         */
+        fun audited(
+            root: Path,
+            common: Path = Git.commonDir(root) ?: root.resolve(".git")
+        ): Boolean = Files.isRegularFile(Session.stateDir(common).resolve(FILE))
 
         private const val FILE = "guard"
         private const val LOCK = "guard.lock"

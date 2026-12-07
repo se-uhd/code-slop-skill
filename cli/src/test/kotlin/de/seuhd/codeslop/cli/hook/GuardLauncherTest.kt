@@ -447,6 +447,23 @@ class GuardLauncherTest {
         assertThat(outputs).containsOnly("")
     }
 
+    @Test
+    fun `takes the next configuration file after a submodule or a directory at the path of one, as the CLI does`() {
+        repository.git("rm", "-q", "code-slop.toml")
+        repository.write("config/code-slop.toml", "[review]\nrequired = true\n")
+        repository.write(".code-slop.toml/a.txt", "a\n")
+        repository.commit()
+        repository.git("update-index", "--add", "--cacheinfo", "160000,${"1".repeat(SHA1_LENGTH)},code-slop.toml")
+        repository.git("commit", "-q", "--no-verify", "-m", "test: add a submodule\n\n- Add the submodule")
+        val listed = repository.git("ls-tree", "--full-tree", "HEAD", "--", "code-slop.toml", ".code-slop.toml")
+
+        val refusal = refusal(shell("claude", "git config alias.p push"))
+
+        assertThat(listed.lines().map { it.substringBefore(' ') }).containsExactly("040000", "160000")
+        assertThat(Config.committed(repository.root).bool("review.required")).isTrue()
+        assertThat(refusal).contains("pre-push")
+    }
+
     // ADR-016 the state file of PushWatch, older than any reflog that the test writes afterwards
     private fun startWatch(root: Path = repository.root) {
         PushWatch(root, Config.committed(root)).start()
@@ -459,6 +476,7 @@ class GuardLauncherTest {
         const val AN_HOUR = 3_600_000L
         const val BASH_SAMPLE = 80
         const val UPSTREAM = "git config branch.main.merge refs/heads/other\n"
+        const val SHA1_LENGTH = 40
         val CLIENTS = listOf("claude", "codex")
     }
 

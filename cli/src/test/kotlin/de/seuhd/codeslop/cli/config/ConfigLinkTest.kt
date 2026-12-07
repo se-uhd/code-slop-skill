@@ -82,6 +82,18 @@ class ConfigLinkTest {
             .containsExactly(mapOf("hook" to mapOf("stop-blocks" to 1L)), emptyMap())
     }
 
+    @Test
+    fun `the hook reads no configuration from a submodule in the place of the file`() {
+        repository.write("a.txt", "a\n")
+        repository.commit()
+        repository.git("update-index", "--add", "--cacheinfo", "160000,${"1".repeat(SHA1_LENGTH)},code-slop.toml")
+        repository.git("commit", "-q", "--no-verify", "-m", "test: add a submodule\n\n- Add the submodule")
+
+        assertThat(Config.committedFiles(repository.root, "HEAD")).isEmpty()
+        assertThat(Config.committedFile(repository.root)).isNull()
+        assertThat(Config.committed(repository.root)).isEqualTo(Config.EMPTY)
+    }
+
     private fun run(
         vararg args: String,
         input: String = ""
@@ -94,5 +106,9 @@ class ConfigLinkTest {
                 ByteArrayInputStream(input.toByteArray())
             )
         return Cli(terminal).run(args.toList())
+    }
+
+    private companion object {
+        const val SHA1_LENGTH = 40
     }
 }

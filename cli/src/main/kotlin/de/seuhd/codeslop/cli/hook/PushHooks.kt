@@ -2,6 +2,8 @@ package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitFacts
+import de.seuhd.codeslop.cli.util.GitObjects
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -16,21 +18,23 @@ object PushHooks {
 
     /**
      * Why Git would not run the vendored hook `pre-push` for a push to [remote] in the directory [directory] of the
-     * worktree [worktree], or null when it would. The directory can also be the Git directory.
+     * worktree [worktree], or null when it would. The directory can also be the Git directory. [facts] are the facts of
+     * Git of the decision.
      */
     fun problem(
         directory: Path,
         worktree: Path,
         config: Config,
-        remote: String?
+        remote: String?,
+        facts: GitFacts = GitFacts()
     ): String? {
         val path = GitHooks.directory(config).trimEnd('/')
-        val used = Git.run(directory, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+        val used = facts.hooksDir(directory)
         return when {
             path.isEmpty() -> "[hook] git-hooks-path names no directory of the Git hooks"
             used == null -> "git names no directory of the hooks in $directory"
-            !GitHooks.enabled(worktree, path, directory) -> "Git looks for the hooks in $used, not in $path"
-            else -> content(directory, path, Path.of(used), remote)
+            !GitHooks.enabled(worktree, path, directory, facts) -> "Git looks for the hooks in $used, not in $path"
+            else -> content(directory, path, Path.of(used), remote, facts)
         }
     }
 
@@ -41,101 +45,105 @@ object PushHooks {
     fun reference(
         directory: Path,
         path: String,
-        remote: String?
-    ): String? {
+        remote: String?,
+        facts: GitFacts = GitFacts()
+    ): String? = references(directory, path, remote, facts).first
+
+    private fun references(
+        directory: Path,
+        path: String,
+        remote: String?,
+        facts: GitFacts
+    ): Pair<String?, Map<String, String?>> {
         // ADR-016 an upstream that is a local branch counts as none, since the agent can commit to it
-        val tracked =
-            Git
-                .run(
-                    directory,
-                    "rev-parse",
-                    "--symbolic-full-name",
-                    "@{upstream}"
-                )?.startsWith("refs/remotes/")
-        val upstream = Git.run(directory, "rev-parse", "-q", "--verify", "@{upstream}")?.takeIf { tracked == true }
-        val name = remoteName(directory, remote)
+        val tracked = Git.run(directory, "rev-parse", "--symbolic-full-name", "@{upstream}")
+        val commits = remoteCommits(directory)
+        val upstream = tracked?.takeIf { it.startsWith("refs/remotes/") }?.let { commits[it]?.first }
+        val name = remoteName(directory, remote, facts)
         val defaults = name?.let { listOf("$it/HEAD", "$it/main", "$it/master") }.orEmpty()
-        return (listOfNotNull(upstream) + defaults.mapNotNull { ref -> commit(directory, "refs/remotes/$ref") })
-            .firstOrNull { blob(directory, it, "$path/${HOOKS.first()}") != null }
+        val candidates = listOfNotNull(upstream) + defaults.mapNotNull { ref -> commits["refs/remotes/$ref"]?.second }
+        val blobs = GitObjects.named(directory, candidates.flatMap { commit -> HOOKS.map { "$commit:$path/$it" } })
+        return candidates.firstOrNull { blobs["$it:$path/${HOOKS.first()}"] != null } to blobs
     }
+
+    private fun remoteCommits(directory: Path): Map<String, Pair<String, String?>> =
+        Git
+            .run(directory, "for-each-ref", "--format=$REF_FORMAT", "refs/remotes/")
+            ?.lines()
+            .orEmpty()
+            .map { it.split('\u0000') }
+            .filter { it.size == REF_FIELDS }
+            .associate { fields ->
+                val (ref, objectName, type) = fields
+                val commit =
+                    when {
+                        type == COMMIT -> objectName
+                        fields[PEELED_TYPE] == COMMIT -> fields[PEELED]
+                        else -> null
+                    }
+                ref to (objectName to commit)
+            }
 
     private fun remoteName(
         directory: Path,
-        remote: String?
+        remote: String?,
+        facts: GitFacts
     ): String? {
-        val remotes =
-            Git
-                .run(directory, "remote")
-                ?.lines()
-                ?.filter { it.isNotBlank() }
-                .orEmpty()
-        val branch = Git.run(directory, "symbolic-ref", "-q", "--short", "HEAD")
-        val configured =
-            listOfNotNull(
-                branch?.let { Git.run(directory, "config", "--get", "branch.$it.pushRemote") },
-                Git.run(directory, "config", "--get", "remote.pushDefault"),
-                branch?.let { Git.run(directory, "config", "--get", "branch.$it.remote") },
-                "origin"
-            ).firstOrNull { it in remotes }
-        val byUrl =
-            remotes.firstOrNull { name ->
-                remote != null &&
-                    Git.run(directory, "remote", "get-url", name) == remote
+        val config = facts.config(directory)
+        val remotes = config.remotes
+        return when {
+            remote == null -> {
+                val branch = Git.run(directory, "symbolic-ref", "-q", "--short", "HEAD")
+                listOfNotNull(
+                    branch?.let { config.get("branch.$it.pushRemote") },
+                    config.get("remote.pushDefault"),
+                    branch?.let { config.get("branch.$it.remote") },
+                    "origin"
+                ).firstOrNull { it in remotes }
             }
-        return if (remote == null) configured else remote.takeIf { it in remotes } ?: byUrl
-    }
 
-    private fun commit(
-        directory: Path,
-        ref: String
-    ): String? = Git.run(directory, "rev-parse", "-q", "--verify", "$ref^{commit}")
+            remote in remotes -> {
+                remote
+            }
+
+            else -> {
+                facts.remotes(directory).named(remote)
+            }
+        }
+    }
 
     private fun content(
         directory: Path,
         path: String,
         used: Path,
-        remote: String?
+        remote: String?,
+        facts: GitFacts
     ): String? {
-        val reference = reference(directory, path, remote)
+        val (reference, blobs) = references(directory, path, remote, facts)
         val label = "the commit ${reference?.take(SHORT)} of the remote"
-        return if (reference == null) {
-            "neither the upstream commit nor the default branch of the remote of the push holds $path/pre-push"
-        } else {
-            HOOKS.firstNotNullOfOrNull { name ->
-                differs(directory, reference, "$path/$name", used.resolve(name), label)
+        if (reference == null) {
+            return "neither the upstream commit nor the default branch of the remote of the push holds $path/pre-push"
+        }
+        val expected = HOOKS.associateWith { blobs["$reference:$path/$it"] }
+        val files = HOOKS.associateWith { used.resolve(it) }
+        val hooks = HOOKS.filter { expected[it] != null }.map(files::getValue)
+        val readable = hooks.filter { Files.isRegularFile(it) && Files.isExecutable(it) && Files.isReadable(it) }
+        val hashes = GitObjects.hashes(directory, readable)
+        return HOOKS.firstNotNullOfOrNull { name ->
+            val file = files.getValue(name)
+            when {
+                expected[name] == null -> null
+                !Files.isRegularFile(file) || !Files.isExecutable(file) -> "$path/$name is missing or not executable"
+                hashes[file] != expected[name] -> "$path/$name differs from the one of $label"
+                else -> null
             }
         }
     }
 
-    private fun differs(
-        directory: Path,
-        reference: String,
-        path: String,
-        file: Path,
-        label: String
-    ): String? {
-        val expected = blob(directory, reference, path)
-        return when {
-            expected == null -> null
-
-            !Files.isRegularFile(file) || !Files.isExecutable(file) -> "$path is missing or not executable"
-
-            Git.run(
-                directory,
-                "hash-object",
-                "--",
-                file.toString()
-            ) != expected -> "$path differs from the one of $label"
-
-            else -> null
-        }
-    }
-
-    private fun blob(
-        worktree: Path,
-        revision: String,
-        path: String
-    ): String? = Git.run(worktree, "rev-parse", "-q", "--verify", "$revision:$path")
-
     private const val SHORT = 12
+    private const val COMMIT = "commit"
+    private const val REF_FIELDS = 5
+    private const val PEELED = 3
+    private const val PEELED_TYPE = 4
+    private const val REF_FORMAT = "%(refname)%00%(objectname)%00%(objecttype)%00%(*objectname)%00%(*objecttype)"
 }

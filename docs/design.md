@@ -1726,15 +1726,18 @@ A push from a clone outside the project to a URL of a remote of the project gets
 (`OutsidePush`), because Git runs the hooks of that clone. A clone without a worktree counts by its Git directory. The
 guard compares the URLs in one form (`GitUrls`), in lowercase: a URL of a host by the host and the path without `.git`,
 whatever the scheme, the user, and the port, and a local path, also with `file://`, by its real path, resolved against
-the directory of the push. It reads each push URL of the remote, and a URL of the line after `insteadOf`. The guard
-reads the updates of the push as Git does: each refspec `[+]<src>[:<dst>]` with a commit as its source, or the current
-branch without a refspec when `push.default` is `simple` or `current` and the configuration of the remote names no
-`push` refspec. It fetches the pushed commits into the project without a ref, takes the commits of the remote from `git
-ls-remote`, and runs the check of `check-review` on the updates. Uncovered commits refuse the push with the output of
-the check, and covered ones let it run with the records as a note. A pattern, a deletion, `--all`, `--tags`, `--mirror`,
-another `push.default` or a `push` refspec of the remote, and a line with a command that can change a repository go to
-the user, since the commits could change between the check and the push. A command that only reads, such as `tail` in a
-pipeline, does not count, unless it redirects its output into a file (`ShellLine.Command.writes`).
+the directory of the push. The guard asks Git for the URLs, so that the rules of Git apply, such as `insteadOf`,
+`pushInsteadOf`, and an empty value that clears the values before it. `git remote -v` gives the URLs of the remotes of
+the project and each push URL of the remote or the URL of the line, and `git remote get-url` gives a remote of
+`.git/remotes/` or `.git/branches/`. The guard reads the updates of the push as Git does: each refspec
+`[+]<src>[:<dst>]` with a commit as its source, or the current branch without a refspec when `push.default` is `simple`
+or `current` and the configuration of the remote names no `push` refspec. It fetches the pushed commits into the project
+without a ref, takes the commits of the remote from `git ls-remote`, and runs the check of `check-review` on the
+updates. Uncovered commits refuse the push with the output of the check, and covered ones let it run with the records as
+a note. A pattern, a deletion, `--all`, `--tags`, `--mirror`, another `push.default` or a `push` refspec of the remote,
+and a line with a command that can change a repository go to the user, since the commits could change between the check
+and the push. A command that only reads, such as `tail` in a pipeline, does not count, unless it redirects its output
+into a file (`ShellLine.Command.writes`).
 
 The guard does not see a push in a script that it cannot read, a task of mise or make, an alias or a function of the
 profile of the shell, and a string of `eval` or `sh -c` that comes from an expansion, unless the line names a push.

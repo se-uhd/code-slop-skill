@@ -46,6 +46,8 @@ in the README. Every release is also a Git tag.
 - code-slop sets `[review] required = true`, and its `.githooks/pre-push` checks a push once the remote pins
   2026-12_rev4.
 - The pi extension passes edits and writes to the launcher.
+- A decision of the hooks keeps the answers of Git and asks Git once for many files, remotes, or commits. The hook
+  starts Git 2 times instead of 6 before a shell command that is no push, and 8 times instead of 33 before a push.
 
 ### Fixed
 

@@ -1,7 +1,7 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitFacts
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -30,24 +30,20 @@ object GitHooks {
 
     /**
      * Whether Git runs the hooks of the directory [path] of the worktree [root] or of the main worktree, for a command
-     * that runs in the directory [from], such as the Git directory itself.
+     * that runs in the directory [from], such as the Git directory itself. [facts] are the Git facts of the decision.
      */
     fun enabled(
         root: Path,
         path: String,
-        from: Path = root
+        from: Path = root,
+        facts: GitFacts = GitFacts()
     ): Boolean {
-        val used =
-            Git.run(from, "rev-parse", "--path-format=absolute", "--git-path", "hooks")?.let(Path::of) ?: return false
-        val main =
-            Git
-                .paths(root, "worktree", "list", "--porcelain", "-z")
-                ?.firstOrNull()
-                ?.removePrefix("worktree ")
-                ?.let(Path::of)
-        return listOfNotNull(root, main).map { it.resolve(path) }.any { dir ->
-            Files.isDirectory(dir) && runCatching { Files.isSameFile(used, dir) }.getOrDefault(false)
+        val used = facts.hooksDir(from)?.let(Path::of) ?: return false
+        val runs = { worktree: Path? ->
+            val dir = worktree?.resolve(path)
+            dir != null && Files.isDirectory(dir) && runCatching { Files.isSameFile(used, dir) }.getOrDefault(false)
         }
+        return runs(root) || runs(facts.mainWorktree(root))
     }
 
     private const val DEFAULT_DIRECTORY = ".githooks"

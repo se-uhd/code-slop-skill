@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitObjects
 import de.seuhd.codeslop.cli.util.RepositoryPaths
 import de.seuhd.codeslop.cli.vendor.Vendor
 import java.nio.file.Files
@@ -151,6 +152,6 @@ class BaselineGuard(
         fun setUp(
             root: Path,
             commit: String
-        ): Boolean = SETUP.any { Git.run(root, "cat-file", "-e", "$commit:$it") != null }
+        ): Boolean = GitObjects.named(root, SETUP.map { "$commit:$it" }).values.any { it != null }
     }
 }

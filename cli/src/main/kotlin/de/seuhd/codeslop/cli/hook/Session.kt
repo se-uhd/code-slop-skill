@@ -53,14 +53,18 @@ class Session(
 
         /**
          * The configuration of the worktree [root] in the turn, which is the one of HEAD at the last prompt, so that no
-         * change in the turn affects it. Without a record of the prompt, it is the one of HEAD (docs/design.md).
+         * change in the turn affects it. Without a record of the prompt, it is the one of HEAD (docs/design.md), which
+         * [committed] reads from a commit.
          */
-        fun config(root: Path): Config {
-            val committed = configs[root.toString()]
+        fun config(
+            root: Path,
+            committed: (Path, String) -> Config = Config::committed
+        ): Config {
+            val file = configs[root.toString()]
             return when {
-                committed == null -> Config.committed(root, start(root))
-                committed.name == null || committed.text == null -> Config.EMPTY
-                else -> Config.parse(root, committed.name, committed.text)
+                file == null -> committed(root, start(root))
+                file.name == null || file.text == null -> Config.EMPTY
+                else -> Config.parse(root, file.name, file.text)
             }
         }
 

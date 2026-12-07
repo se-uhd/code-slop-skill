@@ -12,23 +12,27 @@ import de.seuhd.codeslop.cli.lang.Languages
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.Weakening
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitFacts
 import de.seuhd.codeslop.cli.writing.TextKind
 import java.nio.file.Files
 import java.nio.file.Path
 
 /**
  * The worktrees that the hook acts in: those of the repository of [project], or of any repository when [project] is
- * null, with the session records in the common Git directory of each repository.
+ * null, with the session records in the common Git directory of each repository. One decision of the hook makes one,
+ * whose [facts] keep the answers of Git for the decision ([GitFacts]).
  */
 class Worktrees(
-    val project: Path?
+    val project: Path?,
+    val facts: GitFacts = GitFacts()
 ) {
-    private val projectCommonDir = project?.let(Git::commonDir)
+    private val projectCommonDir by lazy { project?.let(facts::commonDir) }
 
     /** The root of the worktree that holds [dir], if it belongs to the repository of the project. */
     fun of(dir: Path): Path? {
-        val root = Git.toplevel(dir) ?: return null
-        return root.takeIf { projectCommonDir == null || Git.commonDir(root) == projectCommonDir }
+        val location = facts.location(dir)
+        val root = location.toplevel ?: return null
+        return root.takeIf { projectCommonDir == null || location.commonDir == projectCommonDir }
     }
 
     /** [files] by the root of the worktree that holds them, without the files outside of these worktrees. */
@@ -61,8 +65,25 @@ class Worktrees(
                     .getOrNull()
             }.distinct()
 
+    private val committed = mutableMapOf<Pair<Path, String>, Config>()
+
+    /**
+     * The configuration that the commit [revision] of the worktree [root] holds, as [Config.committed] reads it. The
+     * decision reads it once, since no hook moves HEAD or the upstream branch.
+     */
+    fun committed(
+        root: Path,
+        revision: String
+    ): Config = committed.getOrPut(root to revision) { Config.committed(root, revision) }
+
+    /** The configuration of the turn in the worktree [root] by the [record] of the session. */
+    fun config(
+        root: Path,
+        record: Session.Record
+    ): Config = record.config(root, ::committed)
+
     /** The common Git directory of the worktree [root], which all worktrees of its repository share. */
-    fun commonDir(root: Path): Path = Git.commonDir(root) ?: root.resolve(".git")
+    fun commonDir(root: Path): Path = facts.commonDir(root) ?: root.resolve(".git")
 
     /** The record of the session [sessionId] in the repository of the worktree [root]. */
     fun session(

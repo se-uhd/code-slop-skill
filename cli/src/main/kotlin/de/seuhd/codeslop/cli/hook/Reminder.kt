@@ -17,26 +17,29 @@ import java.time.Instant
  * The note at the end of a turn that the current branch of the worktree [root] waits for a review and a push (ADR 016):
  * at least `[review] remind-commits` unpushed commits, or an oldest unpushed commit older than `[review] remind-hours`.
  * It appears once per branch and session, and again when the count of unpushed commits doubles or 24 hours after the
- * last note. The file `reminders.json` in the directory of code-slop keeps this state for the parallel sessions.
+ * last note. The file `reminders.json` in the common Git directory [common] keeps this state for parallel sessions.
  * The turn or the upstream commit of the branch turns the note on, as it turns on the guard.
  */
 class Reminder(
     private val root: Path,
+    common: Path = Git.commonDir(root) ?: root.resolve(".git"),
     private val now: () -> Instant = Instant::now
 ) {
-    private val dir: Path = Session.stateDir(Git.commonDir(root) ?: root.resolve(".git"))
+    private val dir: Path = Session.stateDir(common)
     private val file: Path = dir.resolve(FILE)
 
     /**
      * The note for the session [sessionId] with the configuration [config] of the turn, or null without one. The
-     * limits are the lower ones of the turn and of the upstream commit, of each that requires review records.
+     * limits are the lower ones of the turn and of the upstream commit, of each that requires review records. The
+     * function [committed] reads the configuration of a commit.
      */
     fun note(
         config: Config,
-        sessionId: String?
+        sessionId: String?,
+        committed: (Path, String) -> Config = Config::committed
     ): String? {
         val review =
-            listOf(config, Config.committed(root, ReviewHooks.UPSTREAM))
+            listOf(config, committed(root, ReviewHooks.UPSTREAM))
                 .mapNotNull { runCatching { ReviewConfig(it) }.getOrNull()?.takeIf(ReviewConfig::required) }
                 .reduceOrNull(ReviewConfig::stricter)
         val pending = review?.let(::pending)?.takeIf { shown(it.branch, it.count, Session.name(sessionId)) }

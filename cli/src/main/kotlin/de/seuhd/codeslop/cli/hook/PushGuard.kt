@@ -1,7 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
 import de.seuhd.codeslop.cli.config.Config
-import de.seuhd.codeslop.cli.util.Git
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -18,6 +17,8 @@ class PushGuard(
     private val root: Path,
     private val configOf: (Path) -> Config
 ) {
+    private val facts = project.facts
+
     private data class Push(
         val git: GitCommand,
         val environment: List<String>,
@@ -79,19 +80,17 @@ class PushGuard(
 
     // ADR-016 the worktree of the project that a push runs in, also from its Git directory, by the common Git directory
     private fun worktree(directory: Path): Path? {
-        val common = Git.commonDir(directory)
-        val listed = Git.paths(directory, "worktree", "list", "--porcelain", "-z")?.firstOrNull()
-        val main = listed?.removePrefix("worktree ")?.let(Path::of)
+        val common = facts.commonDir(directory)
         val ours = common != null && common == project.commonDir(root)
-        return if (ours) project.of(directory) ?: main else null
+        return if (ours) project.of(directory) ?: facts.mainWorktree(directory) else null
     }
 
     private fun outside(
         push: Push,
         alone: Boolean
     ): OutsidePush.Outcome? {
-        val directory = push.directory?.takeIf { Files.isDirectory(it) && Git.commonDir(it) != null }
-        return directory?.takeIf { worktree(it) == null }?.let { OutsidePush(root).check(it, push.git, alone) }
+        val directory = push.directory?.takeIf { Files.isDirectory(it) && facts.commonDir(it) != null }
+        return directory?.takeIf { worktree(it) == null }?.let { OutsidePush(root, facts).check(it, push.git, alone) }
     }
 
     private fun form(
@@ -115,7 +114,7 @@ class PushGuard(
         name: String,
         depth: Int
     ): String? {
-        val value = Git.run(directory, "config", "--get", "alias.$name")?.trim() ?: return null
+        val value = facts.config(directory).get("alias.$name")?.trim() ?: return null
         val first =
             value
                 .removePrefix("!")
@@ -129,7 +128,7 @@ class PushGuard(
             value.startsWith("!") -> value.takeIf { SHELL_PUSH.containsMatchIn(it) }
             first == PUSH || first in PLUMBING -> value
             depth < MAX_ALIASES -> alias(directory, first, depth + 1)
-            else -> value.takeIf { Git.run(directory, "config", "--get", "alias.$first") != null }
+            else -> value.takeIf { facts.config(directory).get("alias.$first") != null }
         }
     }
 
@@ -170,7 +169,7 @@ class PushGuard(
                 addAll(push.git.arguments)
             }
         val directory = push.directory
-        val repository = directory?.takeIf { Files.isDirectory(it) && Git.commonDir(it) != null }
+        val repository = directory?.takeIf { Files.isDirectory(it) && facts.commonDir(it) != null }
         val unknown =
             push.git.unknownOptions
                 .takeIf { push.form == null }
@@ -191,7 +190,7 @@ class PushGuard(
         remote: String?
     ): String? {
         val tree = worktree(directory)
-        val problem = tree?.let { PushHooks.problem(directory, it, configOf(it), remote) }
+        val problem = tree?.let { PushHooks.problem(directory, it, configOf(it), remote, facts) }
         return problem?.let { "Git would not run the hook: $it" }
     }
 

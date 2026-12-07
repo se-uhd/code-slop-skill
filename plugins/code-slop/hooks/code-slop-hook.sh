@@ -28,15 +28,19 @@ record() {
     printf '%s/code-slop/session-%s.json\n' "$1" "${name:-default}"
 }
 
-# Whether the configuration file of the commit $3, HEAD by default, in the repository $1, the first of $configs that the
-# commit holds as the CLI reads it, passes the awk program $2. A link passes, since the CLI follows it. The launcher
-# reads no configuration of the working tree, which the agent may have changed in the turn.
+# Whether the configuration file of the commit $3, HEAD by default, in the repository $1 passes the awk program $2. It
+# is the first of $configs that the commit holds as a file, as the CLI reads it. A link passes, since the CLI follows
+# it, and a submodule or a directory at the path counts as no file. The launcher reads no configuration of the working
+# tree, which the agent may have changed in the turn.
 committed() {
     listed=$(git -C "$1" ls-tree --full-tree "${3:-HEAD}" -- $configs 2>/dev/null) || return 1
     for config in $configs; do
         entry=$(printf '%s\n' "$listed" | grep -F "$(printf '\t')$config" | head -n 1)
-        [ -n "$entry" ] || continue
-        case $entry in 120000*) return 0 ;; esac
+        case $entry in
+            "120000 blob "*) return 0 ;;
+            *" blob "*) ;;
+            *) continue ;;
+        esac
         git -C "$1" show "${3:-HEAD}:$config" 2>/dev/null | awk "$2"
         return
     done

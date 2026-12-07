@@ -126,7 +126,7 @@ class Config(
         fun committed(
             root: Path,
             revision: String = "HEAD"
-        ): Config = committedFiles(root, revision).firstOrNull() ?: EMPTY
+        ): Config = CommittedFiles(root, revision).configs().firstOrNull() ?: EMPTY
 
         /**
          * The configuration of each of [FILE_NAMES] that the commit [revision] of the worktree [root] holds, or [EMPTY]
@@ -135,11 +135,7 @@ class Config(
         fun committedFiles(
             root: Path,
             revision: String
-        ): List<Config> =
-            FILE_NAMES.filter { Git.run(root, "cat-file", "-e", "$revision:$it") != null }.map { name ->
-                val text = committedPath(root, name, revision)?.let { Git.run(root, "show", "$revision:$it") }
-                text?.let { parse(root, name, it) } ?: EMPTY
-            }
+        ): List<Config> = CommittedFiles(root, revision).configs().toList()
 
         /**
          * The name and the text of the configuration file that the commit [revision] of the worktree [root] holds, as
@@ -149,8 +145,9 @@ class Config(
             root: Path,
             revision: String = "HEAD"
         ): Pair<String, String>? {
-            val name = FILE_NAMES.firstOrNull { Git.run(root, "cat-file", "-e", "$revision:$it") != null }
-            val text = name?.let { committedPath(root, it, revision) }?.let { Git.run(root, "show", "$revision:$it") }
+            val files = CommittedFiles(root, revision)
+            val name = files.names.firstOrNull()
+            val text = name?.let(files::text)
             return if (name != null && text != null) name to text else null
         }
 
@@ -168,8 +165,9 @@ class Config(
         fun uncommitted(
             root: Path,
             revision: String = "HEAD"
-        ): String? =
-            FILE_NAMES.firstOrNull { name ->
+        ): String? {
+            val committed = CommittedFiles(root, revision).names
+            return FILE_NAMES.firstOrNull { name ->
                 val file = root.resolve(name)
                 val working =
                     when {
@@ -177,32 +175,49 @@ class Config(
                         Files.isRegularFile(file) -> String(Files.readAllBytes(file)).trimEnd('\n')
                         else -> null
                     }
-                working != Git.run(root, "show", "$revision:$name")
+                working != name.takeIf { it in committed }?.let { Git.run(root, "show", "$revision:$it") }
             }
-
-        private fun committedPath(
-            root: Path,
-            name: String,
-            revision: String
-        ): String? {
-            val link = Git.run(root, "ls-tree", revision, "--", name)?.substringBefore(' ') == LINK
-            return if (link) Git.run(root, "show", "$revision:$name")?.let { linked(name, it) } else name
         }
 
-        private fun linked(
-            name: String,
-            target: String
-        ): String? {
-            val resolved =
-                Path
-                    .of(name)
-                    .resolveSibling(target)
-                    .normalize()
-                    .invariantSeparatorsPathString
-            return resolved.takeUnless { Path.of(target).isAbsolute || it.startsWith("..") }
+        private class CommittedFiles(
+            private val root: Path,
+            private val revision: String
+        ) {
+            private val modes: Map<String, String> =
+                Git
+                    .paths(root, "ls-tree", "-z", "--full-tree", revision, "--", *FILE_NAMES.toTypedArray())
+                    .orEmpty()
+                    .filter { it.substringBefore('\t').split(' ').getOrNull(1) == BLOB }
+                    .associate { it.substringAfter('\t') to it.substringBefore(' ') }
+
+            val names: List<String> = FILE_NAMES.filter { it in modes }
+
+            fun configs(): Sequence<Config> =
+                names.asSequence().map { name -> text(name)?.let { parse(root, name, it) } ?: EMPTY }
+
+            fun text(name: String): String? {
+                val path = if (modes[name] == LINK) show(name)?.let { linked(name, it) } else name
+                return path?.let(::show)
+            }
+
+            private fun show(path: String): String? = Git.run(root, "show", "$revision:$path")
+
+            private fun linked(
+                name: String,
+                target: String
+            ): String? {
+                val resolved =
+                    Path
+                        .of(name)
+                        .resolveSibling(target)
+                        .normalize()
+                        .invariantSeparatorsPathString
+                return resolved.takeUnless { Path.of(target).isAbsolute || it.startsWith("..") }
+            }
         }
 
         private const val LINK = "120000"
+        private const val BLOB = "blob"
         private const val TABLE = "table"
     }
 }

@@ -32,7 +32,7 @@ class StopHook(
     ): HookOutput {
         val session = worktrees.session(root, event.sessionId)
         val record = session.read()
-        val config = record.config(root)
+        val config = worktrees.config(root, record)
         val stop = config.hookEnabled("stop")
         val touched = if (stop) touched(record) else emptyMap()
         val weakened = if (stop) weakened(record, root, touched) else CheckResult()
@@ -63,10 +63,13 @@ class StopHook(
                 }
             }
         // ADR-016 the notes for the user only, which the Stop guard of ADR 003 never counts as findings
-        val required = ReviewHooks.required(root, config)
-        val watch = if (required || PushWatch.audited(root)) PushWatch(root, config) else null
+        val required = ReviewHooks.required(root, config, worktrees::committed)
+        val common = worktrees.commonDir(root)
+        val watch = if (required || PushWatch.audited(root, common)) PushWatch(root, config, common) else null
         val pushes = watch?.notes().orEmpty()
-        val user = pushes + listOfNotNull(Reminder(root).takeIf { required }?.note(config, event.sessionId))
+        val reminder =
+            Reminder(root, common = common).takeIf { required }?.note(config, event.sessionId, worktrees::committed)
+        val user = pushes + listOfNotNull(reminder)
         val output = HookOutput(CheckResult.EXIT_CLEAN, withUser(json, user)?.let(Json::write).orEmpty())
         watch?.shown(pushes)
         return output
@@ -104,7 +107,7 @@ class StopHook(
         // ADR-012 the worktree of the turn also without touched files, since a raise through the shell counts as well
         val groups = touched.toMutableMap().apply { putIfAbsent(root, emptyList()) }
         return groups.entries.fold(CheckResult()) { sum, (worktree, paths) ->
-            val config = record.config(worktree)
+            val config = worktrees.config(worktree, record)
             if (!config.hookEnabled("tests")) return@fold sum
             val start = record.baselines[worktree.toString()]
             val base = start ?: BaselineGuard(worktree, config).at("HEAD")
@@ -139,7 +142,7 @@ class StopHook(
         check: (Path, Config, List<String>) -> CheckResult
     ): CheckResult =
         touched.entries.fold(CheckResult()) { sum, (root, relative) ->
-            sum + check(root, record.config(root), relative)
+            sum + check(root, worktrees.config(root, record), relative)
         }
 
     private companion object {

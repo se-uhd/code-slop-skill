@@ -3,6 +3,8 @@ package de.seuhd.codeslop.cli.hook
 import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.review.PushCheck
 import de.seuhd.codeslop.cli.util.Git
+import de.seuhd.codeslop.cli.util.GitFacts
+import de.seuhd.codeslop.cli.util.GitObjects
 import java.nio.file.Path
 
 /**
@@ -12,8 +14,11 @@ import java.nio.file.Path
  * the push ([PushCheck]). A form whose updates the guard cannot read goes to the user.
  */
 class OutsidePush(
-    private val project: Path
+    private val project: Path,
+    private val facts: GitFacts = GitFacts()
 ) {
+    private val pushCheck by lazy { PushCheck(project) }
+
     /** The outcome for one push: [refusals] from the check, [questions] for the user, and [notes] for the agent. */
     data class Outcome(
         val refusals: List<String> = emptyList(),
@@ -23,17 +28,31 @@ class OutsidePush(
 
     /**
      * The outcome of the push [git] from the repository that holds [directory], a clone with or without a worktree, or
-     * null when it pushes to no remote of the project. [alone] says whether the line runs nothing but the push.
+     * null when it pushes to no remote of the project. [alone] says whether the line runs nothing but the push. A push
+     * whose URLs Git does not give goes to the user.
      */
     fun check(
         directory: Path,
         git: GitCommand,
         alone: Boolean
     ): Outcome? {
-        val clone = Git.toplevel(directory) ?: Git.run(directory, "rev-parse", "--absolute-git-dir")?.let(Path::of)
-        val ours = urls(project, ::projectUrls).toSet()
-        val url = clone?.let { from -> pushUrls(from, git.remote).firstOrNull { GitUrls.normal(it, from) in ours } }
-        return if (clone == null || url == null) null else checked(clone, GitUrls.absolute(url, clone), git, alone)
+        val clone =
+            facts.toplevel(directory) ?: Git.run(directory, "rev-parse", "--absolute-git-dir")?.let(Path::of)
+                ?: return null
+        // ADR-016 every URL that the push reaches, as Git resolves the remote or the URL of the line
+        val ours =
+            facts
+                .remotes(project)
+                .urls
+                .map { GitUrls.normal(it, project) }
+                .toSet()
+        val urls = if (ours.isEmpty()) emptyList() else facts.pushUrls(clone, git.remote ?: defaultRemote(clone))
+        val url = urls?.firstOrNull { GitUrls.normal(it, clone) in ours }
+        return when {
+            urls == null -> Outcome(questions = listOf("the guard cannot read the URLs of the push from $clone"))
+            url == null -> null
+            else -> checked(clone, GitUrls.absolute(url, clone), git, alone)
+        }
     }
 
     private fun checked(
@@ -48,49 +67,23 @@ class OutsidePush(
             when {
                 updates == null -> "$label has a form whose refs the guard cannot read"
                 !alone -> "$label runs in a line with other commands"
-                !updates.all { fetch(clone, it.local) } -> "$label has commits that the project cannot fetch"
+                !fetched(clone, updates) -> "$label has commits that the project cannot fetch"
                 else -> null
             }
         if (question != null || updates == null) return Outcome(questions = listOfNotNull(question))
-        val result = PushCheck(project).check(updates, url)
+        val result = pushCheck.check(updates, url)
         return Outcome(refusals = messages(result).map { "$label: $it" }, notes = result.notes)
     }
 
     private fun messages(result: CheckResult): List<String> = result.violations.map { it.toString() } + result.failures
 
-    // ADR-016 every URL that the push reaches: each push URL of a remote, or a URL of the line after insteadOf
-    private fun pushUrls(
-        clone: Path,
-        remote: String?
-    ): List<String> {
-        val name = remote ?: defaultRemote(clone)
-        val named = Git.run(clone, "remote", "get-url", "--push", "--all", name)?.lines()?.filter { it.isNotBlank() }
-        return named ?: listOfNotNull(Git.run(clone, "ls-remote", "--get-url", name) ?: name)
-    }
-
-    private fun projectUrls(name: String): List<String> =
-        listOf(listOf("--all"), listOf("--push", "--all")).flatMap { args ->
-            Git.run(project, "remote", "get-url", *args.toTypedArray(), name)?.lines().orEmpty()
-        }
-
-    private fun urls(
-        base: Path,
-        of: (String) -> List<String>
-    ): List<String> =
-        Git
-            .run(base, "remote")
-            ?.lines()
-            ?.filter { it.isNotBlank() }
-            ?.flatMap(of)
-            ?.map { GitUrls.normal(it, base) }
-            .orEmpty()
-
     private fun defaultRemote(clone: Path): String {
+        val config = facts.config(clone)
         val branch = Git.run(clone, "symbolic-ref", "-q", "--short", "HEAD")
         return listOfNotNull(
-            branch?.let { Git.run(clone, "config", "--get", "branch.$it.pushRemote") },
-            Git.run(clone, "config", "--get", "remote.pushDefault"),
-            branch?.let { Git.run(clone, "config", "--get", "branch.$it.remote") }
+            branch?.let { config.get("branch.$it.pushRemote") },
+            config.get("remote.pushDefault"),
+            branch?.let { config.get("branch.$it.remote") }
         ).firstOrNull() ?: ORIGIN
     }
 
@@ -103,28 +96,27 @@ class OutsidePush(
         // ADR-016 without a refspec, only the default of push.default simple or current pushes the current branch
         val configured =
             git.refspecs.isEmpty() &&
-                (
-                    Git.run(clone, "config", "--get", "push.default") !in DEFAULTS ||
-                        Git.run(clone, "config", "--get-all", "remote.${git.remote ?: defaultRemote(clone)}.push") !=
-                        null
-                )
+                facts.config(clone).let { config ->
+                    config.get("push.default") !in DEFAULTS ||
+                        config.all("remote.${git.remote ?: defaultRemote(clone)}.push").isNotEmpty()
+                }
         val specs = git.refspecs.ifEmpty { listOfNotNull(Git.run(clone, "symbolic-ref", "-q", "HEAD")) }
-        val advertised = PushCheck(project).remotes.advertised(url)
-        val updates = specs.map { update(clone, it, advertised) }
+        val advertised = pushCheck.remotes.advertised(url)
+        val sources = specs.map { it.removePrefix("+").substringBefore(':') }
+        val commits = GitObjects.named(clone, sources.filter { it.isNotEmpty() && '*' !in it }.map { "$it^{commit}" })
+        val updates = specs.map { update(clone, it, advertised) { source -> commits["$source^{commit}"] } }
         return updates.takeUnless { whole || configured || specs.isEmpty() || null in it }?.filterNotNull()
     }
 
     private fun update(
         clone: Path,
         spec: String,
-        advertised: Map<String, String>
+        advertised: Map<String, String>,
+        commit: (String) -> String?
     ): PushCheck.Update? {
         val source = spec.removePrefix("+").substringBefore(':')
         val target = spec.substringAfter(':', "").takeIf { ':' in spec }
-        val local =
-            source
-                .takeUnless { it.isEmpty() || '*' in it }
-                ?.let { Git.run(clone, "rev-parse", "-q", "--verify", "$it^{commit}") }
+        val local = source.takeUnless { it.isEmpty() || '*' in it }?.let(commit)
         val name =
             local
                 ?.let { Git.run(clone, "rev-parse", "--symbolic-full-name", source) }
@@ -144,12 +136,14 @@ class OutsidePush(
         }
     }
 
-    private fun fetch(
+    private fun fetched(
         clone: Path,
-        commit: String
-    ): Boolean =
-        Git.run(project, "cat-file", "-e", "$commit^{commit}") != null ||
-            Git.run(project, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", clone.toString(), commit) != null
+        updates: List<PushCheck.Update>
+    ): Boolean {
+        val present = GitObjects.named(project, updates.map { "${it.local}^{commit}" })
+        val fetch = arrayOf("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", clone.toString())
+        return updates.all { present["${it.local}^{commit}"] != null || Git.run(project, *fetch, it.local) != null }
+    }
 
     private companion object {
         const val ORIGIN = "origin"

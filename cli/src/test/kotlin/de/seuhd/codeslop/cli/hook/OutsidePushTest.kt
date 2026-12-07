@@ -167,6 +167,43 @@ class OutsidePushTest {
     }
 
     @Test
+    fun `O4 takes the push URL that Git takes after an empty value, and from the directories remotes and branches`() {
+        uncovered()
+        val other = Files.createDirectories(work.resolve("other.git"))
+        Repository.bare(other)
+        clone.git("config", "--add", "remote.origin.pushurl", other.toString())
+        clone.git("config", "--add", "remote.origin.pushurl", "")
+        Files.createDirectories(clone.root.resolve(".git/remotes"))
+        Files.createDirectories(clone.root.resolve(".git/branches"))
+        Files.writeString(clone.root.resolve(".git/remotes/x"), "URL: $remote\n")
+        Files.writeString(clone.root.resolve(".git/branches/y"), "$remote\n")
+
+        val decisions = listOf("origin", "x", "y").map { decision("claude", "git -C ${clone.root} push $it main") }
+
+        assertThat(decisions).containsOnly("deny")
+    }
+
+    @Test
+    fun `O4 checks a push to a URL of the line that pushInsteadOf turns into a URL of the project`() {
+        uncovered()
+        val other = Files.createDirectories(work.resolve("other.git"))
+        Repository.bare(other)
+        clone.git("config", "url.$remote.pushInsteadOf", "zz:")
+        clone.git("config", "url.$other.insteadOf", "zz:")
+
+        assertThat(decision("claude", "git -C ${clone.root} push zz: main")).isEqualTo("deny")
+    }
+
+    @Test
+    fun `O4 asks about a push from a clone whose remotes Git cannot read`() {
+        uncovered()
+        val config = clone.root.resolve(".git/config")
+        Files.writeString(config, Files.readString(config) + "[remote \"broken\"]\n\turl\n")
+
+        assertThat(decision("claude", "git -C ${clone.root} push origin main")).isEqualTo("ask")
+    }
+
+    @Test
     fun `O4 takes the remote of a push without one from the configuration of the branch and of the clone`() {
         uncovered()
         val other = Files.createDirectories(work.resolve("other.git"))
