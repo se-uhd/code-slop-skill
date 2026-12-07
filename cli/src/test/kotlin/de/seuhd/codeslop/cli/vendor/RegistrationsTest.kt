@@ -117,6 +117,45 @@ class RegistrationsTest {
     }
 
     @Test
+    fun `needs the hooks of the session of Codex for the rule of work for later alone`() {
+        val codex = Json.parse(plugin.read("hooks/codex-hooks.json")) as Map<*, *>
+        val repositoryOnly =
+            (codex["hooks"] as Map<*, *>)
+                .mapValues { (_, groups) ->
+                    (groups as List<*>).filter { "--session" !in it.toString() }
+                }.filterValues { it.isNotEmpty() }
+        write(".codex/hooks.json", Json.write(mapOf("hooks" to repositoryOnly)))
+
+        val parts = violations(listOf("codex"), "[session]\ndeferred-work = true\n")
+
+        assertThat(violations(listOf("codex"))).isEmpty()
+        assertThat(parts.map { it.message.substringBefore(" that runs") }).containsExactlyInAnyOrder(
+            "registers no UserPromptSubmit hook",
+            "registers no SubagentStop hook",
+            "registers no Stop hook"
+        )
+    }
+
+    @Test
+    fun `accepts the groups of the session next to the template in the settings of Claude Code`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        val command = mapOf("type" to "command", "command" to "\"\$CLAUDE_PROJECT_DIR\"/$launcher --session")
+        val groups =
+            mapOf(
+                "UserPromptSubmit" to mapOf("hooks" to listOf(command)),
+                "PreToolUse" to mapOf("matcher" to "SubagentHandback", "hooks" to listOf(command)),
+                "Stop" to mapOf("hooks" to listOf(command))
+            )
+        val hooks =
+            (claude["hooks"] as Map<*, *>).mapValues { (event, list) ->
+                (list as List<*>) + listOfNotNull(groups[event])
+            }
+        write(".claude/settings.json", Json.write(mapOf("hooks" to hooks)))
+
+        assertThat(violations(listOf("claude"), "[session]\ndeferred-work = true\n")).isEmpty()
+    }
+
+    @Test
     fun `needs the hook before a shell command for posts, and the hook before an edit tool only for reviews`() {
         val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
         write(".claude/settings.json", Json.write(mapOf("hooks" to (claude["hooks"] as Map<*, *>) - "PreToolUse")))

@@ -83,7 +83,8 @@ object Sources {
             }
 
             item != null -> {
-                blocks.open(number, line.substring(item.range.last + 1), Passage.Role.ITEM)
+                val indent = line.length - line.trimStart().length
+                blocks.open(number, line.substring(item.range.last + 1), Passage.Role.ITEM, indent)
             }
 
             else -> {
@@ -172,7 +173,7 @@ object Sources {
                 ALERT.matches(text) -> close().also { alert = true }
                 !alert -> single(line, text, Passage.Role.QUOTE)
                 text.isBlank() -> close()
-                else -> append(line, text)
+                else -> append(line, text, alert = true)
             }
         }
 
@@ -198,17 +199,20 @@ object Sources {
         fun open(
             line: Int,
             text: String,
-            role: Passage.Role
+            role: Passage.Role,
+            indent: Int = 0
         ) {
             close()
-            open = Passage(kind, path, line, listOf(text), role)
+            open = Passage(kind, path, line, listOf(text), role, indent)
         }
 
         fun append(
             line: Int,
-            text: String
+            text: String,
+            alert: Boolean = false
         ) {
-            open = open?.let { it.copy(lines = it.lines + text) } ?: Passage(kind, path, line, listOf(text))
+            open = open?.let { it.copy(lines = it.lines + text) }
+                ?: Passage(kind, path, line, listOf(text), alert = alert)
         }
 
         fun done(): List<Passage> {

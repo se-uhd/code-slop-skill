@@ -151,18 +151,28 @@ post-tools = [{ name = "mcp__chat__post_message", fields = ["text"] }]
 briefs = true
 # The report of a subagent, which it rewrites while it has findings.
 reports = true
-# A note about the findings in the last reply, at the next prompt. A reply never blocks.
+# A note about the findings in the last reply, at the next prompt. No finding in a reply blocks, apart from the
+# question of deferred-work below.
 replies = true
+# The rule no-deferred-work in the reports and the replies: before a report goes back or a turn ends, the agent answers
+# a question about each passage that names a later time or open work, under the limit stop-blocks (ADR 019). It works
+# without reports and replies.
+deferred-work = true
 ```
 
 The registrations follow the parts. `vendor --check` needs the group `Bash` of `PreToolUse` of `claude-settings.json`
 and `codex-hooks.json` only with `posts = true` or `[review] required = true`, the groups of the edit tools of
 `PreToolUse` (`Edit|Write|MultiEdit` and `apply_patch`) only with `[review] required = true`, for the guard of a push,
 and the handlers of Codex with `--session` only when `[session]` switches a part on. Claude Code runs the parts of
-`[session]` from the hooks of the plugin, so a repository adds nothing to `.claude/settings.json` for them. A tool of
-`post-tools` also needs a `PreToolUse` group with a matcher for the tool, such as `"matcher":
-"mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`, and `vendor --check` fails without it.
-In pi, `name` matches the name under which the extension of the MCP server registers the tool.
+`[session]` from the hooks of the plugin, so a repository with the plugin adds nothing to `.claude/settings.json` for
+them. A repository that does not install the plugin, such as code-slop itself, adds the groups of
+`plugins/code-slop/hooks/hooks.json` with its launcher and `--session` for the parts that it switches on:
+`UserPromptSubmit` for each part, `Stop` for `replies` and `deferred-work`, and `PreToolUse` with the matcher
+`Agent|SendMessage` for `briefs` and `SubagentHandback` for `reports` and `deferred-work`. `vendor --check` accepts
+these groups next to those of `claude-settings.json`. A tool of `post-tools` also needs a `PreToolUse` group with a
+matcher for the tool, such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and
+`.codex/hooks.json`, and `vendor --check` fails without it. In pi, `name` matches the name under which the extension of
+the MCP server registers the tool.
 
 Coffee Kitty sets none of `stop-texts`, `posts`, and `[session]`, and keeps the commit check that it has, so the agent
 of a student gets feedback after an edit and nothing new blocks (K1 of the architecture).

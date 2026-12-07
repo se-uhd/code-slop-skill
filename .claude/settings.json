@@ -3,12 +3,19 @@
     "UserPromptSubmit": [
       {
         "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
+      },
+      {
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh --session" }]
       }
     ],
     "PreToolUse": [
       {
         "matcher": "Bash|Agent|SendMessage|SubagentHandback|Edit|Write|MultiEdit",
         "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
+      },
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh --session" }]
       }
     ],
     "PostToolUse": [
@@ -31,6 +38,9 @@
     "Stop": [
       {
         "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh" }]
+      },
+      {
+        "hooks": [{ "type": "command", "command": "CODE_SLOP_JAR=\"$CLAUDE_PROJECT_DIR\"/cli/build/libs \"$CLAUDE_PROJECT_DIR\"/plugins/code-slop/hooks/code-slop-hook.sh --session" }]
       }
     ]
   }

@@ -19,8 +19,10 @@
  *   blocks across such runs, so that it cannot keep the agent running forever (ADR 003).
  * - The launcher with --session gets the parts of a session that a repository switches on in [session] of its
  *   code-slop.toml. These are the briefs of the subagent tools, and the last reply of the agent at the end of a run.
- *   The next run gets the findings of that reply as a message before it starts. Without a switch, the launcher exits
- *   at once.
+ *   Input of the user clears the last reply, so that a run without a text passes no reply of an earlier turn. The
+ *   next run gets the findings of that reply as a message before it starts. A block of the launcher with --session
+ *   at the end of a run, from the rule no-deferred-work, continues the run as a block of the hook does (ADR 018 of
+ *   code-slop). Without a switch, the launcher exits at once.
  * - The launcher exits 1 when a check cannot run, such as without Java 17 or the jar. The stderr of such a run goes to
  *   the user with ctx.ui.notify, as Claude Code and Codex show a hook that failed.
  *
@@ -145,7 +147,10 @@ export default function (pi: ExtensionAPI) {
 	const notes = new Map<string, string>();
 
 	pi.on("input", async (event, ctx) => {
-		if (event.source !== "extension") stopHookActive = false;
+		if (event.source !== "extension") {
+			stopHookActive = false;
+			lastReply = undefined;
+		}
 		const sessionId = ctx.sessionManager.getSessionId();
 		const hookEvent = { hook_event_name: "UserPromptSubmit", session_id: sessionId, cwd: ctx.cwd };
 		warnOnFailure(await runHook(hookEvent, ctx.cwd, ctx.signal), ctx);
@@ -236,17 +241,24 @@ export default function (pi: ExtensionAPI) {
 		};
 		const result = await runHook(hookEvent, ctx.cwd, ctx.signal);
 		warnOnFailure(result, ctx);
-		const output = json(result.stdout);
-		warnOnFailure(await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]), ctx);
-		if (typeof output?.systemMessage === "string" && ctx.hasUI) ctx.ui.notify(output.systemMessage, "warning");
-		if (output?.decision === "block" && typeof output.reason === "string") {
-			stopHookActive = true;
-			return {
-				entries: [...event.entries, { type: "custom_message", customType: "code-slop", content: output.reason, display: true }],
-				continue: true,
-			};
+		const session = await runHook(hookEvent, ctx.cwd, ctx.signal, ["--session"]);
+		warnOnFailure(session, ctx);
+		const outputs = [json(result.stdout), json(session.stdout)];
+		for (const output of outputs) {
+			if (typeof output?.systemMessage === "string" && ctx.hasUI) ctx.ui.notify(output.systemMessage, "warning");
 		}
-		return undefined;
+		const reasons = outputs.flatMap((output) =>
+			output?.decision === "block" && typeof output.reason === "string" ? [output.reason] : [],
+		);
+		if (reasons.length === 0) return undefined;
+		stopHookActive = true;
+		return {
+			entries: [
+				...event.entries,
+				...reasons.map((reason) => ({ type: "custom_message", customType: "code-slop", content: reason, display: true })),
+			],
+			continue: true,
+		};
 	});
 }
 

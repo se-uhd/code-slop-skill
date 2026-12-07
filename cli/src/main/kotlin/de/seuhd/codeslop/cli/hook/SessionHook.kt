@@ -11,8 +11,9 @@ import java.nio.file.Path
  * The parts of a session that a repository switches on in `[session]` of its `code-slop.toml`, which
  * `code-slop hook --session` runs. They check the briefs of subagents (`briefs`) and their reports (`reports`) before
  * they reach the other agent, and note the findings in the last reply of the agent at the next prompt (`replies`).
- * Each part is off by default, so that the hook configuration of the plugin does nothing in a repository that does
- * not switch it on. A reply never blocks.
+ * `deferred-work` asks the agent about each passage of a report or a reply that names a later time or open work before
+ * the report goes back or the turn ends (ADR 018 and ADR 019). Each part is off by default, so that the hooks of the
+ * plugin do nothing in other repositories.
  */
 class SessionHook(
     private val worktrees: Worktrees,
@@ -37,8 +38,8 @@ class SessionHook(
         val on = { part: String -> config.bool("session.$part") == true }
         return when (event.name) {
             "PreToolUse" -> beforeTool(event, root, config, session, on)
-            "SubagentStop" -> if (on("reports")) subagentStop(event, root, config) else CLEAN
-            "Stop" -> if (on("replies") && event.agentId == null) reply(event, root, config, session) else CLEAN
+            "SubagentStop" -> if (on(REPORTS) || on(DEFERRED)) subagentStop(event, root, config, on) else CLEAN
+            "Stop" -> if (event.agentId == null) reply(event, root, config, session, on) else CLEAN
             else -> CLEAN
         }
     }
@@ -50,51 +51,82 @@ class SessionHook(
         session: Session,
         on: (String) -> Boolean
     ): HookOutput {
-        val report = Handovers.report(event)?.takeIf { on("reports") }
+        val report = Handovers.report(event)?.takeIf { on(REPORTS) || on(DEFERRED) }
         val brief = if (report == null) Handovers.brief(event)?.takeIf { on("briefs") } else null
         val kind = if (report != null) SessionText.REPORT else SessionText.BRIEF
         val text = Text(kind.key, report ?: brief ?: return CLEAN)
-        val findings = texts.check(root, config, kind, listOf(text))
+        val found = texts.check(root, config, kind, listOf(text))
+        val checked = if (report != null && !on(REPORTS)) TextFindings(failures = found.failures) else found
         val guard = TextGuard(session, StopGuard.maxBlocks(config), ExemptionExample(config).directive())
-        return HookOutput.beforeTool(guard.decide(kind, listOf(text), findings, event.client, event.toolUseId))
+        val decision = guard.decide(kind, listOf(text), checked, event.client, event.toolUseId)
+        // ADR-019 a report goes back only after the answer of the subagent, which a refusal of the handback asks for
+        val asked = report?.let { ask(event, root, config, found, active = true) }
+        return HookOutput.beforeTool(DeferredWorkQuestion.merged(decision, asked))
     }
 
     private fun subagentStop(
         event: HookEvent,
         root: Path,
-        config: Config
+        config: Config,
+        on: (String) -> Boolean
     ): HookOutput {
         val message = event.lastMessage?.takeIf { it.isNotBlank() } ?: return CLEAN
-        val findings = texts.check(root, config, SessionText.REPORT, listOf(Text(SessionText.REPORT.key, message)))
-        val state = StopGuard.stateFile(worktrees.commonDir(root), "${event.sessionId}-${event.agentId ?: "agent"}")
+        val found = texts.check(root, config, SessionText.REPORT, listOf(Text(SessionText.REPORT.key, message)))
+        val state = StopGuard.stateFile(worktrees.commonDir(root), "${event.sessionId}-${agent(event)}")
         val exemption = ExemptionExample(config).directive()
-        val guard =
-            StopGuard(
-                state,
-                StopGuard.maxBlocks(config),
-                exemption,
-                subject = "your report",
-                advice = "Rewrite the report, or justify a case with the HTML comment `<!-- $exemption -->` in it"
-            )
-        val json =
-            when (val decision = guard.decide(findings.blocking.map { it.toString() }, event.stopHookActive)) {
-                is StopGuard.Decision.Block -> mapOf("decision" to "block", "reason" to decision.reason)
-                is StopGuard.Decision.Allow -> decision.message?.let { mapOf("systemMessage" to it) }
-            }
-        return json?.let { HookOutput(CheckResult.EXIT_CLEAN, Json.write(it)) } ?: CLEAN
+        val advice = "Rewrite the report, or justify a case with the HTML comment `<!-- $exemption -->` in it"
+        val guard = StopGuard(state, StopGuard.maxBlocks(config), exemption, subject = "your report", advice = advice)
+        val active = event.stopHookActive
+        val rewrite = if (on(REPORTS)) guard.decide(found.blocking.map { it.toString() }, active) else null
+        val asked = ask(event, root, config, found, active)
+        return stop(listOfNotNull(rewrite, asked))
     }
 
     private fun reply(
         event: HookEvent,
         root: Path,
         config: Config,
-        session: Session
+        session: Session,
+        on: (String) -> Boolean
     ): HookOutput {
-        val message = event.lastMessage ?: return CLEAN
+        val message = event.lastMessage?.takeIf { on(REPLIES) || on(DEFERRED) } ?: return CLEAN
         val findings = texts.check(root, config, SessionText.REPLY, listOf(Text(SessionText.REPLY.key, message)))
-        val lines = (findings.blocking + findings.notes).map { "${it.line ?: 1}: ${short(it.message)}" }
-        session.update { it.copy(reply = lines) }
-        return CLEAN
+        if (on(REPLIES)) {
+            val lines = (findings.blocking + findings.notes).map { "${it.line ?: 1}: ${short(it.message)}" }
+            // ADR-019 a reply after a block, such as an answer to the question, keeps the findings of the earlier reply
+            session.update { it.copy(reply = if (event.stopHookActive) (it.reply + lines).distinct() else lines) }
+        }
+        val asked = ask(event, root, config, findings, event.stopHookActive)
+        return stop(listOf(asked))
+    }
+
+    private fun agent(event: HookEvent): String = event.agentId ?: "agent"
+
+    // ADR-019 the question about the passages of a reply or a report that name work for later, with a state of its own
+    private fun ask(
+        event: HookEvent,
+        root: Path,
+        config: Config,
+        findings: TextFindings,
+        active: Boolean
+    ): StopGuard.Decision {
+        val kind = if (event.name == "Stop") SessionText.REPLY else SessionText.REPORT
+        val guard = DeferredWorkQuestion.guard(worktrees.commonDir(root), config, kind, event.sessionId, agent(event))
+        return guard.decide(DeferredWorkQuestion.quotes(findings), active, DeferredWorkQuestion.reasons(findings))
+    }
+
+    private fun stop(decisions: List<StopGuard.Decision>): HookOutput {
+        val reasons = decisions.filterIsInstance<StopGuard.Decision.Block>().map { it.reason }
+        val messages = decisions.filterIsInstance<StopGuard.Decision.Allow>().mapNotNull { it.message }
+        val json =
+            buildMap {
+                if (reasons.isNotEmpty()) {
+                    put("decision", "block")
+                    put("reason", reasons.joinToString("\n\n"))
+                }
+                if (messages.isNotEmpty()) put("systemMessage", messages.joinToString("\n\n"))
+            }
+        return if (json.isEmpty()) CLEAN else HookOutput(CheckResult.EXIT_CLEAN, Json.write(json))
     }
 
     private fun prompt(
@@ -109,7 +141,7 @@ class SessionHook(
         var findings = emptyList<String>()
         session.update { current ->
             val started = current.started(root, heads, file)
-            findings = if (started.config(root).bool("session.replies") == true) current.reply else emptyList()
+            findings = if (started.config(root).bool("session.$REPLIES") == true) current.reply else emptyList()
             started.copy(reply = emptyList(), refusals = current.refusals - SESSION_KINDS, decisions = emptyMap())
         }
         return HookOutput.context(if (findings.isEmpty()) null else note(findings), "UserPromptSubmit")
@@ -137,6 +169,9 @@ class SessionHook(
 
     private companion object {
         private val CLEAN = HookOutput(CheckResult.EXIT_CLEAN)
+        private const val REPORTS = "reports"
+        private const val REPLIES = "replies"
+        private const val DEFERRED = "deferred-work"
         private val PARTS = Session.SESSION_PARTS
         private val SESSION_KINDS = setOf(SessionText.BRIEF.key, SessionText.REPORT.key)
         private val QUOTE = Regex(""""([^"]*)"""")

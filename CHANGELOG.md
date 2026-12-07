@@ -17,6 +17,14 @@ in the README. Every release is also a Git tag.
   cases that its detector leaves to a review.
 - A scan refuses a key of `[tests]` that it does not know, and `enabled = true` for a rule of a convention that
   `[tests] conventions` does not name.
+- The writing rule `no-deferred-work` finds each passage of a reply or a report that names a later time or open work,
+  such as `I'll fix that in a later PR` or the items under `Next steps:` (ADR 018).
+- With `[session] deferred-work = true`, the agent answers a question about each passage once before a report goes
+  back or a turn ends, under the limit `stop-blocks` (ADR 019). An answer that names a reason gets no new question.
+- code-slop switches `deferred-work` on for itself and registers the hooks with `--session` in `.claude/settings.json`.
+- `TextGuard` lets a report through with a note when only the lines without blocking findings changed, such as a report
+  that adds the answer to the question.
+- The pi extension continues a run on a block of the launcher with `--session` at the end of the run.
 - The heuristic writing rule `plain-negation` (`G.no-plus-noun` of ai-slop) gives the review skills each `no` before a
   noun phrase after a verb such as `has` or `needs`, after `there is`, or after `with`, as in `has no effect on`.
 - `review-record` writes the record of an adversarial review with its trees, findings, cost, and witnessed subagents,
@@ -63,6 +71,8 @@ in the README. Every release is also a Git tag.
 
 ### Fixed
 
+- In pi, input of the user clears the last reply, so a turn without a text no longer passes the reply of an earlier
+  turn to the hook.
 - The runner of the hooks finds the repository without the `GIT_DIR` of a linked worktree, so a commit and a push there
   run the jar of the worktree instead of failing with a wrong cause.
 - For `sh -s` with arguments, `sh -`, and `sh -euo pipefail` without a script, the check of posts reads the standard

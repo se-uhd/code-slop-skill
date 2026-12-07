@@ -66,6 +66,17 @@ class CliTest {
     }
 
     @Test
+    fun `fails a reply that leaves work for later where the session switches the rule on`() {
+        Files.writeString(work.resolve("code-slop.toml"), "[session]\ndeferred-work = true\n")
+        val reply = "Left for later: I did not update the changelog.\n"
+
+        val code = run("check-text", "--kind", "reply", "--root", work.toString(), input = reply)
+
+        assertThat(code).isEqualTo(CheckResult.EXIT_VIOLATIONS)
+        assertThat(out.toString() + err.toString()).contains("stdin:1:", "(no-deferred-work:")
+    }
+
+    @Test
     fun `runs only the parts of the session with --session`() {
         val repository = Repository(work.resolve("repo"))
         repository.write("code-slop.toml", "[hook]\nposts = true\n")

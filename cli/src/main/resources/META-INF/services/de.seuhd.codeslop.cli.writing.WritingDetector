@@ -10,3 +10,4 @@ de.seuhd.codeslop.cli.writing.detectors.AnaphoraDetector
 de.seuhd.codeslop.cli.writing.detectors.BoldItemsDetector
 de.seuhd.codeslop.cli.writing.detectors.AbbreviationsDetector
 de.seuhd.codeslop.cli.writing.detectors.SubjectsDetector
+de.seuhd.codeslop.cli.writing.detectors.DeferralsDetector

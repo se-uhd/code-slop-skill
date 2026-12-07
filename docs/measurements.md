@@ -787,6 +787,78 @@ speech, 2 with a noun of no list, such as `prompt`, 2 in messages that no check 
 bare noun after `that`, and 1 name of a test. The other 34 cases, which the review marked as no personification, give
 no finding.
 
+## Work for later
+
+On 2026-12-07, `check-text` of the branch `feat/no-deferred-work`, with `[session] deferred-work = true`, ran over
+8,423 final texts of the turns and of the subagents of the transcripts of the last 30 days on the machine of the
+maintainer: 6,905 replies and 1,518 reports. The repository holds counts only, and no text of the transcripts.
+
+A count of single words showed that no word is a sure sign of work for later. `follow-up` is often the name of a
+feature, such as a follow-up message, and `later` is often a time in the past, as in `a later commit`. The first
+versions of the detector therefore gave a finding only where they were sure, as ADR 014 asks of a deterministic rule.
+A false finding is a finding whose item or sentence leaves no work for later, such as a fact, a question to the user,
+or the work of another session, or that names a reason of the rule in other words. Each finding was judged in the text
+around it.
+
+| Version of the detector | Findings | False |
+| --- | --- | --- |
+| Labels of remaining work, a short list of reasons, and every item | 99 | 64 |
+| Labels of undone steps and of open points, and items that state an undone step or are noun phrases | 28 | 16 |
+| The reasons in the paragraph after a list, running work, items that wait, and the sentences of `patterns` | 12 | 0 |
+| Only the labels and the sentences that name a later time | 6 | 0 |
+| Labels of a later time and sentences in the first person, with the reasons of the paragraph | 1 | 0 |
+
+Three adversarial reviews wrote texts outside the corpus that gave a false finding of the versions without one in the
+corpus: a plan that the user asked for or the plan of a release, the history of earlier pull requests, the steps of the
+user or of another person, a step that waits for CI, a list of an earlier handover, and reported speech. Whether such a
+text leaves work of the agent is a question of the meaning, and the last version found 1 deferral in 8,423 texts.
+The detector therefore finds candidates now, and the agent answers a question about them (ADR 019). The cost of this
+design is the share of the texts with a question, since each of them takes one more round, and the user set its limit
+at 15% of the replies.
+
+The forms of the first set were `later PR` and the other later pull requests, sessions, versions, and releases, the
+next or a separate pull request or session, `for later`, `for now`, `follow-up`, `Next steps`, `still to do`,
+`not done`, `remaining`, `open items`, `TODO`, `left for you`, `out of scope`, `deferred`, and `postponed`. They gave a
+question for 813 replies (11.8%) and 80 reports (5.3%). In a random sample of 50 of these texts (seed 20261207), 5
+leave work of the agent for later without a reason. Of 50 texts without a question, 3 do, and 1 more is in doubt. The
+forms `I did not check` and `are left.` find all 3 of them, so the rule has them too, together with a future version
+or release. The final set also reads the answer `No passage leaves work for later` as no open work (`negations`), and a
+text before a colon, as in `The comment of the reviewer:`, as reported speech.
+
+| Form | Texts with a question |
+| --- | --- |
+| `remaining` | 269 |
+| `I did not check`, `I haven't run`, and the other undone steps in the first person | 213 |
+| `TODO` | 133 |
+| `open items`, `open points`, `open tasks` | 125 |
+| `follow-up` | 108 |
+| the next, a separate, or a follow-up pull request or session | 72 |
+| `for later`, `for now` | 57 |
+| a later pull request, session, version, release, commit, or round | 51 |
+| `Next steps` | 46 |
+| `is left.`, `are left.` | 41 |
+| `not done` | 40 |
+| `left for you` | 27 |
+| `deferred`, `postponed` | 25 |
+| `still to do` | 21 |
+| `out of scope` | 6 |
+| a future version or release | 5 |
+
+A text counts once for each form that it has, and an item counts for the form of its label. With the final set, 994
+replies (14.4%) and 111 reports (7.3%) get a question, 1,105 of the 8,423 texts. In a new random sample of 50 texts
+with a question (seed 20261207), 5 leave work of the agent for later without a reason: a list of the next work for a
+fresh session, a test that the agent did not write, a lookup and a check that it did not do, and a diff that it asked
+about instead of making it. The other 45 name a reason, such as running work, a decision or an action of the user, or
+a rule, or they name a later time or open work in another sense, such as the remaining branches of a repository. In a
+random sample of 50 texts without a question, 1 leaves work for later: a remark that a slide could get one more line,
+which the agent did not add. The review skills judge such texts.
+
+After a review, `negations` counts a negation only in the clause of its form.
+`No test fails, and I'll fix the docs in a later PR` now gets a question, and `no unreachable object is left` gets none.
+With this set, 986 replies (14.3%) and 113 reports (7.4%) get a question, 1,099 of the 8,423 texts. It differs from the
+set of the samples above in 10 texts: 8 replies with a negation of `left` in the clause of the form, and 2 reports with
+a negation in another clause.
+
 ## Comment rules on third-party code
 
 The review of 2026-11-29 found that the comment rules fail the license notices and the directives of common tools in

@@ -1307,3 +1307,117 @@ examples = [
   { kind = "instruction", bad = "Name the area RW in the report.", good = "Write the rules in Simplified Technical English (STE), and keep STE for the skills too." },
   { kind = "brief", bad = "Check the RF reviewer first.", good = "Check the reviewer of the fixes first, and return the JSON of the API." },
 ]
+
+[[rule]]
+id = "no-deferred-work"
+title = "A reply or a report does the work now, or names why a step waits"
+detection = "deterministic"
+detector = "deferrals"
+kinds = ["report", "reply"]
+checked-by = ["check-text"]
+principle = """
+An agent does the work that it finds in the scope of its task now. A reply or a report keeps a step for later only \
+with a reason of this list, and it names the reason. The step needs a decision or an action that only the user can \
+make or do, such as a password that the agent does not have. A rule of the user or of the repository forbids the step \
+now, such as a push without the word of the user. The step needs an input that does not exist yet, such as the result \
+of a CI run.\
+"""
+rationale = """
+A list such as `Left for later:` or a sentence such as `I'll fix that in a later version` leaves work that the agent \
+can do now, and the user has to ask for it again. An instruction in a file did not stop this habit. Word patterns \
+cannot tell such a text from a plan that the user asked for or from a step that is done. The hooks therefore quote \
+each passage that names a later time or open work, and the agent answers whether the passage leaves work for later \
+before the text goes out.\
+"""
+fix = """
+A finding is a question, and it never asks for a new wording of the text. If a quoted passage leaves work of the task \
+for later, do the work now, or name the reason next to the step, such as `needs your decision`, `needs your word for \
+the push`, or `waits for the CI run of #69`. If no quoted passage leaves work of the task, as with a plan that the \
+user asked for or a step that is done, say so in one line. Never do a step that a rule forbids only to answer the \
+question.\
+"""
+exemption = """
+A form in italics, such as the title of an issue, gives no finding. Neither do a quotation, code, the text of an \
+alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The text \
+after a line of reported speech with a colon at its end, as in `The handover had this:` or `The draft of the email:`, \
+gives no finding. An item with a check mark, as in `- [x]`, a struck item, and an item of a label that is done or \
+added give no finding too. A sentence that answers the question, such as `No passage leaves work of my task`, gives no \
+finding, and in the answer to the question, a sentence or an item that names a reason, such as `waits for`, gets no \
+new question. The exemption comment `<!-- code-slop: allow no-deferred-work <reason> -->` directly above a sentence or \
+the label of a list exempts it, but an answer to the question needs no comment.\
+"""
+judgment = """
+The detector finds each sentence with a form of `patterns`, such as `in a later PR`, `for now`, `follow-up`, \
+`Next steps`, `remaining`, or `TODO`, and each item under a label with such a form. Whether the passage leaves work of \
+the agent for later is a question of the meaning, so the agent answers it when the hooks ask (ADR 019). A text can \
+leave work for later without a form of the list, as in `I did not run the e2e tests`, and a review judges such a text. \
+A text can also ask whether to do work of its task instead of doing it, as with the question \
+`Should I fix the other tests too?`, or call a problem fixed without a measurement before and after.\
+"""
+references = ["ADR 018 of code-slop, the block of a reply", "ADR 019 of code-slop, a question instead of a finding"]
+# The forms of a later time and of open work. A sentence with one of them is a finding, and so is each item under a
+# label with one of them, such as `Next steps:`.
+patterns = [
+    '(?i)\blater (?:pull requests?|PRs?|merge requests?|MRs?|sessions?|versions?|releases?|commits?|rounds?|turns?)\b',
+    '(?i)\b(?:next|future|subsequent|separate|follow-up) (?:pull requests?|PRs?|merge requests?|MRs?|sessions?)\b',
+    '(?i)\b(?:future|subsequent) (?:versions?|releases?)\b',
+    '(?i)\bfor (?:later|now)\b',
+    '(?i)\bfollow-?ups?\b',
+    '(?i)\bnext steps?\b',
+    '(?i)\bstill to do\b',
+    '(?i)\bnot (?:yet )?done\b',
+    '(?i)\bremaining\b',
+    '(?i)\bopen (?:items?|points?|tasks?)\b',
+    '\bTODOs?\b',
+    '(?i)\bleft for (?:you|the user)\b',
+    '(?i)\bout of scope\b',
+    '(?i)\b(?:deferred|postponed)\b',
+    '(?i)\b(?:I|we) (?:have not|haven[\x27’]t|did not|didn[\x27’]t) (?:yet )?(?:check|checked|run|ran|test|tested|verify|verified|fix|fixed|update|updated|make|made|write|written|add|added|look|looked)\b',
+    '(?i)\b(?:is|are) (?:still )?left(?: to do)?\s*(?:[.!]|$)',
+]
+# The forms of an item that is done: a check mark, a struck text, or a word of a finished step that no negation comes
+# before. Such an item of a label gives no finding, since the text no longer leaves it for later.
+done = [
+    '^\s*\[[xX]\]',
+    '^\s*~~',
+    '(?i)(?<!\bnot )(?<!\bnot yet )(?<![\x27’]t )(?<![\x27’]t yet )\b(?:done|fixed|finished|completed|resolved|closed|merged|added)\b',
+    '[✅✓✔]',
+]
+# The forms of a sentence that answers the question of the hooks with no work for later. One is a clause that starts
+# with a negation and says that nothing is left or that a step is not the task of the agent, as in
+# `No passage leaves work of my task`, `Nothing is left for later`, or `Neither of the follow-ups is mine`. The others
+# are a negation of `leave work` and a `No` before a form, as in `No open items`. The negation of another clause, as in
+# `No test fails, and I'll fix the docs in a later PR`, does not count. Neither does a `No` with a comma after it, which
+# answers another question, as in `No, I'll fix it in a later PR`.
+negations = [
+    '(?i)(?:^\W*|[,;:] (?:and |so |but )?)(?:no|none|neither|nothing)\b(?!,)[^,.!?;:]*?\b(?:leaves?|left|remains?|(?:is|are) (?:part of )?(?:mine|my task|of my task))\b',
+    '(?i)\b(?:leaves?|leaving|left) (?:no (?:open )?work|nothing)\b',
+    '(?i)\b(?:do|does|did)(?: not|n[\x27’]t) leave (?:any )?(?:open )?work\b',
+    '(?i)^\W*(?:no|nothing) (?:open|remaining|deferred|follow-?ups?|next steps?|TODOs?|later)\b',
+]
+# The forms of a reason why a step waits, as in `needs your decision`, `needs your word for the push`, or
+# `waits for the CI run of #69`. In the answer to a question of the hooks, a sentence or an item with one of them gets
+# no new question (ADR 019). Outside an answer, such a sentence still gets the question, since a text can also name a
+# reason for one step and leave another step for later.
+reasons = [
+    '(?i)\b(?:your|the user[\x27’]s) (?:decision|word|answer|approval|consent|choice|password|login)\b',
+    '(?i)\b(?:waits|waiting) (?:for|on)\b',
+    '(?i)\bonly (?:you|the user) can\b',
+    '(?i)\b(?:forbids?|forbidden)\b',
+    '(?i)\b(?:does not|doesn[\x27’]t|do not|don[\x27’]t) exist yet\b',
+]
+# The forms of reported speech, as in `The issue says that`, `The handover had:`, or `The template has this line:`, and
+# a text before a colon, as in `The draft of the email:`. A form of `patterns` after such a form in its sentence gives
+# no finding, and neither does the text that a line with such a form at its end shows, as in `The issue says:`.
+reported = [
+    '(?i)\b(?:says?|said|states?|stated|wrote|mentions?|mentioned|claims?|claimed|according to|replied|answered|responded|commented|explained|quoted|titled)\b',
+    '(?i)\b(?:reads?|notes?|noted|writes?|lists?|listed|shows?|showed|asks?|asked|replies|answers|responds|comments|explains|reports|reported|adds|added)(?: that\b|:)',
+    '(?i)\b(?:has|had|have|holds?|held|contains?|contained|gives?|gave)(?: (?:this|these|the following)\b[^:]{0,30})?:',
+    '(?i)\b(?:drafts?|texts?|e-?mails?|messages?|letters?|posts?|comments?|wording|templates?|descriptions?)\b[^:]{0,40}:',
+]
+examples = [
+  { kind = "reply", bad = "The fix is merged.\n\nLeft for later:\n\n- the README section\n- the test of the email path", good = "The fix is merged, and the README section and the test of the email path are done." },
+  { kind = "reply", bad = "The parser is fixed. We can fix the docs in a later PR.", good = "The parser is fixed. The docs wait for your decision on the new name." },
+  { kind = "report", bad = "The help text has a typo, which I'll fix in a later version.", good = "The help text had a typo, and I fixed it." },
+  { kind = "report", bad = "**Next steps:**\n- I did not rename the old test names.", good = "I renamed the old test names. The push of the branch waits for your word." },
+]

@@ -105,6 +105,9 @@ class WritingRule(
     /** The nouns of the lists after which a name stands, as `root` in `the argument root`. */
     val nameNouns: Set<String> = config.strings("name-nouns").orEmpty().toSet()
 
+    /** The regular expressions of the list [key] of the rule, such as the labels of the detector `deferrals`. */
+    fun regexes(key: String): List<Regex> = config.strings(key).orEmpty().map(::Regex)
+
     /** The examples of the rule, each with its kind of text and a bad and a good text. */
     val examples: List<Example> =
         (config.value("examples") as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map {
