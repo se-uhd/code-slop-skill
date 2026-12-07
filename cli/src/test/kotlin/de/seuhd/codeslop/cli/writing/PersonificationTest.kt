@@ -72,7 +72,28 @@ class PersonificationTest {
             "The `x` footer names the price.",
             "The field `total` on the server names every queue.",
             "The setting names a folder that is large.",
-            "A setting that names no queue is not read again."
+            "A setting that names no queue is not read again.",
+            "Keep the size that the cache knows.",
+            "The cache knew about the size.",
+            "The setting root names the file.",
+            "The test double knows the order.",
+            "The processes know the order.",
+            "The process knows the order.",
+            "The footer names the price when it is late.",
+            "One footer names the price.",
+            "Finally the footer names the price.",
+            "Keep the totals that headers and the footer name in the mail.",
+            "Keep the sizes that 2 values can know.",
+            "The setting calls `ping` a tool.",
+            "The setting calls it a tool.",
+            "The setting tried cached tokens.",
+            "The test knows the order.",
+            "Setting roots name the files.",
+            "The header `X-Total` names the sum.",
+            "The setting says `enabled`.",
+            "The record knows config/code.toml.",
+            "The call knows the host.",
+            "The footer of 1 names the price."
         ]
     )
     fun `a listed subject that cannot do the act of a verb of the mind, of a choice, or of speech gives a finding`(
@@ -172,7 +193,23 @@ class PersonificationTest {
             "An alias at the depth limit that names another alias goes to the reader.",
             "The setting names that the loader reads stay short.",
             "The footer names the client sends are lowercase, and the value names can change.",
-            "The footer names there are examples, and the setting names here stay."
+            "The footer names there are examples, and the setting names here stay.",
+            "The field (`total` names the queue) stays.",
+            "The Cache knows the size.",
+            "The index.html footer names the price.",
+            "Two footer names `a` and `b` stay.",
+            "The footer root names the file.",
+            "The state check names the file.",
+            "The value calls the old webhook.",
+            "The setting calls `ping`, the tool that sends the mail.",
+            "The setting calls the parser, the tool that sends the mail.",
+            "The setting calls `ping` - the main tool.",
+            "The view has the field names `a` and `b`.",
+            "What it checks cannot know the size.",
+            "The ping reply names the host.",
+            "The settings name is unique.",
+            "Each settings name in the file is unique.",
+            "What the setting calls can know the size."
         ]
     )
     fun `a subject that can do the act or is in no list, a noun, a passive, and an act of a program give none`(
@@ -195,10 +232,12 @@ class PersonificationTest {
     }
 
     @Test
-    fun `a finding names the subject and the verb`() {
-        val finding = Writing(listOf(rule)).findings(doc("The footer names the price.")).single()
+    fun `a finding names the subject, the verb, and who can do its act`() {
+        val speech = Writing(listOf(rule)).findings(doc("The footer names the price.")).single().message
+        val mind = Writing(listOf(rule)).findings(doc("The cache knows the size.")).single().message
 
-        assertThat(finding.message).contains("\"footer\"", "\"names\"")
+        assertThat(speech).contains("\"footer\"", "\"names\"", "a text", "a program")
+        assertThat(mind).doesNotContain("a text", "a program")
     }
 
     @Test
