@@ -3,7 +3,7 @@ name: adversarial-review-diff
 description: Review the changed lines of one change, and the code that depends on them, adversarially for defects of functional correctness, safety and security, robustness, maintainability and readability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause. The change is the diff from the merge base with the default branch to the working tree, a commit range, or a pull request or merge request by its number. Use when the user asks to review, break, or audit a change, a branch, a commit range, a PR, or an MR adversarially, asks for the bugs of a change, asks what a change breaks, or wants a critical review before a merge or a push. Picks a full or a short review by the size of the change and the reviewers by its files, lets a second pass try to disprove each finding, writes `build/code-slop/adversarial-review-diff.md`, and records the review for the check of a push. `--previous <record>` verifies a fix round. For the whole repository, use adversarial-review.
 license: MIT
 metadata:
-  version: "2026-12_rev3"
+  version: "2026-12_rev4"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 

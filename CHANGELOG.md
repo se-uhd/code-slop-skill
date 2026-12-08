@@ -5,6 +5,8 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev4] - 2026-12-08
+
 ### Added
 
 - The rules `system-test-checks-back-door` and `system-test-calls-back-door` find a system test of Kotlin that checks a
