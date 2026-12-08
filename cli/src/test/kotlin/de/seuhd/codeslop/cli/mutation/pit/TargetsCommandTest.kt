@@ -136,6 +136,80 @@ class TargetsCommandTest {
     }
 
     @Test
+    fun `prints the classes of a shard of the group, of the change or of every class`() {
+        copyClassIndex("Index.class")
+        val name = ClassIndex::class.java.name
+        repository.write("docs/design.md", "# Design of the tool\n")
+        val listed = Files.writeString(work.resolve("listed"), "$name\n").toString()
+
+        run("--list-shard", "--shard", "1/2", "--project", "cli", report)
+        run("--list-shard", "--shard", "2/2", "--project", "cli", work.resolve("missing.xml").toString())
+        run("--list-shard", "--project", "cli", "--exclude", "de.seuhd.*", report)
+        run("--targets", "--since", since, "--project", "cli", "--unmutated", listed, "--shard", "1/2", report)
+        run("--targets", "--since", since, "--project", "cli", "--unmutated", listed, "--shard", "2/2", report)
+        run("--targets", "--since", since, "--project", "cli", "--unmutated", listed, "--shard", "1/1", report)
+
+        assertThat(printed()).containsExactly(name, "none", "none", name, "none", "all")
+        assertThat(err.toString().lines().filter { it.isNotBlank() }).hasSize(3).allMatch { "docs/design.md" in it }
+    }
+
+    @Test
+    fun `splits the classes of a shard by the costs in the report, or by their sizes without it`() {
+        copyClassIndex("Index.class")
+        val adapter = Path.of(PitAdapter::class.java.getResource("PitAdapter.class")!!.toURI())
+        Files.copy(adapter, work.resolve("repo/cli/build/classes/kotlin/main/a/Adapter.class"))
+        val index = Path.of(ClassIndex::class.java.getResource("ClassIndex.class")!!.toURI())
+        val (larger, smaller) =
+            listOf(ClassIndex::class.java.name to index, PitAdapter::class.java.name to adapter)
+                .sortedByDescending { Files.size(it.second) }
+                .map { it.first }
+        val costs =
+            Files.writeString(
+                work.resolve("costs.xml"),
+                "<mutations>" + mutation(larger, 1) + mutation(smaller, 100_000) + "</mutations>\n"
+            )
+
+        run("--list-shard", "--shard", "1/2", "--project", "cli", costs.toString())
+        run("--list-shard", "--shard", "1/2", "--project", "cli", work.resolve("missing.xml").toString())
+        run("--list-shard", "--project", "cli", costs.toString())
+
+        assertThat(printed()).containsExactly(smaller, larger, listOf(larger, smaller).sorted().joinToString(","))
+    }
+
+    private fun mutation(
+        mutated: String,
+        testsRun: Int
+    ) = "<mutation status='KILLED' numberOfTestsRun='$testsRun'><mutatedClass>$mutated</mutatedClass></mutation>"
+
+    @Test
+    fun `prints the classes of a shard among the classes of a change`() {
+        copyClassIndex("Index.class")
+        val adapter = Path.of(PitAdapter::class.java.getResource("PitAdapter.class")!!.toURI())
+        Files.copy(adapter, work.resolve("repo/cli/build/classes/kotlin/main/a/Adapter.class"))
+        val index = Path.of(ClassIndex::class.java.getResource("ClassIndex.class")!!.toURI())
+        val (larger, smaller) =
+            listOf(ClassIndex::class.java.name to index, PitAdapter::class.java.name to adapter)
+                .sortedByDescending { Files.size(it.second) }
+                .map { it.first }
+        listOf("ClassIndex", "PitAdapter").forEach {
+            repository.write("cli/src/main/kotlin/de/seuhd/codeslop/cli/mutation/pit/$it.kt", "class $it\n")
+        }
+        val options = arrayOf("--since", since, "--project", "cli", report)
+
+        targets("--shard", "1/2", *options)
+        targets("--shard", "2/2", *options)
+        targets(*options)
+
+        assertThat(printed()).containsExactly(larger, smaller, listOf(larger, smaller).sorted().joinToString(","))
+    }
+
+    @Test
+    fun `refuses a shard that is not a number of a number of shards`() {
+        assertThat(run("--list-shard", "--shard", "3/2", report)).isEqualTo(CheckResult.EXIT_FAILURE)
+        assertThat(err.toString()).contains("--shard")
+    }
+
+    @Test
     fun `reads a repository that --root names from outside of it`() {
         val outside = Files.createDirectories(work.resolve("outside"))
 

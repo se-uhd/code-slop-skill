@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
-/** The writing rules in the checks of the kinds of text that a repository opts in to. */
+/** The writing rules in the checks of the kinds of text that the configuration of a repository names. */
 class WritingChecksTest {
     @TempDir
     private lateinit var dir: Path

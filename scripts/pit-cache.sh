@@ -4,7 +4,8 @@
 # request can write caches of its own merge ref. A report counts only when every cache of its key belongs to main.
 #
 #   scripts/pit-cache.sh newest <prefix>    prints the key of the newest cache of main that starts with <prefix>,
-#                                           unless a cache of another ref has the same key.
+#                                           unless a cache of another ref has the same key. The job find of
+#                                           pitest.yml calls it once for all shards of a group (ADR 011).
 #   scripts/pit-cache.sh only-main <key>    fails when a cache of another ref than main has the key <key>.
 #
 # GH_TOKEN needs the permission `actions: read`, GITHUB_REPOSITORY names the repository, and MAIN_REF the branch

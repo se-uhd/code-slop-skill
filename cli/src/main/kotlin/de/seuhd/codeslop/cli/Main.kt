@@ -27,6 +27,7 @@ import de.seuhd.codeslop.cli.mutation.MutationMode
 import de.seuhd.codeslop.cli.mutation.MutationModeException
 import de.seuhd.codeslop.cli.mutation.MutationReport
 import de.seuhd.codeslop.cli.mutation.Summary
+import de.seuhd.codeslop.cli.review.ReviewCommands
 import de.seuhd.codeslop.cli.tests.Detectors
 import de.seuhd.codeslop.cli.tests.ScanTestsCommand
 import de.seuhd.codeslop.cli.util.Git
@@ -192,10 +193,26 @@ class Cli(
                 Usage("check-text", "--kind <kind> [<file>...]", "check a post, brief, report, or reply"),
                 Usage("vendor", "[--check | --force]", "copy the skills and launchers into a repository"),
                 Usage(
+                    "review-record",
+                    "--report <path> --base <commit> --head <commit|worktree>\n--kind full|short|verify " +
+                        "--run <run id> [--previous <record>]\n| --plan --base <commit> --head <commit|worktree>\n" +
+                        "| --accepted <record> <finding> <reason> [--maintainer]\n" +
+                        "| --fixed <record> <finding> <commit>",
+                    "record a review, or the state of a finding"
+                ),
+                Usage(
+                    "check-review",
+                    "--pre-push <remote> <url> | <base>..<head>",
+                    "check that review records cover a push"
+                ),
+                Usage(
                     "mutation",
                     "--tool <tool> <report>\n[--targets --since <rev> [--base <rev>] [--unmutated <file>] " +
-                        "[--project <dir>]\n  [--include | --exclude | --ignore <glob>,...]]\n" +
+                        "[--project <dir>] [--shard <index>/<count>]\n" +
+                        "  [--include | --exclude | --ignore <glob>,...]]\n" +
                         "[--list-unmutated [--project <dir>] [--include | --exclude <glob>,...]]\n" +
+                        "[--list-shard --shard <index>/<count> [--project <dir>]\n" +
+                        "  [--include | --exclude <glob>,...]]\n" +
                         "[--run --tests <command> (--files <path>,... | --since <rev>) [--workers <n>] " +
                         "[--timeout <seconds>]]",
                     "summarize the report of a mutation tool",
@@ -283,7 +300,9 @@ private object Commands {
             "writing" to ::writing,
             "glossary" to ::glossary,
             "tropes" to { terminal, args -> TropesCommand().run(terminal, args) },
-            "check-text" to CheckTextCommand::run
+            "check-text" to CheckTextCommand::run,
+            "review-record" to { terminal, args -> ReviewCommands.record(terminal, args) },
+            "check-review" to { terminal, args -> ReviewCommands.check(terminal, args) }
         )
 
     fun check(

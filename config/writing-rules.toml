@@ -9,8 +9,8 @@
 
 [source]
 repository = "se-uhd/ai-slop-skill"
-version = "2026-11_rev11"
-commit = "2f90fa88f209f71ee58fd582a20bfabd13b3ad20"
+version = "2026-12_rev1"
+commit = "5deb22a55c3db5efb4c2e7736a8f6176b22c9d61"
 target = "plugins/code-slop/rules/ai-slop"
 
 # The format of GLOSSARY.md, which the glossary skill and `code-slop glossary` follow.

@@ -4,7 +4,8 @@
 
 ### Status
 
-Accepted, amended by [ADR-010](010-files-that-a-turn-touched.md)
+Accepted, amended by [ADR-010](010-files-that-a-turn-touched.md), amended by
+[ADR-018](018-a-reply-that-leaves-work-for-later.md)
 
 ### Date
 
@@ -54,3 +55,7 @@ progress stops.
 * An agent gets up to three chances to fix the tests of a turn, and the user sees what remains.
 * A finding that the agent cannot fix ends the turn after one block, because the findings do not change.
 * `gradle check` runs TLC, which needs the jar `tla2tools` of `mise.toml`.
+* The Stop guard of a reply of [ADR 018](018-a-reply-that-leaves-work-for-later.md) blocks beside this hook with a
+  count of its own, so an agent can continue up to twice `stop-blocks` times after a prompt. A subagent can continue
+  up to twice `stop-blocks` times as well, because the question about its report and the check of the findings of its
+  report each block it at most `stop-blocks` times.

@@ -3,18 +3,18 @@ name: adversarial-review
 description: Review the code of a whole repository adversarially for defects of functional correctness, safety and security, robustness, maintainability and readability, architecture, and documentation, and for fixes that hide a defect instead of removing its cause, and report only the defects that a reproduction or the exact lines show. Use when the user asks for an adversarial, critical, deep, or security review of a repository or a code base, asks to find the bugs or the weak points of a project, or wants an audit before a release. Runs the deterministic checks of code-slop first, gives each area to an independent reviewer (a subagent in Claude Code and Codex), lets a second pass try to disprove each finding, and writes `build/code-slop/adversarial-review.md`. Changes nothing in the repository. For a change, a branch, a commit range, or a pull request, use adversarial-review-diff.
 license: MIT
 metadata:
-  version: "2026-12_rev3"
+  version: "2026-12_rev4"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
 # Adversarial review of a repository
 
-With this skill, the agent tries to break the code of a repository and reports only the defects that it can show.
-One reviewer per area looks for defects without the findings of the other reviewers. Disprovers then try to disprove
-each finding, and the report lists the findings that survive, the most severe first. Each finding names the cause of
-its defect, and its fix removes that cause where it starts. The reviewers report a workaround, a shortcut, or a
-weakened check as a defect, and they never propose one as a fix. The agent changes nothing in the repository. It
-writes its report and works in scratch copies outside the repository.
+With this skill, the agent tries to break the code of a repository and reports only the defects that it can show. One
+reviewer per area looks for defects without the findings of the other reviewers. Disprover subagents then try to
+disprove each finding, and the report lists the findings that survive, the most severe first. Each finding names the
+cause of its defect, and its fix removes that cause where it starts. The reviewers report a workaround, a shortcut, or a
+weakened check as a defect, and they never propose one as a fix. The agent changes nothing in the repository. It writes
+its report and works in scratch copies outside the repository.
 
 ## Client and paths
 
@@ -26,8 +26,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
   the reviewer of the area checks.
 - `profiles/<language>/` holds what the general rules leave to a language: the doc comments and the messages in
   `profiles/<language>/comments/profile.toml`, and the test frameworks and their native tools in the other profiles.
-- `references/briefs.md` holds the briefs of the reviewers and of the disproving pass, and
-  `references/report-template.md` the report.
+- `references/briefs.md` holds the briefs of the reviewers, of the disproving pass, and of the verification pass of
+  `adversarial-review-diff`, and `references/report-template.md` the report.
 
 The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
 or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that
@@ -42,12 +42,14 @@ or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slo
 
 ## Rules of the review
 
-A subagent knows only its brief, so every brief repeats these rules.
+A subagent gets only its brief, so every brief repeats these rules.
 
 1. **Read-only.** Do not edit, commit, check out, stash, fetch, or add a worktree in the repository, and do not run its
-   build there, because a build writes its output. Outside the repository, write only the report with the `.gitignore`
-   of its folder, the files of the scratch directory, and the caches of the build tools. Set `TMPDIR` to a folder of
-   the scratch directory.
+   build there, because a build writes its output. The one exception is the last step of `adversarial-review-diff`:
+   The session runs `code-slop review-record`, which writes the record of the review into the Git directory of the
+   repository. A subagent never runs it. Outside the repository, write only the report with the `.gitignore` of its
+   folder, the files of the scratch directory, and the caches of the build tools. Set `TMPDIR` to a folder of the
+   scratch directory.
 2. **No effect outside the machine.** Do not push, post, comment, approve, deploy, or send a message, do not change
    anything on another system, and do not call a production system. A network access only reads, such as a pull
    request, its commits, or the dependencies of a build. A reproduction runs in a scratch copy, with local fakes in
@@ -137,7 +139,7 @@ A subagent knows only its brief, so every brief repeats these rules.
 5. **Merge.** Merge the findings as the reviewers return them. Findings with the same cause at the same place become
    one, with the rule of the first area and the names of the others. A cause with effects at different places gives
    one finding per effect, each naming the shared cause and fix. Remove a finding that `checks.txt` already reports.
-   A finding without the evidence that its group names becomes a question of the report.
+   A finding without the evidence of its group becomes a question of the report.
 
 6. **Disproving pass.** Give the merged findings to new subagents with the disproving brief of
    `references/briefs.md`, because a reviewer tends to defend its own findings. Three disprovers check the findings by

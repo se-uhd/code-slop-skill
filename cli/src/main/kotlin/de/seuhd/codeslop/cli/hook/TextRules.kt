@@ -37,12 +37,16 @@ data class Text(
 /**
  * What the writing rules find in texts. [blocking] holds the findings of the rules that may block a text of its kind,
  * and [notes] those of the other deterministic rules, which reach the agent only as a note. [failures] holds the
- * reasons why the rules could not run.
+ * reasons why the rules could not run. [deferred] holds the findings of `no-deferred-work`, which `[session]
+ * deferred-work` switches on: the passages that the hooks ask the agent about, also where the other rules of a report
+ * and a reply are off. [reasons] holds those of them that name why a step waits, which an answer skips (ADR 019).
  */
 data class TextFindings(
     val blocking: List<Violation> = emptyList(),
     val notes: List<Violation> = emptyList(),
-    val failures: List<String> = emptyList()
+    val failures: List<String> = emptyList(),
+    val deferred: List<Violation> = emptyList(),
+    val reasons: List<Violation> = emptyList()
 )
 
 /**

@@ -49,8 +49,10 @@ class SkillBriefsTest {
 
         assertThat(briefs.keys).contains(
             "adversarial-review/references/briefs.md: Brief of a reviewer",
-            "adversarial-review/references/briefs.md: Addition to the brief of a reviewer of a change",
-            "adversarial-review/references/briefs.md: Brief of the disproving pass"
+            "adversarial-review-diff/references/briefs.md: Addition to the brief of a reviewer of a change",
+            "adversarial-review-diff/references/briefs.md: Line of the run",
+            "adversarial-review/references/briefs.md: Brief of the disproving pass",
+            "adversarial-review/references/briefs.md: Brief of the verification pass"
         )
         assertThat(blocking.filterValues { it.isNotEmpty() }).isEmpty()
     }

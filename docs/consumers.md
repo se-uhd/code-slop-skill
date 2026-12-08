@@ -34,6 +34,9 @@ The step fails in these cases:
 - the URL of `http:code-slop-cli` in `mise.toml` names another version than its `version` key, because the jar then
   has another name or prints another version;
 - the jar that runs is not the version or the checksum that `mise.toml` pins;
+- with `[review] required = true`, the hook `pre-push` of `vendor` is missing, an own `pre-push` does not run the copy
+  `code-slop-pre-push` next to it as a command, or no `[hooks] postinstall` of mise sets `core.hooksPath` to
+  `[hook] git-hooks-path` ([design.md](design.md#hook-of-git));
 - `.claude/settings.json` or `.codex/hooks.json` lacks a registration of the launcher for an event that it needs, or
   registers it for an event that it does not handle. The message holds the snippet to add, and `[vendor]
   registrations` names the agents whose files the repository keeps, `["claude", "codex"]` by default.
@@ -56,7 +59,9 @@ Java 17 or later and the jar that the mise configuration of the repository pins,
 runner reads the pin of `http:code-slop-cli` from the first of `mise.toml`, `.mise.toml`, `mise/config.toml`,
 `.mise/config.toml`, `.config/mise.toml`, and `.config/mise/config.toml` that names the tool, as an inline table or as
 a table `[tools."http:code-slop-cli"]` of its own. It finds the jar and the pinned Java in the data directory of mise,
-so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well.
+so a commit from the dialog of an IDE without mise on the `PATH` checks its message as well. It finds the repository
+from its own directory without the `GIT_DIR` that Git sets for a hook in a linked worktree, so a commit or a push from
+a linked worktree runs the jar that this worktree pins.
 
 The runner takes the first Java of version 17 or later: the Java that mise pins, then the Java of `mise which java`,
 then `JAVA_HOME`, then the `java` of the `PATH`. It skips a Java that the file `release` of its home names as older.
@@ -81,7 +86,7 @@ new version ([release.md](release.md)).
 
 ## Take the avoided words from the glossary
 
-A repository with a glossary in the format of ai-slop can name it in `code-slop.toml`, so that the checks refuse the
+A glossary in the format of ai-slop can join the configuration in `code-slop.toml`, so that the checks refuse the
 words of its table of vocabulary to avoid whose scope starts with `Retired` ([checks.md](checks.md)):
 
 ```toml
@@ -146,16 +151,28 @@ post-tools = [{ name = "mcp__chat__post_message", fields = ["text"] }]
 briefs = true
 # The report of a subagent, which it rewrites while it has findings.
 reports = true
-# A note about the findings in the last reply, at the next prompt. A reply never blocks.
+# A note about the findings in the last reply, at the next prompt. No finding in a reply blocks, apart from the
+# question of deferred-work below.
 replies = true
+# The rule no-deferred-work in the reports and the replies: before a report goes back or a turn ends, the agent answers
+# a question about each passage that names a later time or open work, under the limit stop-blocks (ADR 019). It works
+# without reports and replies.
+deferred-work = true
 ```
 
-The registrations follow the parts. `vendor --check` needs `PreToolUse` of `claude-settings.json` and
-`codex-hooks.json` only with `posts = true`, and the handlers of Codex with `--session` only when `[session]` switches
-a part on. Claude Code runs the parts of `[session]` from the hooks of the plugin, so a repository adds nothing to
-`.claude/settings.json` for them. A tool of `post-tools` also needs a `PreToolUse` group with a matcher for the tool,
-such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and `.codex/hooks.json`, and `vendor --check`
-fails without it. In pi, `name` matches the name under which the extension of the MCP server registers the tool.
+The registrations follow the parts. `vendor --check` needs the group `Bash` of `PreToolUse` of `claude-settings.json`
+and `codex-hooks.json` only with `posts = true` or `[review] required = true`, the groups of the edit tools of
+`PreToolUse` (`Edit|Write|MultiEdit` and `apply_patch`) only with `[review] required = true`, for the guard of a push,
+and the handlers of Codex with `--session` only when `[session]` switches a part on. Claude Code runs the parts of
+`[session]` from the hooks of the plugin, so a repository with the plugin adds nothing to `.claude/settings.json` for
+them. A repository that does not install the plugin, such as code-slop itself, adds the groups of
+`plugins/code-slop/hooks/hooks.json` with its launcher and `--session` for the parts that it switches on:
+`UserPromptSubmit` for each part, `Stop` for `replies` and `deferred-work`, and `PreToolUse` with the matcher
+`Agent|SendMessage` for `briefs` and `SubagentHandback` for `reports` and `deferred-work`. `vendor --check` accepts
+these groups next to those of `claude-settings.json`. A tool of `post-tools` also needs a `PreToolUse` group with a
+matcher for the tool, such as `"matcher": "mcp__chat__post_message"`, in `.claude/settings.json` and
+`.codex/hooks.json`, and `vendor --check` fails without it. In pi, `name` matches the name under which the extension of
+the MCP server registers the tool.
 
 Coffee Kitty sets none of `stop-texts`, `posts`, and `[session]`, and keeps the commit check that it has, so the agent
 of a student gets feedback after an edit and nothing new blocks (K1 of the architecture).

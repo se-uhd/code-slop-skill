@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.MethodSource
 
 /**
  * The cases of `scripts/test-check-commit-message.sh` of coffee-kitty and campus-coffee-consumption, with the format of
- * a required body of bullets and lowercase scopes that their `[commit]` tables choose.
+ * a required body of bullets and lowercase scopes that their `[commit]` tables set.
  */
 class CommitMessageTest {
     private val checker = CommitMessage(BULLETS)

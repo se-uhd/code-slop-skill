@@ -3,7 +3,7 @@ name: domain-model
 description: "Model the stored classes of an app and the rules for their values in Alloy, check the model against the code, and draw it as a PlantUML class diagram. Use when a stored class or one of its properties changes in an app with a domain model, when the user asks where the layers of an app state different limits for a value, such as the length of a name in the API and in the database, or to review or draw the domain as a class diagram. The commands that write and check a diagram need the JVM library code-slop-models, and without it, the skill runs the Alloy Analyzer by hand. For a flow of states and steps, use statechart."
 license: MIT
 metadata:
-  version: "2026-12_rev3"
+  version: "2026-12_rev4"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
@@ -59,7 +59,7 @@ hand, and tell the user that no check compares the diagram with the model (`diag
   `abstract sig Status {}` and `one sig OPEN, PAID, CANCELED extends Status {}`.
 - A field of a value sig, such as `Text`, `Number`, or `Bool`, stands for the values of a property at the limits of its
   rules. The one sigs of `Text` and `Number` name these values, such as `ShortText`, `LongestText`, `TooLongText`,
-  `BelowMin`, `Min`, `Max`, and `AboveMax`. A one sig can also name a value that the store refuses, such as
+  `BelowMin`, `Min`, `Max`, and `AboveMax`. A one sig can also stand for a value that the store refuses, such as
   `TextWithNul` for a text column of PostgreSQL. Do not use the built-in sig `String` for a property: The Alloy Analyzer
   has no string atom without a literal, so the class has no instance, and the class diagram fails.
 - The predicate `valid<Sig><Field>` states which of these values the code accepts for a property, and a function

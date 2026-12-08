@@ -14,7 +14,8 @@ import java.nio.file.Path
  * The end of a turn. It scans the test files that the session touched (ADR 010), and the texts of the touched files
  * where `[hook] stop-texts` asks for it. It compares the baseline with the one at the start of the turn (ADR 012). The
  * [StopGuard] then decides whether the agent goes on (ADR 003). The turn belongs to the worktree of its `cwd`, or to
- * the project when the agent ended the turn outside of it.
+ * the project when the agent ended the turn outside of it. The notes of the [PushWatch] and the [Reminder] go only to
+ * the user (ADR 016), where the turn or the upstream commit of the branch requires review records.
  */
 class StopHook(
     private val worktrees: Worktrees,
@@ -50,18 +51,34 @@ class StopHook(
                 }
 
                 decision is StopGuard.Decision.Allow && decision.message != null -> {
-                    mapOf("systemMessage" to decision.message + note)
+                    mapOf(SYSTEM_MESSAGE to decision.message + note)
                 }
 
                 result.failures.isNotEmpty() -> {
-                    mapOf("systemMessage" to result.failures.joinToString("\n"))
+                    mapOf(SYSTEM_MESSAGE to result.failures.joinToString("\n"))
                 }
 
                 else -> {
                     null
                 }
             }
-        return HookOutput(CheckResult.EXIT_CLEAN, json?.let(Json::write).orEmpty())
+        // ADR-016 the notes for the user only, which the Stop guard of ADR 003 never counts as findings
+        val required = ReviewHooks.required(root, config)
+        val watch = if (required || PushWatch.audited(root)) PushWatch(root, config) else null
+        val pushes = watch?.notes().orEmpty()
+        val user = pushes + listOfNotNull(Reminder(root).takeIf { required }?.note(config, event.sessionId))
+        val output = HookOutput(CheckResult.EXIT_CLEAN, withUser(json, user)?.let(Json::write).orEmpty())
+        watch?.shown(pushes)
+        return output
+    }
+
+    private fun withUser(
+        json: Map<String, String>?,
+        user: List<String>
+    ): Map<String, String>? {
+        if (user.isEmpty()) return json
+        val message = (listOfNotNull(json?.get(SYSTEM_MESSAGE)) + user).joinToString("\n")
+        return json.orEmpty() + (SYSTEM_MESSAGE to message)
     }
 
     private fun uncommitted(
@@ -124,4 +141,8 @@ class StopHook(
         touched.entries.fold(CheckResult()) { sum, (root, relative) ->
             sum + check(root, record.config(root), relative)
         }
+
+    private companion object {
+        const val SYSTEM_MESSAGE = "systemMessage"
+    }
 }

@@ -17,10 +17,10 @@ import java.nio.file.Path
 
 /**
  * The writing rules for the texts that the hooks check outside of the files of a repository (`TextRules`). Each text
- * gets the rules of its kind, such as `post` or `brief`, and the words that the repository avoids
- * (`no-avoided-words-in-messages`) as notes. The rules that refuse a text of a kind are those of `hooks/texts.toml` of
- * the plugin, and every other finding is a note. An exemption comment in an HTML comment exempts a line or a block, and
- * `allow-file` outside of code every text of the call.
+ * gets the rules of its kind, such as `post` or `brief`, and the avoided words as notes. The rules that refuse a text
+ * of a kind are those of `hooks/texts.toml` of the plugin, and every other finding is a note. `no-deferred-work` finds
+ * only where `[session] deferred-work` is true (ADR 019). An exemption comment in an HTML comment exempts a line or a
+ * block, the label of a list also the items of the list, and `allow-file` outside of code every text of the call.
  */
 class WritingTexts(
     private val catalog: Catalog = Catalog.bundled,
@@ -54,11 +54,19 @@ class WritingTexts(
                     checks.findings(passages) + vocabulary(root, config, rules, passages)
                 }.distinct()
                 .filterNot { finding ->
+                    val lines = listOfNotNull(finding.line, finding.label)
                     finding.rule in everywhere ||
-                        exemptions[finding.path]?.covers(finding.rule, finding.line - 1) == true
+                        lines.any { exemptions[finding.path]?.covers(finding.rule, it - 1) == true }
                 }
-        val (block, notes) = found.partition { it.rule in blocking[kind.key].orEmpty() }
-        return TextFindings(block.map(::violation), notes.map(::violation))
+        val (deferred, others) = found.partition { it.rule == DEFERRED_WORK }
+        val (block, notes) = others.partition { it.rule in blocking[kind.key].orEmpty() }
+        val asked = if (config.bool(DEFERRED_WORK_SWITCH) == true) deferred else emptyList()
+        return TextFindings(
+            block.map(::violation),
+            notes.map(::violation),
+            deferred = asked.map(::violation),
+            reasons = asked.filter { it.reason }.map(::violation)
+        )
     }
 
     private fun violation(finding: WritingFinding) = Violation(finding.path, finding.line, finding.message)
@@ -90,6 +98,8 @@ class WritingTexts(
 
     companion object {
         private const val CODE_LINE = "\u0000"
+        private const val DEFERRED_WORK = "no-deferred-work"
+        private const val DEFERRED_WORK_SWITCH = "session.deferred-work"
 
         /** The passages of [text] in the kind of [kind]: Markdown blocks, or one line for a title. */
         fun passages(

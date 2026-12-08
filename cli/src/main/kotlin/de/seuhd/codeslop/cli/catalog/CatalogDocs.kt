@@ -74,7 +74,17 @@ class CatalogDocs(
                 appendLine()
             }
             rule.config.string("convention")?.let {
-                appendLine(wrap("Convention: $it. A finding is a candidate until `[writing] conventions` names it."))
+                val effect =
+                    if (rule.catalog == TESTS) {
+                        "The scanner reports a finding only where `[tests] conventions` names the rule."
+                    } else {
+                        "A finding is a candidate until `[writing] conventions` names it."
+                    }
+                appendLine(wrap("Convention: $it. $effect"))
+                appendLine()
+            }
+            rule.config.string("judgment")?.let {
+                appendLine(wrap("Judgment: $it"))
                 appendLine()
             }
             val exemption = rule.config.string("exemption") ?: "code-slop: allow ${rule.id} <reason>"
@@ -123,6 +133,8 @@ class CatalogDocs(
                     .map { "`$it`" }
         ).joinToString(", ")
 }
+
+private const val TESTS = "tests"
 
 internal fun wrap(
     text: String,

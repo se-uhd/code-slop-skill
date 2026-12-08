@@ -78,6 +78,156 @@ class VendorTest {
     }
 
     @Test
+    fun `writes the hook pre-push with review required, and needs the postinstall of mise that turns it on`() {
+        write("hooks/pre-push", $$"#!/bin/sh\nexec sh \"$root/.claude/hooks/code-slop.sh\" check-review\n")
+        val required =
+            Config(
+                mapOf(
+                    "review" to mapOf("required" to true),
+                    "vendor" to mapOf("runner" to "tools/code-slop.sh", "launcher" to "tools/code-slop-hook.sh")
+                )
+            )
+
+        vendor(config = required).write()
+        val withoutPostinstall = vendor(config = required).check()
+        repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath .githooks\"\n")
+        val withPostinstall = vendor(config = required).check()
+
+        assertThat(Files.isExecutable(file(".githooks/pre-push"))).isTrue()
+        assertThat(file(".githooks/pre-push")).content().contains("tools/code-slop.sh").doesNotContain(".claude/hooks")
+        assertThat(withoutPostinstall.violations.map { it.path to it.message }).singleElement().satisfies({
+            assertThat(it.first).isEqualTo("mise.toml")
+            assertThat(it.second).contains("core.hooksPath .githooks")
+        })
+        assertThat(withPostinstall.violations).isEmpty()
+        assertThat(vendor().files().keys).noneMatch { it.endsWith("pre-push") }
+    }
+
+    @Test
+    fun `keeps a pre-push of the repository, which has to run the hook of vendor next to it as a command`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        repository.write("mise.toml", "[hooks]\npostinstall = [\"git config core.hooksPath tools/hooks\"]\n")
+        val required = required("hook" to mapOf("git-hooks-path" to "tools/hooks"))
+        repository.write("tools/hooks/pre-push", "#!/bin/sh\nmake lint\n")
+
+        val written = vendor(config = required).write()
+        val without = vendor(config = required).check()
+        val named =
+            listOf(
+                "#!/bin/sh\n# TODO: call code-slop check-review here\nexit 0\n",
+                "#!/bin/sh\nmake lint # then $CALLED\nexit 0\n",
+                "#!/bin/sh\nmake lint && code-slop check-review --pre-push \"$@\"\n",
+                "#!/bin/sh\necho \"skipping $CALLED for now\"; exit 0\n",
+                $$"#!/bin/sh\nexit 0\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
+                $$"#!/bin/sh\nfalse && \"$(dirname \"$0\")/$$CALLED\" \"$@\"\n",
+                $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\"\necho \"other checks passed\"\n",
+                $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" &\n"
+            ).map { checked(required, it) }
+        val calls =
+            listOf(
+                $$"#!/bin/sh\nmake lint && \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n",
+                $$"#!/bin/sh\nset -e\nmake lint\nexec tools/hooks/$$CALLED \"$@\"\n",
+                $$"#!/bin/sh\nsh \"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n" +
+                    "git lfs pre-push \"$@\"\n"
+            ).map { checked(required, it) }
+
+        assertThat(file("tools/hooks/pre-push")).content().startsWith("#!/bin/sh\n")
+        assertThat(file("tools/hooks/$CALLED")).content().isEqualTo("#!/bin/sh\nexec check-review\n")
+        assertThat(Files.isExecutable(file("tools/hooks/$CALLED"))).isTrue()
+        assertThat(written.exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+        assertThat(written.notes).anyMatch { it.startsWith("tools/hooks/pre-push:") && CALLED in it }
+        assertThat(named.flatMap { it.violations } + without.violations)
+            .allSatisfy {
+                assertThat(it.path).isEqualTo("tools/hooks/pre-push")
+                assertThat(it.message).contains(CALLED)
+            }.hasSize(9)
+        assertThat(calls.flatMap { it.violations }).isEmpty()
+    }
+
+    @Test
+    fun `keeps the hook that the own pre-push calls as one that exits 0 after reviews are no longer required`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        write("hooks/pre-push-stub", "#!/bin/sh\nexit 0\n")
+        repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath .githooks\"\n")
+        repository.write(
+            ".githooks/pre-push",
+            $$"#!/bin/sh\n\"$(dirname \"$0\")/$$CALLED\" \"$@\" || exit 1\n"
+        )
+
+        vendor(config = required()).write()
+        val off = vendor().write()
+        val stub = Files.readString(file(".githooks/$CALLED"))
+        val check = vendor().check()
+        repository.write(".githooks/pre-push", "#!/bin/sh\nmake lint\n")
+        val dropped = vendor().write()
+
+        assertThat(off.notes).contains("Wrote .githooks/$CALLED.").noneMatch { it.startsWith("Deleted") }
+        assertThat(stub).isEqualTo("#!/bin/sh\nexit 0\n")
+        assertThat(check.violations).isEmpty()
+        assertThat(dropped.notes).contains("Deleted .githooks/$CALLED.")
+        assertThat(file(".githooks/$CALLED")).doesNotExist()
+        assertThat(vendor().check().violations).isEmpty()
+    }
+
+    private fun checked(
+        config: Config,
+        hook: String
+    ): CheckResult {
+        repository.write("tools/hooks/pre-push", hook)
+        return vendor(config = config).check()
+    }
+
+    @Test
+    fun `deletes the hook pre-push of the manifest when reviews are no longer required or its directory changed`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        repository.write("mise.toml", "[hooks]\npostinstall = \"git config core.hooksPath tools/hooks\"\n")
+        val moved = required("hook" to mapOf("git-hooks-path" to "tools/hooks"))
+
+        vendor(config = required()).write()
+        val renamed = vendor(config = moved).check()
+        val move = vendor(config = moved).write()
+        val off = vendor().check()
+        val delete = vendor().write()
+
+        assertThat(renamed.violations.map { it.path })
+            .contains(".githooks/pre-push", "tools/hooks/pre-push")
+            .doesNotContain(".claude/code-slop/vendor.tsv")
+        assertThat(move.notes).contains("Deleted .githooks/pre-push.", "Wrote tools/hooks/pre-push.")
+        assertThat(off.violations.map { it.path }).containsExactly("tools/hooks/pre-push")
+        assertThat(delete.notes).contains("Deleted tools/hooks/pre-push.")
+        assertThat(listOf(file(".githooks"), file("tools"))).allMatch { Files.notExists(it) }
+        assertThat(vendor().check().violations).isEmpty()
+    }
+
+    @Test
+    fun `names each violation of the mise configuration, the pin of the jar and the hooks path both`() {
+        write("hooks/pre-push", "#!/bin/sh\nexec check-review\n")
+        val jar = Files.writeString(work.resolve("code-slop-cli-1.jar"), "jar")
+        repository.write(
+            "mise.toml",
+            "[tools]\n\"http:code-slop-cli\" = { version = \"2\", url = \"https://x/2.jar\" }\n"
+        )
+
+        vendor(config = required()).write()
+        val check =
+            Vendor(
+                repository.root,
+                required(),
+                Resources(plugin),
+                "1",
+                jarPin = JarPin(repository.root, jar)
+            ).check()
+
+        assertThat(check.violations.filter { it.path == "mise.toml" }.map { it.message })
+            .hasSize(2)
+            .anyMatch { "code-slop 2" in it }
+            .anyMatch { "core.hooksPath .githooks" in it }
+    }
+
+    private fun required(vararg entries: Pair<String, Any>) =
+        Config(mapOf("review" to mapOf("required" to true), *entries))
+
+    @Test
     fun `chooses the language of a test file with a name that Git quotes`() {
         repository.git("rm", "-q", "src/test/kotlin/ATest.kt")
         repository.write("src/test/kotlin/ÄpfelTest.kt", "class ÄpfelTest\n")
@@ -158,6 +308,16 @@ class VendorTest {
     }
 
     @Test
+    fun `names an event of the launcher that the settings of Claude Code do not register`() {
+        write("hooks/claude-settings.json", STOP_HOOK)
+        vendor().write()
+
+        val check = vendor().check()
+
+        assertThat(check.violations.map { it.path }).containsExactly(".claude/settings.json")
+    }
+
+    @Test
     fun `leaves out a launcher that the configuration turns off`() {
         vendor(config = config("pi-extension" to "", "skills" to listOf("review-tests"))).write()
 
@@ -197,6 +357,7 @@ class VendorTest {
             ".claude/skills/adversarial-review/references/briefs.md",
             ".claude/skills/adversarial-review/references/report-template.md",
             ".claude/skills/adversarial-review-diff/SKILL.md",
+            ".claude/skills/adversarial-review-diff/references/briefs.md",
             ".claude/code-slop/catalog/rules/review.toml"
         )
         assertThat(files.keys).noneMatch { it.startsWith(".claude/skills/review-tests") }
@@ -289,6 +450,8 @@ class VendorTest {
             ".claude/skills/review-tests-diff/SKILL.md",
             ".claude/skills/review-tests-diff/NEW.md"
         )
+        assertThat(check.violations.single { it.path.endsWith("SKILL.md") }.message)
+            .contains(".claude/skills/review-tests-diff/NEW.md")
         assertThat(write.exitCode).isEqualTo(CheckResult.EXIT_VIOLATIONS)
         assertThat(file(".claude/skills/review-tests/references/extra.md")).exists()
     }
@@ -468,5 +631,11 @@ class VendorTest {
 
         assertThat(write.violations).isEmpty()
         assertThat(vendor("2").check().exitCode).isEqualTo(CheckResult.EXIT_CLEAN)
+    }
+
+    private companion object {
+        const val CALLED = "code-slop-pre-push"
+        const val STOP_HOOK =
+            """{"hooks":{"Stop":[{"hooks":[{"type":"command","command":".claude/hooks/code-slop-hook.sh"}]}]}}"""
     }
 }

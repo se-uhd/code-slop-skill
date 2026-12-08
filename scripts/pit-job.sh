@@ -2,19 +2,27 @@
 # Runs one job of PIT as .github/workflows/pitest.yml does (ADR 011):
 #
 #   scripts/pit-job.sh <full|changed> "<tasks>" ["<packages>"] ["<excluded packages>"]
+#   scripts/pit-job.sh merge "<tasks>" <shards>
 #   scripts/pit-job.sh dependencies <archive>
 #
 # <tasks> are the PIT tasks of the job, such as ":cli:pitest" or ":detekt:pitest :models:pitest". The packages of cli
 # that the job takes or leaves out are names such as "checks" or "catalog hook". PIT_GRADLE_ARGS holds more arguments
-# for Gradle. When CI is set, Gradle verifies the dependencies strictly (ADR 002).
+# for Gradle. When CI is set, Gradle verifies the dependencies strictly (ADR 002). PIT_SHARD, such as 2/3, runs one
+# shard of the job: the classes that `code-slop mutation --list-shard` gives it from the costs in the report of the
+# last full run in build/pit-reports/ (ADR 011). PIT_REPORT_KEY names that report, the same for all shards of a job.
 #
 # - full runs PIT over every class of the job. It then keeps the report of each subproject, the classes of the job
-#   without a mutant, and the commit of the run in build/pit-reports/, which CI keeps for the runs of later changes.
-#   The report names the first test that killed a mutant, which is enough for the choice of the classes of a change
-#   (docs/mutation-testing.md).
+#   without a mutant, the commit of the run, and its mise.toml in build/pit-reports/, which CI keeps for the runs of
+#   later changes. The report names the first test that killed a mutant, which is enough for the choice of the classes
+#   of a change (docs/mutation-testing.md).
 # - changed runs PIT over the classes that the change since the commit in build/pit-reports/ can affect, as
 #   `code-slop mutation --targets` chooses them from the report. The commit has to be an ancestor of PIT_BASE (default
-#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job.
+#   HEAD), such as the base branch of a pull request. Without a report, it runs PIT over every class of the job. A
+#   change of mise.toml affects no class when it changes only comment lines, blank lines, and the pins of
+#   $unreadTools.
+# - merge joins the reports that the <shards> shards of a full run of the job keep in build/pit-parts/<shard>/ into the
+#   report of the job in build/pit-reports/, which CI keeps for the runs of later changes. It fails unless all shards
+#   split by the same report and no class ran in two shards.
 # - dependencies downloads the dependencies that the Gradle runs of the other modes read, without a run of PIT, and
 #   packs the dependency cache of Gradle into <archive>. One job of a CI run does this for its jobs of PIT. These jobs
 #   read the archive that PIT_DEPENDENCIES names and run Gradle offline, so that they send no request to Maven Central
@@ -29,9 +37,13 @@ set -euo pipefail
 
 mode=$1 tasks=$2 packages=${3:-} excluded=${4:-}
 reports=build/pit-reports
+shard=${PIT_SHARD:-1/1}
 subprojects=(cli detekt models)
 # The files that no class, test, or build of a subproject reads, so that a change of them affects no mutant.
 unread='docs/**,.github/**,scripts/**,README.md,CHANGELOG.md,GLOSSARY.md,AGENTS.md,CLAUDE.md,LICENSE,qodana.yaml'
+# The tools of mise.toml that no build, test, or run of PIT starts or reads: the checks of the workflows, and the
+# release of code-slop that .githooks/pre-push runs, whose pin moves after each release. Each has its pin on one line.
+unreadTools='actionlint|zizmor|shellcheck|http:code-slop-cli'
 read -r -a gradleArgs <<< "${PIT_GRADLE_ARGS:-}"
 [ -z "${CI:-}" ] || gradleArgs+=(--dependency-verification strict)
 
@@ -103,51 +115,155 @@ pit() {
     return 1
 }
 
+# The lines of the mise.toml $1 that a build or a test can read: all lines but the comment lines, the blank lines, and
+# the pins of $unreadTools in the table [tools].
+miseSettings() {
+    awk -v unread="^[\"]?($unreadTools)[\"]?[[:space:]]*=" '
+        /^[[:space:]]*\[/ { table = $0 }
+        /^[[:space:]]*(#|$)/ { next }
+        table ~ /^\[tools\][[:space:]]*(#.*)?$/ && $0 ~ unread { next }
+        { print }
+    ' "$1"
+}
+
+# Whether the mise.toml files $1 and $2 hold the same settings. A file with a multi-line string differs, since a line in
+# the string can look like a comment or a pin.
+sameMise() {
+    ! grep -qF -e '"""' -e "'''" "$1" "$2" && [ "$(miseSettings "$1")" = "$(miseSettings "$2")" ]
+}
+
 code_slop() {
     local jars=(cli/build/libs/code-slop-cli-*.jar)
     java -jar "${jars[0]}" "$@"
 }
 
-if [ "$mode" = full ]; then
-    pit :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
+testClasses=()
+for project in "${projects[@]}"; do testClasses+=(":$project:testClasses"); done
+
+# Runs PIT over every class of the shard $shard of the job, and writes the classes of each subproject to
+# build/pit-shard/<project>, or none. The costs come from the reports in $reports, or from the sizes of the classes.
+pitShard() {
+    local project classes
+    gradle :cli:shadowJar ${testClasses[@]+"${testClasses[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
+    mkdir -p build/pit-shard
+    for project in "${projects[@]}"; do
+        classes=$(code_slop mutation --tool pit --list-shard --shard "$shard" --project "$project" \
+            --include "$included" --exclude "$left" "$reports/$project.xml")
+        echo "$classes" > "build/pit-shard/$project"
+        if [ "$classes" = none ]; then
+            echo "Shard $shard of the job holds no class of $project."
+        else
+            echo "PIT over $(tr ',' '\n' <<< "$classes" | wc -l | tr -d ' ') classes of $project in shard $shard."
+            pit ":$project:pitest" "-PpitTargets=$classes"
+        fi
+    done
+}
+
+if [ "$mode" = merge ]; then
+    count=$packages parts=()
+    for part in build/pit-parts/*/; do
+        [ ! -d "$part" ] || parts+=("$part")
+    done
+    if [ "${#parts[@]}" -ne "$count" ]; then
+        echo "pit-job.sh: the job has $count shards, but build/pit-parts/ holds the reports of ${#parts[@]}" >&2
+        exit 1
+    fi
+    if [ "$(cat "${parts[@]/%/commit}" | sort -u | wc -l)" -ne 1 ]; then
+        echo "pit-job.sh: the shards of the job ran on different commits" >&2
+        exit 1
+    fi
+    # ADR-011 shards that split by different reports can leave a class in no shard, and they put another in two
+    if [ "$(cat "${parts[@]/%/key}" | sort -u | wc -l)" -ne 1 ]; then
+        echo "pit-job.sh: the shards of the job split its classes by different reports" >&2
+        exit 1
+    fi
+    for project in "${projects[@]}"; do
+        twice=$(cat "${parts[@]/%/$project.classes}" | tr ',' '\n' | grep -v '^none$' | sort | uniq -d | head -n 1)
+        if [ -n "$twice" ]; then
+            echo "pit-job.sh: $twice of $project ran in two shards of the job" >&2
+            exit 1
+        fi
+    done
     rm -rf "$reports"
     mkdir -p "$reports"
     for project in "${projects[@]}"; do
+        {
+            echo '<?xml version="1.0" encoding="UTF-8"?>'
+            echo '<mutations partial="true">'
+            cat "${parts[@]/%/$project.xml}" | grep '^<mutation ' || true
+            echo '</mutations>'
+        } > "$reports/$project.xml"
+        cat "${parts[@]/%/$project.unmutated}" | sort -u > "$reports/$project.unmutated"
+    done
+    cp "${parts[0]}commit" "${parts[0]}mise.toml" "$reports/"
+    exit 0
+fi
+
+if [ "$mode" = full ]; then
+    if [ "$shard" = 1/1 ]; then
+        pit :cli:shadowJar "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
+    else
+        pitShard
+    fi
+    rm -rf "$reports"
+    mkdir -p "$reports"
+    echo "${PIT_REPORT_KEY:-}" > "$reports/key"
+    for project in "${projects[@]}"; do
+        classes=$included
+        [ "$shard" = 1/1 ] || classes=$(cat "build/pit-shard/$project")
+        echo "$classes" > "$reports/$project.classes"
+        if [ "$classes" = none ]; then
+            echo '<mutations/>' > "$reports/$project.xml"
+            : > "$reports/$project.unmutated"
+            continue
+        fi
         cp "$project/build/reports/pitest/mutations.xml" "$reports/$project.xml"
-        code_slop mutation --tool pit --list-unmutated --project "$project" --include "$included" --exclude "$left" \
+        code_slop mutation --tool pit --list-unmutated --project "$project" --include "$classes" --exclude "$left" \
             "$reports/$project.xml" > "$reports/$project.unmutated"
     done
     git rev-parse HEAD > "$reports/commit"
+    cp mise.toml "$reports/mise.toml"
     exit 0
 fi
 
 if [ "$mode" != changed ]; then
-    echo "pit-job.sh: the mode is full, changed, or dependencies, not $mode" >&2
+    echo "pit-job.sh: the mode is full, changed, merge, or dependencies, not $mode" >&2
     exit 64
 fi
 
 if [ ! -s "$reports/commit" ]; then
-    echo "No report of a full run, so PIT runs over every class of the job."
-    pit "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
+    echo "No report of a full run, so PIT runs over every class of the job, or of the shard $shard."
+    if [ "$shard" = 1/1 ]; then
+        pit "${taskList[@]}" ${jobProperties[@]+"${jobProperties[@]}"}
+    else
+        pitShard
+    fi
     exit 0
 fi
 
 commit=$(cat "$reports/commit")
-testClasses=()
-for project in "${projects[@]}"; do testClasses+=(":$project:testClasses"); done
+# A change of mise.toml that keeps the settings of the report, such as a new pin of code-slop, affects no class.
+unchangedMise=
+if [ -s "$reports/mise.toml" ] && sameMise mise.toml "$reports/mise.toml"; then
+    unchangedMise=,mise.toml
+fi
 gradle :cli:shadowJar ${testClasses[@]+"${testClasses[@]}"} ${gradleArgs[@]+"${gradleArgs[@]}"}
 for project in "${projects[@]}"; do
     others=()
     for subproject in "${subprojects[@]}"; do
         [ "$subproject" = "$project" ] || others+=("$subproject/**")
     done
-    ignored="$unread,$(IFS=,; echo "${others[*]-}")"
+    ignored="$unread$unchangedMise,$(IFS=,; echo "${others[*]-}")"
     targets=$(code_slop mutation --tool pit --targets --since "$commit" --base "${PIT_BASE:-HEAD}" \
-        --project "$project" --include "$included" --exclude "$left" --ignore "$ignored" \
+        --project "$project" --include "$included" --exclude "$left" --ignore "$ignored" --shard "$shard" \
         --unmutated "$reports/$project.unmutated" "$reports/$project.xml")
     case "$targets" in
         none)
-            echo "The change since $commit affects no class of $project in this job."
+            if [ "$shard" = 1/1 ]; then
+                echo "The change since $commit affects no class of $project in this job."
+            else
+                echo "The change since $commit affects no class of $project in shard $shard of this job."
+            fi
             ;;
         all)
             pit ":$project:pitest" ${jobProperties[@]+"${jobProperties[@]}"}

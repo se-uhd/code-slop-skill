@@ -3,7 +3,7 @@ name: review-tests
 description: Review the tests of a whole repository for tests that cannot fail when the behavior breaks (tautological tests), tests that fail when only the implementation changes, tests that never run, and flaky tests. Use when the user asks to review, audit, or check the tests or the test quality of a repository, asks whether the tests really test anything, reports that the tests pass while bugs get through, or wants the report of a mutation testing tool used to find tests that kill no mutant. Runs the deterministic scanner first, then judges the candidates and the patterns that need judgment against the test catalog, confirms the strongest findings by changing the code in a scratch copy where the repository runs its tests, and writes `build/code-slop/review-tests.md`. Covers Kotlin, Go, TypeScript and JavaScript, Swift, and shell tests through the profiles of their frameworks. For the tests of one change, use review-tests-diff.
 license: MIT
 metadata:
-  version: "2026-12_rev3"
+  version: "2026-12_rev4"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
@@ -56,8 +56,9 @@ apply the deterministic rules by reading the code, with the examples of the prof
 
 4. **Judgment.** Go through the test files, all of them in a small repository and the files with the most production
    code behind them in a large one, and say which files you read. Apply the rules with the detection class `judgment` or
-   `heuristic`. For every finding, read the production code, and give the evidence that the field `evidence` of its
-   group in `rules/tests.toml` names. A finding of `tests-that-cannot-fail` names a concrete change to the production
+   `heuristic`, and the cases that the field `judgment` of a deterministic rule lists, such as the reason of a gray-box
+   test. For every finding, read the production code, and give the evidence that the field `evidence` of its group in
+   `rules/tests.toml` holds. A finding of `tests-that-cannot-fail` names a concrete change to the production
    code that breaks the behavior while the test passes. A finding of `coupled-to-implementation-details` names a
    refactoring that keeps the behavior and makes the test fail. For a finding of `repeats-production-text`, decide
    whether the text is a contract (a requirement, the API definition, a document) or incidental. Then decide whether the

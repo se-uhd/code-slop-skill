@@ -42,7 +42,8 @@ class PitAdapter : MutationAdapter {
             status = status(element.getAttribute("status")),
             killingTests = killing,
             coveringTests = (killing + succeeding).distinct(),
-            unit = mutatedClass.ifEmpty { null }
+            unit = mutatedClass.ifEmpty { null },
+            testsRun = element.getAttribute("numberOfTestsRun").toIntOrNull() ?: 0
         )
     }
 

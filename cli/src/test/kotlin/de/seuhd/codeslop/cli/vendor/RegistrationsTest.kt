@@ -116,6 +116,101 @@ class RegistrationsTest {
         )
     }
 
+    @Test
+    fun `needs the hooks of the session of Codex for the rule of work for later alone`() {
+        val codex = Json.parse(plugin.read("hooks/codex-hooks.json")) as Map<*, *>
+        val repositoryOnly =
+            (codex["hooks"] as Map<*, *>)
+                .mapValues { (_, groups) ->
+                    (groups as List<*>).filter { "--session" !in it.toString() }
+                }.filterValues { it.isNotEmpty() }
+        write(".codex/hooks.json", Json.write(mapOf("hooks" to repositoryOnly)))
+
+        val parts = violations(listOf("codex"), "[session]\ndeferred-work = true\n")
+
+        assertThat(violations(listOf("codex"))).isEmpty()
+        assertThat(parts.map { it.message.substringBefore(" that runs") }).containsExactlyInAnyOrder(
+            "registers no UserPromptSubmit hook",
+            "registers no SubagentStop hook",
+            "registers no Stop hook"
+        )
+    }
+
+    @Test
+    fun `accepts the groups of the session next to the template in the settings of Claude Code`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        val command = mapOf("type" to "command", "command" to $$"\"$CLAUDE_PROJECT_DIR\"/$$launcher --session")
+        val groups =
+            mapOf(
+                "UserPromptSubmit" to mapOf("hooks" to listOf(command)),
+                "PreToolUse" to mapOf("matcher" to "SubagentHandback", "hooks" to listOf(command)),
+                "Stop" to mapOf("hooks" to listOf(command))
+            )
+        val hooks =
+            (claude["hooks"] as Map<*, *>).mapValues { (event, list) ->
+                (list as List<*>) + listOfNotNull(groups[event])
+            }
+        write(".claude/settings.json", Json.write(mapOf("hooks" to hooks)))
+
+        assertThat(violations(listOf("claude"), "[session]\ndeferred-work = true\n")).isEmpty()
+    }
+
+    @Test
+    fun `needs the hook before a shell command for posts, and the hook before an edit tool only for reviews`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        write(".claude/settings.json", Json.write(mapOf("hooks" to (claude["hooks"] as Map<*, *>) - "PreToolUse")))
+
+        val matchers =
+            violations(listOf("claude"), "[hook]\nposts = true\n").map { violation ->
+                (Json.parse(violation.message.substringAfter(": ")) as Map<*, *>)["matcher"]
+            }
+
+        assertThat(matchers).containsExactly("Bash")
+    }
+
+    @Test
+    fun `needs the hooks of the start and the end of a subagent in Claude Code only where reviews are required`() {
+        val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
+        val hooks =
+            (claude["hooks"] as Map<*, *>).mapValues { (_, groups) ->
+                (groups as List<*>).filter {
+                    "Agent" !in
+                        it.toString()
+                }
+            }
+        write(".claude/settings.json", Json.write(mapOf("hooks" to hooks - "SubagentStop")))
+
+        val required = violations(listOf("claude"), "[review]\nrequired = true\n")
+
+        assertThat(violations(listOf("claude"))).isEmpty()
+        assertThat(required.map { it.message.substringBefore(" that runs") }).containsExactlyInAnyOrder(
+            "registers no PreToolUse hook",
+            "registers no PostToolUse hook",
+            "registers no SubagentStop hook"
+        )
+    }
+
+    @Test
+    fun `needs the hooks before a shell command and an edit tool in both clients where reviews are required`() {
+        fun without(template: String): String {
+            val hooks = (Json.parse(plugin.read("hooks/$template")) as Map<*, *>)["hooks"] as Map<*, *>
+            val groups = (hooks["PreToolUse"] as List<*>).filter { "Agent" in it.toString() }
+            return Json.write(mapOf("hooks" to hooks + ("PreToolUse" to groups)))
+        }
+        write(".claude/settings.json", without("claude-settings.json"))
+        write(".codex/hooks.json", without("codex-hooks.json"))
+
+        val required = violations(config = "[review]\nrequired = true\n")
+
+        assertThat(violations()).isEmpty()
+        assertThat(required.map { it.path to it.message.substringAfter("Add to hooks.PreToolUse: ") })
+            .hasSize(GUARD_HOOKS)
+            .allSatisfy { (_, snippet) -> assertThat(snippet).contains("matcher") }
+        assertThat(
+            required.map { it.message }
+        ).anyMatch { "Edit|Write|MultiEdit" in it }.anyMatch { "apply_patch" in it }
+    }
+
     private fun withTool(
         template: String,
         matcher: String
@@ -185,5 +280,6 @@ class RegistrationsTest {
 
     private companion object {
         val EVENTS = listOf("UserPromptSubmit", "PostToolUseFailure", "Stop", "Notification")
+        const val GUARD_HOOKS = 4
     }
 }

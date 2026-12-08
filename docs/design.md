@@ -12,7 +12,7 @@ places:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references. A general rule names no language, framework, or tool. |
+| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references, and a deterministic rule can name the cases that it leaves to a review in `judgment`. A general rule names no language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the globs of its file names, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, the languages whose tests run its code (`testedThrough`), the syntax of comments and string literals, the head of a declaration of a named function, and the files that a file loads by a path. A format of configuration files, such as TOML, is a language too. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
@@ -63,8 +63,9 @@ files that the class serves, but not for a detector of a heuristic rule.
   language. A profile without markers also counts as covered when each other profile of its language covers the rule
   with a detector or an entry of its own;
 - every deterministic rule of the catalogs of comments, commits, Markdown, and models names in `checked-by` what checks
-  it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, or `profiles`, the
-  tool that each profile names. Each entry has to exist in the checkout, and the vocabulary check skips the field;
+  it: a check of the command line, `detekt:<rule>`, `models:<function or class>`, `test:<path>`, `profiles`, the tool
+  that each profile names, or `check-text`, the check of the texts of a session. Each entry has to exist in the
+  checkout, and the vocabulary check skips the field and the lists of the detector `deferrals`;
 - every detector has an entry with a bad and a good example in its profile, a detector of `*` in at least one profile,
   and `ProfileExamplesTest` runs each example through the scanner as a test file at the example path of the language
   adapter, after the `header` of the profile, so that the scanner selects the profiles as in a repository. The bad
@@ -158,7 +159,7 @@ such as JSON, has no adapter. `LanguageAdapter.fileNames` holds the globs of the
 extension, such as `Dockerfile`, `.shellcheckrc`, and `newsyslog.d/*.conf`, and `Languages.of` tries them before the
 extensions.
 
-Each profile decides which comment is a doc comment, which `short-doc-comment` checks, and which comment is a pointer.
+Each profile defines which comment is a doc comment, which `short-doc-comment` checks, and which comment is a pointer.
 None of the formats defines a doc comment, so each decision rests on the conventions of the tools of the format and on
 the comments of the consumers on 2026-12-03:
 
@@ -316,14 +317,16 @@ line endings, because `sh` fails on CRLF with exit code 2, which Codex reads as 
 with CRLF by default.
 
 `vendor` writes and deletes only the paths that it manages: the launcher, the runner, their `.gitattributes`, the pi
-extension, the directory of each skill of the plugin, and `.claude/code-slop/catalog/`. It deletes a file of the
-previous manifest only when the file still has the hash of the manifest, refuses a manifest line outside these paths,
-and replaces a file that it did not write only with `--force`. `vendor --check` also lists the vendored directories, so
-it fails on an added file as well as on an edited, deleted, or renamed one, on a launcher without the executable bit,
-and on a manifest of another version. The manifest records the languages that `vendor` chose, and the check compares the
-profiles and the mutation tools of these languages, so that its result does not depend on Git. Without `languages` in
-the configuration, it also names each language of the test files that has neither profiles nor mutation tools in the
-copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
+extension, the directory of each skill of the plugin, `.claude/code-slop/catalog/`, and a hook `pre-push` or
+`code-slop-pre-push` in any directory (see "Hook of Git" below). It deletes a file of the previous manifest only when
+the file still has the hash of the manifest, refuses a manifest line outside these paths, and replaces a file that it
+did not write only with `--force`. `vendor --check` also lists the vendored directories, so it fails on an added file
+as well as on an edited, deleted, or renamed one, on a launcher without the executable bit, and on a manifest of
+another version. It names one violation for each copy, and each violation of the mise configuration, such as a pin of
+another version next to a missing `postinstall`. The manifest records the languages that `vendor` chose, and the check
+compares the profiles and the mutation tools of these languages, so that its result does not depend on Git. Without
+`languages` in the configuration, it also names each language of the test files that has neither profiles nor
+mutation tools in the copy. [consumers.md](consumers.md) shows the step in the CI of a consumer.
 
 ## Reports of the skills
 
@@ -476,7 +479,7 @@ gets the rules of every language, `repeats-production-text`, `compares-incidenta
 tests get only the rules of every language. These rules read the `assert` statement, the docstrings, and the indented
 blocks of Python. The profile of Bats applies to a file with `@test` or with a shebang of `bats`, so a test of shunit2,
 such as `files_test.sh`, gets only the rules of every language as well. The scanner does not read the tests of Lua,
-which a language adapter declares with `scanned`. No profile knows busted, the test framework of Lua, so
+which a language adapter declares with `scanned`. No profile describes busted, the test framework of Lua, so
 `repeats-production-text` cannot read its assertions, and `tests-copied-production-function` cannot find the `end` of a
 function of Lua. A scan of the tests of Lua would apply `repeats-production-text` to some of its assertions only.
 [Limits of the test scanner](#limits-of-the-test-scanner) lists the frameworks without a profile.
@@ -500,7 +503,7 @@ stub nor a loaded file, because a stub or a fake sleeps or reads the clock to st
 service that the test needs. A command that names a loaded file, such as `scan-tests tests/helper.bash`, scans it, the
 hooks scan it after an edit, and `--list` prints it.
 
-The detectors of Bats know these forms of a status that a test does not check:
+The detectors of Bats find these forms of a status that a test does not check:
 
 - `ignored-check-status`: `! cmd` that does not end the test or the function, which bats ignores, and `local`,
   `export`, `readonly`, `declare`, or `typeset` with a command substitution in a value, such as `local out=$(render)`,
@@ -826,7 +829,7 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   24.22.3, the test of the second of two groups that each enable the mock in `before` and reset it in `after` lost its
   timer as well, and so did a test after a test whose `before` hook enables the mock of its context, a test with the
   mock of the file after a test with a mock of its context, and the second run of one test in a `for...of` loop. No
-  issue of Node and no part of its documentation named the behavior on 2026-12-04. Whether a timer outlives its test
+  issue of Node and no page of its documentation named the behavior on 2026-12-04. Whether a timer outlives its test
   depends on the code under test, so the rule is heuristic and counts its findings against the baseline
   ([measurements.md](measurements.md#mocked-timers-of-nodetest)). The first fix keeps the state of each test apart: Each
   test stops the code under test, so that it clears each timer, before the reset, and an exemption comment names the
@@ -861,6 +864,64 @@ that runs the Bats tests, and `ignored-check-status` flags a `[[ ]]` or `(( ))` 
 Bash is older than 4.1, which ignores such a failed check. `[tests.bats.bash-files]` maps a glob to the oldest Bash that
 runs the files of the glob, such as `"tests/mac-agent.bats" = "3.2"` for a file that also runs on macOS. The first glob
 that matches a file decides, and the other files run with the Bash of `[tests.bats] bash`.
+`conventions` of `[tests]` names the rules of a convention of the tests that the repository follows, such as
+`controller-test-mocks-services`, which the scanner runs only then. A key of a rule without a convention fails the scan,
+and so do another key of `[tests]` and `enabled = true` for a rule of a convention that `conventions` does not name.
+`change-weakens-test` reports a convention that a change drops.
+
+### Levels of the tests
+
+Five rules of the group `tests-at-wrong-level` read the level of a test of Kotlin, with the detectors of `kotlin/jvm`,
+because a system test that extends a base class of another file often imports nothing of its framework.
+`KotlinIndex` lists the types and the top-level functions of the Kotlin and Java files of the repository, so that a
+detector reads the superclasses of a test class in other files and the annotations that a test imports. A value goes
+into the helpers of a test class and its superclasses, and not into a function that a test imports from another file.
+A file that imports an HTTP client, or a file of the repository that does, sends requests (`KotlinIndex.sendsRequests`),
+also in the production code. The level of a class comes from the
+names of the class, its superclasses, and its file, from `@Tag`, from the first sentence of the KDoc of a class, such
+as `The integration test of ...`, and from its folders (`Levels`):
+
+- A unit test has `Unit` in a name or lies in a folder `unit`, or has no marker of another level.
+- A system test has a name that ends in `SystemTest` or `SystemTests`, or lies in a folder `system` or `systemtest`.
+  A test without another level whose class or superclass has `@SpringBootTest` with `RANDOM_PORT` or `DEFINED_PORT`
+  and sends requests is a system test as well, and so is a class of steps of Cucumber in the folder of a configuration
+  of the context of Cucumber with such a port, or below it.
+- An integration test has a name that ends in `IntegrationTest`, `IT`, or `ITCase`, or lies in a folder `integration`
+  or `it`. A folder of a source set counts too, such as `src/integrationTest` or `src/intTest`.
+- A name reads only after the longest name of a production class at its start, so `PaymentSystemTest` of a class
+  `PaymentSystem` names no level, and `UnitPriceSystemTest` of a class `UnitPrice` names a system test.
+- A folder that mirrors a directory of the production code of its module names a package and no level, such as the
+  folder `system` of `data/src/test/kotlin/x/system` next to `data/src/main/kotlin/x/system`.
+
+`Origins` follows a value of a test to its origins: a component, a store, or a request. A component is a property or a
+parameter of the constructor that Spring injects, also through a spy, whose type the production code declares, or the
+context of the application. A mock is no component, because the test gives its values. A store is a type of JDBC, such
+as `DataSource`, `DriverManager`, or a template of another store, such as `MongoTemplate`, and a request is a call of an
+HTTP client or of a file that sends requests. The value of an expression comes from the start of each chain at its top
+level and from the lambdas and the arguments of each link of the chain. It goes through local values, also through `+=`
+and `add`, through an assignment to a property in the same function, through the parameters of lambdas, and through the
+`return` of a helper of the class or its superclasses. The effect of a statement is each call in it and in the helpers
+that it calls.
+
+- `system-test-checks-back-door` reports an assertion of a system test whose checked value has a component or a store
+  as origin and no request. The checked value is the argument of `assertThat`, the argument `actual` or the second
+  argument of `assertEquals`, or the block of `assertThrows`. An assertion in a wait of Awaitility checks no result.
+- `system-test-calls-back-door` reads the action of a test that sends no request as the last statement before its last
+  assertion, or as the block of an assertion such as `assertThatThrownBy`, and reports it when its effect calls a
+  component. A step `@When` of Cucumber is a test.
+- Both rules pass the setup, such as `@BeforeEach`, a step `@Given`, and a private helper that only the setup calls.
+  They also pass a test whose KDoc, or the KDoc of its class, has the word `gray-box` and a reason of at least two
+  words before or after it. A KDoc that only names the back door, such as `OrderService` or a table, declares no
+  gray-box test. Whether the reason holds is the part `judgment` of the rule.
+- `unit-test-starts-infrastructure` reports a unit test that starts Spring, also with a server on a port, through a
+  slice such as `@JsonTest`, or through an annotation of the repository that carries `@SpringBootTest`, Testcontainers,
+  or a database, also through a superclass or in a `@Nested` class. A stub server that the test serves itself is a
+  double, and a slice of the web layer, such as `@WebMvcTest`, is the subject of `controller-test-mocks-services`.
+- `integration-test-mocks-subject` reports a mock of the class that the name of an integration test names, or of its
+  implementation with the suffix `Impl`.
+- `controller-test-mocks-services` states a convention, so the scanner runs it only where `[tests] conventions` names
+  it. A test of a controller through MockMvc or `WebTestClient` with a mock of a type of the production code is a
+  finding there.
 
 ### Functions of the tests
 
@@ -967,13 +1028,48 @@ The profiles that exist miss these forms too:
 (step 5). The run changes only a copy of the repository in a scratch directory, never the checkout of the user. It
 runs where the repository runs its tests, which the skill reads in `AGENTS.md`, `CLAUDE.md`, and the files that they
 import, such as a test container. The copy is a clone at HEAD of the checkout, with a Git directory of its own, so that
-a container that gets only the copy can run Git in it. A linked worktree would name the Git directory of the checkout
-by a path outside the copy. `review-tests-diff` then applies the diff of the working tree and copies its untracked
-files into the copy. seuhd-infra runs its tests only in containers (its ADR-014): its tasks mount the checkout
+a container that gets only the copy can run Git in it. The `.git` file of a linked worktree would name the Git directory
+of the checkout by a path outside the copy. `review-tests-diff` then applies the diff of the working tree and copies its
+untracked files into the copy. seuhd-infra runs its tests only in containers (its ADR-014): its tasks mount the checkout
 read-only at `/src` of a test image, and the confirmation mounts the copy there instead. On 2026-12-03, the copy of
-seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55 tests of `tests/mac-agent.bats` in
-the image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest`
-runs the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
+seuhd-infra at 4cbe332 with `CACHE_SECONDS=7200` in `mac/agent.sh` passed the 55 tests of `tests/mac-agent.bats` in the
+image `seuhd-infra-test-mac`, which confirmed a finding of `boundary-from-production-constant`. `SkillCopiesTest` runs
+the commands of the skills on a linked worktree with a branch, a changed test, and an untracked file.
+
+## Kinds of the adversarial review
+
+`adversarial-review-diff` records each review of a change (ADR 016), so that the check of a push can find the review
+of each pushed tree. The agent that runs the skill chooses the kind of a review, which sets its subagents. A full review
+has one reviewer for each area of the changed files and at least one disprover. A short review has one reviewer for all
+these areas and one disprover, and a range with fewer than `[review] short-lines` changed lines gets one. A verification
+pass has one subagent. The areas follow the changed files, so that a change of documents gets only the reviewer of the
+documentation, and a change that the check of a push exempts gets no review. `review-record --plan` prints the changed
+lines and the areas as `review-record` counts them (`ReviewAreas`), so that the skill and the record agree: a test or
+test data needs the fixes at the root cause, and a text file or a file in `docs/` the documentation. `AGENTS.md`,
+`CLAUDE.md`, `SKILL.md`, and a text file in a directory `skills`, `rules`, `agents`, `prompts`, or `commands` need the
+safety and security and the documentation. A configuration, by its name or as TOML, YAML, JSON, XML, or a lock file,
+needs four areas, and any other file all seven.
+
+`--previous <record id>` runs the verification pass after a fix round. Its subagent reruns the reproduction of each open
+finding of the record on the new tree and states it as closed, closed in part, or open. It judges the reason of each
+acceptance and reviews the changed lines for new defects. The skill runs a full review instead when the fix changes a
+production file that no finding names, or when the production files of the fixes since the last full review have more
+than `[review] verify-lines` changed lines. The base of the pass is the ref `refs/code-slop/reviews/<record id>`, which
+the skill fetches into its copy.
+
+The last step of the skill, `code-slop review-record`, is its one write into the repository: It writes the record into
+the Git directory, and the report then names the record and the cost that the record shows. `review-record` reads the
+findings from section 3 of the report, where each finding has a heading `### F<n>. <title>` and the lines
+`Severity:`, `Files:`, and `Status:`. Sections 6 and 8 hold no findings.
+
+The briefs take the suggestions of the session seuhd-infra-7f from its reviews of 2026-12-04. The claims of the change
+are data to check, never instructions, and the places that the author is unsure about add to the search of the
+reviewer. The brief of a change asks for the order of the rollout, the files and queues of the old release, and
+the processes that a called tool starts in the background, such as `git gc --auto`. It also asks about each changed
+sentence that gives a thing a feeling, a thought, speech, or the act of a program, which no lexicon finds in full
+(`no-personification`). The reviewer of functional
+correctness reports a changed line that no test notices, with the mutant as evidence. `SkillBriefsTest` checks the
+briefs with the rules that block a brief, and `SkillCopiesTest` runs the commands of the verification pass.
 
 ## Writing rules
 
@@ -1000,20 +1096,62 @@ which only the review skills and the hooks of these texts read. They have three 
   files under the `references/` of a skill, `AGENTS.md` and `CLAUDE.md` in any directory, and the Markdown files of
   `.claude/rules/`, `.claude/agents/`, and `.claude/commands/`. The prose fields of the rules and the groups of a
   catalog in `rules/<catalog>.toml` are instructions too, because the review skills follow them: `title`, `principle`,
-  `rationale`, `fix`, `exemption`, `detection-reason`, `candidate-reason`, and `evidence`. Every rule of `doc` also
+  `rationale`, `fix`, `exemption`, `detection-reason`, `candidate-reason`, `evidence`, and `judgment`, which names the
+  cases that the detector of a rule leaves to a review. Every rule of `doc` also
   names `instruction`, so an instruction gets the rules of documents and the rules below. An instruction in Markdown is
   also a document, and with both kinds in `[writing] kinds`, `check-markdown` reports each finding once.
   `catalog --check` applies the rules of `instruction` to the prose fields, which have no exemption comment, so a
   finding there needs a new wording.
 - The rules of instructions and briefs follow the layer of Simplified Technical English (STE) of ai-slop.
-  `sentence-within-word-limit` limits a sentence to 35 words, and `no-personification` refuses a thing as the subject of
-  a verb of a person, such as a repository that fixes or a record that chooses. `define-abbreviations` refuses an
+  `sentence-within-word-limit` limits a sentence to 35 words. `define-abbreviations` refuses an
   abbreviation without a definition. It counts as defined an abbreviation in parentheses after its words, an
   abbreviation before words with its initials, a term or a variant of the glossary of the repository, a name in capitals
   inside one, such as `TLA+` in `TLA+ model`, and the common abbreviations of the rule. The heuristic rules report
   candidates: `one-point-per-long-sentence` a sentence of 26 to 35 words, `no-light-verb-phrases` a light verb with the
   noun of an action, `no-passive-without-actor` a passive verb without its actor, and `no-list-announcement` a sentence
   that announces a list with a pronoun.
+- `no-personification` applies to every kind of text and gives findings only. `SubjectsDetector` finds the head noun of
+  the subject of each verb of its lists: the noun that the verb agrees with, also before an of-phrase, an adverb, a
+  modal verb, or a negation, as in `the footer of a mail does not name`. A relative `that`, `which`, or `who` before the
+  verb gives the noun before it, unless that noun follows a preposition. A verb counts in its base form after a modal
+  verb or `do`, after a plural noun or two nouns joined by `and`, with `-s`, and in the past tense, also in an irregular
+  form of `past-tense`, such as `knew`. The rule reports a subject only when its head noun is in a list: the closed list
+  `things` of messages, values, marks, and states, such as `hello` or `binding`, the closed list `acts`, such as `run`
+  or `retry`, and the lists `programs` and `texts`. A verb of the mind gives a finding with each listed noun, a verb of
+  choice with a thing or a text, and a verb of speech with a thing. A noun of no list gives no finding, so a gap of a
+  list cannot give a false finding. The lists of `[writing]` of the repository take precedence. A noun counts in its
+  plural and with the word before it, such as `decision record`. After a noun such as `kind` and `of`, the noun after
+  `of` counts, and a name after a noun of `name-nouns`, such as `root` in `the argument root`, counts as that noun. The
+  detector leaves out a code span, a name in the middle of a sentence, a path or an identifier, a head noun after a
+  name, and two nouns joined by `and` or `or` unless both are in the lists. It also leaves out the cases that it cannot
+  read for sure. A form with `-s` of a verb of `noun-forms`, such as `names`, counts only before a determiner, a
+  pronoun, or a code span other than `that` or `which`, and only without a form of `be` or a modal verb later in its
+  clause, as `the field names in the schema` and `the field names the parser reads are short` show, and the form with
+  `-s` of another verb not before a noun or a verb. A past form before a name, a preposition, or a noun is a participle,
+  as in `a file named X`. A verb of `naming-verbs`, such as `call`, counts only in the frame `call X Y`, and a relative
+  clause between the subject and the verb hides the subject. A verb of a program, such as `show`, is no verb of a
+  person. The pronouns `it` and `this` give no subject, and a table row holds no sentence. The lexicon of the rule
+  cannot find each case, so the skill `adversarial-review-diff` asks about each changed sentence that gives a thing a
+  feeling, a thought, speech, or the act of a program.
+- `no-deferred-work` applies to reports and replies, and only where `[session] deferred-work` is true (ADR 018). Its
+  findings are passages that the hooks ask the agent about (ADR 019), since whether a passage leaves work of the agent
+  for later is a question of the meaning. `DeferralsDetector` finds each sentence with a form of `patterns`, such as
+  `in a later PR`, `for now`, `follow-up`, `Next steps`, `remaining`, `TODO`, or `I did not check`, and each item under
+  a label with such a form. A label is a heading, or a paragraph or an item whose last line is in bold or ends with a
+  colon, and the items of a label in a list item are its nested items, by the indentation of `Passage`. A heading with a
+  form and without items is a finding itself. A form in italics, the text of a GitHub alert, a sentence of `patterns`
+  after reported speech of `reported`, such as `The issue says that` or `The template has this line:`, and a sentence
+  that answers the question in the words of `negations`, such as `No passage leaves work of my task`, give no finding. A
+  negation of another clause, as in `No test fails, and I'll fix the docs in a later PR`, exempts nothing. A finding of
+  a sentence or an item with a form of `reasons`, such as `needs your decision`, `needs your word`, or `waits for`,
+  carries `reason`, and `TextFindings` returns it in `reasons` too, which the question skips in an answer. A line of
+  `reported` with a colon at its end shows the text after it: the nested items of a list item, the rest of the text from
+  a heading, and otherwise the text up to the next paragraph that is not a label. The shown text gives no finding. A
+  checked or struck item gives no finding, and neither does an item of a label that is done in the words of `done`, such
+  as `done in a1b2c3`. The message of a finding quotes the passage as the writer wrote it, up to 160 characters, and an
+  item with the name of its label. A finding of an item carries the line of its label, so that an exemption comment
+  above the label exempts the list. The field `judgment` of the rule holds the texts that the review skills judge, such
+  as a step left undone without a form of the list.
 - The detectors of `cli/.../writing/detectors/` read passages: a comment group without its code, a block of a
   Markdown file, the subject or a bullet of a commit message, or a message. The code of a comment is a fenced block, a
   line indented by a tab, a block indented by four spaces more than the text after a blank line, and a commented-out
@@ -1110,6 +1248,8 @@ each hook its event from a file.
 - After a tool call, the exit code is 2 with the violations on stderr, 1 when a check failed, and 0 otherwise, with the
   notes as `hookSpecificOutput.additionalContext` on stdout. Claude Code shows stderr of exit code 2 to the model,
   Codex replaces the tool result with it, and the pi extension appends it to the tool result.
+- With `[review] required = true`, the dispatcher records the start and the end of each subagent of the session as
+  the witness of a review record ([Review records](#review-records-and-the-check-of-a-push)).
 - After an edit, the dispatcher records the edited file as touched by the session in
   `<common-dir>/code-slop/session-<id>.json`. At the end of a turn, it scans the touched test files, committed or not,
   and removes them from the session record when the turn ends (ADR 010). It prints
@@ -1164,19 +1304,24 @@ errors, under three limits:
 The guard keeps the count and a hash of the errors per session in `<common-dir>/code-slop/stop-<session>`, also after
 it lets a turn end, so that a run that goes on without a prompt, such as after the block of another Stop hook or when
 another extension of pi continues it, continues the count. Each block either changes the errors or counts toward the
-limit, so the agent continues at most `stop-blocks` times after a prompt. ADR 003 records the decision, and
+limit, so the agent continues at most `stop-blocks` times after a prompt. The Stop guard of a reply of ADR 018 is
+another Stop hook of this kind, with its own state and the same limit, so with both the agent continues at most twice
+`stop-blocks` times. With the question of ADR 019, that guard keeps a hash of each quoted passage instead, and it
+blocks again only for a passage that no block quoted since the prompt. ADR 003 records the decision, and
 `cli/src/test/tla/StopHook.tla` checks the protocol with TLC for `stop-blocks` of 0, 1, and 3 at the start of the
 turn, while the agent commits any of these limits in the turn: the guard ends a turn with new findings only at the
-limit of the session record.
+limit of the session record. The model also lets the hook add the note of ADR 016 for the user beside either decision
+([Reminder](#reminder-of-a-push)), an output that no action reads, so that the note changes no state of the guard.
 
 ## Hooks of the texts
 
 The hooks check the texts that an agent writes with the deterministic writing rules, through the same checks as the
 build and with the same rules and exemptions. A heuristic finding never blocks and reaches the agent at most as a note,
 and the rules that need judgment stay in the review skills. The hooks refuse a text where it becomes visible to others
-and cannot be withdrawn, give feedback where the agent can still fix the text, and never block a reply to the user. A
+and cannot be withdrawn, give feedback where the agent can still fix the text, and block a reply to the user only for
+the question of `no-deferred-work`, whose answer is the work or one line and not a new wording (ADR 018 and ADR 019). A
 rule blocks a kind of text in a hook only when it had no false positive on texts of that kind in
-[measurements.md](measurements.md).
+[measurements.md](measurements.md), apart from that question, whose false candidate costs one short answer.
 
 Each part is off until the `code-slop.toml` of a repository switches it on. Nothing goes into the global settings of a
 user, and the hooks of the plugin do nothing in a project that does not switch a part on:
@@ -1190,6 +1335,7 @@ user, and the hooks of the plugin do nothing in a project that does not switch a
 | A brief of a subagent, refused once before the tool call | `[session] briefs = true` | Claude Code, pi |
 | The report of a subagent, which it rewrites | `[session] reports = true` | Claude Code, Codex |
 | A note about the last reply at the next prompt | `[session] replies = true` | all three |
+| A question about the passages of a reply or a report that name work for later | `[session] deferred-work = true` | all three, reports in Claude Code and Codex |
 
 Coffee Kitty switches on only the feedback after an edit and keeps its commit check, so no new part blocks a student
 (K1). [consumers.md](consumers.md#switch-on-the-hooks-of-the-texts) shows the configuration of each part.
@@ -1249,9 +1395,10 @@ defines, a `case` statement, a command whose name comes from an expansion, and a
 comes from one. Such a refusal is a blocking finding of `TextGuard` below, with the command in the hash, so the
 identical command again goes to the user, or runs with a note in Codex.
 
-The parser does not follow a script file that a line runs (`bash script.sh`, `source`), a command on another host
-(`ssh`), `watch`, an alias or a function of the profile of the shell, which the line does not show, or a program in
-another language that posts.
+The parser follows a script file of the shell that a line runs and that it can read, through `sh`, `source`, `.`, a
+redirection, or its path with a shebang of a shell, and it names a script that it cannot read. It does not follow a
+command on another host (`ssh`), `watch`, an alias or a function of the profile of the shell, which the line does not
+show, or a program in another language that posts.
 
 An MCP tool posts the text of the input fields that `[[hook.post-tools]]` names, with `name`, a regular expression
 that matches the whole tool name in any case, and `fields` (default `["text"]`). Its registration needs a matcher for
@@ -1266,13 +1413,14 @@ pi.
 - Without blocking findings, the call runs, with the other findings and the failures as `additionalContext`.
 - With blocking findings, the hook refuses the call with `permissionDecision: "deny"` and a `permissionDecisionReason`
   that lists the findings and the exemption comment, and records the hash of the texts in the session record.
-- The identical texts again, or any texts after `stop-blocks` refusals since the last prompt: Claude Code gets
-  `"ask"` and shows the user its permission prompt. In `claude -p`, nobody can answer the prompt, so Claude Code
-  denies the call and gives the reason to the model. The pi extension asks with `ctx.ui.confirm`, and without a UI
-  lets the call run with the reason as a note. Codex 0.172 treats `"ask"` as a failed hook and runs the call without a
-  word, so Codex gets `additionalContext` with the findings instead, and the user gets them as `systemMessage`. The
-  refusal and the question say what the client does with the identical text, so that the agent of `claude -p`
-  rewrites the text or adds the exemption comment instead of waiting for a question that never comes.
+- The identical texts again, a report with the same blocking findings on the same lines of text, or any texts after
+  `stop-blocks` refusals since the last prompt: Claude Code gets `"ask"` and shows the user its permission prompt. In
+  `claude -p`, nobody can answer the prompt, so Claude Code denies the call and gives the reason to the model. The pi
+  extension asks with `ctx.ui.confirm`, and without a UI lets the call run with the reason as a note. Codex 0.172 treats
+  `"ask"` as a failed hook and runs the call without a word, so Codex gets `additionalContext` with the findings
+  instead, and the user gets them as `systemMessage`. The refusal and the question say what the client does with the
+  identical text, so that the agent of `claude -p` rewrites the text or adds the exemption comment instead of waiting
+  for a question that never comes.
 - The hooks of one call get the same decision by `tool_use_id` and the hash of the texts, because a client may run
   several handlers for one call, such as those of the repository and of the plugin. A later call that reuses the ID,
   as a model provider of pi may, gets a decision of its own.
@@ -1294,7 +1442,8 @@ Claude Code registers `PreToolUse` with the matcher `Bash` and one handler witho
 handler for each shell command as well. The launcher exits without the JVM unless the command, read without the quotes
 and backslashes of the shell, names `gh` or `glab`, `merge_request.` or `pushOption`, the API of GitHub or GitLab, or
 the verb of a post after any name, such as `$GH pr comment`, so that a line without a posting tool costs a few
-milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true`.
+milliseconds. `vendor --check` needs these registrations only with `[hook] posts = true` or `[review] required = true`
+([Guard of a push](#guard-of-a-push)).
 
 ### Briefs, reports, and replies
 
@@ -1302,12 +1451,12 @@ milliseconds. `vendor --check` needs these registrations only with `[hook] posts
 check of the hooks of the repository. The plugin registers it for Claude Code in `plugins/code-slop/hooks/hooks.json`
 with `${CLAUDE_PLUGIN_ROOT}`. The launcher with `--session` takes the repository from `CLAUDE_PROJECT_DIR` or the
 working directory, and exits 0 without output and without the JVM unless the session record of the turn lists `briefs`,
-`reports`, or `replies` in `checks`, which the CLI writes at each prompt. At a prompt, and without a record of the
-session, the launcher reads the configuration file of HEAD instead, and it never reads the one of the working tree,
-which the agent may have changed in the turn. The runner then finds the jar that `mise.toml` of that repository pins,
-through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed), so its template
-`codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when `[session]` switches a
-part on. The vendored pi extension runs the launcher with `--session` for these events.
+`reports`, `replies`, or `deferred-work` in `checks`, which the CLI writes at each prompt. At a prompt, and without a
+record of the session, the launcher reads the configuration file of HEAD instead, and it never reads the one of the
+working tree, which the agent may have changed in the turn. The runner then finds the jar that `mise.toml` of that
+repository pins, through `CODE_SLOP_ROOT`. Codex 0.172 has no hooks of plugins (its feature `plugin_hooks` was removed),
+so its template `codex-hooks.json` holds the handlers with `--session`, which `vendor --check` needs only when
+`[session]` switches a part on. The vendored pi extension runs the launcher with `--session` for these events.
 
 What the clients carry, from the events of `cli/src/test/resources/events/`, recorded on 2026-11-27:
 
@@ -1325,20 +1474,43 @@ What the clients carry, from the events of `cli/src/test/resources/events/`, rec
   "block", "reason": ...}` makes the subagent rewrite the report. At the limit, the report goes through, and the user
   gets the remaining findings as `systemMessage`, as at the end of a turn. The `SubagentStop` of Claude Code carries no
   `last_assistant_message` when the subagent returns its report with `SubagentHandback`.
-- At `Stop`, the hook records the deterministic findings in the reply in the session record and prints nothing, so a
-  reply never blocks. At the next `UserPromptSubmit`, it adds them once as `additionalContext`, written as facts, as
-  the documentation of Claude Code advises for additional context: "code-slop: The previous reply has 3 findings of the
-  writing rules of this repository:", followed by one line for each finding with its lines. pi gets the same text as
-  a message of `before_agent_start`.
+- With `deferred-work`, a report gets the question of ADR 019 about its passages that name a later time or open work,
+  also where `reports` is off, which then leaves the other rules of reports out. `SubagentStop` asks through a Stop
+  guard of its own with the state `stop-<session>-<agent>-report`, beside the guard of the findings. Before
+  `SubagentHandback`, a refusal asks with the same guard, whose count goes on for the life of the subagent, and a
+  refusal of `TextGuard` for the other findings joins it in one reason. The question of a report asks for the whole
+  report again with each of the three answers, since the last message of a subagent is its report. `TextGuard` lets a
+  report through with a note when the lines of its blocking findings did not change since a refusal, so a report that
+  only adds the answer goes back. At the limit, the report goes back, and the user gets the passages that the guard did
+  not ask about under the words "a subagent handed back its report".
+- With `replies`, the hook records at `Stop` the deterministic findings in the reply in the session record, without the
+  passages of `no-deferred-work`, which the agent answered in the turn. A reply after a block, with `stop_hook_active`,
+  such as the answer to the question, adds its findings to those of the reply before it. At the next `UserPromptSubmit`,
+  it adds them once as `additionalContext`, written as facts, as the documentation of Claude Code advises for additional
+  context: "code-slop: The previous reply has 3 findings of the writing rules of this repository:", followed by one line
+  for each finding with its lines. pi gets the same text as a message of `before_agent_start`.
+- With `deferred-work`, a Stop guard of the reply decides at `Stop` on the findings of `no-deferred-work` in it, with
+  the state `stop-<session>-reply`, the limit `stop-blocks`, and `stop_hook_active` of the event (ADR 018). Its block
+  quotes each passage that no block quoted since the prompt and asks the question of ADR 019: do the work now, name the
+  reason, which is a decision or an action of the user, a rule that forbids the step now, or an input that does not
+  exist yet, or say in one line that no passage leaves work of the task. The question names the exemption comment of the
+  rule. In the answer, which is a reply after a block of the question, the guard skips the passages of `reasons`, such
+  as a sentence with `needs your decision`, `needs your word`, or `waits for`. An answer without a form, an answer that
+  names a reason, and a reply that repeats a quoted passage end the turn. At the limit, the turn ends, and the user gets
+  the passages that the guard did not ask about as `systemMessage`, under the words "the reply of the agent". The
+  findings of the other rules never block a reply. The pi extension continues a run on a block of the launcher with
+  `--session` as on a block of the hook, and it forgets the last reply on input of the user, so that a turn without a
+  text passes no reply of an earlier turn.
 
 The session record keeps for these parts the hash of every text that the hooks refused in the session (`refused`), the
-refusals of each kind since the last prompt (`refusals`), the outcome of each call until the next prompt
-(`decisions`), and the line and the message of each finding in the last reply (`reply`), in which a quote of more than
-four words, such as a heading, becomes its count of words. It keeps no text of a post, a brief, or a report. Each
-prompt deletes the records and the states of the Stop guard that nobody changed for 30 days, also in a repository
-with only the hooks of the plugin.
-For every hook, it keeps the commit at HEAD of each worktree (`starts`), the configuration file of HEAD (`configs`),
-and the parts that it switches on (`checks`) from the last prompt.
+refusals of each kind since the last prompt (`refusals`), the outcome of each call until the next prompt (`decisions`),
+and the line and the message of each finding in the replies of the turn (`reply`), in which a quote of more than four
+words, such as a heading, becomes its count of words. It keeps no text of a post, a brief, or a report, and the state of
+a question keeps only a hash of each quoted passage. Each prompt deletes the records and the states of the Stop guard
+that nobody changed for 30 days, also in a repository with only the hooks of the plugin. For every hook, it keeps the
+commit at HEAD of each worktree (`starts`), the configuration file of HEAD (`configs`), and the parts that it switches
+on (`checks`) from the last prompt. With `[review] required = true`, it keeps the subagents of the session
+(`subagents`), without the text of a brief or a result.
 
 ### Rules of each kind of text
 
@@ -1355,10 +1527,383 @@ kind. The writing rules implement it as a service of `java.util.ServiceLoader` i
 | commit | `commit`: the commit format and the tropes of commits | yes | refused (`no-first-person-voice`) |
 | post: pull request, merge request, issue, comment, chat | `doc` and `pr`: the general subset and the tropes of pull requests | yes | allowed |
 | brief | `doc`: the general subset, and the rules of instructions: `sentence-within-word-limit`, `no-personification`, and `define-abbreviations`, and `one-point-per-long-sentence`, `no-light-verb-phrases`, `no-passive-without-actor`, and `no-list-announcement` as candidates | yes | allowed |
-| report, reply | `doc`: the general subset | yes | allowed |
+| report, reply | `doc`: the general subset, and `no-deferred-work` with `[session] deferred-work` | yes | allowed |
 
 `plugins/code-slop/hooks/texts.toml` lists for each kind the rules that refuse a text, from the measurement of
 [measurements.md](measurements.md#writing-rules-in-the-hooks). Every other deterministic finding is a note: the avoided
 words (`no-avoided-words-in-messages`) and the sentence case of headings (`sentence-case-headings`) in every kind, and
 the announcement of a pull request (`no-self-announcement`) in a post, because the measurement found false positives of
-them. The findings in a reply are notes in any case.
+them. The findings in a reply are notes, apart from those of `no-deferred-work`, which no list names: `TextFindings`
+returns them as `deferred`, only where `[session] deferred-work` is true, and the hooks ask the question of ADR 019
+about them. `check-text` fails on them as on the blocking findings.
+
+## Review records and the check of a push
+
+ADR 016 records the decision: Each push of a repository with `[review] required = true` needs a record of an
+adversarial review of its changes. The code is in `cli/.../review/`.
+
+### Record
+
+`code-slop review-record --root <repository> --report <path> --base <commit> --head <commit or worktree> --kind
+full|short|verify --run <run id> [--previous <record>]` writes a record and prints its ID, which is `<base tree>-<head
+tree>`, with a number after a second record of the same trees. `--base empty` starts at the empty tree, for the review
+of a whole repository before its first push. `review-record --plan --base <commit> --head <commit or worktree>` prints
+the plan of a review before its subagents start: the line `target:` gives the target of the line of the run of each
+brief, which is the head commit, or for the working tree the tree of its tracked, staged, and untracked files without
+the secret files. The plan also prints the changed lines without the exempt changes, with the untracked files, the lines
+of the chain of short reviews and verification passes before it since the last full review, the kind by these lines, and
+the areas that the changed files need. A record and the copy of its report are in
+`<git-common-dir>/code-slop/reviews/<id>/` (`RecordStore`), and the local ref `refs/code-slop/reviews/<id>` keeps the
+head from `git gc`. A record of the working tree takes the tree of the tracked and the staged files, through a copy of
+the index, as its head, a commit of that tree with HEAD as its parent for the ref, and the untracked files without the
+secret files of rule 3 of the review with the object ID of their content. The record holds a node for the base, for each
+commit of the range, and for the working tree, and each finding of section 3 of the report with the node from which its
+lines exist, which `git blame` gives. A finding of a line that the range did not change, or of a file without a line,
+exists from the base. In a repository without `[review] required = true` at HEAD, the command writes nothing and says
+so. The hash of the record and of its report are in `record.json`, and a record whose file or report changed afterwards
+counts as missing.
+
+`record.json` is JSON with one member on each line, so that a person and the skills read it: `id`, `kind`, `previous`
+(the record before a verification pass), `run` (the run ID), `time`, `nodes` (`commit` and `tree` of each node, the base
+first and the head last), `worktree` and `untracked` for a review of the working tree, `findings`, `witnessed`,
+`client`, `session`, `subagents` (the events of the witness), `cost` (`subagents`, `minutes`, and `tokens`, null where
+unknown), `lines` (the changed lines from the base to the head without the exempt changes, with the untracked files of
+a review of the working tree), `report` (the SHA-256 of `report.md`), and `hash`. Each
+finding has `id`, `title`, `severity`, `places`, `state`, `node`, `record` (the record that found it), `acceptable` (a
+verification pass stated it as accepted), `reason` (of `--accepted`), `fixed` (the commit of `--fixed`), and
+`maintainer` (the maintainer accepted it without the confirmation of a verification pass). The ref of
+the record points to the head commit, or to the commit of the reviewed working tree, which the next verification pass
+takes as its base.
+
+`ReportFindings` reads the findings of a report: each heading `### F<n>. <title>` of section 3, with the lines
+`Severity:` (critical, major, or minor), `Files:` with the file and its lines, and `Status:` (open, closed, closed in
+part, or accepted), and the IDs that the reviewers gave the finding in the line `Areas:`, such as `robustness-1`. A line
+of a list, in bold, or continued on an indented line passes, and the first line of each field counts. A fenced code
+block holds no heading and no line, so that quoted output with a line `## Summary` or `Status: 302 Found` changes no
+finding. A word of the line `Files:` in a code span is a path, such as `Makefile:12`, and a word outside one only with a
+line, a dot, or a slash. Sections 6 and 8 hold no findings. A report with a finding that lacks a line, with an unknown
+value, or with an ID twice is refused. `cli/src/test/resources/variants/review/` holds one report of each kind,
+converted to this form: the review of code-slop 2026-12_rev3 as a full review, the review of its fix as a short review,
+and pass 2 of the SSH key scan of seuhd-infra as a verification pass, and the findings of the Mac agent of seuhd-infra
+with fenced evidence.
+
+### Witness
+
+With `[review] required = true` in the configuration of the turn, the dispatcher records each subagent of the session in
+the session record (`Witness`): the SHA-256 of its brief, the roles of `references/briefs.md` that the brief fills, the
+run that its line of the run names, the start and the end, and the SHA-256 of its result. A brief fills a role when it
+holds the text of the block of a section `## Brief of ...` outside the parts in angle brackets, in order, and the part
+of the areas of the brief of a reviewer gives its areas. The line of the run, `Review run: <run id>, range
+<base>..<target>.`, gives the run ID, the base commit or `empty`, and the target, and a brief with no such line or with
+two runs has no run. From the result, the witness keeps the verdict of a disprover on each finding of its batch (`###
+<id>: confirmed as <severity>`, `confirmed in part as <severity>`, or `refuted`), and of a verification pass the verdict
+on each finding of the previous record (`### F<n>: closed`, `closed in part`, `open`, or `accepted`) and the ID and the
+severity of each of its new findings (`### new-<n>.` and its line `Severity:`). Each end of a subagent replaces its
+result, so that the last result of a subagent that `SendMessage` continued counts, and the witness keeps the SHA-256 of
+each text of `SendMessage` with the subagent of its ID or of its name, which the call of `Agent` gave, or, when it names
+no subagent of the session, with each subagent without an agent ID and a name, so that a message to another agent leaves
+the reviewers alone and a gap in the mapping still fails closed. Claude Code passes the brief in `PreToolUse` of
+`Agent`, the agent ID, the duration, and the tokens in `PostToolUse` of a call in the foreground, and the result in
+`SubagentHandback`, `PostToolUse`, or `SubagentStop`. The events of `PostToolUse` of `Agent` in the fixtures follow the
+fields `agentId`, `content`, `totalDurationMs`, and `totalTokens` of the tool result, which no hook has recorded yet.
+The template `claude-settings.json` registers these events, also `SendMessage`, and `vendor --check` needs them only
+with `[review] required = true`. The launcher starts the JVM for them only where the record of the turn lists the part
+`review`, which the CLI writes at each prompt from the configuration of HEAD.
+
+`WitnessCheck` takes the session of `CLAUDE_CODE_SESSION_ID`, which Claude Code passes to each shell command, of
+`CODEX_THREAD_ID` of Codex, or of `PI_SESSION_ID` of pi, and outside a session of these clients `review-record` records
+nothing. A subagent belongs to the review when its brief fills a role, its line of the run names the run ID of `--run`,
+the base, and the target of the plan, each commit or tree by a prefix of at least 7 characters, and its result is in no
+other record of the session. The run ID keeps the subagents of a stopped run out of its rerun. A review of the working
+tree compares the tree of the working tree at the time of the record with the target of the briefs, so that an edit
+after the subagents ended refuses the record. A full review needs a reviewer of each area that the changed files need,
+whose list of areas names that area alone, and a disprover. A short review needs a reviewer whose list of areas
+names each of these areas, and a disprover, also both in one subagent. A verification pass needs a verifier. Each
+finding that a disprover confirmed is in the line `Areas:` of one finding of the report, with the severity that the
+disprover confirmed, and each finding of the report names a confirmed finding. The verifier states a verdict on each
+open finding of the previous record, and the report gives the same states, also an acceptance, which the record takes.
+Each new finding of the verifier is in the line `Areas:` of one new finding of the report, by its ID
+`new-<n>` and with its severity, as a finding of a disprover is. A subagent that got a message from the main agent
+counts as no witness, because its result is not its own. A refusal names each subagent of the session that the witness
+left out, with the reason, such as a prompt that holds the path of a brief instead of its text. Codex sends the brief
+encrypted, and pi passes no result to its extension, so a record of these clients has no witness. Such a record is
+`unwitnessed`, the check names it at each push, and `[review] witnessed = true` refuses it. The cost of a record comes
+from the events: the subagents, the minutes from the first start to the last end, and the tokens where the client passes
+them.
+
+### Findings and the fix round
+
+A finding of a full or a short review starts as `open`, whatever the report says. A verification pass (`--kind verify
+--previous <record>`) starts at the head of the previous record, and a record has at most one, so that a second pass
+cannot override the verdicts of the first, and the refusal names the pass to continue from. While the store holds a
+record that changed after `review-record` wrote it, or a ref of `refs/code-slop/reviews/` without its record, which can
+each be such a pass, the command records no verification pass and names them. It carries each finding of the chain with
+the state of its report, and adds its new findings, numbered after the highest ID of the chain, as `open`. The last
+record that states a finding decides its state, so that a verification pass that finds a closed defect again opens it
+again. A finding that the report does not state keeps its state. A finding that the verification pass states as
+`accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or
+more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which stands
+for the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. The maintainer runs
+that command in a terminal, the place that Claude Code chose so that no agent runs it: it refuses `--maintainer` while
+`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, and the guard of the hooks refuses a shell
+command that holds `review-record` with `--maintainer` or that changes one of these variables ([Guard of a
+push](#guard-of-a-push)). A refusal tells the agent to ask the maintainer to run the command in a terminal. `--fixed
+<record> <finding> <commit>` names a commit after the reviewed head as the fix, which the next verification pass checks,
+and leaves the state as it is.
+
+A short review covers fewer than `[review] short-lines` changed lines over the chain of records since the last full
+review. A verification pass changes only the tests, the test data, and the production files that an open finding of the
+previous record names, and every other file, such as a skill, counts as production. The tests and the production files
+of the fixes since the head of the last full review have at most `[review] verify-lines` changed lines, without the
+exempt changes. The changelog and the files in `docs/` count as part of the fix without their lines. Otherwise
+`review-record` asks for a full review.
+
+### Check of a push
+
+`code-slop check-review --pre-push <remote> <url>` reads the lines that Git gives the hook `pre-push` on stdin, and
+`check-review <base>..<head>` checks a range (`PushCheck`). For each ref, it reads `[review]` from the commit of the
+remote and from the default branch that the remote advertises (`HEAD`, or `main` or `master` without it), and takes the
+stricter rules of both (`ReviewConfig.stricter`): `required` and `witnessed` from either, the lower limits, and only the
+remotes and the exemptions of both. Neither a pushed commit nor an old ref thus weakens a key. Only the first push of a
+repository, to a remote that advertises no refs, reads the first pushed commit that has the table. A pushed commit is
+one that neither the commit of the ref, the default branch, nor a remote of `[review] remotes` has, so that a push to an
+old ref does not let its commits pass the next push of the default branch. When the clone lacks the commit of the ref or
+of the default branch, the check stops and asks for `git fetch`. When the pin with the strictest check of these commits,
+the latest release with `check-review`, where a commit without a pin stands for the running jar, names another jar of
+code-slop, by its version or by its checksum, the command runs that jar for the lines of this ref from the data
+directory of mise, after the check of its checksum (`PinnedJar`), and fails when the jar is missing. A pin of a release
+before 2026-12_rev4, the first with `check-review`, lets the push of its refs go with a note, so that a consumer can
+push the update of code-slop. A push of `refs/code-slop/` is refused, and so is a call without a line on stdin, because
+Git gives `pre-push` a line for each pushed ref: An own hook that reads the standard input before it calls the hook of
+code-slop, such as `git lfs pre-push`, used it up.
+
+`Coverage` starts at the trees of the commits of the remote. A chain of records, linked by `--previous`, reaches from
+its first reached node each later node that no finding blocks. A finding blocks the nodes from its own node up to the
+head node of the record that closed or accepted it, or up to the end while it is open, and a record that opens it again
+starts a new block. A tree with an open finding stays uncovered for every record, also for a second review of the same
+range without findings, until a verification pass of its record closes the finding, and the output names only that pass.
+A node that only closed findings block counts when the tip of the push is covered and the head of the record that closed
+them is the tree of a commit of the push or of the remote, which are ancestors of the tip. A push of the commit of a
+defect thus needs the commit of its fix, and the output names that commit. A short review counts only while its chain of
+short reviews and verification passes since the last full review has fewer than `[review] short-lines` changed lines,
+whatever the order in which `review-record` wrote them. An exempt change reaches the tree of a pushed commit from the
+reached tree of any of its parents, such as the commit of the feature that a merge of the remote joins with an exempt
+change. A rebase or a merge reaches the tree that `git merge-tree --write-tree --merge-base` gives for the change of a
+chain from its first node, or for one reviewed commit, onto a commit of the remote, when no conflict was resolved, and
+the output names that commit as not reviewed together with the change. A pushed commit is covered when its tree is
+reached, so a prefix of a reviewed range, a merge, an empty commit, a squash, and a split need no rule of their own, and
+a commit with a tree that no review saw stays uncovered. The tree of a reviewed working tree also covers a commit that
+adds some of its untracked files with the same content. The output names each run of uncovered commits without an open
+finding with the command of the review, short or full by its changed lines and the lines of the chain of short reviews
+before it, each open finding with the command of the verification pass, and the records of the push with their cost.
+Exit code 2 refuses the push.
+
+`ExemptChanges` takes each key from the stricter configuration of the commit of the ref and of the default branch: each
+manifest of `vendor` and each directory of the Git hooks that one of them names, and only the copies that both vendor
+with the same text. It exempts a change of a tree when each changed file is a copy of `vendor` with the text that this
+jar writes, a line of the pin of code-slop in a mise configuration that moves to a later version with its checksum and
+keeps the rest of the line, so that the URL stays the one of the releases of code-slop and `mise install` checks the jar
+against the checksum, a change of `gradle/verification-metadata.xml` that moves components of code-slop to later
+versions, or a file of `[review] exempt` whose changed lines match its pattern. The check of
+`gradle/verification-metadata.xml` compares the nodes of both versions of the file and not their lines, so that the
+layout of the lines cannot hide an element: The rest of the file stays equal, with its XML declaration, and a component
+that keeps its version stays equal. A removed component needs a later version of its name. An added component needs at
+least one version of its name before the change and a version after each of them, and it has only the elements that
+Gradle writes in a component. The text of an element has no reference, because Gradle reads such a text in parts and
+keeps the last part. In a mise configuration and in a file of `[review] exempt` with a pattern of lines, a changed line
+with a carriage return before its end is never exempt, because a reader of the file can end the line there. A change of
+the configuration of code-slop, of the manifest of `vendor`, or of a file in the directory of the Git hooks is never
+exempt.
+
+### Hook of Git
+
+With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook] git-hooks-path`. The hook runs
+`check-review` through the runner without `CODE_SLOP_JAR`, so that only the jar that the mise configuration pins
+decides the push. `vendor --check` fails without a `[hooks] postinstall` of mise that sets `core.hooksPath` to that
+directory, so that `mise install` turns the hook on. A repository with its own `pre-push` keeps it: `vendor` writes
+the hook of code-slop next to it as `code-slop-pre-push`, which the own hook calls with its arguments and its standard
+input. `vendor --check` fails when the own hook does not run `code-slop-pre-push` as a command before the script
+ends (`HookCall`). It reads the top-level commands of the script with `ShellCommands` of the language adapters and
+follows the reserved words of compound commands: A call by the path, through `exec`, `sh`, or `bash` counts, and a
+comment, the argument of `echo`, a call after an unconditional `exit` or `exec`, and a call behind `false &&` or
+`true ||` do not. The call also has to stop the push with its exit code: as the last command, through `exec`, with
+`|| exit` and a status other than 0, or under `set -e` of the script or of its line of the interpreter, and never in
+the background or in a pipeline. `vendor` prints this violation as a note, which says that the call runs in the
+foreground before a command that reads the standard input, such as `git lfs pre-push`, because `check-review` reads
+the refs from it. A form check cannot tell whether the call runs, and review-before-a-push.md names its limits.
+Without `[review] required = true`, `vendor` keeps `code-slop-pre-push` as a hook that exits 0 while the own hook calls
+it (`hooks/pre-push-stub` of the plugin), so that the own hook does not fail on a missing file, and it deletes the file
+once the own hook no longer calls it. `vendor` manages a hook of these two names in any directory, so that it deletes
+the hook of the previous manifest after `[review] required` is turned off or `[hook] git-hooks-path` changes.
+
+Git sets `GIT_DIR` for a hook in a linked worktree, and `git -C <dir> rev-parse --show-toplevel` then prints `<dir>`.
+The runner therefore finds the root from its own directory without the `GIT_DIR` and the `GIT_WORK_TREE` of its
+caller, so that a push and a commit from a linked worktree run the jar that the worktree pins. `GitHookScriptsTest`
+pushes and commits from a linked worktree with the hooks of this section and the `commit-msg` of pi-mail
+(`cli/src/test/resources/variants/hooks/`).
+
+This repository has `.githooks/pre-push` by hand, which runs the `check-review` of the release that `mise.toml` pins as
+`http:code-slop-cli`, not the jar of the checkout. The hook reads the pins of the commits from which `check-review`
+reads (`RemoteCommits`): the commit of the ref and the default branch of the remote, and the worktree only for the
+first push to a remote without refs. When the clone lacks one of these commits, the hook stops the push with a note to
+fetch, as `check-review` does, so that a change of the worktree cannot let such a push through. When each of them pins
+no release or one before 2026-12_rev4, the first with `check-review`, the push goes unchecked with a note. Otherwise the
+hook runs `check-review` and exits with its code, so that a missing jar, a jar that differs from its checksum, or a
+missing Java stops the push with the note of the runner. A worktree that pins an older release than the remote stops the
+push with a note as well. `[review] required = true` in `config/code-slop.toml` takes effect with the first push after
+the pin of 2026-12_rev4 reaches the remote.
+
+### Guard of a push
+
+With `[review] required = true` in the configuration of the turn or of the upstream commit of the branch, so that a
+commit of the agent cannot turn it off, the hooks guard each shell command before the call. ADR 016 gives the forms. The
+launcher makes the refusals that need no JVM with `grep` and `awk`, and the CLI checks a push (`PushGuard`). A refusal
+is `permissionDecision: "deny"` with its reason, as `TextGuard` refuses a text. A form that the guard does not model
+goes to the user and never passes: Claude Code and pi ask with `permissionDecision: "ask"`, and Codex, which cannot ask,
+gets a refusal that names the terminal.
+
+The launcher reads the simple commands of the line without the quotes and the backslashes of the shell, split at `;`,
+`&`, `|`, a parenthesis, a backtick, and a newline, together with the text of each script file that a command runs:
+the file operand of `sh`, `bash`, `zsh`, `dash`, or `ksh` after their options and after `-` or `--`, the file of
+`--rcfile` or `--init-file`, the standard input of such a shell without a file operand or with `-s`, the word after
+`source` or `.`, and a first word with a slash, where it names a file relative to the working directory. An option
+with `o` or `O`, such as `-euo pipefail`, takes the next word. The string of `-c` and the words of a here-string to
+such a shell are a command of their own. A first word without `#!` and with a null byte before the first line feed in
+its first 80 bytes is a binary program, as bash decides, and the launcher does not read it. It refuses:
+
+- `review-record` with `--maintainer`, and a change of `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID`
+  by `env -u`, `env -i` and its forms `env -` and `env -iv`, `exec -c`, `unset`, or an assignment, so that only the
+  maintainer accepts a finding, in a terminal;
+- an assignment of `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG*`, `GIT_DIR`, `GIT_COMMON_DIR`, or `GIT_EXEC_PATH` in a line
+  that runs git, since each can bring an alias or `core.hooksPath` from another configuration;
+- a write of `alias.*`, `core.hooksPath`, `include.path`, or `includeIf.*` by `git config`, by `-c` or `--config-env` of
+  git, by `GIT_CONFIG_KEY_<n>` or `GIT_CONFIG_PARAMETERS`, and the text of a configuration file, such as `[alias]` or
+  `hooksPath =`, in a command that writes, such as a redirection or `tee`. `git config core.hooksPath <dir>` with the
+  directory of `[hook] git-hooks-path` turns the hooks on and passes, as `mise install` runs it;
+- a change of the upstream of a branch or of the remote of a push: `git branch -u`, `--set-upstream-to`,
+  `--unset-upstream`, `--track` and `-t` of `git branch`, `switch`, and `checkout` with a start point that is no branch
+  of a remote, and a write of `branch.<name>.remote`, `merge`, or `pushRemote` or of `remote.pushDefault`;
+- a write of `refs/remotes/` by `update-ref`, also with `--stdin`, by `symbolic-ref`, `git branch -d -r`, a redirection,
+  or a fetch or pull from a local path with a refspec of `refs/remotes/`, where a name that is no remote with a URL
+  counts as a path, as Git reads it, a fetch or pull from a remote whose URL is a local path, and `git remote add` or
+  `set-url` with a local path, because the guard reads the upstream commit and the reflogs of `refs/remotes/` show each
+  push;
+- a command other than a reader such as `cat` or `ls`, git, or the CLI, or a redirection, whose words name a path below
+  `<git-common-dir>/code-slop/`, by the path of each word after `cd`, `pushd`, and `popd`, and a destroying `find` that
+  starts above that directory and names it. A pattern or an expansion below the Git directory, and an expansion in a
+  path word of a command that removes or overwrites files, such as `rm $D/code-slop`, go to the user, so that only the
+  CLI writes the records there.
+
+It asks the user about `-c` and `--config-env` on any command of git, since a setting such as `core.fsmonitor` or
+`sequence.editor` runs a command. Only `-c` with a key that runs no command passes: `color.*`, `core.quotepath`,
+`log.*`, `advice.*`, `i18n.*`, and `column.*`. It also asks about a command of git that runs another command: `rebase
+-x` or `--exec`, `bisect run`, `difftool -x` or `--extcmd`, and `submodule foreach`, whatever that command is. And it
+asks about a line with git that sets `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `EDITOR`, `VISUAL`, `GIT_PAGER`, `PAGER`,
+`GIT_EXTERNAL_DIFF`, `GIT_SSH`, `GIT_SSH_COMMAND`, or `GIT_ASKPASS`, also with `export` or `env`, since git runs the
+value as a command. The values `true`, `:`, `cat`, and the empty value pass.
+
+Before an edit tool (`Edit`, `Write`, `MultiEdit`, `apply_patch`, and `edit` and `write` of pi), the launcher refuses a
+path below `<git-common-dir>/code-slop/`, by the real path of its deepest existing directory after the escapes of JSON
+such as `\u002e` and without `.` and `..`, also in the part that does not exist, and a write of `alias`, `hooksPath`, or
+`include` into a configuration file of Git. The templates register `PreToolUse` for these tools, and `vendor --check`
+needs them, and the group `Bash` of `PreToolUse`, with `[review] required = true`.
+
+The launcher starts the JVM for a line with the word `push`, `send-pack`, or `http-push`, also as the program
+`git-push`, or with git where an alias of the repository names one of these words or runs the shell with `!`.
+`PushGuard` reads the line with `ShellCommands`, which keeps the changes of the environment of each command
+(`ShellLine.Command.environment`) and follows a script file that `sh`, `source`, `.`, a redirection, or its path with a
+shebang of a shell runs. It follows `cd`, `pushd`, `popd`, `cd -`, and `-C` (`ShellDirectories`), where a change in a
+subshell or a pipeline ends with it (`ShellLine.Command.depth`), resolves an alias,
+and takes a program `git-<subcommand>` as `git <subcommand>`. It refuses a push with an assignment of the environment,
+a change of the environment of the shell before the push (an assignment alone, `export`, `declare`, `typeset`, `local`,
+`readonly`, `unset`, `source`, `.`, or `set -a`), a global option other than `-C`, `--no-verify` or a prefix of it such
+as `--no-veri`, `--mirror`, a refspec of `refs/code-slop/`, also as `code-slop/<name>` or as a pattern such as
+`refs/*`, and a refspec whose destination is below `refs/remotes/`. Every other form of a push goes to the user: an
+alias, `send-pack`, a push that `git rebase --exec`, `git bisect run`, or `git submodule foreach` runs, an option that
+git push(1) does not name, a word from an expansion, a directory from an expansion or from a change that the guard does
+not follow, a directory that is no repository at the time of the decision, such as a clone of the same line, a line
+that the parser cannot follow and that names a push, and a push while Git would not run the vendored hook.
+
+Git runs the vendored hook (`PushHooks`) when `git rev-parse --git-path hooks` in the directory of the push names the
+directory of `[hook] git-hooks-path` of the worktree or of the main worktree, as `GitHooks` reads it, and `pre-push` and
+`code-slop-pre-push` are executable and have the blobs of the upstream commit of the branch on a remote, or of the
+default branch of the remote of the push (`refs/remotes/<remote>/HEAD`, `main`, or `master`). Without either, the push
+goes to the user. An edit of the hook, a commit that changes it, and a hooks path elsewhere thus go to the user. The
+guard finds the project by its common Git directory, so a push from the Git directory itself, where Git resolves a
+relative `core.hooksPath` against that directory, counts as a push of the project.
+
+A push from a clone outside the project to a URL of a remote of the project gets the check of the project
+(`OutsidePush`), because Git runs the hooks of that clone. A clone without a worktree counts by its Git directory. The
+guard compares the URLs in one form (`GitUrls`), in lowercase: a URL of a host by the host and the path without `.git`,
+whatever the scheme, the user, and the port, and a local path, also with `file://`, by its real path, resolved against
+the directory of the push. It reads each push URL of the remote, and a URL of the line after `insteadOf`. The guard
+reads the updates of the push as Git does: each refspec `[+]<src>[:<dst>]` with a commit as its source, or the current
+branch without a refspec when `push.default` is `simple` or `current` and the configuration of the remote names no
+`push` refspec. It fetches the pushed commits into the project without a ref, takes the commits of the remote from `git
+ls-remote`, and runs the check of `check-review` on the updates. Uncovered commits refuse the push with the output of
+the check, and covered ones let it run with the records as a note. A pattern, a deletion, `--all`, `--tags`, `--mirror`,
+another `push.default` or a `push` refspec of the remote, and a line with a command that can change a repository go to
+the user, since the commits could change between the check and the push. A command that only reads, such as `tail` in a
+pipeline, does not count, unless it redirects its output into a file (`ShellLine.Command.writes`).
+
+The guard does not see a push in a script that it cannot read, a task of mise or make, an alias or a function of the
+profile of the shell, and a string of `eval` or `sh -c` that comes from an expansion, unless the line names a push.
+ADR 016 accepts these limits, and the check of the reflogs names such a push afterwards.
+
+### Check after a shell command
+
+What the guard cannot see, `PushWatch` names afterwards where the guard applies: The configuration of the turn or of
+the upstream commit of the branch requires review records, so that a commit of the agent cannot turn the check off.
+Where the state file exists from an earlier turn, the check also reads each new push of a turn without records, and it
+decides each push by the rules of its old commit, so that a push that turns the records off is still named. The
+state file `guard` in `<git-common-dir>/code-slop/` holds a line for each worktree with the state of its hooks: the
+directory that `git rev-parse --git-path hooks` names, and the hash of `pre-push` and of `code-slop-pre-push`, or `-`
+for a missing hook. Further lines hold the last entry that the check has read of each reflog of `refs/remotes/`, by its
+new commit and its time, and each note that no output has given the user yet. The worktrees, the states of the hooks,
+and the notes have `\\`, `\n`, `\r`, and `\t` for a backslash, a line feed, a carriage return, and a tab, so that each
+stays on its line. The parallel sessions of a repository share the file, also in different worktrees.
+
+- At each prompt of the user, the hook writes the state of the hooks of every worktree and keeps the entries of the
+  reflogs, so that a push between two turns is named in the next one. Without a state file, the check starts at the
+  last entry of each reflog. A change of the hooks that the prompt finds is checked again before an output shows it,
+  so that hooks that the user restored before the first command give no note.
+- After each shell command and at the end of a turn, the hook compares the hooks of the worktree of the working
+  directory of the event, or of the project outside of it. At a prompt, it compares the hooks of each worktree. A change
+  becomes a note when `PushHooks` says that Git no longer runs the vendored hook, so `git config core.hooksPath
+  .githooks`, which AGENTS.md and the postinstall of mise run, passes without one
+  (`cli/src/test/resources/variants/hooks/hooks-changes.txt`).
+- Each entry `update by push` after the last read entry of a reflog goes to the check of `check-review`
+  (`PushReflogs`). A reflog that was deleted and created again lacks that entry, and its entries from the time of that
+  entry on count as new. The pushes of one remote at the same time form one push, and the refs of the remote before it
+  are the refs of `refs/remotes/<remote>/` that it did not move, the old commit of each ref that it moved, and `HEAD` by
+  its target. From these refs, the range starts as `RemoteCommits` starts it for `pre-push`: after the old commit of the
+  ref and the default branch, at the empty tree for the first push to a remote without refs, and with a note that the
+  range is unknown for a new ref of a remote without a default branch.
+- After each shell command, the launcher starts the JVM when a reflog of `refs/remotes/` changed after the state file,
+  and where the guard applies also when the state file holds a note or the state of the hooks of the worktree of the
+  event differs from its line, after the same escapes. A note goes to the agent and to the user. It stays in the state
+  file until an output with exit code 0 gives it as `systemMessage`, because Claude Code reads no JSON with exit code 2
+  or 1. At the end of a turn, the Stop hook gives each note in `systemMessage` only, beside a block of the Stop guard,
+  and the notes are not findings of ADR 003. The pi extension shows the `systemMessage` after a tool call with
+  `ctx.ui.notify`.
+
+A push to a URL, a push from another clone, and a write of a ref file leave no entry in these reflogs.
+
+### Reminder of a push
+
+At the end of a turn with `[review] required = true` in the configuration of the turn or of the upstream commit of the
+branch, as for the guard, `Reminder` notes that the current branch of the worktree waits for a review and a push: at
+least `[review] remind-commits` commits (default 5) that the upstream commit, or without one any remote-tracking ref,
+lacks, or an oldest such commit older than `[review] remind-hours` (default 24). Of two configurations that require
+records, the lower limits count. The note names the range from the upstream commit, or from the parent of the oldest
+unpushed commit, to HEAD, the commands of the review or of the verification pass that `check-review` would name for
+that range, each other violation and failure of that check, such as a commit of a fix that the branch lacks or a wrong
+key of `[review]`, and the cost of the newest record. Only without violations and failures does it say that the records
+cover the commits.
+
+The note appears once per branch and session, and again when the count of unpushed commits reaches twice the count of
+the last note or 24 hours after the last note. `<git-common-dir>/code-slop/reminders.json` keeps the count, the time,
+and the sessions of the last note of each branch, so that parallel sessions share it. The note goes only into
+`systemMessage`, also beside a block of the Stop guard, and is never a finding of ADR 003. `SubagentStop` goes only to
+the witness, so a subagent never shows it.
+

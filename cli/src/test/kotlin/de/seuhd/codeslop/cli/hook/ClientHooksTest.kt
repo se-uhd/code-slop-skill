@@ -40,6 +40,8 @@ class ClientHooksTest {
         }
     }
 
+    private fun session(command: String): Boolean = command.endsWith("--session")
+
     private fun matchers(path: String): Map<String, List<String>> =
         hooks(path).mapValues { (_, groups) -> groups.map { it.matcher } }
 
@@ -98,11 +100,25 @@ class ClientHooksTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["plugins/code-slop/hooks/claude-settings.json", ".claude/settings.json"])
-    fun `lets Claude Code start the hook before every shell call, which the launcher filters`(path: String) {
+    fun `lets Claude Code start the hook before every shell call, edit, and subagent, which the launcher filters`(
+        path: String
+    ) {
         val handlers = handlers(path).getValue("PreToolUse")
+        val groups = hooks(path).getValue("PreToolUse").filter { group -> group.commands.none(::session) }
+        val tools = groups.flatMap { it.matcher.split('|') }
 
-        assertThat(matchers(path).getValue("PreToolUse")).containsExactly("Bash")
-        assertThat(handlers).singleElement().matches { "if" !in it.keys }
+        assertThat(tools).containsExactlyInAnyOrder(
+            "Bash",
+            "Agent",
+            "SendMessage",
+            "SubagentHandback",
+            "Edit",
+            "Write",
+            "MultiEdit"
+        )
+        assertThat(handlers).allMatch { "if" !in it.keys }
+        assertThat(matchers(path).getValue("PostToolUse").flatMap { it.split('|') }).contains("Bash", "Agent")
+        assertThat(handlers(path)).containsKey("SubagentStop")
     }
 
     @Test
@@ -116,6 +132,17 @@ class ClientHooksTest {
         assertThat(matchers(path).getValue("PreToolUse").single().split('|'))
             .containsExactlyInAnyOrder("Agent", "SendMessage", "SubagentHandback")
         assertThat(commands).allMatch { it.endsWith("--session") && $$"${CLAUDE_PLUGIN_ROOT}" in it }
+    }
+
+    @Test
+    fun `runs the parts of the session in this repository, which does not install the plugin`() {
+        val groups =
+            hooks(".claude/settings.json").mapValues { (_, groups) ->
+                groups.filter { group -> group.commands.any(::session) }.flatMap { it.matcher.split('|') }
+            }
+
+        assertThat(groups.filterValues { it.isNotEmpty() }).containsOnlyKeys("UserPromptSubmit", "PreToolUse", "Stop")
+        assertThat(groups.getValue("PreToolUse")).containsExactly("SubagentHandback")
     }
 
     @Test
@@ -195,5 +222,11 @@ class ClientHooksTest {
     @ValueSource(strings = ["plugins/code-slop/hooks/codex-hooks.json", ".codex/hooks.json"])
     fun `lets Codex run the hook at the start of a turn`(path: String) {
         assertThat(matchers(path).keys).contains("UserPromptSubmit", "PostToolUse", "Stop")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["plugins/code-slop/hooks/codex-hooks.json", ".codex/hooks.json"])
+    fun `lets Codex run the hook before a shell command and a patch, which the guard of a push reads`(path: String) {
+        assertThat(matchers(path).getValue("PreToolUse")).containsExactlyInAnyOrder("Bash", "apply_patch")
     }
 }

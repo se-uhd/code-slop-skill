@@ -23,7 +23,17 @@ object Instructions {
     private val CATALOG = Glob("**/rules/*.toml")
     private val ENTRIES = setOf("rule", "group")
     private val FIELDS =
-        setOf("title", "principle", "rationale", "fix", "exemption", "detection-reason", "candidate-reason", "evidence")
+        setOf(
+            "title",
+            "principle",
+            "rationale",
+            "fix",
+            "exemption",
+            "judgment",
+            "detection-reason",
+            "candidate-reason",
+            "evidence"
+        )
     private val TABLE = Regex("""^\s*\[(\[?)\s*([\w.-]+)\s*]]?\s*(?:#.*)?$""")
     private val FIELD = Regex("^([\\w-]+)\\s*=\\s*(\"\"\"|'''|\"|')(.*)$")
     private val ESCAPE_OR_QUOTE = Regex("""\\.|"""")

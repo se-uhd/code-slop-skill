@@ -22,13 +22,14 @@ files instead.
 | no-patronizing-analogies | The text explains without a patronizing analogy | deterministic | `check-comments`, `check-markdown` |
 | no-imagine-openings | A document does not open a paragraph with Imagine | deterministic | `check-markdown` |
 | plain-copula | The text uses a plain copula instead of `serves as` | deterministic | `check-comments`, `check-markdown` |
+| plain-negation | The text negates the verb instead of putting `no` before a noun phrase | heuristic |  |
 | no-inflated-verbs | The text uses the plain verb instead of an inflated one | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-worth-noting-phrases | The text has no lead-in that announces a note | deterministic | `check-comments`, `check-commit`, `check-markdown` |
 | no-pedagogical-voice | The text does not walk the reader through the steps | deterministic | `check-comments`, `check-markdown` |
 | no-summary-announcement | A comment or a commit message does not announce a summary | deterministic | `check-comments`, `check-commit` |
 | no-figurative-jargon | The text uses plain words instead of figurative jargon | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-stock-phrases | The text uses none of the stock phrases of ai-slop | deterministic, convention | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
-| no-personification | A verb of a person has a person, a role, or a program as its subject | deterministic | `check-markdown` |
+| no-personification | A verb of a person has a subject that can do its act | deterministic | `check-comments`, `check-commit`, `check-markdown`, `check-messages` |
 | no-negative-parallelism | The text does not correct a claim that nobody made | heuristic |  |
 | no-punchy-fragments | The text does not break into short fragments | heuristic |  |
 | no-collaborative-we | A comment does not narrate the code as we | heuristic |  |
@@ -52,6 +53,7 @@ files instead.
 | no-passive-without-actor | The text names the actor instead of a passive verb | heuristic |  |
 | no-list-announcement | A sentence before a list states its claim instead of announcing the list | heuristic |  |
 | define-abbreviations | An abbreviation has a definition | deterministic | `check-markdown` |
+| no-deferred-work | A reply or a report does the work now, or names why a step waits | deterministic | `check-text` |
 
 ## Rules
 
@@ -348,6 +350,25 @@ References:
 
 - tropes.fyi, The "serves as" dodge
 
+### plain-negation: The text negates the verb instead of putting `no` before a noun phrase
+
+The text states a negative claim with a negated verb, as in `does not affect the output` or `does not need to change`.
+It does not put `no` before a noun phrase that holds the claim, as in `has no effect on the output`, `needs no change`,
+`there is no way to verify the file`, or `a module with no public tests`.
+
+Why: The form with `no` leaves open whether the thing exists and who acts, as in `there is no way to verify the file`.
+After a verb other than have and be, English usually negates the verb, so `needs no change` reads less naturally than
+`does not need to change`.
+
+Fix: Negate the verb, or make the property the subject of a clause, as in `the tests of the module are not public`.
+
+Exemption: `no` before the absent thing itself stays, as in `has no tests` or `there is no evidence that`, and so does
+`no` at the start of a claim about a set, as in `no key appears twice`.
+
+References:
+
+- ai-slop-skill, rules-general.md (G.no-plus-noun)
+
 ### no-inflated-verbs: The text uses the plain verb instead of an inflated one
 
 The text uses the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have no
@@ -372,8 +393,8 @@ References:
 The text states the point without a lead-in such as `it is worth noting that` or a sentence adverb such as
 `importantly,`.
 
-Why: The lead-in announces that the next words matter, which every sentence of the text claims anyway, and it connects
-the point to nothing. ai-slop counts it as padding in G.sentence-padding.
+Why: With the lead-in, the text announces that the next words matter, which every sentence of the text claims anyway,
+and it connects the point to nothing. ai-slop counts it as padding in G.sentence-padding.
 
 Fix: Delete the lead-in, and connect the point to the sentence before it where it needs a connection.
 
@@ -452,21 +473,27 @@ References:
 
 - ai-slop-skill, rules-general.md (G.phrases-to-avoid)
 
-### no-personification: A verb of a person has a person, a role, or a program as its subject
+### no-personification: A verb of a person has a subject that can do its act
 
-The subject of a verb that needs a person is a person, a role, or a program that does the act. A repository, a document,
-a record, a file, a folder, a catalog, a configuration, or a rule does not `fix`, `change`, `choose`, `decide`, `want`,
-`know`, `think`, `try`, `prefer`, `remember`, `forget`, or `promise`. A program may run, return, fail, refuse, check, or
-report. A document may state, list, name, describe, or show.
+A thing, such as a header, a value, a binding, or a message of a protocol, does not `know`, `decide`, or `name`. A
+program or an act, such as a run, does not `know` or `want`, and a text does not `know` or `decide`. A verb of the mind
+needs a person or a role, a verb of choice a person, a role, or a program, and a verb of speech also takes a text. This
+holds also after an of-phrase, as in `the footer of a mail does not name`, and in a denial. The rule reports only the
+subjects of its lists, so a noun of no list gives no finding.
 
-Why: A record or a repository cannot act, so the sentence hides the person or the program that acts. An agent that
-follows the instruction then guesses who fixes or who decides. ai-slop asks for the plain mechanism instead of
-personification in G.no-figurative-language.
+Why: Only a person thinks, and only a person or a program chooses. A sentence that gives such an act to a thing hides
+the person or the program that acts, and a reader has to guess the mechanism. ai-slop asks for the plain mechanism
+instead of personification in G.no-figurative-language.
 
-Fix: Name the person, the role, or the program that acts, as in `a constraint that the maintainer can fix`. For a
-document, use a verb of a document, as in `the option that the decision record names`.
+Fix: Name the person or the program that does the act, as in `the hook writes the price into the footer`, or use a verb
+of the thing, as in `the footer holds the price`. A repository adds its own nouns in `[writing] things`, `acts`,
+`programs`, and `texts`.
 
-Exemption: A code span and a quotation keep their words.
+Exemption: A code span and a quotation keep their words. A subject of no list gives no finding. So does a code span, a
+capitalized name in the middle of a sentence, a path, an identifier, and a head noun after a name. Two nouns joined by
+`and` or `or` give a finding only when both are in the lists. The pronouns `it` and `this` give no subject, and a
+relative `that` gives the noun before it. A verb of a program, such as `clear`, `keep`, or `show`, is no verb of a
+person.
 
 References:
 
@@ -525,7 +552,8 @@ References:
 The text states the effect of a change, with a measurement where it has one, instead of an intensifier such as
 `dramatically` or `critical`.
 
-Why: The intensifier claims an importance that the text does not show, and every change of a generated log is critical.
+Why: With the intensifier, the text claims an importance that it does not show, and every change of a generated log is
+critical.
 
 Fix: State the effect or the measurement, or drop the intensifier.
 
@@ -643,8 +671,8 @@ References:
 
 ### no-bold-item-openings: A list does not bold the first words of every item
 
-A list bolds the lead-in of an item only when the lead-in names the item, such as the term that the item defines. It
-does not bold the first words of most of its items.
+A list bolds the lead-in of an item only when the lead-in is the name of the item, such as the term that the item
+defines. It does not bold the first words of most of its items.
 
 Why: Bold on the first words of every item is how generated documentation formats a list, and the bold then marks
 nothing. ai-slop describes the exception in G.no-excess-bold.
@@ -843,3 +871,43 @@ the glossary holds, such as `TLA+` in `TLA+ model`, is defined.
 References:
 
 - ai-slop-skill, rules-general.md (G.define-once)
+
+### no-deferred-work: A reply or a report does the work now, or names why a step waits
+
+An agent does the work that it finds in the scope of its task now. A reply or a report keeps a step for later only with
+a reason of this list, and it names the reason. The step needs a decision or an action that only the user can make or
+do, such as a password that the agent does not have. A rule of the user or of the repository forbids the step now, such
+as a push without the word of the user. The step needs an input that does not exist yet, such as the result of a CI run.
+
+Why: A list such as `Left for later:` or a sentence such as `I'll fix that in a later version` leaves work that the
+agent can do now, and the user has to ask for it again. An instruction in a file did not stop this habit. Word patterns
+cannot tell such a text from a plan that the user asked for or from a step that is done. The hooks therefore quote each
+passage that names a later time or open work, and the agent answers whether the passage leaves work for later before the
+text goes out.
+
+Fix: A finding is a question, and it never asks for a new wording of the text. If a quoted passage leaves work of the
+task for later, do the work now, or name the reason next to the step, such as `needs your decision`,
+`needs your word for the push`, or `waits for the CI run of #69`. If no quoted passage leaves work of the task, as with
+a plan that the user asked for or a step that is done, say so in one line. Never do a step that a rule forbids only to
+answer the question.
+
+Judgment: The detector finds each sentence with a form of `patterns`, such as `in a later PR`, `for now`, `follow-up`,
+`Next steps`, `remaining`, or `TODO`, and each item under a label with such a form. Whether the passage leaves work of
+the agent for later is a question of the meaning, so the agent answers it when the hooks ask (ADR 019). A text can leave
+work for later without a form of the list, as in `I did not run the e2e tests`, and a review judges such a text. A text
+can also ask whether to do work of its task instead of doing it, as with the question
+`Should I fix the other tests too?`, or call a problem fixed without a measurement before and after.
+
+Exemption: A form in italics, such as the title of an issue, gives no finding. Neither do a quotation, code, the text of
+an alert, such as `> [!NOTE]`, and reported speech, as in `The issue says that` or `The maintainer answered:`. The text
+after a line of reported speech with a colon at its end, as in `The handover had this:` or `The draft of the email:`,
+gives no finding. An item with a check mark, as in `- [x]`, a struck item, and an item of a label that is done or added
+give no finding too. A sentence that answers the question, such as `No passage leaves work of my task`, gives no
+finding, and in the answer to the question, a sentence or an item that names a reason, such as `waits for`, gets no new
+question. The exemption comment `<!-- code-slop: allow no-deferred-work <reason> -->` directly above a sentence or the
+label of a list exempts it, but an answer to the question needs no comment.
+
+References:
+
+- ADR 018 of code-slop, the block of a reply
+- ADR 019 of code-slop, a question instead of a finding

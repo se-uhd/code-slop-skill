@@ -3,7 +3,9 @@
 # rule is in a list only when the measurement of docs/measurements.md found no false positive of it in texts of the
 # kind. The exception is `define-abbreviations`, whose false positives are names in capitals that the glossary of a
 # repository defines. A rule of a convention, such as `no-stock-phrases`, blocks only in a repository that names it in
-# [writing] conventions. A reply never blocks, so its list is empty.
+# [writing] conventions. `no-deferred-work` is in no list. It finds only where [session] deferred-work is true, and the
+# hooks then ask the agent about each passage that it quotes, before a report goes back or a turn ends (ADR 019). Every
+# other finding in a reply is a note, so the list of a reply is empty.
 
 [post]
 blocking = [

@@ -84,6 +84,42 @@ sourceSets.main {
     resources.srcDir(catalogData)
 }
 
+// External: https://docs.gradle.org/current/userguide/incremental_build.html#sec:task_inputs_outputs the files of the
+// checkout outside the sources that the tests read, so that Gradle runs the tests again after a change of one of them
+tasks.test {
+    val root = rootProject.layout.projectDirectory
+    inputs
+        .files(
+            listOf(
+                ".claude-plugin/marketplace.json",
+                ".claude/settings.json",
+                ".codex/hooks.json",
+                ".gitattributes",
+                ".pi/extensions/code-slop.ts",
+                "config/code-slop.toml",
+                "docs/adr/016-adversarial-review-before-a-push.md",
+                "docs/design.md",
+                "gradle.properties",
+                "mise.toml",
+                "models/README.md",
+                "plugins/code-slop/.claude-plugin/plugin.json",
+                "scripts/check-models.sh",
+                "scripts/pit-job.sh",
+                "scripts/update-consumer.py"
+            ).map(root::file)
+        ).withPropertyName("checkoutFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .files(
+            root.dir(".githooks"),
+            root.dir("docs/catalog"),
+            root.dir("detekt/src/main/kotlin"),
+            root.dir("models/src/main/kotlin"),
+            layout.projectDirectory.dir("src/test/tla")
+        ).withPropertyName("checkoutFolders")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // ADR-005 the tests of this repository pass the test scanner
 val scanTests =
     tasks.register<JavaExec>("scanTests") {

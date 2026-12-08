@@ -11,8 +11,8 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 
 /**
- * The rules that state a convention of ai-slop, such as sentence case, give candidates until a repository names them in
- * `[writing] conventions`, and then they fail as the other deterministic rules do.
+ * The rules that state a convention of ai-slop, such as sentence case, give candidates until the configuration of a
+ * repository names them in `[writing] conventions`, and then they fail as the other deterministic rules do.
  */
 class ConventionsTest {
     @TempDir

@@ -5,6 +5,7 @@ import de.seuhd.codeslop.cli.check.CheckResult
 import de.seuhd.codeslop.cli.check.CheckTarget
 import de.seuhd.codeslop.cli.checks.Checks
 import de.seuhd.codeslop.cli.config.Config
+import de.seuhd.codeslop.cli.review.Witness
 import de.seuhd.codeslop.cli.tests.BaselineGuard
 import de.seuhd.codeslop.cli.tests.ExemptionExample
 import de.seuhd.codeslop.cli.tests.Scanner
@@ -14,30 +15,57 @@ import java.nio.file.Path
 
 /**
  * Dispatches a hook event of Claude Code, Codex, or pi to the checks. A commit goes to the commit check and the test
- * scanner. An edited file goes to the Markdown check, which first writes what it generates, the test scanner, or the
- * checks of comments and messages. A text that a tool call is about to post goes to the writing rules. The end of a
- * turn goes to the test scanner and the checks of the texts over the touched files (ADR 010). A prompt records the
- * baseline (ADR 012) and the HEAD of each worktree, so that only a moved HEAD makes a commit. With [session], it runs
- * only the parts of the session (`SessionHook`). It acts in the repository of [project], or anywhere when it is null.
+ * scanner, and an edited file to the checks of its kind. A text that a call posts goes to the writing rules, and the
+ * end of a turn to the checks of the touched files (ADR 010). A subagent goes to the [Witness] of a review record,
+ * and a shell command to the [ReviewHooks] (ADR 016). A prompt records the baseline (ADR 012) and the HEAD of each
+ * worktree. With [session], it runs only the parts of the session (`SessionHook`).
  */
 class Dispatcher(
     project: Path?,
     private val tests: Check = TestScanCheck(),
     private val texts: TextRules = TextRules.bundled,
-    private val session: Boolean = false
+    private val session: Boolean = false,
+    private val witness: Witness = Witness()
 ) {
     private val worktrees = Worktrees(project)
     private val stopHook = StopHook(worktrees, tests)
     private val sessionHook = SessionHook(worktrees, texts)
+    private val reviews = ReviewHooks(worktrees)
 
     fun handle(event: HookEvent): HookOutput =
         when {
-            session -> sessionHook.handle(event)
-            event.isStop -> stopHook.handle(event)
-            event.name == "UserPromptSubmit" -> prompt(event)
-            event.name == "PreToolUse" -> beforeTool(event)
-            else -> postToolUse(event)
+            session -> {
+                sessionHook.handle(event)
+            }
+
+            event.name == "SubagentStop" -> {
+                HookOutput(CheckResult.EXIT_CLEAN).also { witness(event) }
+            }
+
+            event.isStop -> {
+                stopHook.handle(event)
+            }
+
+            event.name == "UserPromptSubmit" -> {
+                prompt(event)
+            }
+
+            event.name == "PreToolUse" -> {
+                reviews.beforeShell(event)?.let(HookOutput::beforeTool) ?: beforeTool(event.also(::witness))
+            }
+
+            else -> {
+                postToolUse(event.also(::witness))
+            }
         }
+
+    private fun witness(event: HookEvent) {
+        val root = worktrees.of(event.cwd)
+        if (root != null && witness.concerns(event)) {
+            val session = worktrees.session(root, event.sessionId)
+            if (session.read().config(root).bool("review.required") == true) witness.record(event, session)
+        }
+    }
 
     private fun beforeTool(event: HookEvent): HookOutput {
         val root = worktrees.of(event.cwd)
@@ -80,14 +108,16 @@ class Dispatcher(
             Session.prune(Session.stateDir(worktrees.commonDir(root)))
             val baseline = runCatching { BaselineGuard(root, Config.committed(root)).working() }.getOrNull()
             val heads = Git.worktreeHeads(root)
-            worktrees.session(root, event.sessionId).update { record ->
-                record.started(root, heads).copy(
-                    heads = heads,
-                    baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
-                    refusals = record.refusals - SessionText.POST.key,
-                    decisions = emptyMap()
-                )
-            }
+            val record =
+                worktrees.session(root, event.sessionId).update { record ->
+                    record.started(root, heads).copy(
+                        heads = heads,
+                        baselines = baseline?.let { mapOf(root.toString() to it) }.orEmpty(),
+                        refusals = record.refusals - SessionText.POST.key,
+                        decisions = emptyMap()
+                    )
+                }
+            reviews.started(root, record.config(root))
         }
         return HookOutput(CheckResult.EXIT_CLEAN)
     }
@@ -115,7 +145,7 @@ class Dispatcher(
                     sum + edits(root, config, existing, worktrees.named(root, files))
                 }
             }
-        return HookOutput.of(result, event.name)
+        return reviews.afterTool(event, result)
     }
 
     private fun headMoved(

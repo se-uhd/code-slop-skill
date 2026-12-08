@@ -26,7 +26,25 @@ object Git {
         args: List<String>,
         timeout: Duration,
         input: String?
-    ): String? {
+    ): String? = exec(dir, args, input, timeout = timeout)?.takeIf { it.code == 0 }?.text
+
+    /** The exit code and the standard output of a run of Git, without the final newline. */
+    data class Output(
+        val code: Int,
+        val text: String
+    )
+
+    /**
+     * Runs `git -C dir args` with [input] on its standard input and the variables [env] added to its environment, and
+     * returns its exit code and output, or null when Git cannot start or runs longer than [timeout].
+     */
+    fun exec(
+        dir: Path,
+        args: List<String>,
+        input: String? = null,
+        env: Map<String, String> = emptyMap(),
+        timeout: Duration = TIMEOUT
+    ): Output? {
         if (!Files.isDirectory(dir)) return null
         val output = Files.createTempFile("code-slop-git", ".out")
         return try {
@@ -35,12 +53,13 @@ object Git {
                     ProcessBuilder(listOf("git", "-C", dir.toString()) + args)
                         .redirectError(ProcessBuilder.Redirect.DISCARD)
                         .redirectOutput(output.toFile())
+                        .also { it.environment().putAll(env) }
                         .start()
                 }.getOrNull()
             runCatching { process?.outputStream?.use { stream -> input?.let { stream.write(it.toByteArray()) } } }
             val finished = process?.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS) == true
             if (!finished) process?.destroyForcibly()
-            String(Files.readAllBytes(output)).trimEnd('\n').takeIf { finished && process.exitValue() == 0 }
+            if (finished) Output(process.exitValue(), String(Files.readAllBytes(output)).trimEnd('\n')) else null
         } finally {
             Files.deleteIfExists(output)
         }

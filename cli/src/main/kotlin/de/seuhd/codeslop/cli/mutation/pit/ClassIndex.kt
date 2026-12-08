@@ -7,7 +7,8 @@ import java.nio.file.Path
 /**
  * A class of a JVM build: its binary [name], such as `a.B$C`, and its [source] file relative to the root of the
  * sources, such as `a/B.kt`. [test] says whether one of its methods is a JUnit test, and [shared] whether code of
- * another file can use it. [supertypes] are its superclass and interfaces, and [references] the classes it names.
+ * another file can use it. [supertypes] are its superclass and interfaces, [references] the classes it names, and
+ * [size] the bytes of its class file.
  */
 data class CompiledClass(
     val name: String,
@@ -15,7 +16,8 @@ data class CompiledClass(
     val test: Boolean = false,
     val shared: Boolean = true,
     val supertypes: List<String> = emptyList(),
-    val references: Set<String> = emptySet()
+    val references: Set<String> = emptySet(),
+    val size: Int = 0
 ) {
     /** The top-level class that holds this class, such as `a.B` for `a.B$C`. */
     val topLevel: String get() = name.substringBefore('$')
@@ -96,7 +98,8 @@ class ClassIndex(
                 model.methods.any { method -> method.annotations.any { it.startsWith(JUNIT) } },
                 shared(model),
                 supertypes.map(::binaryName),
-                model.classEntries.mapNotNull(::referenced).toSet() - name
+                model.classEntries.mapNotNull(::referenced).toSet() - name,
+                bytes.size
             )
         }
 

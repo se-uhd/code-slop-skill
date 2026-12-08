@@ -3,7 +3,7 @@ name: review-writing
 description: Review the prose of a repository, or of a change, against the writing rules of code-slop and the AI trope catalog of tropes.fyi. Covers code comments, the messages that a program prints or logs, commit messages, descriptions of pull requests, Markdown documents such as the README and decision records, and instructions such as skills, `AGENTS.md`, and the rules of the catalogs. Use for any review of the writing, the wording, or the AI slop of a repository, a folder, a branch, a commit message, or a pull request, such as a request to deslop the documents or to find em dashes, magic adverbs, and stock phrases. Runs the deterministic writing rules and the candidates of the heuristic ones with `code-slop writing`, fetches the trope catalog live, judges the rest against the rules of ai-slop that code-slop selects for each kind of text, and writes `build/code-slop/review-writing.md`.
 license: MIT
 metadata:
-  version: "2026-12_rev3"
+  version: "2026-12_rev4"
   homepage: https://github.com/se-uhd/code-slop-skill
 ---
 
@@ -21,7 +21,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
 (the plugin) that contains `rules/writing.toml`. Resolve the files below relative to it:
 
 - `rules/writing.toml` holds the writing rules of code-slop. Each rule names its kinds of text, its
-  detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind.
+  detection class, the trope of tropes.fyi that it follows, and a bad and a good example per kind. The field
+  `judgment` of a rule holds the cases that its detector leaves to you.
 - `rules/ai-slop/ste.md` holds the rules of ai-slop for comments, messages, and commit messages, and
   `rules/ai-slop/general.md` the rules for Markdown documents and pull requests. Both are copies of ai-slop-skill at a
   pinned version, with the reason why code-slop selects each rule.

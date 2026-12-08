@@ -26,7 +26,9 @@ one command line runs the checks of commit messages, Markdown files, and comment
 - The review skills `/code-slop:review-tests` for a repository and `/code-slop:review-tests-diff` for a change.
 - The skills `/code-slop:adversarial-review` for a repository and `/code-slop:adversarial-review-diff` for a change,
   which try to break the code in the areas of `plugins/code-slop/rules/review.toml`, such as functional correctness
-  and security, with one independent reviewer per area, and report only the findings with evidence.
+  and security, with one independent reviewer per area, and report only the findings with evidence. The skill for a
+  change picks a full or a short review by the size and the files of the change, verifies a fix round with
+  `--previous`, and records each review for the check of a push.
 - The writing rules (below), with the review skills `/code-slop:review-writing` and `/code-slop:review-comments`, and
   `/code-slop:glossary`, which builds and checks `GLOSSARY.md`.
 - The skills `/code-slop:statechart`, which models a flow in TLA+ and draws it as a statechart, and
@@ -61,7 +63,7 @@ A repository pins one version of the jar in `mise.toml`, with its checksum, as i
 `CODE_SLOP_JAR` names the jar ([docs/consumers.md](docs/consumers.md)):
 
 ```toml
-"http:code-slop-cli" = { version = "2026-12_rev3", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
+"http:code-slop-cli" = { version = "2026-12_rev4", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
 ```
 
 Then `java -jar "$(mise where http:code-slop-cli)"/code-slop-cli-*.jar vendor` copies the skills `review-tests` and
@@ -126,11 +128,14 @@ scope, the findings, or the commands of the review, and a line that asks for an 
 report. `plugins/code-slop/rules/ai-slop/` is a generated copy of the rules of
 [ai-slop-skill](https://github.com/se-uhd/ai-slop-skill) at a pinned version, which the review skills apply with
 judgment. The writing rules are generated from se-uhd/ai-slop-skill; its author licenses that content to this
-repository under MIT. A repository opts in per kind of text:
+repository under MIT. The maintainer of a repository opts in per kind of text:
 
 ```toml
 [writing]
 kinds = ["comment", "commit", "doc", "message", "instruction"]
+# The nouns of the repository for no-personification, which the lists of the rule lack.
+things = ["bucket"]
+programs = ["sampler"]
 ```
 
 Then the checks of these kinds fail on the deterministic writing rules, as [docs/checks.md](docs/checks.md) describes.

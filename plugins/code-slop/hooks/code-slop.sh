@@ -8,9 +8,14 @@
 # The jar is the file or the directory in CODE_SLOP_JAR, the jar of the pinned version in the data directory of mise, or
 # the jar of `mise where http:code-slop-cli` in the repository. docs/consumers.md of code-slop describes the launchers.
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
-# CODE_SLOP_ROOT names the repository when the runner is not inside of it, as in the directory of the plugin.
+# CODE_SLOP_ROOT names the repository when the runner is not inside of it, as in the directory of the plugin. Git sets
+# GIT_DIR for a hook in a linked worktree, and with it `git -C` takes the directory of the runner as the root. The
+# runner therefore finds the root without the GIT_DIR and the GIT_WORK_TREE of its caller.
 root=${CODE_SLOP_ROOT:-}
-[ -n "$root" ] || root=$(git -C "$here" rev-parse --show-toplevel 2>/dev/null) || root=$(cd "$here/../.." && pwd)
+[ -n "$root" ] || root=$(
+    unset GIT_DIR GIT_WORK_TREE
+    git -C "$here" rev-parse --show-toplevel 2>/dev/null
+) || root=$(cd "$here/../.." && pwd)
 
 note() {
     printf 'code-slop: %s\n' "$1" >&2

@@ -177,9 +177,9 @@ fun `each function of the service takes an action or is a query`() {
 
 `MappingTest` of the library checks `annotatedActions` with such an annotation. Neither app uses one yet. The
 annotation keeps the mapping next to the function, so a reviewer of the port sees which steps of the model a function
-takes. In exchange, the domain names the actions of an optional model. The function that turns a step into the
-arguments of a request, such as `MoneyMapping.requests`, stays in the test either way, because it reads the variables of
-the model.
+takes. In exchange, the code of the domain names the actions of an optional model. The function that turns a step into
+the arguments of a request, such as `MoneyMapping.requests`, stays in the test either way, because it reads the
+variables of the model.
 
 ## Replay the steps of a model
 

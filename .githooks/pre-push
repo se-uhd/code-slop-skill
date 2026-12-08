@@ -1,0 +1,90 @@
+#!/bin/sh
+# Checks each push with code-slop check-review of a release, which mise.toml pins as http:code-slop-cli. The jar of this
+# checkout does not run it, so that an uncommitted change of the check cannot decide its own push (ADR 016). Git runs
+# the hook in the root of the worktree, with the name and the URL of the remote as arguments and a line for each pushed
+# ref on stdin. check-review reads its rules and its release from the commit of the ref and from the default branch of
+# the remote, and from the worktree only for the first push to a remote without refs. The hook reads the pins of the
+# same commits, and it stops the push with a note when the clone lacks one of them, as check-review does. Only when
+# each of them pins no release or one before 2026-12_rev4, the first with check-review, does the push go unchecked,
+# with a note. Otherwise the runner runs check-review, and a missing jar, a wrong checksum, or a missing Java stops the
+# push with the note of the runner. A worktree that pins an older release than the remote stops the push with a note.
+unset CODE_SLOP_JAR
+runner=plugins/code-slop/hooks/code-slop.sh
+first=2026-12_rev4
+updates=$(cat)
+
+# The version of code-slop that mise.toml of the commit $1 pins, or of the worktree without $1: nothing without a pin,
+# and "unknown" for a pin that is no inline table, so that the hook checks such a push.
+pinned() {
+    line=$(if [ -n "$1" ]; then git show "$1:mise.toml"; else cat mise.toml; fi 2>/dev/null |
+        grep -m 1 '^[^#]*http:code-slop-cli')
+    [ -n "$line" ] || return 0
+    version=$(printf '%s\n' "$line" | sed -n -E 's/.*[{,[:space:]]version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p')
+    printf '%s\n' "${version:-unknown}"
+}
+
+# Whether the version $1 comes before the first release with check-review, in the order of CalVer: YYYY-MM, then
+# YYYY-MM_rev1 and the later revisions. No pin comes before every release.
+before() {
+    awk -v version="$1" -v first="$first" '
+        function key(v, rev) {
+            rev = v ~ /_rev[0-9]+$/ ? substr(v, index(v, "_rev") + 4) : 0
+            sub(/_rev[0-9]+$/, "", v)
+            return sprintf("%s %09d", v, rev)
+        }
+        BEGIN { exit !(version == "" || key(version) < key(first)) }'
+}
+
+# The commit of the default branch in the refs that the remote advertises: HEAD, else main, else master.
+default() {
+    printf '%s\n' "$1" | awk -F '\t' '
+        $2 == "HEAD" { head = $1 } $2 == "refs/heads/main" { main = $1 } $2 == "refs/heads/master" { master = $1 }
+        END { print head ? head : main ? main : master }'
+}
+
+listed=
+pushed=
+checked=
+while read -r _ local ref remote; do
+    case $local in *[!0]*) pushed=yes ;; *) continue ;; esac
+    if [ -z "$listed" ] && ! refs=$(git ls-remote "$2"); then
+        echo "code-slop: git ls-remote $2 failed, so the rules of this push are unknown." >&2
+        exit 1
+    fi
+    listed=yes
+    case $remote in *[!0]*) commits="$remote $(default "$refs")" ;; *) commits=$(default "$refs") ;; esac
+    for commit in $commits; do
+        git cat-file -e "$commit^{commit}" 2>/dev/null && continue
+        echo "code-slop: $ref: the remote has $commit, which this clone lacks. Run git fetch, and push again." >&2
+        exit 1
+    done
+    if [ -z "$refs" ]; then
+        version=$(pinned "")
+        before "${version:-none}" || checked=${version:-none}
+    elif [ -z "$commits" ]; then
+        echo "code-slop: $ref: $2 names no default branch, so the rules of this push are unknown." >&2
+        exit 1
+    fi
+    for commit in $commits; do
+        version=$(pinned "$commit")
+        before "$version" || checked=$version
+    done
+    [ -z "$checked" ] || break
+done <<EOF
+$updates
+EOF
+
+if [ -z "$checked" ]; then
+    [ -z "$pushed" ] || echo "code-slop: the remote pins no release of code-slop or one before $first, the first with" \
+        "check-review, so this push is not checked." >&2
+    exit 0
+fi
+own=$(pinned "")
+if before "$own"; then
+    echo "code-slop: this push needs check-review, which code-slop $first and later have, but mise.toml pins" \
+        "${own:-no release}. Pin the release of the remote or a later one, and run mise install." >&2
+    exit 1
+fi
+exec sh "$runner" check-review --pre-push "$1" "$2" <<EOF
+$updates
+EOF

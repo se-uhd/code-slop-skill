@@ -5,6 +5,81 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+## [2026-12_rev4] - 2026-12-08
+
+### Added
+
+- The rules `system-test-checks-back-door` and `system-test-calls-back-door` find a system test of Kotlin that checks a
+  result or runs its action through a component of the application or the database instead of a request.
+- The rules `unit-test-starts-infrastructure` and `integration-test-mocks-subject` find a unit test that starts the
+  application, a container, or a database, and an integration test that mocks the component of its name.
+- The convention `controller-test-mocks-services` finds a unit test of a controller with mocked services where
+  `[tests] conventions` names it.
+- `[tests] conventions` turns on the rules of a convention of the tests, and the field `judgment` of a rule lists the
+  cases that its detector leaves to a review.
+- A scan refuses a key of `[tests]` that it does not know, and `enabled = true` for a rule of a convention that
+  `[tests] conventions` does not name.
+- The writing rule `no-deferred-work` finds each passage of a reply or a report that names a later time or open work,
+  such as `I'll fix that in a later PR` or the items under `Next steps:` (ADR 018).
+- With `[session] deferred-work = true`, the agent answers a question about each passage once before a report goes
+  back or a turn ends, under the limit `stop-blocks` (ADR 019). An answer that names a reason gets no new question.
+- code-slop switches `deferred-work` on for itself and registers the hooks with `--session` in `.claude/settings.json`.
+- `TextGuard` lets a report through with a note when only the lines without blocking findings changed, such as a report
+  that adds the answer to the question.
+- The pi extension continues a run on a block of the launcher with `--session` at the end of the run.
+- The heuristic writing rule `plain-negation` (`G.no-plus-noun` of ai-slop) gives the review skills each `no` before a
+  noun phrase after a verb such as `has` or `needs`, after `there is`, or after `with`, as in `has no effect on`.
+- `review-record` writes the record of an adversarial review with its trees, findings, cost, and witnessed subagents,
+  and `check-review` refuses a push whose changes no chain of records covers (ADR 016).
+- `check-review` needs no record for a change of only copies of `vendor`, later pins of code-slop, and the paths and
+  lines of `[review] exempt`, and a review leaves such changes out.
+- With `[review] required = true`, `vendor` writes the Git hook `pre-push`, and `vendor --check` needs the `postinstall`
+  of mise that turns it on and the hooks of `Agent`, `SubagentStop`, and `PreToolUse`.
+- With `[review] required = true`, `vendor` writes `code-slop-pre-push` next to an own Git hook `pre-push`, and
+  `vendor --check` fails when that hook does not run it as a command.
+- `adversarial-review-diff --previous <record>` runs the verification pass of a fix round, and the skill ends with
+  `review-record` and picks a full or a short review and its reviewers by the changed files.
+- With `[review] required = true`, the hooks guard each push before a shell command, and a push from a clone outside
+  the project to a remote of the project gets the check of the records of the project.
+- With `[review] required = true`, the launcher refuses `review-record --maintainer` and a write of `alias.*`,
+  `core.hooksPath`, an include of the Git configuration, or a path below `<git-common-dir>/code-slop/`.
+- After each shell command and at the end of a turn, the hooks name a changed Git hook and each push that no review
+  record covers.
+- At the end of a turn, the Stop hook reminds of unpushed commits by `[review] remind-commits` and `remind-hours`.
+- The check of posts follows the script that `sh`, `source`, a dot, a redirection of the standard input, or a path with
+  a shebang runs.
+- `mutation --tool pit --list-shard --shard <index>/<count>` prints the classes of a shard of a group, split by their
+  costs in a report of PIT, and `--targets --shard` the chosen classes of that shard (ADR 011).
+
+### Changed
+
+- `no-personification` checks every kind of text with the new detector `subjects`, which finds the head noun of the
+  subject of a verb, also before an of-phrase, an adverb, a modal verb, or a negation.
+- `no-personification` reports only the nouns of its lists of things, acts, programs, and texts, and `[writing] things`,
+  `acts`, `programs`, and `texts` add nouns. The rule gives no candidates.
+- `no-personification` no longer reports a repository, a document, a file, a folder, a catalog, a configuration, a
+  rule, or a skill as a subject, or the verbs `fix` and `change`.
+- `adversarial-review-diff` asks about each changed sentence that gives a thing a feeling, a thought, speech, or the
+  act of a program.
+- `rules/ai-slop/` copies the rules of ai-slop-skill 2026-12_rev1, where the example of `G.no-prose-listicle` negates
+  the verb ("The service does not offer an API with scoped access.").
+- The report of an adversarial review has a heading `### F<n>.` with `Severity:`, `Files:`, and `Status:` for each
+  finding, and the briefs of a change hold its claims, the rollout, and mutants as evidence.
+- code-slop sets `[review] required = true`, and its `.githooks/pre-push` checks a push once the remote pins
+  2026-12_rev4.
+- The pi extension passes edits and writes to the launcher.
+- The jobs of PIT in CI run in 13 shards of about the same cost instead of 6 jobs. A full run took 89 minutes with the
+  job of the dependencies and is expected to take about 36, and the shards of the groups take 10.5 to 33 minutes.
+
+### Fixed
+
+- In pi, input of the user clears the last reply, so a turn without a text no longer passes the reply of an earlier
+  turn to the hook.
+- The runner of the hooks finds the repository without the `GIT_DIR` of a linked worktree, so a commit and a push there
+  run the jar of the worktree instead of failing with a wrong cause.
+- For `sh -s` with arguments, `sh -`, and `sh -euo pipefail` without a script, the check of posts reads the standard
+  input, which it skipped.
+
 ## [2026-12_rev3] - 2026-12-05
 
 ### Added
@@ -191,7 +266,7 @@ in the README. Every release is also a Git tag.
 
 ### Added
 
-- Each group of `rules/tests.toml` names in `evidence` what a review shows for a finding of its rules, as the groups
+- Each group of `rules/tests.toml` states in `evidence` what a review shows for a finding of its rules, as the groups
   of `rules/review.toml` do.
 - `SkillBriefsTest` checks each brief in the references of a skill with the rules that block a brief.
 - `[markdown] exclude` lists the globs of the Markdown files that `check-markdown` leaves out, also of files that Git
@@ -237,11 +312,11 @@ in the README. Every release is also a Git tag.
 ### Added
 
 - Each rule and group of the catalogs has a key of words, such as `fixed-sleep`, which findings, exemption
-  comments, baselines, and configurations name, and the field `group` names the group of a rule (ADR 015).
+  comments, baselines, and configurations name, and the field `group` holds the group of a rule (ADR 015).
 - `catalog --check` refuses a key of a wrong form, a key that two rules share, a rule without its group, a list
   `blocking` with an unknown rule, and a name in the form of an old rule ID in the files of the plugin.
 - The writing rules of `rules/writing.toml` check the prose of a repository by kind of text, after the tropes
-  of tropes.fyi, and a repository opts in per kind with `[writing] kinds` (ADR 014).
+  of tropes.fyi, and the maintainer of a repository opts in per kind with `[writing] kinds` (ADR 014).
 - The kind `instruction` covers the skills, `AGENTS.md`, `CLAUDE.md`, the rules of `.claude/`, and the prose fields of
   the catalogs. `check-markdown` and `catalog --check` apply its rules when `[writing] kinds` names it.
 - `sentence-within-word-limit` limits the sentences of instructions and briefs to 35 words, and `no-personification`
@@ -563,7 +638,7 @@ in the README. Every release is also a Git tag.
   `companion`, `init`, or `typealias`, so a constant of a companion object keeps its class.
 - `assertion-not-awaited` of `node:test` finds the `await` of `assert.rejects` over several lines, such as in
   `await Promise.all([...])`, and only in the statement of the assertion, as its other detectors do.
-- `sets-unit-configuration` of Go knows a variable of a `var (...)` block also after a call on an earlier line of the
+- `sets-unit-configuration` of Go finds a variable of a `var (...)` block also after a call on an earlier line of the
   block, which hid the block before.
 - `always-passing-test` treats grouping parentheses such as `(x + 1) * 2` as no call, and a pattern detector finds code
   after an import on the same line, such as `import ...; test.only(...)`.

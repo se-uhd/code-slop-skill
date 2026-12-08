@@ -107,7 +107,11 @@ internal class CatalogTexts(
                 "ranges",
                 "trope",
                 "abbreviations",
-                "capitals"
+                "capitals",
+                "done",
+                "negations",
+                "reasons",
+                "reported"
             )
         private const val WORD_LISTS = "writing.toml"
 

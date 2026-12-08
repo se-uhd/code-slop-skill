@@ -239,7 +239,7 @@ rationale = "Agents read the files of a repository as context, so such a text ca
 fix = "Remove the text, and move an instruction that the maintainers intend into the instruction files for agents."
 exemption = """
 A file whose purpose is to instruct agents, such as `AGENTS.md`, a skill, a prompt, or the message of a hook, is no \
-finding unless it hides an instruction that its purpose does not explain.\
+finding unless it hides an instruction that does not serve its purpose.\
 """
 references = []
 
@@ -254,7 +254,7 @@ result that the contract states. Invalid input gives a message, not a stack trac
 error, says nothing, and goes on.\
 """
 rationale = "An error without its cause costs the user a search, and a swallowed error hides the defect."
-fix = "Catch the error where the code knows its cause, name the cause in the message, and set the result."
+fix = "Catch the error at the place where its cause is known, name the cause in the message, and set the result."
 exemption = "A crash on a broken invariant of the program itself, which no input can cause, is no finding."
 references = []
 
@@ -441,9 +441,9 @@ group = "architecture"
 title = "A new variant follows the extension path of the design"
 detection = "judgment"
 principle = """
-A variant that the design expects, such as a new format, language, provider, or command, adds code at the place that \
-the design names and changes no general code. A choice between the variants in the core, where the design promises \
-a registry, is a finding.\
+A variant that the design provides for, such as a new format, language, provider, or command, adds code at the place \
+that the design names and changes no general code. A choice between the variants in the core, where the design calls \
+for a registry, is a finding.\
 """
 rationale = "Each variant that changes the core makes the next one more expensive and risks the existing ones."
 fix = "Move the variant behind the interface of the extension point, and register it there."
@@ -487,7 +487,7 @@ detection = "judgment"
 principle = """
 A comment or a doc comment states what the code cannot: a contract, a reason, or a constraint from outside. Text \
 that restates a signature, narrates the steps of a function, or copies a passage of another document is a finding. \
-The comment catalog and the comment rules of the repository decide the details.\
+The comment catalog and the comment rules of the repository set the details.\
 """
 rationale = "Repeated text costs reading time and becomes wrong when the code changes, because no build fails on it."
 fix = "Delete the repetition, and point to the one place that holds the text."

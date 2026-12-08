@@ -30,7 +30,7 @@ object CheckTextCommand {
             }
         val findings = TextRules.bundled.check(root, terminal.config(options, root), kind, texts)
         return terminal.report(
-            CheckResult(findings.blocking, findings.failures, findings.notes.map { it.toString() })
+            CheckResult(findings.blocking + findings.deferred, findings.failures, findings.notes.map { it.toString() })
         )
     }
 }

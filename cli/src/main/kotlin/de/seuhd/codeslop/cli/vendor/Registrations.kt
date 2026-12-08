@@ -4,6 +4,7 @@ import de.seuhd.codeslop.cli.catalog.Resources
 import de.seuhd.codeslop.cli.check.Violation
 import de.seuhd.codeslop.cli.config.Config
 import de.seuhd.codeslop.cli.hook.PostTool
+import de.seuhd.codeslop.cli.hook.Session
 import de.seuhd.codeslop.cli.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -15,6 +16,8 @@ internal class Registrations(
     private val agents: List<String>,
     private val config: Config = Config.EMPTY
 ) {
+    private val required = config.bool("review.required") == true
+
     fun violations(): List<Violation> =
         FILES.filterKeys { it in agents }.values.flatMap { (path, template) ->
             val text = plugin.read("hooks/$template").replace(Layout.DEFAULT_LAUNCHER, launcher)
@@ -87,9 +90,27 @@ internal class Registrations(
         entry: Map<*, *>
     ): Boolean =
         when {
-            session(entry) -> SESSION_PARTS.any { config.bool("session.$it") == true }
-            event == "PreToolUse" -> config.bool("hook.posts") == true
-            else -> true
+            session(entry) -> {
+                Session.SESSION_PARTS.any { config.bool("session.$it") == true }
+            }
+
+            // ADR-016 the start and the end of a subagent, which the witness of a review record needs
+            event == "SubagentStop" || matcher(entry).orEmpty().any { it in WITNESS_TOOLS } -> {
+                required
+            }
+
+            // ADR-016 the guard of a push and of the review records before a shell command and an edit tool
+            event == "PreToolUse" && matcher(entry).orEmpty().any { it in EDIT_TOOLS } -> {
+                required
+            }
+
+            event == "PreToolUse" -> {
+                config.bool("hook.posts") == true || required
+            }
+
+            else -> {
+                true
+            }
         }
 
     private fun session(entry: Map<*, *>): Boolean = commands(entry).any { it.endsWith(SESSION_FLAG) }
@@ -118,7 +139,8 @@ internal class Registrations(
 
     private companion object {
         private const val SESSION_FLAG = "--session"
-        private val SESSION_PARTS = listOf("briefs", "reports", "replies")
+        private val WITNESS_TOOLS = setOf("Agent", "SendMessage", "SubagentHandback")
+        private val EDIT_TOOLS = setOf("Edit", "Write", "MultiEdit", "apply_patch")
         private val FILES =
             mapOf(
                 "claude" to (".claude/settings.json" to "claude-settings.json"),

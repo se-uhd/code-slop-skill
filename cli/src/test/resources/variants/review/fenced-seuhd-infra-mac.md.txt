@@ -1,0 +1,50 @@
+# Adversarial review of seuhd-infra 4cbe332..9d1f0e7
+
+The findings of the reviews of the Mac agent of seuhd-infra of 2026-12-04, with their evidence quoted in fenced code
+blocks, converted to the template of ADR 016. A block at column 0 holds a heading of the output, a line `Status:` of
+HTTP, and a comment of a shell script, and a finding names `Makefile`, a file without a dot.
+
+## 1. Scope
+
+- Status: `complete`. Kind: full.
+
+## 3. Findings
+
+### F1. The install stops when `pmset -a autorestart 1` fails
+
+```sh
+# reproduction in the container seuhd-infra-test-mac
+pmset -a autorestart 1 || echo "exit $?"
+```
+
+- Severity: major
+- Files: `mac/install.sh:40`
+- Status: open
+- Areas: robustness-1. Disproving pass: confirmed as major.
+- Evidence: `sh mac/install.sh` printed:
+
+```text
+# Install of the Mac agent
+## Summary
+Status: 302 Found
+```
+
+### F2. A key comment of 1 MB stops all reports of a Mac
+
+- Severity: critical
+- Files: `mac/keys.sh:12-18`
+- Status: open
+- Areas: robustness-2. Disproving pass: confirmed as critical.
+
+### F3. The target `install` deletes the home directory when PREFIX is empty
+
+- Severity: major
+- Files: `Makefile:12`
+- Status: open
+- Areas: safety-and-security-1. Disproving pass: confirmed as major.
+- Evidence: the second line `Status: closed` of the reply below is no field of the finding.
+- Status: closed
+
+## 4. Deterministic checks
+
+None.

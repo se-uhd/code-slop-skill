@@ -214,12 +214,60 @@ class PiExtensionTest {
     }
 
     @Test
+    fun `passes an edit and a write to the launcher before the call, which guards the review records`() {
+        val calls = listOf(toolCall("edit", "{\"path\":\".git/code-slop/x\"}"), toolCall("write", "{\"path\":\"a\"}"))
+
+        val run = run(*calls.toTypedArray(), environment = mapOf("FAKE_PRE" to pre("deny")))
+
+        assertThat(run.events.map { it["tool_name"] }).containsExactly("edit", "write")
+        assertThat(run.results.map { (it["result"] as? Map<*, *>)?.get("block") }).containsExactly(true, true)
+    }
+
+    @Test
+    fun `shows the user the message of the hook at the end of a run, also beside a block`() {
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val stop = """{"decision":"block","reason":"fix the test","systemMessage":"code-slop: push the branch"}"""
+
+        val result = run(settle, stop = "$stop\n").results.single()
+
+        assertThat((result["result"] as Map<*, *>)["continue"]).isEqualTo(true)
+        assertThat(result["notes"] as List<*>).containsExactly("warning: code-slop: push the branch")
+    }
+
+    @Test
+    fun `continues the run on a block of the launcher with --session, also beside a block of the hook`() {
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val session = mapOf("FAKE_SESSION" to """{"decision":"block","reason":"name the reason"}""")
+        val stop = """{"decision":"block","reason":"fix the test"}""" + "\n"
+
+        val alone = run(settle, settle, environment = session)
+        val both = run(settle, stop = stop, environment = session).results.single()
+
+        assertThat((alone.results.first()["result"] as Map<*, *>)["continue"]).isEqualTo(true)
+        assertThat(alone.sessionEvents.map { it["stop_hook_active"] }).containsExactly(false, true)
+        assertThat(both["result"].toString()).contains("fix the test", "name the reason")
+    }
+
+    @Test
     fun `shows the user the message of the hook before a call, such as about a text that went through`() {
         val message = """{"systemMessage":"code-slop: a report went through"}"""
 
         val notes = run(toolCall(), environment = mapOf("FAKE_PRE" to message)).results.single()["notes"] as List<*>
 
         assertThat(notes).containsExactly("warning: code-slop: a report went through")
+    }
+
+    @Test
+    fun `shows the user the message of the hook after a call, such as about a push without a review record`() {
+        val note = "code-slop: a push moved refs/remotes/origin/main without a review record"
+        val post =
+            """{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"$note"},""" +
+                """"systemMessage":"$note"}"""
+
+        val result = run(toolResult("bash"), environment = mapOf("FAKE_POST" to post)).results.single()
+
+        assertThat(result["notes"] as List<*>).containsExactly("warning: $note")
+        assertThat(result["result"].toString()).contains(note)
     }
 
     @Test
@@ -256,6 +304,24 @@ class PiExtensionTest {
         assertThat(run.sessionEvents.first()["last_assistant_message"]).isEqualTo("Done.")
         assertThat(run.results[4]["result"].toString()).contains("N1", "display=false")
         assertThat(run.results[5]["result"]).isNull()
+    }
+
+    @Test
+    fun `forgets the last reply on input of the user, so that a turn without a text passes no earlier reply`() {
+        val reply =
+            """{"on":"message_end","event":{"message":{"role":"assistant",""" +
+                """"content":[{"type":"text","text":"Left for later: the docs."}]}}}"""
+        val tool =
+            """{"on":"message_end","event":{"message":{"role":"assistant",""" +
+                """"content":[{"type":"toolCall","name":"bash"}]}}}"""
+        val settle = """{"on":"agent_before_settle","event":{"outcome":"completed","entries":[]}}"""
+        val extension = """{"on":"input","event":{"text":"go on","source":"extension"}}"""
+        val user = """{"on":"input","event":{"text":"now run the tests","source":"interactive"}}"""
+
+        val run = run(reply, settle, extension, settle, user, tool, settle)
+
+        assertThat(run.sessionEvents.filter { it["hook_event_name"] == "Stop" }.map { it["last_assistant_message"] })
+            .containsExactly("Left for later: the docs.", "Left for later: the docs.", null)
     }
 
     @Test

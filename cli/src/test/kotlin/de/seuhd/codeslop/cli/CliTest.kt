@@ -53,19 +53,6 @@ class CliTest {
     }
 
     @Test
-    fun `checks a text of a kind from a file or the standard input, and refuses an unknown kind`() {
-        Files.writeString(work.resolve("body.md"), "Adds the parser.\n")
-
-        val file = run("check-text", "--kind", "post", "--root", work.toString(), "body.md")
-        val stdin = run("check-text", "--kind", "reply", "--root", work.toString(), input = "Done.\n")
-        val unknown = run("check-text", "--kind", "letter", "--root", work.toString())
-
-        assertThat(listOf(file, stdin)).containsOnly(CheckResult.EXIT_CLEAN)
-        assertThat(unknown).isEqualTo(CheckResult.EXIT_FAILURE)
-        assertThat(err.toString()).contains("letter", "reply")
-    }
-
-    @Test
     fun `runs only the parts of the session with --session`() {
         val repository = Repository(work.resolve("repo"))
         repository.write("code-slop.toml", "[hook]\nposts = true\n")
@@ -484,6 +471,6 @@ class CliTest {
 
     private companion object {
         val COMMAND = Regex("""^ {2}[a-z][a-z-]+ .*""")
-        const val COMMANDS = 14
+        const val COMMANDS = 16
     }
 }

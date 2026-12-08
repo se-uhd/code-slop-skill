@@ -1,8 +1,9 @@
 #!/bin/sh
 # Stands in for code-slop-hook.sh in PiExtensionTest: appends each event to FAKE_LOG, with --session to FAKE_LOG.session,
-# sleeps FAKE_SLEEP seconds, prints line n of the file FAKE_STOP at the nth end of a turn, prints FAKE_STDERR with the
-# exit code FAKE_EXIT after a tool call, FAKE_PRE before one, and FAKE_SESSION for an event with --session. With
-# FAKE_FAIL, it prints FAKE_FAIL to stderr for every event and exits 1, as the runner does when a check cannot run.
+# sleeps FAKE_SLEEP seconds, prints line n of the file FAKE_STOP at the nth end of a turn, prints FAKE_POST and
+# FAKE_STDERR with the exit code FAKE_EXIT after a tool call, FAKE_PRE before one, and FAKE_SESSION for an event with
+# --session. With FAKE_FAIL, it prints FAKE_FAIL to stderr for every event and exits 1, as the runner does when a check
+# cannot run.
 PATH=/usr/bin:/bin:$PATH
 event=$(cat)
 if [ -n "${FAKE_FAIL:-}" ]; then
@@ -21,6 +22,9 @@ case $event in
     *'"hook_event_name":"Stop"'*)
         [ -f "${FAKE_STOP:-}" ] && sed -n "$(grep -c '"hook_event_name":"Stop"' "$FAKE_LOG")p" "$FAKE_STOP"
         ;;
-    *'"hook_event_name":"PostToolUse"'*) [ -n "${FAKE_STDERR:-}" ] && printf '%s\n' "$FAKE_STDERR" >&2 && exit "${FAKE_EXIT:-0}" ;;
+    *'"hook_event_name":"PostToolUse"'*)
+        [ -n "${FAKE_POST:-}" ] && printf '%s\n' "$FAKE_POST"
+        [ -n "${FAKE_STDERR:-}" ] && printf '%s\n' "$FAKE_STDERR" >&2 && exit "${FAKE_EXIT:-0}"
+        ;;
 esac
 exit 0

@@ -27,7 +27,7 @@ class PitAdapterTest {
         val adapter = PitAdapter()
 
         assertThat(adapter.names).contains("PIT", "pitest")
-        assertThat(adapter.modes.map { it.flag }).containsExactly("--targets", "--list-unmutated")
+        assertThat(adapter.modes.map { it.flag }).containsExactly("--targets", "--list-unmutated", "--list-shard")
     }
 
     @ParameterizedTest
@@ -57,6 +57,13 @@ class PitAdapterTest {
 
         assertThat(mutant.killingTests).containsExactly("a.ATest.[method:first()]")
         assertThat(mutant.coveringTests).containsExactly("a.ATest.[method:first()]", "a.ATest.[method:other()]")
+    }
+
+    @Test
+    fun `reads the number of tests that ran on a mutant, or none without it`() {
+        val mutants = parse("<mutation status='KILLED' numberOfTestsRun='7'/>", "<mutation status='SURVIVED'/>")
+
+        assertThat(mutants.map { it.testsRun }).containsExactly(7, 0)
     }
 
     @Test

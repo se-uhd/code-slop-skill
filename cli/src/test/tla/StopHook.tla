@@ -16,7 +16,10 @@
 (* prompts of the user, never with a limit of 0, never ends a turn with    *)
 (* new findings below the limit of the prompt, and that every attempt to   *)
 (* end a turn ends it eventually, whatever the agent does with the         *)
-(* findings and the configuration.                                         *)
+(* findings and the configuration. With review records required (ADR       *)
+(* 016), the hook may add a note for the user about the unpushed commits   *)
+(* and the pushes without a record, beside either decision. The note is    *)
+(* an output that no action reads, so it changes no state of the guard.    *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -34,9 +37,10 @@ VARIABLES
     committed,      \* the setting in HEAD, which a commit of the agent changes
     limit,          \* the setting of the session record, from the last prompt of the user
     chain,          \* the blocks since the last prompt of the user, which the properties read
-    early           \* whether the hook ended a turn with new findings below the limit of the record
+    early,          \* whether the hook ended a turn with new findings below the limit of the record
+    note            \* whether the last decision of the hook carried the note of ADR 016 in systemMessage
 
-vars == <<phase, findings, active, blocks, last, committed, limit, chain, early>>
+vars == <<phase, findings, active, blocks, last, committed, limit, chain, early, note>>
 
 MaxLimit == CHOOSE m \in Limits : \A l \in Limits : l <= m
 
@@ -50,6 +54,7 @@ TypeOK ==
     /\ limit \in Limits
     /\ chain \in 0..MaxLimit
     /\ early \in BOOLEAN
+    /\ note \in BOOLEAN
 
 Init ==
     /\ phase = "working"
@@ -61,6 +66,7 @@ Init ==
     /\ limit = MaxBlocks
     /\ chain = 0
     /\ early = FALSE
+    /\ note = FALSE
 
 \* The state that the hook reads: A Stop event without stop_hook_active starts a new count.
 count == IF active THEN blocks ELSE 0
@@ -73,10 +79,10 @@ Work ==
     /\ findings' \in Fingerprints
     /\ committed' \in Limits
     /\ phase' = "stopping"
-    /\ UNCHANGED <<active, blocks, last, limit, chain, early>>
+    /\ UNCHANGED <<active, blocks, last, limit, chain, early, note>>
 
 \* The hook ends the turn: without findings, at the limit, or when the findings repeat those of its last block. It
-\* keeps its count, so that a run that goes on without the user continues it.
+\* keeps its count, so that a run that goes on without the user continues it. It may add the note of ADR 016.
 Allow ==
     /\ phase = "stopping"
     /\ \/ findings = 0
@@ -86,9 +92,11 @@ Allow ==
     /\ blocks' = count
     /\ last' = previous
     /\ early' = (early \/ (findings # 0 /\ previous # findings /\ count < limit))
+    /\ note' \in BOOLEAN
     /\ UNCHANGED <<findings, active, committed, limit, chain>>
 
-\* The hook blocks the end of the turn, and the agent works on with stop_hook_active.
+\* The hook blocks the end of the turn, and the agent works on with stop_hook_active. The note of ADR 016 may come with
+\* the block, outside its reason.
 Block ==
     /\ phase = "stopping"
     /\ findings # 0
@@ -99,6 +107,7 @@ Block ==
     /\ chain' = chain + 1
     /\ active' = TRUE
     /\ phase' = "working"
+    /\ note' \in BOOLEAN
     /\ UNCHANGED <<findings, committed, limit, early>>
 
 \* The user starts a new turn, the client clears stop_hook_active, and the hook records the limit of HEAD.
@@ -108,14 +117,14 @@ Prompt ==
     /\ active' = FALSE
     /\ chain' = 0
     /\ limit' = committed
-    /\ UNCHANGED <<findings, blocks, last, committed, early>>
+    /\ UNCHANGED <<findings, blocks, last, committed, early, note>>
 
 \* The run goes on without the user: Another Stop hook blocked, or another extension of pi continues the run.
 Continue ==
     /\ phase = "ended"
     /\ phase' = "working"
     /\ active' \in {active, TRUE}
-    /\ UNCHANGED <<findings, blocks, last, committed, limit, chain, early>>
+    /\ UNCHANGED <<findings, blocks, last, committed, limit, chain, early, note>>
 
 Next == Work \/ Allow \/ Block \/ Prompt \/ Continue
 

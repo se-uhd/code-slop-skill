@@ -68,7 +68,7 @@ class WritingExamplesTest {
                     Instructions.passages("SKILL.md", text)
                 }
 
-                TextKind.POST, TextKind.BRIEF -> {
+                TextKind.POST, TextKind.BRIEF, TextKind.REPORT, TextKind.REPLY -> {
                     Sources
                         .markdown(
                             "$kind.md",

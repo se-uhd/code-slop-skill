@@ -16,7 +16,8 @@ import java.nio.file.attribute.FileTime
 /**
  * The hooks of the texts with the recorded events of the three clients. The cases are the posts before a tool call,
  * the briefs and the reports of subagents, the replies, and the texts of the files that a turn edited. The rules here
- * find a typed dash, which blocks, and the word `gate`, which only adds a note. `WritingTextsTest` covers the rules.
+ * find a typed dash, which blocks, the word `gate`, which only adds a note, and each line with the word `later`, which
+ * `no-deferred-work` quotes, as a reason with `waits for`. `WritingTextsTest` covers the rules.
  */
 class TextHooksTest {
     @TempDir
@@ -34,7 +35,18 @@ class TextHooksTest {
                     if (needle in line) Violation(text.label, index + 1, "uses \"$needle\" ($rule)") else null
                 }
             }
-            TextFindings(find(DASH, "no-typographic-characters"), find("gate", "no-figurative-jargon"))
+            val deferred =
+                texts.flatMap { text ->
+                    text.body.lines().mapIndexedNotNull { index, line ->
+                        if (LATER in line) Violation(text.label, index + 1, "\"$line\" (no-deferred-work: T)") else null
+                    }
+                }
+            TextFindings(
+                find(DASH, "no-typographic-characters"),
+                find("gate", "no-figurative-jargon"),
+                deferred = deferred,
+                reasons = deferred.filter { REASON in it.message }
+            )
         }
 
     private fun dispatcher(session: Boolean = false) = Dispatcher(repository.root, texts = rules, session = session)
@@ -316,12 +328,15 @@ class TextHooksTest {
 
     @Test
     fun `records the parts of the start of the turn for the launcher at the prompt`() {
-        configure("[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__.*\" }]\n[session]\nreplies = true\n")
+        configure(
+            "[hook]\nposts = true\npost-tools = [{ name = \"mcp__chat__.*\" }]\n[session]\nreplies = true\n" +
+                "deferred-work = true\n"
+        )
 
         prompt()
         val record = Worktrees(repository.root).session(repository.root, "s-claude").read()
 
-        assertThat(record.checks).containsExactly("posts", "post-tools", "replies")
+        assertThat(record.checks).containsExactly("posts", "post-tools", "replies", "deferred-work")
         assertThat(record.config(repository.root).bool("session.replies")).isTrue()
     }
 
@@ -565,8 +580,169 @@ class TextHooksTest {
         assertThat(context(hook)).contains("(no-typographic-characters)")
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `asks once about each passage of a reply that names a later time, under the limits of the Stop guard`(
+        client: String
+    ) {
+        configure("[session]\ndeferred-work = true\n")
+        val stop = { text: String, active: Boolean ->
+            val event = Events.parse(client, "stop", repository.root, text = text, active = active)
+            dispatcher(session = true).handle(event)
+        }
+
+        val first = stop("Done.\n\nThe docs follow $LATER.", false)
+        val answer = stop("No passage leaves work of my task.", true)
+        val again = stop("Done.\n\nThe docs follow $LATER.\n\nThe docs wait for your word.", true)
+        val other = stop("The tests follow $LATER.", true)
+        val third = stop("The index follows $LATER.", true)
+        val limit = stop("The sitemap follows $LATER.", true)
+        val dash = stop("Done $DASH the gate holds.", false)
+
+        assertThat(output(first)["decision"]).isEqualTo("block")
+        assertThat(output(first)["reason"].toString())
+            .contains("- \"The docs follow $LATER.\"", REPLY_END, "<!-- code-slop: allow no-deferred-work <reason> -->")
+            .doesNotContain(REPORT_END, "(no-deferred-work: T)")
+        assertThat(listOf(answer, again, dash, prompt(client))).containsOnly(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(output(other)["reason"].toString()).contains("The tests follow").doesNotContain("The docs follow")
+        assertThat(output(third)["decision"]).isEqualTo("block")
+        assertThat(output(limit).keys).containsExactly("systemMessage")
+        assertThat(output(limit)["systemMessage"].toString()).contains(REPLY_LIMIT, "The sitemap follows")
+    }
+
+    @Test
+    fun `notes the other findings of a reply at the next prompt, and not the passages that it asked about`() {
+        configure("[session]\nreplies = true\ndeferred-work = true\n")
+        val event = Events.parse("claude", "stop", repository.root, text = "The gate is $LATER.")
+
+        val stop = dispatcher(session = true).handle(event)
+        val note = context(prompt())
+
+        assertThat(output(stop)["decision"]).isEqualTo("block")
+        assertThat(note).contains("(no-figurative-jargon) on line 1").doesNotContain("no-deferred-work")
+    }
+
+    @Test
+    fun `asks only about the passages of a report of a Codex subagent where the reports are off`() {
+        configure("[session]\ndeferred-work = true\n")
+        val stop = { text: String ->
+            dispatcher(session = true).handle(Events.parse("codex", "subagent-stop", repository.root, text = text))
+        }
+
+        val dash = stop("Done $DASH all.")
+        val later = stop("Done $DASH the docs follow $LATER.")
+
+        assertThat(dash).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(output(later)["decision"]).isEqualTo("block")
+        assertThat(output(later)["reason"].toString())
+            .contains("- \"Done $DASH the docs follow $LATER.\"", REPORT_END, "allow no-deferred-work")
+            .doesNotContain("(no-typographic-characters)")
+    }
+
+    @Test
+    fun `asks about the passages of a report of a Codex subagent beside the findings of the reports`() {
+        configure("[session]\nreports = true\ndeferred-work = true\n")
+        val event = Events.parse("codex", "subagent-stop", repository.root, text = "Done $DASH the docs follow $LATER.")
+
+        val reason = output(dispatcher(session = true).handle(event))["reason"].toString()
+
+        assertThat(reason).contains("(no-typographic-characters)", "- \"Done $DASH the docs follow $LATER.\"")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["deferred-work = true\n", "reports = true\ndeferred-work = true\n"])
+    fun `refuses the report of a Claude Code subagent with a question, beside the rules of reports`(parts: String) {
+        configure("[session]\n$parts")
+        val report = { text: String, id: String ->
+            dispatcher(session = true).handle(
+                Events.parse("claude", "pre-tool-use-subagent-handback", repository.root, text = text, id = id)
+            )
+        }
+
+        val later = report("Done $DASH the docs follow $LATER.", "a")
+        val answered = report("Done $DASH the docs follow $LATER.\n\nNo passage leaves work of my task.", "b")
+        val plain = report("Done, the docs follow $LATER.", "c")
+
+        assertThat(decision(later)).isEqualTo("deny")
+        assertThat(reason(later)).contains("- \"Done $DASH the docs follow $LATER.\"", REPORT_END)
+        assertThat(reason(later).contains("(no-typographic-characters)")).isEqualTo("reports" in parts)
+        assertThat(answered.stdout).doesNotContain("deny", REPORT_END)
+        assertThat(reason(plain)).contains("- \"Done, the docs follow $LATER.\"")
+    }
+
+    @Test
+    fun `lets the report of a Claude Code subagent go at the limit, and names its passages for the user`() {
+        configure("[hook]\nstop-blocks = 1\n[session]\ndeferred-work = true\n")
+        val report = { text: String, id: String ->
+            dispatcher(session = true).handle(
+                Events.parse("claude", "pre-tool-use-subagent-handback", repository.root, text = text, id = id)
+            )
+        }
+
+        val first = report("The docs follow $LATER.", "a")
+        val second = report("The tests follow $LATER.", "b")
+
+        assertThat(decision(first)).isEqualTo("deny")
+        assertThat(decision(second)).isNull()
+        assertThat(output(second)["systemMessage"].toString())
+            .contains(REPORT_LIMIT, "The tests follow")
+            .doesNotContain("turn")
+    }
+
+    @Test
+    fun `asks a report for the whole report again with each of the three answers`() {
+        configure("[session]\ndeferred-work = true\n")
+        val event = Events.parse("claude", "pre-tool-use-subagent-handback", repository.root, text = "Docs $LATER.")
+
+        val sentences = reason(dispatcher(session = true).handle(event)).split(". ")
+
+        assertThat(sentences.single { REPORT_END in it }).doesNotContain("If no passage")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["claude", "codex", "pi"])
+    fun `skips a passage that names a reason in the answer to the question, and asks about it before`(client: String) {
+        configure("[session]\ndeferred-work = true\n")
+        val stop = { text: String, active: Boolean ->
+            val event = Events.parse(client, "stop", repository.root, text = text, active = active)
+            dispatcher(session = true).handle(event)
+        }
+
+        val first = stop("The docs follow $LATER.", false)
+        val answer = stop("The push follows $LATER, since it $REASON your word.", true)
+        val reason = stop("The tests follow $LATER, since the run $REASON CI.", false)
+
+        assertThat(output(first)["decision"]).isEqualTo("block")
+        assertThat(answer).isEqualTo(HookOutput(CheckResult.EXIT_CLEAN))
+        assertThat(output(reason)["reason"].toString()).contains("The tests follow")
+    }
+
+    @Test
+    fun `keeps the findings of a reply in the note when the answer to the question has none`() {
+        configure("[session]\nreplies = true\ndeferred-work = true\n")
+        val stop = { text: String, active: Boolean ->
+            dispatcher(session = true).handle(
+                Events.parse("claude", "stop", repository.root, text = text, active = active)
+            )
+        }
+
+        stop("The gate is green.\n\nThe docs follow $LATER.", false)
+        stop("No passage leaves work of my task.", true)
+        val note = context(prompt())
+
+        assertThat(note).contains("(no-figurative-jargon) on line 1")
+    }
+
     private companion object {
         const val DASH = "—"
+        const val LATER = "later"
+        const val REASON = "waits for"
+
+        // The ends of the question of a reply and of a report, and their names at the limit, which ADR 019 defines.
+        const val REPLY_END = "say so in one line, and end the turn"
+        const val REPORT_END = "give the whole report again"
+        const val REPLY_LIMIT = "the reply of the agent"
+        const val REPORT_LIMIT = "a subagent handed back its report"
         const val RECORDED_CODEX_AGENT = "01a21ec6-61ff-70f3-ba5f-bc54daf7e7e1"
     }
 }

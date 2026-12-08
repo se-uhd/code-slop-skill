@@ -38,7 +38,7 @@ class CheckedByTest {
         checkedBy?.let { "checked-by = [$it]\n" }.orEmpty()
 
     @Test
-    fun `each entry names a check, a detekt rule, a function of the models, a test, or the profiles`() {
+    fun `each entry names a check, a detekt rule, a function of the models, a test, the profiles, or the texts`() {
         write("detekt/src/main/kotlin/a/LineComment.kt", "package a\n\nclass LineComment(config: Config) : Rule\n")
         write("models/src/main/kotlin/a/Tlc.kt", "package a\n\ninternal fun parseDot(dot: String) = dot\n")
         write("models/src/test/kotlin/a/GuideTest.kt", "class GuideTest\n")
@@ -46,7 +46,8 @@ class CheckedByTest {
         val rules =
             rule("comment-is-a-pointer", "\"check-comments\", \"detekt:LineComment\"") +
                 rule("short-pointer", "\"models:parseDot\"") +
-                rule("short-doc-comment", "\"test:models/src/test/kotlin/a/GuideTest.kt\", \"profiles\"")
+                rule("short-doc-comment", "\"test:models/src/test/kotlin/a/GuideTest.kt\", \"profiles\"") +
+                rule("no-deferred-work", "\"check-text\"")
 
         assertThat(violations(rules)).isEmpty()
     }

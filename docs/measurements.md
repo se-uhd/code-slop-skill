@@ -130,8 +130,8 @@ The same review changed the measurement in these ways:
 `tests/mac-agent.bats` sources `mac/agent.sh` and computes its times from `CACHE_SECONDS`, `RETRY_SECONDS`,
 `BREW_SECONDS`, and `MAS_SECONDS`, and a changed constant passed all 55 tests. None of these names holds `MAX`, `MIN`,
 or `LIMIT`, so a unit of time in the plural at the end of a name of two or more parts now marks a limit in every
-language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit in the singular names an instant or a
-factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
+language, such as `CACHE_SECONDS`, `SHOW_DELAY_MS`, or `timeoutMillis`. A unit in the singular stands for an instant or
+a factor, such as `TOTP_FIXED_EPOCH_SECOND` or `MILLIS_PER_SECOND`, and a unit alone, such as `DAYS`, names no quantity.
 The scans with `main` (0fbbea07) and with the change gave these errors of the rule:
 
 | Repository | Before | After | New findings |
@@ -214,7 +214,7 @@ baselines, gave the same findings by rule in each repository:
 
 Only seuhd-infra has modules of jq. Its tests compare no text that only a module spells out, have no `jq -e`, and
 run a module only for the actual value of a check, in the five calls of `tests/mac-agent.bats`. A copy of seuhd-infra
-at 1181d5c with the probes of the review gave the three findings that the review expected: a sentence of
+at 1181d5c with the probes of the review gave the three findings that the reviewers expected: a sentence of
 `lib/mac-report.jq` in a check of a test is `repeats-production-text` instead of `compares-incidental-prose`,
 `jq -e -n '"x" as $x | $x == $x'` is `always-passing-test`, and a check whose expected value runs `report` or `command`
 of the module, as lines 1189 and 1407 of `tests/mac-agent.bats` with their sides swapped, is a candidate of
@@ -247,6 +247,37 @@ three tests of `test/launcher/waits.test.ts`, which row 805 describes, and after
 The count of the mocks of a file instead of its tests, with the names of the imports of `node:test` and two runs for a
 call in a loop, gave the same errors in the four repositories on 2026-12-05, since none of them enables a mock in a hook
 of a group, under an alias, or in a loop.
+
+## Levels of the tests
+
+The rules of `tests-at-wrong-level` ([design.md](design.md#levels-of-the-tests)) ran on 2026-12-07 on the parents of
+the commits that moved the checks of the system tests to the API, coffee-kitty 31c4185 and campus-coffee-consumption
+3db80335, and on `main`, coffee-kitty 6668409 and campus-coffee-consumption c3674af4. The counts are errors:
+
+| Rule | coffee-kitty 31c4185 | coffee-kitty 6668409 | campus 3db80335 | campus c3674af4 |
+| --- | --- | --- | --- | --- |
+| `system-test-checks-back-door` | 13 | 0 | 90 | 9 |
+| `system-test-calls-back-door` | 0 | 0 | 2 | 0 |
+| `unit-test-starts-infrastructure` | 0 | 0 | 2 | 2 |
+| `integration-test-mocks-subject` | 0 | 0 | 0 | 0 |
+| `controller-test-mocks-services` | 0 | 0 | 0 | 0 |
+
+In coffee-kitty, the 13 errors are the 13 checks that 70cc9f8 moved to the API, each of which read the result through a
+service of the domain. In campus-coffee-consumption, the errors include the six checks of the three tests that fb8db1c2
+moved to the API, and 84 checks of tests that the later commits moved to the API or labeled gray-box. Two checks of a
+block that calls a service give no error, because an argument of the call comes from a helper of a file that sends
+requests, so the value comes from a component and from a request, which the judgment of the rule covers. On `main`, the
+two errors of `unit-test-starts-infrastructure` are two tests of a migration that start a container of a database and
+have no marker of another level in their names or their KDoc. Neither repository has a test of a controller with
+MockMvc and a mock, also with the convention named, or a mock in an integration test.
+
+A gray-box test declares itself with the word `gray-box` and a reason before or after it. On `main` of
+campus-coffee-consumption, the nine errors of `system-test-checks-back-door` are the checks of three classes that the
+rules of the tests of the repository list as gray-box tests of the database, but whose KDoc gives a reason without the
+word `gray-box`, so the repository fixes them in their KDoc. When a KDoc that names the back door, such as a table or a
+type of component, counted as the declaration, these nine checks passed, and so did 22 checks at 3db80335. Of those, a
+later commit moved 18 checks of the event log to the API, so such a KDoc hides true findings. A seed of the tests, a
+cleaner of the database, and a second connection that only waits for a lock gave no finding.
 
 ## Configuration of the consumers
 
@@ -508,7 +539,7 @@ meant:
 - `no-first-person-voice` and `no-self-announcement` find the first person and the announcement of a change also in the
   commits of people, such as `I could never reproduce this myself` of rbenv and `This patch adds` of cobra. Both rules
   state what a commit message says, so these hits are meant.
-- Two hits name the words of a style guide without a mark: `notably,` (`no-worth-noting-phrases`) in
+- Two hits are words of a style guide without a mark: `notably,` (`no-worth-noting-phrases`) in
   `rules-general.md:53` and `landscape` (`no-ornate-nouns`) in `rules-rationale.md:117` of ai-slop-skill. A style guide
   that lists the words that it restricts goes into `[writing] exclude`, as the copy of ai-slop in this repository does.
 
@@ -710,8 +741,123 @@ hit, as the old IDs of code-slop did.
 | briefs, with the glossary of code-slop | | 56 | 3: `NUL`, `DOT`, and `A256GCM` |
 
 Each false hit is a name that a glossary can define, as the glossary of code-slop defines `PIT` and `TLC`. No consumer
-names `instruction` in `[writing] kinds`, so the hits of its instructions fail no check, and its briefs get the
-glossary of the repository.
+has `instruction` in `[writing] kinds`, so the hits of its instructions fail no check, and its briefs get the glossary
+of the repository.
+
+## Subjects of the verbs of a person
+
+On 2026-12-06, `code-slop writing` of the branch `feat/personification` ran read-only over the comments, documents,
+instructions, and messages of five repositories. A true finding gives a thing a feeling, a thought, a choice, or speech,
+or a program a feeling or a thought, as the principle of `no-personification` states. The repository holds the counts
+only, and no text of these repositories.
+
+The first versions of the rule counted each noun of no list as a thing. Eight samples of 30 findings each had from 1 to
+14 false findings, and nearly each one was a noun of a text or a program that the lists lacked, such as `source`,
+`hint`, or `instance`. Each fix of a list found the next gap, so the rule now reports a noun only from its lists of
+things, acts, programs, and texts. These versions also gave 1,951 candidates in the five repositories and 294 in
+code-slop, which the rule no longer gives.
+
+| Text | Commit | Findings | False |
+| --- | --- | --- | --- |
+| pi-mattermost | 9fe4c7e | 24 | 0 |
+| mattermost-plugins, with `[writing] kinds` in a copy of its configuration | 952ca11 | 59 | 0 |
+| campus-coffee-consumption | c3674af4 | 12 | 0 |
+| pi-mail | 8dda33b | 13 | 0 |
+| seuhd-infra | 9352bc4 | 2 | 0 |
+| 112 briefs of the session, with `check-text --kind brief` | | 3 | 0 |
+| code-slop | | 0 | 0 |
+
+Each of the 110 findings of the five repositories was judged, not a sample. A true finding follows the classes of the
+rule, so a setting, a field, or a location counts as a thing, and a session or a build as a program or an act. One
+finding is a denial in a report of a request of a reader, which the rule counts as its principle states.
+
+| Version of the rule | Judged | False | Cause and fix |
+| --- | --- | --- | --- |
+| Closed list, sample 1 | 30 | 1 | `call` before `the` and a code span, the call of a function |
+| Closed list, sample 2 | 24 | 1 | A relative clause with `than` between the subject and the verb |
+| After the review of the change | 110, every finding | 0 | |
+
+The review of the change removed the nouns that also name a person, such as `client`, `server`, or `agent`, moved
+`record` and `update` to the texts, and put `run`, `retry`, `build`, and other acts into a class of their own. It
+counts a form with `-s` that is also a plural noun, such as `names`, only before a determiner, a pronoun, or a code
+span, and `call` only in the frame `call X Y`. Of the 43 cases of pi-mattermost and mattermost-plugins that a review
+marked as personification, at 302db69 and 325ed95 and before, the rule finds 10. It misses 13 in rows of tables, 7
+acts such as `clears`, 4 with a code span as the subject, 2 with an act, such as `run`, as the subject of a verb of
+speech, 2 with a noun of no list, such as `prompt`, 2 in messages that no check reads, 1 with `names` before `as`, 1
+bare noun after `that`, and 1 name of a test. The other 34 cases, which the review marked as no personification, give
+no finding.
+
+## Work for later
+
+On 2026-12-07, `check-text` of the branch `feat/no-deferred-work`, with `[session] deferred-work = true`, ran over
+8,423 final texts of the turns and of the subagents of the transcripts of the last 30 days on the machine of the
+maintainer: 6,905 replies and 1,518 reports. The repository holds counts only, and no text of the transcripts.
+
+A count of single words showed that no word is a sure sign of work for later. `follow-up` is often the name of a
+feature, such as a follow-up message, and `later` is often a time in the past, as in `a later commit`. The first
+versions of the detector therefore gave a finding only where they were sure, as ADR 014 asks of a deterministic rule.
+A false finding is a finding whose item or sentence leaves no work for later, such as a fact, a question to the user,
+or the work of another session, or that names a reason of the rule in other words. Each finding was judged in the text
+around it.
+
+| Version of the detector | Findings | False |
+| --- | --- | --- |
+| Labels of remaining work, a short list of reasons, and every item | 99 | 64 |
+| Labels of undone steps and of open points, and items that state an undone step or are noun phrases | 28 | 16 |
+| The reasons in the paragraph after a list, running work, items that wait, and the sentences of `patterns` | 12 | 0 |
+| Only the labels and the sentences that name a later time | 6 | 0 |
+| Labels of a later time and sentences in the first person, with the reasons of the paragraph | 1 | 0 |
+
+Three adversarial reviews wrote texts outside the corpus that gave a false finding of the versions without one in the
+corpus: a plan that the user asked for or the plan of a release, the history of earlier pull requests, the steps of the
+user or of another person, a step that waits for CI, a list of an earlier handover, and reported speech. Whether such a
+text leaves work of the agent is a question of the meaning, and the last version found 1 deferral in 8,423 texts.
+The detector therefore finds candidates now, and the agent answers a question about them (ADR 019). The cost of this
+design is the share of the texts with a question, since each of them takes one more round, and the user set its limit
+at 15% of the replies.
+
+The forms of the first set were `later PR` and the other later pull requests, sessions, versions, and releases, the
+next or a separate pull request or session, `for later`, `for now`, `follow-up`, `Next steps`, `still to do`,
+`not done`, `remaining`, `open items`, `TODO`, `left for you`, `out of scope`, `deferred`, and `postponed`. They gave a
+question for 813 replies (11.8%) and 80 reports (5.3%). In a random sample of 50 of these texts (seed 20261207), 5
+leave work of the agent for later without a reason. Of 50 texts without a question, 3 do, and 1 more is in doubt. The
+forms `I did not check` and `are left.` find all 3 of them, so the rule has them too, together with a future version
+or release. The final set also reads the answer `No passage leaves work for later` as no open work (`negations`), and a
+text before a colon, as in `The comment of the reviewer:`, as reported speech.
+
+| Form | Texts with a question |
+| --- | --- |
+| `remaining` | 269 |
+| `I did not check`, `I haven't run`, and the other undone steps in the first person | 213 |
+| `TODO` | 133 |
+| `open items`, `open points`, `open tasks` | 125 |
+| `follow-up` | 108 |
+| the next, a separate, or a follow-up pull request or session | 72 |
+| `for later`, `for now` | 57 |
+| a later pull request, session, version, release, commit, or round | 51 |
+| `Next steps` | 46 |
+| `is left.`, `are left.` | 41 |
+| `not done` | 40 |
+| `left for you` | 27 |
+| `deferred`, `postponed` | 25 |
+| `still to do` | 21 |
+| `out of scope` | 6 |
+| a future version or release | 5 |
+
+A text counts once for each form that it has, and an item counts for the form of its label. With the final set, 994
+replies (14.4%) and 111 reports (7.3%) get a question, 1,105 of the 8,423 texts. In a new random sample of 50 texts
+with a question (seed 20261207), 5 leave work of the agent for later without a reason: a list of the next work for a
+fresh session, a test that the agent did not write, a lookup and a check that it did not do, and a diff that it asked
+about instead of making it. The other 45 name a reason, such as running work, a decision or an action of the user, or
+a rule, or they name a later time or open work in another sense, such as the remaining branches of a repository. In a
+random sample of 50 texts without a question, 1 leaves work for later: a remark that a slide could get one more line,
+which the agent did not add. The review skills judge such texts.
+
+After a review, `negations` counts a negation only in the clause of its form.
+`No test fails, and I'll fix the docs in a later PR` now gets a question, and `no unreachable object is left` gets none.
+With this set, 986 replies (14.3%) and 113 reports (7.4%) get a question, 1,099 of the 8,423 texts. It differs from the
+set of the samples above in 10 texts: 8 replies with a negation of `left` in the clause of the form, and 2 reports with
+a negation in another clause.
 
 ## Comment rules on third-party code
 

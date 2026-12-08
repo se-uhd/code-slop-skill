@@ -10,7 +10,7 @@ import java.nio.file.Path
 
 /**
  * Gremlins for Go: the JSON file of `gremlins unleash --output`, with `files[].mutations[]` of `line`, `type`, and
- * `status`. Gremlins does not name the tests, so the report cannot tell which tests kill no mutant.
+ * `status`. The report of Gremlins does not name the tests, so it cannot tell which tests kill no mutant.
  */
 class GremlinsAdapter : MutationAdapter {
     override val tool = "gremlins"

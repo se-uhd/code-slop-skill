@@ -101,6 +101,24 @@ class CatalogDocsTest {
     }
 
     @Test
+    fun `states the judgment of a rule and where a convention applies in the catalog of the tests and of writing`() {
+        val rule =
+            "[[rule]]\nid = \"fourth-rule\"\ngroup = \"cannot-fail\"\ntitle = \"Fourth\"\n" +
+                "detection = \"deterministic\"\nconvention = \"one style\"\njudgment = \"A reader decides.\"\n"
+        write("rules/tests.toml", rules + rule)
+        write("rules/writing.toml", rule.replace("fourth-rule", "fifth-rule").replace("group = \"cannot-fail\"\n", ""))
+
+        val documents = render()
+
+        val tests = documents.getValue("docs/catalog/tests.md").substringAfter("### fourth-rule: Fourth")
+        assertThat(tests).contains("Judgment: A reader decides.", "Convention: one style.", "`[tests] conventions`")
+        assertThat(documents.getValue("docs/catalog/writing.md")).contains("`[writing] conventions`")
+        assertThat(
+            documents.getValue("docs/catalog/tests.md").substringBefore("### fourth-rule")
+        ).doesNotContain("Judgment")
+    }
+
+    @Test
     fun `states the evidence of a group under its heading`() {
         val area = "[[group]]\nid = \"area\"\ntitle = \"Area\"\nevidence = \"A failing run\"\n"
         val rule = "[[rule]]\nid = \"third-rule\"\ngroup = \"area\"\ntitle = \"Third\"\ndetection = \"judgment\"\n"

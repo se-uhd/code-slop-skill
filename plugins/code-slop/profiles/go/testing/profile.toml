@@ -216,6 +216,26 @@ reason = "The testing package has no expected errors. go/testify covers its erro
 id = "retry-hides-flaky-test"
 reason = "go test does not retry a failed test."
 
+[[not-applicable]]
+id = "system-test-checks-back-door"
+reason = "A test of Go builds the components of the application itself, without a framework that injects them, so the review judges whether a value comes through the interface."
+
+[[not-applicable]]
+id = "system-test-calls-back-door"
+reason = "A test of Go builds the components of the application itself, without a framework that injects them, so the review judges which call is the action."
+
+[[not-applicable]]
+id = "unit-test-starts-infrastructure"
+reason = "A test of Go marks its level with a build tag or with `testing.Short`, which the scanner does not read, and the review judges it."
+
+[[not-applicable]]
+id = "integration-test-mocks-subject"
+reason = "The name of a test of Go names a function and no integrated component, so the review judges what a double replaces."
+
+[[not-applicable]]
+id = "controller-test-mocks-services"
+reason = "A test of a handler runs it with a recorder of the standard library, and the review judges whether the repository follows the convention."
+
 [diff]
 assertions = ['\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(']
 skips = ['\bt\.Skip\w*\s*\(']

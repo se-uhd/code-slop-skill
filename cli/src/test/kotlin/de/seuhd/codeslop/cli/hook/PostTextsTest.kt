@@ -1,5 +1,6 @@
 package de.seuhd.codeslop.cli.hook
 
+import de.seuhd.codeslop.cli.support.withCpuTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.BeforeEach
@@ -80,7 +81,13 @@ class PostTextsTest {
         ]
     )
     fun `ends on a malformed or a deep line within a few seconds`(command: String) {
-        assertTimeoutPreemptively(Duration.ofSeconds(LIMIT)) { found(command) }
+        val work =
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(HANG_SECONDS),
+                ThrowingSupplier { withCpuTime { found(command) }.second }
+            )
+
+        assertThat(work).isLessThan(Duration.ofSeconds(LIMIT))
     }
 
     @Test
@@ -88,13 +95,19 @@ class PostTextsTest {
         val long =
             "gh pr comment 1 --body \"" + $$"word $X \\\" ".repeat(LONG) + "\" && " + "{ ( true ) } ; ".repeat(LONG)
 
-        val found = assertTimeoutPreemptively(Duration.ofSeconds(LIMIT), ThrowingSupplier { found(long) })
+        val (found, work) =
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(HANG_SECONDS),
+                ThrowingSupplier { withCpuTime { found(long) } }
+            )
 
         assertThat(found.texts).hasSize(1)
+        assertThat(work).isLessThan(Duration.ofSeconds(LIMIT))
     }
 
     private companion object {
         const val LIMIT = 5L
+        const val HANG_SECONDS = 60L
         const val LONG = 2000
 
         private fun case(

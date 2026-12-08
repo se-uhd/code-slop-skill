@@ -668,6 +668,224 @@ private fun total(prices: List<Int>): Int {
 }
 ```
 
+### system-test-checks-back-door
+
+Bad:
+
+```kotlin
+/** The system tests of orders, which read the orders through [OrderService]. */
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `an order adds a line`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+Good:
+
+```kotlin
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `an order adds a line`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
+    }
+
+    /** A gray-box test, because no request lists the orders that a failed payment left open. */
+    @Test
+    fun `a failed payment leaves the order open`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+### system-test-calls-back-door
+
+Bad:
+
+```kotlin
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Test
+    fun `an order adds a line`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+Good:
+
+```kotlin
+class OrderSystemTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `an order adds a line`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
+    }
+
+    /** A gray-box test, because the import of the orders runs only at startup and has no request. */
+    @Test
+    fun `the import adds an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+### unit-test-starts-infrastructure
+
+Bad:
+
+```kotlin
+@SpringBootTest
+class OrderServiceTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Test
+    fun `adds an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+Good:
+
+```kotlin
+class OrderServiceTest {
+    private val orders = OrderService(InMemoryOrders())
+
+    @Test
+    fun `adds an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+
+@SpringBootTest
+class OrderServiceIntegrationTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @Test
+    fun `stores an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+### integration-test-mocks-subject
+
+Bad:
+
+```kotlin
+@SpringBootTest
+class OrderServiceIntegrationTest {
+    @MockitoBean
+    lateinit var orders: OrderService
+
+    @Test
+    fun `stores an order`() {
+        whenever(orders.all()).thenReturn(listOf("tea"))
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+Good:
+
+```kotlin
+@SpringBootTest
+class OrderServiceIntegrationTest {
+    @Autowired
+    lateinit var orders: OrderService
+
+    @MockitoBean
+    lateinit var payments: PaymentClient
+
+    @Test
+    fun `stores an order`() {
+        orders.add("tea")
+
+        assertThat(orders.all()).containsExactly("tea")
+    }
+}
+```
+
+### controller-test-mocks-services
+
+Bad:
+
+```kotlin
+@WebMvcTest(OrderController::class)
+class OrderControllerTest {
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    @MockitoBean
+    lateinit var orders: OrderService
+
+    @Test
+    fun `lists the orders`() {
+        whenever(orders.all()).thenReturn(listOf("tea"))
+
+        mockMvc.perform(get("/orders")).andExpect(status().isOk)
+    }
+}
+```
+
+Good:
+
+```kotlin
+class OrderSystemTest {
+    @Autowired
+    lateinit var client: TestRestTemplate
+
+    @Test
+    fun `lists the orders`() {
+        client.postForEntity("/orders", "tea", String::class.java)
+
+        assertThat(client.getForObject("/orders", Array<String>::class.java)).containsExactly("tea")
+    }
+}
+```
+
 ## kotlin/mockito: Mockito and mockito-kotlin
 
 The profile applies to a test file that matches `org\.mockito\.`.

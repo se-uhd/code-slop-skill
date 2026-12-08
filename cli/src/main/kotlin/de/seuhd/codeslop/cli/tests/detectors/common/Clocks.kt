@@ -15,8 +15,8 @@ import de.seuhd.codeslop.cli.tests.Severity
 /**
  * `uncontrolled-clock-or-locale`: each read of the clock that [pattern] matches, except a read whose value only limits
  * a polling loop. Such a read stands in the condition of the loop or of a branch inside it. It can also set a local
- * variable, such as a deadline, that only such conditions read after the assignment. The time then decides how long
- * the test waits, not what it asserts.
+ * variable, such as a deadline, that only such conditions read after the assignment. The time then sets how long the
+ * test waits, not what it asserts.
  */
 abstract class ClockDetector(
     profile: String,

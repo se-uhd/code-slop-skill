@@ -24,6 +24,7 @@ enum class MutantStatus {
 /**
  * A mutant of a production file, with the tests that killed it and the tests that ran it, where the report names them.
  * [unit] is the unit of code that the tool mutated where the report names one, such as a class of the JVM.
+ * [testsRun] is the number of tests that ran on the mutant where the report counts them.
  */
 data class Mutant(
     val file: String,
@@ -32,7 +33,8 @@ data class Mutant(
     val status: MutantStatus,
     val killingTests: List<String> = emptyList(),
     val coveringTests: List<String> = emptyList(),
-    val unit: String? = null
+    val unit: String? = null,
+    val testsRun: Int = 0
 )
 
 /**

@@ -53,7 +53,7 @@ class TestcontainersDisabledWithoutDocker :
 
 /**
  * `weak-assertion-of-known-value`: a status matcher of Spring that accepts a whole class of statuses, such as
- * `is2xxSuccessful()` of MockMvc or of WebTestClient, where the test knows the exact status.
+ * `is2xxSuccessful()` of MockMvc or of WebTestClient, where the test can expect the exact status.
  */
 class SpringWeakStatus :
     PatternDetector(

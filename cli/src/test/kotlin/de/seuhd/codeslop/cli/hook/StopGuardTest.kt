@@ -100,6 +100,49 @@ class StopGuardTest {
     }
 
     @Test
+    fun `asks about each passage once, quotes only the new ones, and keeps them until a prompt`() {
+        val question = StopGuard.Question(block = "B1", ask = "Q1", ended = "E1")
+        val asking = StopGuard(work.resolve("question"), maxBlocks = 3, question = question)
+
+        val first = asking.decide(listOf("\"a\"", "\"b\"", "\"a\""), stopHookActive = false)
+        val answer = asking.decide(listOf("\"a\""), stopHookActive = true)
+        val next = asking.decide(listOf("\"b\"", "\"c\""), stopHookActive = true)
+        val prompt = asking.decide(listOf("\"a\""), stopHookActive = false)
+
+        assertThat((first as StopGuard.Decision.Block).reason).isEqualTo("code-slop: B1 (2):\n- \"a\"\n- \"b\"\nQ1")
+        assertThat(answer).isEqualTo(StopGuard.Decision.Allow(null))
+        assertThat((next as StopGuard.Decision.Block).reason).isEqualTo("code-slop: B1 (1):\n- \"c\"\nQ1")
+        assertThat(prompt).isInstanceOf(StopGuard.Decision.Block::class.java)
+    }
+
+    @Test
+    fun `skips the passages that an answer names as skipped, and not those before its first block`() {
+        val question = StopGuard.Question(block = "B1", ask = "Q1", ended = "E1")
+        val asking = StopGuard(work.resolve("question"), maxBlocks = 3, question = question)
+
+        val first = asking.decide(listOf("r"), stopHookActive = false, skipped = listOf("r"))
+        val answer = asking.decide(listOf("s", "a"), stopHookActive = true, skipped = listOf("s"))
+        val reason = asking.decide(listOf("t"), stopHookActive = true, skipped = listOf("t"))
+
+        assertThat(first).isInstanceOf(StopGuard.Decision.Block::class.java)
+        assertThat((answer as StopGuard.Decision.Block).reason).isEqualTo("code-slop: B1 (1):\n- a\nQ1")
+        assertThat(reason).isEqualTo(StopGuard.Decision.Allow(null))
+    }
+
+    @Test
+    fun `ends the turn at the limit with the passages that it did not ask about`() {
+        val question = StopGuard.Question(block = "B1", ask = "Q1", ended = "E1")
+        val asking = StopGuard(work.resolve("question"), maxBlocks = 1, question = question)
+
+        asking.decide(listOf("a"), stopHookActive = false)
+        val limit = asking.decide(listOf("a", "b"), stopHookActive = true)
+
+        assertThat(limit).isEqualTo(StopGuard.Decision.Allow("code-slop: E1 (1):\n- b"))
+        assertThat(StopGuard(work.resolve("none"), maxBlocks = 0, question = question).decide(listOf("a"), false))
+            .isEqualTo(StopGuard.Decision.Allow("code-slop: E1 (1):\n- a"))
+    }
+
+    @Test
     fun `names the state file after the session without unsafe characters`() {
         assertThat(StopGuard.stateFile(work, "a/b c")).isEqualTo(work.resolve("code-slop/stop-a_b_c"))
         assertThat(StopGuard.stateFile(work, null)).isEqualTo(work.resolve("code-slop/stop-default"))

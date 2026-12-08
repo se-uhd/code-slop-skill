@@ -105,8 +105,20 @@ jacoco {
     toolVersion = libs.findVersion("jacoco").get().requiredVersion
 }
 
+// ADR-017 the test classes run in parallel JVMs, one for every second processor, so that a build on a shared machine
+// leaves processors to the others. -PtestForks=<n> sets the number. The tasks of the subprojects share one slot, since
+// Gradle would run them at the same time.
+val testSlot = gradle.sharedServices.registerIfAbsent("testSlot", TestSlot::class) { maxParallelUsages.set(1) }
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    usesService(testSlot)
+    maxParallelForks =
+        providers
+            .gradleProperty("testForks")
+            .map { it.toInt() }
+            .orElse((Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1))
+            .get()
 }
 
 dependencies {

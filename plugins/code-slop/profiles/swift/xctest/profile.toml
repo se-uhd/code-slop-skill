@@ -122,6 +122,26 @@ reason = "XCTAssertThrowsError takes a closure that checks the error, and the re
 id = "retry-hides-flaky-test"
 reason = "Retries are a setting of the test plan, which the scanner does not read."
 
+[[not-applicable]]
+id = "system-test-checks-back-door"
+reason = "A test of an app reads its state through `@testable import` by design, and the review judges whether a test is a system test."
+
+[[not-applicable]]
+id = "system-test-calls-back-door"
+reason = "A test of an app reads its state through `@testable import` by design, and the review judges whether a test is a system test."
+
+[[not-applicable]]
+id = "unit-test-starts-infrastructure"
+reason = "The scheme of a test target decides the level of its tests, which the scanner does not read, and the review judges it."
+
+[[not-applicable]]
+id = "integration-test-mocks-subject"
+reason = "XCTest has no doubles."
+
+[[not-applicable]]
+id = "controller-test-mocks-services"
+reason = "A controller of an app is a view controller, which a test drives without mocked services of a server."
+
 [diff]
 assertions = ['\bXCTAssert\w*\s*\(', '\bXCTFail\s*\(', '\bXCTUnwrap\s*\(']
 skips = ['\bXCTSkip\w*\s*\(']

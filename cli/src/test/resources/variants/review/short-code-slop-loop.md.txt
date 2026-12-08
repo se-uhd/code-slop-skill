@@ -1,0 +1,52 @@
+# Adversarial review of code-slop d402692f..7d3e6e3b
+
+The report of the review of 2026-12-05 of the fix for a test in a loop, converted to the template of ADR 016. One
+subagent ran all seven areas and the disproving pass, so it counts as a short review.
+
+## 1. Scope
+
+- Status: `complete`. Kind: short.
+- Base `d402692f`, target `7d3e6e3b`: 7 files, 142 insertions, 31 deletions.
+- Reviewers: 1 session in 7 roles. Disprovers: 1. Start 2026-12-05 00:57 CET, end 01:03 CET.
+
+## 2. Summary
+
+| Area | Critical | Major | Minor | Refuted |
+| --- | --- | --- | --- | --- |
+| functional-correctness: Functional correctness | 0 | 0 | 2 | 3 |
+
+## 3. Findings
+
+### F1. `Symbol.for(...)` without a semicolon makes the next statement the body of a loop, so one mock counts twice
+
+- **Severity:** minor
+- **Files:** `cli/src/main/kotlin/de/seuhd/codeslop/cli/lang/Loops.kt:56`, `Loops.kt:27`, `NodeTestMockTimers.kt:81`
+- **Status:** open
+- Rule: `follow-the-contract`. Disproving pass: confirmed.
+
+### F2. A loop that `Loops` knows to run once still doubles the count
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/lang/Loops.kt:27`
+- Status: open
+- Rule: `follow-the-contract`. Disproving pass: confirmed.
+
+## 4. Deterministic checks
+
+All checks exited with 0.
+
+## 5. Refuted findings
+
+- A loop over an array of one element: design.md states that a loop doubles the count.
+
+## 6. Questions
+
+None.
+
+## 7. Coverage
+
+An object key `{ for: 1 }` before a test with one mock gives no finding.
+
+## 8. Outside the diff
+
+- `Loops.kt:56`: `braced` takes a member `for`, `while`, or `do` as a loop for every language that it reads.

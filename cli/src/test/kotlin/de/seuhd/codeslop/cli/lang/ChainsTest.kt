@@ -97,6 +97,17 @@ class ChainsTest {
     }
 
     @Test
+    fun `takes no generic function for a call, and keeps a call after a comparison`() {
+        val generic = calls("kotlin", "private fun <T> first(items: List<T>): T = items.first()\n")
+        val nested = calls("kotlin", "fun <T : Comparable<T>> largest(a: T, b: T) = maxOf(a, b)\n")
+        val compared = calls("kotlin", "val big = a < b && c > limit()\nval shifted = x >> size()\n")
+
+        assertThat(generic).containsExactly("items.first")
+        assertThat(nested).containsExactly("maxOf")
+        assertThat(compared).containsExactly("limit", "size")
+    }
+
+    @Test
     fun `reads a call through this or super with the word in its name, which no import binds`() {
         val text =
             "import { notify } from \"./host\";\nexport class Runtime extends Base {\n  connect(): void {\n" +

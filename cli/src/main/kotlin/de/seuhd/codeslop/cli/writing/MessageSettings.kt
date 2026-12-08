@@ -6,8 +6,8 @@ import de.seuhd.codeslop.cli.util.Glob
 /**
  * The settings of `[messages]` of `code-slop.toml`. [languages] are the languages whose messages `check-messages`
  * reads, and [calls] and [commands] join those of the comment profiles. The values of the [variables] are messages,
- * such as a table of messages by name, and so are the string literals of the [files]. A key that the table does not
- * know, a value of the wrong type, and a pattern that is no regular expression are [problems].
+ * such as a table of messages by name, and so are the string literals of the [files]. An unknown key, a value of the
+ * wrong type, and a pattern that is no regular expression are [problems].
  */
 data class MessageSettings(
     val languages: List<String>?,

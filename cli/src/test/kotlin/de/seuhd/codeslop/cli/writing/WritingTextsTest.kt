@@ -91,6 +91,48 @@ class WritingTextsTest {
         assertThat(findings.notes).isEmpty()
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["report", "reply"])
+    fun `finds work for later only where the session switches the rule on, and keeps it apart`(key: String) {
+        val kind = SessionText.entries.single { it.key == key }
+        val text = Text("body", "The parser is done.\n\nLeft for later:\n\n- the changelog entry\n")
+        val switched = Config(Toml.parse("[session]\ndeferred-work = true\n"))
+
+        val off = rules.check(work, config, kind, listOf(text))
+        val on = rules.check(work, switched, kind, listOf(text))
+
+        assertThat(off.deferred).isEmpty()
+        assertThat(off.blocking + off.notes).isEmpty()
+        assertThat(on.deferred.map { rule(it) to it.line }).containsExactly("no-deferred-work" to 5)
+        assertThat(on.blocking + on.notes).isEmpty()
+    }
+
+    @Test
+    fun `returns the passages of work for later that name a reason apart, where the session switches the rule on`() {
+        val text = Text("reply", "The docs follow in a later PR.\n\nThe push of the later PR waits for your word.\n")
+        val switched = Config(Toml.parse("[session]\ndeferred-work = true\n"))
+
+        val on = rules.check(work, switched, SessionText.REPLY, listOf(text))
+        val off = rules.check(work, config, SessionText.REPLY, listOf(text))
+
+        assertThat(on.deferred.map { it.line }).containsExactly(1, 3)
+        assertThat(on.reasons.map { it.line }).containsExactly(3)
+        assertThat(off.reasons).isEmpty()
+    }
+
+    @Test
+    fun `exempts the items of a list with an exemption comment above its label, and a sentence above its paragraph`() {
+        val switched = Config(Toml.parse("[session]\ndeferred-work = true\n"))
+        val comment = "<!-- code-slop: allow no-deferred-work the user asked for this list -->"
+        val list = "Left for later:\n\n- the changelog entry\n- the index page\n"
+        val sentence = "The parser is done.\nThe docs follow in a later PR.\n"
+        val check = { body: String -> rules.check(work, switched, SessionText.REPLY, listOf(Text("reply", body))) }
+
+        assertThat(check("$comment\n$list").deferred).isEmpty()
+        assertThat(check("$comment\n$sentence").deferred).isEmpty()
+        assertThat(check("$comment\n\nThe parser is done.\n\n$list").deferred.map { it.line }).containsExactly(7, 8)
+    }
+
     @Test
     fun `applies the rules of pull requests to a post only`() {
         val text = Text("body", "This PR adds the parser.\n")
@@ -155,6 +197,17 @@ class WritingTextsTest {
         assertThat(check(SessionText.BRIEF, Text("brief", text)).blocking).isEmpty()
         assertThat(check(SessionText.REPORT, Text("report", text)).blocking).isEmpty()
         assertThat(check(SessionText.BRIEF, Text("brief", "The label reads A $DASH B.\n")).blocking).hasSize(1)
+    }
+
+    @Test
+    fun `reads a title as one line of text, so an exemption comment in it exempts nothing`() {
+        val comment = "<!-- code-slop: allow no-typographic-characters the label of a product -->"
+
+        val title = check(SessionText.POST, Text("title", "$comment A $DASH B", markdown = false))
+        val body = check(SessionText.POST, Text("body", "$comment\nA $DASH B\n"))
+
+        assertThat(title.blocking).hasSize(1)
+        assertThat(body.blocking).isEmpty()
     }
 
     @Test

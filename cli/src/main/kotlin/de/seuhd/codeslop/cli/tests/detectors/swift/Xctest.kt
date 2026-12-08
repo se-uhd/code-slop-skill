@@ -110,7 +110,7 @@ class XctestSleep :
 
 /**
  * `fixed-sleep` as a candidate: a block that a queue runs after a delay and that acts on the code under test, such as a
- * call that frees a resource that the code waits for. The delay decides whether the code sees the event in time.
+ * call that frees a resource that the code waits for. Whether the code sees the event in time depends on the delay.
  */
 class XctestDelayedAction :
     CallDetector(

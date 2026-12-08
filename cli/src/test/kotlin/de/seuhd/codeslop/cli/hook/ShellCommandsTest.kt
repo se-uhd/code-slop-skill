@@ -44,6 +44,27 @@ class ShellCommandsTest {
     }
 
     @Test
+    fun `keeps the changes of the environment of each command, also of env and of a nested shell`() {
+        val environments =
+            listOf(
+                "X=1 git push",
+                "env -u A B=1 git push",
+                "env -i git push",
+                "X=1 bash -c \"git push\"",
+                "X=1; git push"
+            ).map { line -> resolve(line).commands.map { it.environment } }
+
+        assertThat(environments).containsExactly(
+            listOf(listOf("X=1")),
+            listOf(listOf("-u A", "B=1")),
+            listOf(listOf("-i")),
+            listOf(listOf("X=1")),
+            listOf(listOf("X=1"), emptyList())
+        )
+        assertThat(resolve("X=1; git push").commands.first().words).isEmpty()
+    }
+
+    @Test
     fun `names what it cannot follow`() {
         val unresolved =
             listOf(
@@ -64,8 +85,49 @@ class ShellCommandsTest {
     }
 
     @Test
-    fun `follows no alias without a definition and no script file`() {
-        assertThat(resolve("alias; bash scripts/x.sh; bash -c; sh -o errexit scripts/y.sh").unresolved).isEmpty()
+    fun `follows no alias without a definition, and names a script file that it cannot read`() {
+        val unresolved = resolve("alias; bash scripts/x.sh; bash -c; sh -o errexit scripts/y.sh").unresolved
+
+        assertThat(unresolved).hasSize(2).allSatisfy { assertThat(it).contains("scripts/") }
+    }
+
+    @Test
+    fun `follows a script file that sh, source, a dot, a redirection, or its path with a shebang runs`() {
+        val scripts = mapOf("p.sh" to "#!/bin/sh\ngh pr view\n", "./p.sh" to "#!/bin/sh\ngh pr view\n")
+        val lines =
+            listOf(
+                "sh p.sh",
+                "source p.sh",
+                ". p.sh",
+                "sh -s < p.sh",
+                "./p.sh",
+                "bash -euo pipefail p.sh",
+                "sh -oe pipefail p.sh",
+                "sh - p.sh",
+                "sh - < p.sh",
+                "sh -s x < p.sh"
+            )
+
+        val found = lines.map { line -> ShellCommands.of(line) { scripts[it] }.commands.map { it.words } }
+
+        assertThat(found).allSatisfy { assertThat(it).contains(listOf("gh", "pr", "view")) }
+    }
+
+    @Test
+    fun `reads the standard input of a shell with -s, and not its arguments`() {
+        val scripts = mapOf("p.sh" to "gh pr view\n", "input.sh" to "ls\n")
+
+        val found = ShellCommands.of("sh -s p.sh < input.sh") { scripts[it] }.commands.map { it.words }
+
+        assertThat(found).contains(listOf("ls")).doesNotContain(listOf("gh", "pr", "view"))
+    }
+
+    @Test
+    fun `counts the subshells around each command and marks a command that redirects its output into a file`() {
+        val commands = resolve("(cd a; ls); git push > out.txt; bash -c \"cd b\"; echo x 2>&1").commands
+
+        assertThat(commands.map { it.depth }).containsExactly(1, 1, 0, 1, 0)
+        assertThat(commands.map { it.writes }).containsExactly(false, false, true, false, false)
     }
 
     @Test

@@ -1,0 +1,105 @@
+# Adversarial review of code-slop 120ed781..17e3b581
+
+The report of the review of code-slop 2026-12_rev3 of 2026-12-04, converted to the template of ADR 016 as a full
+review. The seven areas ran in one session, so the original counts as a short review (ADR 016, "Record").
+
+## 1. Scope
+
+- Status: `complete`. Kind: full.
+- Base `120ed781`, target `17e3b581`: 43 files, 860 insertions, 60 deletions.
+- Reviewers: 7 areas. Disprovers: 1. Start 2026-12-04 23:26 CET, end 23:43 CET.
+
+## 2. Summary
+
+| Area | Critical | Major | Minor | Refuted |
+| --- | --- | --- | --- | --- |
+| functional-correctness: Functional correctness | 0 | 1 | 5 | 2 |
+| documentation: Documentation | 0 | 0 | 2 | 0 |
+| maintainability-and-readability: Maintainability and readability | 0 | 0 | 1 | 0 |
+
+## 3. Findings
+
+### F1. `NodeTestMockTimers` misses a mock that each `describe` enables in `before` and resets in `after`
+
+- Severity: major
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors/typescript/NodeTestMockTimers.kt:71-75`
+- Status: open
+- Areas: functional-correctness, documentation. Disproving pass: confirmed.
+
+### F2. Any call named `test` or `it` counts as a test, so a `RegExp.test` in the only test gives a false finding
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors/typescript/NodeTestMockTimers.kt:85-94`
+- Status: open
+
+### F3. A line with two or more comments is reported once per comment group
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/checks/comments/LongCommentLines.kt:24-31`
+- Status: open
+
+### F4. Two adjacent doc comments merge into one group, which shifts the line of each text
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/checks/comments/LongCommentLines.kt:25-27`,
+  `cli/src/main/kotlin/de/seuhd/codeslop/cli/checks/comments/CommentExtractor.kt:139-162`
+- Status: open
+
+### F5. In a file with CRLF line ends, the carriage return counts as a character
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/checks/comments/LongCommentLines.kt:26`
+- Status: open
+
+### F6. An alias of `mock` from node:test is not found, although an alias of `test` is
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/tests/detectors/typescript/NodeTestMockTimers.kt:35-39`
+- Status: open
+
+### F7. The exemption of a one-word comment gives a reason that is false for a comment after code
+
+- Severity: minor
+- Files: `docs/checks.md:190-202`
+- Status: open
+
+### F8. A `max-line-length` that is no integer turns the rule off silently
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/checks/comments/CommentPolicy.kt:91`,
+  `cli/src/main/kotlin/de/seuhd/codeslop/cli/config/Config.kt:27`
+- Status: open
+
+### F9. The start of a pointer to an external constraint has two implementations that disagree
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/checks/comments/LongCommentLines.kt:16`
+- Status: open
+
+## 4. Deterministic checks
+
+All checks exited with 0.
+
+## 5. Refuted findings
+
+- A loop over an array of one element counts twice: design.md states that a loop doubles the count.
+
+## 6. Questions
+
+### F10. Is a skipped test a test of the count?
+
+- Severity: minor
+- Files: `docs/design.md:772`
+- Status: open
+
+## 7. Coverage
+
+The variants under `cli/src/test/resources/variants/` held up.
+
+## 8. Outside the diff
+
+### F11. `Loops.kt:56` takes a member `for` as a loop
+
+- Severity: minor
+- Files: `cli/src/main/kotlin/de/seuhd/codeslop/cli/lang/Loops.kt:56`
+- Status: open

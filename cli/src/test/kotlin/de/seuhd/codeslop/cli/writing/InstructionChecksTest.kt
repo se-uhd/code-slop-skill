@@ -36,9 +36,9 @@ class InstructionChecksTest {
 
     private fun repository(): GitRepository {
         val repository = GitRepository.init(dir.resolve("repo"))
-        repository.write("AGENTS.md", "# Agents\n\nReport a constraint that the repository can fix.\n")
+        repository.write("AGENTS.md", "# Agents\n\n$SENTENCE\n")
         repository.write("plugins/a/skills/review/SKILL.md", "# Review\n\n$LONG\n")
-        repository.write("README.md", "# Readme\n\nReport a constraint that the repository can fix. $LONG\n")
+        repository.write("README.md", "# Readme\n\n$SENTENCE $LONG\n")
         repository.write(".claude/rules/tests.md", "Keep the option that the record chose.\n")
         return repository
     }
@@ -55,7 +55,11 @@ class InstructionChecksTest {
             "AGENTS.md:3 no-personification",
             "plugins/a/skills/review/SKILL.md:3 sentence-within-word-limit"
         )
-        assertThat(rules(MarkdownCheck().check(docs).violations)).isEmpty()
+        assertThat(rules(MarkdownCheck().check(docs).violations)).containsExactlyInAnyOrder(
+            ".claude/rules/tests.md:1 no-personification",
+            "AGENTS.md:3 no-personification",
+            "README.md:3 no-personification"
+        )
     }
 
     @Test
@@ -64,7 +68,7 @@ class InstructionChecksTest {
         repository.write(
             "AGENTS.md",
             "# Agents\n\n<!-- code-slop: allow no-personification the line quotes a wrong sentence -->\n" +
-                "Report a constraint that the repository can fix.\n"
+                "$SENTENCE\n"
         )
         val toml =
             "[writing]\nkinds = ['instruction']\n" +
@@ -82,9 +86,9 @@ class InstructionChecksTest {
         repository.write(
             "plugins/code-slop/rules/review.toml",
             "[[rule]]\nid = \"R1\"\ntitle = \"A rule\"\ndetection = \"judgment\"\n" +
-                "principle = \"\"\"\nReport a constraint that \\\nthe repository can fix.\\\n\"\"\"\n"
+                "principle = \"\"\"\nReport the limit that \\\nthe setting decides for each file.\\\n\"\"\"\n"
         )
-        repository.write("plugins/code-slop/rules/notes.md", "Report a constraint that the repository can fix.\n")
+        repository.write("plugins/code-slop/rules/notes.md", "$SENTENCE\n")
         repository.write("cli/src/test/resources/rules/tests.toml", "[[rule]]\nfix = \"The record chose.\"\n")
         val on = config("[writing]\nkinds = ['instruction']\n")
 
@@ -137,7 +141,7 @@ class InstructionChecksTest {
         )
         out.reset()
         assertThat(Cli(terminal).run(listOf("writing", "--kinds", "doc", "AGENTS.md"))).isEqualTo(0)
-        assertThat(lines(out)).isEmpty()
+        assertThat(lines(out)).containsExactly("AGENTS.md:3 no-personification")
     }
 
     @Test
@@ -160,7 +164,8 @@ class InstructionChecksTest {
         assertThat(findings.notes).isEmpty()
         val post = listOf(Text("post", "Keep the option that the record chose.\n"))
         val posted = WritingTexts().check(dir, Config.EMPTY, SessionText.POST, post)
-        assertThat(posted.blocking + posted.notes).isEmpty()
+        assertThat(posted.blocking).isEmpty()
+        assertThat(rules(posted.notes)).containsExactly("post:1 no-personification")
     }
 
     private fun lines(out: ByteArrayOutputStream): List<String> =
@@ -169,6 +174,7 @@ class InstructionChecksTest {
         }
 
     private companion object {
+        const val SENTENCE = "Report the limit that the setting decides for each file."
         val RULE = Regex("""\(([a-z]+(?:-[a-z]+)+):""")
         val LONG = (1..4).joinToString("\n") { (1..10).joinToString(" ") { "word" } } + "."
     }

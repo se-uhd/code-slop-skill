@@ -311,10 +311,11 @@ instructions among the Markdown files: a `SKILL.md`, the files under the `refere
 | `max-sentence-words` | 35 | the words of a sentence of `sentence-within-word-limit`; above 35 as `{ words = <n>, reason = "<reason>" }` |
 | `conventions` | none | the rules of a convention that the repository follows, such as `sentence-case-headings`, which then fail |
 | `rules.<key>.enabled` | true | false turns the rule off, with a `reason` of at least two words |
+| `things`, `acts`, `programs`, `texts` | none | the nouns of things, acts, programs, and texts for `no-personification` |
 
 Each entry of `exclude` names a path of vendored or generated text, such as a copy of the rules of ai-slop, with the
 reason why its wording stays, and `code-slop writing` names each of them on stderr. An entry without a reason of two
-words is a problem of the configuration, and so is a key that the table does not know, a value of the wrong type, such
+words is a problem of the configuration, and so is an unknown key, a value of the wrong type, such
 as `kinds` as a string, and a `max-sentence-words` above 35 without a reason of two words. Inside a file, an exemption
 comment stays the only exemption. The copies that `vendor` manages, test data in a directory `fixtures`, `__fixtures__`,
 `testdata`, or `test/resources`, and the generated files of a language adapter, such as `dist/**` of TypeScript, keep
@@ -329,6 +330,13 @@ Spanish, Italian, Portuguese, or Dutch, an elision of French as in `s'appelle`, 
 `é`. A line with fewer such words takes the language of its passage. A GitHub alert such as `> [!NOTE]` and the text of
 an HTML line are prose of the writer. In a comment or a Markdown file, an exemption comment with the key of a writing
 rule exempts the lines that `[exemptions]` describes.
+
+`no-personification` reports a subject only when its head noun is in a list: the closed lists of things, such as
+`header`, `value`, `binding`, or `hello`, and of acts, such as `run` or `retry`, the list of programs, and the list of
+texts, with the nouns of `things`, `acts`, `programs`, and `texts`, as in `things = ["bucket"]`. A thing that knows,
+decides, or names fails, such as `the footer names the price`. A program or an act that knows or wants fails, and so
+does a text that knows or decides. A noun of no list gives no finding, and neither does a code span, a name, or a path.
+A noun of these keys takes their classes in place of those of the rule. The rule gives no candidates.
 
 `sentence-case-headings`, the sentence case of headings, and `no-stock-phrases`, the plain forms of the phrases of
 ai-slop, state conventions, not marks of generated text: People who write title case or `need not` follow another style
@@ -386,8 +394,34 @@ which holds its texts as constants and as functions that return a template.
 | `variables` | none | patterns of the names of the variables whose values are messages, such as `MESSAGES` |
 | `files` | none | globs of the files of `languages` whose string literals are all messages, such as `src/*/texts.ts` |
 
-A key that the table does not know, a value that is no array of strings, and a pattern of `calls` or `variables` that is
+An unknown key, a value that is no array of strings, and a pattern of `calls` or `variables` that is
 no regular expression are failures of `check-messages`.
+
+## `[review]`
+
+`check-review` refuses a push whose commits no review record covers, as ADR 016 and
+[design.md](design.md#review-records-and-the-check-of-a-push) describe, and `review-record` writes the records. Both
+read the tables of the commit of the remote and of the default branch of the remote for a push, with the stricter value
+of each key, and the table of HEAD for a record. Without `required = true`, the check
+passes each push, and `review-record` writes no record. An unknown key, a value of the wrong type, and a limit below 0
+are a failure of both commands.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `required` | `false` | whether each push needs a review record, and `vendor` writes the hook `pre-push`, or `code-slop-pre-push` for an own `pre-push` to call |
+| `exempt` | none | paths whose changes need no review, as globs or as `{ path = "<glob>", lines = "<pattern>" }` |
+| `remotes` | none | the remotes whose commits count as pushed, besides the remote of the push, such as the origin of a mirror |
+| `witnessed` | `false` | whether a record without the witness of the subagents of its review is refused |
+| `verify-lines` | 200 | the changed lines of production files that the fixes since the last full review may have in a verification pass |
+| `short-lines` | 30 | the changed lines since the last full review, without the exempt changes, below which a short review suffices |
+| `remind-commits`, `remind-hours` | 5, 24 | the unpushed commits and the hours of the oldest one after which the reminder of ADR 016 names the review |
+
+An entry of `exempt` with `lines` exempts a change of the file only when each removed and added line matches the
+pattern, such as `{ path = "gradle.properties", lines = "^version=" }` for the version without the thresholds of PIT.
+A change of the configuration of code-slop, of the manifest of `vendor`, or of a Git hook is never exempt, and neither
+is a file that an entry does not name. Where the configuration of the turn or of the upstream commit of the branch
+requires records, the Stop hook reminds of the unpushed commits after `remind-commits` and `remind-hours`
+([design.md](design.md#reminder-of-a-push)).
 
 ## Writing report, glossary, and tropes
 
