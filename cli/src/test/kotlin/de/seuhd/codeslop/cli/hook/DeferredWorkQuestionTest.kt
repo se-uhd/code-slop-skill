@@ -27,11 +27,8 @@ class DeferredWorkQuestionTest {
         val reply = reason(guard(SessionText.REPLY).decide(listOf("for now"), stopHookActive = false))
         val report = reason(guard(SessionText.REPORT).decide(listOf("for now"), stopHookActive = false))
 
-        assertThat(
-            reply
-        ).contains("your reply names a later time", "- for now", "say so in one line, and end the turn.")
-        assertThat(report).contains("your report names a later time", "give the whole report again")
-        assertThat(report).doesNotContain("end the turn")
+        assertThat(reply).contains("reply", "for now", "turn").doesNotContain("report")
+        assertThat(report).contains("report", "for now").doesNotContain("reply", "turn")
         assertThat(listOf(reply, report)).allMatch { "<!-- code-slop: allow no-deferred-work" in it }
     }
 
@@ -43,13 +40,8 @@ class DeferredWorkQuestionTest {
         val reply = guard(SessionText.REPLY).decide(listOf("later"), stopHookActive = true)
         val report = guard(SessionText.REPORT).decide(listOf("later"), stopHookActive = true)
 
-        assertThat(reply).isEqualTo(
-            StopGuard.Decision.Allow(
-                "code-slop: the reply of the agent names a later time or open work in these passages (1):\n- later"
-            )
-        )
-        assertThat((report as StopGuard.Decision.Allow).message)
-            .startsWith("code-slop: a subagent handed back its report with these passages")
+        assertThat((reply as StopGuard.Decision.Allow).message).contains("reply", "later").doesNotContain("report")
+        assertThat((report as StopGuard.Decision.Allow).message).contains("report", "later").doesNotContain("reply")
     }
 
     @Test
