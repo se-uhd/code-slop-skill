@@ -101,7 +101,8 @@ class WritingTextsTest {
         val off = rules.check(work, config, kind, listOf(text))
         val on = rules.check(work, switched, kind, listOf(text))
 
-        assertThat(off.deferred + off.blocking + off.notes).isEmpty()
+        assertThat(off.deferred).isEmpty()
+        assertThat(off.blocking + off.notes).isEmpty()
         assertThat(on.deferred.map { rule(it) to it.line }).containsExactly("no-deferred-work" to 5)
         assertThat(on.blocking + on.notes).isEmpty()
     }

@@ -236,14 +236,31 @@ class TextGuard(
                 val line = finding.line?.let { lines[finding.path]?.getOrNull(it - 1) }
                 listOf(finding.path, finding.message, line.orEmpty()).joinToString("\u0000")
             }
-        return digest(listOf(FINDINGS, kind.key) + found.sorted() + unreadable)
+        return digest(
+            buildList {
+                add(FINDINGS)
+                add(kind.key)
+                addAll(found.sorted())
+                addAll(unreadable)
+            }
+        )
     }
 
     private fun hash(
         kind: SessionText,
         texts: List<Text>,
         unreadable: List<String>
-    ): String = digest(listOf(kind.key) + texts.flatMap { listOf(it.label, it.body) } + unreadable)
+    ): String =
+        digest(
+            buildList {
+                add(kind.key)
+                for (text in texts) {
+                    add(text.label)
+                    add(text.body)
+                }
+                addAll(unreadable)
+            }
+        )
 
     private companion object {
         const val MAX_DECISIONS = 20
