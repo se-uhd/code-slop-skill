@@ -139,7 +139,7 @@ class RegistrationsTest {
     @Test
     fun `accepts the groups of the session next to the template in the settings of Claude Code`() {
         val claude = Json.parse(plugin.read("hooks/claude-settings.json")) as Map<*, *>
-        val command = mapOf("type" to "command", "command" to "\"\$CLAUDE_PROJECT_DIR\"/$launcher --session")
+        val command = mapOf("type" to "command", "command" to $$"\"$CLAUDE_PROJECT_DIR\"/$$launcher --session")
         val groups =
             mapOf(
                 "UserPromptSubmit" to mapOf("hooks" to listOf(command)),

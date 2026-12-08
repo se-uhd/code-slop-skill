@@ -67,16 +67,16 @@ object DeferredWorkQuestion {
         decision: TextGuard.Decision,
         asked: StopGuard.Decision?
     ): TextGuard.Decision =
-        when {
-            asked is StopGuard.Decision.Block && decision is TextGuard.Decision.Deny -> {
+        when (asked) {
+            is StopGuard.Decision.Block if decision is TextGuard.Decision.Deny -> {
                 TextGuard.Decision.Deny(decision.reason + "\n\n" + asked.reason)
             }
 
-            asked is StopGuard.Decision.Block -> {
+            is StopGuard.Decision.Block -> {
                 TextGuard.Decision.Deny(asked.reason)
             }
 
-            asked is StopGuard.Decision.Allow && asked.message != null && decision is TextGuard.Decision.Allow -> {
+            is StopGuard.Decision.Allow if asked.message != null && decision is TextGuard.Decision.Allow -> {
                 decision.copy(user = listOfNotNull(decision.user, asked.message).joinToString("\n"))
             }
 
