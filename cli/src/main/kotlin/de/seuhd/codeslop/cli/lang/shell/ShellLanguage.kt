@@ -23,8 +23,8 @@ class ShellLanguage : LanguageAdapter {
 
     /**
      * The files of `load`, `source`, `.`, and `bats_load_library`. `load` takes a path relative to the directory of the
-     * test, also after `$BATS_TEST_DIRNAME`, and adds `.bash`. The path of `source` or `.` ends in any directory, and
-     * an expansion in it matches any name, such as `"$ROOT/mac/$1"`. A library is in any directory of `BATS_LIB_PATH`.
+     * test, also after `$BATS_TEST_DIRNAME`, and adds `.bash`. The path of `source` or `.` is in any directory, as
+     * [LoadPaths.anywhere] decides. A library is in any directory of `BATS_LIB_PATH`.
      */
     override fun loads(file: SourceFile): List<Regex> {
         val commands = ShellCommands(file)
@@ -35,7 +35,7 @@ class ShellLanguage : LanguageAdapter {
                 command.arguments.firstOrNull()?.filterNot { it == '"' || it == '\'' }?.let { word ->
                     when (command.name) {
                         "load" -> load(directory, word)
-                        "source", "." -> anywhere(word)
+                        "source", "." -> anywhere(word, directory)
                         "bats_load_library" -> word.takeIf { PLAIN.matches(it) }?.let(::library)
                         else -> null
                     }
@@ -57,10 +57,13 @@ class ShellLanguage : LanguageAdapter {
 
     companion object {
         /**
-         * The pattern of the paths that the unquoted shell [word] names in any directory, with each expansion as any
-         * name, such as `"$ROOT/mac/$1"`.
+         * The pattern of the paths that the unquoted shell [word] of a file in [directory] names in any directory, with
+         * each expansion as a name, such as `"$ROOT/mac/$1"` ([LoadPaths.anywhere]).
          */
-        fun anywhere(word: String): Regex = LoadPaths.anywhere(word.split('/').map { EXPANSION.replace(it, "*") })
+        fun anywhere(
+            word: String,
+            directory: String = ""
+        ): Regex = LoadPaths.anywhere(word.split('/').map { EXPANSION.replace(it, "*") }, directory)
 
         private const val NAME = """[A-Za-z_][\w:-]*"""
         private val TEST_DIRECTORY = Regex("""^\$\{?BATS_TEST_DIRNAME}?/""")

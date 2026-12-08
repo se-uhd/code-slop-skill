@@ -22,14 +22,16 @@ class TestFunctions(
     private val loaders = mutableMapOf<String, Map<String, List<SourceFile>>>()
 
     /**
-     * The paths of the files of the tests that [file] loads, with an extension of its language: no production file, no
-     * test, and no stub script that a test puts on its path ([TestFiles.mayBeSupport]).
+     * The paths of the files of the tests that [file] loads, with an extension of its language. None of them is a
+     * production file, a generated file, a test, or a stub script that a test puts on its path
+     * ([TestFiles.mayBeSupport]).
      */
     fun loaded(file: SourceFile): List<String> {
         val patterns = file.language.loads(file)
         return paths.filter { path ->
             patterns.any { it.matches(path) } && path.substringAfterLast('.') in file.language.extensions &&
-                !testFiles.isProduction(path) && !testFiles.isTest(path) && !testFiles.mayBeSupport(path)
+                !testFiles.isProduction(path) && !testFiles.isGenerated(path) && !testFiles.isTest(path) &&
+                !testFiles.mayBeSupport(path)
         }
     }
 

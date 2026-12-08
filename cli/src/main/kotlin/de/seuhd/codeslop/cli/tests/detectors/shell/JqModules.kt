@@ -10,7 +10,8 @@ import de.seuhd.codeslop.cli.tests.ScanContext
 /**
  * The link from a test file to the functions of the production modules of jq that its calls of jq run. A filter loads
  * a module with `include` or `import`, and the module is `NAME.jq` or `NAME/NAME.jq` in a directory of `-L`, with each
- * expansion as any name, such as `lib/mac-report.jq` for `jq -L "$ROOT/lib" 'include "mac-report"; report'`. Without
+ * expansion as a name, as [LoadPaths.anywhere] decides, such as `lib/mac-report.jq` for
+ * `jq -L "$ROOT/lib" 'include "mac-report"; report'`. Without
  * `-L`, the module can be in any directory. A name of the filter that the module defines is a call of the module.
  */
 object JqModules {

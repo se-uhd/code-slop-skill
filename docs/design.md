@@ -492,16 +492,16 @@ the scanner reads (`TestFiles.supportOf`). It runs on such a stub only the detec
 Bats and of Node.js, also of `args.slice(4)`, and `double-discards-needed-data` of Node.js, a parameter with a leading
 underscore in a member of a fake class that implements an interface of the production code.
 
-The scanner also takes each file of the language of a test file that the test loads, also through another loaded
-file, and that is neither a test nor production code (`SupportFiles`), such as the fake `test/launcher/fake-tmux.ts`
-that a test of TypeScript imports by a relative path, or `tests/helper.bash` of `load helper` in bats ([Functions of
-the tests](#functions-of-the-tests)). Its code runs in the tests, so the scanner reads it with the detectors and the
-settings of the test files that load it (`TestFunctions.loaders`), such as `[tests.bats.bash-files]` of each of these
-tests for `ignored-check-status`, where the oldest Bash decides. A helper that compares the output with itself or a
-bare `skip` in it gives a finding, as in a test file. `fixed-sleep` and `uncontrolled-clock-or-locale` read neither a
-stub nor a loaded file, because a stub or a fake sleeps or reads the clock to stand for a slow command, a hang, or a
-service that the test needs. A command that names a loaded file, such as `scan-tests tests/helper.bash`, scans it, the
-hooks scan it after an edit, and `--list` prints it.
+The scanner also takes each file of the language of a test file that the test loads, also through another loaded file,
+and that is no test, no production code, and no generated file (`SupportFiles`), such as the fake
+`test/launcher/fake-tmux.ts` that a test of TypeScript imports by a relative path, or `tests/helper.bash` of
+`load helper` in bats ([Functions of the tests](#functions-of-the-tests)). Its code runs in the tests, so the scanner
+reads it with the detectors and the settings of the test files that load it (`TestFunctions.loaders`), such as
+`[tests.bats.bash-files]` of each of these tests for `ignored-check-status`, where the oldest Bash decides. A helper
+that compares the output with itself or a bare `skip` in it gives a finding, as in a test file. `fixed-sleep` and
+`uncontrolled-clock-or-locale` read neither a stub nor a loaded file, because a stub or a fake sleeps or reads the clock
+to stand for a slow command, a hang, or a service that the test needs. A command that names a loaded file, such as
+`scan-tests tests/helper.bash`, scans it, the hooks scan it after an edit, and `--list` prints it.
 
 The detectors of Bats find these forms of a status that a test does not check:
 
@@ -527,7 +527,7 @@ redirection, and the options after the filter count as well, as jq reads them. A
 quotes without an expansion, or without quotes is a program of jq (`JqProgram`) at its offset in the shell file. A
 filter of `-f` and a filter with an expansion are none. `JqModules` links a test to the functions of the production
 modules of jq that its calls run: a module that a filter loads with `include` or `import` is `NAME.jq` or `NAME/NAME.jq`
-in a directory of `-L`, with each expansion as any name, as for a sourced script, or in any directory without `-L`. A
+in a directory of `-L`, with each expansion as a name, as for a sourced script, or in any directory without `-L`. A
 name of the filter that the module defines is a call of the module, and so is `alias::name` after `import`. Two rules
 read the calls of jq:
 
@@ -545,8 +545,8 @@ read the calls of jq:
 `boundary-from-production-constant` of Bats finds a read of a constant of a limit of a production script that the
 test sources (`BatsConstraintConstant`). The scripts are the production scripts that the test file loads, or a file
 of the tests that it loads, such as `tests/helper.bash` ([Functions of the tests](#functions-of-the-tests)). The path
-after `source` or `.` holds each expansion as any name: `"$SOURCE_DIR/mac/$1"` matches each script in a directory
-`mac`, and `"$1"` every script. A constant is a name that
+after `source` or `.` holds each expansion as a name without a leading dot: `"$SOURCE_DIR/mac/$1"` matches each
+script in a directory `mac`, and `"$1"` every script outside the directories of tools. A constant is a name that
 such a script assigns a number at the start of a line, also after `readonly`, `export`, or `declare -r`, and a read
 is an expansion in the code or in double quotes, such as `"$BREW_SECONDS 501 "`, or a name in `$((...))` or
 `((...))`. A read after an assignment of the name in the same test or function reads the value of the test, such as
@@ -940,7 +940,9 @@ the syntax:
 - `loads`, the files that a file names by a path: `load`, `source`, `.`, and `bats_load_library` of the shell, and the
   modules that TypeScript imports by a relative path. `load` takes a path relative to the directory of the test, also
   after `$BATS_TEST_DIRNAME`, and adds `.bash`. The path of `source` or `.` ends in any directory, and an expansion in
-  it matches any name, as for `boundary-from-production-constant`, so `source "$REPO_DIR/$1"` matches each file. Go,
+  it matches any name, as for `boundary-from-production-constant`. With an expansion, no name that starts with a dot
+  matches, except in the leading folders on the path of the loading file, so `source "$REPO_DIR/$1"` reads no copy of
+  code-slop in `.claude/hooks/`. Go,
   Kotlin, and Swift name a package or a type instead of a file, so only the functions of the test file count there.
   Python declares no functions yet, because no profile of Python counts assertions.
 

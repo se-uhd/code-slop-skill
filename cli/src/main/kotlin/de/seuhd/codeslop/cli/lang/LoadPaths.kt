@@ -28,14 +28,36 @@ object LoadPaths {
     fun ending(tail: String): Regex = Regex("(?:.*/)?" + Regex.escape(tail))
 
     /**
-     * The pattern of a path in any directory, from its [segments], where `*` matches any name. The segments before the
-     * first named one, such as `..` or `*`, can be any directories, and no named segment matches any file.
+     * The pattern of a path in any directory, from its [segments], where `*` matches any name, and no named one any
+     * file. With a `*`, a name that starts with a dot matches only in the leading folders on the path of [directory],
+     * the folder of the file that loads. So `source "$REPO_DIR/$1"` reads no tools in `.claude`.
      */
-    fun anywhere(segments: List<String>): Regex {
+    fun anywhere(
+        segments: List<String>,
+        directory: String = ""
+    ): Regex {
         val named = segments.dropWhile { it in LEADING }.filter { it != "." }.ifEmpty { listOf("*") }
-        val path = named.joinToString("/") { it.split('*').joinToString("[^/]*", transform = Regex::escape) }
-        return Regex("(?:.*/)?$path")
+        val expanded = segments.any { '*' in it }
+        val path = named.joinToString("/", transform = ::segment)
+        return Regex(directories(directory, expanded) + path)
     }
+
+    private fun segment(name: String): String {
+        val pattern = name.split('*').joinToString("[^/]*", transform = Regex::escape)
+        return if (name.startsWith("*")) NO_DOT + pattern else pattern
+    }
+
+    private fun directories(
+        directory: String,
+        expanded: Boolean
+    ): String {
+        val parts = directory.split('/').filter { it.isNotEmpty() }
+        val own = parts.indices.map { Regex.escape(parts.take(it + 1).joinToString("/")) }
+        val prefix = if (own.isEmpty()) "" else own.joinToString("|", "(?:(?:", ")/)?")
+        return if (expanded) "$prefix(?:$NO_DOT[^/]+/)*" else "(?:.*/)?"
+    }
+
+    private const val NO_DOT = "(?!\\.)"
 
     private val LEADING = setOf("", ".", "..", "*")
 }

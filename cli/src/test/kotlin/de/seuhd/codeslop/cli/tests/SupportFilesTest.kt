@@ -49,6 +49,76 @@ class SupportFilesTest {
     }
 
     @Test
+    fun `leaves out the scripts of the directories of tools that an expansion in a source path matches`() {
+        val loader = $$"load_script() {\n  source \"$REPO_DIR/$1\"\n}\n@test \"y\" {\n  load_script x\n}\n"
+        val root =
+            repository()
+                .apply {
+                    write("tests/b.bats", loader)
+                    write(".claude/hooks/tool.sh", $$"#!/usr/bin/env bash\ntarget=${*: -1}\n")
+                    write(".github/actions/e2e/setup.sh", $$"#!/usr/bin/env bash\ntarget=${*: -1}\n")
+                }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(null)
+
+        assertThat(result.candidates.map { it.path }).contains("tests/nas-acme/helper.sh")
+        assertThat(result.candidates.map { it.path })
+            .doesNotContain(".claude/hooks/tool.sh", ".github/actions/e2e/setup.sh")
+    }
+
+    @Test
+    fun `reads the helper that a test in a directory of tools sources from the directory of the test`() {
+        val test =
+            $$"setup() {\n  source \"$BATS_TEST_DIRNAME/helper.bash\"\n}\n\n" +
+                "@test \"x\" {\n  run ../guard.sh\n  blocked\n}\n"
+        val root =
+            Repository(work)
+                .apply {
+                    write(".claude/hooks/tests/guard.bats", test)
+                    write(".claude/hooks/tests/helper.bash", $$"blocked() {\n  [ \"$status\" -eq 2 ]\n}\n")
+                }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(null)
+
+        assertThat(result.errors).isEmpty()
+    }
+
+    @Test
+    fun `reads the checks of a file that a loaded helper sources from the directory of the test`() {
+        val test = "setup() {\n  load helpers/common\n}\n\n@test \"x\" {\n  run false\n  failed\n}\n"
+        val root =
+            Repository(work)
+                .apply {
+                    write("tests/a.bats", test)
+                    write("tests/helpers/common.bash", $$"source \"$BATS_TEST_DIRNAME/asserts.bash\"\n")
+                    write("tests/asserts.bash", $$"failed() {\n  [ \"$status\" -eq 1 ]\n}\n")
+                }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(null)
+
+        assertThat(result.errors).isEmpty()
+    }
+
+    @Test
+    fun `reads a fake of a directory of tools that a test imports by its path, and not a generated file`() {
+        val root =
+            Repository(work)
+                .apply {
+                    write(
+                        "test/a.test.ts",
+                        "import { fake } from '../.cursor/fake-server.ts'\nimport { gen } from '../dist/fake.js'\n"
+                    )
+                    write(".cursor/fake-server.ts", "export const fake = (args: string[]) => args[3]\n")
+                    write("dist/fake.js", "export const gen = (args: string[]) => args[3]\n")
+                }.root
+
+        val result = Scanner(root, Config.EMPTY).scan(null)
+
+        assertThat(result.candidates.map { "${it.path}:${it.line} ${it.rule}" })
+            .containsExactly(".cursor/fake-server.ts:1 double-reads-arguments-by-position")
+    }
+
+    @Test
     fun `reads a file that two tests import once as a support file, and leaves out a generated one`() {
         val root =
             Repository(work)
