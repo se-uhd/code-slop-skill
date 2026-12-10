@@ -271,18 +271,18 @@ two errors of `unit-test-starts-infrastructure` are two tests of a migration tha
 have no marker of another level in their names or their KDoc. Neither repository has a test of a controller with
 MockMvc and a mock, also with the convention named, or a mock in an integration test.
 
-A gray-box test declares itself with the word `gray-box` and a reason before or after it. On `main` of
+A gray-box test must declare itself with the word `gray-box` and a reason before or after it. On `main` of
 campus-coffee-consumption, the nine errors of `system-test-checks-back-door` are the checks of three classes that the
 rules of the tests of the repository list as gray-box tests of the database, but whose KDoc gives a reason without the
-word `gray-box`, so the repository fixes them in their KDoc. When a KDoc that names the back door, such as a table or a
-type of component, counted as the declaration, these nine checks passed, and so did 22 checks at 3db80335. Of those, a
-later commit moved 18 checks of the event log to the API, so such a KDoc hides true findings. A seed of the tests, a
-cleaner of the database, and a second connection that only waits for a lock gave no finding.
+word `gray-box`, so the repository should fix them in their KDoc. When a KDoc that names the back door, such as a table
+or a type of component, counted as the declaration, these nine checks passed, and so did 22 checks at 3db80335. Of
+those, a later commit moved 18 checks of the event log to the API, so such a KDoc hides true findings. A seed of the
+tests, a cleaner of the database, and a second connection that only waits for a lock gave no finding.
 
 ## Configuration of the consumers
 
 The justified findings in `models/` of coffee-kitty and campus follow from a decision of each repository, so the
-repository configures them once:
+repository should configure them once:
 
 ```toml
 [tests.rules.boundary-from-production-constant]
@@ -300,7 +300,7 @@ reason = "The rule checks of the models read the models and the source on purpos
 
 A rule that the configuration turns off or narrows needs such a `reason`, and a full scan prints it.
 
-The call orders of campus that ADR 020 requires take
+The call orders of campus that ADR 020 requires should take
 `code-slop: allow-file checks-calls-not-outcome ADR-020 requires the lock order` in each of the test files.
 
 ## Writing rules
@@ -312,7 +312,7 @@ counted: the comments and the messages of every language, the Markdown files, an
 `coffeekitty/server/knowledge/` and `coffeekitty/spec/`, and pi-mail left out `local/`, through `[writing] exclude`. The
 commits were coffee-kitty b8fb740, campus-coffee-consumption 80944ccf, mattermost-plugins dd58a65, pi-mail dafe4b7, and
 seuhd-infra 9387f27. A false positive is a finding on text that the rule does not mean, such as a key symbol for
-`no-typographic-characters`. A finding in a copy of another text is a copy, which a repository excludes with
+`no-typographic-characters`. A finding in a copy of another text is a copy, which a repository should exclude with
 `[writing] exclude`. The deterministic rules without a column have no finding in any repository.
 
 The adversarial review of 2026-11-28 found false positives that the sample of that run missed, and the branch
@@ -396,7 +396,7 @@ class:
 - `plain-copula` found `can serve as` of pi-mail, which replaces no copula. It takes `serves as` and `stands as` only.
 - `no-inflated-verbs` leaves out `harness`, because a test harness is an established term, and the bare `leverage`,
   which is also a noun. `no-figurative-jargon` leaves out `gate`, `drift`, and `lands`, which have literal senses in the
-  consumers, and a repository adds them to `[vocabulary.avoid]` as this repository does.
+  consumers, and a repository may add them to `[vocabulary.avoid]` as this repository does.
 
 ### Second round of the tuning
 
@@ -541,7 +541,8 @@ meant:
   state what a commit message says, so these hits are meant.
 - Two hits are words of a style guide without a mark: `notably,` (`no-worth-noting-phrases`) in
   `rules-general.md:53` and `landscape` (`no-ornate-nouns`) in `rules-rationale.md:117` of ai-slop-skill. A style guide
-  that lists the words that it restricts goes into `[writing] exclude`, as the copy of ai-slop in this repository does.
+  that lists the words that it restricts should go into `[writing] exclude`, as the copy of ai-slop in this repository
+  does.
 
 The changes that removed the false positives:
 
@@ -926,7 +927,7 @@ The 90th percentile is between 3 and 10 lines, and 3 to 29 percent of the doc co
 lines. A sample of 19 doc comments with more than five lines, 9 of the Go modules and 10 of the npm packages, holds 17
 contracts with examples, lists, or notes, such as `NotSubsetf` of testify with four calls as examples. The other two are
 one comment of lru-cache that repeats its first sentence, in two of its builds. No default limit fits these corpora, so
-`short-doc-comment` applies only with `max-doc-lines` or `max-package-lines`, which each repository sets from its own
+`short-doc-comment` applies only with `max-doc-lines` or `max-package-lines`, which a repository should set from its own
 doc comments, as mattermost-plugins (4) and pi-mail (5) do.
 
 ## Equivalent mutants of PIT

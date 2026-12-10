@@ -50,12 +50,12 @@ hand, and tell the user that no check compares the diagram with the model (`diag
 
 ## Write the model
 
-- The block comment `/* ... */` at the top of the model starts with its subject, such as "The domain model of the
+- The block comment `/* ... */` at the top of the model must start with its subject, such as "The domain model of the
   app.", which becomes the title of the class diagram. A line comment gives no title.
-- Each stored class is a sig, and each of its properties a field, except the metadata of storage, such as `id`,
+- Each stored class must be a sig, and each of its properties a field, except the metadata of storage, such as `id`,
   `createdAt`, and `updatedAt` (`structure-model-matches-classes`). `one` stands for a required property, `lone` for an
   optional one, `set` or `some` for a collection, and `seq` for a list in its order.
-- An enum of a property is an abstract sig with a one sig for each constant, such as
+- An enum of a property must be an abstract sig with a one sig for each constant, such as
   `abstract sig Status {}` and `one sig OPEN, PAID, CANCELED extends Status {}`.
 - A field of a value sig, such as `Text`, `Number`, or `Bool`, stands for the values of a property at the limits of its
   rules. The one sigs of `Text` and `Number` name these values, such as `ShortText`, `LongestText`, `TooLongText`,
@@ -96,7 +96,7 @@ When you add or change a property of a stored class, change the model in the sam
 
 ## Link the model to the code
 
-The conformance test checks (`structure-model-matches-classes`, `value-rules-match-model`):
+The conformance test must check (`structure-model-matches-classes`, `value-rules-match-model`):
 
 - that each class sig is a class of the domain with the same properties;
 - that each stored class of the domain is a sig, or is in the list of the classes that the model leaves out with its

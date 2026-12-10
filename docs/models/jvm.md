@@ -6,9 +6,9 @@ app marks this code with its own marker interfaces and annotations, or the test 
 code by reflection. This guide describes how Coffee Kitty and campus-coffee-consumption do it, and one annotation that
 the tests of `code-slop-models` show.
 
-The code of the app never depends on the library. In Coffee Kitty, the models are optional (`-Pmodels`), and the domain
-module must build without them. A marker interface or an annotation of the app is ordinary app code, and only the tests
-of the subproject `models` depend on the library.
+The code of the app must never depend on the library. In Coffee Kitty, the models are optional (`-Pmodels`), and the
+domain module must build without them. A marker interface or an annotation of the app is ordinary app code, and only the
+tests of the subproject `models` depend on the library.
 
 The library provides:
 
@@ -132,8 +132,9 @@ It leaves out the functions of `Object` and the bridges that the compiler adds f
 
 ### With an annotation of the app
 
-An annotation on each function of the port can replace the table `FUNCTIONS`. The app declares it next to the port, as
-Coffee Kitty declares `OpenEndpoint` for its architecture test, and it names the actions that the function takes:
+An annotation on each function of the port can replace the table `FUNCTIONS`. The app should declare it next to the
+port, as Coffee Kitty declares `OpenEndpoint` for its architecture test, and it names the actions that the function
+takes:
 
 ```kotlin
 @Target(AnnotationTarget.FUNCTION)

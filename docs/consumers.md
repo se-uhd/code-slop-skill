@@ -3,8 +3,8 @@
 A repository that uses code-slop, such as Coffee Kitty or campus-coffee-consumption, pins one version in its
 `mise.toml` and reads that version in `settings.gradle.kts`
 ([design.md](design.md#version-of-code-slop-in-a-repository)). Its build does not check the vendored copy, and a
-local build may verify the jars of the release leniently. CI therefore runs `vendor --check` with the pinned jar, and
-it runs every Gradle call that resolves a jar of code-slop with strict dependency verification and without a
+local build may verify the jars of the release leniently. CI should therefore run `vendor --check` with the pinned jar,
+and it must run every Gradle call that resolves a jar of code-slop with strict dependency verification and without a
 configuration cache entry of a lenient run.
 
 ## Check the vendored copy
@@ -69,7 +69,7 @@ When the check cannot run, the runner prints a note that names the cause and exi
 a missing jar, a jar that differs from the checksum of the pin, and a machine without `sha256sum` and `shasum`. A Git
 hook then stops the commit, and Claude Code, Codex, and the pi extension show the note to the user. CI runs the same
 check. Without mise, set `CODE_SLOP_JAR` to the jar or to the directory that holds it, and `JAVA_HOME` to a Java 17 or
-later. A script of the repository keeps its name and usage and delegates to the runner:
+later. A script of the repository should keep its name and usage and delegate to the runner:
 
 ```bash
 #!/usr/bin/env bash
@@ -165,7 +165,7 @@ and `codex-hooks.json` only with `posts = true` or `[review] required = true`, t
 `PreToolUse` (`Edit|Write|MultiEdit` and `apply_patch`) only with `[review] required = true`, for the guard of a push,
 and the handlers of Codex with `--session` only when `[session]` switches a part on. Claude Code runs the parts of
 `[session]` from the hooks of the plugin, so a repository with the plugin adds nothing to `.claude/settings.json` for
-them. A repository that does not install the plugin, such as code-slop itself, adds the groups of
+them. A repository that does not install the plugin, such as code-slop itself, must add the groups of
 `plugins/code-slop/hooks/hooks.json` with its launcher and `--session` for the parts that it switches on:
 `UserPromptSubmit` for each part, `Stop` for `replies` and `deferred-work`, and `PreToolUse` with the matcher
 `Agent|SendMessage` for `briefs` and `SubagentHandback` for `reports` and `deferred-work`. `vendor --check` accepts
@@ -179,12 +179,12 @@ of a student gets feedback after an edit and nothing new blocks (K1 of the archi
 
 ## Change the version
 
-[release.md](release.md#update-of-a-consumer) lists the steps, which go into one commit. A release that comes from a
-later commit changes the checksums, so each consumer pins and vendors again. `scripts/update-consumer.py <repository>
-<release directory>` sets the checksums of `mise.toml` and `gradle/verification-metadata.xml` to the jars of the
-directory, such as `build/release` of `gradle localRelease` or the downloaded assets, and runs `vendor` of that jar.
-`vendor` names each file that it writes or deletes, refuses to replace a copy that someone edited, and replaces a file
-that it did not write only with `--force`.
+[release.md](release.md#update-of-a-consumer) lists the steps, which must go into one commit. A release that comes
+from a later commit changes the checksums, so each consumer must pin and vendor again. `scripts/update-consumer.py
+<repository> <release directory>` sets the checksums of `mise.toml` and `gradle/verification-metadata.xml` to the
+jars of the directory, such as `build/release` of `gradle localRelease` or the downloaded assets, and runs `vendor` of
+that jar. `vendor` names each file that it writes or deletes, refuses to replace a copy that someone edited, and
+replaces a file that it did not write only with `--force`.
 
 ## Test a consumer branch before the release
 

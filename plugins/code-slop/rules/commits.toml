@@ -7,12 +7,12 @@
 
 [[rule]]
 id = "conventional-commit-subject"
-title = "The subject is type(scope): description"
+title = "Write the subject as type(scope): description"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-The subject starts with a type from the list of the repository and an optional scope in parentheses. An optional \
-`!` for a breaking change, a colon, and one space follow, and then a description that does not start with a space.\
+The subject must start with a type from the list of the repository and an optional scope in parentheses. An optional \
+`!` for a breaking change, a colon, and one space must follow, and then a description that does not start with a space.\
 """
 rationale = "The type sorts the history and the changelog, and a release tool reads the `!`."
 fix = "Choose the type that describes the change, such as feat, fix, docs, refactor, test, build, ci, or chore."
@@ -25,10 +25,12 @@ references = ["Conventional Commits 1.0.0"]
 
 [[rule]]
 id = "short-commit-subject"
-title = "The subject has at most the characters that the repository allows"
+title = "Limit the subject to the number of characters that the repository allows"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "Where the repository sets a limit, such as 72 characters, the subject has at most that many code points."
+principle = """
+Where the repository sets a limit, such as 72 characters, the subject must have at most that many code points.\
+"""
 rationale = "72 characters fit the one-line logs of the tools and leave room for the type and the scope."
 fix = "Shorten the description, and move the detail into a bullet."
 exemption = "None."
@@ -36,10 +38,13 @@ references = ["git-commit(1), section DISCUSSION: a short first line that summar
 
 [[rule]]
 id = "no-period-after-subject"
-title = "The subject does not end with a period"
+title = "Do not end the subject with a period"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "Where the configuration of the repository asks for it, the subject is a title, not a sentence, and ends without a period."
+principle = """
+Where the configuration of the repository asks for it, the subject must be a title, not a sentence, and end without a \
+period.\
+"""
 rationale = "A period spends a character of the subject and differs from the rest of the history."
 fix = "Delete the period."
 exemption = "None."
@@ -47,12 +52,12 @@ references = []
 
 [[rule]]
 id = "blank-line-after-subject"
-title = "A blank line separates the subject from the body"
+title = "Separate the subject from the body with a blank line"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-The second line is blank. A repository can require a body, and a body of bullets has at least one bullet after an \
-optional summary (`short-summary-sentence`).\
+The second line must be blank. A repository can require a body, and a body of bullets must have at least one bullet \
+after an optional summary (`short-summary-sentence`).\
 """
 rationale = "Git and its tools take the first line as the subject. The body states why the change was made."
 fix = "Add a blank line after the subject, and the body that the repository requires."
@@ -61,13 +66,13 @@ references = ["git-commit(1), section DISCUSSION: a blank line after the first l
 
 [[rule]]
 id = "body-holds-only-bullets"
-title = "A body of bullets holds only bullets and their continuation lines"
+title = "Put only bullets and their continuation lines in a body of bullets"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
 In a repository that chooses a body of bullets, each line of the body after the summary (`short-summary-sentence`) \
-starts a bullet with `"- "` or continues the bullet above it with two spaces. A blank line separates only the summary \
-and the trailers.\
+must start a bullet with `"- "` or continue the bullet above it with two spaces. A blank line separates only the \
+summary and the trailers.\
 """
 rationale = "Bullets keep each reason short and separate, and a check can count them."
 fix = "Turn a paragraph into bullets, and indent a wrapped line by two spaces."
@@ -76,10 +81,12 @@ references = []
 
 [[rule]]
 id = "short-commit-bullet"
-title = "A bullet has at most two lines"
+title = "Limit a bullet to two lines"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "In a body of bullets, a bullet has at most two lines. A longer argument goes into a decision record."
+principle = """
+In a body of bullets, a bullet must have at most two lines. A longer argument should go into a decision record.\
+"""
 rationale = "A bullet of three lines states more than one point or explains what a record should hold."
 fix = "Split the bullet, or move the argument into a decision record and name it."
 exemption = "A free body has no bullets."
@@ -87,11 +94,12 @@ references = []
 
 [[rule]]
 id = "short-commit-body-lines"
-title = "A line of the body has at most the characters that the repository allows"
+title = "Limit a line of the body to the number of characters that the repository allows"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-Where the repository sets a limit, such as 72 characters, each line of the body has at most that many code points.\
+Where the repository sets a limit, such as 72 characters, each line of the body must have at most that many code \
+points.\
 """
 rationale = "A log in a terminal of 80 columns indents the body by four spaces."
 fix = "Wrap the line, and in a body of bullets indent the continuation by two spaces."
@@ -100,10 +108,10 @@ references = []
 
 [[rule]]
 id = "limited-number-of-bullets"
-title = "A body of bullets has one to five bullets"
+title = "Give a body of bullets one to five bullets"
 detection = "deterministic"
 checked-by = ["check-commit"]
-principle = "A body of bullets has at least one bullet and at most five."
+principle = "A body of bullets must have at least one bullet and at most five."
 rationale = "A change that needs more than five reasons is several changes."
 fix = "Split the commit, or merge bullets that state the same reason."
 exemption = "A free body has no bullets."
@@ -111,12 +119,12 @@ references = []
 
 [[rule]]
 id = "trailers-come-last"
-title = "The trailers form the last paragraph"
+title = "Put the trailers in the last paragraph"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-Trailers such as `Co-Authored-By:` form the last paragraph, after a blank line, and every line of that paragraph is \
-a trailer. A trailer is a token, a colon, and a space, or a token, a space, and `#`, such as `Refs #12`, and \
+Trailers such as `Co-Authored-By:` must form the last paragraph, after a blank line, and every line of that paragraph \
+must be a trailer. A trailer is a token, a colon, and a space, or a token, a space, and `#`, such as `Refs #12`, and \
 `BREAKING CHANGE` is a token.\
 """
 rationale = "Tools read the trailers from the last paragraph only."
@@ -126,14 +134,15 @@ references = ["git-interpret-trailers(1)", "Conventional Commits 1.0.0, the foot
 
 [[rule]]
 id = "short-summary-sentence"
-title = "A summary before the bullets is one sentence of at most 25 words"
+title = "Limit a summary before the bullets to one sentence of at most 25 words"
 detection = "deterministic"
 checked-by = ["check-commit"]
 principle = """
-A body of bullets may open with one sentence that summarizes the change. It ends with a period, has at most 25 words \
-on at most two lines, and a blank line and the bullets follow it. A repository can allow more sentences or no \
-summary. A paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An abbreviation such as `e.g.` and a version such as 1.6.0 do not end the \
-sentence, and a code span or a quotation counts as one word.\
+A body of bullets may open with one sentence that summarizes the change. It must end with a period and have at most 25 \
+words on at most two lines, and a blank line and the bullets must follow it. A repository can allow more sentences or \
+no summary. A paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An \
+abbreviation such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code span or a quotation counts \
+as one word.\
 """
 rationale = """
 A change of several parts can need one sentence on its purpose that no single bullet states. The limits keep that \

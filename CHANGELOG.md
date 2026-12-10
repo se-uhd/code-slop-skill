@@ -11,6 +11,12 @@ in the README. Every release is also a Git tag.
   that a text marks a requirement with a modal verb or an imperative.
 - The copy also takes the tests of `G.connected-prose` for statements that are chained without a relation, and the new
   cases of `G.bare-quantifiers` and `G.definite-article`.
+- The titles of the rules of the catalogs `writing`, `review`, `comments`, `commits`, and `markdown` are imperatives,
+  such as `Keep a doc comment short`, which a finding of a writing rule shows after its key.
+- The principles of these catalogs and of `models` mark each requirement with *must*, or with *should* where a rule
+  allows a justified exception.
+- The descriptions of four detekt rules, `AGENTS.md`, the README, the skills, and the documents in `docs/` mark their
+  requirements with a modal verb or an imperative.
 
 ## [2026-12_rev4] - 2026-12-08
 

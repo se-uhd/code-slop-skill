@@ -10,7 +10,7 @@ metadata:
 # Review of the tests of a repository
 
 This skill finds tests that cannot fail when the behavior breaks and tests that fail when only the implementation
-changes, and it proposes the checks that keep such tests out of the build. The review is read-only: It changes the
+changes, and it proposes the checks that keep such tests out of the build. The review must be read-only: It changes the
 code only in a scratch copy, to confirm a finding, and removes the copy afterwards.
 
 ## Client and paths
@@ -39,7 +39,7 @@ apply the deterministic rules by reading the code, with the examples of the prof
    matches its `[[build]]` entry. Read `rules/tests.toml` and those profiles, and only those. Read `AGENTS.md`,
    `CLAUDE.md`, and the files that they import, and find where the repository runs its tests: the command, such as a
    task of mise or make, and the place, such as a test container. Record each constraint on the place word for word,
-   such as "Run the tests only in the container". Every run of a test or of a tool in this review obeys these
+   such as "Run the tests only in the container". Every run of a test or of a tool in this review must obey these
    constraints, the runs of the scanner included.
 
 2. **Scanner.** Run `scan-tests --candidates` at the root. It prints the errors on stderr and the candidates on stdout,
@@ -58,8 +58,8 @@ apply the deterministic rules by reading the code, with the examples of the prof
    code behind them in a large one, and say which files you read. Apply the rules with the detection class `judgment` or
    `heuristic`, and the cases that the field `judgment` of a deterministic rule lists, such as the reason of a gray-box
    test. For every finding, read the production code, and give the evidence that the field `evidence` of its group in
-   `rules/tests.toml` holds. A finding of `tests-that-cannot-fail` names a concrete change to the production
-   code that breaks the behavior while the test passes. A finding of `coupled-to-implementation-details` names a
+   `rules/tests.toml` holds. A finding of `tests-that-cannot-fail` must name a concrete change to the production
+   code that breaks the behavior while the test passes. A finding of `coupled-to-implementation-details` must name a
    refactoring that keeps the behavior and makes the test fail. For a finding of `repeats-production-text`, decide
    whether the text is a contract (a requirement, the API definition, a document) or incidental. Then decide whether the
    test and the production code take a contract text from one source. Report a pattern once with all its locations and
@@ -91,9 +91,9 @@ apply the deterministic rules by reading the code, with the examples of the prof
    copy.
 
 6. **Deterministic checks.** For each pattern that you found, and for the patterns that a later change could easily add,
-   propose a check. The check is a detector of `scan-tests`, or the native tool that the profile names, such as a rule
-   of detekt, ESLint, or golangci-lint. State what it flags and its limits. State the findings and false positives on
-   the current code, measured or estimated, and say which. State the exemption that it accepts. Say plainly when a
+   propose a check. The check must be a detector of `scan-tests`, or the native tool that the profile names, such as a
+   rule of detekt, ESLint, or golangci-lint. State what it flags and its limits. State the findings and false positives
+   on the current code, measured or estimated, and say which. State the exemption that it accepts. Say plainly when a
    pattern needs judgment.
 
 7. **Report.** Write `build/code-slop/review-tests.md` below the root of the repository with the template of

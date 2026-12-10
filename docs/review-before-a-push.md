@@ -107,8 +107,8 @@ apart to stay within the limit of its length.
 
 * With `[review] required = true`, `code-slop vendor` copies a `pre-push` hook into `[hook] git-hooks-path`, and
   `vendor --check` requires the `postinstall` of mise that sets `core.hooksPath`, so that `mise install` turns the hook
-  on. In a repository with its own `pre-push`, that hook calls the copy `code-slop-pre-push` that `vendor` writes next
-  to it, and without `required` the copy exits 0. code-slop itself adds `.githooks/pre-push` by hand, and it runs
+  on. In a repository with its own `pre-push`, that hook must call the copy `code-slop-pre-push` that `vendor` writes
+  next to it, and without `required` the copy exits 0. code-slop itself adds `.githooks/pre-push` by hand, and it runs
   `check-review` with the jar of a release, not with the jar of the working tree. It lets a push go unchecked only while
   the commits of the remote pin a release before the first one with `check-review`, and it stops a push when the clone
   lacks one of them.

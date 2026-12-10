@@ -2,7 +2,7 @@
 
 This glossary defines one term for each concept of code-slop. Use these terms in the documentation, the skills, the
 general rules and profiles, KDoc and comments, and the messages of the command line. Identifiers keep their spelling,
-and the Code column lists the identifiers that name a concept. Each definition names the broader concept and the
+and the Code column lists the identifiers that name a concept. Each definition should name the broader concept and the
 characteristics that set the concept apart, after ISO 704, so that it can replace the term. `[vocabulary.avoid]` of
 `config/code-slop.toml` lists the words that the repository avoids, each with the text to use instead, and the checks
 refuse them (`docs/checks.md`).
@@ -12,7 +12,7 @@ refuse them (`docs/checks.md`).
 | Term | Definition | Code | Source |
 |---|---|---|---|
 | general rule | rule of a catalog that describes a smell without naming a language, a framework, or a tool. Note: Each general rule has a key, a principle, a rationale, a detection class, a fix, and references. | `CatalogRule`, `[[rule]]` in `plugins/code-slop/rules/*.toml` | `docs/adr/004-layers-of-the-catalog.md` |
-| rule key | name of a general rule or of a group of rules in lowercase words with hyphens, such as `fixed-sleep`, that a finding, an exemption comment, a baseline, and a configuration use. Note: The key of a rule has 2 to 5 words, and the key of a group 1 to 5. | `id` and `group` in `plugins/code-slop/rules/<catalog>.toml`, `CatalogRule.id` | `docs/adr/015-readable-rule-keys.md` |
+| rule key | name of a general rule or of a group of rules in lowercase words with hyphens, such as `fixed-sleep`, that a finding, an exemption comment, a baseline, and a configuration use. Note: The key of a rule must have 2 to 5 words, and the key of a group 1 to 5. | `id` and `group` in `plugins/code-slop/rules/<catalog>.toml`, `CatalogRule.id` | `docs/adr/015-readable-rule-keys.md` |
 | catalog | file of general rules on one subject, such as tests or comments | `Catalog`, `plugins/code-slop/rules/<catalog>.toml` | `docs/design.md`, Layers |
 | detection class | property of a general rule that states whether the scanner decides its cases (deterministic), reports candidates (heuristic), or leaves them to a review (judgment) | `Detection` | `plugins/code-slop/rules/tests.toml` |
 | profile | description of how the general rules appear in one framework of one language, with a bad and a good example per rule and the rules that do not apply | `Profile`, `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | `docs/adr/004-layers-of-the-catalog.md` |

@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.psi.KtDeclaration
  */
 class KDocLength(
     config: Config
-) : Rule(config, "A KDoc has at most 6 lines on a type and 3 on another declaration, and each tag has one line.") {
+) : Rule(config, "A KDoc must have at most 6 lines on a type and 3 on another declaration, and one line per tag.") {
     private val maxTypeLines: Int by config(MAX_TYPE_LINES)
     private val maxMemberLines: Int by config(MAX_MEMBER_LINES)
 

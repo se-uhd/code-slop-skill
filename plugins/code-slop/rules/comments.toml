@@ -7,13 +7,13 @@
 
 [[rule]]
 id = "comment-is-a-pointer"
-title = "A comment outside a doc comment points to a decision, a document, or an external constraint"
+title = "Point a comment outside a doc comment to a decision, a document, or an external constraint"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:LineComment"]
 principle = """
-A comment that is not a doc comment is a pointer. It names a decision record and the part of it that applies, a \
-section of a document, or an external constraint with a link and a reason. The writer deletes every other comment \
-and moves its content into a name, a type, a test, a check, or a decision record.\
+A comment that is not a doc comment must be a pointer. It names a decision record and the part of it that applies, a \
+section of a document, or an external constraint with a link and a reason. The writer must delete every other comment \
+and move its content into a name, a type, a test, a check, or a decision record.\
 """
 rationale = """
 A comment that explains what the code does repeats the code and goes stale when the code changes, because no build \
@@ -40,12 +40,12 @@ references = [
 
 [[rule]]
 id = "short-pointer"
-title = "A pointer has at most three lines"
+title = "Limit a pointer to three lines"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:LineComment"]
 principle = """
-A pointer to a decision or an external constraint is at most three lines long. A longer explanation belongs in the \
-record that the pointer names.\
+A pointer to a decision or an external constraint must be at most three lines long. A longer explanation belongs in \
+the record that the pointer names.\
 """
 rationale = """
 Three lines hold a link and a reason. More lines turn the pointer back into an explanation. The first rule of this \
@@ -60,39 +60,39 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"
 
 [[rule]]
 id = "short-doc-comment"
-title = "A doc comment is short"
+title = "Keep a doc comment short"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:KDocLength"]
 principle = """
-A doc comment states the contract of a declaration in a few lines, and in one line for each tag. The limits are in \
-the configuration of a repository and come from the distribution of its doc comments. Without limits, the rule checks \
-no length.\
+A doc comment must state the contract of a declaration in a few lines, and in one line for each tag. The limits are in \
+the configuration of a repository and should come from the distribution of its doc comments. Without limits, the rule \
+checks no length.\
 """
 rationale = """
 A long doc comment repeats the name and the signature, narrates the implementation, or records a decision that \
 belongs in a decision record. The limits of two consumer repositories, 4 and 5 lines, are the 90th percentile of \
 their doc comments. In third-party repositories, that percentile is between 3 and 10 lines. The longer doc comments \
-mostly hold examples, lists, or notes of the contract, so the maintainers of each repository measure its limits.\
+mostly hold examples, lists, or notes of the contract, so the maintainers of each repository should measure its limits.\
 """
 fix = """
 Delete what the name, the types, or the code already say. Move a decision into a decision record. Split a tag that \
 wraps, or shorten its text.\
 """
 exemption = """
-A repository raises the limit for a kind of declaration in its configuration, with the measurement. A license notice \
-that documents a package, as `comment-is-a-pointer` describes it, has no limit.\
+A repository may raise the limit for a kind of declaration in its configuration, with the measurement. A license \
+notice that documents a package, as `comment-is-a-pointer` describes it, has no limit.\
 """
 references = ["coffee-kitty, doc/adr/013-limits-for-text.md", "pi-mail, ADR-024"]
 
 [[rule]]
 id = "short-comment-lines"
-title = "A line with a comment has at most the line length of the repository"
+title = "Keep a line with a comment within the line length of the repository"
 detection = "deterministic"
 checked-by = ["check-comments"]
 principle = """
-A line that holds a comment has at most the characters that the configuration of the repository sets, counted with \
-the indentation and the code before the comment. A doc comment, a pointer, and a comment of a program in a string \
-follow the same maximum, because each is a line of the same file. Without a maximum, the rule checks no length.\
+A line that holds a comment must have at most the characters that the configuration of the repository sets, counted \
+with the indentation and the code before the comment. A doc comment, a pointer, and a comment of a program in a string \
+must follow the same maximum, because each is a line of the same file. Without a maximum, the rule checks no length.\
 """
 rationale = """
 A formatter of code leaves most comments as they are, and the formats of configuration files have no formatter that \
@@ -113,10 +113,10 @@ references = ["coffee-kitty, doc/adr/010-thresholds-of-the-build.md and doc/adr/
 
 [[rule]]
 id = "no-private-doc-comment"
-title = "A private declaration has no doc comment"
+title = "Do not write a doc comment on a private declaration"
 detection = "deterministic"
 checked-by = ["detekt:PrivateKDoc", "profiles"]
-principle = "Only a contract has a doc comment, and a private declaration is not a contract."
+principle = "Only a contract may have a doc comment, and a private declaration is not a contract."
 rationale = """
 A doc comment on a private declaration documents an implementation detail, which the next change of the same file \
 can break without a reader of the contract noticing.\
@@ -127,11 +127,11 @@ references = ["coffee-kitty, doc/adr/023-static-analysis-in-the-build.md"]
 
 [[rule]]
 id = "contract-has-doc-comment"
-title = "A contract has a doc comment"
+title = "Give each contract a doc comment"
 detection = "deterministic"
 checked-by = ["check-comments", "detekt:UndocumentedContract", "profiles"]
 principle = """
-The declarations that other modules implement or configure have a doc comment: the interfaces of the ports of a \
+The declarations that other modules implement or configure must have a doc comment: the interfaces of the ports of a \
 hexagonal architecture, their functions, and the classes that bind configuration properties.\
 """
 rationale = """
@@ -144,11 +144,11 @@ references = ["coffee-kitty, doc/adr/013-limits-for-text.md"]
 
 [[rule]]
 id = "document-each-parameter"
-title = "A documented public function documents each parameter"
+title = "Document each parameter of a documented public function"
 detection = "deterministic"
 checked-by = ["detekt:UndocumentedFunctionParameter", "profiles"]
 principle = """
-When a public function has a doc comment, the comment names each parameter with its tag. A tag for a property does \
+When a public function has a doc comment, the comment must name each parameter with its tag. A tag for a property does \
 not count.\
 """
 rationale = """
@@ -161,29 +161,29 @@ references = ["coffee-kitty, detekt-rules UndocumentedFunctionParameter"]
 
 [[rule]]
 id = "short-generated-documentation"
-title = "The texts of the generated API documentation are short"
+title = "Keep the texts of the generated API documentation short"
 detection = "deterministic"
 checked-by = ["detekt:OpenApiTextLength", "profiles"]
 principle = """
-A summary of an operation or a schema is one sentence of at most 60 characters, a description at most 120, and the \
-description of an operation or of the whole API at most 360.\
+A summary of an operation or a schema must be one sentence of at most 60 characters, a description at most 120, and \
+the description of an operation or the whole API at most 360.\
 """
 rationale = """
 The generated documentation shows these texts in lists and tooltips. A long text there repeats the schema or the \
 responses, which the documentation already shows.\
 """
 fix = "State one point, and leave the details to the schema, the responses, or the doc comment of the code."
-exemption = "A repository sets other limits in its configuration."
+exemption = "A repository may set other limits in its configuration."
 references = ["coffee-kitty, doc/adr/018-limits-for-requirements-and-openapi-texts.md"]
 
 [[rule]]
 id = "no-filler-in-comments"
-title = "A comment has no filler phrase and no inflated word"
+title = "Do not use a filler phrase or an inflated word in a comment"
 detection = "deterministic"
 checked-by = ["profiles"]
 principle = """
-A comment states its point without a lead-in such as "note that" or "it is worth noting" and without praise such \
-as "powerful" or "seamless". It uses the plain word instead of an inflated one, such as `use` instead of `utilize`.\
+A comment must state its point without a lead-in such as "note that" or "it is worth noting" and without praise such \
+as "powerful" or "seamless". It must use the plain word instead of an inflated one, such as `use` instead of `utilize`.\
 """
 rationale = """
 These phrases add words and no information, and they mark text that an agent wrote without review. The list follows \
@@ -195,11 +195,11 @@ references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md"]
 
 [[rule]]
 id = "typed-characters-in-comments"
-title = "A comment uses the typed form of dashes, arrows, and quotes"
+title = "Use the typed form of dashes, arrows, and quotes in a comment"
 detection = "deterministic"
 checked-by = ["profiles"]
 principle = """
-A comment uses a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, \
+A comment must use a hyphen, a colon, or a period for a dash, `->` for an arrow, straight quotes, and three periods, \
 because these are the characters on a keyboard.\
 """
 rationale = "Typographic characters in source code come from a generator, not from a person who typed the comment."
@@ -209,12 +209,12 @@ references = ["ai-slop-skill, plugins/ai-slop/shared/rules-general.md (G.em-dash
 
 [[rule]]
 id = "no-unfinished-work-marker"
-title = "A comment marks no unfinished work"
+title = "Do not mark unfinished work in a comment"
 detection = "deterministic"
 checked-by = ["profiles"]
 principle = """
-A comment does not mark work for later, such as a to-do, a workaround, or a temporary fix. The work happens in \
-the change or goes into an issue.\
+A comment must not mark work for later, such as a to-do, a workaround, or a temporary fix. The work must happen in \
+the change or go into an issue.\
 """
 rationale = "A marker of unfinished work outlives the change that added it, because nothing fails until someone reads it."
 fix = "Do the work in this change, or open an issue and delete the marker."
@@ -223,10 +223,10 @@ references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
 
 [[rule]]
 id = "no-narrating-comment"
-title = "A comment does not narrate the code"
+title = "Do not narrate the code in a comment"
 detection = "judgment"
 principle = """
-A comment does not restate the next statement, the steps of a function, or the parts of a test, such as a label \
+A comment must not restate the next statement, the steps of a function, or the parts of a test, such as a label \
 for each phase of a test with nothing more.\
 """
 rationale = """
@@ -239,11 +239,11 @@ references = ["code-slop, rules/tests.toml (`comments-narrate-test-steps`)"]
 
 [[rule]]
 id = "name-target-not-position"
-title = "A comment names its target instead of a position"
+title = "Name the target in a comment instead of a position"
 detection = "deterministic"
 checked-by = ["profiles"]
 principle = """
-A comment refers to a symbol, a file, or a section by name, not by a position such as "above", "below", or "as \
+A comment must refer to a symbol, a file, or a section by name, not by a position such as "above", "below", or "as \
 mentioned earlier".\
 """
 rationale = "A position goes stale when the code moves, and a name can be searched."
@@ -253,12 +253,12 @@ references = ["coffee-kitty, config/detekt/detekt.yml (ForbiddenComment)"]
 
 [[rule]]
 id = "no-avoided-words-in-comments"
-title = "A comment uses none of the words that the repository avoids"
+title = "Keep the words that the repository avoids out of a comment"
 detection = "deterministic"
 checked-by = ["check-comments"]
 principle = """
-A comment uses none of the words and phrases that the configuration of the repository lists as avoided, each with \
-the term to use instead. A directive of a tool, a code span, and a URL are not prose.\
+A comment must not use any of the words and phrases that the configuration of the repository lists as avoided, each \
+with the term to use instead. A directive of a tool, a code span, and a URL are not prose.\
 """
 rationale = """
 A glossary that lists a word to avoid does not stop the next agent from writing it in a comment, and a review finds \

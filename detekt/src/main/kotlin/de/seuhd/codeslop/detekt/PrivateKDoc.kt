@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.psi.KtNamedDeclaration
  */
 class PrivateKDoc(
     config: Config
-) : Rule(config, "A private declaration has no KDoc.") {
+) : Rule(config, "A private declaration must not have KDoc.") {
     private val internal: Boolean by config(false)
 
     override fun visitNamedDeclaration(declaration: KtNamedDeclaration) {

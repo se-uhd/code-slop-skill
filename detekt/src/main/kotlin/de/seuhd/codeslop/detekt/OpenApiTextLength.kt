@@ -28,7 +28,7 @@ private val SENTENCE_BREAK = Regex("""[.!?]\s+[A-Z]""")
  */
 class OpenApiTextLength(
     config: Config
-) : Rule(config, "An OpenAPI summary has one sentence of at most 60 characters, and a description at most 120.") {
+) : Rule(config, "An OpenAPI summary must have one sentence of at most 60 characters, and a description at most 120.") {
     private val maxSummaryLength: Int by config(MAX_SUMMARY_LENGTH)
     private val maxDescriptionLength: Int by config(MAX_DESCRIPTION_LENGTH)
     private val maxLongDescriptionLength: Int by config(MAX_LONG_DESCRIPTION_LENGTH)

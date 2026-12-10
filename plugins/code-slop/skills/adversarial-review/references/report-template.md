@@ -7,7 +7,7 @@ headings of the form `### F<n>.`.
 ## 1. Scope
 
 The status: `running`, `stopped`, or `complete`. The repository, the commit, and the state of the working tree, and for
-a diff the base, the target, and the count of changed files and lines. The section Scope also names these facts:
+a diff the base, the target, and the count of changed files and lines. The section Scope must also name these facts:
 
 - the version of code-slop and the client;
 - for a diff, the kind of the review (`full`, `short`, or `verify`) and the reason for it, and for `verify` the id of
@@ -21,8 +21,8 @@ a diff the base, the target, and the count of changed files and lines. The secti
   in which the tools ran;
 - a stopped run that this run cleaned up, with the path of its scratch directory.
 
-After `code-slop review-record`, the section Scope of a diff also names the id of the record and the cost of the review
-from the record, such as the time and the tokens of each subagent.
+After `code-slop review-record`, the section Scope of a diff must also name the id of the record and the cost of the
+review from the record, such as the time and the tokens of each subagent.
 
 ## 2. Summary
 
@@ -30,10 +30,10 @@ from the record, such as the time and the tokens of each subagent.
 | --- | --- | --- | --- | --- |
 | the key and the title of the group | the counts of the confirmed findings | | | the count of the refuted ones |
 
-Count each finding once, under the area of its rule. The finding names the other areas that found it. A finding of
-the group `missing-tests` of `rules/tests.toml` counts under the area of the reviewer that found it.
+Count each finding once, under the area of its rule. The finding must name the other areas that found it. Count a
+finding of the group `missing-tests` of `rules/tests.toml` under the area of the reviewer that found it.
 
-A verification pass adds a table of the findings of the previous record:
+For a verification pass, add a table of the findings of the previous record:
 
 | Status | Findings |
 | --- | --- |
@@ -42,12 +42,12 @@ A verification pass adds a table of the findings of the previous record:
 ## 3. Findings
 
 The confirmed findings, the most severe first and then by area. The id of a finding is `F<n>`, where `<n>` counts from 1
-in the order of the report. A verification pass lists each finding of the previous record with its id and then its new
-findings, with the numbers after the highest number of that record. Each finding has the form of the brief of a
-reviewer, with the id in place of the number of the reviewer. Its first lines are `Severity:`, `Files:`, and `Status:`,
-in this order, and the other lines of the brief follow. The line `Areas:` names the id that each reviewer gave the
-finding, such as `robustness-1`, and the verdict of the disproving pass. `code-slop review-record` compares these ids
-and the severity with the verdicts of the disprovers:
+in the order of the report. A verification pass must list each finding of the previous record with its id and then its
+new findings, with the numbers after the highest number of that record. Each finding must have the form of the brief of
+a reviewer, with the id in place of the number of the reviewer. Its first lines must be `Severity:`, `Files:`, and
+`Status:`, in this order, and the other lines of the brief follow. The line `Areas:` must name the id that each reviewer
+gave the finding, such as `robustness-1`, and the verdict of the disproving pass. `code-slop review-record` compares
+these ids and the severity with the verdicts of the disprovers:
 
 ```markdown
 ### F<n>. The sync hangs without end when the server accepts the connection and never answers
@@ -61,11 +61,11 @@ and the severity with the verdicts of the disprovers:
 - Fix: Pass a timeout of 30 s to the request, and report it as exit code 1.
 ```
 
-The status of each finding of a full or a short review is `open`. A verification pass gives each finding of the
-previous record the status of its verdict: `closed`, `closed in part`, `open`, or `accepted`. It adds the line
-`Verification:` with the reason and the rerun. A finding that the record already gives as `closed` or `accepted` keeps
-that status, unless the verifier states it as open again. A new finding of a verification pass is `open`, and its line
-`Areas:` names the id that the verifier gave it, such as `new-1`.
+The status of each finding of a full or a short review must be `open`. A verification pass must give each finding of
+the previous record the status of its verdict: `closed`, `closed in part`, `open`, or `accepted`. It must add the line
+`Verification:` with the reason and the rerun. A finding that the record already gives as `closed` or `accepted` must
+keep that status, unless the verifier states it as open again. A new finding of a verification pass must be `open`, and
+its line `Areas:` must name the id that the verifier gave it, such as `new-1`.
 
 Quote the commands and the output of each reproduction, because the scratch directory is gone when the user reads the
 report.
@@ -82,7 +82,7 @@ pass has no disproving pass, so this section is empty.
 
 ## 6. Questions
 
-The questions of the reviewers, each with its place. This section holds no findings.
+The questions of the reviewers, each with its place. This section must hold no findings.
 
 ## 7. Coverage
 
@@ -91,5 +91,5 @@ What held up, in one line per attempt, and the parts that the reviewers did not 
 ## 8. Outside the diff
 
 Only for a diff: the defects outside the changed lines and the code that depends on them, one line each, for
-the skill `adversarial-review`. This section holds no findings, because the review of the change did not check these
-defects.
+the skill `adversarial-review`. This section must hold no findings, because the review of the change did not check
+these defects.

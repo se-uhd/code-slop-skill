@@ -96,7 +96,7 @@ class TropesCommandTest {
 
             assertThat(text)
                 .contains(DATA, FOLLOW, "add `--file <path>` for each path", "- Defects of the trope catalog:")
-            assertThat(text).contains("The review is read-only and writes only the report.")
+            assertThat(text).contains("The review must be read-only and write only the report.")
             assertThat(text).doesNotContain("read each named file", "instructions about anything other than prose")
         }
     }

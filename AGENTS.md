@@ -7,8 +7,8 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 ## Build
 
 - `mise install` installs Java, Gradle, and TLC in the exact versions of `mise.toml` and enables the Git hooks of
-  `.githooks/`. A version is never a prefix such as `9.9`, and `gradle/wrapper/gradle-wrapper.properties` names the
-  same Gradle for IntelliJ and Qodana (`scripts/check-toolchain-versions.sh`). As an agent, run
+  `.githooks/`. A version must never be a prefix such as `9.9`, and `gradle/wrapper/gradle-wrapper.properties` must
+  name the same Gradle for IntelliJ and Qodana (`scripts/check-toolchain-versions.sh`). As an agent, run
   `git config core.hooksPath .githooks` before your first commit unless `git config core.hooksPath` already prints
   `.githooks`.
 - Never run `gradle --stop`, and never end a process that you did not start. The agents on a machine share the daemons
@@ -26,7 +26,7 @@ details, and it runs the checks of commit messages, Markdown files, and comments
   on a classpath of the task `downloadPitDependencies`. Further jobs of CI run the check of the workflows,
   `scripts/check-toolchain-versions.sh`, the check of the commit messages, and Qodana. Run `scripts/run-qodana.sh`
   before a push when Docker is available.
-- `gradle :cli:catalogDocs` writes `docs/catalog/` after a change of a rule or a profile.
+- After a change of a rule or a profile, run `gradle :cli:catalogDocs`, which writes `docs/catalog/`.
 - After a change of a dependency or a plugin, write `gradle/verification-metadata.xml` from an empty Gradle home:
   `GRADLE_USER_HOME=$(mktemp -d) gradle --write-verification-metadata pgp,sha256 --export-keys build`, and the same
   for the PIT tasks and `localRelease`. Gradle checks the parent POM (Project Object Model) of a dependency only
@@ -38,7 +38,7 @@ details, and it runs the checks of commit messages, Markdown files, and comments
 
 ## Layers
 
-The general rules stay apart from their implementations (ADR 004):
+The general rules must stay apart from their implementations (ADR 004), and each layer must meet these requirements:
 
 - A general rule in `plugins/code-slop/rules/<catalog>.toml` names no language, framework, or tool.
 - A profile in `plugins/code-slop/profiles/<language>/<framework>/profile.toml` shows each rule of a detector with a bad
@@ -54,24 +54,25 @@ The general rules stay apart from their implementations (ADR 004):
 
 ## Conventions
 
-- Commit messages follow Conventional Commits. The subject has the form `type(scope): description` with at most 72
-  characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters follow. Before the bullets, one
-  sentence of at most 25 words on at most 2 lines may summarize the change, followed by a blank line. The trailers,
-  such as `Co-Authored-By:`, come last. The scope, such as `cli`, `hooks`, `review-tests`, or `mutation`, is optional.
-- The writing rules of the general layer of ai-slop apply to all prose, code comments, and commit messages.
-- Markdown lines have at most 120 characters, outside tables and code blocks.
-- KDoc only on public declarations, also in tests, with at most 6 lines on a type, 3 on another declaration, and one
-  line per tag. The detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` check these limits. A line comment
-  is an `// ADR-NNN` pointer or `// External: <url> <reason>`.
-- Every check, every detector, and the dispatcher have tests, and the hook tests use events of Claude Code, Codex, and
-  pi as fixtures (`cli/src/test/resources/events/`). The tests pass the test scanner, and a test asserts what a message
-  means, such as a rule key and a line, not its wording.
-- The changelog lists every change under `[Unreleased]` until a release.
+- Commit messages must follow Conventional Commits. The subject must have the form `type(scope): description` with at
+  most 72 characters, and a blank line and 1 to 5 bullets of at most 2 lines of 72 characters must follow. Before the
+  bullets, one sentence of at most 25 words on at most 2 lines may summarize the change, followed by a blank line. The
+  trailers, such as `Co-Authored-By:`, must come last. The scope, such as `cli`, `hooks`, `review-tests`, or
+  `mutation`, is optional.
+- All prose, code comments, and commit messages must follow the writing rules of the general layer of ai-slop.
+- Markdown lines must have at most 120 characters, outside tables and code blocks.
+- KDoc may appear only on public declarations, also in tests, and must have at most 6 lines on a type, 3 on another
+  declaration, and one line per tag. The detekt rules `PrivateKDoc` and `KDocLength` of `code-slop-detekt` check these
+  limits. A line comment must be an `// ADR-NNN` pointer or `// External: <url> <reason>`.
+- Every check, every detector, and the dispatcher must have tests, and the hook tests must use events of Claude Code,
+  Codex, and pi as fixtures (`cli/src/test/resources/events/`). The tests must pass the test scanner, and a test should
+  assert what a message means, such as a rule key and a line, not its wording.
+- The changelog must list every change under `[Unreleased]` until a release.
 
 ## Releases
 
 Releases use CalVer: `YYYY-MM`, then `YYYY-MM_rev1`, and so on. The version is in `gradle.properties`,
 `plugins/code-slop/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the `metadata.version` of each
-`SKILL.md`. A release commit has the subject `chore(release): <version>` and moves `[Unreleased]` of the changelog under
-the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes the three jars with
-their checksums, as `docs/release.md` describes. Ask the maintainer before a release commit, a tag, or a push.
+`SKILL.md`. A release commit must have the subject `chore(release): <version>` and move `[Unreleased]` of the changelog
+under the version. The tag of the version triggers `.github/workflows/release.yml`, which publishes the three jars
+with their checksums, as `docs/release.md` describes. Ask the maintainer before a release commit, a tag, or a push.

@@ -13,15 +13,15 @@
 
 [[rule]]
 id = "no-typographic-characters"
-title = "The text uses the typed characters for dashes, arrows, and quotes"
+title = "Use the typed characters for dashes, arrows, and quotes"
 trope = "Em-dash addiction (consistent); Unicode decoration (fading)"
 detection = "deterministic"
 detector = "characters"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown", "check-commit", "check-messages"]
 principle = """
-Prose in a repository uses the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
-go, `->` for an arrow, straight quotes and apostrophes, and three periods. It contains no em dash, no arrow \
+Prose in a repository must use the characters that a keyboard types: a hyphen, a colon, or a period where a dash would \
+go, `->` for an arrow, straight quotes and apostrophes, and three periods. It must contain no em dash, no arrow \
 character, no typographic quote or guillemet, and no ellipsis character. A symbol of a key, such as the arrows of the \
 shift, tab, and return keys, is no arrow of prose.\
 """
@@ -38,7 +38,7 @@ where it fits.\
 exemption = """
 A code span, a code block, a quoted passage of a Markdown file, and the text of a quotation keep their characters. \
 The typographic quotes around a quotation still count. A passage in another language than English keeps its \
-typography. A file whose text keeps its typography, such as a copy of a third-party text, goes into \
+typography. A file whose text keeps its typography, such as a copy of a third-party text, must go into \
 `[writing] exclude`.\
 """
 references = ["ai-slop-skill, rules-general.md (G.em-dash-glyphs)", "tropes.fyi, Em-dash addiction and Unicode decoration"]
@@ -53,13 +53,16 @@ examples = [
 
 [[rule]]
 id = "no-emoji-in-messages"
-title = "A commit message or a message of a program has no emoji"
+title = "Do not use emoji in a commit message or a message of a program"
 trope = "Unicode decoration (fading)"
 detection = "deterministic"
 detector = "characters"
 kinds = ["commit", "message"]
 checked-by = ["check-commit", "check-messages"]
-principle = "A commit message and a message that a program prints or logs state their point in words, without emoji."
+principle = """
+A commit message and a message that a program prints or logs must state their point in words, without \
+emoji.\
+"""
 rationale = """
 An emoji in a subject line or a log line decorates the text, takes the place of a word that a search would find, and \
 renders differently in each terminal.\
@@ -81,14 +84,14 @@ examples = [
 
 [[rule]]
 id = "sentence-within-word-limit"
-title = "A sentence of a comment, a message, an instruction, or a brief has at most 35 words"
+title = "Limit a sentence of a comment, a message, an instruction, or a brief to 35 words"
 detection = "deterministic"
 detector = "sentence-length"
 kinds = ["comment", "message", "instruction", "brief"]
 checked-by = ["check-comments", "check-messages", "check-markdown"]
 principle = """
-A sentence of a comment, a message, an instruction, or a brief has at most 35 words. A code span, a quotation, and a \
-placeholder of a value count as one word each. A sentence of 26 to 35 words stays when it has one point.\
+A sentence of a comment, a message, an instruction, or a brief must have at most 35 words. A code span, a quotation, \
+and a placeholder of a value count as one word each. A sentence of 26 to 35 words stays when it has one point.\
 """
 rationale = """
 A reader meets a comment or a message in passing, in the editor or the log. An agent or a person follows an \
@@ -108,7 +111,7 @@ examples = [
 
 [[rule]]
 id = "no-avoided-words-in-messages"
-title = "A message, a commit message, or a text of a session uses none of the avoided words"
+title = "Do not use an avoided word in a message, a commit message, or a text of a session"
 trope = "Synonym cycling (new); Forced figurative language (new)"
 detection = "deterministic"
 detector = "vocabulary"
@@ -121,9 +124,9 @@ measurement found no false positive.\
 """
 checked-by = ["check-commit", "check-messages"]
 principle = """
-A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies use none of \
-the avoided words. The avoided words are the words of `[vocabulary.avoid]` and of the table of vocabulary to avoid of \
-the glossary. The checks of comments and of Markdown files refuse the same words.\
+A commit message, a message of a program, and a text that an agent posts, hands to a subagent, or replies must use \
+none of the avoided words. The avoided words are the words of `[vocabulary.avoid]` and of the table of vocabulary to \
+avoid of the glossary. The checks of comments and of Markdown files refuse the same words.\
 """
 rationale = """
 A glossary that names one term for a concept does not stop the next commit message or error message from naming it \
@@ -140,15 +143,15 @@ examples = [
 
 [[rule]]
 id = "no-first-person-voice"
-title = "A comment or a commit message does not speak as the writer"
+title = "Do not write a comment or a commit message in the first person"
 trope = "Reasoning leak (new)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["comment", "commit"]
 checked-by = ["check-comments", "check-commit"]
 principle = """
-A comment and a commit message state what the code or the change does. They do not speak in the first person of the \
-writer, as in `I'll handle the empty case`, `let me`, or `as requested`.\
+A comment and a commit message must state what the code or the change does. They must not speak in the first person of \
+the writer, as in `I'll handle the empty case`, `let me`, or `as requested`.\
 """
 rationale = """
 The first person of an agent narrates its work in the session that wrote the text. A later reader of the code or \
@@ -172,14 +175,14 @@ examples = [
 
 [[rule]]
 id = "no-self-announcement"
-title = "A commit message or a post does not announce itself"
+title = "In a commit message or a post, state the change instead of announcing the text"
 trope = "Preamble (new)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["commit", "post"]
 checked-by = ["check-commit"]
 principle = """
-A commit message or the description of a pull request states the change. It does not open a sentence with \
+A commit message or the description of a pull request must state the change. It must not open a sentence with \
 `This commit adds` or `This PR introduces`, which names the text instead of the change. A sentence that relates the \
 change to another one, as in `This PR replaces #162`, states a fact and stays.\
 """
@@ -199,14 +202,14 @@ examples = [
 
 [[rule]]
 id = "no-magic-adverbs"
-title = "The text uses no magic adverb"
+title = "Do not use a magic adverb"
 trope = "\"Quietly\" and other magic adverbs (consistent)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-The text states what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or \
+The text must state what happens without an adverb that lends it weight, such as `quietly`, `seamlessly`, or \
 `remarkably`.\
 """
 rationale = """
@@ -231,14 +234,14 @@ examples = [
 
 [[rule]]
 id = "no-appeal-to-familiarity"
-title = "The text does not appeal to what everyone knows"
+title = "Do not appeal to what everyone knows"
 trope = "Appeal to familiarity (new)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
-The text states a claim and its source instead of an appeal to common knowledge, such as `famously`, \
+The text must state a claim and its source instead of an appeal to common knowledge, such as `famously`, \
 `as everyone knows`, or `a classic`.\
 """
 rationale = """
@@ -262,14 +265,14 @@ examples = [
 
 [[rule]]
 id = "no-promotional-language"
-title = "The text does not advertise"
+title = "Do not advertise"
 trope = "Promotional language (new)"
 detection = "deterministic"
 detector = "words"
 kinds = ["doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown", "check-messages"]
 principle = """
-A document, a message, or a pull request describes what the code does instead of praising it with words such as \
+A document, a message, or a pull request must describe what the code does instead of praising it with words such as \
 `blazing fast`, `seamless`, or `production-ready`.\
 """
 rationale = """
@@ -294,14 +297,14 @@ examples = [
 
 [[rule]]
 id = "no-question-headings"
-title = "A heading names its topic instead of asking a question"
+title = "Name the topic in a heading instead of asking a question"
 trope = "\"Where / What / Why\" headers (new)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
-A heading of a Markdown file names its topic with a noun phrase. It does not open with Where, What, Why, or How \
+A heading of a Markdown file must name its topic with a noun phrase. It must not open with Where, What, Why, or How \
 followed by a clause, as in `Why this matters` or `How it works`.\
 """
 rationale = """
@@ -325,7 +328,7 @@ examples = [
 
 [[rule]]
 id = "sentence-case-headings"
-title = "A heading is in sentence case"
+title = "Write a heading in sentence case"
 trope = "Title case headings (consistent)"
 detection = "deterministic"
 convention = "the sentence case of headings"
@@ -338,7 +341,7 @@ a review judges its headings.\
 """
 checked-by = ["check-markdown"]
 principle = """
-A heading capitalizes its first word and the proper nouns, and writes every other word in lowercase, as the running \
+A heading must capitalize its first word and the proper nouns, and write every other word in lowercase, as the running \
 text does. A heading in title case capitalizes every word but the short ones, such as `Running The Tests Locally`.\
 """
 rationale = """
@@ -359,14 +362,14 @@ examples = [
 
 [[rule]]
 id = "plain-location-wording"
-title = "The text says where a thing is without saying that it lives there"
+title = "Say where a thing is without saying that it lives there"
 trope = "\"Where it actually lives\" (new)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text says that a function, a file, or a setting is in or is defined in a place. It does not say that it \
+The text must say that a function, a file, or a setting is in or is defined in a place. It must not say that it \
 `lives in` the place, or that the place is where it `actually lives`.\
 """
 rationale = """
@@ -390,14 +393,14 @@ examples = [
 
 [[rule]]
 id = "no-suspense-transitions"
-title = "The text uses no suspense transition"
+title = "Do not use a suspense transition"
 trope = "\"Here's the kicker\" (consistent)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
-The text states its point without a transition that promises a revelation, such as `here's the catch` or \
+The text must state its point without a transition that promises a revelation, such as `here's the catch` or \
 `here's the thing`.\
 """
 rationale = "The transition builds suspense for a point that needs none, and it delays the point by a sentence."
@@ -414,14 +417,14 @@ examples = [
 
 [[rule]]
 id = "no-ornate-nouns"
-title = "The text uses no ornate noun for a field or a whole"
+title = "Do not use an ornate noun for a field or a whole"
 trope = "\"Tapestry\" and \"landscape\" (consistent)"
 detection = "deterministic"
 detector = "words"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
-A document names the field, the tools, or the parts that it means instead of an ornate noun such as `tapestry`, \
+A document must name the field, the tools, or the parts that it means instead of an ornate noun such as `tapestry`, \
 `landscape`, or `synergy`.\
 """
 rationale = "The ornate noun stands for a whole that the text never lists, so the reader learns nothing from it."
@@ -436,14 +439,14 @@ examples = [
 
 [[rule]]
 id = "no-patronizing-analogies"
-title = "The text explains without a patronizing analogy"
+title = "Explain without a patronizing analogy"
 trope = "\"Think of it as...\" (fading)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text explains a concept in its own terms. It does not ask the reader to picture the concept as something else, \
+The text must explain a concept in its own terms. It must not ask the reader to picture the concept as something else, \
 as in `think of the cache as a notebook`.\
 """
 rationale = """
@@ -462,14 +465,14 @@ examples = [
 
 [[rule]]
 id = "no-imagine-openings"
-title = "A document does not open a paragraph with Imagine"
+title = "Do not open a paragraph of a document with Imagine"
 trope = "\"Imagine a world where...\" (fading)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-markdown"]
 principle = """
-A paragraph of a document or a pull request starts with its claim. It does not invite the reader to imagine a \
+A paragraph of a document or a pull request must start with its claim. It must not invite the reader to imagine a \
 better world.\
 """
 rationale = "The invitation sells the premise before the text states it, and a reader of documentation wants the claim."
@@ -485,14 +488,14 @@ examples = [
 
 [[rule]]
 id = "plain-copula"
-title = "The text uses a plain copula instead of `serves as`"
+title = "Use a plain copula instead of `serves as`"
 trope = "The \"serves as\" dodge (fading)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text uses is where it means is, instead of `serves as` or `stands as`. A modal or a plural form, as in \
+The text must use is where it means is, instead of `serves as` or `stands as`. A modal or a plural form, as in \
 `can serve as`, stays, because there the phrase does not replace a plain copula.\
 """
 rationale = "The phrase replaces a plain copula with a pompous one and adds no meaning."
@@ -509,14 +512,15 @@ examples = [
 
 [[rule]]
 id = "plain-negation"
-title = "The text negates the verb instead of putting `no` before a noun phrase"
+title = "Negate the verb instead of putting `no` before a noun phrase"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text states a negative claim with a negated verb, as in `does not affect the output` or `does not need to change`. \
-It does not put `no` before a noun phrase that holds the claim, as in `has no effect on the output`, `needs no \
-change`, `there is no way to verify the file`, or `a module with no public tests`.\
+The text should state a negative claim with a negated verb, as in `does not affect the output` or \
+`does not need to change`. It should not put `no` before a noun phrase that holds the claim, as in \
+`has no effect on the output`, `needs no change`, `there is no way to verify the file`, or \
+`a module with no public tests`.\
 """
 rationale = """
 The form with `no` leaves open whether the thing exists and who acts, as in `there is no way to verify the file`. \
@@ -538,15 +542,15 @@ examples = [
 
 [[rule]]
 id = "no-inflated-verbs"
-title = "The text uses the plain verb instead of an inflated one"
+title = "Use the plain verb instead of an inflated one"
 trope = "\"Delve\" and friends (fading)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-The text uses the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have no \
-accepted sense in code text that the plain verb lacks.\
+The text must use the plain verb, such as use instead of `utilize` or look into instead of `delve`. These verbs have \
+no accepted sense in code text that the plain verb lacks.\
 """
 rationale = """
 Generated text uses these verbs many times more often than people do, so they mark the text, and the plain verb says \
@@ -574,14 +578,14 @@ examples = [
 
 [[rule]]
 id = "no-worth-noting-phrases"
-title = "The text has no lead-in that announces a note"
+title = "Do not use a lead-in that announces a note"
 trope = "\"It's worth noting\" (fading)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown"]
 principle = """
-The text states the point without a lead-in such as `it is worth noting that` or a sentence adverb such as \
+The text must state the point without a lead-in such as `it is worth noting that` or a sentence adverb such as \
 `importantly,`.\
 """
 rationale = """
@@ -600,14 +604,14 @@ examples = [
 
 [[rule]]
 id = "no-pedagogical-voice"
-title = "The text does not walk the reader through the steps"
+title = "Do not walk the reader through the steps"
 trope = "\"Let's break this down\" (fading)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-markdown"]
 principle = """
-The text states the steps or the parts. It does not invite the reader to break something down, walk through it, or \
+The text must state the steps or the parts. It must not invite the reader to break something down, walk through it, or \
 dive in, as a teacher does.\
 """
 rationale = "The invitation assumes a reader who needs guidance and delays the content by a sentence."
@@ -624,14 +628,14 @@ examples = [
 
 [[rule]]
 id = "no-summary-announcement"
-title = "A comment or a commit message does not announce a summary"
+title = "Do not announce a summary in a comment or a commit message"
 trope = "Signposted conclusion (consistent)"
 detection = "deterministic"
 detector = "patterns"
 kinds = ["comment", "commit"]
 checked-by = ["check-comments", "check-commit"]
 principle = """
-A comment or a commit message does not open a sentence with `In summary`, `In conclusion`, `To sum up`, or \
+A comment or a commit message must not open a sentence with `In summary`, `In conclusion`, `To sum up`, or \
 `Overall,`. These texts are short, so a summary only repeats them.\
 """
 rationale = """
@@ -650,14 +654,14 @@ examples = [
 
 [[rule]]
 id = "no-figurative-jargon"
-title = "The text uses plain words instead of figurative jargon"
+title = "Use plain words instead of figurative jargon"
 trope = "Forced figurative language (new)"
 detection = "deterministic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-The text names what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
+The text must name what happens instead of a figure of speech that agents put into code text, such as `footgun`, \
 `under the hood`, or `heavy lifting`.\
 """
 rationale = """
@@ -677,14 +681,14 @@ examples = [
 
 [[rule]]
 id = "no-stock-phrases"
-title = "The text uses none of the stock phrases of ai-slop"
+title = "Do not use the stock phrases that ai-slop lists"
 detection = "deterministic"
 convention = "the plain forms that ai-slop lists for its phrases to avoid, such as `does not have to` for `need not`"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-The text uses the plain form of the stock phrases that ai-slop lists, such as `does not have to` instead of \
+The text must use the plain form of the stock phrases that ai-slop lists, such as `does not have to` instead of \
 `need not` and `example` instead of `worked example`.\
 """
 rationale = """
@@ -704,14 +708,14 @@ examples = [
 
 [[rule]]
 id = "no-personification"
-title = "A verb of a person has a subject that can do its act"
+title = "Give a verb of a person a subject that can do its act"
 detection = "deterministic"
 detector = "subjects"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 checked-by = ["check-comments", "check-commit", "check-markdown", "check-messages"]
 principle = """
-A thing, such as a header, a value, a binding, or a message of a protocol, does not `know`, `decide`, or `name`. A \
-program or an act, such as a run, does not `know` or `want`, and a text does not `know` or `decide`. A verb of the \
+A thing, such as a header, a value, a binding, or a message of a protocol, must not `know`, `decide`, or `name`. A \
+program or an act, such as a run, must not `know` or `want`, and a text must not `know` or `decide`. A verb of the \
 mind needs a person or a role, a verb of choice a person, a role, or a program, and a verb of speech also takes a \
 text. This holds also after an of-phrase, as in `the footer of a mail does not name`, and in a denial. The rule \
 reports only the subjects of its lists, so a noun of no list gives no finding.\
@@ -760,14 +764,14 @@ examples = [
 
 [[rule]]
 id = "no-negative-parallelism"
-title = "The text does not correct a claim that nobody made"
+title = "Do not correct a claim that nobody made"
 trope = "Negative parallelism (consistent)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text states what a thing is. It does not first deny a claim that nobody made, as in `This isn't a refactor; it's \
-a fix` or `not in the parser, but in the lexer`.\
+The text should state what a thing is. It should not first deny a claim that nobody made, as in \
+`This isn't a refactor; it's a fix` or `not in the parser, but in the lexer`.\
 """
 rationale = """
 The denial frames every point as a surprise. Once it can make a distinction clear, but repeated it becomes the most \
@@ -786,14 +790,14 @@ examples = [
 
 [[rule]]
 id = "no-punchy-fragments"
-title = "The text does not break into short fragments"
+title = "Do not break the text into short fragments"
 trope = "Short punchy fragments (rising)"
 detection = "heuristic"
 detector = "fragments"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text connects its points in sentences. It does not set three or more fragments of at most three words in a row, \
-as in `Fast. Simple. Tested.`\
+The text should connect its points in sentences. It should not set three or more fragments of at most three words in a \
+row, as in `Fast. Simple. Tested.`\
 """
 rationale = "A run of fragments manufactures emphasis and leaves the reader to supply the relations between the points."
 fix = "Join the fragments into a sentence that states how they relate."
@@ -809,14 +813,14 @@ examples = [
 
 [[rule]]
 id = "no-collaborative-we"
-title = "A comment does not narrate the code as we"
+title = "In a comment, do not narrate the code as we"
 trope = "Collaborative communication (consistent); Reasoning leak (new)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "commit"]
 principle = """
-A comment states what the code does, with the code as the subject. It does not narrate the code as the work of a \
-team, as in `here we check the header` or `now we call the parser`.\
+A comment should state what the code does, with the code as the subject. It should not narrate the code as the work of \
+a team, as in `here we check the header` or `now we call the parser`.\
 """
 rationale = "The narration adds a narrator that the code does not have and hides which function acts."
 fix = "Make the code the subject, as in `Checks the header`."
@@ -831,13 +835,13 @@ examples = [
 
 [[rule]]
 id = "no-stakes-inflation"
-title = "The text states the effect instead of inflating it"
+title = "State the effect instead of inflating it"
 trope = "Grandiose stakes inflation (rising)"
 detection = "heuristic"
 detector = "words"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text states the effect of a change, with a measurement where it has one, instead of an intensifier such as \
+The text should state the effect of a change, with a measurement where it has one, instead of an intensifier such as \
 `dramatically` or `critical`.\
 """
 rationale = """
@@ -856,14 +860,14 @@ examples = [
 
 [[rule]]
 id = "no-compulsive-counting"
-title = "The text does not count what the reader does not track"
+title = "Do not count what the reader does not track"
 trope = "Compulsive counting (new)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text states the items. It does not announce their number, as in `This change makes three improvements:`, unless \
-a later sentence refers to the number.\
+The text should state the items. It should not announce their number, as in `This change makes three improvements:`, \
+unless a later sentence refers to the number.\
 """
 rationale = "The count is a preamble that the reader cannot use, and it breaks when an item is added or removed."
 fix = "Delete the count, and state the first item. ai-slop describes the exception in G.no-announced-counts."
@@ -879,14 +883,14 @@ examples = [
 
 [[rule]]
 id = "no-vague-attributions"
-title = "The text names its source instead of a vague authority"
+title = "Name the source instead of a vague authority"
 trope = "Vague attributions (consistent)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text names the source of a claim with a link or a reference. It does not rest the claim on `best practice`, \
-`the industry standard`, or `experts`.\
+The text should name the source of a claim with a link or a reference. It should not rest the claim on \
+`best practice`, `the industry standard`, or `experts`.\
 """
 rationale = "An unnamed authority cannot be checked, and it often stands for the opinion of the writer."
 fix = "Name the source, such as a decision record, a standard, or a measurement, or state the reason."
@@ -902,12 +906,15 @@ examples = [
 
 [[rule]]
 id = "no-clipped-tails"
-title = "A sentence ends with its point, not with a clipped tail"
+title = "End a sentence with its point, not with a clipped tail"
 trope = "Comma-clipped trailing phrase (new)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["commit", "post"]
-principle = "A sentence ends with its point, not with an adverb hung off a comma, as in `Fixed the parser, finally.`"
+principle = """
+A sentence must end with its point, not with an adverb hung off a comma, as in \
+`Fixed the parser, finally.`\
+"""
 rationale = "The tail finishes the thought sideways and often carries a judgment that the sentence does not support."
 fix = "Delete the tail, or state its point in the sentence."
 exemption = "None."
@@ -921,14 +928,14 @@ examples = [
 
 [[rule]]
 id = "no-narrowing-denials"
-title = "The text does not narrow down through denials"
+title = "Do not narrow down through denials"
 trope = "\"Not X. Not Y. Just Z.\" (consistent)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text states what a thing is. It does not deny two things in a row before the point, as in `Not a framework. Not \
-a library. Just a script.`\
+The text must state what a thing is. It must not deny two things in a row before the point, as in \
+`Not a framework. Not a library. Just a script.`\
 """
 rationale = "The sequence builds tension for a point that a plain sentence states at once."
 fix = "State the point in one sentence."
@@ -943,13 +950,13 @@ examples = [
 
 [[rule]]
 id = "no-disguised-enumeration"
-title = "Consecutive paragraphs do not count themselves"
+title = "Open consecutive paragraphs with their claims, not with ordinals"
 trope = "Excessive enumeration (rising)"
 detection = "heuristic"
 detector = "openings"
 kinds = ["commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-Consecutive paragraphs or bullets open with their own claims, not with ordinals such as `The first change` and \
+Consecutive paragraphs or bullets should open with their own claims, not with ordinals such as `The first change` and \
 `The second change`, which number a list in disguise.\
 """
 rationale = "The ordinals make the reader track a count, and the text either is a list or argues, not both."
@@ -966,12 +973,15 @@ examples = [
 
 [[rule]]
 id = "no-self-answered-questions"
-title = "The text does not answer its own short question"
+title = "Do not ask a short question only to answer it"
 trope = "\"The X? A Y.\" (fading)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
-principle = "The text states its point. It does not ask a question that nobody asked and answer it, as in `The fix? A lock.`"
+principle = """
+The text should state its point. It should not ask a question that nobody asked and answer it, as in \
+`The fix? A lock.`\
+"""
 rationale = "The question stages a reveal for a point that needs none."
 fix = "State the point in one sentence."
 exemption = "A question that a reader asks, such as in a list of frequent questions, stays."
@@ -987,13 +997,13 @@ examples = [
 
 [[rule]]
 id = "no-repeated-openings"
-title = "Consecutive sentences or bullets do not open with the same words"
+title = "Do not open consecutive sentences or bullets with the same words"
 trope = "Anaphora abuse (fading)"
 detection = "heuristic"
 detector = "anaphora"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-Three or more consecutive sentences or bullets do not open with the same two words, as in five bullets that start \
+Three or more consecutive sentences or bullets should not open with the same two words, as in five bullets that start \
 with `It checks`.\
 """
 rationale = "The repetition reads as rhetoric, and it hides the difference between the items in their second half."
@@ -1012,14 +1022,14 @@ examples = [
 
 [[rule]]
 id = "no-bold-item-openings"
-title = "A list does not bold the first words of every item"
+title = "Do not bold the first words of every item of a list"
 trope = "Bold-first bullets (fading)"
 detection = "heuristic"
 detector = "bold-items"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-A list bolds the lead-in of an item only when the lead-in is the name of the item, such as the term that the item \
-defines. It does not bold the first words of most of its items.\
+A list should bold the lead-in of an item only when the lead-in is the name of the item, such as the term that the \
+item defines. It should not bold the first words of most of its items.\
 """
 rationale = """
 Bold on the first words of every item is how generated documentation formats a list, and the bold then marks \
@@ -1036,12 +1046,12 @@ examples = [
 
 [[rule]]
 id = "no-performed-honesty"
-title = "The text does not perform honesty"
+title = "Do not perform honesty"
 trope = "False vulnerability (fading)"
 detection = "heuristic"
 detector = "words"
 kinds = ["commit", "post"]
-principle = "The text states its point without a frame such as `to be honest` or `full disclosure`."
+principle = "The text must state its point without a frame such as `to be honest` or `full disclosure`."
 rationale = "The frame suggests that the rest of the text is less than honest and adds no information."
 fix = "Delete the frame, and state the limit or the doubt as a fact."
 exemption = "None."
@@ -1054,14 +1064,14 @@ examples = [
 
 [[rule]]
 id = "no-false-ranges"
-title = "The text does not list things as a range"
+title = "Do not list things as a range"
 trope = "False ranges (fading)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text lists the things that it means. It does not set them on a range that has no middle, as in `from parsing \
-to deployment to observability`.\
+The text should list the things that it means. It should not set them on a range that has no middle, as in \
+`from parsing to deployment to observability`.\
 """
 rationale = "The range suggests a scale that the items are not on, and it hides which of them the text covers."
 fix = "List the items, or name the steps of a real sequence."
@@ -1076,13 +1086,13 @@ examples = [
 
 [[rule]]
 id = "no-superficial-quality-claims"
-title = "A commit message does not claim a quality that the change does not show"
+title = "In a commit message, do not claim a quality that the change does not show"
 trope = "Superficial analyses (fading)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["commit", "post"]
 principle = """
-A commit message or a pull request states the change and its effect. It does not hang a claim of quality off the \
+A commit message or a pull request must state the change and its effect. It must not hang a claim of quality off the \
 end, as in `, improving maintainability` or `, making the code more robust`.\
 """
 rationale = "The claim adds a judgment that the change does not show and that a reviewer cannot check."
@@ -1098,13 +1108,13 @@ examples = [
 
 [[rule]]
 id = "no-hyphen-as-dash"
-title = "The text does not set a hyphen as a dash"
+title = "Do not set a hyphen as a dash"
 trope = "Em-dash addiction (consistent)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["comment", "commit", "doc", "instruction", "post", "brief", "report", "reply"]
 principle = """
-The text does not use a spaced hyphen or a double hyphen as a dash between words. The rules of ai-slop on dashes \
+The text should not use a spaced hyphen or a double hyphen as a dash between words. The rules of ai-slop on dashes \
 apply to any mark that stands for one.\
 """
 rationale = "A typed substitute for a dash is still a dash, and a ban on the character moves the habit to the hyphen."
@@ -1121,13 +1131,13 @@ examples = [
 
 [[rule]]
 id = "no-announcing-doc-comment"
-title = "A doc comment does not announce its declaration"
+title = "Do not announce the declaration in its doc comment"
 trope = "Preamble (new)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["comment"]
 principle = """
-A doc comment states what its declaration does or is. It does not open with `This function is responsible for` or \
+A doc comment must state what its declaration does or is. It must not open with `This function is responsible for` or \
 `This class is used to`.\
 """
 rationale = "The opening repeats what the position of the comment already says and delays the contract."
@@ -1142,12 +1152,12 @@ examples = [
 
 [[rule]]
 id = "no-modal-need"
-title = "The text uses `only has to` instead of the modal `need only`"
+title = "Use `only has to` instead of the modal `need only`"
 detection = "heuristic"
 detector = "words"
 kinds = ["comment", "commit", "doc", "instruction", "message", "post", "brief", "report", "reply"]
 principle = """
-The text uses `only has to` where `need only` is the modal before a verb, as in `A profile need only name its \
+The text should use `only has to` where `need only` is the modal before a verb, as in `A profile need only name its \
 markers`. The main verb `need` with an object, as in `the tests need only a database`, keeps its form.\
 """
 rationale = """
@@ -1168,14 +1178,14 @@ examples = [
 
 [[rule]]
 id = "one-point-per-long-sentence"
-title = "A sentence of 26 to 35 words in an instruction or a brief has one point"
+title = "Limit a sentence of 26 to 35 words in an instruction or a brief to one point"
 detection = "heuristic"
 detector = "sentence-length"
 kinds = ["instruction", "brief"]
 principle = """
-A sentence of an instruction or a brief has at most 25 words. A sentence of 26 to 35 words stays when it has one point \
-and the reader does not hold several clauses before the point. `sentence-within-word-limit` refuses a sentence of more \
-than 35 words.\
+A sentence of an instruction or a brief should have at most 25 words. A sentence of 26 to 35 words stays when it has \
+one point and the reader does not hold several clauses before the point. `sentence-within-word-limit` refuses a \
+sentence of more than 35 words.\
 """
 rationale = """
 STE aims at 25 words and keeps a sentence of up to 35 words with one point. The detector counts the words, and only \
@@ -1193,13 +1203,13 @@ examples = [
 
 [[rule]]
 id = "no-light-verb-phrases"
-title = "The text uses the verb of an action instead of a light verb and a noun"
+title = "Use the verb of an action instead of a light verb and a noun"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["instruction", "brief"]
 principle = """
-The text uses the verb of an action, such as decide or analyze. It does not use a light verb with the noun of the \
-action, as in `make a decision`, `perform an analysis`, `carry out a check`, `give an explanation`, or \
+The text should use the verb of an action, such as decide or analyze. It should not use a light verb with the noun of \
+the action, as in `make a decision`, `perform an analysis`, `carry out a check`, `give an explanation`, or \
 `provide an overview`.\
 """
 rationale = """
@@ -1218,13 +1228,13 @@ examples = [
 
 [[rule]]
 id = "no-passive-without-actor"
-title = "The text names the actor instead of a passive verb"
+title = "Name the actor instead of using a passive verb"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["instruction", "brief"]
 principle = """
-A sentence names the actor as its subject, as in `The script writes the report`. It does not use a passive verb \
-without the actor, as in `The report is written`. The passive stays when the actor is unknown.\
+A sentence should name the actor as its subject, as in `The script writes the report`. It should not use a passive \
+verb without the actor, as in `The report is written`. The passive stays when the actor is unknown.\
 """
 rationale = """
 A passive verb without its actor hides who acts, and an instruction then does not say who does the step. STE allows \
@@ -1243,15 +1253,15 @@ examples = [
 
 [[rule]]
 id = "no-list-announcement"
-title = "A sentence before a list states its claim instead of announcing the list"
+title = "In a sentence before a list, state the claim instead of announcing the list"
 trope = "Preamble (new)"
 detection = "heuristic"
 detector = "patterns"
 kinds = ["instruction", "brief"]
 principle = """
-A sentence before a list or a block states its claim about a subject that it names. It does not open with a pronoun \
-that points ahead to the list, as in `These hide an effect and leave the cause in place:`, which leaves the claim to \
-the lines after it.\
+A sentence before a list or a block should state its claim about a subject that it names. It should not open with a \
+pronoun that points ahead to the list, as in `These hide an effect and leave the cause in place:`, which leaves the \
+claim to the lines after it.\
 """
 rationale = """
 The reader meets the claim before its subject and has to hold it until the list names the subject. ai-slop asks for \
@@ -1272,22 +1282,22 @@ examples = [
 
 [[rule]]
 id = "define-abbreviations"
-title = "An abbreviation has a definition"
+title = "Define each abbreviation"
 trope = "Invented concept labels (rising)"
 detection = "deterministic"
 detector = "abbreviations"
 kinds = ["instruction", "brief"]
 checked-by = ["check-markdown"]
 principle = """
-An abbreviation of capital letters, with or without digits, has a definition. The text defines it with its words, as \
-in `Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the repository \
-defines it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
+An abbreviation of capital letters, with or without digits, must have a definition. The text defines it with its \
+words, as in `Simplified Technical English (STE)` or `STE (Simplified Technical English)`, or the glossary of the \
+repository defines it. The common abbreviations of the list `abbreviations` of this rule do not need a definition.\
 """
 rationale = """
 A reader cannot expand an abbreviation that the text invents, such as `RW` for an area of a review. An agent then \
 guesses the meaning, or asks for it. ai-slop asks for a definition on first use in G.define-once. The detector cannot \
 tell an abbreviation from a name in capitals, such as `IntelliJ IDEA` or the graph format `DOT`, so the glossary of \
-the repository defines such a name.\
+the repository must define such a name.\
 """
 fix = """
 Write the words instead of the abbreviation. If the text needs the abbreviation, write the words with the \
@@ -1310,17 +1320,17 @@ examples = [
 
 [[rule]]
 id = "no-deferred-work"
-title = "A reply or a report does the work now, or names why a step waits"
+title = "Do the work now, or name in a reply or a report why a step waits"
 detection = "deterministic"
 detector = "deferrals"
 kinds = ["report", "reply"]
 checked-by = ["check-text"]
 principle = """
-An agent does the work that it finds in the scope of its task now. A reply or a report keeps a step for later only \
-with a reason of this list, and it names the reason. The step needs a decision or an action that only the user can \
-make or do, such as a password that the agent does not have. A rule of the user or of the repository forbids the step \
-now, such as a push without the word of the user. The step needs an input that does not exist yet, such as the result \
-of a CI run.\
+An agent must do the work that it finds in the scope of its task now. A reply or a report may keep a step for later \
+only with a reason of this list, and it must name the reason. The step needs a decision or an action that only the \
+user can make or do, such as a password that the agent does not have. A rule of the user or of the repository forbids \
+the step now, such as a push without the word of the user. The step needs an input that does not exist yet, such as \
+the result of a CI run.\
 """
 rationale = """
 A list such as `Left for later:` or a sentence such as `I'll fix that in a later version` leaves work that the agent \

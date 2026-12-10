@@ -58,7 +58,7 @@ commands.
   words.
 
 The skill writes the glossary (not in check mode), and `build/code-slop/glossary-report.md` with the `.gitignore` of
-its folder (step 6). It does not edit the other files of the repository.
+its folder (step 6). It must not edit the other files of the repository.
 
 ## Workflow
 
@@ -83,8 +83,8 @@ its folder (step 6). It does not edit the other files of the repository.
    term. Do not invent a label to replace several existing ones. Write the glossary in the format of
    `rules/ai-slop/glossary-format.md`, with the Code column. Write each definition in the form of `G.definition-form`:
    the superordinate concept without an article, the delimiting characteristics, and notes for the rest. Apply the
-   substitution test to each definition. Mark a definition as proposed unless a defining source states it. An existing
-   glossary keeps its structure, its definitions, and the edits of its authors, unless `--convert` is passed.
+   substitution test to each definition. Mark a definition as proposed unless a defining source states it. In an
+   existing glossary, keep its structure, its definitions, and the edits of its authors, unless `--convert` is passed.
 
 4. **Vocabulary to avoid.** Put the competing names that the sources replace into the table of vocabulary to avoid, with
    the sense in which each is avoided. A row whose scope starts with `Retired`, the word of ai-slop for retired
@@ -92,13 +92,13 @@ its folder (step 6). It does not edit the other files of the repository.
    `[vocabulary] glossary`. Then the checks of code-slop fail on every use of such a word:
    `no-avoided-words-in-comments` in comments, `no-avoided-words-in-markdown` in Markdown files, and
    `no-avoided-words-in-messages` in commit messages and messages. `[vocabulary] glossary-scope` sets another pattern
-   for such rows. Every other row avoids a word in one sense, which only a review judges. A term of the glossary is
-   never vocabulary to avoid. `no-avoided-words-in-markdown` leaves the words of the table to the glossary itself, so
+   for such rows. Every other row avoids a word in one sense, which only a review judges. A term of the glossary must
+   never be vocabulary to avoid. `no-avoided-words-in-markdown` leaves the words of the table to the glossary itself, so
    its notes can name the old terms. A word of `[vocabulary.avoid]` that the table does not list needs
    `<!-- code-slop: allow no-avoided-words-in-markdown <reason> -->` on the line above the table.
 
 5. **Check.** Run `java -jar "$JAR" glossary --check` with the exclusions of step 1. A violation is a defect unless you
-   show that the row is wrong, which goes into the report as a revision of the row. Judge each candidate:
+   show that the row is wrong, which must go into the report as a revision of the row. Judge each candidate:
    - a use of a word avoided in one sense: report the uses in the avoided sense;
    - an identifier with an avoided word: list it under author judgment with the files that declare it, since a rename
      is a refactoring;
@@ -120,7 +120,7 @@ its folder (step 6). It does not edit the other files of the repository.
    ```
 
    Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
-   reads it. Do not commit the report. The report has these sections:
+   reads it. Do not commit the report. The report must have these sections:
    - the scope: the repository, the commit, the glossary, the excluded records and data, and the version of code-slop;
    - the findings, grouped by file, each with the rule ID, the location, a verbatim quote, the suggested revision, and
      the reason;
