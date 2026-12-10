@@ -410,7 +410,7 @@ class WritingEdgesTest {
         ).containsExactly("no-magic-adverbs", "no-inflated-verbs")
         assertThat(WritingChecks(Config(Toml.parse("[writing]\nkinds = ['x']\n")), dir).problems.single())
             .contains(TextKind.COMMENT.key, TextKind.MESSAGE.key)
-        assertThat(rules.getValue("no-typographic-characters").title).startsWith("The text")
+        assertThat(rules.getValue("no-typographic-characters").title).startsWith("Use the typed")
     }
 
     @Test

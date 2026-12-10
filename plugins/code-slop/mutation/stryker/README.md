@@ -11,7 +11,7 @@ Add the `json` reporter, and set `coverageAnalysis` to `perTest` so that the rep
 npx stryker run --reporters json,html --coverageAnalysis perTest
 ```
 
-The report is `reports/mutation/mutation.json`. Stryker is a dependency of the repository, so a review does not add it
+The report is `reports/mutation/mutation.json`. Stryker is a dependency of the repository, so a review must not add it
 without asking.
 
 ## Read

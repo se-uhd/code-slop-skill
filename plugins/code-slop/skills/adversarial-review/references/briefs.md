@@ -1,10 +1,10 @@
 # Briefs of the adversarial review
 
 Fill in each part in angle brackets, and give the brief to the subagent as it is, a reviewer with the examples of
-findings below it. The prompt of the subagent is the full text of the brief, never the path of a file that holds it. A
-subagent gets only its brief, so the brief names every path and repeats the rules of the review word for word. The hooks
-of code-slop count a subagent as part of a review of a change when its prompt is a brief of this file with the line of
-the run of that review. `../../adversarial-review-diff/references/briefs.md` holds that line.
+findings below it. The prompt of the subagent must be the full text of the brief, never the path of a file that holds
+it. A subagent gets only its brief, so the brief must name every path and repeat the rules of the review word for word.
+The hooks of code-slop count a subagent as part of a review of a change when its prompt is a brief of this file with the
+line of the run of that review. `../../adversarial-review-diff/references/briefs.md` holds that line.
 
 ## Brief of a reviewer
 

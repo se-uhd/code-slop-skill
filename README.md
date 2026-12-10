@@ -58,9 +58,9 @@ pi install git:github.com/se-uhd/code-slop-skill@<tag>
 
 ## Use it in a repository
 
-A repository pins one version of the jar in `mise.toml`, with its checksum, as it pins other tools. The jar needs Java
-17 or later, and the launchers of the hooks take the Java that `mise.toml` pins when it is new enough. Without mise,
-`CODE_SLOP_JAR` names the jar ([docs/consumers.md](docs/consumers.md)):
+A repository should pin one version of the jar in `mise.toml`, with its checksum, as it pins other tools. The jar needs
+Java 17 or later, and the launchers of the hooks take the Java that `mise.toml` pins when it is new enough. Without
+mise, `CODE_SLOP_JAR` names the jar ([docs/consumers.md](docs/consumers.md)):
 
 ```toml
 "http:code-slop-cli" = { version = "2026-12_rev4", url = "https://github.com/se-uhd/code-slop-skill/releases/download/{{ version }}/code-slop-cli-{{ version }}.jar", checksum = "sha256:..." }
@@ -140,8 +140,8 @@ programs = ["sampler"]
 
 Then the checks of these kinds fail on the deterministic writing rules, as [docs/checks.md](docs/checks.md) describes.
 [docs/catalog/writing.md](docs/catalog/writing.md) lists the rules. The comment rules `comment-is-a-pointer`,
-`short-pointer`, and `short-doc-comment` are a separate convention: Every comment outside a doc comment points to a
-decision record, a document, or an external constraint. Only `[comments] languages` turns them on, so
+`short-pointer`, and `short-doc-comment` are a separate convention: Every comment outside a doc comment must point to
+a decision record, a document, or an external constraint. Only `[comments] languages` turns them on, so
 `kinds = ["comment"]` alone applies only the writing rules to comments.
 
 ## Connect a JVM application to its models

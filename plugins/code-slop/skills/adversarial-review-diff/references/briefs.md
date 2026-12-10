@@ -5,7 +5,7 @@ Fill in each part in angle brackets.
 
 ## Addition to the brief of a reviewer of a change
 
-The skill adds this text to the brief of each reviewer, after the section "What counts as a finding".
+Add this text to the brief of each reviewer, after the section "What counts as a finding".
 
 ```text
 The change claims: <the claims of the change from its commit messages, its changelog entry, and the user, word for
@@ -36,11 +36,11 @@ is minor, or major for a line of a check or a guard.
 
 ## Line of the run
 
-The skill adds this line to the end of the brief of each reviewer, disprover, and verifier, before the examples of a
-reviewer. The run ID is new for each run, also for the rerun of a stopped run. The base is the full commit ID of the
-base, or `empty`. The target is the full commit ID of the target, or for a review of the working tree the tree that
-`code-slop review-record --plan` prints. `code-slop review-record` gets the same run ID and range, and it counts only
-the subagents whose brief has this line.
+Add this line to the end of the brief of each reviewer, disprover, and verifier, before the examples of a reviewer.
+The run ID must be new for each run, also for the rerun of a stopped run. The base is the full commit ID of the base, or
+`empty`. The target is the full commit ID of the target, or for a review of the working tree the tree that
+`code-slop review-record --plan` prints. `code-slop review-record` must get the same run ID and range, and it counts
+only the subagents whose brief has this line.
 
 ```text
 Review run: <run id>, range <base>..<target>.

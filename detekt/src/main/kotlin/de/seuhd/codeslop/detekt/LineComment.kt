@@ -25,7 +25,7 @@ import kotlin.io.path.name
  */
 class LineComment(
     config: Config
-) : Rule(config, "Comments other than KDoc are only '// ADR-NNN <text>' or '// External: <link> <reason>'.") {
+) : Rule(config, "Comments other than KDoc must be '// ADR-NNN <text>' or '// External: <link> <reason>'.") {
     private val adrDirectory: String by config(DEFAULT_ADR_DIRECTORY)
 
     override fun visitKtFile(file: KtFile) {

@@ -6,7 +6,7 @@ version once in `mise.toml` and the checksums in `mise.toml` and `gradle/verific
 ([design.md](design.md#version-of-code-slop-in-a-repository)).
 
 The repository uses immutable releases: A published release, its tag, and its assets never change. Never delete or
-re-publish a release. A release with a wrong asset gets a successor with the next suffix, such as `2026-11_rev2`.
+re-publish a release. Give a release with a wrong asset a successor with the next suffix, such as `2026-11_rev2`.
 
 ## Steps
 

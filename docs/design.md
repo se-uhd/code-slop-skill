@@ -1,8 +1,8 @@
 # Design notes
 
 These notes record the design decisions of code-slop and the interfaces between its parts. The requirements of the
-consumers in ADR 013 apply: Every repository that uses code-slop gets it through tools that it already has (mise and
-Gradle on Java 25), and each check and the hook dispatcher have exactly one implementation.
+consumers in ADR 013 apply: Every repository that uses code-slop must get it through tools that it already has (mise
+and Gradle on Java 25), and each check and the hook dispatcher must have exactly one implementation.
 
 ## Layers
 
@@ -12,7 +12,7 @@ places:
 
 | Layer | Place | Content |
 | --- | --- | --- |
-| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references, and a deterministic rule can name the cases that it leaves to a review in `judgment`. A general rule names no language, framework, or tool. |
+| General rules | `plugins/code-slop/rules/<catalog>.toml` | One file per catalog: `tests`, `comments`, `commits`, `markdown`, `models`, and `review`, the areas of the adversarial review. Each rule has a key, a title, a principle, a rationale, the detection class, the fix, the exemption, and references, and a deterministic rule can name the cases that it leaves to a review in `judgment`. A general rule must not name a language, framework, or tool. |
 | Profiles | `plugins/code-slop/profiles/<language>/<framework>/profile.toml` | How each rule appears in a framework, with a bad and a good example, the rules that do not apply with the reason, and the native tool that checks a rule already. `markers` and `[[build]]` decide which test files the profile applies to, `header` is the import that the examples need to match `markers`, and `names` lists the names of the framework besides its ID. `[diff]` names the syntax of the assertions and the skips of the framework and the build files of its tools, which `change-weakens-test` compares in a change. `[searches]` names the searches of a text and `[doubles]` the expectations of the test doubles of the framework, which `repeats-production-text` reads. A profile with `kind = "comments"`, such as `profiles/<language>/comments/`, belongs to the comment check, and the scanner ignores it. |
 | Language adapters | `cli/.../lang/<language>/` | `LanguageAdapter`: the names of the language, the globs of its file names, the file extensions, the interpreters that the shebang of a script without an extension names, the patterns of test files with an example path, the languages whose tests run its code (`testedThrough`), the syntax of comments and string literals, the head of a declaration of a named function, and the files that a file loads by a path. A format of configuration files, such as TOML, is a language too. |
 | Detectors | `cli/.../tests/detectors/<language>/` | `Detector`: one rule for one profile, or for every language with the profile `*`. |
@@ -37,7 +37,7 @@ directories of `plugins/code-slop/`. The jar holds the plugin directory under `c
 ### Registries
 
 The language adapters, the detectors, and the mutation adapters are services of `java.util.ServiceLoader`. Each
-implementation is a public class with a constructor without parameters, listed in a file of
+implementation must be a public class with a constructor without parameters, listed in a file of
 `cli/src/main/resources/META-INF/services/` named after its interface:
 
 - `de.seuhd.codeslop.cli.lang.LanguageAdapter`;
@@ -242,8 +242,8 @@ pinned action in campus-coffee-consumption and coffee-kitty and the two `zizmor:
 
 ## Version of code-slop in a repository
 
-A repository pins one version in one place: the tool `http:code-slop-cli` of its `mise.toml`, with the URL of the jar
-of the release and its checksum, as `README.md` shows. Everything else reads the version from there:
+A repository should pin one version in one place: the tool `http:code-slop-cli` of its `mise.toml`, with the URL of the
+jar of the release and its checksum, as `README.md` shows. Everything else reads the version from there:
 
 - The launcher of the hooks runs the jar of `mise where http:code-slop-cli`, and `vendor --check` fails when the
   vendored files come from another version.
@@ -284,7 +284,8 @@ A task of the build then runs `codeSlop.cli` with `JavaExec` under its old name,
 subproject depends on `codeSlop.models`. The regular expression `pin` accepts both quote styles of TOML and the keys in
 any order. It reads only an inline table in `mise.toml`, while the runner and `vendor --check` also read the other
 configuration files of mise and a table `[tools."http:code-slop-cli"]` (consumers.md), so a repository with such a pin
-adapts the expression. A repository that needs only the library and makes the models optional reads the pin only when it
+must adapt the expression.
+A repository that needs only the library and makes the models optional should read the pin only when it
 includes the subproject, as `models/README.md` shows, so that a build without the models does not depend on the spelling
 of the pin. Because of the classifier in the pattern of the Ivy repository, a request of IntelliJ for a sources jar asks
 for a file that the release does not have. Without the classifier, the request would return the jar under the name of
@@ -353,8 +354,9 @@ Git ignores, and it replaces a file through a temporary file and an atomic move,
 ## Thresholds after a merge
 
 The coverage minimums and the thresholds of PIT are those of Coffee Kitty and campus (ADR 011), and the limit of CPD is
-measured on the code of `main` (ADR 007). After a merge, they are measured again and the new values go into ADR 011, and
-no threshold is lowered. CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
+measured on the code of `main` (ADR 007). After a merge, they must be measured again and the new values must go into
+ADR 011, and a threshold must not be lowered.
+CI runs PIT in parallel jobs over groups of packages, each with the thresholds of
 `gradle.properties`, and the last job of `cli` takes every package that the other jobs leave out. Each night, a job runs
 PIT over all of its classes and keeps the report in the cache of `main`. The build of a change runs PIT only over the
 classes that the change since that report can affect, which `mutation --tool pit --targets` chooses
@@ -419,10 +421,10 @@ or its input, and `code-slop --help` prints the usage of all commands.
 
 A repository configures code-slop in `code-slop.toml` in its root. The command line also looks for `.code-slop.toml`,
 `config/code-slop.toml`, and `.claude/code-slop/code-slop.toml`, in this order, so that a repository can keep the file
-with its other configuration or out of sight. A repository has one of these files: `Config.load` reads it, and a
-second one is an error of every command (exit code 1), so that no file can replace the configuration of another place.
-Without a file, every check uses its defaults. The hooks read the file of a commit, the first in this order when a
-commit holds two, and the baseline guard reports the second file as a `change-weakens-test` violation.
+with its other configuration or out of sight. A repository must have at most one of these files: `Config.load` reads
+it, and a second one is an error of every command (exit code 1), so that no file can replace the configuration of
+another place. Without a file, every check uses its defaults. The hooks read the file of a commit, the first in this
+order when a commit holds two, and the baseline guard reports the second file as a `change-weakens-test` violation.
 
 The file is TOML. `config/Toml.kt` reads the subset that a configuration needs, which is everything except dates and
 times, because the jar has no dependency besides the Kotlin standard library. Each check reads its own table, such as
@@ -464,8 +466,8 @@ link targets, and URLs are not prose.
 `ExemptionComment` parses every exemption, so the form of `[exemptions] after` applies to the avoided words as well,
 and no other key exempts a file or a line. `AvoidedWords.forRepository(config, root)` adds the rows of the glossary of
 `[vocabulary] glossary` that avoid a word in every sense, and the checks of the repository take their words from it.
-A further check, such as one of the messages of a program, takes an `AvoidedWords` from it, calls `find` on each line
-of its text, and skips the lines that an exemption comment covers.
+A further check, such as one of the messages of a program, must take an `AvoidedWords` from it, call `find` on each
+line of its text, and skip the lines that an exemption comment covers.
 
 ## Test scanner
 
@@ -618,9 +620,9 @@ function of Kotlin on the object, such as `this.run { }`, keeps the scope of the
   need exemptions of their own. `code-slop: allow-file <key> <reason>` covers the file. The reason needs at least two
   words, and an unknown key and an exemption of a rule that the scan checks in the file but that covers no finding are
   errors of their own (`exemption-comment`). `check-comments` keeps the exemption of a class for its body. The exemption
-  comment starts the text of its comment line, or follows a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`, in
-  a repository with comment rules that allow only some forms of comment. `ExemptionComment` parses it for the scanner,
-  `check-comments`, `check-messages`, `check-markdown`, and the writing checks.
+  comment must start the text of its comment line, or follow a pattern of `[exemptions] after`, such as `'ADR-\d{3} '`,
+  in a repository with comment rules that allow only some forms of comment. `ExemptionComment` parses it for the
+  scanner, `check-comments`, `check-messages`, `check-markdown`, and the writing checks.
 - An exemption comment without code before it continues on the next lines of its comment, up to three lines in all, so
   that it fits the line limit of its file. Line comments on consecutive lines without code before them are one comment.
   The keys stand on the first line, and the reason is the text after them on all lines, so it can start on the second
@@ -1349,7 +1351,7 @@ Coffee Kitty switches on only the feedback after an edit and keeps its commit ch
   join the findings of the tests, and the Stop guard decides on all of them with one count and the one limit
   `stop-blocks` (ADR 003). The protocol of `StopHook.tla`, which chooses the findings freely, stays the same.
 - `check-commit` applies the writing rules of commit text in the commit-msg hook of Git and after `git commit`. A commit
-  message has no place for an exemption comment, so a rule with a false positive on commit text is heuristic there.
+  message has no place for an exemption comment, so a rule with a false positive on commit text must be heuristic there.
 
 ### Posts
 
@@ -1643,7 +1645,7 @@ record that states a finding decides its state, so that a verification pass that
 again. A finding that the report does not state keeps its state. A finding that the verification pass states as
 `accepted` stays open until `review-record --accepted <record> <finding> <reason>` accepts it with a reason of two or
 more words. Without the confirmation of a verification pass, the command needs the option `--maintainer`, which stands
-for the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. The maintainer runs
+for the maintainer that ADR 016 asks for, and the finding gets `maintainer: true` in the record. The maintainer must run
 that command in a terminal, the place that Claude Code chose so that no agent runs it: it refuses `--maintainer` while
 `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, or `PI_SESSION_ID` is set, and the guard of the hooks refuses a shell
 command that holds `review-record` with `--maintainer` or that changes one of these variables ([Guard of a
@@ -1721,7 +1723,8 @@ With `[review] required = true`, `vendor` writes the hook `pre-push` into `[hook
 `check-review` through the runner without `CODE_SLOP_JAR`, so that only the jar that the mise configuration pins
 decides the push. `vendor --check` fails without a `[hooks] postinstall` of mise that sets `core.hooksPath` to that
 directory, so that `mise install` turns the hook on. A repository with its own `pre-push` keeps it: `vendor` writes
-the hook of code-slop next to it as `code-slop-pre-push`, which the own hook calls with its arguments and its standard
+the hook of code-slop next to it as `code-slop-pre-push`,
+which the own hook must call with its arguments and its standard
 input. `vendor --check` fails when the own hook does not run `code-slop-pre-push` as a command before the script
 ends (`HookCall`). It reads the top-level commands of the script with `ShellCommands` of the language adapters and
 follows the reserved words of compound commands: A call by the path, through `exec`, `sh`, or `bash` counts, and a

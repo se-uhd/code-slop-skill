@@ -64,38 +64,38 @@ user that no check compares the chart with the model (`diagrams-derived-from-mod
 
 ## Write the model
 
-- One model covers one flow (`model-order-dependent-flows`). The comment at the top of the module names the requirements
-  and the classes that it follows.
+- One model must cover one flow (`model-order-dependent-flows`). The comment at the top of the module must name the
+  requirements and the classes that it follows.
 - For a model of existing code, give each check of the code a named operator and name the function in a comment, such as
   `CanCancel` for the function `cancel` of an order service (`small-model-named-steps`).
-- Each rule that the stakeholder accepts is an INVARIANT in the `.cfg`. A rule about information that the model does not
-  hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold
+- Each rule that the stakeholder accepts must be an INVARIANT in the `.cfg`. A rule about information that the model
+  does not hold needs a new variable. A broken rule is a finding, so do not change the rule to make it hold
   (`rules-as-invariants`).
-- `Next` is a disjunction of named actions, such as `Place \/ Pay \/ Cancel`, because the view labels each step by
-  its action and the replay test maps each action to a function (`small-model-named-steps`).
-- Small constants, such as `MaxItems = 2`, and an order of events instead of a clock keep the number of states small.
-  For example, a model of a time window can store the age of each payment as "recent" or "old" and close the windows
-  in the order of the payments (`small-model-named-steps`).
+- `Next` must be a disjunction of named actions, such as `Place \/ Pay \/ Cancel`, because the view labels each step
+  by its action and the replay test maps each action to a function (`small-model-named-steps`).
+- Use small constants, such as `MaxItems = 2`, and an order of events instead of a clock to keep the number of states
+  small. For example, a model of a time window can store the age of each payment as "recent" or "old" and close the
+  windows in the order of the payments (`small-model-named-steps`).
 - The command reports a state without a next step as the broken rule `NoDeadlock`. When such a state is a correct end,
   add an action that only this state enables and that changes no variable. The command does not support a CONSTRAINT,
   with which TLC leaves out the steps from the states at the bound, or a PROPERTY.
 
 ## Write the view
 
-The view gives the chart the words of its reader (`statechart-in-reader-words`). On the JVM, it implements `ChartView`
-of the library `code-slop-models`.
+The view gives the chart the words of its reader (`statechart-in-reader-words`). On the JVM, it must implement
+`ChartView` of the library `code-slop-models`.
 
 - `state()` maps a model state to its label, after the labels of its parent states, such as
-  `listOf("The order is paid", "A customer can cancel the order")`. A label states the property that defines the
+  `listOf("The order is paid", "A customer can cancel the order")`. A label must state the property that defines the
   state, with the terms of `GLOSSARY.md`, not the names of variables. Model states with the same label become one chart
   state.
-- `title` names the flow and its requirements in the words of the stakeholder, such as "Order of a customer (FR-2,
+- `title` must name the flow and its requirements in the words of the stakeholder, such as "Order of a customer (FR-2,
   FR-5)". The caption names the TLA+ model as the source of the chart, so that a reader knows that TLC derived
   every state and step and that a test checks the model against the code.
-- `step()` maps a step to the label of its arrow, or returns null to hide the step. A label names the actor in the third
-  person, such as "a customer cancels an order" or "a clerk refunds an order". The reader of the chart is a
-  stakeholder or a reviewer, not an actor in the model, so a label never says "you". A label says "a customer", not
-  "the customer", because no label refers to a customer that the reader already knows.
+- `step()` maps a step to the label of its arrow, or returns null to hide the step. A label must name the actor in the
+  third person, such as "a customer cancels an order" or "a clerk refunds an order". The reader of the chart is a
+  stakeholder or a reviewer, not an actor in the model, so a label must never say "you". A label must say "a customer",
+  not "the customer", because no label refers to a customer that the reader already knows.
 - `rules` maps each INVARIANT to the sentence that the stakeholder accepted.
 - `panels` splits the chart into panels side by side, such as one for the steps of a customer and one for the steps of a
   clerk. Each panel draws every state and the arrows of the actions that it lists. The command fails unless exactly one
@@ -118,7 +118,7 @@ of the library `code-slop-models`.
 
 ## Link the model to the code
 
-A model of existing code gets a replay test (`replay-model-steps-on-code`), which the file `readme` names for each
+A model of existing code must get a replay test (`replay-model-steps-on-code`), which the file `readme` names for each
 model:
 
 - The test runs TLC with a larger bound than the chart, in a configuration of its own, such as `<Model>Replay.cfg`. For
@@ -135,12 +135,12 @@ model:
   count that the code stores means that the test builds each state a second time with each count raised to that limit
   (`replay-model-bounds-at-limits`).
 
-A model of concurrent requests has no chart. It extends the model of one request and computes the result of each
+A model of concurrent requests has no chart. It must extend the model of one request and compute the result of each
 request with its operators, which the replay test of the model of one request checks against the code. Its rule
 `Serializable` requires that the requests end in a state that some order of the same requests reaches one after
-another. When the code uses transactions, locks, or versions, its test checks the model with and without each of these
-mechanisms. The test also checks each assumption of the model in the code, such as the transaction of each function and
-the function that reads a row with a lock (`test-model-assumptions`).
+another. When the code uses transactions, locks, or versions, its test must check the model with and without each of
+these mechanisms. The test must also check each assumption of the model in the code, such as the transaction of each
+function and the function that reads a row with a lock (`test-model-assumptions`).
 
 [`docs/models/jvm.md`](https://github.com/se-uhd/code-slop-skill/blob/main/docs/models/jvm.md) of
 code-slop shows how a JVM app connects its functions to the actions and how the tests find them.

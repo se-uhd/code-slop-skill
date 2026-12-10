@@ -21,8 +21,9 @@
 #   change of mise.toml affects no class when it changes only comment lines, blank lines, and the pins of
 #   $unreadTools.
 # - merge joins the reports that the <shards> shards of a full run of the job keep in build/pit-parts/<shard>/ into the
-#   report of the job in build/pit-reports/, which CI keeps for the runs of later changes. It fails unless all shards
-#   split by the same report and no class ran in two shards.
+#   report of the job in build/pit-reports/, which CI keeps for the runs of later changes. A single report can also be
+#   in build/pit-parts/ itself, where actions/download-artifact puts the files of an artifact when a pattern matches
+#   only that one. It fails unless all shards split by the same report and no class ran in two shards.
 # - dependencies downloads the dependencies that the Gradle runs of the other modes read, without a run of PIT, and
 #   packs the dependency cache of Gradle into <archive>. One job of a CI run does this for its jobs of PIT. These jobs
 #   read the archive that PIT_DEPENDENCIES names and run Gradle offline, so that they send no request to Maven Central
@@ -161,9 +162,13 @@ pitShard() {
 
 if [ "$mode" = merge ]; then
     count=$packages parts=()
-    for part in build/pit-parts/*/; do
-        [ ! -d "$part" ] || parts+=("$part")
-    done
+    if [ -f build/pit-parts/commit ]; then
+        parts=(build/pit-parts/)
+    else
+        for part in build/pit-parts/*/; do
+            [ ! -d "$part" ] || parts+=("$part")
+        done
+    fi
     if [ "${#parts[@]}" -ne "$count" ]; then
         echo "pit-job.sh: the job has $count shards, but build/pit-parts/ holds the reports of ${#parts[@]}" >&2
         exit 1

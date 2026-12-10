@@ -30,7 +30,7 @@ unchanged, and so do `<review-dir>/references/briefs.md` and `<review-dir>/refer
   exists. The target is the working tree, with its untracked files. When the diff is empty, stop and ask for a range.
 - A commit range: `<a>..<b>` reviews the diff from `<a>` to `<b>`, and `<a>...<b>` the diff from their merge base.
   `empty..<b>` reviews the whole tree of `<b>` from the empty tree, as the check of a push names the first push of a
-  repository. Steps 1 and 8 pass `--base empty`, and step 3 writes the diff from the empty tree in the copy:
+  repository. In steps 1 and 8, pass `--base empty`, and in step 3, write the diff from the empty tree in the copy:
 
   ```sh
   empty=$(git -C "$scratch/base" hash-object -t tree /dev/null)
@@ -65,10 +65,10 @@ The changed lines are the added and the deleted lines of the files that need an 
 working tree. The line `lines:` of the plan of step 1 gives them. The limit of a short review holds for the chain
 of reviews since the last full review of the branch, so that many small reviews do not cost less than one batch. The
 line `chain:` gives the lines of that chain, and the line `kind:` the kind by both. When the check of a push, the
-reminder of the hooks, or the user asks for a full review, the review is full.
+reminder of the hooks, or the user asks for a full review, the review must be full.
 
 Each changed file needs the areas of the first row of this table that matches it, and the line `areas:` of the plan
-lists them as `review-record` counts them. The review checks each area that a changed file needs, so that a
+lists them as `review-record` counts them. The review must check each area that a changed file needs, so that a
 mechanical change gets fewer reviewers.
 
 | Changed file | Areas |
@@ -108,7 +108,7 @@ When no changed file needs an area, the change needs no review. Tell the user, a
    `pull/<n>/head` of GitHub or `merge-requests/<n>/head` of GitLab. Check it out there. Fetch the commit of the
    target branch the same way, and take the merge base with it as the base. Write the diff to `<scratch>/change.diff`
    with `git -C "$scratch/base" diff <base> HEAD`. The first version of the report, which step 2 of
-   `adversarial-review` writes, already names the kind, its reason, and the areas.
+   `adversarial-review` writes, must already name the kind, its reason, and the areas.
 
 4. **Deterministic checks.** Run the commands of step 3 of `adversarial-review` on the change, with the copy as the
    working directory. Run `check-markdown`, `check-comments`, and `check-messages` with the changed files. Run
@@ -119,19 +119,19 @@ When no changed file needs an area, the change needs no review. Tell the user, a
 
 5. **Reviewers.** Do step 4 of `adversarial-review` with the subagents of the kind: In a full review, start one
    reviewer for each area of step 2. In a short review, start one reviewer with all these areas in its brief. The
-   scope of each brief is the range `<base>..<target>`, `<scratch>/change.diff`, and the changed files, which each
+   scope of each brief must be the range `<base>..<target>`, `<scratch>/change.diff`, and the changed files, which each
    reviewer reads whole. Add the text of the section "Addition to the brief of a reviewer of a change" of
    `<skill-dir>/references/briefs.md` to each brief, with the claims of the change and the places that the author is
    unsure about. End each brief with the line of the section "Line of the run" of that file. Its values are the run ID
    of step 1, the full commit ID of the base or `empty`, and the target that step 1 printed. The prompt of each
-   subagent is the full text of its brief, never the path of a file that holds it, because the hooks find the
+   subagent must be the full text of its brief, never the path of a file that holds it, because the hooks find the
    subagents of the review by this text.
 
 6. **Merge and disproving pass.** Do steps 5 and 6 of `adversarial-review` with the disprovers of the kind. Start one
    disprover also when no finding survives the merge, because the record of the review needs it. End the brief of each
    disprover with the line of the run of step 5.
 
-7. **Report.** Do step 7 of `adversarial-review`. The report goes to `build/code-slop/adversarial-review-diff.md`, or
+7. **Report.** Do step 7 of `adversarial-review`. Write the report to `build/code-slop/adversarial-review-diff.md`, or
    to the path of `--report`, with its section 8, "Outside the diff".
 
 8. **Record.** In the repository, run the command below, where `$report` is the path of the report. Use
@@ -169,13 +169,13 @@ head of the record, and the target is the working tree or a commit that the user
 1. **Scope and record.** Do step 1 above with the head of the record as the base. Find the folder of the record below
    `$(git rev-parse --git-common-dir)/code-slop/reviews/`. It holds the record, with the state of each finding, and
    the copy of its report, with the evidence. The ref `refs/code-slop/reviews/<record id>` points to the head of the
-   record. A record has at most one verification pass, so a later pass starts from the record of the last pass, which
-   `review-record` names when it refuses another one.
+   record. A record can have at most one verification pass, so a later pass must start from the record of the last
+   pass, which `review-record` names when it refuses another one.
 
 2. **Size of the fix.** The production files of the fix are its changed files without the tests, the test data, the
    changelog, and the files in `docs/`. Each production file of the fix has to be in the line `Files:` of an open
    finding. The tests, the test data, and the production files of the fixes since the last full review of the branch
-   can have at most `[review] verify-lines` changed lines, 200 by default. When the fix breaks one of these limits,
+   may have at most `[review] verify-lines` changed lines, 200 by default. When the fix breaks one of these limits,
    tell the user, and run a full review from the base of the last full review to the target instead.
 
 3. **Scratch copy and checks.** Do step 3 above, and copy the ref of the record into the copy, where `$record` is
@@ -191,14 +191,14 @@ head of the record, and the target is the working tree or a commit that the user
    `<scratch>/previous.md`, word for word with its evidence.
 
 4. **Verifier.** Start one subagent with the brief of the verification pass of `<review-dir>/references/briefs.md`.
-   Its brief gets the reasons of acceptance that the record holds or that the user names, and the addition for a
-   change, with the claims of the fixes. It ends with the line of the run, whose base is the commit ID of the ref of
+   Add to its brief the reasons of acceptance that the record holds or that the user names, and the addition for a
+   change, with the claims of the fixes. End it with the line of the run, whose base is the commit ID of the ref of
    the record.
 
-5. **Report, record, and answer.** Do step 7 above with the kind `verify`. Section 3 of the report lists each finding
-   of the record with the status of its verdict, and the new findings of the subagent. Then do steps 8 and 9 above
-   with `--kind verify --previous <record id>`, and with the commit ID of `refs/code-slop/reviews/<record id>` as the
-   base, which the line of the run names as well. The record takes the state of each finding from the verifier. For
+5. **Report, record, and answer.** Do step 7 above with the kind `verify`. Section 3 of the report must list each
+   finding of the record with the status of its verdict, and the new findings of the subagent. Then do steps 8 and 9
+   above with `--kind verify --previous <record id>`, and with the commit ID of `refs/code-slop/reviews/<record id>` as
+   the base, which the line of the run names as well. The record takes the state of each finding from the verifier. For
    each finding with the status `accepted`, name the command that records the acceptance, `code-slop review-record
    --root <root> --accepted <new record id> <finding id> <reason>`. An acceptance that the pass does not confirm needs
    the maintainer, who records it in a terminal outside the session. Tell the user so, and record no such acceptance

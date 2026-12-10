@@ -5,23 +5,23 @@ files instead.
 
 | Key | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
-| conventional-commit-subject | The subject is type(scope): description | deterministic | `check-commit` |
-| short-commit-subject | The subject has at most the characters that the repository allows | deterministic | `check-commit` |
-| no-period-after-subject | The subject does not end with a period | deterministic | `check-commit` |
-| blank-line-after-subject | A blank line separates the subject from the body | deterministic | `check-commit` |
-| body-holds-only-bullets | A body of bullets holds only bullets and their continuation lines | deterministic | `check-commit` |
-| short-commit-bullet | A bullet has at most two lines | deterministic | `check-commit` |
-| short-commit-body-lines | A line of the body has at most the characters that the repository allows | deterministic | `check-commit` |
-| limited-number-of-bullets | A body of bullets has one to five bullets | deterministic | `check-commit` |
-| trailers-come-last | The trailers form the last paragraph | deterministic | `check-commit` |
-| short-summary-sentence | A summary before the bullets is one sentence of at most 25 words | deterministic | `check-commit` |
+| conventional-commit-subject | Write the subject as type(scope): description | deterministic | `check-commit` |
+| short-commit-subject | Limit the subject to the number of characters that the repository allows | deterministic | `check-commit` |
+| no-period-after-subject | Do not end the subject with a period | deterministic | `check-commit` |
+| blank-line-after-subject | Separate the subject from the body with a blank line | deterministic | `check-commit` |
+| body-holds-only-bullets | Put only bullets and their continuation lines in a body of bullets | deterministic | `check-commit` |
+| short-commit-bullet | Limit a bullet to two lines | deterministic | `check-commit` |
+| short-commit-body-lines | Limit a line of the body to the number of characters that the repository allows | deterministic | `check-commit` |
+| limited-number-of-bullets | Give a body of bullets one to five bullets | deterministic | `check-commit` |
+| trailers-come-last | Put the trailers in the last paragraph | deterministic | `check-commit` |
+| short-summary-sentence | Limit a summary before the bullets to one sentence of at most 25 words | deterministic | `check-commit` |
 
 ## Rules
 
-### conventional-commit-subject: The subject is type(scope): description
+### conventional-commit-subject: Write the subject as type(scope): description
 
-The subject starts with a type from the list of the repository and an optional scope in parentheses. An optional `!` for
-a breaking change, a colon, and one space follow, and then a description that does not start with a space.
+The subject must start with a type from the list of the repository and an optional scope in parentheses. An optional `!`
+for a breaking change, a colon, and one space must follow, and then a description that does not start with a space.
 
 Why: The type sorts the history and the changelog, and a release tool reads the `!`.
 
@@ -35,9 +35,9 @@ References:
 
 - Conventional Commits 1.0.0
 
-### short-commit-subject: The subject has at most the characters that the repository allows
+### short-commit-subject: Limit the subject to the number of characters that the repository allows
 
-Where the repository sets a limit, such as 72 characters, the subject has at most that many code points.
+Where the repository sets a limit, such as 72 characters, the subject must have at most that many code points.
 
 Why: 72 characters fit the one-line logs of the tools and leave room for the type and the scope.
 
@@ -49,9 +49,9 @@ References:
 
 - git-commit(1), section DISCUSSION: a short first line that summarizes the change
 
-### no-period-after-subject: The subject does not end with a period
+### no-period-after-subject: Do not end the subject with a period
 
-Where the configuration of the repository asks for it, the subject is a title, not a sentence, and ends without a
+Where the configuration of the repository asks for it, the subject must be a title, not a sentence, and end without a
 period.
 
 Why: A period spends a character of the subject and differs from the rest of the history.
@@ -60,10 +60,10 @@ Fix: Delete the period.
 
 Exemption: None.
 
-### blank-line-after-subject: A blank line separates the subject from the body
+### blank-line-after-subject: Separate the subject from the body with a blank line
 
-The second line is blank. A repository can require a body, and a body of bullets has at least one bullet after an
-optional summary (`short-summary-sentence`).
+The second line must be blank. A repository can require a body, and a body of bullets must have at least one bullet
+after an optional summary (`short-summary-sentence`).
 
 Why: Git and its tools take the first line as the subject. The body states why the change was made.
 
@@ -75,11 +75,11 @@ References:
 
 - git-commit(1), section DISCUSSION: a blank line after the first line
 
-### body-holds-only-bullets: A body of bullets holds only bullets and their continuation lines
+### body-holds-only-bullets: Put only bullets and their continuation lines in a body of bullets
 
-In a repository that chooses a body of bullets, each line of the body after the summary (`short-summary-sentence`)
-starts a bullet with `"- "` or continues the bullet above it with two spaces. A blank line separates only the summary
-and the trailers.
+In a repository that chooses a body of bullets, each line of the body after the summary (`short-summary-sentence`) must
+start a bullet with `"- "` or continue the bullet above it with two spaces. A blank line separates only the summary and
+the trailers.
 
 Why: Bullets keep each reason short and separate, and a check can count them.
 
@@ -87,9 +87,9 @@ Fix: Turn a paragraph into bullets, and indent a wrapped line by two spaces.
 
 Exemption: A free body, the default of Conventional Commits, holds any text.
 
-### short-commit-bullet: A bullet has at most two lines
+### short-commit-bullet: Limit a bullet to two lines
 
-In a body of bullets, a bullet has at most two lines. A longer argument goes into a decision record.
+In a body of bullets, a bullet must have at most two lines. A longer argument should go into a decision record.
 
 Why: A bullet of three lines states more than one point or explains what a record should hold.
 
@@ -97,9 +97,9 @@ Fix: Split the bullet, or move the argument into a decision record and name it.
 
 Exemption: A free body has no bullets.
 
-### short-commit-body-lines: A line of the body has at most the characters that the repository allows
+### short-commit-body-lines: Limit a line of the body to the number of characters that the repository allows
 
-Where the repository sets a limit, such as 72 characters, each line of the body has at most that many code points.
+Where the repository sets a limit, such as 72 characters, each line of the body must have at most that many code points.
 
 Why: A log in a terminal of 80 columns indents the body by four spaces.
 
@@ -107,9 +107,9 @@ Fix: Wrap the line, and in a body of bullets indent the continuation by two spac
 
 Exemption: The trailers are not counted.
 
-### limited-number-of-bullets: A body of bullets has one to five bullets
+### limited-number-of-bullets: Give a body of bullets one to five bullets
 
-A body of bullets has at least one bullet and at most five.
+A body of bullets must have at least one bullet and at most five.
 
 Why: A change that needs more than five reasons is several changes.
 
@@ -117,10 +117,10 @@ Fix: Split the commit, or merge bullets that state the same reason.
 
 Exemption: A free body has no bullets.
 
-### trailers-come-last: The trailers form the last paragraph
+### trailers-come-last: Put the trailers in the last paragraph
 
-Trailers such as `Co-Authored-By:` form the last paragraph, after a blank line, and every line of that paragraph is a
-trailer. A trailer is a token, a colon, and a space, or a token, a space, and `#`, such as `Refs #12`, and
+Trailers such as `Co-Authored-By:` must form the last paragraph, after a blank line, and every line of that paragraph
+must be a trailer. A trailer is a token, a colon, and a space, or a token, a space, and `#`, such as `Refs #12`, and
 `BREAKING CHANGE` is a token.
 
 Why: Tools read the trailers from the last paragraph only.
@@ -134,12 +134,12 @@ References:
 - git-interpret-trailers(1)
 - Conventional Commits 1.0.0, the footers of a message
 
-### short-summary-sentence: A summary before the bullets is one sentence of at most 25 words
+### short-summary-sentence: Limit a summary before the bullets to one sentence of at most 25 words
 
-A body of bullets may open with one sentence that summarizes the change. It ends with a period, has at most 25 words on
-at most two lines, and a blank line and the bullets follow it. A repository can allow more sentences or no summary. A
-paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An abbreviation such as
-`e.g.` and a version such as 1.6.0 do not end the sentence, and a code span or a quotation counts as one word.
+A body of bullets may open with one sentence that summarizes the change. It must end with a period and have at most 25
+words on at most two lines, and a blank line and the bullets must follow it. A repository can allow more sentences or no
+summary. A paragraph counts as the summary when its first line starts with no space, `-`, `*`, or `+`. An abbreviation
+such as `e.g.` and a version such as 1.6.0 do not end the sentence, and a code span or a quotation counts as one word.
 
 Why: A change of several parts can need one sentence on its purpose that no single bullet states. The limits keep that
 sentence a summary, and the reasons stay in the bullets.

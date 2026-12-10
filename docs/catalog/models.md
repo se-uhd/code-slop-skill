@@ -26,7 +26,8 @@ The behavior of a feature can depend on the order of the steps of one or more ac
 and
 canceling an order. For such a feature, write a behavior model of the flow, and let a model checker explore every
 state
-that the steps reach. One model covers one flow, and its header lists the requirements and the code that it
+that the steps reach. Write one model for each flow, and list in its header the requirements and the code that
+it
 follows.
 
 
@@ -45,11 +46,11 @@ Exemption: A flow of one step without shared state needs no model.
 
 ### rules-as-invariants: State each accepted rule as an invariant, and treat a broken rule as a finding
 
-Each rule that the stakeholder accepts is an invariant that the checker checks in every state. A rule about
-information
-that the model does not hold needs a new variable. A state without a next step breaks a rule unless the
-model marks it
-as a correct end. An assertion of a structure model is checked in the same way.
+Each rule that the stakeholder accepts must be an invariant that the checker checks in every state. A rule
+about
+information that the model does not hold needs a new variable. A state without a next step breaks a rule unless
+the
+model marks it as a correct end. An assertion of a structure model is checked in the same way.
 
 
 Why: A rule that is weakened until it holds hides the fault that the checker found.
@@ -65,11 +66,12 @@ Exemption: A rule that the stakeholder rejects leaves the model, and the commit 
 
 ### small-model-named-steps: Keep the model small and name every step
 
-The next-state relation is a choice between named actions, so that a view labels each step by its action and a
-replay
-test maps each action to a function. Each check of the code is a named predicate whose comment names the
-function that
-it follows. Small constants and an order of events in place of a clock keep the number of states
+The next-state relation should be a choice between named actions, so that a view labels each step by its action and
+a
+replay test maps each action to a function. Each check of the code should be a named predicate whose comment names
+the
+function that it follows. Small constants and an order of events in place of a clock keep the number of
+states
 small.
 
 
@@ -88,12 +90,12 @@ Exemption: A model of concurrent requests that only a rule checks, without a cha
 
 ### diagrams-derived-from-model: Derive each diagram from its model, and fail the build when a committed diagram differs
 
-A statechart is derived from the state graph that the checker writes, and a class diagram from the structure
+A statechart must be derived from the state graph that the checker writes, and a class diagram from the structure
 model,
-including the multiplicities that the model finder derives. The repository commits the source and the rendering
-of
-each diagram, and the build regenerates both and fails when one differs. The comparison of a rendering uses
-its
+including the multiplicities that the model finder derives. The repository must commit the source and the
+rendering of
+each diagram, and the build must regenerate both and fail when one differs. The comparison of a rendering
+uses its
 embedded source, because the rendering depends on the fonts of the platform.
 
 
@@ -108,21 +110,21 @@ Exemption: None.
 
 ### statechart-in-reader-words: Label a statechart in the words of its reader
 
-The reader judges the behavior: the stakeholder of a requirement, a student, or a reviewer. A state label states
+The reader judges the behavior: the stakeholder of a requirement, a student, or a reviewer. A state label must state
 the
 property that defines the state, in the terms of the glossary, not the names of variables. Model states with
 the
-same label form one chart state. A step label names the actor in the third person with an indefinite article,
+same label form one chart state. A step label must name the actor in the third person with an indefinite article,
 such
-as "a customer cancels an order", and never says "you". A view may hide a step. The title names the flow and
+as "a customer cancels an order", and never say "you". A view may hide a step. The title must name the flow and
 its
-requirements, and the caption names the model as the source of the chart. Each rule has the sentence that
+requirements, and the caption must name the model as the source of the chart. Each rule must have the sentence that
 the
-stakeholder accepted, and the chart marks each state that breaks a rule. A chart with more than about 20 arrows
-is
-split into panels or merges the states that behave the same for the reader. Two states that break different
-rules
-stay apart.
+stakeholder accepted, and the chart must mark each state that breaks a rule. A chart with more than about 20
+arrows
+should be split into panels or merge the states that behave the same for the reader. Two states that break
+different
+rules must stay apart.
 
 
 Why: The stakeholder reviews the chart, not the model. A label in the words of the code makes the stakeholder read
@@ -138,11 +140,11 @@ Exemption: None.
 
 ### report-model-to-stakeholder: Report the chart, each broken rule and its shortest path, and what the model leaves out
 
-The reviewer of a model gets the chart and the sentence of each broken rule. Each broken rule comes with the
-shortest
-path to a state that breaks it, in the words of the chart. The reviewer also gets the parts of the behavior
-that the
-model leaves out, such as its bounds.
+The reviewer of a model must get the chart and the sentence of each broken rule. Each broken rule must come with
+the
+shortest path to a state that breaks it, in the words of the chart. The reviewer must also get the parts of the
+behavior
+that the model leaves out, such as its bounds.
 
 
 Why: A stakeholder can judge a path of five steps but not a state graph, and a model that hides its bounds claims
@@ -158,15 +160,17 @@ Exemption: None.
 
 ### replay-model-steps-on-code: Replay every step of the model on the code
 
-A model of existing code has a replay test. The checker writes the complete state graph, with a larger bound than
+A model of existing code should have a replay test. The checker should write the complete state graph, with a
+larger
+bound than the chart. For each step, the test should build the state before the step in the code in several
+ways.
+Examples are other orders of the earlier steps and a value at a limit of the code. Then the test should call
 the
-chart. For each step, the test builds the state before the step in the code in several ways. Examples are other
-orders
-of the earlier steps and a value at a limit of the code. Then the test calls the function that the action
-names, and it
-compares the state of the code with the state after the step. A refused request must fail with the
-error of its action
-and change nothing. Random walks start at an initial state and let the code build its own state.
+function that the action names and compare the state of the code with the state after the step. A refused request
+must
+fail with the error of its action and change nothing. Random walks should start at an initial state and let the
+code
+build its own state.
 
 
 Why: Without a replay, the model checks a design that the code may not follow, and the diagram shows behavior that
@@ -184,13 +188,13 @@ Exemption: A model of a design that has no code yet has no replay test until the
 
 ### map-actions-to-functions: Map each action to a function, and each function to an action or a reason
 
-The mapping between the model and the code is complete in both directions, and the tests of the repository check
-it.
-Each action of the next-state relation names the function that takes the step. Each function of the interface of
+The mapping between the model and the code must be complete in both directions, and the tests of the repository
+must
+check it. Each action of the next-state relation must name the function that takes the step. Each function of
 the
-modeled unit is an action, a query that changes nothing, or left out with a reason. Two tests fail when either
-side
-has no counterpart.
+interface of the modeled unit must be an action, a query that changes nothing, or left out with a reason. Two tests
+fail
+when either side has no counterpart.
 
 
 Why: The replay does not cover a new function without an action in the model, or an action that no function takes.
@@ -204,11 +208,11 @@ Exemption: None.
 
 ### replay-model-bounds-at-limits: Replay the bounds of the model at the limits of the code
 
-A class of input values in the model becomes a concrete value at its limit in the replay, such as a note of the
-largest
-length for "longest" and one character more for "too long". A bound of the model that stands for a limit
-of the code is
-replayed at that limit, such as each count raised to the largest value that the code stores.
+A class of input values in the model should become a concrete value at its limit in the replay, such as a note of
+the
+largest length for "longest" and one character more for "too long". A bound of the model that stands for a limit
+of
+the code should be replayed at that limit, such as each count raised to the largest value that the code stores.
 
 
 Why: The bounds keep the model small (`small-model-named-steps`), and a fault that needs larger values stays hidden
@@ -226,9 +230,9 @@ Exemption: A bound without a counterpart in the code, such as the number of user
 
 A model of concurrent requests assumes mechanisms of the code, such as transactions, locks, versions, or an order
 of
-reads. A test checks each assumption in the code, and the checker shows that a rule breaks without each
-mechanism.
-Such a test may check an implementation detail, because the verdict of the model depends on it.
+reads. A test must check each assumption in the code, and the checker must show that a rule breaks without
+each
+mechanism. Such a test may check an implementation detail, because the verdict of the model depends on it.
 
 
 Why: A model that holds only with a lock proves nothing when the code does not take the lock.
@@ -242,13 +246,14 @@ Exemption: None.
 
 ### structure-model-matches-classes: Check a structure model against the classes in both directions
 
-A structure model has an entity for each stored class, a field for each property except the metadata of storage, and
-an
-enumeration for each enum of a property. A test of the repository fails for a class without an entity and for an
-entity
-without a class. A list can name a class that the model leaves out, with the reason, such as a view that a
-service
-computes. The multiplicity of a field matches the property: a required value, an optional value, or a
+A structure model must have an entity for each stored class, a field for each property except the metadata of
+storage,
+and an enumeration for each enum of a property. A test of the repository must fail for a class without an
+entity and for
+an entity without a class. A list can name a class that the model leaves out, with the reason, such as a
+view that a
+service computes. The multiplicity of a field must match the property: a required value, an optional value,
+or a
 collection.
 
 
@@ -263,15 +268,15 @@ Exemption: None.
 
 ### value-rules-match-model: Check every place that states a value rule against the model
 
-The structure model states each value rule once: a predicate for the accepted values of a property and a named bound
-for
-each limit, such as a largest length. A test of the repository reads every place in the code that states a bound.
-Such a
-place is a constant, an annotation of the API, a constraint of a domain class, the width of a column, or a
-constraint of
-the database. The test compares each bound with the bound of the model. It sends a value at each limit to
-the code and
-compares the refusal with the predicate.
+The structure model should state each value rule once: a predicate for the accepted values of a property and a
+named
+bound for each limit, such as a largest length. A test of the repository should read every place in the code that
+states
+a bound. Such a place is a constant, an annotation of the API, a constraint of a domain class, the width of a
+column, or
+a constraint of the database. The test should compare each bound with the bound of the model. It should send
+a value at
+each limit to the code and compare the refusal with the predicate.
 
 
 Why: A value that one layer accepts and another refuses passes every test of a single layer and fails in production.

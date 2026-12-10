@@ -50,7 +50,7 @@ or `scope-required` is a failure of the check.
 | `scissors` | `true` | whether a message file ends at the scissors line |
 | `trim-trailing-whitespace` | `true` | whether a line loses its trailing whitespace before the checks |
 
-The commit messages of code-slop itself have a required body of bullets, a scope of lowercase letters, digits, and
+The commit messages of code-slop itself must have a body of bullets, a scope of lowercase letters, digits, and
 hyphens, lines of at most 72 characters, and a subject without a period at the end:
 
 ```toml
@@ -183,7 +183,7 @@ with an anchor of one of its headings or without one, such as `ARCHITECTURE.md#c
 `external` is `External: <link> <reason>`, with the text of `external-prefix` in place of `"External: "`.
 
 `short-doc-comment` has no default limit, because the doc comments of other repositories differ too much
-([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository sets the limits from the
+([measurements.md](measurements.md#comment-rules-on-third-party-code)). A repository should set the limits from the
 distribution of its own doc comments, and a table that names `short-doc-comment` in `rules` without a limit is a failure
 of the check.
 
@@ -211,7 +211,8 @@ library in a language whose comment profile names one, which only the profile of
 file without a shebang outside the tests, which runs only in a script that sources it, such as `lib/common.sh` with
 `# shellcheck shell=bash`. Each function outside the function bodies of a library is a contract, and an exemption
 comment `code-slop: allow contract-has-doc-comment <reason>` above a function exempts it. A repository without this
-convention sets only `[writing] kinds = ["comment"]`, and then `check-comments` applies only the writing rules, to the
+convention should set only `[writing] kinds = ["comment"]`,
+and then `check-comments` applies only the writing rules, to the
 comments of every language that code-slop reads. The comment rules apply only to the languages of `languages`. A file
 without an extension has the language whose interpreter its shebang names, such as `shell` for `#!/usr/bin/env bash`, in
 every check, in `code-slop writing`, and in the test scanner. Without both tables, `check-comments` checks nothing and
@@ -264,8 +265,8 @@ out of `check-comments`, as it stays out of the test scanner. Kotlin has the det
 `check-comments` in a comment outside a directive, and `catalog --check` in a catalog or a profile of this repository. A
 word or a phrase matches as a whole word in any case, so a plural needs an entry of its own, and the words of a phrase
 match across any space or hyphen on one line, in the writing rules also across the lines of a paragraph. Code spans,
-code blocks, link targets, and URLs are not prose, so a quoted name stays in a code span. The message names the text to
-use instead.
+code blocks, link targets, and URLs are not prose, so a quoted name must stay in a code span. The message names the text
+to use instead.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -380,7 +381,8 @@ of each profile that has commands, as the profiles of the shell and AppleScript 
 in the calls of `error` and `debug`, and a unit of systemd has none.
 
 A repository that keeps its messages in one place, so that a test compares a message by its name and not by its
-wording, names that place. `variables` names the variables whose values are messages: the string literals of the value
+wording, should name that place.
+`variables` names the variables whose values are messages: the string literals of the value
 that `=` or `+=` assigns, also to an element such as `MESSAGES[key]=`, up to the bracket that closes the value or else
 up to the end of its line. seuhd-infra keeps the messages of a script in the table `MESSAGES+=([usage]='Usage: ...')`.
 `files` names the files whose string literals are all messages, such as `src/extension/texts.ts` of pi-mattermost,
@@ -453,7 +455,7 @@ from the rules that the comment names, and `allow-file` exempts the whole file. 
 line after code, the rest of its comment, or, as the last line of its comment, the comment or the declaration right
 below it, and never a comment inside the body of that declaration. In `check-messages` and the test scanner, it covers
 its own line, or the statement after its comment and the block that the statement opens. It needs known rule keys and
-a reason of at least two words, and it starts the text of its comment line. The catalog gives the comment rules
+a reason of at least two words, and it must start the text of its comment line. The catalog gives the comment rules
 `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` exemptions of their own, so an exemption comment
 exempts none of them. In `check-comments`, the lines of a valid exemption comment or a `code-slop: follows` marker do
 not count as comment text, and the rest of its comment still counts.
@@ -475,7 +477,8 @@ code before them are one comment, and in Markdown the exemption comment continue
 | --- | --- | --- |
 | `after` | none | patterns that come right before `code-slop:`, such as `'ADR-\d{3} '` |
 
-A repository with comment rules that allow only some forms of comment sets `after`, so that the exemption comment stands
+A repository with comment rules that allow only some forms of comment should set `after`,
+so that the exemption comment stands
 inside such a comment, as in `// ADR-024 code-slop: allow skip-without-reason <reason>`. A bare exemption comment is
 then invalid, and the comment rules check it as any other comment. `LineComment` of `code-slop-detekt` has no exception
 for exemption comments, because the comment forms of Kotlin already accept one inside a pointer. A pointer whose first

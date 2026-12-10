@@ -11,10 +11,10 @@ import kotlin.io.path.readText
 
 /**
  * The detectors of the comment rules `comment-is-a-pointer`, `short-pointer`, and `short-doc-comment` for every
- * language without a native tool. A doc comment is short, and any other comment is a short pointer to a decision
- * record, a document, or an external constraint. A pointer names a record by the value of its number, so `ADR-1` names
- * `0001-cache.md`. A pointer with an exemption comment on its first line has the lines of an external constraint. A
- * rule that `[comments] rules` leaves out is not checked.
+ * language without a native tool. A doc comment must be short, and any other comment must be a short pointer to a
+ * decision record, a document, or an external constraint. A pointer names a record by the value of its number, so
+ * `ADR-1` names `0001-cache.md`. A pointer with an exemption comment on its first line has the lines of an external
+ * constraint. A rule that `[comments] rules` leaves out is not checked.
  */
 class CommentRules(
     private val root: Path,

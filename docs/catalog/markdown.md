@@ -5,21 +5,21 @@ files instead.
 
 | Key | Rule | Detection | Detectors |
 | --- | --- | --- | --- |
-| markdown-file-has-limits | Every Markdown file has an entry in the limits | deterministic | `check-markdown` |
-| short-prose-lines | A line of prose has at most the line length of the repository | deterministic | `check-markdown` |
-| file-within-line-limit | A file has at most the lines of its entry | deterministic | `check-markdown` |
-| section-within-line-limit | A section has at most the lines of its entry | deterministic | `check-markdown` |
-| keep-a-changelog-format | The changelog follows Keep a Changelog | deterministic | `check-markdown` |
-| decision-record-follows-template | A decision record has the structure of its template | deterministic | `check-markdown` |
-| decision-records-numbered-without-gaps | The decision records are numbered without a gap | deterministic | `check-markdown` |
-| rule-lists-match-front-matter | The lists of the rule files match their front matter | deterministic | `check-markdown` |
-| no-avoided-words-in-markdown | The prose uses none of the words that the repository avoids | deterministic | `check-markdown` |
+| markdown-file-has-limits | Give every Markdown file an entry in the limits | deterministic | `check-markdown` |
+| short-prose-lines | Keep a line of prose within the line length of the repository | deterministic | `check-markdown` |
+| file-within-line-limit | Keep a file within the lines of its entry | deterministic | `check-markdown` |
+| section-within-line-limit | Keep a section within the lines of its entry | deterministic | `check-markdown` |
+| keep-a-changelog-format | Write the changelog in the format of Keep a Changelog | deterministic | `check-markdown` |
+| decision-record-follows-template | Give a decision record the structure of its template | deterministic | `check-markdown` |
+| decision-records-numbered-without-gaps | Number the decision records without a gap | deterministic | `check-markdown` |
+| rule-lists-match-front-matter | Make the lists of the rule files match their front matter | deterministic | `check-markdown` |
+| no-avoided-words-in-markdown | Keep the words that the repository avoids out of the prose | deterministic | `check-markdown` |
 
 ## Rules
 
-### markdown-file-has-limits: Every Markdown file has an entry in the limits
+### markdown-file-has-limits: Give every Markdown file an entry in the limits
 
-Each Markdown file that the repository tracks matches an entry of the limits file, which names its source.
+Each Markdown file that the repository tracks must match an entry of the limits file, which names its source.
 
 Why: A new file without an entry escapes every limit, and an agent creates new files to avoid a limit.
 
@@ -31,10 +31,10 @@ References:
 
 - coffee-kitty, doc/adr/013-limits-for-text.md
 
-### short-prose-lines: A line of prose has at most the line length of the repository
+### short-prose-lines: Keep a line of prose within the line length of the repository
 
-A line of prose has at most the line length of the limits file, 120 characters by default. Front matter, code blocks,
-tables, and link reference definitions are not prose.
+A line of prose must have at most the line length of the limits file, 120 characters by default. Front matter, code
+blocks, tables, and link reference definitions are not prose.
 
 Why: Short lines keep a diff readable and a review comment on one line.
 
@@ -46,10 +46,10 @@ References:
 
 - coffee-kitty, config/markdown/limits.yml
 
-### file-within-line-limit: A file has at most the lines of its entry
+### file-within-line-limit: Keep a file within the lines of its entry
 
-A file has at most the number of lines of its entry. For a file that an agent loads on every turn, the count includes
-the lines of the rule files that load with it.
+A file must have at most the number of lines of its entry. For a file that an agent loads on every turn, the count
+includes the lines of the rule files that load with it.
 
 Why: The instructions of an agent compete with the task for the context, and the documentation of the agents recommends
 a target size for them.
@@ -63,9 +63,9 @@ References:
 
 - campus-coffee-consumption, doc/adr/015-limits-for-markdown-files.md
 
-### section-within-line-limit: A section has at most the lines of its entry
+### section-within-line-limit: Keep a section within the lines of its entry
 
-A section, from a heading to the next heading, has at most the lines that its entry allows.
+A section, from a heading to the next heading, must have at most the lines that its entry allows.
 
 Why: A long section hides its point, and a reader skips it.
 
@@ -77,12 +77,12 @@ References:
 
 - coffee-kitty, config/markdown/limits.yml
 
-### keep-a-changelog-format: The changelog follows Keep a Changelog
+### keep-a-changelog-format: Write the changelog in the format of Keep a Changelog
 
-The changelog starts with its title and has a heading for each version, with the newest version first. A version follows
-the pattern of its entry, by default SemVer or CalVer. A version has the sections Added, Changed, Deprecated, Removed,
-Fixed, and Security in this order, each once and with a bullet. A bullet has at most the lines that the entry of the
-changelog in the limits file names.
+The changelog must start with its title and have a heading for each version, with the newest version first. A version
+must follow the pattern of its entry, by default SemVer or CalVer. The sections of a version must come from Added,
+Changed, Deprecated, Removed, Fixed, and Security, in this order, each once and with a bullet. A bullet must have at
+most the lines that the entry of the changelog in the limits file names.
 
 Why: A fixed structure lets a reader and a release tool find a change.
 
@@ -94,12 +94,12 @@ References:
 
 - Keep a Changelog 1.1.0, as coffee-kitty config/markdown/limits.yml cites it
 
-### decision-record-follows-template: A decision record has the structure of its template
+### decision-record-follows-template: Give a decision record the structure of its template
 
-A decision record has a file name with its number and one title. It has the sections and the metadata headings of its
-template in their order. Where the template has them, the record has a status, a date, and the people involved. The
-status is a status of the template, with links to the records that amend or supersede it. The record has the number of
-considered options that its entry allows, and each section stays within its limit.
+A decision record must have a file name with its number and one title. It must have the sections and the metadata
+headings of its template in their order. Where the template has them, the record must have a status, a date, and the
+people involved. The status must be a status of the template, with links to the records that amend or supersede it. The
+record must have the number of considered options that its entry allows, and each section must stay within its limit.
 
 Why: One or two pages that a reader can scan, as Michael Nygard proposed, and a status that links its successors.
 
@@ -111,9 +111,9 @@ References:
 
 - Michael Nygard, Documenting Architecture Decisions, as coffee-kitty config/markdown/limits.yml cites it
 
-### decision-records-numbered-without-gaps: The decision records are numbered without a gap
+### decision-records-numbered-without-gaps: Number the decision records without a gap
 
-The numbers of the decision records in a folder run from 1 to the highest without a gap or a duplicate.
+The numbers of the decision records in a folder must run from 1 to the highest without a gap or a duplicate.
 
 Why: A pointer names a record by its number, so a duplicate makes the pointer ambiguous.
 
@@ -125,10 +125,10 @@ References:
 
 - coffee-kitty, doc/adr/016-structure-of-an-adr.md
 
-### rule-lists-match-front-matter: The lists of the rule files match their front matter
+### rule-lists-match-front-matter: Make the lists of the rule files match their front matter
 
-The lists of the rule files of the agents, between the generated markers, match the description and the paths in the
-front matter of each rule file.
+The lists of the rule files of the agents, between the generated markers, must match the description and the paths in
+the front matter of each rule file.
 
 Why: A hand-edited list stops matching the rules that an agent loads when a rule file changes.
 
@@ -140,10 +140,10 @@ References:
 
 - campus-coffee-consumption, doc/adr/014-instructions-for-agents.md
 
-### no-avoided-words-in-markdown: The prose uses none of the words that the repository avoids
+### no-avoided-words-in-markdown: Keep the words that the repository avoids out of the prose
 
-A line outside the front matter and the code blocks uses none of the words and phrases that the configuration of the
-repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not prose.
+A line outside the front matter and the code blocks must not use any of the words and phrases that the configuration of
+the repository lists as avoided, each with the term to use instead. Code spans, link targets, and URLs are not prose.
 
 Why: A glossary that lists a word to avoid does not stop the next agent from writing it, and a review finds a use only
 by chance. A check finds every use, and its message names the term to use instead.

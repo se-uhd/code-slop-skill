@@ -11,8 +11,8 @@ metadata:
 
 This skill reviews the prose of a code repository by the kind of text: comments, messages of the program, commit
 messages, descriptions of pull requests, Markdown documents, and instructions. It reports each problem with a revision
-that keeps the content of the text, and it keeps every passage that already works. The review is read-only and writes
-only the report.
+that keeps the content of the text, and it keeps every passage that already works. The review must be read-only and
+write only the report.
 
 ## Client and paths
 
@@ -34,8 +34,8 @@ first of `<skill-dir>/../../code-slop/catalog/` (the shared copy that `code-slop
 The command line is `code-slop`. Run it as `java -jar "$JAR" <command>`, where `$JAR` is the file in `$CODE_SLOP_JAR`,
 or the `code-slop-cli-*.jar` in it when it is a directory, or else the `code-slop-cli-*.jar` in the directory that `mise
 where http:code-slop-cli` prints. Without a jar, tell the user. The review then needs `--tropes=<path>` for the catalog,
-whose files step 3 checks by reading them, and it applies the deterministic rules by reading the text, with the examples
-of `rules/writing.toml` as the guide.
+whose files step 3 checks by reading them, and it must apply the deterministic rules by reading the text, with the
+examples of `rules/writing.toml` as the guide.
 
 ## Inputs
 
@@ -57,7 +57,7 @@ of `rules/writing.toml` as the guide.
    Read the writing policy of the repository: `[writing]` and `[vocabulary]` of `code-slop.toml`, the glossary that
    `[vocabulary] glossary` names or `GLOSSARY.md`, and the writing rules of `CLAUDE.md`, `AGENTS.md`, or
    `.claude/rules/`. The maintainers of a repository decide its vocabulary and its exclusions, and the reviewer
-   applies them.
+   must apply them.
 
 2. **Rules.** Read `rules/writing.toml`. For comments, messages, and commit messages, read `rules/ai-slop/ste.md`, and
    for documents and pull requests, `rules/ai-slop/general.md`. For instructions, read both files, because an
@@ -84,8 +84,8 @@ of `rules/writing.toml` as the guide.
 4. **Deterministic rules and candidates.** Run `java -jar "$JAR" writing --candidates` with the kinds and paths of the
    scope, and with `--range <range>` for the commits. Each line is `path:line: <detail> (<key>: <title>)`, or `commit
    <sha>:<line>: ...`, and a line that ends with `[candidate]` comes from a heuristic rule. A finding of a deterministic
-   rule is a finding unless you show that the rule is wrong for the passage, which you report as a false positive with
-   the reason. Judge each candidate in its passage, and report only the confirmed ones. With `--diff`, keep the
+   rule is a finding unless you show that the rule is wrong for the passage, which you must report as a false positive
+   with the reason. Judge each candidate in its passage, and report only the confirmed ones. With `--diff`, keep the
    findings on the lines of the diff. Run the checks that the
    repository runs, such as `check-comments`, `check-markdown`, `check-messages`, and `check-commit --range`, and
    name their findings with their rule keys.
@@ -100,16 +100,16 @@ of `rules/writing.toml` as the guide.
    and `fading` matches. A status, a word match, or a metric is not proof of poor writing or LLM authorship. A rule
    outranks the catalog wherever they disagree (`G.catalog-precedence`). For each confirmed finding, record:
    - the rule name with its ID or key, as in `Semicolons (G.semicolons)` or
-     `The text uses no magic adverb (no-magic-adverbs)`, or the
+     `Do not use a magic adverb (no-magic-adverbs)`, or the
      trope name with its catalog status, as in `Negative parallelism (tropes.fyi, consistent)`;
    - the location, as `path:line`, or `commit <sha>` with the line of the message;
    - a short verbatim quote, with enough context to make it unique in the file;
    - a revision that solves the problem and keeps the purpose, the scope, and the voice of the text;
    - a reason that explains the problem in context and the benefit of the revision.
 
-   A string literal or an identifier keeps its wording under `T.literals` unless the finding is about the message
-   itself. A finding on a message changes what the program prints, so its reason names the tests and documents that
-   quote the message. A rename of an identifier is a refactoring, which goes under author judgment.
+   A string literal or an identifier must keep its wording under `T.literals` unless the finding is about the message
+   itself. A finding on a message changes what the program prints, so its reason must name the tests and documents
+   that quote the message. A rename of an identifier is a refactoring, which must go under author judgment.
 
 6. **Report.** Write `build/code-slop/review-writing.md` below the root, or write it to a path that the user names.
    Before you write, create the folder of the reports at the root, with a `.gitignore` that ignores every file in the
@@ -120,7 +120,7 @@ of `rules/writing.toml` as the guide.
    ```
 
    Git then ignores the report also in a repository that does not ignore `build/`, so that no check of the repository
-   reads it. Do not commit the report. The report has these sections:
+   reads it. Do not commit the report. The report must have these sections:
    - Scope: the repository, the commit, the kinds of text, the policy of the repository, the version of code-slop, the
      line that describes the catalog with its hash, and the files of `--tropes`.
    - Findings, grouped by kind of text and then by file, each with the fields of step 5.

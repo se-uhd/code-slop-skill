@@ -36,9 +36,9 @@ How the build follows the rules:
   a committed diagram by the source that its SVG embeds, and `unknownDiagrams`, which finds each diagram without a
   model.
 
-The repository pins TLC in its `mise.toml` with the `http:` backend and a checksum. `tla2tools()` takes the jar from the
-environment variable `TLA2TOOLS`, from the directory where mise installed the version of `http:tla2tools` in the
-nearest `mise.toml`, or from `mise where http:tla2tools`. The second way needs no mise on the `PATH`, so the tasks
+The repository should pin TLC in its `mise.toml` with the `http:` backend and a checksum. `tla2tools()` takes the jar
+from the environment variable `TLA2TOOLS`, from the directory where mise installed the version of `http:tla2tools` in
+the nearest `mise.toml`, or from `mise where http:tla2tools`. The second way needs no mise on the `PATH`, so the tasks
 run in a build that IntelliJ starts.
 
 ## Commands and options
@@ -53,8 +53,8 @@ class-diagram <write|check> <model directory> <diagram directory> [--write-comma
   quotes, such as `mvn -q exec:java@diagrams`. `--write-task=<task>` names a Gradle task instead, as in
   `--write-task=:models:statecharts`. Without either option, the message names the mode `write` of the same command.
 - `class-diagram` fails for a class sig without an instance in the scope of the derivation runs, and writes no
-  diagram, because the multiplicities at the source ends would be wrong. A field of the built-in sig `String` gives
-  such a class, because the Alloy Analyzer has no string atom without a literal, so a text property takes a value sig.
+  diagram, because the multiplicities at the source ends would be wrong. A field of the built-in sig `String` gives such
+  a class, because the Alloy Analyzer has no string atom without a literal, so a text property must take a value sig.
 - The title of a class diagram comes from the first block comment `/* ... */` of the model.
 - `--model-name-in=caption`, the default, names the file of the Alloy model in the caption of the class diagram, and
   `title` puts it after the title, as in Coffee Kitty.
@@ -62,11 +62,11 @@ class-diagram <write|check> <model directory> <diagram directory> [--write-comma
 
 ## Gradle
 
-The repository pins the version of code-slop once, as the tool `http:code-slop-cli` of its `mise.toml`
+The repository should pin the version of code-slop once, as the tool `http:code-slop-cli` of its `mise.toml`
 (`docs/design.md`). `settings.gradle.kts` reads the version from there, declares the library in a version catalog
-`codeSlop`, and declares the Ivy repository next to Maven Central. A repository with optional models does all of this
-only when it includes the subproject, so that a build without the models neither reads the pin nor resolves anything
-from the release:
+`codeSlop`, and declares the Ivy repository next to Maven Central. A repository with optional models should do all of
+this only when it includes the subproject, so that a build without the models neither reads the pin nor resolves
+anything from the release:
 
 ```kotlin
 if (providers.gradleProperty("models").isPresent) {
@@ -107,9 +107,9 @@ The pattern takes the classifier, so that a request of IntelliJ for the sources 
 `code-slop-models-<version>-sources.jar`, which the release does not have. Without the classifier, the request would get
 the jar under the name of the sources jar, which fails the dependency verification.
 
-`gradle/verification-metadata.xml` holds the SHA-256 checksum of the jar. A repository that verifies every dependency
-adds a `component` for `de.seuhd.codeslop:code-slop-models`. A repository that does not verify its other dependencies
-trusts every other artifact and checks only this one:
+`gradle/verification-metadata.xml` must hold the SHA-256 checksum of the jar. A repository that verifies every
+dependency adds a `component` for `de.seuhd.codeslop:code-slop-models`. A repository that does not verify its other
+dependencies may trust every other artifact and check only this one:
 
 ```xml
 <configuration>
@@ -121,14 +121,14 @@ trusts every other artifact and checks only this one:
 </configuration>
 ```
 
-The jar contains no dependency, and the Ivy repository gives Gradle no list of them (ADR 008). The repository declares
-PlantUML, the Alloy Analyzer, and the Kotlin standard library itself. A Kotlin build has the standard library already,
-and a Java build declares `org.jetbrains.kotlin:kotlin-stdlib` with at least the version of `kotlin` in
+The jar contains no dependency, and the Ivy repository gives Gradle no list of them (ADR 008). The repository must
+declare PlantUML, the Alloy Analyzer, and the Kotlin standard library itself. A Kotlin build has the standard library
+already, and a Java build must declare `org.jetbrains.kotlin:kotlin-stdlib` with at least the version of `kotlin` in
 `gradle/libs.versions.toml` of the release. The jar runs on Java 17 or later.
 
 ## Without Gradle
 
-The classpath holds the jars of the library, of the Alloy Analyzer and PlantUML, and of the Kotlin standard library,
+The classpath must hold the jars of the library, of the Alloy Analyzer and PlantUML, and of the Kotlin standard library,
 and for a statechart also the classes of the views of the repository. `TLA2TOOLS` names the jar of TLC, so the run
 needs no mise:
 
@@ -169,6 +169,6 @@ fun main(args: Array<String>) {
 ```
 
 To test a build of the library before its release, run `gradle localRelease` in code-slop-skill and pass
-`-PcodeSlopReleases=file:///<path>/code-slop-skill/build/release` to the build of the repository. The checksum of the
-local jar goes into `gradle/verification-metadata.xml` until the release, and then the checksum of the release asset
-replaces it.
+`-PcodeSlopReleases=file:///<path>/code-slop-skill/build/release` to the build of the repository. Put the checksum of
+the local jar into `gradle/verification-metadata.xml` until the release, and then replace it with the checksum of the
+release asset.
