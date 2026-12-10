@@ -720,6 +720,10 @@ remaining `define-abbreviations` candidates of code-slop were the old rule IDs, 
 rules replaced. The rewrite split long sentences into sentences of 26 to 35 words, so `one-point-per-long-sentence` has
 more candidates than before.
 
+On 2026-12-10, `no-passive-without-actor` matched a compound adjective after a form of *be*, as in `must be read-only`
+in three skills, and it now leaves out a word before a hyphen. Over the skills, `AGENTS.md`, `CLAUDE.md`, the README,
+and `docs/`, its candidates went from 11 to 8, and the three that went are these adjectives.
+
 ### Abbreviations after the keys of the rules
 
 The keys of the rules removed the old IDs from the instructions, and `define-abbreviations` became deterministic, so it

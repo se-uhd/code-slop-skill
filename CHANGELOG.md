@@ -18,6 +18,11 @@ in the README. Every release is also a Git tag.
 - The descriptions of four detekt rules, `AGENTS.md`, the README, the skills, and the documents in `docs/` mark their
   requirements with a modal verb or an imperative.
 
+### Fixed
+
+- `no-passive-without-actor` leaves out a compound adjective after a form of *be*, such as `must be read-only`, which it
+  reported as a passive verb.
+
 ## [2026-12_rev4] - 2026-12-08
 
 ### Added

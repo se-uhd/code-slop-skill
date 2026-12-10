@@ -1245,7 +1245,7 @@ fix = "Make the actor the subject, or write the step as a command, as in `Run th
 exemption = "A passive with its actor after by, and a passive for an unknown actor, stay."
 references = ["ai-slop-skill, rules-ste.md (T.active-voice)"]
 scope = "sentence"
-patterns = ['(?i)\b(?:is|are|was|were|be|been|being)\s+(?:(?:not|also|then|only|now|still|always|never|often|usually|automatically|already|first)\s+)*(?:[a-z]+ed|built|bought|brought|caught|chosen|done|drawn|driven|found|given|held|hidden|kept|known|laid|left|lost|made|meant|met|paid|put|read|run|said|seen|sent|set|shown|sold|spent|split|spread|struck|taught|thought|told|understood|won|written|broken|forgotten|taken|thrown|withdrawn|overridden|rewritten|begun|bound|cut|dealt|fed|felt|hit|hung|hurt|led|let|shut|sought|stuck|torn|worn)\b(?![^.;:]*\bby\b)']
+patterns = ['(?i)\b(?:is|are|was|were|be|been|being)\s+(?:(?:not|also|then|only|now|still|always|never|often|usually|automatically|already|first)\s+)*(?:[a-z]+ed|built|bought|brought|caught|chosen|done|drawn|driven|found|given|held|hidden|kept|known|laid|left|lost|made|meant|met|paid|put|read|run|said|seen|sent|set|shown|sold|spent|split|spread|struck|taught|thought|told|understood|won|written|broken|forgotten|taken|thrown|withdrawn|overridden|rewritten|begun|bound|cut|dealt|fed|felt|hit|hung|hurt|led|let|shut|sought|stuck|torn|worn)\b(?!-)(?![^.;:]*\bby\b)']
 examples = [
   { kind = "instruction", bad = "The report is written to the build directory.", good = "Write the report to the build directory." },
   { kind = "brief", bad = "The tests are run before the commit.", good = "Run the tests before the commit." },

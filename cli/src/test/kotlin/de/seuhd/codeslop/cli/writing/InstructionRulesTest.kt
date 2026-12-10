@@ -88,6 +88,13 @@ class InstructionRulesTest {
     }
 
     @Test
+    fun `a compound adjective after a form of be gives no candidate of a passive`() {
+        assertThat(found("no-passive-without-actor", "The review must be read-only.")).isEmpty()
+        assertThat(found("no-passive-without-actor", "The parser is built-in.")).isEmpty()
+        assertThat(found("no-passive-without-actor", "The report is read.")).containsExactly(1)
+    }
+
+    @Test
     fun `the context of a repository holds the names of its glossary`() {
         val glossary =
             "# Glossary\n\n## Terms\n\n| Term | Definition | Code | Source |\n|---|---|---|---|\n" +
