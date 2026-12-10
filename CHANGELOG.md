@@ -22,6 +22,8 @@ in the README. Every release is also a Git tag.
 
 - `no-passive-without-actor` leaves out a compound adjective after a form of *be*, such as `must be read-only`, which it
   reported as a passive verb.
+- `pit-job.sh merge` takes the report of a group of one shard from `build/pit-parts/` itself, where
+  `actions/download-artifact` puts it. Since 2026-12-08, the nightly runs of PIT kept no report of these groups.
 
 ## [2026-12_rev4] - 2026-12-08
 

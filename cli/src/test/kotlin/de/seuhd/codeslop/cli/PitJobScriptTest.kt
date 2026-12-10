@@ -236,6 +236,20 @@ class PitJobScriptTest {
     }
 
     @Test
+    fun `merges the report of a job of one shard that download-artifact puts into the folder of the parts`() {
+        part("", "<mutation status='KILLED'>a</mutation>", "a.B\n", "a.B")
+        val ofTwoShards = run(mode = "merge", third = "2")
+
+        val ofOneShard = run(mode = "merge", third = "1")
+
+        assertThat(ofTwoShards).isEqualTo(1)
+        assertThat(ofOneShard).isZero()
+        assertThat(Files.readAllLines(reports.resolve("detekt.xml")))
+            .contains("<mutation status='KILLED'>a</mutation>")
+        assertThat(reports.resolve("commit")).hasContent(COMMIT)
+    }
+
+    @Test
     fun `refuses to merge the reports of a missing shard or of shards of different commits`() {
         val none = run(mode = "merge", third = "1")
         part("pit-part-cli-1", "<mutation>a</mutation>", "", "a.B")
