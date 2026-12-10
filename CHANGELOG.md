@@ -5,6 +5,13 @@ in the README. Every release is also a Git tag.
 
 ## [Unreleased]
 
+### Changed
+
+- `rules/ai-slop/` copies the rules of ai-slop-skill 2026-12_rev3 and selects `G.mark-requirements` in both subsets, so
+  that a text marks a requirement with a modal verb or an imperative.
+- The copy also takes the tests of `G.connected-prose` for statements that are chained without a relation, and the new
+  cases of `G.bare-quantifiers` and `G.definite-article`.
+
 ## [2026-12_rev4] - 2026-12-08
 
 ### Added

@@ -9,8 +9,8 @@
 
 [source]
 repository = "se-uhd/ai-slop-skill"
-version = "2026-12_rev1"
-commit = "5deb22a55c3db5efb4c2e7736a8f6176b22c9d61"
+version = "2026-12_rev3"
+commit = "010d37b31f53b01331a8f5045eaec3d2fd7e6f5a"
 target = "plugins/code-slop/rules/ai-slop"
 
 # The format of GLOSSARY.md, which the glossary skill and `code-slop glossary` follow.
@@ -57,6 +57,10 @@ reason = "A comment, a message, and an identifier that name one concept with two
 [[subset.rule]]
 id = "G.anchor-pronouns"
 reason = "A comment that starts with `It` or `This` often points at a line that the reader cannot see."
+
+[[subset.rule]]
+id = "G.mark-requirements"
+reason = "A contract stated as a fact, as in `the caller closes the stream`, does not say that the caller must."
 
 [[subset.rule]]
 id = "G.em-dash-glyphs"
@@ -214,6 +218,10 @@ reason = "A design document that names the actor says which component does what.
 [[subset.rule]]
 id = "G.consistent-tense"
 reason = "A decision record that changes tense blurs what was decided and what holds now."
+
+[[subset.rule]]
+id = "G.mark-requirements"
+reason = "Agent instructions and contributor guides set rules, and a rule stated as a fact hides how strict it is."
 
 [[subset.rule]]
 id = "G.participial-openings"
