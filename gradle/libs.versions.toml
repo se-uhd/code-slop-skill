@@ -28,7 +28,7 @@ pitest-plugin = "1.19.0"
 # Shadow builds the jar of the CLI with its dependencies, and relocates snakeyaml (ADR 009).
 shadow = "9.6.1"
 # PMD holds the copy-paste detector (CPD).
-pmd = "7.29.0"
+pmd = "7.30.0"
 # The MIT build of PlantUML and the Alloy Analyzer, against which the models library compiles. A repository that uses
 # the library declares both itself, so that it chooses their versions.
 plantuml = "1.2026.10"
