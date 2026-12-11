@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
 
       # A full run installs the tools afresh, as the jobs of PIT do.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: false
 
@@ -170,7 +170,7 @@ jobs:
 
       # A full run, as in a release, and a pull request install the tools afresh, so that no cache that another run
       # wrote can change what PIT tests. Only a push to main restores the cache of main and writes it.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache: ${{ inputs.mode == 'changed' && github.event_name == 'push' && github.ref == env.MAIN_REF }}
 
