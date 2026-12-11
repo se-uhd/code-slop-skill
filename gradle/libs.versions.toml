@@ -18,7 +18,7 @@ ktlint-plugin = "14.2.0"
 ktlint-tool = "1.8.0"
 ktlint-kotlin = "2.4.10"
 # detekt 2.0 alpha runs only on the Kotlin compiler that it was built with, `detekt-kotlin`.
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 detekt-kotlin = "2.4.10"
 jacoco = "0.8.16"
 # PIT, its JUnit plugin, and the Gradle plugin by solidsoft
